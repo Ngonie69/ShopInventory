@@ -62,6 +62,9 @@
             </div>
         }
 
+        <DraftRestoredNotice Prefix="pfm" Message="@draftNotice" Disabled="@isSubmitting"
+                             OnDiscard="DiscardRestoredDraft" OnDismiss="() => draftNotice = null" />
+
         @if (isLoadingLookups)
         {
             <section class="pfm-card" style="margin-top:22px">
@@ -570,7 +573,7 @@
                     </div>
                 }
 
-                <a class="pfm-btn pfm-ap-bar-btn" href="/purchase-invoices">Cancel</a>
+                <button type="button" class="pfm-btn pfm-ap-bar-btn" @onclick="CancelAsync" disabled="@isSubmitting">Cancel</button>
                 <button type="button" class="pfm-btn-solid pfm-ap-post" @onclick="SubmitAsync"
                         disabled="@(isSubmitting || missing.Count > 0)">
                     @if (isSubmitting)
