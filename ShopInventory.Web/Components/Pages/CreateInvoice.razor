@@ -850,6 +850,7 @@
         }
 
         var draft = restored.State;
+        var draftCardCode = draft.Invoice.CardCode;
         draft.Invoice.Lines ??= new List<CreateInvoiceLineRequest>();
         invoice = draft.Invoice;
         warehouseCode = draft.WarehouseCode ?? warehouseCode;
@@ -880,7 +881,7 @@
 
         draftNotice = FormDraft.RestoredNotice("invoice", invoice.Lines.Count, restored.SavedAt)
             + (lostCustomer is null ? string.Empty : $" Customer {lostCustomer} is no longer in the list; pick them again.");
-        Logger.LogInformation("Restored an invoice draft with {LineCount} lines for {CardCode}", invoice.Lines.Count, lostCustomer ?? draft.Invoice.CardCode);
+        Logger.LogInformation("Restored an invoice draft with {LineCount} lines for {CardCode}", invoice.Lines.Count, draftCardCode);
     }
 
     private void DiscardRestoredDraft()
