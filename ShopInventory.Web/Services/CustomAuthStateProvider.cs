@@ -286,6 +286,10 @@ public class CustomAuthStateProvider : AuthenticationStateProvider
     {
         try
         {
+            // This goes out on the circuit's own client, usually while the refresh lock is held.
+            // CircuitApiTokenHandler asking for a token for it would wait on that lock for ever.
+            using var asIs = CircuitApiTokenHandler.SendAsIs();
+
             var request = new RefreshTokenRequest { RefreshToken = refreshToken };
             var response = await _httpClient.PostAsJsonWithClientAuditAsync(
                 "api/auth/refresh",
@@ -380,6 +384,11 @@ public class CustomAuthStateProvider : AuthenticationStateProvider
     {
         try
         {
+            // The question is who this token belongs to, so it goes out as built. The circuit's
+            // CircuitApiTokenHandler would swap in whatever token the circuit holds and, on a 401,
+            // renew and ask again, and the renewal is VerifyUserAsync's to make.
+            using var asIs = CircuitApiTokenHandler.SendAsIs();
+
             using var request = new HttpRequestMessage(HttpMethod.Get, "api/auth/me")
                 .WithClientAudit(_clientAuditContext);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -436,6 +445,10 @@ public class CustomAuthStateProvider : AuthenticationStateProvider
                 _logger.LogDebug("No session to revoke on the API");
                 return;
             }
+
+            // Sent as built: a 401 renewed by CircuitApiTokenHandler would rotate the refresh token
+            // in the body below, and the retry would ask the API to revoke one it has just replaced.
+            using var asIs = CircuitApiTokenHandler.SendAsIs();
 
             using var request = new HttpRequestMessage(HttpMethod.Post, "api/auth/logout")
             {
