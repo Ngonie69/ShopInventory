@@ -21,6 +21,10 @@ public static class FactoryTransferStatus
     public const string Return = "Return";
     public const string Delivery = "Delivery";
     public const string DepotReturn = "DepotReturn";
+    public const string CrateIssue = "CrateIssue";
+    public const string CrateReceipt = "CrateReceipt";
+
+    public static bool IsDirect(string? direction) => direction is CrateIssue or CrateReceipt;
 
     /// <summary>Nothing more will happen to it: decided and posted, or abandoned before SAP.</summary>
     public static bool IsSettled(string status) => status is Accepted or PartiallyAccepted
@@ -46,6 +50,8 @@ public static class FactoryTransferStatus
     {
         Return or DepotReturn => "return",
         Delivery => "delivery",
+        CrateIssue => "issue",
+        CrateReceipt => "receipt",
         _ => "release"
     };
 }

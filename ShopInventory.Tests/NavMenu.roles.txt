@@ -276,6 +276,7 @@ Inventory
     Stock in Hand  /stock-in-hand
     Transfers  /inventory-transfers
     SAP-Held Transfers  /inventory-transfers/sap-approvals
+    Factory Transfers  /factory-transfers
 Account
     Security  /security
 
