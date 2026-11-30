@@ -88,9 +88,13 @@ public sealed class RefreshTokenRotationGraceTests : IDisposable
         await RewindRotationAsync(token, TimeSpan.FromSeconds(90));
 
         Assert.Null(await service.RefreshTokenAsync(token, Ip));
-        Assert.Contains(
+        var warning = Assert.Single(
             _log.AtOrAbove(LogLevel.Warning),
             entry => entry.Message.Contains("Inactive refresh token used"));
+
+        // Whose token, and how long after its rotation: what tells a slow second refresh from a replay.
+        Assert.Contains(_userId.ToString(), warning.Message);
+        Assert.Contains("revoked 90s ago", warning.Message);
     }
 
     /// <summary>

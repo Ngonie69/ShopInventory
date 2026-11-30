@@ -201,6 +201,17 @@ internal sealed class RevmaxFiscalReceiptReader : IFiscalReceiptReader
         {
             throw;
         }
+        catch (Exception ex) when (RevmaxReachability.IsNoAnswer(ex))
+        {
+            // The client logs the outage itself, once. One line here, not the stack: on 2026-11-30 this
+            // warning carried a full stack 191 times, most of them for refusals the client threw itself.
+            logger.LogInformation(
+                "Fiscal receipt lookup for {ReceiptType} {DocNum} got no answer from REVMax: {Error}",
+                receiptType,
+                docNum,
+                ex.GetBaseException().Message);
+            return null;
+        }
         catch (Exception ex)
         {
             logger.LogWarning(

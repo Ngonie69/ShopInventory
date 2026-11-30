@@ -280,9 +280,11 @@ public class RevmaxClient : IRevmaxClient
                 var delayIndex = Math.Min(attempt, delays.Length - 1);
                 var delay = delays[delayIndex];
 
-                _logger.LogWarning(ex,
-                    "HTTP request failed. Retrying in {Delay}ms (attempt {Attempt}/{MaxRetries})",
-                    delay, attempt + 1, maxRetries);
+                // The message, not the stack: the stack is the same every time, and the final failure is
+                // logged by whoever asked.
+                _logger.LogWarning(
+                    "REVMax request failed ({Error}). Retrying in {Delay}ms (attempt {Attempt}/{MaxRetries})",
+                    ex.GetBaseException().Message, delay, attempt + 1, maxRetries);
 
                 await Task.Delay(delay, cancellationToken);
             }
@@ -323,15 +325,31 @@ public class RevmaxClient : IRevmaxClient
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested && RevmaxReachability.IsNoAnswer(ex))
         {
-            _reachability.MarkUnreachable();
-            _logger.LogWarning(
-                "REVMax did not answer ({Error}); reads are refused for the next {Seconds} seconds.",
-                ex.GetBaseException().Message,
-                (int)RevmaxReachability.Cooldown.TotalSeconds);
+            // Once per outage at Warning, then Debug: on 2026-11-30 this warning was written 112 times.
+            if (_reachability.MarkUnreachable())
+            {
+                _logger.LogWarning(
+                    "REVMax stopped answering ({Error}). Reads are refused {Seconds} seconds at a time until it "
+                    + "answers again, which will be logged.",
+                    ex.GetBaseException().Message,
+                    (int)RevmaxReachability.Cooldown.TotalSeconds);
+            }
+            else
+            {
+                _logger.LogDebug(
+                    "REVMax still did not answer ({Error}); reads are refused for the next {Seconds} seconds.",
+                    ex.GetBaseException().Message,
+                    (int)RevmaxReachability.Cooldown.TotalSeconds);
+            }
+
             throw;
         }
 
-        _reachability.MarkAnswered();
+        if (_reachability.MarkAnswered() is { } outage)
+        {
+            _logger.LogInformation("REVMax answers again, after {Minutes:F1} minutes without an answer.", outage.TotalMinutes);
+        }
+
         return response;
     }
 

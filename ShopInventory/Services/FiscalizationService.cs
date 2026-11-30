@@ -929,9 +929,10 @@ public class FiscalizationService : IFiscalizationService
 
         _logger.LogError(
             exception,
-            "Fiscalisation failed for {InvoiceNumber} ({ErrorCode})",
+            "Fiscalisation failed for {InvoiceNumber} ({ErrorCode}, platform trace {PlatformTraceId})",
             invoiceNumber,
-            exception.ErrorCode);
+            exception.ErrorCode,
+            exception.TraceId ?? "none");
 
         // The detail stays the message, for the logs, the incident and the Exception Center; the platform's
         // sentence for the person at the document travels beside it.

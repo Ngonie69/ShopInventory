@@ -105,8 +105,13 @@ try
         .MinimumLevel.Override("Microsoft.AspNetCore", Serilog.Events.LogEventLevel.Warning)
         .MinimumLevel.Override("System", Serilog.Events.LogEventLevel.Warning)
         .Enrich.FromLogContext()
+        .Enrich.With<ShopInventory.Common.Logging.TraceSuffixEnricher>()
         .WriteTo.Console()
-        .WriteTo.File("logs/shopinventory-api-.log", rollingInterval: RollingInterval.Day, retainedFileCountLimit: 31));
+        .WriteTo.File(
+            "logs/shopinventory-api-.log",
+            outputTemplate: ShopInventory.Common.Logging.TraceSuffixEnricher.OutputTemplate,
+            rollingInterval: RollingInterval.Day,
+            retainedFileCountLimit: 31));
 
     // Add services to the container.
     builder.Services.AddControllers()

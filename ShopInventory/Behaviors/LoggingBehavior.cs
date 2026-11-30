@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using ErrorOr;
+using FluentValidation;
 using MediatR;
 
 namespace ShopInventory.Behaviors;
@@ -69,6 +70,19 @@ public sealed class LoggingBehavior<TRequest, TResponse>(
                 "{RequestName} was canceled by the caller after {ElapsedMs} ms",
                 requestName,
                 timer.ElapsedMilliseconds);
+            throw;
+        }
+        catch (ValidationException ex)
+        {
+            // A refused request, not a failure: the caller sent something the validator does not
+            // accept, and ValidationExceptionHandler logs who sent it. On 2026-11-30 each of five refused
+            // van sales orders was logged here at Warning with the validator's stack attached.
+            timer.Stop();
+            logger.LogInformation(
+                "{RequestName} was refused by validation after {ElapsedMs} ms on {Fields}",
+                requestName,
+                timer.ElapsedMilliseconds,
+                string.Join(", ", ex.Errors.Select(error => error.PropertyName).Distinct(StringComparer.Ordinal)));
             throw;
         }
         catch (Exception ex)

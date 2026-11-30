@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using ShopInventory.Configuration;
@@ -130,6 +131,72 @@ public sealed class RevmaxReachabilityTests
         Assert.Equal(1, connects);
         Assert.NotNull(reachability.RefusingUntil);
         Assert.True(started.Elapsed < TimeSpan.FromSeconds(10), $"took {started.Elapsed}");
+    }
+
+    [Fact]
+    public async Task An_outage_is_logged_once_and_its_end_once()
+    {
+        // 2026-11-30: "REVMax did not answer" 112 times, and 341 retry warnings each carrying a stack.
+        var log = new CapturingLogger<RevmaxClient>();
+        var client = new RevmaxClient(
+            new HttpClient(_device),
+            Options.Create(new RevmaxSettings
+            {
+                BaseUrl = "http://revmax.invalid:8001",
+                TimeoutSeconds = 1,
+                MaxRetries = 3,
+                RetryDelaysMs = [1, 1, 1]
+            }),
+            log,
+            _reachability);
+        _device.ConnectTimesOut = true;
+
+        for (var read = 0; read < 3; read++)
+        {
+            await Assert.ThrowsAsync<HttpRequestException>(() => client.GetInvoiceAsync("816586"));
+            _clock.Advance(RevmaxReachability.Cooldown + TimeSpan.FromSeconds(1));
+        }
+
+        var warning = Assert.Single(log.AtOrAbove(LogLevel.Warning));
+        Assert.Contains("stopped answering", warning.Message);
+        Assert.Null(warning.Exception);
+        Assert.Equal(2, log.Entries.Count(entry => entry.Level == LogLevel.Debug));
+        Assert.NotNull(_reachability.DownSince);
+
+        _device.ConnectTimesOut = false;
+        Assert.NotNull(await client.GetInvoiceAsync("816586"));
+
+        var recovery = Assert.Single(log.Entries, entry => entry.Level == LogLevel.Information);
+        Assert.Contains("answers again", recovery.Message);
+        Assert.Null(_reachability.DownSince);
+    }
+
+    [Fact]
+    public async Task A_retry_warning_carries_the_reason_but_not_the_stack()
+    {
+        var log = new CapturingLogger<RevmaxClient>();
+        var client = new RevmaxClient(
+            new HttpClient(_device),
+            Options.Create(new RevmaxSettings
+            {
+                BaseUrl = "http://revmax.invalid:8001",
+                TimeoutSeconds = 1,
+                MaxRetries = 3,
+                RetryDelaysMs = [1, 1, 1]
+            }),
+            log,
+            _reachability);
+        _device.RefusesConnections = true;
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => client.GetInvoiceAsync("816586"));
+
+        var retries = log.Entries.Where(entry => entry.Message.Contains("Retrying")).ToList();
+        Assert.Equal(3, retries.Count);
+        Assert.All(retries, retry =>
+        {
+            Assert.Null(retry.Exception);
+            Assert.Contains("actively refused", retry.Message);
+        });
     }
 
     [Fact]

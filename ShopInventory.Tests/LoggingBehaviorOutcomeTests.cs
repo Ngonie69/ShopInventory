@@ -78,6 +78,27 @@ public sealed class LoggingBehaviorOutcomeTests
         Assert.Contains("ms", entry.Message);
     }
 
+    /// <summary>
+    /// A validator's refusal is the caller's mistake, not a failure. On 2026-11-30 each of five refused van
+    /// sales orders was logged at Warning with the validator's stack.
+    /// </summary>
+    [Fact]
+    public async Task A_validation_refusal_is_one_information_line_without_a_stack()
+    {
+        var refusal = new FluentValidation.ValidationException(
+        [
+            new FluentValidation.Results.ValidationFailure("Request.ClientRequestId", "Client request ID is required.")
+        ]);
+
+        await Assert.ThrowsAsync<FluentValidation.ValidationException>(() => RunAsync(() => throw refusal));
+
+        var entry = Assert.Single(_log.AtOrAbove(LogLevel.Information));
+        Assert.Equal(LogLevel.Information, entry.Level);
+        Assert.Null(entry.Exception);
+        Assert.Contains("refused by validation", entry.Message);
+        Assert.Contains("Request.ClientRequestId", entry.Message);
+    }
+
     /// <summary>An exception the handler let escape is a different thing: it never answered.</summary>
     [Fact]
     public async Task An_escaping_exception_is_a_warning_and_keeps_its_stack()

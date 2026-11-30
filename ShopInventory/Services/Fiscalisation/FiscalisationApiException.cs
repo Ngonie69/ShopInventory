@@ -16,14 +16,24 @@ public class FiscalisationApiException : Exception
         string? errorCode,
         string detail,
         bool hasProblemDocument = true,
-        string? userMessage = null)
+        string? userMessage = null,
+        string? traceId = null)
         : base(detail)
     {
         StatusCode = statusCode;
         ErrorCode = errorCode;
         HasProblemDocument = hasProblemDocument;
         UserMessage = string.IsNullOrWhiteSpace(userMessage) ? null : userMessage.Trim();
+        TraceId = string.IsNullOrWhiteSpace(traceId) ? null : traceId.Trim();
     }
+
+    /// <summary>
+    /// The platform's trace ID for the failed request, which finds it in the platform's own log. Its
+    /// messages tell people to quote one ("contact support with the trace ID"); on 2026-11-30 it was read
+    /// off the response and dropped, so three <c>SapServiceLayerFailed</c> failures could not be matched
+    /// to the platform's side.
+    /// </summary>
+    public string? TraceId { get; }
 
     public HttpStatusCode StatusCode { get; }
 

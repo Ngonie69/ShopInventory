@@ -2,6 +2,7 @@ using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using ShopInventory.Common.Security;
+using ShopInventory.Features.AppVersion;
 
 namespace ShopInventory.Common.ProblemDetails;
 
@@ -45,11 +46,21 @@ public sealed class ValidationExceptionHandler(
                     .ToArray(),
                 StringComparer.Ordinal);
 
+        // Who sent it, and from which build, is what makes a refusal actionable: on 2026-11-30 five van
+        // sales orders were refused for a missing client request ID, and the log could not say whose
+        // phone or which app version sent them. Field names and header values only, never field values.
+        var client = MobileClientRequest.FromHeaders(httpContext.Request.Headers);
+
         logger.LogInformation(
-            "Validation failed for {Method} {Path} with {ErrorCount} error(s).",
+            "Validation failed for {Method} {Path} with {ErrorCount} error(s) on {Fields}. User {UserId}, app {AppId} {AppVersion} on {DeviceModel}.",
             SensitiveDataSanitizer.SanitizeIdentifierForLog(httpContext.Request.Method),
             SensitiveDataSanitizer.SanitizeIdentifierForLog(httpContext.Request.Path),
-            failures.Count);
+            failures.Count,
+            SensitiveDataSanitizer.SanitizeForLog(string.Join(", ", errors.Keys)),
+            UserClaimReader.GetUserId(httpContext.User)?.ToString() ?? "anonymous",
+            SensitiveDataSanitizer.SanitizeIdentifierForLog(client.AppId ?? "-"),
+            SensitiveDataSanitizer.SanitizeIdentifierForLog(client.Version ?? "-"),
+            SensitiveDataSanitizer.SanitizeForLog(client.DeviceModel ?? "-"));
 
         var problemDetails = new ValidationProblemDetails(errors)
         {
