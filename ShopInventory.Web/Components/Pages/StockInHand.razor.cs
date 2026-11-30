@@ -90,6 +90,15 @@ public partial class StockInHand
     private bool isExporting;
     private string? exportError;
 
+    // The stock take sheet panel.
+    private bool sheetOpen;
+    private bool sheetLoading;
+    private string? sheetError;
+    private List<StockInHandRow> sheetRows = [];
+    private DateTime sheetReadAtUtc;
+    private StockTakeSheetOptions sheetOptions = new();
+    private bool isPrintingSheet;
+
     private bool _initialized;
 
     private sealed record DetailEntry(string When, string Label, string? Reference, string QtyText, string QtyClass, decimal Balance, bool IsOpening);
@@ -205,6 +214,7 @@ public partial class StockInHand
     {
         selectedCode = null;
         selected = null;
+        CloseSheet();
         WriteMomentToUrl();
         await LoadAsync();
     }
@@ -391,6 +401,100 @@ public partial class StockInHand
         {
             isExporting = false;
             StateHasChanged();
+        }
+    }
+
+    // ── Stock take sheet ────────────────────────────────────────────────────
+
+    private async Task ToggleSheetAsync()
+    {
+        if (sheetOpen)
+        {
+            CloseSheet();
+            return;
+        }
+
+        sheetOpen = true;
+        await LoadSheetRowsAsync();
+    }
+
+    private void CloseSheet()
+    {
+        sheetOpen = false;
+        sheetError = null;
+        sheetRows = [];
+    }
+
+    /// <summary>
+    /// What SAP holds now, read afresh rather than taken from the table: the table may be showing a
+    /// past moment, and a count is made against today's shelf.
+    /// </summary>
+    private async Task LoadSheetRowsAsync()
+    {
+        if (warehouse is null) return;
+
+        var code = warehouse;
+        sheetLoading = true;
+        sheetError = null;
+        StateHasChanged();
+
+        try
+        {
+            var live = (await StockCache.GetAllCachedStockAsync(code))?.Products ?? [];
+            if (!sheetOpen || !string.Equals(code, warehouse, StringComparison.OrdinalIgnoreCase)) return;
+
+            sheetRows = StockInHandRows.FromLive(live);
+            sheetReadAtUtc = DateTime.UtcNow;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "The stock take sheet could not read stock for {Warehouse}.", code);
+            sheetError = "The warehouse's stock could not be read, so there is no sheet to print. Try again in a moment.";
+        }
+        finally
+        {
+            sheetLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task PrintSheetAsync()
+    {
+        if (warehouse is null || isPrintingSheet) return;
+
+        isPrintingSheet = true;
+        try
+        {
+            var html = StockTakeSheetBuilder.Build(
+                warehouse,
+                NameFor(warehouse),
+                sheetRows,
+                sheetOptions,
+                IAuditService.ToCAT(sheetReadAtUtc),
+                IAuditService.ToCAT(DateTime.UtcNow));
+            await JS.InvokeVoidAsync("printReportHtml", html);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Could not print the stock take sheet for {Warehouse}.", warehouse);
+            sheetError = "The sheet could not be printed. Try again in a moment.";
+        }
+        finally
+        {
+            isPrintingSheet = false;
+        }
+    }
+
+    private string SheetSummary
+    {
+        get
+        {
+            var count = StockTakeSheetBuilder.Select(sheetRows, sheetOptions).Count;
+            var kind = sheetOptions.ShowSystemQuantity ? "with SAP's quantities" : "blind count";
+            return $"{count:N0} {(count == 1 ? "item" : "items")} · {kind} · stock read at {IAuditService.ToCAT(sheetReadAtUtc):HH:mm}";
         }
     }
 
