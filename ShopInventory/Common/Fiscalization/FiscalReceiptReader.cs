@@ -32,6 +32,37 @@ public interface IFiscalReceiptReader
         ReceiptType receiptType,
         ILogger logger,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Looks a document up by its SAP document number, knowing the earliest date its receipt could carry.
+    /// </summary>
+    /// <param name="docNum">The SAP document number.</param>
+    /// <param name="receiptType">The kind of receipt asked about.</param>
+    /// <param name="logger">For a failed look-up.</param>
+    /// <param name="cancellationToken">Cancels the look-up.</param>
+    /// <param name="notFiledBefore">
+    /// The earliest date a receipt for this document could have been filed: the document's own date, or
+    /// the earliest receipt date the caller would accept. Null when unknown. It lets a reader skip a
+    /// device that stopped filing before then (<see cref="RevmaxSettings.LastFilingDate"/>).
+    /// </param>
+    /// <returns>As <see cref="TryLookupAsync(int, ReceiptType, ILogger, CancellationToken)"/>.</returns>
+    Task<FiscalReceiptSnapshot?> TryLookupAsync(
+        int docNum,
+        ReceiptType receiptType,
+        DateTime? notFiledBefore,
+        ILogger logger,
+        CancellationToken cancellationToken)
+        => TryLookupAsync(docNum, receiptType, logger, cancellationToken);
+}
+
+/// <summary>Reads a SAP document date for <see cref="IFiscalReceiptReader"/>.</summary>
+internal static class FiscalReceiptDocumentDate
+{
+    /// <summary>A SAP document date (<c>yyyy-MM-dd</c>, as the Service Layer sends it), or null.</summary>
+    public static DateTime? From(string? docDate)
+        => DateTime.TryParse(docDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)
+            ? parsed
+            : null;
 }
 
 /// <summary>Read-back against the in-house Fiscalisation platform.</summary>
@@ -67,27 +98,48 @@ internal sealed class PlatformFiscalReceiptReader : IFiscalReceiptReader
 /// answer permanently as a "Not Fiscalised" row with a Fiscalise button beside it. So a platform "no"
 /// is passed on only once REVMax has said no too. If REVMax cannot be asked, the answer is "could not
 /// find out", and nothing is recorded.
+///
+/// An invoice whose receipt could not have been filed until two days after
+/// <see cref="RevmaxSettings.LastFilingDate"/> is not taken to REVMax: REVMax filed no invoice after that
+/// day, so the platform's answer is the whole answer. The filing path draws the same line
+/// (<see cref="RevmaxHistoryFiscalizationService"/>). Without it, on 2026-11-30, with REVMax
+/// switched off, the receipt pick-up stopped on invoice 816586 for nine hours, and every invoice the
+/// platform had not fiscalised read as "could not find out". A credit note is always asked about, because
+/// REVMax still credits its own receipts after that day.
 /// </remarks>
 internal sealed class RevmaxHistoryFiscalReceiptReader : IFiscalReceiptReader
 {
     private readonly IFiscalReceiptReader _platform;
     private readonly IFiscalReceiptReader _revmax;
+    private readonly DateTime? _lastFilingDate;
 
-    public RevmaxHistoryFiscalReceiptReader(IFiscalReceiptReader platform, IFiscalReceiptReader revmax)
+    public RevmaxHistoryFiscalReceiptReader(
+        IFiscalReceiptReader platform,
+        IFiscalReceiptReader revmax,
+        DateTime? lastFilingDate = null)
     {
         _platform = platform ?? throw new ArgumentNullException(nameof(platform));
         _revmax = revmax ?? throw new ArgumentNullException(nameof(revmax));
+        _lastFilingDate = lastFilingDate;
     }
+
+    public Task<FiscalReceiptSnapshot?> TryLookupAsync(
+        int docNum,
+        ReceiptType receiptType,
+        ILogger logger,
+        CancellationToken cancellationToken)
+        => TryLookupAsync(docNum, receiptType, notFiledBefore: null, logger, cancellationToken);
 
     public async Task<FiscalReceiptSnapshot?> TryLookupAsync(
         int docNum,
         ReceiptType receiptType,
+        DateTime? notFiledBefore,
         ILogger logger,
         CancellationToken cancellationToken)
     {
         var platform = await _platform.TryLookupAsync(docNum, receiptType, logger, cancellationToken);
 
-        if (platform is null or { IsFiscalised: true })
+        if (platform is null or { IsFiscalised: true } || !MayBeOnRevmax(receiptType, notFiledBefore))
         {
             return platform;
         }
@@ -96,6 +148,19 @@ internal sealed class RevmaxHistoryFiscalReceiptReader : IFiscalReceiptReader
 
         return revmax is null or { IsFiscalised: true } ? revmax : platform;
     }
+
+    /// <summary>Whether REVMax could hold this document's receipt.</summary>
+    /// <remarks>
+    /// Yes for anything but an invoice, when no last filing date is configured, and when the date is
+    /// unknown. A day's grace is allowed past the last filing day, because an invoice can be dated the day
+    /// after it was signed (<c>FiscalLinkVerifier</c> allows the same). A date is compared as it is given,
+    /// so a UTC time can only ask REVMax more often: our local day runs ahead of UTC.
+    /// </remarks>
+    private bool MayBeOnRevmax(ReceiptType receiptType, DateTime? notFiledBefore)
+        => receiptType != ReceiptType.FiscalInvoice
+           || _lastFilingDate is not { } lastFilingDate
+           || notFiledBefore is not { } earliest
+           || earliest.Date <= lastFilingDate.Date.AddDays(1);
 }
 
 /// <summary>Read-back against the REVMax device.</summary>
@@ -135,6 +200,17 @@ internal sealed class RevmaxFiscalReceiptReader : IFiscalReceiptReader
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
+        }
+        catch (Exception ex) when (RevmaxReachability.IsNoAnswer(ex))
+        {
+            // The client logs the outage itself, once. One line here, not the stack: on 2026-11-30 this
+            // warning carried a full stack 191 times, most of them for refusals the client threw itself.
+            logger.LogInformation(
+                "Fiscal receipt lookup for {ReceiptType} {DocNum} got no answer from REVMax: {Error}",
+                receiptType,
+                docNum,
+                ex.GetBaseException().Message);
+            return null;
         }
         catch (Exception ex)
         {

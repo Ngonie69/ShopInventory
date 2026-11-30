@@ -169,6 +169,26 @@ public sealed class MobileSalesOrderListTests : IDisposable
             "The open-only list never reached the driver:" + Environment.NewLine + thrown);
     }
 
+    [Fact]
+    public async Task A_caller_who_leaves_while_SAP_is_asked_gets_no_local_fallback()
+    {
+        // 2026-11-30: logged five times as "Failed to fetch sales orders from SAP, falling back to local DB",
+        // each followed by a local query nobody was waiting for.
+        using var leaving = new CancellationTokenSource();
+        var sap = StubProxy.For<ISAPServiceLayerClient>((method, _) =>
+        {
+            Assert.Equal(nameof(ISAPServiceLayerClient.GetSalesOrdersCountAsync), method.Name);
+            leaving.Cancel();
+            return Task.FromCanceled<int>(leaving.Token);
+        });
+        var logger = new CapturingLogger<GetAllSalesOrdersHandler>();
+        var handler = new GetAllSalesOrdersHandler(_context, sap, logger);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => handler.Handle(Query(status: null) with { Source = null }, leaving.Token));
+        Assert.Empty(logger.AtOrAbove(Microsoft.Extensions.Logging.LogLevel.Warning));
+    }
+
     private static GetAllSalesOrdersQuery Query(SalesOrderStatus? status) => new(
         Page: 1,
         PageSize: 50,

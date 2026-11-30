@@ -147,6 +147,11 @@ ORDER BY so.""DocNum"", inv.""DocDate"", inv.""DocNum""";
                 foreach (var docNum in missingDocNums)
                     lookupFailures[docNum] = $"Invoice #{docNum} lookup failed (SAP connection error)";
             }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                // The caller left. Nobody reads the answer, so ask SAP nothing more for it.
+                throw;
+            }
             catch (Exception ex)
             {
                 logger.LogWarning(ex, "Unexpected error while bulk-validating {Count} POD invoice numbers", missingDocNums.Count);
@@ -325,6 +330,11 @@ ORDER BY so.""DocNum"", inv.""DocDate"", inv.""DocNum""";
                 foreach (var docNum in rangeDocNums)
                     lookupFailures[docNum] = $"Sales order #{docNum} invoice lookup failed (SAP connection error)";
                 sapLookupFailed = true;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                // The caller left. Logged as "Unexpected error" before, eight times on 2026-11-30.
+                throw;
             }
             catch (Exception ex)
             {

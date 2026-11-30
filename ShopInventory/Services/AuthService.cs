@@ -237,8 +237,18 @@ public class AuthService : IAuthService
 
         if (!token.IsActive && !IsWithinRotationGrace(token))
         {
-            _logger.LogWarning("Inactive refresh token used from IP: {IpAddress}. Expired: {IsExpired}, Revoked: {IsRevoked}",
-                ipAddress, token.IsExpired, token.IsRevoked);
+            // Whose token, and how long after its rotation, is what tells a slow second refresh from a
+            // replay. On 2026-11-30 this warning fired five times with neither, so nobody could tell.
+            _logger.LogWarning(
+                "Inactive refresh token used from IP: {IpAddress}. Expired: {IsExpired}, Revoked: {IsRevoked}. "
+                + "User {UserId}; revoked {RevokedSecondsAgo:F0}s ago from IP {RevokedByIp} ({ReasonRevoked})",
+                ipAddress,
+                token.IsExpired,
+                token.IsRevoked,
+                token.UserId,
+                token.RevokedAt is { } revokedAt ? (DateTime.UtcNow - revokedAt).TotalSeconds : null,
+                token.RevokedByIp ?? "unknown",
+                token.ReasonRevoked ?? "no reason recorded");
             return null;
         }
 

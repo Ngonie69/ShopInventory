@@ -105,8 +105,13 @@ try
         .MinimumLevel.Override("Microsoft.AspNetCore", Serilog.Events.LogEventLevel.Warning)
         .MinimumLevel.Override("System", Serilog.Events.LogEventLevel.Warning)
         .Enrich.FromLogContext()
+        .Enrich.With<ShopInventory.Common.Logging.TraceSuffixEnricher>()
         .WriteTo.Console()
-        .WriteTo.File("logs/shopinventory-api-.log", rollingInterval: RollingInterval.Day, retainedFileCountLimit: 31));
+        .WriteTo.File(
+            "logs/shopinventory-api-.log",
+            outputTemplate: ShopInventory.Common.Logging.TraceSuffixEnricher.OutputTemplate,
+            rollingInterval: RollingInterval.Day,
+            retainedFileCountLimit: 31));
 
     // Add services to the container.
     builder.Services.AddControllers()
@@ -898,7 +903,9 @@ try
 
     // Shared by every RevmaxClient, so the next caller knows the device just failed to answer.
     builder.Services.AddSingleton<RevmaxReachability>();
-    builder.Services.AddHttpClient<IRevmaxClient, RevmaxClient>();
+    builder.Services.AddHttpClient<IRevmaxClient, RevmaxClient>()
+        .ConfigurePrimaryHttpMessageHandler(serviceProvider => RevmaxClient.CreatePrimaryHandler(
+            TimeSpan.FromSeconds(serviceProvider.GetRequiredService<IOptions<RevmaxSettings>>().Value.ConnectTimeoutSeconds)));
 
     // Register the Cartrack fleet telematics client — the vehicle half of the van sales departure
     // compliance report. Off unless a deployment turns it on: it is an external system with
@@ -1099,7 +1106,8 @@ try
         return revmax.Enabled
             ? new RevmaxHistoryFiscalReceiptReader(
                 platform,
-                new RevmaxFiscalReceiptReader(serviceProvider.GetRequiredService<IRevmaxClient>(), revmax))
+                new RevmaxFiscalReceiptReader(serviceProvider.GetRequiredService<IRevmaxClient>(), revmax),
+                revmax.LastFilingDate)
             : platform;
     });
 

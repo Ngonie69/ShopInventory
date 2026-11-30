@@ -136,11 +136,15 @@ public sealed class PickUpFailedFiscalReceiptsHandler(
         CancellationToken cancellationToken)
     {
         var document = candidate.Document;
+        var earliestOwnReceiptUtc = candidate.FirstRecordedAtUtc.AddHours(-Math.Max(0, settings.Value.ReceiptDateSlackHours));
         FiscalReceiptSnapshot? snapshot;
 
         try
         {
-            snapshot = await reader.TryLookupAsync(candidate.DocNum, document.ReceiptType, logger, cancellationToken);
+            // A receipt dated before earliestOwnReceiptUtc is not taken (below), so a device that stopped filing
+            // before then need not be asked.
+            snapshot = await reader.TryLookupAsync(
+                candidate.DocNum, document.ReceiptType, earliestOwnReceiptUtc, logger, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -155,6 +159,10 @@ public sealed class PickUpFailedFiscalReceiptsHandler(
         if (snapshot is null)
         {
             // "Could not find out" is not "not fiscalised", and it is what every other document would hear too.
+            // It still moves this document's next look-up on. Otherwise the oldest document is the one asked at
+            // the head of every pass for as long as the device is away: invoice 816586 was, every five minutes
+            // for nine hours on 2026-11-30, and nothing behind it was ever reached.
+            RecordMiss(candidate);
             result.StoppedBecause =
                 $"The fiscal device could not say whether it holds {document.Label} {candidate.DocNum}.";
             return false;
@@ -166,8 +174,6 @@ public sealed class PickUpFailedFiscalReceiptsHandler(
             RecordMiss(candidate);
             return true;
         }
-
-        var earliestOwnReceiptUtc = candidate.FirstRecordedAtUtc.AddHours(-Math.Max(0, settings.Value.ReceiptDateSlackHours));
 
         if (snapshot.TimestampUtc < earliestOwnReceiptUtc)
         {

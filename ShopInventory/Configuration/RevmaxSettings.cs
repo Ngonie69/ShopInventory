@@ -45,6 +45,16 @@ public class RevmaxSettings
     public int TimeoutSeconds { get; set; } = 90;
 
     /// <summary>
+    /// How long to wait for the device to accept a TCP connection, in seconds.
+    /// </summary>
+    /// <remarks>
+    /// The device is on the LAN and accepts in milliseconds when it is up. Without this the wait is the
+    /// operating system's, about 21 seconds on Windows, and on 2026-11-30, with the device switched off,
+    /// every receipt look-up (and every invoice PDF that made one) waited 86 seconds for four of them.
+    /// </remarks>
+    public int ConnectTimeoutSeconds { get; set; } = 5;
+
+    /// <summary>
     /// Default currency code (e.g., ZWG).
     /// </summary>
     public string DefaultCurrency { get; set; } = "ZWG";

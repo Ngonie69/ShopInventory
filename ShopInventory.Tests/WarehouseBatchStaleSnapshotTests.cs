@@ -123,6 +123,66 @@ public sealed class WarehouseBatchStaleSnapshotTests : IDisposable
         Assert.Equal(2, _sap.ListReads);
     }
 
+    // ── Past it, with a short wait for the refresh ──────────────────────────
+
+    /// <summary>
+    /// On 2026-11-30, 21 of the 23 stale pages had their refresh answer within 0.4 s of going out. With the
+    /// wait, those pages carry the new read instead of one up to an hour old.
+    /// </summary>
+    [Fact]
+    public async Task A_refresh_that_answers_inside_the_wait_answers_the_page()
+    {
+        var client = Client(staleWaitMilliseconds: 1000);
+        var first = await client.GetWarehouseBatchesForDisplayAsync(_warehouse);
+        _sap.Stocked = ["CHE011", "PIC003"];
+
+        _clock.Advance(Fresh);
+        var page = await client.GetWarehouseBatchesForDisplayAsync(_warehouse).WaitAsync(Wait);
+
+        Assert.False(page.IsStale);
+        Assert.Equal(first.ReadAtUtc + Fresh, page.ReadAtUtc);
+        Assert.Equal(["CHE011", "PIC003"], page.StockedItemCodes);
+        Assert.Equal(2, _sap.ListReads);
+    }
+
+    [Fact]
+    public async Task A_refresh_slower_than_the_wait_leaves_the_page_answered_from_the_last_read()
+    {
+        var client = Client(staleWaitMilliseconds: 1000);
+        var first = await client.GetWarehouseBatchesForDisplayAsync(_warehouse);
+        var gate = _sap.HangNextList();
+        _clock.Advance(Fresh);
+
+        var pending = client.GetWarehouseBatchesForDisplayAsync(_warehouse);
+        await _sap.WaitForListReadsAsync(2);
+        Assert.False(pending.IsCompleted);
+
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        var page = await pending.WaitAsync(Wait);
+
+        Assert.True(page.IsStale);
+        Assert.Equal(first.ReadAtUtc, page.ReadAtUtc);
+
+        // The refresh carries on behind the page and answers the next one.
+        gate.SetResult();
+        Assert.Equal(first.ReadAtUtc + Fresh, (await WaitForFreshAsync(client)).ReadAtUtc);
+    }
+
+    [Fact]
+    public async Task A_refresh_SAP_refuses_at_once_is_not_waited_for()
+    {
+        var client = Client(staleWaitMilliseconds: 1000);
+        var first = await client.GetWarehouseBatchesForDisplayAsync(_warehouse);
+        _sap.FailNextList(HttpStatusCode.NotFound);
+        _clock.Advance(Fresh);
+
+        // No clock advance: the failed refresh ends the wait, not the timer.
+        var page = await client.GetWarehouseBatchesForDisplayAsync(_warehouse).WaitAsync(Wait);
+
+        Assert.True(page.IsStale);
+        Assert.Equal(first.ReadAtUtc, page.ReadAtUtc);
+    }
+
     /// <summary>
     /// The refresh is background work whoever's page started it, so the stuck-read hold refuses a repeat of
     /// a read SAP is still working on and the read family's background limit applies to it.
@@ -391,7 +451,11 @@ public sealed class WarehouseBatchStaleSnapshotTests : IDisposable
 
     // ── Harness ─────────────────────────────────────────────────────────────
 
-    private SAPServiceLayerClient Client(int freshMinutes = 10, int maxStaleMinutes = 60)
+    /// <param name="staleWaitMilliseconds">
+    /// Zero unless a test is about the wait, so the tests above pin what a stale page does when it answers
+    /// at once. The wait runs on <see cref="ManualClock"/>, so it ends only when a test advances the clock.
+    /// </param>
+    private SAPServiceLayerClient Client(int freshMinutes = 10, int maxStaleMinutes = 60, int staleWaitMilliseconds = 0)
     {
         var httpClient = new HttpClient(_sap) { BaseAddress = new Uri("https://sap.invalid/b1s/v1/") };
         var services = new ServiceCollection().BuildServiceProvider();
@@ -405,7 +469,8 @@ public sealed class WarehouseBatchStaleSnapshotTests : IDisposable
                 Enabled = true,
                 WarehouseBatchSnapshotFreshMinutes = freshMinutes,
                 WarehouseBatchSnapshotMaxStaleMinutes = maxStaleMinutes,
-                WarehouseBatchSnapshotLoadWaitSeconds = 10
+                WarehouseBatchSnapshotLoadWaitSeconds = 10,
+                WarehouseBatchSnapshotStaleWaitMilliseconds = staleWaitMilliseconds
             }),
             new StubHostEnvironment(),
             NullLogger<SAPServiceLayerClient>.Instance,

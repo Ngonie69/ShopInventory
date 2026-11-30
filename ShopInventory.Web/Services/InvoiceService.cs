@@ -181,11 +181,33 @@ public class InvoiceService : IInvoiceService
         return await response.Content.ReadFromJsonAsync<InvoiceDto>();
     }
 
+    /// <summary>
+    /// Asks the API to fiscalise one posted invoice: one press of Fiscalise.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The request carries an <c>Idempotency-Key</c>, as every other write to <c>/api/invoice</c> from here
+    /// does. Without one the API logged "No Idempotency-Key provided for business-critical path" on every
+    /// press (2026-11-30 07:31, invoice 824078), and the same request arriving twice — a proxy or a
+    /// connection retrying it — would be submitted twice.
+    /// </para>
+    /// <para>
+    /// The key is fresh for each press, never one per invoice. This route answers 200 even when the
+    /// fiscalisation failed (<c>Success: false</c>), and the API's idempotency middleware remembers any 2xx
+    /// for an hour and answers a repeat of its key with "duplicate request". A per-invoice key would
+    /// therefore refuse the next press after a failure for the rest of that hour, which is exactly when
+    /// someone presses again. Two presses at once are already prevented by the callers, which disable the
+    /// button while one is in flight.
+    /// </para>
+    /// </remarks>
     public async Task<FiscalizationResult> FiscalizeInvoiceAsync(int docEntry)
     {
         try
         {
-            var response = await _httpClient.PostAsync($"api/invoice/{docEntry}/fiscalize", null);
+            using var request = new HttpRequestMessage(HttpMethod.Post, $"api/invoice/{docEntry}/fiscalize");
+            request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
+
+            var response = await _httpClient.SendAsync(request);
             if (response.IsSuccessStatusCode)
             {
                 return await response.Content.ReadFromJsonAsync<FiscalizationResult>()

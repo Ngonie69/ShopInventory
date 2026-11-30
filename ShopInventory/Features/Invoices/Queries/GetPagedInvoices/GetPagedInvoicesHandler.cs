@@ -59,6 +59,11 @@ public sealed class GetPagedInvoicesHandler(
                 ? await GetSapPageAsync(request, cancellationToken)
                 : await GetScannedPageAsync(request, cancellationToken);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // The caller left. Not an error, and not Invoice.CreationFailed, which is what it read as before.
+            throw;
+        }
         catch (TaskCanceledException ex) when (ex.InnerException is TimeoutException)
         {
             logger.LogError(ex, "Timeout connecting to SAP Service Layer");

@@ -9062,7 +9062,9 @@ ORDER BY T1."WhsCode", T1."ItemCode"
             .Where(stock => !string.IsNullOrWhiteSpace(stock.ItemCode) && requested.Contains(stock.ItemCode))
             .ToList();
 
-        _logger.LogInformation("Retrieved stock quantities for {ItemCount} requested items in warehouse {Warehouse}, matched {MatchedCount}",
+        // Debug: the handler that asked logs the same read at Information ("Retrieved stock for ..."), so this
+        // line only doubled it (127 of them on 2026-11-30).
+        _logger.LogDebug("Retrieved stock quantities for {ItemCount} requested items in warehouse {Warehouse}, matched {MatchedCount}",
             codes.Count, warehouseCode, stocks.Count);
         return stocks;
     }

@@ -272,7 +272,9 @@ public sealed class GetVanSalesFiscalLeaseHandler(
                 string.Join(", ", unmappedGroups.Order()));
         }
 
-        logger.LogInformation(
+        // Debug: every handset asks for this on each sync, and the answer is the same table every time (116
+        // identical lines in nine hours on 2026-11-30). The unmapped-group warning above is the one to read.
+        logger.LogDebug(
             "Issued an office-fiscalised van sales tax table with {Provider} tax ids: {TaxCount} taxes, "
             + "{ItemCount} items. No signing authority is leased, because the office fiscalises these sales.",
             provider,

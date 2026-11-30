@@ -25,6 +25,7 @@ public sealed class RevmaxReachability(TimeProvider? timeProvider = null)
 
     private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
     private long _refuseUntilTicks;
+    private long _downSinceTicks;
 
     /// <summary>
     /// The time until which reads are refused, or null when the device should be asked.
@@ -40,12 +41,39 @@ public sealed class RevmaxReachability(TimeProvider? timeProvider = null)
         }
     }
 
+    /// <summary>
+    /// Since when the device has not answered, or null while it is answering. Unlike
+    /// <see cref="RefusingUntil"/>, this lasts until the device answers again, not one cooldown.
+    /// </summary>
+    public DateTimeOffset? DownSince
+    {
+        get
+        {
+            var since = Interlocked.Read(ref _downSinceTicks);
+            return since == 0 ? null : new DateTimeOffset(since, TimeSpan.Zero);
+        }
+    }
+
     /// <summary>Records that a request got no answer: it timed out or could not connect.</summary>
-    public void MarkUnreachable() =>
-        Interlocked.Exchange(ref _refuseUntilTicks, (_timeProvider.GetUtcNow() + Cooldown).UtcTicks);
+    /// <returns>
+    /// True when this starts an outage, false when the device was already not answering. On
+    /// 2026-11-30 every failed read logged the same warning, with its stack, for nine hours.
+    /// </returns>
+    public bool MarkUnreachable()
+    {
+        var now = _timeProvider.GetUtcNow();
+        Interlocked.Exchange(ref _refuseUntilTicks, (now + Cooldown).UtcTicks);
+        return Interlocked.CompareExchange(ref _downSinceTicks, now.UtcTicks, 0) == 0;
+    }
 
     /// <summary>Records that the device answered, whatever it said.</summary>
-    public void MarkAnswered() => Interlocked.Exchange(ref _refuseUntilTicks, 0);
+    /// <returns>How long it had not answered, or null when it was not down.</returns>
+    public TimeSpan? MarkAnswered()
+    {
+        Interlocked.Exchange(ref _refuseUntilTicks, 0);
+        var since = Interlocked.Exchange(ref _downSinceTicks, 0);
+        return since == 0 ? null : _timeProvider.GetUtcNow() - new DateTimeOffset(since, TimeSpan.Zero);
+    }
 
     /// <summary>
     /// True when <paramref name="exception"/>, or one it wraps, says the device did not answer at all:
