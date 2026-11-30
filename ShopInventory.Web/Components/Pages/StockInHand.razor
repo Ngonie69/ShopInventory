@@ -14,6 +14,10 @@
    the Service Layer. So a past moment is only available for warehouses the morning fetch covers
    (the shops and vans), from the day their ledger began, and committed is not kept historically.
 
+   Print stock sheet prints the paper a stock take is counted on (StockTakeSheetBuilder): the items
+   the warehouse carries now, with an empty Counted box beside each. It is a blind count unless
+   SAP's quantity is switched on.
+
    Built on the dashboard kit plus stock-in-hand.css. Drawn in the "Dispatch & Shop Stock
    Dashboards" design canvas (2026-11-18). *@
 
@@ -51,6 +55,11 @@
                         <DashIcon Name="arrow-down" Size="15" />
                         @(isExporting ? "Making the workbook…" : "Export to Excel")
                     </button>
+                    <button type="button" class="dsh-btn dsh-btn-ghost" aria-expanded="@(sheetOpen ? "true" : "false")"
+                            aria-controls="sih-sheet" @onclick="ToggleSheetAsync">
+                        <DashIcon Name="printer" Size="15" />
+                        Print stock sheet
+                    </button>
                 }
             </div>
         </div>
@@ -80,6 +89,92 @@
         }
         else
         {
+            @if (sheetOpen)
+            {
+                @* The stock take sheet always lists what SAP holds now, whatever moment the page shows:
+                   a count is made against today's shelf. *@
+                <section class="dsh-panel sih-sheet" id="sih-sheet" aria-labelledby="sih-sheet-heading">
+                    <header class="dsh-panel-head">
+                        <span class="dsh-panel-icon"><DashIcon Name="printer" Size="15" /></span>
+                        <h2 id="sih-sheet-heading">Print a stock take sheet</h2>
+                        <span class="sih-count">@WarehouseLabel</span>
+                    </header>
+
+                    @if (sheetLoading)
+                    {
+                        <div class="dsh-state" role="status">
+                            <span class="dsh-spin" aria-hidden="true"></span>
+                            <span>Reading the warehouse's stock…</span>
+                        </div>
+                    }
+                    else if (sheetError is not null)
+                    {
+                        <div class="dsh-state" role="alert">@sheetError</div>
+                    }
+                    else
+                    {
+                        <div class="sih-sheet-body">
+                            <div class="sih-sheet-opt">
+                                <span class="sih-pick-label" id="sih-sheet-items">Items</span>
+                                <div class="sih-chips" role="group" aria-labelledby="sih-sheet-items">
+                                    <button type="button" class="sih-chip @(!sheetOptions.OnHandOnly ? "is-on" : null)"
+                                            aria-pressed="@(!sheetOptions.OnHandOnly ? "true" : "false")"
+                                            @onclick="() => sheetOptions = sheetOptions with { OnHandOnly = false }">
+                                        Everything it carries <span class="sih-chip-n">@sheetRows.Count</span>
+                                    </button>
+                                    <button type="button" class="sih-chip @(sheetOptions.OnHandOnly ? "is-on" : null)"
+                                            aria-pressed="@(sheetOptions.OnHandOnly ? "true" : "false")"
+                                            @onclick="() => sheetOptions = sheetOptions with { OnHandOnly = true }">
+                                        On hand only <span class="sih-chip-n">@sheetRows.Count(row => row.Now > 0)</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="sih-sheet-opt">
+                                <span class="sih-pick-label" id="sih-sheet-order">Order</span>
+                                <div class="sih-chips" role="group" aria-labelledby="sih-sheet-order">
+                                    <button type="button" class="sih-chip @(!sheetOptions.OrderByCode ? "is-on" : null)"
+                                            aria-pressed="@(!sheetOptions.OrderByCode ? "true" : "false")"
+                                            @onclick="() => sheetOptions = sheetOptions with { OrderByCode = false }">
+                                        By name
+                                    </button>
+                                    <button type="button" class="sih-chip @(sheetOptions.OrderByCode ? "is-on" : null)"
+                                            aria-pressed="@(sheetOptions.OrderByCode ? "true" : "false")"
+                                            @onclick="() => sheetOptions = sheetOptions with { OrderByCode = true }">
+                                        By item code
+                                    </button>
+                                </div>
+                            </div>
+
+                            <button type="button" class="sih-switch" role="switch"
+                                    aria-checked="@(sheetOptions.ShowSystemQuantity ? "true" : "false")"
+                                    @onclick="() => sheetOptions = sheetOptions with { ShowSystemQuantity = !sheetOptions.ShowSystemQuantity }">
+                                <span class="sih-switch-track" aria-hidden="true"><span class="sih-switch-knob"></span></span>
+                                <span class="sih-switch-text">
+                                    <span class="sih-switch-label">Show SAP's quantity</span>
+                                    <span class="sih-switch-sub">
+                                        @(sheetOptions.ShowSystemQuantity
+                                            ? "Each line shows what SAP holds, so counters can see what is expected."
+                                            : "Off makes it a blind count: counters write what they find, not what SAP expects.")
+                                    </span>
+                                </span>
+                            </button>
+                        </div>
+
+                        <footer class="sih-sheet-foot">
+                            <span class="sih-sheet-sum">
+                                @SheetSummary
+                            </span>
+                            <button type="button" class="dsh-btn dsh-btn-quiet" @onclick="CloseSheet">Cancel</button>
+                            <button type="button" class="dsh-btn dsh-btn-primary" @onclick="PrintSheetAsync" disabled="@isPrintingSheet">
+                                <DashIcon Name="printer" Size="15" />
+                                @(isPrintingSheet ? "Preparing…" : "Print")
+                            </button>
+                        </footer>
+                    }
+                </section>
+            }
+
             <section class="sih-moment" aria-label="Moment">
                 <div class="sih-presets" role="group" aria-label="As at">
                     @foreach (var preset in Presets)
