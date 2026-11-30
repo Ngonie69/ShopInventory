@@ -94,6 +94,10 @@ public partial class VanSalesInvoices : ComponentBase, IDisposable
 
     // Posting and fiscalising are the cashier's; a manager reads this page.
     private bool canWrite;
+
+    // Crediting is narrower: the cashier posts and fiscalises here and credits nothing, so it is
+    // offered only the credits an invoice already carries, to read.
+    private bool canCredit;
     private bool isExporting;
     private string? loadError;
     private DateTime? readAt;
@@ -333,6 +337,8 @@ public partial class VanSalesInvoices : ComponentBase, IDisposable
         // and fiscalise buttons only appear in this drawer.
         canWrite = AuthenticationStateTask is not null &&
                    UserRoles.IsInAnyRole((await AuthenticationStateTask).User, UserRoles.DesktopSaleWriteRoles);
+        canCredit = AuthenticationStateTask is not null &&
+                    UserRoles.IsInAnyRole((await AuthenticationStateTask).User, UserRoles.DesktopSaleCreditRoles);
         detailReference = reference;
         detail = null;
         detailError = null;

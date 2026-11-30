@@ -172,12 +172,21 @@ public static class UserRoles
     public const string SystemSetupRoles = "Admin,Cashier,StockController";
 
     /// <summary>
-    /// Who may post, fiscalise, consolidate or credit a till, vending or van sale. The pages that list
-    /// those sales also admit the manager, who reads them and does none of it. Must match the API:
-    /// DesktopIntegrationController's post, fiscalise, post-batch and consolidate, and
-    /// DesktopCreditNotesController's writes.
+    /// Who may post, fiscalise or consolidate a till, vending or van sale. The pages that list those
+    /// sales also admit the manager, who reads them and does none of it. Crediting one is narrower:
+    /// <see cref="DesktopSaleCreditRoles"/>. Must match the API: DesktopIntegrationController's post,
+    /// fiscalise, post-batch and consolidate.
     /// </summary>
     public const string DesktopSaleWriteRoles = "Admin,Cashier";
+
+    /// <summary>
+    /// Who may raise or continue a credit note against a till, vending or van sale. Not the cashier, who
+    /// reads those sales on /desktop-sales, /vending/sales and /van-sales/invoices and credits none of
+    /// them (2026-11-30); nor the manager. The cart vendor credits the returns handed back at its own
+    /// cart, which the API confines to its own warehouse. Must match DesktopCreditNotesController's
+    /// writes; <c>CashierDesktopSaleCreditAccessTests</c> pins the two.
+    /// </summary>
+    public const string DesktopSaleCreditRoles = "Admin,CartVendor";
     public const string InvoicingRoles = "Admin,Cashier";
 
     /// <summary>

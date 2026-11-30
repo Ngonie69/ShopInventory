@@ -664,10 +664,22 @@
                    when the invoice posts; the dialog says which of the two it is doing. *@
                 @if (detail is not null && !string.IsNullOrWhiteSpace(detail.Invoice.FiscalReceiptNumber))
                 {
-                    <button type="button" class="vsd-btn vsd-btn-primary" @onclick="OpenCredit">
-                        <i class="ph ph-arrow-u-up-left" aria-hidden="true"></i>
-                        <span>Credit notes</span>
-                    </button>
+                    @if (canCredit)
+                    {
+                        <button type="button" class="vsd-btn vsd-btn-primary" @onclick="OpenCredit">
+                            <i class="ph ph-arrow-u-up-left" aria-hidden="true"></i>
+                            <span>Credit notes</span>
+                        </button>
+                    }
+                    else if (detail.CreditNotes.Count > 0)
+                    {
+                        @* A reader — the cashier, the manager — reads the credits the invoice carries in
+                           the dialog, which opens without its form. *@
+                        <button type="button" class="vsd-btn vsd-btn-ghost" @onclick="OpenCredit">
+                            <i class="ph ph-eye" aria-hidden="true"></i>
+                            <span>View credit notes</span>
+                        </button>
+                    }
                 }
                 @* The two levers /desktop-sales offers on a held sale, on the same terms: only where the API's
                    own rule allows, so a button shown here is one the API accepts. The API asks the device for an

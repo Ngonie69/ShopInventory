@@ -409,15 +409,15 @@
     [CascadingParameter] private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
 
     /// <summary>
-    /// Whether this user may raise or continue a credit. A manager opens the dialog to read a sale's
-    /// credits and is not offered the form: the API refuses a manager every credit write.
+    /// Whether this user may raise or continue a credit. A manager or a cashier opens the dialog to read
+    /// a sale's credits and is not offered the form: the API refuses both every credit write.
     /// </summary>
     private bool mayRaise;
 
     protected override async Task OnParametersSetAsync()
     {
         mayRaise = AuthenticationStateTask is not null &&
-                   UserRoles.IsInAnyRole((await AuthenticationStateTask).User, UserRoles.DesktopSaleWriteRoles);
+                   UserRoles.IsInAnyRole((await AuthenticationStateTask).User, UserRoles.DesktopSaleCreditRoles);
 
         if (string.IsNullOrEmpty(Reference))
         {

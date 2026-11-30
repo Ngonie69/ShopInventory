@@ -1279,10 +1279,22 @@
                 <button type="button" class="ops-btn ops-btn-ghost" @onclick="CloseDrawer">Close</button>
                 @if (string.Equals(selectedSale.FiscalizationStatus, "Success", StringComparison.OrdinalIgnoreCase))
                 {
-                    <button type="button" class="ops-btn ops-btn-primary" @onclick="OpenDesktopCredit">
-                        <i class="ph ph-arrow-u-up-left" aria-hidden="true"></i>
-                        Credit notes
-                    </button>
+                    @if (canCredit)
+                    {
+                        <button type="button" class="ops-btn ops-btn-primary" @onclick="OpenDesktopCredit">
+                            <i class="ph ph-arrow-u-up-left" aria-hidden="true"></i>
+                            Credit notes
+                        </button>
+                    }
+                    else if (drawerCredits.Count > 0)
+                    {
+                        @* A reader — the cashier, the manager — is offered the credits the sale already
+                           carries, to read in the dialog, and nothing to raise one with. *@
+                        <button type="button" class="ops-btn ops-btn-ghost" @onclick="OpenDesktopCredit">
+                            <i class="ph ph-eye" aria-hidden="true"></i>
+                            View credit notes
+                        </button>
+                    }
                 }
                 @if (canWrite && selectedSale.CanRetryFiscalisation)
                 {
@@ -1718,6 +1730,10 @@
 
     // Posting, fiscalising and consolidating are the cashier's; a manager reads this page.
     private bool canWrite;
+
+    // Crediting a sale is narrower than posting it: a cashier posts and fiscalises here and credits
+    // nothing, so it is offered only the credits a sale already carries, to read.
+    private bool canCredit;
     private bool isConsolidating;
     private bool isExporting;
     private bool showConsolidate;
@@ -1893,6 +1909,8 @@
     {
         canWrite = AuthenticationStateTask is not null &&
                    UserRoles.IsInAnyRole((await AuthenticationStateTask).User, UserRoles.DesktopSaleWriteRoles);
+        canCredit = AuthenticationStateTask is not null &&
+                    UserRoles.IsInAnyRole((await AuthenticationStateTask).User, UserRoles.DesktopSaleCreditRoles);
         isAdmin = AuthenticationStateTask is not null &&
                   (await AuthenticationStateTask).User.IsInRole(UserRoles.Admin);
         filterFromDate = DateTime.Today;

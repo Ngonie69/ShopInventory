@@ -94,13 +94,16 @@ public sealed class DesktopCreditNoteDialogRenderTests
     }
 
     /// <summary>
-    /// A manager opens the dialog to read a sale's credits. The API refuses a manager every credit
-    /// write, so the form and both actions are not offered; the receipt still is.
+    /// A manager or a cashier opens the dialog to read a sale's credits. The API refuses both every
+    /// credit write (the cashier since 2026-11-30), so the form and both actions are not offered; the
+    /// receipt still is.
     /// </summary>
-    [Fact]
-    public async Task A_manager_reads_the_sale_without_being_offered_the_form()
+    [Theory]
+    [InlineData("Manager")]
+    [InlineData("Cashier")]
+    public async Task A_reader_sees_the_sale_without_being_offered_the_form(string role)
     {
-        var html = await RenderAsync(Form(saleInSap: true, sapDocNum: 48213), role: "Manager");
+        var html = await RenderAsync(Form(saleInSap: true, sapDocNum: 48213), role: role);
 
         Assert.Contains(Reference, html);
         Assert.Contains("invoice #48213", html);
@@ -145,7 +148,7 @@ public sealed class DesktopCreditNoteDialogRenderTests
         DesktopCreditForm? form,
         string? reference = Reference,
         string? prepareError = null,
-        string role = "Cashier")
+        string role = "Admin")
     {
         var services = new ServiceCollection();
         services.AddLogging();

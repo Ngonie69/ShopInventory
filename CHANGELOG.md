@@ -69,6 +69,15 @@ otherwise be surprised.
 
 ### Changed
 
+- **A cashier reads the shop, vending and van sales and no longer credits them.** Cashier now has the
+  Shop & Vending Sales link (`/desktop-sales`), and keeps posting and fiscalising those sales.
+  `POST /api/DesktopIntegration/sales/{reference}/credit-notes` and its `/{id}/reconcile` and
+  `/{id}/continue` now answer 403 to a Cashier. They still admit Admin, ApiUser and CartVendor, and a
+  cart vendor that also holds Cashier still credits through its CartVendor role. On Shop & Vending
+  Sales, Vending Sales and Van Invoices, a cashier or a manager sees **View credit notes** (read only)
+  in place of **Credit notes**, and only on a sale that already has credits. SAP credit notes at
+  `/credit-notes/create` are unchanged.
+
 - **Stored SAP queries ask for their decimals as text, and a read SAP never answers is not sent again.**
   A Service Layer worker writing a decimal into a `SQLQueries` answer can stall for good, at a full core
   and up to 8 GB; on 23 Nov 2026 thirteen of them held 76.8 GB on the SAP server and HANA's index server
