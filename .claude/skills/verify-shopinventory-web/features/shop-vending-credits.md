@@ -17,6 +17,11 @@ quantities, rankings, shares, comparisons, margin) are never reduced.
 - `/vending/sales` — a credited settlement's mark, and the month card's note
 - Each page's Excel export, the review PDF and email, and the nightly end-of-day email (covered by
   unit tests that reopen the bytes, not by this drive)
+- Who may credit (2026-11-30). An Admin or a CartVendor gets **Credit notes** / **Credit** on
+  `/desktop-sales`, `/vending/sales` and `/van-sales/invoices`. A Cashier or a Manager gets **View
+  credit notes** / **View**, and only on a sale that already carries credits. The dialog opens for
+  them without its form. To prove it live, drive it signed in as a local Cashier account, as well
+  as Admin.
 
 ## How to get to it (user POV)
 

@@ -463,19 +463,21 @@
             <AuthorizeView Roles="@UserRoles.VendingRoles" Context="tillsCtx">
                 <Authorized>
                     <NavSection Title="Tills & Vending">
-                        @* The page and the API behind it admit Cashier as well; the link is
-                           kept to the roles that review the tills rather than run one. *@
-                        <AuthorizeView Roles="Admin,Manager" Context="tillSalesCtx">
+                        @* Every role in this section reads the shops' and vending sales here. A
+                           cashier reads them and credits none (2026-11-30): the credit dialog
+                           offers its form to UserRoles.DesktopSaleCreditRoles alone. *@
+                        <NavLink class="snav-link" href="/desktop-sales" Match="NavLinkMatch.Prefix">
+                            <span class="snav-icon">
+                                <i class="ph ph-storefront" aria-hidden="true"></i>
+                            </span>
+                            <span class="snav-text">Shop &amp; Vending Sales</span>
+                        </NavLink>
+                        @* Every credit raised against those sales, and the SAP memos still owed.
+                           Its own path rather than under /desktop-sales, which matches by prefix
+                           and would light both links at once. Kept to the roles that chase
+                           credits; a cashier raises none. *@
+                        <AuthorizeView Roles="Admin,Manager" Context="tillCreditsCtx">
                             <Authorized>
-                                <NavLink class="snav-link" href="/desktop-sales" Match="NavLinkMatch.Prefix">
-                                    <span class="snav-icon">
-                                        <i class="ph ph-storefront" aria-hidden="true"></i>
-                                    </span>
-                                    <span class="snav-text">Shop &amp; Vending Sales</span>
-                                </NavLink>
-                                @* Every credit raised against those sales, and the SAP memos still owed.
-                                   Its own path rather than under /desktop-sales, which matches by prefix
-                                   and would light both links at once. *@
                                 <NavLink class="snav-link sub-link" href="/desktop-credit-notes" Match="NavLinkMatch.All">
                                     <span class="snav-icon">
                                         <i class="ph ph-receipt-x" aria-hidden="true"></i>
@@ -486,11 +488,10 @@
                         </AuthorizeView>
                         @* The day's incoming payment per partner, the invoices it settles and the
                            G/L accounts each partner posts to. Kept beside Shop & Vending Sales because the
-                           payments settle those sales; the API reads it for these three roles. A
-                           Cashier has no Shop & Vending Sales link, so it is only indented beneath one. *@
+                           payments settle those sales; the API reads it for these three roles. *@
                         <AuthorizeView Roles="Admin,Manager,Cashier" Context="dailyPaymentsCtx">
                             <Authorized>
-                                <NavLink class="@(dailyPaymentsCtx.User.IsInRole("Admin") || dailyPaymentsCtx.User.IsInRole("Manager") ? "snav-link sub-link" : "snav-link")" href="/reports/desktop-sales/payments" Match="NavLinkMatch.All">
+                                <NavLink class="snav-link sub-link" href="/reports/desktop-sales/payments" Match="NavLinkMatch.All">
                                     <span class="snav-icon">
                                         <i class="ph ph-hand-coins" aria-hidden="true"></i>
                                     </span>

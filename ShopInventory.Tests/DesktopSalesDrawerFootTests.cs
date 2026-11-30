@@ -69,6 +69,50 @@ public sealed class DesktopSalesDrawerFootTests
         Assert.DoesNotContain("Post to SAP", foot);
     }
 
+    // ---- Crediting the sale (2026-11-30: the cashier reads Shop & Vending Sales and credits none) ----
+
+    private static DesktopSaleDto SignedSale() =>
+        Sale(fiscal: "Success", fiscaliseRefusal: "This sale is already fiscalised.", postRefusal: null, withoutReceipt: false);
+
+    private static readonly DesktopCreditNoteResult EarlierCredit = new(
+        Guid.NewGuid(), "DCN-KEF-TST-20261109-0000000000AA-1", "Fiscalised", 2.15m, "USD", "Damaged",
+        "KEF-TST-20261109-0000000000AA", new DateTime(2026, 11, 10, 8, 0, 0, DateTimeKind.Utc),
+        null, null, "90211", null, DesktopCreditSapStatuses.Deferred, CreditNumber: "CN10001");
+
+    [Fact]
+    public async Task An_admin_is_offered_the_credit_form_on_a_signed_sale()
+    {
+        var foot = await FootAsync("Admin", SignedSale());
+
+        Assert.Contains("Credit notes", foot);
+        Assert.Contains("ph-arrow-u-up-left", foot);
+    }
+
+    [Fact]
+    public async Task A_cashier_is_offered_no_credit_on_a_signed_sale()
+    {
+        var foot = await FootAsync("Cashier", SignedSale());
+
+        Assert.DoesNotContain("Credit notes", foot);
+        Assert.DoesNotContain("View credit notes", foot);
+        Assert.DoesNotContain("ph-arrow-u-up-left", foot);
+    }
+
+    /// <summary>
+    /// A sale already credited is still a cashier's to read: the dialog opens without its form, which
+    /// <c>DesktopCreditNoteDialogRenderTests</c> pins.
+    /// </summary>
+    [Theory]
+    [InlineData("Cashier")]
+    [InlineData("Manager")]
+    public async Task A_reader_may_read_the_credits_a_sale_already_carries(string role)
+    {
+        var foot = await FootAsync(role, SignedSale(), credits: [EarlierCredit]);
+
+        Assert.Contains("View credit notes", foot);
+        Assert.DoesNotContain("ph-arrow-u-up-left", foot);
+    }
+
     private static DesktopSaleDto Sale(string fiscal, string? fiscaliseRefusal, string? postRefusal, bool withoutReceipt) => new()
     {
         Id = 1,
@@ -93,7 +137,7 @@ public sealed class DesktopSalesDrawerFootTests
     };
 
     /// <summary>Renders the page with one sale, opens its drawer and returns the drawer's footer.</summary>
-    private static async Task<string> FootAsync(string role, DesktopSaleDto sale)
+    private static async Task<string> FootAsync(string role, DesktopSaleDto sale, List<DesktopCreditNoteResult>? credits = null)
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -105,6 +149,9 @@ public sealed class DesktopSalesDrawerFootTests
                     new DesktopSalesListResponse { Sales = [sale], TotalCount = 1, Page = 1, PageSize = 50 }, null)),
             nameof(IDesktopIntegrationService.GetEndOfDayReportAsync) =>
                 Task.FromResult<(EndOfDayReportDto?, string?)>((null, null)),
+            // The drawer reads a signed sale's credits as it opens.
+            nameof(IDesktopIntegrationService.GetCreditNotesAsync) when credits is not null =>
+                Task.FromResult(credits),
             _ => throw new InvalidOperationException($"IDesktopIntegrationService.{method.Name} was not expected.")
         }));
         // The page subscribes to two pushes, unsubscribes on dispose and shows whether the hub is live.

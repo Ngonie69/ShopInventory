@@ -290,7 +290,7 @@
                         <th class="vend-num">Amount</th>
                         <th>Method</th>
                         <th>Status</th>
-                        <th class="vend-num vend-credit-col">Credit</th>
+                        <th class="vend-num vend-credit-col">@(canCredit ? "Credit" : "Credits")</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -363,9 +363,20 @@
                             <td class="vend-num vend-credit-col">
                                 @if (string.Equals(sale.FiscalizationStatus, "Success", StringComparison.OrdinalIgnoreCase))
                                 {
-                                    <button type="button" class="shop-btn shop-btn-ghost"
-                                            @onclick:stopPropagation="true"
-                                            @onclick="() => creditSale = sale">Credit</button>
+                                    @if (canCredit)
+                                    {
+                                        <button type="button" class="shop-btn shop-btn-ghost"
+                                                @onclick:stopPropagation="true"
+                                                @onclick="() => creditSale = sale">Credit</button>
+                                    }
+                                    else if (sale.CreditedAmount > 0)
+                                    {
+                                        @* A cashier or a manager reads the credits a sale carries and
+                                           raises none: the dialog opens without its form. *@
+                                        <button type="button" class="shop-btn shop-btn-ghost"
+                                                @onclick:stopPropagation="true"
+                                                @onclick="() => creditSale = sale">View</button>
+                                    }
                                 }
                             </td>
                         </tr>
@@ -415,6 +426,14 @@
     /// </summary>
     private DesktopSaleDto? creditSale;
 
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
+
+    /// <summary>
+    /// Whether this user may raise a credit, as the dialog decides it. The cashier and the manager read
+    /// this page and credit nothing, so neither is offered a Credit button.
+    /// </summary>
+    private bool canCredit;
+
     /// <summary>
     /// Re-reads the page after the dialog closes, so a sale just credited shows its new state rather
     /// than the one it had when the list was loaded.
@@ -456,6 +475,9 @@
 
     protected override async Task OnInitializedAsync()
     {
+        canCredit = AuthenticationStateTask is not null &&
+                    UserRoles.IsInAnyRole((await AuthenticationStateTask).User, UserRoles.DesktopSaleCreditRoles);
+
         try
         {
             overview = await VendingService.GetOverviewAsync();

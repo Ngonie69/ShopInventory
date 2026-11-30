@@ -185,6 +185,7 @@ Finance
     Create Payment  /payments/create
     G/L Accounts  /gl-accounts
 Tills & Vending
+    Shop & Vending Sales  /desktop-sales
     Daily Incoming Payments  /reports/desktop-sales/payments
     Depots & Vendors  /vending
     Vending Sales  /vending/sales
