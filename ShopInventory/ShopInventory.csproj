@@ -44,7 +44,7 @@
     <PackageReference Include="Quartz.Extensions.Hosting" Version="3.22.11" />
     <PackageReference Include="Quartz.Serialization.SystemTextJson" Version="3.22.11" />
     <PackageReference Include="Serilog.AspNetCore" Version="10.0.0" />
-    <PackageReference Include="SkiaSharp" Version="4.157.0" />
+    <PackageReference Include="SkiaSharp" Version="4.158.0" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="11.0.1" />
     <PackageReference Include="Swashbuckle.AspNetCore.Annotations" Version="11.0.1" />
   </ItemGroup>
