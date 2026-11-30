@@ -10,8 +10,9 @@ that list cannot be read. The note is printed on the credit receipt after the re
 to its own warehouse). A cashier reads Shop & Vending Sales, Vending Sales and Van Invoices and credits
 none of them (2026-11-30). A manager credits none either. Neither is offered **Credit notes**. Where a
 sale already carries credits, they get **View credit notes**, which opens the dialog without its form.
-The API refuses both on every credit write (`DesktopCreditNotesController.CreditWriteRoles`; the Web's
-copy is `UserRoles.DesktopSaleCreditRoles`, and `CashierDesktopSaleCreditAccessTests` pins the two).
+The API refuses both on every credit write. `DesktopCreditNotesController`'s writes admit
+`Admin,ApiUser,CartVendor`, the Web's copy is `UserRoles.DesktopSaleCreditRoles`, and
+`CashierDesktopSaleCreditAccessTests` pins the two.
 Posting and fiscalising those sales stay with the cashier.
 
 The form has two actions:
