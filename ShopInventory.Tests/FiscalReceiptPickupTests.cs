@@ -285,6 +285,46 @@ public sealed class FiscalReceiptPickupTests : IDisposable
     }
 
     [Fact]
+    public async Task A_document_the_device_could_not_answer_for_waits_its_back_off_and_does_not_hold_up_the_rest()
+    {
+        // 2026-11-30: invoice 816586 was the first asked, and the pass stopped on it, every five minutes for nine
+        // hours. Nothing behind it was ever reached.
+        await AddRow(Invoice, 790051, "Failed", minutesAgo: 40);
+        await AddRow(Invoice, 790052, "Failed", minutesAgo: 30);
+        _device.Unreachable = true;
+
+        Assert.NotNull((await Pass()).StoppedBecause);
+        Assert.Equal([(ReceiptType.FiscalInvoice, 790051)], _device.Asked);
+
+        // The next pass, five minutes on: 790051 is inside its 10-minute wait, so 790052 is asked instead.
+        _device.Asked.Clear();
+        _device.Unreachable = false;
+        _device.Holds(ReceiptType.FiscalInvoice, 790052, receiptGlobalNo: 6252);
+
+        var next = await Pass(minutesFromNow: 5);
+
+        Assert.Equal([(ReceiptType.FiscalInvoice, 790052)], _device.Asked);
+        Assert.Equal(1, next.PickedUp);
+
+        // And 790051 is asked again once its wait is over.
+        _device.Asked.Clear();
+        await Pass(minutesFromNow: 11);
+        Assert.Equal([(ReceiptType.FiscalInvoice, 790051)], _device.Asked);
+    }
+
+    [Fact]
+    public async Task The_device_is_told_the_earliest_receipt_date_the_pass_would_take()
+    {
+        await AddRow(Invoice, 790061, "Failed", minutesAgo: 40);
+
+        await Pass();
+
+        var settings = new FiscalReceiptPickupSettings();
+        var firstRecordedUtc = _start.UtcDateTime.AddMinutes(-40);
+        Assert.Equal(firstRecordedUtc.AddHours(-settings.ReceiptDateSlackHours), Assert.Single(_device.NotFiledBefore));
+    }
+
+    [Fact]
     public async Task Documents_that_hold_a_receipt_or_were_filed_under_another_number_are_never_asked_about()
     {
         // A receipt already recorded.
@@ -505,7 +545,21 @@ public sealed class FiscalReceiptPickupTests : IDisposable
 
         public List<(ReceiptType Type, int DocNum)> Asked { get; } = [];
 
+        /// <summary>The earliest receipt date each dated look-up said it would take.</summary>
+        public List<DateTime?> NotFiledBefore { get; } = [];
+
         public bool Unreachable { get; set; }
+
+        public Task<FiscalReceiptSnapshot?> TryLookupAsync(
+            int docNum,
+            ReceiptType receiptType,
+            DateTime? notFiledBefore,
+            ILogger logger,
+            CancellationToken cancellationToken)
+        {
+            NotFiledBefore.Add(notFiledBefore);
+            return TryLookupAsync(docNum, receiptType, logger, cancellationToken);
+        }
 
         public void Holds(ReceiptType type, int docNum, int receiptGlobalNo, DateTime? signedAt = null)
             => _receipts[(type, docNum)] = (receiptGlobalNo, signedAt ?? DateTime.UtcNow.AddMinutes(-20));

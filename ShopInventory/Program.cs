@@ -898,7 +898,9 @@ try
 
     // Shared by every RevmaxClient, so the next caller knows the device just failed to answer.
     builder.Services.AddSingleton<RevmaxReachability>();
-    builder.Services.AddHttpClient<IRevmaxClient, RevmaxClient>();
+    builder.Services.AddHttpClient<IRevmaxClient, RevmaxClient>()
+        .ConfigurePrimaryHttpMessageHandler(serviceProvider => RevmaxClient.CreatePrimaryHandler(
+            TimeSpan.FromSeconds(serviceProvider.GetRequiredService<IOptions<RevmaxSettings>>().Value.ConnectTimeoutSeconds)));
 
     // Register the Cartrack fleet telematics client — the vehicle half of the van sales departure
     // compliance report. Off unless a deployment turns it on: it is an external system with
@@ -1099,7 +1101,8 @@ try
         return revmax.Enabled
             ? new RevmaxHistoryFiscalReceiptReader(
                 platform,
-                new RevmaxFiscalReceiptReader(serviceProvider.GetRequiredService<IRevmaxClient>(), revmax))
+                new RevmaxFiscalReceiptReader(serviceProvider.GetRequiredService<IRevmaxClient>(), revmax),
+                revmax.LastFilingDate)
             : platform;
     });
 

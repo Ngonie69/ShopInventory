@@ -156,7 +156,11 @@ internal static class InvoiceFiscalTransactionSync
         try
         {
             snapshot = await reader.TryLookupAsync(
-                invoice.DocNum, ReceiptType.FiscalInvoice, logger, cancellationToken);
+                invoice.DocNum,
+                ReceiptType.FiscalInvoice,
+                FiscalReceiptDocumentDate.From(invoice.DocDate),
+                logger,
+                cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

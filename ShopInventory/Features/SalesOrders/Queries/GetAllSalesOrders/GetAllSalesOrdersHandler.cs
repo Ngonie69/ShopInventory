@@ -138,6 +138,11 @@ public sealed class GetAllSalesOrdersHandler(
                 Orders = localPage.Concat(sapOrders.Select(MapFromSap)).ToList()
             };
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // The caller left, so SAP did not fail and nobody is waiting for the local fallback.
+            throw;
+        }
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Failed to fetch sales orders from SAP, falling back to local DB");

@@ -278,6 +278,60 @@ public sealed class RevmaxHistoryFiscalizationTests
         Assert.Empty(revmax.Asked);
     }
 
+    [Fact]
+    public async Task The_status_read_takes_the_platforms_no_for_an_invoice_dated_after_REVMax_stopped_filing()
+    {
+        // 2026-11-30: REVMax was switched off, and every read of a November invoice the platform had not
+        // fiscalised came back "could not find out", which stopped the receipt pick-up for nine hours.
+        var revmax = new FakeRevmax { Unreachable = true };
+        var reader = Reader(new FakePlatform(), revmax, LastFilingDate);
+
+        var snapshot = await reader.TryLookupAsync(
+            816586, ReceiptType.FiscalInvoice, new DateTime(2026, 11, 20), NullLogger.Instance, default);
+
+        Assert.NotNull(snapshot);
+        Assert.False(snapshot.IsFiscalised);
+        Assert.Empty(revmax.Asked);
+    }
+
+    [Theory]
+    [InlineData(2026, 9, 30)]
+    [InlineData(2026, 10, 1)] // A day's grace: an invoice can be dated the day after it was signed.
+    public async Task The_status_read_still_asks_REVMax_about_an_invoice_it_may_have_filed(int year, int month, int day)
+    {
+        var revmax = new FakeRevmax { ["771485"] = Held("FiscalInvoice", 216407) };
+        var reader = Reader(new FakePlatform(), revmax, LastFilingDate);
+
+        var snapshot = await reader.TryLookupAsync(
+            771485, ReceiptType.FiscalInvoice, new DateTime(year, month, day), NullLogger.Instance, default);
+
+        Assert.Equal(216407, snapshot?.ReceiptGlobalNo);
+        Assert.Equal(["771485"], revmax.Asked);
+    }
+
+    [Fact]
+    public async Task The_status_read_still_asks_REVMax_when_the_date_is_unknown()
+    {
+        var revmax = new FakeRevmax { Unreachable = true };
+        var reader = Reader(new FakePlatform(), revmax, LastFilingDate);
+
+        Assert.Null(await reader.TryLookupAsync(
+            771487, ReceiptType.FiscalInvoice, notFiledBefore: null, NullLogger.Instance, default));
+        Assert.Equal(["771487"], revmax.Asked);
+    }
+
+    [Fact]
+    public async Task The_status_read_still_asks_REVMax_about_a_credit_note_dated_after_it_stopped_filing_invoices()
+    {
+        // REVMax still credits its own receipts, so a credit note of any date may be on it.
+        var revmax = new FakeRevmax { Unreachable = true };
+        var reader = Reader(new FakePlatform(), revmax, LastFilingDate);
+
+        Assert.Null(await reader.TryLookupAsync(
+            880041, ReceiptType.CreditNote, new DateTime(2026, 11, 20), NullLogger.Instance, default));
+        Assert.Equal(["880041"], revmax.Asked);
+    }
+
     private static RevmaxHistoryFiscalizationService Service(
         FakePlatform platform, FakeRevmax revmax, bool noLastFilingDate = false)
     {
@@ -310,14 +364,15 @@ public sealed class RevmaxHistoryFiscalizationTests
             NullLogger<RevmaxHistoryFiscalizationService>.Instance);
     }
 
-    private static IFiscalReceiptReader Reader(FakePlatform platform, FakeRevmax revmax) =>
+    private static IFiscalReceiptReader Reader(FakePlatform platform, FakeRevmax revmax, DateTime? lastFilingDate = null) =>
         new RevmaxHistoryFiscalReceiptReader(
             new PlatformFiscalReceiptReader(
                 platform.Client,
                 StubProxy.For<IFiscalDeviceConfigCache>((_, _) => Task.FromResult<FiscalConfigApiResponse?>(null))),
             new RevmaxFiscalReceiptReader(
                 revmax.Client,
-                new RevmaxSettings { Enabled = true, DefaultRefDeviceId = OurRevmaxDevice }));
+                new RevmaxSettings { Enabled = true, DefaultRefDeviceId = OurRevmaxDevice }),
+            lastFilingDate);
 
     private static InvoiceDto Invoice(int docNum, string docDate) => new()
     {

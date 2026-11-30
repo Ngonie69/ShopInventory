@@ -141,6 +141,7 @@ internal static class FiscalLinkVerifier
             snapshot = await fiscalReceiptReader.TryLookupAsync(
                 query.DocNum,
                 ReceiptType.FiscalInvoice,
+                query.DocDate,
                 logger,
                 cancellationToken);
         }

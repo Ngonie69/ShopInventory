@@ -81,12 +81,51 @@ public sealed class ValidateBulkPodsSapFailureTests : IDisposable
         Assert.All(result.Value.Results, row => Assert.False(row.LookupFailed));
     }
 
-    private ValidateBulkPodsHandler CreateHandler(Func<List<Dictionary<string, object?>>> runSql)
+    [Fact]
+    public async Task A_caller_who_leaves_mid_lookup_is_not_answered_and_no_further_range_is_asked()
     {
-        var sap = StubProxy.For<ISAPServiceLayerClient>((method, _) =>
-            method.Name == nameof(ISAPServiceLayerClient.ExecuteParameterisedSqlQueryAsync)
-                ? Task.Run(runSql)
-                : null);
+        // 2026-11-30: logged eight times as "Unexpected error while resolving invoice links".
+        using var leaving = new CancellationTokenSource();
+        var sqlCalls = 0;
+        var handler = CreateHandler(() =>
+        {
+            sqlCalls++;
+            leaving.Cancel();
+            leaving.Token.ThrowIfCancellationRequested();
+            return [];
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => handler.Handle(new ValidateBulkPodsQuery([], TwoRanges), leaving.Token));
+        Assert.Equal(1, sqlCalls);
+    }
+
+    [Fact]
+    public async Task A_caller_who_leaves_mid_invoice_lookup_is_not_answered()
+    {
+        using var leaving = new CancellationTokenSource();
+        var handler = CreateHandler(
+            () => [],
+            lookUpInvoices: () =>
+            {
+                leaving.Cancel();
+                return Task.FromCanceled<List<ShopInventory.Models.Invoice>>(leaving.Token);
+            });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => handler.Handle(new ValidateBulkPodsQuery([824078], []), leaving.Token));
+    }
+
+    private ValidateBulkPodsHandler CreateHandler(
+        Func<List<Dictionary<string, object?>>> runSql,
+        Func<Task<List<ShopInventory.Models.Invoice>>>? lookUpInvoices = null)
+    {
+        var sap = StubProxy.For<ISAPServiceLayerClient>((method, _) => method.Name switch
+        {
+            nameof(ISAPServiceLayerClient.ExecuteParameterisedSqlQueryAsync) => Task.Run(runSql),
+            nameof(ISAPServiceLayerClient.GetInvoicesByDocNumsAsync) when lookUpInvoices is not null => lookUpInvoices(),
+            _ => null
+        });
 
         var documents = StubProxy.For<IDocumentService>((method, _) =>
             method.Name == nameof(IDocumentService.GetPodStatusByDocEntriesAsync)
