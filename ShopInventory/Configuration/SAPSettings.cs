@@ -242,6 +242,18 @@ public class SAPSettings
     public int WarehouseBatchSnapshotLoadWaitSeconds { get; set; } = 10;
 
     /// <summary>
+    /// How long a catalogue page that found its batch read stale waits for the refresh it starts, before
+    /// answering from the read it already has. Zero answers at once.
+    /// </summary>
+    /// <remarks>
+    /// On 2026-11-30, 23 of 68 first catalogue pages were answered from a read 10–60 minutes old, and for 21
+    /// of them the refresh answered within 0.4 s of the page going out. A second's wait hands those pages the
+    /// new read. It stays short because a refresh that does not answer quickly is the kind that sticks
+    /// (2026-11-12), and the page then goes out with the old read, low, never high, as it did before.
+    /// </remarks>
+    public int WarehouseBatchSnapshotStaleWaitMilliseconds { get; set; } = 1000;
+
+    /// <summary>
     /// Whether an invoice is refused when the stock read behind it could not be answered, rather
     /// than posted on the assumption that SAP will refuse it instead.
     /// </summary>

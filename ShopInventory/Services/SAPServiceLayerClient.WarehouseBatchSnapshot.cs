@@ -20,9 +20,10 @@ namespace ShopInventory.Services;
 /// van under an hour old.
 /// </para>
 /// <para>
-/// <b>Now.</b> A read is current for <c>SAP:WarehouseBatchSnapshotFreshMinutes</c> (10). After that, a
-/// page is answered from it at once, marked stale, and one refresh is sent in the background, at
-/// background priority, so the stuck-read hold and the read family's background limit apply to it. It is
+/// <b>Now.</b> A read is current for <c>SAP:WarehouseBatchSnapshotFreshMinutes</c> (10). After that, one
+/// refresh is sent in the background, at background priority, so the stuck-read hold and the read family's
+/// background limit apply to it. The page waits for it for <c>SAP:WarehouseBatchSnapshotStaleWaitMilliseconds</c>
+/// (1000) and is answered from it if it has answered; otherwise from the old read, marked stale. It is
 /// kept to answer pages for <c>SAP:WarehouseBatchSnapshotMaxStaleMinutes</c> (60); past that, or with none
 /// at all, the page waits for SAP as before, and that read is marked display-only so a repeat of a held
 /// read is refused at once instead of becoming another stuck Service Layer process.
@@ -59,6 +60,9 @@ public partial class SAPServiceLayerClient
 
     private TimeSpan WarehouseBatchSnapshotLoadWait =>
         TimeSpan.FromSeconds(Math.Max(0, _settings.WarehouseBatchSnapshotLoadWaitSeconds));
+
+    private TimeSpan WarehouseBatchSnapshotStaleWait =>
+        TimeSpan.FromMilliseconds(Math.Max(0, _settings.WarehouseBatchSnapshotStaleWaitMilliseconds));
 
     /// <summary>How long an entry stays in memory: as long as anything may still read it, and a minute.</summary>
     private TimeSpan WarehouseBatchSnapshotRetention =>
@@ -106,17 +110,22 @@ public partial class SAPServiceLayerClient
             {
                 var refresh = RefreshWarehouseBatchSnapshotInBackground(key, warehouseCode, entry, now);
 
-                if (loadLanded && refresh is not null && WarehouseBatchSnapshotLoadWait > TimeSpan.Zero)
+                // After a load, the longer wait: the handset re-reads the moment it is told of one and must
+                // see it. Otherwise a short one, because a healthy refresh answers in well under a second
+                // (21 of 23 within 0.4 s on 2026-11-30) and one that does not is the kind that sticks.
+                var wait = loadLanded ? WarehouseBatchSnapshotLoadWait : WarehouseBatchSnapshotStaleWait;
+
+                if (refresh is not null && wait > TimeSpan.Zero)
                 {
                     try
                     {
-                        var fresher = await refresh.WaitAsync(WarehouseBatchSnapshotLoadWait, _timeProvider, cancellationToken);
+                        var fresher = await refresh.WaitAsync(wait, _timeProvider, cancellationToken);
                         return fresher.ToSnapshot(isStale: false);
                     }
                     catch (Exception ex) when (!(ex is OperationCanceledException && cancellationToken.IsCancellationRequested))
                     {
-                        // SAP did not answer in time or at all. The read from before the load stands in:
-                        // it is low by what landed, never high.
+                        // SAP did not answer in time or at all. The last good read stands in: it is low by
+                        // what has landed since, never high.
                     }
                 }
 
