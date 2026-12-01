@@ -1,4 +1,3 @@
-using ShopInventory.Web.Components;
 using ShopInventory.Web.Data;
 using ShopInventory.Web.Models;
 using ShopInventory.Web.Services;
@@ -167,10 +166,82 @@ public sealed class VanManagementReportEmailScheduleTests
     [Fact]
     public void A_mistyped_address_is_named_rather_than_dropped()
     {
-        var (valid, invalid) = VanManagementEmailSchedules.Recipients("md@example.com; nope,\nops@example.com, MD@example.com");
+        var (valid, invalid) = EmailRecipientParser.Validate("md@example.com; nope,\nops@example.com, MD@example.com, \"Doe, Jane\" <jane@example.com>");
 
-        Assert.Equal(["md@example.com", "ops@example.com"], valid);
+        Assert.Equal(["md@example.com", "ops@example.com", "\"Doe, Jane\" <jane@example.com>"], valid);
         Assert.Equal(["nope"], invalid);
+    }
+
+    [Theory]
+    [InlineData("", "md@example.com", "Give it a name")]
+    [InlineData("Directors", "", "Add at least one person")]
+    [InlineData("Directors", "md@example.com, nope", "Not an email address: nope.")]
+    public void The_editor_refuses_what_cannot_be_sent(string name, string to, string problem)
+    {
+        var form = VanManagementReportEmailForm.New(groupId: "3");
+        form.Name = name;
+        form.To = to;
+
+        var (schedule, refused) = form.Build();
+
+        Assert.Null(schedule);
+        Assert.StartsWith(problem, refused);
+    }
+
+    [Fact]
+    public void The_editor_refuses_a_day_schedule_with_no_days()
+    {
+        var form = VanManagementReportEmailForm.New(groupId: null);
+        form.Name = "Directors";
+        form.To = "md@example.com";
+        form.Days = 0;
+
+        Assert.Equal("Choose at least one day for it to send on.", form.Build().Problem);
+    }
+
+    [Fact]
+    public void The_editor_round_trips_a_saved_schedule_and_says_what_it_will_do()
+    {
+        var saved = MondayToSaturdayAtSeven();
+        saved.Id = 4;
+        saved.ProductGroupId = 3;
+        saved.SendMinuteOfDay = 6 * 60 + 30;
+        saved.CcRecipients = "Finance <finance@example.com>";
+
+        var form = VanManagementReportEmailForm.From(saved);
+        form.ToggleDay(DayOfWeek.Saturday);
+        var (schedule, problem) = form.Build();
+
+        Assert.Null(problem);
+        Assert.Equal(4, schedule!.Id);
+        Assert.Equal(3, schedule.ProductGroupId);
+        Assert.Equal(6 * 60 + 30, schedule.SendMinuteOfDay);
+        Assert.Null(schedule.DayOfMonth);
+        Assert.Equal("Mon–Fri at 06:30 CAT", VanManagementReportEmailCalendar.Describe(schedule));
+        Assert.Equal(
+            "Mon–Fri at 06:30 CAT. The next email goes tomorrow 06:30 and carries December 2026 to date.",
+            form.Hint(Tuesday1Dec.AddHours(13)));
+
+        form.Frequency = nameof(VanManagementReportEmailFrequency.Monthly);
+        form.DayOfMonth = "2";
+        Assert.Equal(
+            "The 2nd of each month at 06:30 CAT. The next email goes tomorrow 06:30 and carries November 2026, the month closed.",
+            form.Hint(Tuesday1Dec.AddHours(13)));
+        Assert.Equal(2, form.Build().Schedule!.DayOfMonth);
+    }
+
+    [Theory]
+    [InlineData("06:30", true, 390)]
+    [InlineData("06:30:00", true, 390)]
+    [InlineData("25:00", false, 0)]
+    [InlineData("", false, 0)]
+    public void The_editor_reads_the_time_a_time_input_hands_back(string time, bool ok, int minuteOfDay)
+    {
+        var form = VanManagementReportEmailForm.New(null);
+        form.Time = time;
+
+        Assert.Equal(ok, form.TryReadTime(out var minute));
+        Assert.Equal(minuteOfDay, minute);
     }
 
     [Fact]

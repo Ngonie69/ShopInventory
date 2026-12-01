@@ -1,0 +1,265 @@
+@* Settings → Email Reports: the van sales management report's email schedules, under the POD report's and
+   in its card-and-dialog shape. The same schedules can also be kept from the report itself (Email schedule
+   on /van-sales/reports/management); both read and write the same table through the same services, and
+   share the editor's rules through VanManagementReportEmailForm.
+
+   Styled by settings.css under `stg-`, which the host page loads; its own few rules are the `vmr-` block
+   at the end of that sheet. *@
+
+<section class="stg-card" id="stg-van-management-email">
+    <div class="stg-section-head">
+        <span class="stg-section-icon"><i class="ph ph-truck"></i></span>
+        <div class="stg-section-text">
+            <h2>Van Sales Management Report</h2>
+            <p>
+                The <a href="@VanReportLinks.ManagementPath">management report</a> by email — the month to date on
+                the days you choose, or the month just closed once a month — with the workbook attached.
+            </p>
+        </div>
+        <div class="stg-section-head-action">
+            <button type="button" class="stg-btn stg-btn-primary" id="vmr-add" @onclick="OpenNew">
+                <i class="ph ph-plus"></i>Add schedule
+            </button>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(message))
+    {
+        <div class="stg-alert @(messageSuccess ? "stg-alert-success" : "stg-alert-error")" id="vmr-message">
+            <i class="ph @(messageSuccess ? "ph-check-circle" : "ph-warning-circle")"></i>
+            <span>@message</span>
+            <button type="button" class="stg-alert-close" @onclick="() => message = null"><i class="ph ph-x"></i></button>
+        </div>
+    }
+
+    <div class="stg-stats">
+        <div class="stg-stat"><span>Schedules</span><strong>@schedules.Count</strong></div>
+        <div class="stg-stat"><span>Active</span><strong>@schedules.Count(s => s.Enabled)</strong></div>
+        <div class="stg-stat"><span>Recipients</span><strong>@RecipientCount</strong></div>
+        <div class="stg-stat"><span>Next email</span><strong>@NextEmail</strong></div>
+    </div>
+
+    @if (isLoading)
+    {
+        <div class="stg-empty"><span class="stg-spin"></span><span>Reading the schedules…</span></div>
+    }
+    else if (schedules.Count == 0)
+    {
+        <div class="stg-sync-grid" style="grid-template-columns: 1fr">
+            <div class="stg-empty" style="flex-direction:column; text-align:center; gap:var(--stg-space-3); padding:var(--stg-space-8)">
+                <i class="ph ph-truck" style="font-size:22px"></i>
+                <span>No schedules yet — add one to send the management report to a group of people.</span>
+                <button type="button" class="stg-btn stg-btn-primary" @onclick="OpenNew">
+                    <i class="ph ph-plus"></i>Add your first schedule
+                </button>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="stg-sched-grid" id="vmr-cards">
+            @foreach (var schedule in schedules)
+            {
+                var current = schedule;
+                var sending = sendingIds.Contains(current.Id);
+                <div class="stg-sched-card @(current.Enabled ? "" : "stg-sched-card-off")" data-schedule="@current.Id">
+                    <div class="stg-sched-top">
+                        <div class="stg-sched-top-text">
+                            <span class="stg-tag stg-tag-neutral">@VanManagementReportEmailText.Tag(current)</span>
+                            <h3>@current.Name</h3>
+                        </div>
+                        <label class="stg-switch" title="@(current.Enabled ? "Sending on its own" : "Paused")">
+                            <input type="checkbox" checked="@current.Enabled" disabled="@busy"
+                                   aria-label="@(current.Enabled ? "Pause" : "Resume") @current.Name"
+                                   @onchange="e => SetEnabledAsync(current, (bool)(e.Value ?? false))" />
+                            <span class="stg-switch-track"></span>
+                        </label>
+                    </div>
+
+                    <div class="stg-sched-meta">
+                        <div><i class="ph ph-clock"></i><span>@VanManagementReportEmailCalendar.Describe(current)</span></div>
+                        <div><i class="ph ph-calendar-blank"></i><span>Next: @NextSend(current)</span></div>
+                        <div><i class="ph ph-users"></i><span>@VanManagementReportEmailText.Recipients(current)</span></div>
+                        <div><i class="ph ph-package"></i><span>@GroupName(current.ProductGroupId)</span></div>
+                        <div><i class="ph ph-clock-counter-clockwise"></i><span>Last sent: @LastSent(current)</span></div>
+                        @if (current.LastError is { } failure)
+                        {
+                            <div class="vmr-failed"><i class="ph ph-warning"></i><span>@VanManagementReportEmailText.Failure(current, NowLocal): @failure</span></div>
+                        }
+                    </div>
+
+                    <div class="stg-sched-actions">
+                        @if (confirmDeleteId == current.Id)
+                        {
+                            <span class="stg-sched-confirm">Delete this schedule?</span>
+                            <button type="button" class="stg-btn stg-btn-danger stg-btn-sm" @onclick="() => DeleteAsync(current)">Delete</button>
+                            <button type="button" class="stg-btn stg-btn-secondary stg-btn-sm" @onclick="() => confirmDeleteId = null">Cancel</button>
+                        }
+                        else
+                        {
+                            <button type="button" class="stg-btn stg-btn-secondary stg-btn-sm" data-action="edit"
+                                    @onclick="() => OpenEdit(current)" disabled="@busy">
+                                <i class="ph ph-pencil-simple"></i>Edit
+                            </button>
+                            <button type="button" class="stg-btn stg-btn-primary stg-btn-sm" data-action="send"
+                                    @onclick="() => SendNowAsync(current)" disabled="@(sending || busy)">
+                                @if (sending)
+                                {
+                                    <span class="stg-spin"></span>
+                                    <span>Sending…</span>
+                                }
+                                else
+                                {
+                                    <i class="ph ph-paper-plane-tilt"></i>
+                                    <span>Send now</span>
+                                }
+                            </button>
+                            <button type="button" class="stg-btn stg-btn-secondary stg-btn-icon" data-action="delete"
+                                    style="margin-left:auto" title="Delete schedule" disabled="@busy"
+                                    @onclick="() => confirmDeleteId = current.Id">
+                                <i class="ph ph-trash"></i>
+                            </button>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</section>
+
+@if (form is not null)
+{
+    <div class="stg-backdrop" @onclick="CloseEditor">
+        <div class="stg-dialog stg-dialog-wide" id="vmr-dialog" @onclick:stopPropagation="true">
+            <div class="stg-dialog-head">
+                <div class="stg-section-text">
+                    <h2 style="font-size:18px">@(form.IsNew ? "New management report schedule" : "Edit schedule")</h2>
+                    <p id="vmr-hint">@form.Hint(NowLocal)</p>
+                </div>
+                <button type="button" class="stg-dialog-close" @onclick="CloseEditor"><i class="ph ph-x"></i></button>
+            </div>
+
+            <div class="stg-dialog-body">
+                @if (EditError is { } problem)
+                {
+                    <div class="stg-alert stg-alert-error" id="vmr-error">
+                        <i class="ph ph-warning-circle"></i>
+                        <span>@problem</span>
+                    </div>
+                }
+
+                <div class="stg-form-grid">
+                    <div class="stg-field stg-form-grid-full">
+                        <label for="vmr-name">Schedule name <span class="stg-req">*</span></label>
+                        <input id="vmr-name" class="stg-input" maxlength="200" placeholder="e.g. Directors — every morning"
+                               @bind="form.Name" @bind:event="oninput" />
+                    </div>
+
+                    <div class="stg-field">
+                        <label for="vmr-frequency">Sends</label>
+                        <div class="stg-select-wrap">
+                            <select id="vmr-frequency" class="stg-input stg-select" @bind="form.Frequency">
+                                <option value="@nameof(VanManagementReportEmailFrequency.Days)">On chosen days — the month to date</option>
+                                <option value="@nameof(VanManagementReportEmailFrequency.Monthly)">Once a month — the month before</option>
+                            </select>
+                            <i class="ph ph-caret-down stg-select-caret"></i>
+                        </div>
+                    </div>
+
+                    <div class="stg-field">
+                        <label for="vmr-time">Send time (@PodScheduleTime.ZoneAbbreviation)</label>
+                        <input id="vmr-time" type="time" class="stg-input" value="@form.Time"
+                               @onchange="e => form.Time = e.Value?.ToString() ?? string.Empty" />
+                    </div>
+
+                    @if (form.IsMonthly)
+                    {
+                        <div class="stg-field">
+                            <label for="vmr-day">Send on day</label>
+                            <div class="stg-select-wrap">
+                                <select id="vmr-day" class="stg-input stg-select" @bind="form.DayOfMonth">
+                                    @for (var day = 1; day <= VanManagementReportEmailCalendar.LatestDayOfMonth; day++)
+                                    {
+                                        <option value="@day">The @VanManagementReportEmailCalendar.Ordinal(day)</option>
+                                    }
+                                </select>
+                                <i class="ph ph-caret-down stg-select-caret"></i>
+                            </div>
+                            <span class="stg-field-hint">It sends the whole of the month before.</span>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="stg-field stg-form-grid-full">
+                            <label id="vmr-days-label">Send on</label>
+                            <div class="stg-chips vmr-days" role="group" aria-labelledby="vmr-days-label" id="vmr-days">
+                                @foreach (var day in VanManagementReportEmailCalendar.Week)
+                                {
+                                    var on = VanManagementReportEmailCalendar.SendsOn(form.Days, day);
+                                    <button type="button" class="stg-chip vmr-day @(on ? "stg-chip-on" : "")" data-day="@day"
+                                            aria-pressed="@(on ? "true" : "false")" @onclick="() => form.ToggleDay(day)">
+                                        <span>@VanManagementReportEmailCalendar.Short(day)</span>
+                                    </button>
+                                }
+                                <button type="button" class="vmr-preset" @onclick="() => form.Days = VanManagementReportEmailCalendar.MondayToSaturday">Mon–Sat</button>
+                                <button type="button" class="vmr-preset" @onclick="() => form.Days = VanManagementReportEmailCalendar.EveryDay">Every day</button>
+                            </div>
+                            <span class="stg-field-hint">The month to date; on the 1st, the month just closed, in full.</span>
+                        </div>
+                    }
+
+                    <div class="stg-field">
+                        <label for="vmr-group">Product group counted</label>
+                        <div class="stg-select-wrap">
+                            <select id="vmr-group" class="stg-input stg-select" @bind="form.Group">
+                                <option value="">No product group</option>
+                                @foreach (var group in groups)
+                                {
+                                    <option value="@group.Id">@group.Name</option>
+                                }
+                            </select>
+                            <i class="ph ph-caret-down stg-select-caret"></i>
+                        </div>
+                    </div>
+
+                    <div class="stg-field">
+                        <label>Enabled</label>
+                        <label class="stg-switch">
+                            <input type="checkbox" @bind="form.Enabled" />
+                            <span class="stg-switch-track"></span>
+                            <span class="stg-switch-text">@(form.Enabled ? "On" : "Off")</span>
+                        </label>
+                    </div>
+
+                    <div class="stg-field stg-form-grid-full">
+                        <label for="vmr-to">To recipients <span class="stg-req">*</span></label>
+                        <textarea id="vmr-to" class="stg-input" rows="2"
+                                  placeholder="Name <email@example.com>; or separate addresses with commas or new lines"
+                                  @bind="form.To" @bind:event="oninput"></textarea>
+                    </div>
+
+                    <div class="stg-field stg-form-grid-full">
+                        <label for="vmr-cc">Cc recipients</label>
+                        <textarea id="vmr-cc" class="stg-input" rows="2" placeholder="Optional copied recipients"
+                                  @bind="form.Cc" @bind:event="oninput"></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <div class="stg-dialog-actions">
+                <button type="button" class="stg-btn stg-btn-secondary" @onclick="CloseEditor" disabled="@isSaving">Cancel</button>
+                <button type="button" class="stg-btn stg-btn-primary" id="vmr-save" @onclick="SaveAsync" disabled="@isSaving">
+                    @if (isSaving)
+                    {
+                        <span class="stg-spin"></span>
+                    }
+                    else
+                    {
+                        <i class="ph ph-check"></i>
+                    }
+                    Save schedule
+                </button>
+            </div>
+        </div>
+    </div>
+}

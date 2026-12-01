@@ -32,16 +32,8 @@ public partial class VanManagementEmailSchedules
     private readonly HashSet<int> sendingIds = [];
     private int? confirmDeleteId;
 
-    // The editor's fields, apart from the schedule they came from so Cancel leaves it untouched.
-    private VanManagementReportEmailSchedule? editing;
-    private string editName = string.Empty;
-    private string editFrequency = nameof(VanManagementReportEmailFrequency.Days);
-    private int editDays = VanManagementReportEmailCalendar.MondayToSaturday;
-    private string editDayOfMonth = "1";
-    private string editTime = "07:00";
-    private string editGroup = string.Empty;
-    private string editTo = string.Empty;
-    private string editCc = string.Empty;
+    /// <summary>The schedule being edited, as its fields; null with the editor shut.</summary>
+    private VanManagementReportEmailForm? form;
     private bool triedSave;
     private string? saveError;
 
@@ -49,7 +41,9 @@ public partial class VanManagementEmailSchedules
     /// What stops the editor saving, shown once Save has been pressed and then kept current as the fields
     /// change, so a corrected address clears its own complaint.
     /// </summary>
-    private string? editError => saveError ?? (triedSave ? Draft().Problem : null);
+    private string? editError => saveError ?? (triedSave ? form?.Build().Problem : null);
+
+    private static DateTime NowLocal => PodScheduleTime.NowLocal();
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
@@ -73,37 +67,13 @@ public partial class VanManagementEmailSchedules
         }
     }
 
-    private bool IsMonthly =>
-        VanManagementReportEmailCalendar.ParseFrequency(editFrequency) == VanManagementReportEmailFrequency.Monthly;
+    private void StartNew() => OpenEditor(VanManagementReportEmailForm.New(CurrentGroupId));
 
-    private void StartNew()
-    {
-        editing = new VanManagementReportEmailSchedule();
-        editName = string.Empty;
-        editFrequency = nameof(VanManagementReportEmailFrequency.Days);
-        editDays = VanManagementReportEmailCalendar.MondayToSaturday;
-        editDayOfMonth = "1";
-        editTime = "07:00";
-        editGroup = CurrentGroupId ?? string.Empty;
-        editTo = string.Empty;
-        editCc = string.Empty;
-        triedSave = false;
-        saveError = null;
-        status = null;
-        confirmDeleteId = null;
-    }
+    private void StartEdit(VanManagementReportEmailSchedule schedule) => OpenEditor(VanManagementReportEmailForm.From(schedule));
 
-    private void StartEdit(VanManagementReportEmailSchedule schedule)
+    private void OpenEditor(VanManagementReportEmailForm next)
     {
-        editing = schedule;
-        editName = schedule.Name;
-        editFrequency = VanManagementReportEmailCalendar.ParseFrequency(schedule.Frequency).ToString();
-        editDays = schedule.DaysOfWeek;
-        editDayOfMonth = VanManagementReportEmailCalendar.DayOfMonthOf(schedule).ToString(Invariant);
-        editTime = PodScheduleTime.FormatTime(schedule.SendMinuteOfDay);
-        editGroup = schedule.ProductGroupId?.ToString(Invariant) ?? string.Empty;
-        editTo = string.Join(", ", EmailRecipientParser.Parse(schedule.ToRecipients));
-        editCc = string.Join(", ", EmailRecipientParser.Parse(schedule.CcRecipients));
+        form = next;
         triedSave = false;
         saveError = null;
         status = null;
@@ -112,106 +82,21 @@ public partial class VanManagementEmailSchedules
 
     private void CancelEdit()
     {
-        editing = null;
+        form = null;
         triedSave = false;
         saveError = null;
     }
 
-    private void ToggleDay(DayOfWeek day) => editDays ^= VanManagementReportEmailCalendar.Bit(day);
-
-    /// <summary>The schedule the editor's fields describe, or why they do not describe one.</summary>
-    private (VanManagementReportEmailSchedule? Schedule, string? Problem) Draft()
-    {
-        var name = editName.Trim();
-        if (name.Length == 0)
-        {
-            return (null, "Give it a name, so the office can tell it from the others.");
-        }
-
-        var monthly = IsMonthly;
-        if (!monthly && (editDays & VanManagementReportEmailCalendar.EveryDay) == 0)
-        {
-            return (null, "Choose at least one day for it to send on.");
-        }
-
-        if (!TimeSpan.TryParseExact(editTime, @"hh\:mm", Invariant, out var time))
-        {
-            return (null, "Choose the time it sends.");
-        }
-
-        var (to, badTo) = Recipients(editTo);
-        if (badTo.Count > 0)
-        {
-            return (null, $"Not an email address: {string.Join(", ", badTo)}.");
-        }
-
-        if (to.Count == 0)
-        {
-            return (null, "Add at least one person to send it to.");
-        }
-
-        var (cc, badCc) = Recipients(editCc);
-        if (badCc.Count > 0)
-        {
-            return (null, $"Not an email address in Cc: {string.Join(", ", badCc)}.");
-        }
-
-        return (new VanManagementReportEmailSchedule
-        {
-            Id = editing?.Id ?? 0,
-            Name = name,
-            Enabled = editing?.Enabled ?? true,
-            Frequency = editFrequency,
-            DaysOfWeek = monthly ? editing?.DaysOfWeek ?? VanManagementReportEmailCalendar.MondayToSaturday : editDays,
-            DayOfMonth = monthly ? int.Parse(editDayOfMonth, Invariant) : null,
-            SendMinuteOfDay = PodScheduleTime.FromTimeOfDay(time),
-            ProductGroupId = int.TryParse(editGroup, NumberStyles.Integer, Invariant, out var group) ? group : null,
-            ToRecipients = string.Join(", ", to),
-            CcRecipients = string.Join(", ", cc)
-        }, null);
-    }
-
-    /// <summary>
-    /// The addresses in a list, and the pieces of it that are not addresses. Sending drops what it cannot
-    /// read without a word, which is right then and wrong when someone has just mistyped one.
-    /// </summary>
-    internal static (List<string> Valid, List<string> Invalid) Recipients(string? value) =>
-        EmailRecipientParser.Validate(value);
-
-    /// <summary>What the editor's schedule will do, said back before it is saved.</summary>
-    private string EditorHint
-    {
-        get
-        {
-            var (draft, _) = Draft();
-            var probe = draft ?? new VanManagementReportEmailSchedule
-            {
-                Frequency = editFrequency,
-                DaysOfWeek = editDays,
-                DayOfMonth = int.TryParse(editDayOfMonth, NumberStyles.Integer, Invariant, out var day) ? day : 1,
-                SendMinuteOfDay = TimeSpan.TryParseExact(editTime, @"hh\:mm", Invariant, out var time) ? PodScheduleTime.FromTimeOfDay(time) : 7 * 60
-            };
-
-            if (VanManagementReportEmailCalendar.NextDueLocal(probe, PodScheduleTime.NowLocal()) is not { } next)
-            {
-                return "Choose a day for it to send on.";
-            }
-
-            var month = VanManagementReportEmailCalendar.MonthReported(VanManagementReportEmailCalendar.ParseFrequency(probe.Frequency), next);
-            var monthName = month.ToString("MMMM yyyy", Invariant);
-            var carries = month.AddMonths(1) <= next.Date
-                ? $"{monthName}, the month closed"
-                : $"{monthName} to date";
-
-            return $"{VanManagementReportEmailCalendar.Describe(probe)}. The next email goes {Moment(PodScheduleTime.ToUtc(next))} and carries {carries}.";
-        }
-    }
-
     private async Task SaveAsync()
     {
+        if (form is null)
+        {
+            return;
+        }
+
         triedSave = true;
         saveError = null;
-        var (draft, _) = Draft();
+        var (draft, _) = form.Build();
         if (draft is null)
         {
             return;
@@ -223,7 +108,7 @@ public partial class VanManagementEmailSchedules
         {
             var saved = await Schedules.SaveScheduleAsync(draft, await UserNameAsync());
             status = $"“{saved.Name}” saved. {NextSentence(saved)}";
-            editing = null;
+            form = null;
             await LoadAsync();
         }
         catch (Exception ex)
@@ -271,9 +156,9 @@ public partial class VanManagementEmailSchedules
         {
             await Schedules.DeleteScheduleAsync(schedule.Id, await UserNameAsync());
             status = $"“{schedule.Name}” deleted.";
-            if (editing?.Id == schedule.Id)
+            if (form?.Id == schedule.Id)
             {
-                editing = null;
+                form = null;
             }
 
             await LoadAsync();
@@ -302,7 +187,7 @@ public partial class VanManagementEmailSchedules
 
         try
         {
-            var result = await Sender.SendAsync(schedule, PodScheduleTime.NowLocal(), await UserNameAsync());
+            var result = await Sender.SendAsync(schedule, NowLocal, await UserNameAsync());
 
             if (result.Success)
             {
@@ -341,22 +226,18 @@ public partial class VanManagementEmailSchedules
 
     // — What the list says ——————————————————————————————————————————————————————————————————
 
-    private string NextSentence(VanManagementReportEmailSchedule schedule) =>
-        VanManagementReportEmailCalendar.NextDueLocal(schedule, PodScheduleTime.NowLocal()) is { } next
-            ? $"The next email goes {Moment(PodScheduleTime.ToUtc(next))}."
+    private static string NextSentence(VanManagementReportEmailSchedule schedule) =>
+        VanManagementReportEmailCalendar.NextDueLocal(schedule, NowLocal) is { } next
+            ? $"The next email goes {VanManagementReportEmailText.Moment(PodScheduleTime.ToUtc(next), NowLocal)}."
             : string.Empty;
 
-    private string NextLabel(VanManagementReportEmailSchedule schedule)
-    {
-        if (!schedule.Enabled)
-        {
-            return "Paused";
-        }
+    private static string NextLabel(VanManagementReportEmailSchedule schedule) =>
+        VanManagementReportEmailText.Next(schedule, NowLocal);
 
-        return VanManagementReportEmailCalendar.NextDueLocal(schedule, PodScheduleTime.NowLocal()) is { } next
-            ? Moment(PodScheduleTime.ToUtc(next))
-            : "Never: no days chosen";
-    }
+    private static string Moment(DateTime utc) => VanManagementReportEmailText.Moment(utc, NowLocal);
+
+    private static string FailureLabel(VanManagementReportEmailSchedule schedule) =>
+        VanManagementReportEmailText.Failure(schedule, NowLocal);
 
     private string GroupName(int? groupId)
     {
@@ -367,38 +248,6 @@ public partial class VanManagementEmailSchedules
 
         return Groups.FirstOrDefault(group => group.Id == id)?.Name
                ?? "Its product group was deleted or switched off";
-    }
-
-    private static string FailureLabel(VanManagementReportEmailSchedule schedule)
-    {
-        var when = schedule.LastAttemptUtc is { } attempted ? Moment(attempted) : "recently";
-        return schedule.FailedAttempts >= VanManagementReportEmailCalendar.MaxAttempts
-            ? $"Not sent {when} after {schedule.FailedAttempts} tries; it will try again at its next time"
-            : $"Not sent {when} (try {schedule.FailedAttempts} of {VanManagementReportEmailCalendar.MaxAttempts}; it tries again in {VanManagementReportEmailCalendar.RetryAfter.TotalMinutes:0} minutes)";
-    }
-
-    /// <summary>A UTC instant as the office reads it: "today 07:00", "Wed 2 Dec 07:00".</summary>
-    private static string Moment(DateTime utc)
-    {
-        var local = PodScheduleTime.ToLocal(utc);
-        var today = PodScheduleTime.NowLocal().Date;
-
-        if (local.Date == today)
-        {
-            return $"today {local:HH:mm}";
-        }
-
-        if (local.Date == today.AddDays(1))
-        {
-            return $"tomorrow {local:HH:mm}";
-        }
-
-        if (local.Date == today.AddDays(-1))
-        {
-            return $"yesterday {local:HH:mm}";
-        }
-
-        return local.ToString(local.Year == today.Year ? "ddd d MMM HH:mm" : "d MMM yyyy HH:mm", Invariant);
     }
 
     // — The editor's choices ————————————————————————————————————————————————————————————————
@@ -423,9 +272,9 @@ public partial class VanManagementEmailSchedules
                 .Select(slot => PodScheduleTime.FormatTime(slot * 30))
                 .ToList();
 
-            if (!times.Contains(editTime) && TimeSpan.TryParseExact(editTime, @"hh\:mm", Invariant, out _))
+            if (form is not null && !times.Contains(form.Time) && form.TryReadTime(out _))
             {
-                times.Add(editTime);
+                times.Add(form.Time);
                 times.Sort(StringComparer.Ordinal);
             }
 

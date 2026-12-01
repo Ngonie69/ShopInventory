@@ -11,6 +11,17 @@ namespace ShopInventory.Web.Services;
 /// </summary>
 public static class VanManagementReportInputs
 {
+    /// <summary>
+    /// The group the report counts when nobody has chosen one: the one a link named, else the workbook's own
+    /// 5 litre Shamiso columns, else the first.
+    /// </summary>
+    public static ReportProductGroupDto? DefaultGroup(IReadOnlyList<ReportProductGroupDto> groups, int? namedId = null) =>
+        (namedId is { } id ? groups.FirstOrDefault(group => group.Id == id) : null)
+        ?? groups.FirstOrDefault(group => group.Name.Contains("shamiso", StringComparison.OrdinalIgnoreCase))
+        ?? groups.FirstOrDefault(group => group.Name.Contains("5l", StringComparison.OrdinalIgnoreCase)
+                                          || group.Name.Contains("5 l", StringComparison.OrdinalIgnoreCase))
+        ?? groups.FirstOrDefault();
+
     /// <summary>Whether any of these groups names an SAP item group, which only the item master can expand.</summary>
     public static bool NeedsItemMaster(IEnumerable<ReportProductGroupDto> groups) =>
         groups.Any(group => group.Members.Any(member => member.Kind == ReportProductGroupMemberKind.ItemGroup));

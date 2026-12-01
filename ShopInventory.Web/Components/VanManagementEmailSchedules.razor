@@ -15,7 +15,7 @@
             </p>
         </div>
         <div class="vs-actions">
-            @if (editing is null)
+            @if (form is null)
             {
                 <button type="button" class="vs-btn vs-btn-accent" id="vsm-mail-new" @onclick="StartNew">
                     <i class="ph ph-plus" aria-hidden="true"></i>
@@ -42,31 +42,31 @@
         </div>
     }
 
-    @if (editing is not null)
+    @if (form is not null)
     {
         <div class="vsm-mail-editor" id="vsm-mail-editor">
-            <div class="vsm-mail-editor-title">@(editing.Id == 0 ? "New schedule" : $"Editing “{editing.Name}”")</div>
+            <div class="vsm-mail-editor-title">@(form.IsNew ? "New schedule" : "Edit schedule")</div>
 
             <div class="vsm-mail-grid">
                 <label class="vsm-mail-field">
                     <span class="vs-filter-label">Name</span>
-                    <input class="vs-field" id="vsm-mail-name" @bind="editName" @bind:event="oninput"
+                    <input class="vs-field" id="vsm-mail-name" @bind="form.Name" @bind:event="oninput"
                            maxlength="200" placeholder="Directors – every morning" />
                 </label>
 
                 <div class="vsm-mail-field">
                     <span class="vs-filter-label">Sends</span>
                     <NocturneSelect Id="vsm-mail-frequency" Class="nsel-block" TValue="string"
-                                    Options="FrequencyOptions" @bind-Value="editFrequency"
+                                    Options="FrequencyOptions" @bind-Value="form.Frequency"
                                     AriaLabel="How often it sends" />
                 </div>
 
-                @if (IsMonthly)
+                @if (form.IsMonthly)
                 {
                     <div class="vsm-mail-field">
                         <span class="vs-filter-label">Day of the month</span>
                         <NocturneSelect Id="vsm-mail-day" Class="nsel-block" TValue="string"
-                                        Options="DayOfMonthOptions" @bind-Value="editDayOfMonth"
+                                        Options="DayOfMonthOptions" @bind-Value="form.DayOfMonth"
                                         AriaLabel="Day of the month it sends" />
                     </div>
                 }
@@ -74,34 +74,34 @@
                 <div class="vsm-mail-field">
                     <span class="vs-filter-label">At (CAT)</span>
                     <NocturneSelect Id="vsm-mail-time" Class="nsel-block" TValue="string"
-                                    Options="TimeOptions" @bind-Value="editTime"
+                                    Options="TimeOptions" @bind-Value="form.Time"
                                     AriaLabel="Time it sends, Central Africa Time" />
                 </div>
 
                 <div class="vsm-mail-field">
                     <span class="vs-filter-label">Product group counted</span>
                     <NocturneSelect Id="vsm-mail-group" Class="nsel-block" TValue="string"
-                                    Options="GroupOptions" @bind-Value="editGroup"
+                                    Options="GroupOptions" @bind-Value="form.Group"
                                     AriaLabel="Product group counted" Placeholder="No product group" />
                 </div>
 
-                @if (!IsMonthly)
+                @if (!form.IsMonthly)
                 {
                     <div class="vsm-mail-field vsm-mail-wide">
                         <span class="vs-filter-label" id="vsm-mail-days-label">On</span>
                         <div class="vsm-mail-days" role="group" aria-labelledby="vsm-mail-days-label" id="vsm-mail-days">
                             @foreach (var day in VanManagementReportEmailCalendar.Week)
                             {
-                                var on = VanManagementReportEmailCalendar.SendsOn(editDays, day);
+                                var on = VanManagementReportEmailCalendar.SendsOn(form.Days, day);
                                 <button type="button" class="vsm-mail-day @(on ? "vsm-mail-day-on" : null)"
                                         aria-pressed="@(on ? "true" : "false")" data-day="@day"
-                                        @onclick="() => ToggleDay(day)">
+                                        @onclick="() => form.ToggleDay(day)">
                                     @VanManagementReportEmailCalendar.Short(day)
                                 </button>
                             }
                             <span class="vsm-mail-presets">
-                                <button type="button" class="vsm-mail-preset" @onclick="() => editDays = VanManagementReportEmailCalendar.MondayToSaturday">Mon–Sat</button>
-                                <button type="button" class="vsm-mail-preset" @onclick="() => editDays = VanManagementReportEmailCalendar.EveryDay">Every day</button>
+                                <button type="button" class="vsm-mail-preset" @onclick="() => form.Days = VanManagementReportEmailCalendar.MondayToSaturday">Mon–Sat</button>
+                                <button type="button" class="vsm-mail-preset" @onclick="() => form.Days = VanManagementReportEmailCalendar.EveryDay">Every day</button>
                             </span>
                         </div>
                     </div>
@@ -109,17 +109,17 @@
 
                 <label class="vsm-mail-field vsm-mail-wide">
                     <span class="vs-filter-label">To</span>
-                    <input class="vs-field" id="vsm-mail-to" @bind="editTo" @bind:event="oninput"
+                    <input class="vs-field" id="vsm-mail-to" @bind="form.To" @bind:event="oninput"
                            placeholder="name@company.com, another@company.com" />
                 </label>
 
                 <label class="vsm-mail-field vsm-mail-wide">
                     <span class="vs-filter-label">Cc <span class="vsm-mail-optional">optional</span></span>
-                    <input class="vs-field" id="vsm-mail-cc" @bind="editCc" @bind:event="oninput" />
+                    <input class="vs-field" id="vsm-mail-cc" @bind="form.Cc" @bind:event="oninput" />
                 </label>
             </div>
 
-            <p class="vsm-mail-hint" id="vsm-mail-hint">@EditorHint</p>
+            <p class="vsm-mail-hint" id="vsm-mail-hint">@form.Hint(NowLocal)</p>
 
             @if (editError is not null)
             {
@@ -145,7 +145,7 @@
     }
     else if (schedules.Count == 0)
     {
-        @if (editing is null)
+        @if (form is null)
         {
             <p class="vsm-mail-none">No schedules yet. <b>New schedule</b> sets one up.</p>
         }

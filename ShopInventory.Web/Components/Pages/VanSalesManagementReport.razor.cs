@@ -137,16 +137,10 @@ public partial class VanSalesManagementReport : IDisposable
             extrasError = $"The product groups could not be read: {ex.Message}";
         }
 
-        var named = int.TryParse(GroupQuery, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id)
-            ? groups.FirstOrDefault(group => group.Id == id)
-            : null;
-
         // The workbook counted 5 litre Shamiso, so a group named for it is the one to open on.
-        var chosen = named
-                     ?? groups.FirstOrDefault(group => group.Name.Contains("shamiso", StringComparison.OrdinalIgnoreCase))
-                     ?? groups.FirstOrDefault(group => group.Name.Contains("5l", StringComparison.OrdinalIgnoreCase)
-                                                       || group.Name.Contains("5 l", StringComparison.OrdinalIgnoreCase))
-                     ?? groups.FirstOrDefault();
+        var chosen = VanManagementReportInputs.DefaultGroup(
+            groups,
+            int.TryParse(GroupQuery, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) ? id : null);
 
         selectedGroup = chosen?.Id.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
     }
