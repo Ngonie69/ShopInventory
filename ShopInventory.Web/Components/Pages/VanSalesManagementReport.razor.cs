@@ -45,9 +45,6 @@ public partial class VanSalesManagementReport : IDisposable
     private bool isLoading = true;
     private bool isExporting;
 
-    /// <summary>Whether the email schedules are open under the period bar.</summary>
-    private bool showSchedules;
-
     private Section section = Section.Insights;
 
     /// <summary>The day the daily view shows, as yyyy-MM-dd; empty for the latest day reported.</summary>

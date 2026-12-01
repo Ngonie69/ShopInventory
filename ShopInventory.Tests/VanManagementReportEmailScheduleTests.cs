@@ -262,6 +262,7 @@ public sealed class VanManagementReportEmailScheduleTests
         Assert.Contains("Names could not be read.", body);
         Assert.Contains("group=3", body);
         Assert.Contains("Mon–Sat at 07:00 CAT", body);
+        Assert.Contains("Change it under Settings → Email Reports.", body);
     }
 
     [Fact]

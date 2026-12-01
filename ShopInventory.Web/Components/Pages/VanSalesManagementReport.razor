@@ -34,11 +34,6 @@
                 <i class="ph ph-calendar-check" aria-hidden="true"></i>
                 Every truck, every day
             </a>
-            <button type="button" class="vs-btn" id="vsm-mail-open" aria-expanded="@(showSchedules ? "true" : "false")"
-                    aria-controls="vsm-mail" @onclick="() => showSchedules = !showSchedules">
-                <i class="ph ph-envelope-simple" aria-hidden="true"></i>
-                Email schedule
-            </button>
             <button type="button" class="vs-btn" id="vsm-export" @onclick="ExportAsync" disabled="@(isLoading || isExporting || report is null)">
                 <i class="ph ph-download-simple" aria-hidden="true"></i>
                 @(isExporting ? "Exporting…" : "Export")
@@ -54,11 +49,6 @@
                         OnChanged="GroupChangedAsync" Caption="Product group counted"
                         AriaLabel="Product group counted" Placeholder="No product group" />
     </VanReportPeriodBar>
-
-    @if (showSchedules)
-    {
-        <VanManagementEmailSchedules Groups="groups" CurrentGroupId="@selectedGroup" OnClose="() => showSchedules = false" />
-    }
 
     @if (error is not null)
     {

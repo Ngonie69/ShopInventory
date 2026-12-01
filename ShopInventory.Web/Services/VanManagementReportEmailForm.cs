@@ -4,9 +4,9 @@ using ShopInventory.Web.Data;
 namespace ShopInventory.Web.Services;
 
 /// <summary>
-/// The fields of a management report email schedule while someone is editing it, apart from the schedule
-/// they came from so Cancel leaves it untouched. Shared by the editor on the report and the one under
-/// Settings → Email Reports, so both refuse the same mistakes and say back the same thing.
+/// The fields of a management report email schedule while someone is editing it under Settings → Email
+/// Reports, apart from the schedule they came from so Cancel leaves it untouched. Kept out of the dialog so
+/// its rules (what is refused, what is said back) can be tested without rendering it.
 /// </summary>
 public sealed class VanManagementReportEmailForm
 {
@@ -159,7 +159,7 @@ public sealed class VanManagementReportEmailForm
     }
 }
 
-/// <summary>How the schedule lists say when things happened, the same on the report and under Settings.</summary>
+/// <summary>What the schedule cards and the dialog say about a schedule, in words the office reads.</summary>
 public static class VanManagementReportEmailText
 {
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
@@ -187,25 +187,6 @@ public static class VanManagementReportEmailText
 
         return local.ToString(local.Year == today.Year ? "ddd d MMM HH:mm" : "d MMM yyyy HH:mm", Invariant);
     }
-
-    /// <summary>When it next sends, "Paused", or why it never will.</summary>
-    public static string Next(VanManagementReportEmailSchedule schedule, DateTime nowLocal)
-    {
-        if (!schedule.Enabled)
-        {
-            return "Paused";
-        }
-
-        return VanManagementReportEmailCalendar.NextDueLocal(schedule, nowLocal) is { } next
-            ? Moment(PodScheduleTime.ToUtc(next), nowLocal)
-            : "Never: no days chosen";
-    }
-
-    /// <summary>"today 13:06 · November 2026", or "Never".</summary>
-    public static string LastSent(VanManagementReportEmailSchedule schedule, DateTime nowLocal) =>
-        schedule.LastSentUtc is { } sent
-            ? Moment(sent, nowLocal) + (schedule.LastSentMonth is { } month ? $" · {month.ToString("MMMM yyyy", Invariant)}" : string.Empty)
-            : "Never";
 
     /// <summary>"3 recipients · 1 cc".</summary>
     public static string Recipients(VanManagementReportEmailSchedule schedule)

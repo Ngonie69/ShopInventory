@@ -357,7 +357,7 @@ public sealed class VanManagementReportEmailService(
             </p>
             <p style="margin: 0; color: #829ab1; font-size: 12px;">
                 Sent by the schedule “{E(schedule.Name)}”: {E(VanManagementReportEmailCalendar.Describe(schedule))}.
-                Change it on the report under Email schedule.
+                Change it under Settings → Email Reports.
             </p>
             </div>
             """);

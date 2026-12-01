@@ -1,7 +1,6 @@
 @* Settings → Email Reports: the van sales management report's email schedules, under the POD report's and
-   in its card-and-dialog shape. The same schedules can also be kept from the report itself (Email schedule
-   on /van-sales/reports/management); both read and write the same table through the same services, and
-   share the editor's rules through VanManagementReportEmailForm.
+   in its card-and-dialog shape. This is the only place they are kept. The dialog's rules (what it refuses,
+   what it says back) are VanManagementReportEmailForm's.
 
    Styled by settings.css under `stg-`, which the host page loads; its own few rules are the `vmr-` block
    at the end of that sheet. *@
