@@ -13,6 +13,7 @@ using ShopInventory.Data;
 using ShopInventory.DTOs;
 using ShopInventory.Features.CreditNoteApprovals;
 using ShopInventory.Features.CreditNoteApprovals.Commands.AddApprovedCreditNote;
+using ShopInventory.Features.CreditNoteApprovals.Queries.GetCreditNoteApproval;
 using ShopInventory.Features.CreditNotes;
 using ShopInventory.Features.DesktopIntegration.Commands.SyncFiscalTransaction;
 using ShopInventory.Models;
@@ -761,6 +762,231 @@ public sealed class CreditNoteApprovalAddTests : IDisposable
     }
 
     /// <summary>
+    /// Request 100117's shape: copied from one invoice, with another of the customer's invoices in Customer
+    /// Ref. No. The platform files it against the one named (since 2026-11-20), so that is the invoice it is
+    /// weighed against here, and the one it is fiscalised against after the add.
+    /// </summary>
+    [Fact]
+    public async Task A_draft_naming_another_of_the_customers_invoices_is_weighed_and_fiscalised_against_that_one()
+    {
+        var named = new Invoice { DocEntry = 77050, DocNum = 5600, DocDate = "2026-11-10T00:00:00Z", CardCode = "SPA059", DocTotal = 100m, DocCurrency = "USD" };
+
+        // Within invoice 5501 (1,000.00), over 5600 (100.00).
+        var over = OverInvoiceDraft(88123, total: 245.60m);
+        over.NumAtCard = "5600";
+        var sap = new RecordingSap(Approved(3110), over) { SaveReturns = 9001, OtherInvoices = [named] };
+
+        var result = await Handler(sap, new RecordingFiscalisation(), new RecordingAuditService()).Handle(Command(3110), CancellationToken.None);
+
+        Assert.Equal("CreditNoteApproval.ExceedsInvoice", result.FirstError.Code);
+        Assert.Contains("invoice 5600 (named in Customer Ref. No., not the invoice the lines were copied from) is USD 100.00", result.FirstError.Description);
+        Assert.Empty(sap.Saves);
+
+        // Within it, it is added and filed against 5600, which is picked once.
+        var within = OverInvoiceDraft(88124, total: 80m);
+        within.NumAtCard = "5600";
+        var fits = new RecordingSap(Approved(3111), within)
+        {
+            SaveReturns = 9001,
+            DraftAfterSave = ClosedDraft(88124),
+            OtherInvoices = [named],
+            NumAtCard = "5600"
+        };
+        var fiscal = new RecordingFiscalisation();
+
+        var added = await Handler(fits, fiscal, new RecordingAuditService()).Handle(Command(3111), CancellationToken.None);
+
+        Assert.False(added.IsError, string.Join("; ", added.Errors.Select(error => error.Description)));
+        Assert.Equal("5600", Assert.Single(fiscal.Calls).OriginalInvoiceNumber);
+        Assert.DoesNotContain(nameof(ISAPServiceLayerClient.GetInvoiceByDocEntryAsync), fits.Calls);
+        Assert.Single(fits.Calls, call => call == nameof(ISAPServiceLayerClient.GetInvoiceHeadersByDocNumAsync));
+    }
+
+    /// <summary>
+    /// An earlier credit note copied from the invoice but naming another of the customer's invoices in
+    /// Customer Ref. No. was filed against that other one, so it takes nothing off this invoice.
+    /// </summary>
+    [Fact]
+    public async Task An_earlier_credit_note_copied_from_the_invoice_but_naming_another_is_counted_against_the_other()
+    {
+        var named = new Invoice { DocEntry = 77050, DocNum = 5600, DocDate = "2026-11-10T00:00:00Z", CardCode = "SPA059", DocTotal = 900m, DocCurrency = "USD" };
+        var elsewhere = CreditNote(70001, numAtCard: "5600");
+        elsewhere.DocNum = 61001;
+        elsewhere.DocTotal = 800m;
+        var here = CreditNote(70002, numAtCard: "5501");
+        here.DocNum = 61002;
+        here.DocTotal = 300m;
+
+        var sap = new RecordingSap(Approved(3110), OverInvoiceDraft(88123, total: 800m))
+        {
+            SaveReturns = 9001,
+            InvoiceTotal = 1000m,
+            CustomerCreditNotes = [elsewhere, here],
+            OtherInvoices = [named]
+        };
+
+        var result = await Handler(sap, new RecordingFiscalisation(), new RecordingAuditService()).Handle(Command(3110), CancellationToken.None);
+
+        Assert.Equal("CreditNoteApproval.ExceedsInvoice", result.FirstError.Code);
+        Assert.Contains("invoice 5501 is USD 1,000.00, and credit note 61002 has already credited USD 300.00 of it", result.FirstError.Description);
+        Assert.Contains("Only USD 700.00 is left to credit", result.FirstError.Description);
+        Assert.Empty(sap.Saves);
+    }
+
+    // ── The fiscal platform's count ──────────────────────────────────────────────
+
+    /// <summary>
+    /// An invoice REVMax filed, as the console's Legacy originals page lists 782280: ZIMRA holds USD 485.10 of
+    /// credits against it, USD 185.10 of them REVMax's own with no SAP credit memo behind them. SAP's memos
+    /// alone would leave USD 1,062.90; the platform's count leaves USD 877.80, and a draft past that is refused.
+    /// </summary>
+    [Fact]
+    public async Task Credits_REVMax_filed_itself_use_up_the_invoice_though_SAP_holds_no_memo_for_them()
+    {
+        var fiscalised = CreditNote(70001);
+        fiscalised.DocNum = 64255;
+        fiscalised.DocTotal = 300m;
+        var platform = new FakePlatform
+        {
+            Answer = new PlatformCreditStanding(
+                PlatformCreditStanding.LegacyOrigin, "USD", 1362.90m, 485.10m,
+                [new PlatformCredit("64255", 64255, 300m, FiledByRevMax: false), new PlatformCredit("3181-61990", 61990, 185.10m, FiledByRevMax: true)],
+                null)
+        };
+        var sap = new RecordingSap(Approved(3110), OverInvoiceDraft(88123, total: 889.35m))
+        {
+            SaveReturns = 9001,
+            InvoiceTotal = 1362.90m,
+            CustomerCreditNotes = [fiscalised]
+        };
+
+        var result = await Handler(sap, new RecordingFiscalisation(), new RecordingAuditService(), platform: platform)
+            .Handle(Command(3110), CancellationToken.None);
+
+        Assert.Equal("CreditNoteApproval.ExceedsInvoice", result.FirstError.Code);
+        Assert.Contains(
+            "invoice 5501, filed by REVMax before the fiscal console, is USD 1,362.90, and credit notes 64255, "
+            + "3181-61990 (filed by REVMax) have already credited USD 485.10 of it. Only USD 877.80 is left to credit.",
+            result.FirstError.Description);
+        Assert.Equal(["5501"], platform.Asked);
+        Assert.Empty(sap.Saves);
+
+        // Within what the platform leaves, it is added.
+        var fits = new RecordingSap(Approved(3111), OverInvoiceDraft(88124, total: 877.80m))
+        {
+            SaveReturns = 9001,
+            DraftAfterSave = ClosedDraft(88124),
+            InvoiceTotal = 1362.90m,
+            CustomerCreditNotes = [fiscalised]
+        };
+        var added = await Handler(fits, new RecordingFiscalisation(), new RecordingAuditService(), platform: platform)
+            .Handle(Command(3111), CancellationToken.None);
+        Assert.False(added.IsError, string.Join("; ", added.Errors.Select(error => error.Description)));
+    }
+
+    /// <summary>
+    /// A SAP credit memo the platform has not fiscalised yet will be counted once it is, so it is counted now,
+    /// beside the platform's figure; one it has fiscalised is in that figure and is not counted twice.
+    /// </summary>
+    [Fact]
+    public async Task A_SAP_credit_note_the_platform_has_not_fiscalised_yet_is_counted_beside_its_figure()
+    {
+        var filed = CreditNote(70001);
+        filed.DocNum = 64117;
+        filed.DocTotal = 150.15m;
+        var pending = CreditNote(70002);
+        pending.DocNum = 64120;
+        pending.DocTotal = 100m;
+        var platform = new FakePlatform
+        {
+            Answer = new PlatformCreditStanding(
+                PlatformCreditStanding.ConsoleOrigin, "USD", 1027.95m, 150.15m,
+                [new PlatformCredit("64117", 64117, 150.15m, FiledByRevMax: false)],
+                null)
+        };
+        var sap = new RecordingSap(Approved(3110), OverInvoiceDraft(88123, total: 800m))
+        {
+            SaveReturns = 9001,
+            InvoiceTotal = 1027.95m,
+            CustomerCreditNotes = [filed, pending]
+        };
+
+        var result = await Handler(sap, new RecordingFiscalisation(), new RecordingAuditService(), platform: platform)
+            .Handle(Command(3110), CancellationToken.None);
+
+        Assert.Equal("CreditNoteApproval.ExceedsInvoice", result.FirstError.Code);
+        Assert.Contains("credit notes 64117, 64120 have already credited USD 250.15 of it", result.FirstError.Description);
+        Assert.Contains("Only USD 777.80 is left to credit", result.FirstError.Description);
+    }
+
+    /// <summary>
+    /// The platform is a second opinion on SAP's count, and its own preflight still refuses an over-credit
+    /// before ZIMRA sees it: when it cannot be asked, SAP's count stands, the add goes ahead on it, and the
+    /// drawer says the platform's figure is missing.
+    /// </summary>
+    [Fact]
+    public async Task A_platform_that_cannot_be_asked_leaves_SAPs_count_and_the_drawer_says_so()
+    {
+        var sap = new RecordingSap(Approved(3110), OverInvoiceDraft(88123, total: 245.60m))
+        {
+            SaveReturns = 9001,
+            DraftAfterSave = ClosedDraft(88123)
+        };
+
+        var added = await Handler(sap, new RecordingFiscalisation(), new RecordingAuditService(), platform: new FakePlatform { Unreachable = true })
+            .Handle(Command(3110), CancellationToken.None);
+
+        Assert.False(added.IsError, string.Join("; ", added.Errors.Select(error => error.Description)));
+        Assert.Single(sap.Saves);
+
+        var drawer = new RecordingSap(Approved(3110), OverInvoiceDraft(88123, total: 245.60m));
+        var detail = await Detail(drawer, new FakePlatform { Unreachable = true })
+            .Handle(new GetCreditNoteApprovalQuery(3110, Ngoni), CancellationToken.None);
+
+        var room = Assert.IsType<CreditNoteApprovalInvoiceRoomDto>(detail.Value.InvoiceRoom);
+        Assert.Null(room.PlatformOrigin);
+        Assert.Contains("could not be asked", room.PlatformNote);
+        Assert.False(room.Exceeds);
+    }
+
+    /// <summary>
+    /// ZIMRA weighs a credit note in its receipt's currency. A ZiG invoice is weighed on SAP's foreign totals,
+    /// and a USD credit memo against it is not counted: ZIMRA files no credit in another currency against it.
+    /// </summary>
+    [Fact]
+    public async Task A_ZiG_invoice_is_weighed_in_ZiG()
+    {
+        var earlier = CreditNote(70001);
+        earlier.DocNum = 61001;
+        earlier.DocCurrency = "ZWG";
+        earlier.DocTotal = 20m;
+        earlier.DocTotalFc = 500m;
+        var inDollars = CreditNote(70002);
+        inDollars.DocNum = 61002;
+        inDollars.DocTotal = 900m;
+        var draft = OverInvoiceDraft(88123, total: 50m);
+        draft.DocCurrency = "ZWG";
+        draft.DocTotalFc = 1600m;
+
+        var sap = new RecordingSap(Approved(3110), draft)
+        {
+            SaveReturns = 9001,
+            InvoiceTotal = 75m,
+            InvoiceTotalFc = 2000m,
+            InvoiceCurrency = "ZWG",
+            CustomerCreditNotes = [earlier, inDollars]
+        };
+
+        var result = await Handler(sap, new RecordingFiscalisation(), new RecordingAuditService()).Handle(Command(3110), CancellationToken.None);
+
+        Assert.Equal("CreditNoteApproval.ExceedsInvoice", result.FirstError.Code);
+        Assert.Contains(
+            "this credit note is ZWG 1,600.00, but invoice 5501 is ZWG 2,000.00, and credit note 61001 has already "
+            + "credited ZWG 500.00 of it. Only ZWG 1,500.00 is left to credit.",
+            result.FirstError.Description);
+    }
+
+    /// <summary>
     /// The wash bay can bring an over-credit down by counting what came back. The total weighed is the
     /// one the draft reads back with after the new quantities, not the one it was raised with.
     /// </summary>
@@ -823,6 +1049,103 @@ public sealed class CreditNoteApprovalAddTests : IDisposable
 
         Assert.Equal("CreditNoteApproval.InvoiceRoomUnchecked", result.FirstError.Code);
         Assert.Empty(sap.Saves);
+    }
+
+    // ── The drawer ───────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// The drawer weighs the draft against its invoice as the add does, so an over-credit is seen while the
+    /// request is decided. Request 100117 (USD 889.35, invoice 1,027.95 less 150.15 credited by 64117) was
+    /// approved, and refused only when Add was pressed.
+    /// </summary>
+    [Fact]
+    public async Task The_drawer_shows_what_is_left_on_the_invoice_and_that_the_draft_does_not_fit()
+    {
+        var earlier = CreditNote(70001);
+        earlier.DocNum = 64117;
+        earlier.DocTotal = 150.15m;
+        var sap = new RecordingSap(Approved(3110), OverInvoiceDraft(88123, total: 889.35m))
+        {
+            InvoiceTotal = 1027.95m,
+            CustomerCreditNotes = [earlier]
+        };
+
+        var detail = await Detail(sap).Handle(new GetCreditNoteApprovalQuery(3110, Ngoni), CancellationToken.None);
+
+        Assert.False(detail.IsError, string.Join("; ", detail.Errors.Select(error => error.Description)));
+        var room = Assert.IsType<CreditNoteApprovalInvoiceRoomDto>(detail.Value.InvoiceRoom);
+        Assert.Equal(5501, room.InvoiceDocNum);
+        Assert.Equal(1027.95m, room.InvoiceTotal);
+        Assert.Equal(150.15m, room.AlreadyCredited);
+        Assert.Equal(877.80m, room.Left);
+        Assert.Equal(889.35m, room.DraftTotal);
+        Assert.Equal("USD", room.Currency);
+        Assert.Equal(["64117"], room.Credits);
+        Assert.Null(room.PlatformOrigin);
+        Assert.True(room.Exceeds);
+        Assert.False(room.NamedOverCopiedLines);
+        Assert.Equal(
+            "invoice 5501 is USD 1,027.95, and credit note 64117 has already credited USD 150.15 of it. Only USD 877.80 is left to credit.",
+            room.Summary);
+        Assert.Null(detail.Value.InvoiceRoomMessage);
+        Assert.Empty(sap.Saves);
+    }
+
+    [Fact]
+    public async Task A_drawer_whose_invoice_cannot_be_read_still_opens_and_says_so()
+    {
+        var sap = new RecordingSap(Approved(3110), OverInvoiceDraft(88123, total: 245.60m)) { CustomerCreditNotesReadFails = true };
+
+        var detail = await Detail(sap).Handle(new GetCreditNoteApprovalQuery(3110, Ngoni), CancellationToken.None);
+
+        Assert.False(detail.IsError, string.Join("; ", detail.Errors.Select(error => error.Description)));
+        Assert.Null(detail.Value.InvoiceRoom);
+        Assert.Contains("could not be read from SAP", detail.Value.InvoiceRoomMessage);
+        Assert.NotEmpty(detail.Value.Lines);
+    }
+
+    [Fact]
+    public async Task A_drawer_for_a_closed_draft_weighs_nothing()
+    {
+        var sap = new RecordingSap(Approved(3110), ClosedDraft(88123));
+
+        var detail = await Detail(sap).Handle(new GetCreditNoteApprovalQuery(3110, Ngoni), CancellationToken.None);
+
+        Assert.False(detail.IsError, string.Join("; ", detail.Errors.Select(error => error.Description)));
+        Assert.Null(detail.Value.InvoiceRoom);
+        Assert.Null(detail.Value.InvoiceRoomMessage);
+        Assert.DoesNotContain(nameof(ISAPServiceLayerClient.GetCreditNotesByCustomerAsync), sap.Calls);
+    }
+
+    private static GetCreditNoteApprovalHandler Detail(RecordingSap sap, FakePlatform? platform = null) => new(
+        sap.AsClient(),
+        Lookups(),
+        FixedStageScope.EveryStage,
+        platform ?? new FakePlatform(),
+        Options.Create(new SAPSettings { Enabled = true }),
+        NullLogger<GetCreditNoteApprovalHandler>.Instance);
+
+    /// <summary>
+    /// The fiscal platform's count of an invoice's credits: none by default, as when this app does not
+    /// fiscalise through it.
+    /// </summary>
+    private sealed class FakePlatform : IPlatformCreditStanding
+    {
+        public PlatformCreditStanding? Answer { get; init; }
+        public bool Unreachable { get; init; }
+        public List<string> Asked { get; } = [];
+
+        public Task<PlatformCreditStanding?> ReadAsync(string invoiceNo, CancellationToken cancellationToken)
+        {
+            lock (Asked)
+            {
+                Asked.Add(invoiceNo);
+            }
+
+            return Unreachable
+                ? throw new HttpRequestException("The fiscal console is not answering")
+                : Task.FromResult(Answer);
+        }
     }
 
     /// <summary>A draft copied from invoice 77001, one copied line and one typed on top, carrying <paramref name="total"/>.</summary>
@@ -1059,7 +1382,8 @@ public sealed class CreditNoteApprovalAddTests : IDisposable
         IStockLedger? ledger = null,
         ICreditNoteApprovalStageScope? scope = null,
         FakeAlreadyCreditedIndex? index = null,
-        FakeSapApprovalLookups? lookups = null) => new(
+        FakeSapApprovalLookups? lookups = null,
+        FakePlatform? platform = null) => new(
         _context,
         sap.AsClient(),
         scope ?? FixedStageScope.EveryStage,
@@ -1074,6 +1398,7 @@ public sealed class CreditNoteApprovalAddTests : IDisposable
         ledger ?? Ledger(),
         store ?? Store(),
         index ?? FakeAlreadyCreditedIndex.Empty,
+        platform ?? new FakePlatform(),
         lookups ?? Lookups(),
         audit,
         Options.Create(new SAPSettings { Enabled = true }),
@@ -1237,6 +1562,21 @@ public sealed class CreditNoteApprovalAddTests : IDisposable
         /// <summary>Invoice 77001's total, which a credit note against it may not exceed.</summary>
         public decimal InvoiceTotal { get; init; } = 1000m;
 
+        /// <summary>Invoice 77001's currency, and its total in that currency when it is not the local one.</summary>
+        public string InvoiceCurrency { get; init; } = "USD";
+        public decimal InvoiceTotalFc { get; init; }
+
+        /// <summary>The customer's other invoices, found by DocEntry or by DocNum beside 77001 (DocNum 5501).</summary>
+        public List<Invoice> OtherInvoices { get; init; } = [];
+
+        private Invoice BaseInvoice => new()
+        {
+            DocEntry = 77001, DocNum = 5501, DocDate = "2026-11-09T00:00:00Z", CardCode = "SPA059",
+            DocTotal = InvoiceTotal, DocTotalFc = InvoiceTotalFc, DocCurrency = InvoiceCurrency, Comments = BaseInvoiceComments
+        };
+
+        private IEnumerable<Invoice> AllInvoices => OtherInvoices.Prepend(BaseInvoice);
+
         /// <summary>The customer's credit notes SAP holds since the invoice, earlier credits against it among them.</summary>
         public List<SAPCreditNote> CustomerCreditNotes { get; init; } = [];
         public bool CustomerCreditNotesReadFails { get; init; }
@@ -1315,14 +1655,10 @@ public sealed class CreditNoteApprovalAddTests : IDisposable
             // The invoice the credit note's lines are based on. Its receipt is filed under the DocNum,
             // which is a different number from the BaseEntry the credit note carries.
             nameof(ISAPServiceLayerClient.GetInvoiceByDocEntryAsync)
-                => Task.FromResult<Invoice?>((int)args![0]! == 77001
-                    ? new Invoice { DocEntry = 77001, DocNum = 5501, DocDate = "2026-11-09T00:00:00Z", CardCode = "SPA059", DocTotal = InvoiceTotal, DocCurrency = "USD", Comments = BaseInvoiceComments }
-                    : null),
-            // The same invoice found by the number a memo with nothing copied names in Customer Ref. No.
+                => Task.FromResult(AllInvoices.FirstOrDefault(invoice => invoice.DocEntry == (int)args![0]!)),
+            // The invoices found by the number a memo names in Customer Ref. No.
             nameof(ISAPServiceLayerClient.GetInvoiceHeadersByDocNumAsync)
-                => Task.FromResult((int)args![0]! == 5501
-                    ? new List<Invoice> { new() { DocEntry = 77001, DocNum = 5501, DocDate = "2026-11-09T00:00:00Z", CardCode = "SPA059", DocTotal = InvoiceTotal, DocCurrency = "USD", Comments = BaseInvoiceComments } }
-                    : new List<Invoice>()),
+                => Task.FromResult(AllInvoices.Where(invoice => invoice.DocNum == (int)args![0]!).ToList()),
             nameof(ISAPServiceLayerClient.GetCreditNotesByCustomerAsync)
                 => CustomerCreditNotesReadFails
                     ? throw new HttpRequestException("SAP is not answering")

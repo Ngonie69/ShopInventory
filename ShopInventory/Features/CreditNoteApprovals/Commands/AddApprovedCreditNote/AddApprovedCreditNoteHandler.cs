@@ -42,6 +42,7 @@ public sealed class AddApprovedCreditNoteHandler(
     IStockLedger stockLedger,
     IIdempotencyRequestStore idempotencyRequestStore,
     ICreditNoteAlreadyCreditedIndex alreadyCreditedIndex,
+    IPlatformCreditStanding platformCreditStanding,
     ISapApprovalLookups lookups,
     IAuditService auditService,
     IOptions<SAPSettings> sapSettings,
@@ -195,12 +196,13 @@ public sealed class AddApprovedCreditNoteHandler(
 
             // What is left to credit on the invoice the draft reverses. ZIMRA refuses a credit note past it,
             // and SAP adds one anyway when lines were typed onto a copied memo, so it would be added and
-            // never fiscalised. Read before any quantity is changed — the lines' base links do not move —
-            // and weighed against the total the draft will be added with.
+            // never fiscalised. The fiscal platform's count is in it (REVMax's own credits included), and
+            // SAP's memos the platform has not filed yet. Read before any quantity is changed — the lines'
+            // base links do not move — and weighed against the total the draft will be added with.
             CreditNoteInvoiceRoom.Room? invoiceRoom;
             try
             {
-                invoiceRoom = await CreditNoteInvoiceRoom.ReadAsync(sap, draft, cancellationToken);
+                invoiceRoom = await CreditNoteInvoiceRoom.ReadAsync(sap, platformCreditStanding, draft, logger, cancellationToken);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
@@ -250,14 +252,10 @@ public sealed class AddApprovedCreditNoteHandler(
                 }
             }
 
-            // The invoice the credit note reverses was read for the guard above; the fiscaliser files the
-            // memo against that same invoice, so it is handed on rather than read a second time.
-            var invoiceRead = approvalSettings.Value.FiscaliseAfterAdd
-                              && invoiceRoom is not null
-                              && SapCreditNoteOriginalInvoice.BaseLinkOf(draft).SingleInvoiceDocEntry is int invoiceEntry
-                              && invoiceEntry == invoiceRoom.Invoice.DocEntry
-                ? new SapInvoiceRead(invoiceEntry, Task.FromResult<Invoice?>(invoiceRoom.Invoice))
-                : null;
+            // The invoice the credit note reverses was picked and read for the guard above, by the rule the
+            // fiscaliser uses, from the Customer Ref. No. and lines the credit note keeps; it is handed on
+            // rather than picked a second time.
+            var originalInvoice = approvalSettings.Value.FiscaliseAfterAdd ? invoiceRoom?.Invoice : null;
 
             int? createdDocEntry;
             try
@@ -328,7 +326,7 @@ public sealed class AddApprovedCreditNoteHandler(
                         Skipped = true,
                         Message = "The credit note could not be read back from SAP, so it was not fiscalised here. The scheduled credit-note fiscalisation will file it."
                     }
-                    : await FiscaliseAsync(creditNote, command, invoiceRead)
+                    : await FiscaliseAsync(creditNote, command, originalInvoice)
                 : new CreditNoteApprovalFiscalisationDto
                 {
                     Attempted = false,
@@ -490,7 +488,7 @@ public sealed class AddApprovedCreditNoteHandler(
     private async Task<CreditNoteApprovalFiscalisationDto> FiscaliseAsync(
         SAPCreditNote creditNote,
         AddApprovedCreditNoteCommand command,
-        SapInvoiceRead? invoiceRead)
+        Invoice? originalInvoice)
     {
         // The person adding it is who raised it here: the memo is posted under ShopInventory's own SAP account,
         // which the platform would otherwise name.
@@ -508,7 +506,7 @@ public sealed class AddApprovedCreditNoteHandler(
                 command.Username,
                 raisedBy),
             CancellationToken.None,
-            invoiceRead);
+            originalInvoice);
 
         if (outcome.Result is not { } result)
         {

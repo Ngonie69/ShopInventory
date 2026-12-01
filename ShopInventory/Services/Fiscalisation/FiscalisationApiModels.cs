@@ -191,6 +191,38 @@ public sealed class SapFiscaliseReceiptApiRequest
     public SubmitReceiptApiRequest? Receipt { get; set; }
 }
 
+/// <summary>
+/// The platform's <c>GET /api/receipts/credit-standing</c>: what ZIMRA is known to hold against an invoice's
+/// receipt, in the receipt's currency. Mirrors the Fiscalisation repo's <c>CreditStandingApiResponse</c>.
+/// </summary>
+public sealed class CreditStandingApiResponse
+{
+    /// <summary>Console (the platform filed it), Legacy (a registered REVMax invoice), NotFound, or Ambiguous.</summary>
+    public string Origin { get; set; } = string.Empty;
+    public string InvoiceNo { get; set; } = string.Empty;
+    public int DeviceId { get; set; }
+    public int ReceiptGlobalNo { get; set; }
+    public string? Currency { get; set; }
+    public decimal OriginalTotal { get; set; }
+
+    /// <summary>The preflight's RCPT035 figure: credit notes the platform filed, and REVMax's own for a legacy original.</summary>
+    public decimal TotalCredited { get; set; }
+    public decimal Remaining { get; set; }
+    public List<CreditStandingCreditApiModel> Credits { get; set; } = [];
+    public string? Detail { get; set; }
+}
+
+public sealed class CreditStandingCreditApiModel
+{
+    /// <summary>The credit's number as filed with ZIMRA: a SAP DocNum, <c>3180-62075</c> from REVMax, <c>CN-797356</c>.</summary>
+    public string DocumentNo { get; set; } = string.Empty;
+
+    /// <summary>The SAP DocNum the credit was filed under, or null when its number is not one.</summary>
+    public int? SapDocNum { get; set; }
+    public decimal Amount { get; set; }
+    public bool FiledByRevMax { get; set; }
+}
+
 public sealed class CheckFiscalisedReceiptApiResponse
 {
     public bool IsFiscalised { get; set; }

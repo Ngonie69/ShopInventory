@@ -73,6 +73,23 @@ try {
         @{ Name = 'nothing copied, Customer Ref. No. not an invoice'; Lines = @($typedSmall); NumAtCard = 'RETURN CRATES'; ExpectRefused = $true }
     )
 
+    # Customer Ref. No. first: one unit copied from the test invoice is within it, but naming a smaller
+    # invoice of the same customer weighs the draft against that one, which one unit is more than. A
+    # guard still on the copied-lines rule accepts it. Needs such an invoice, so it is tried only when
+    # there is one whose number this customer uses once.
+    $unitPrice = if ($line.Quantity -gt 0) { [decimal]$line.LineTotal / [decimal]$line.Quantity } else { 0 }
+    if ($unitPrice -gt 0) {
+        $smaller = (Invoke-Sap Get "Invoices?`$filter=CardCode eq '$($invoice.CardCode)' and Cancelled eq 'tNO' and DocCurrency eq '$($invoice.DocCurrency)' and DocEntry ne $($invoice.DocEntry) and DocTotal lt $unitPrice&`$select=DocEntry,DocNum,DocTotal&`$orderby=DocEntry desc&`$top=5").Body.value |
+            Where-Object { (Invoke-Sap Get "Invoices?`$filter=DocNum eq $($_.DocNum) and CardCode eq '$($invoice.CardCode)' and Cancelled eq 'tNO'&`$select=DocEntry").Body.value.Count -eq 1 } |
+            Select-Object -First 1
+        if ($smaller) {
+            $cases += @{ Name = "copied from $($invoice.DocNum) within it, Customer Ref. No. = smaller invoice $($smaller.DocNum) ($($smaller.DocTotal))"; Lines = @(@{ BaseType = 13; BaseEntry = $invoice.DocEntry; BaseLine = $line.LineNum; Quantity = 1 }); NumAtCard = "$($smaller.DocNum)"; ExpectRefused = $true }
+        }
+        else {
+            "SKIP  Customer Ref. No. first: $($invoice.CardCode) has no invoice under $unitPrice to name."
+        }
+    }
+
     foreach ($case in $cases) {
         # Dated on the invoice's day: an unlinked draft needs that day's exchange rate, which a test company may lack for today.
         $draft = @{ DocObjectCode = 'oCreditNotes'; CardCode = $invoice.CardCode; DocCurrency = $invoice.DocCurrency; DocDate = ([datetime]$invoice.DocDate).ToString('yyyy-MM-dd'); Comments = 'KEF credit memo guard test - safe to delete'; DocumentLines = $case.Lines }

@@ -360,6 +360,34 @@
                         </div>
                     }
 
+                    @if (detail.InvoiceRoom is { } room && OverInvoiceBy(room) is decimal over)
+                    {
+                        @* ZIMRA refuses a credit note past what is left on its invoice, and the add refuses it
+                           first. Said here so it is settled while the request is decided, not at Add. It
+                           follows the quantities typed, so it clears once they fit. *@
+                        <div class="cna-alert" role="alert">
+                            <i class="ph ph-scales" aria-hidden="true"></i>
+                            <div class="cna-alert-body">
+                                <div class="cna-credited-title">@FormatIn(room, over) more than is left on invoice @room.InvoiceDocNum</div>
+                                <div class="cna-credited-sub">
+                                    This credit note is @FormatIn(room, RoomDraftTotal(room)), but @room.Summary
+                                    ZIMRA will not fiscalise a credit note that credits more than its invoice.
+                                    @OverInvoiceAdvice(request, room)
+                                </div>
+                            </div>
+                        </div>
+                    }
+
+                    @if (detail.InvoiceRoom?.PlatformNote is { } platformNote)
+                    {
+                        @* The fiscal console was not asked, or holds no receipt: SAP's credit notes alone are counted. *@
+                        <div class="cna-note" role="status">@platformNote</div>
+                    }
+                    else if (detail.InvoiceRoomMessage is { } roomMessage)
+                    {
+                        <div class="cna-note" role="status">@roomMessage</div>
+                    }
+
                     <div class="cna-note cna-reason-box">
                         <div class="cna-dt">Reason for credit</div>
                         <div class="cna-reason-full">@(string.IsNullOrWhiteSpace(request.Comments) ? "No reason given on the draft." : request.Comments)</div>
@@ -391,6 +419,16 @@
                             <div>
                                 <div class="cna-dt">Customer reference</div>
                                 <div class="cna-dd">@request.NumAtCard</div>
+                            </div>
+                        }
+                        @if (detail.InvoiceRoom is { } invoiceRoom)
+                        {
+                            <div>
+                                <div class="cna-dt">Left to credit</div>
+                                <div class="cna-dd @(OverInvoiceBy(invoiceRoom) is not null ? "is-late" : "")"
+                                     title="@InvoiceRoomTitle(invoiceRoom)">
+                                    @FormatIn(invoiceRoom, invoiceRoom.Left) on invoice @invoiceRoom.InvoiceDocNum
+                                </div>
                             </div>
                         }
                         @if (request.CreditNoteDocEntry is int creditNoteDocEntry)

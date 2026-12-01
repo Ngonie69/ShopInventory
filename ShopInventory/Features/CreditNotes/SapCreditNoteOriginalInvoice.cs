@@ -12,21 +12,24 @@ namespace ShopInventory.Features.CreditNotes;
 /// The platform's rule (<c>SapCreditNoteLinkResolver</c> in the Fiscalisation repository), kept identical
 /// here because the two of them file the same memos: when they disagree, one path refuses a memo the
 /// other would file, or worse, files it against a different receipt — and a fiscal credit note filed
-/// against the wrong original cannot be withdrawn.
+/// against the wrong original cannot be withdrawn. The SAP guard <c>KEF_CREDIT_MEMO_CHECK</c>
+/// (scripts/sap-credit-memo-guard) follows it too.
 /// </para>
 /// <list type="number">
-/// <item>Lines copied from exactly one A/R invoice (<c>BaseType</c> 13): that invoice. <c>NumAtCard</c> is
-/// not read. Lines with no base link are manual additions to a copied memo and are ignored.</item>
-/// <item>Lines copied from more than one invoice: refused. One fiscal credit note reverses one receipt.</item>
-/// <item>Lines copied from something other than an invoice: refused.</item>
-/// <item>Nothing copied: the invoice's DocNum typed into Customer Ref. No. (<c>NumAtCard</c>), used only
-/// when SAP has exactly one live A/R invoice with that number for the memo's own customer. A typo or the
-/// customer's own reference is refused rather than guessed into a link that would credit an unrelated
-/// receipt.</item>
+/// <item>Customer Ref. No. (<c>NumAtCard</c>) first: when it is the DocNum of exactly one live A/R invoice
+/// of the memo's own customer, that invoice, whatever the lines were copied from. Users type the invoice
+/// they are correcting there, and copy lines from whichever invoice had them — in November 2026 memos were
+/// copied from 2025 invoices. The platform moved to this order on 2026-11-20 (Fiscalisation #445).</item>
+/// <item>Otherwise, lines copied from exactly one A/R invoice (<c>BaseType</c> 13): that invoice. Lines
+/// with no base link are manual additions to a copied memo and are ignored.</item>
+/// <item>Otherwise refused: lines copied from more than one invoice (one fiscal credit note reverses one
+/// receipt), from something other than an invoice, or nothing copied and Customer Ref. No. naming no
+/// invoice of the customer. A typo or the customer's own reference is refused rather than guessed into a
+/// link that would credit an unrelated receipt.</item>
 /// </list>
 /// <para>
-/// One copy of this rule for the app: the approval add starts reading the invoice before SAP converts the
-/// draft, and it must start reading the same invoice the fiscaliser will use.
+/// One copy of this rule for the app: the approval add weighs a draft against the invoice this picks, and
+/// hands that same invoice to the fiscaliser.
 /// </para>
 /// </remarks>
 public static class SapCreditNoteOriginalInvoice
@@ -61,28 +64,73 @@ public static class SapCreditNoteOriginalInvoice
         return new SapCreditNoteBaseLink([.. invoiceEntries], [.. otherBaseTypes]);
     }
 
+    /// <summary>
+    /// The invoice number Customer Ref. No. holds, read as the platform reads it: ASCII digits only, trimmed,
+    /// a positive <see cref="int"/>. Null for anything else, which is never sent to SAP.
+    /// </summary>
+    public static int? CustomerReferenceDocNum(string? numAtCard)
+    {
+        var reference = numAtCard?.Trim();
+        return !string.IsNullOrEmpty(reference)
+               && reference.All(char.IsAsciiDigit)
+               && int.TryParse(reference, NumberStyles.None, CultureInfo.InvariantCulture, out var docNum)
+               && docNum > 0
+            ? docNum
+            : null;
+    }
+
+    /// <summary>
+    /// The live A/R invoices of <paramref name="cardCode"/> among <paramref name="invoicesNumbered"/> — every
+    /// invoice SAP holds with DocNum <paramref name="docNum"/>, one per numbering series. Customer Ref. No.
+    /// names an invoice only when this is exactly one.
+    /// </summary>
+    public static IReadOnlyList<Invoice> OwnLiveInvoices(IEnumerable<Invoice> invoicesNumbered, int docNum, string? cardCode)
+    {
+        var customer = cardCode?.Trim();
+        return invoicesNumbered
+            .Where(invoice => invoice.DocNum == docNum && !IsCancelled(invoice))
+            .Where(invoice => !string.IsNullOrEmpty(customer)
+                              && string.Equals(invoice.CardCode?.Trim(), customer, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+    }
+
+    /// <summary>
+    /// The DocEntry of the invoice the platform files <paramref name="creditNote"/> against, from what is
+    /// already read: <paramref name="invoicesNumbered"/> holds, for the number in its Customer Ref. No., every
+    /// invoice SAP has with that DocNum. Null when it would be refused. Reads nothing.
+    /// </summary>
+    public static int? FiledAgainst(SAPCreditNote creditNote, IReadOnlyDictionary<int, IReadOnlyList<Invoice>> invoicesNumbered)
+    {
+        if (CustomerReferenceDocNum(creditNote.NumAtCard) is int docNum
+            && invoicesNumbered.TryGetValue(docNum, out var numbered)
+            && OwnLiveInvoices(numbered, docNum, creditNote.CardCode) is [var named])
+        {
+            return named.DocEntry;
+        }
+
+        return BaseLinkOf(creditNote).SingleInvoiceDocEntry;
+    }
+
     /// <summary>The invoice the memo reverses, read from SAP, or the sentence saying why there is none.</summary>
     /// <param name="sap">Reads the invoice.</param>
     /// <param name="creditNote">The memo, with its lines, customer and Customer Ref. No.</param>
-    /// <param name="earlyRead">
-    /// A read of the base invoice the caller started already. Used only when it is for the invoice the
-    /// lines name and it answered.
-    /// </param>
     /// <param name="cancellationToken">Cancels the reads.</param>
     public static async Task<SapCreditNoteOriginalInvoiceResult> ResolveAsync(
         ISAPServiceLayerClient sap,
         SAPCreditNote creditNote,
-        SapInvoiceRead? earlyRead,
         CancellationToken cancellationToken)
     {
+        var reference = await ResolveCustomerReferenceAsync(sap, creditNote, cancellationToken);
+        if (reference.Invoice is not null)
+        {
+            return reference;
+        }
+
         var link = BaseLinkOf(creditNote);
 
         if (link.SingleInvoiceDocEntry is int baseDocEntry)
         {
-            var invoice = earlyRead is { } early && early.DocEntry == baseDocEntry
-                ? await early.Read
-                : null;
-            invoice ??= await sap.GetInvoiceByDocEntryAsync(baseDocEntry, cancellationToken);
+            var invoice = await sap.GetInvoiceByDocEntryAsync(baseDocEntry, cancellationToken);
 
             return invoice is null
                 ? SapCreditNoteOriginalInvoiceResult.Refused(
@@ -104,24 +152,22 @@ public static class SapCreditNoteOriginalInvoice
                 $"not an A/R invoice (type {ArInvoiceBaseType}), so there is no receipt for it to reverse.");
         }
 
-        return await ResolveCustomerReferenceAsync(sap, creditNote, cancellationToken);
+        // Nothing copied: Customer Ref. No. was the only way to name the invoice, and it named none.
+        return reference;
     }
 
     /// <summary>
-    /// The DocNum in Customer Ref. No., accepted only when SAP has exactly one live A/R invoice with that
-    /// DocNum for this memo's customer.
+    /// The DocNum in Customer Ref. No., found only when SAP has exactly one live A/R invoice with that DocNum
+    /// for this memo's customer; otherwise why it names none, which refuses a memo with nothing copied.
     /// </summary>
     private static async Task<SapCreditNoteOriginalInvoiceResult> ResolveCustomerReferenceAsync(
         ISAPServiceLayerClient sap,
         SAPCreditNote creditNote,
         CancellationToken cancellationToken)
     {
-        var reference = creditNote.NumAtCard?.Trim();
-        if (string.IsNullOrEmpty(reference)
-            || !reference.All(char.IsAsciiDigit)
-            || !int.TryParse(reference, NumberStyles.None, CultureInfo.InvariantCulture, out var docNum)
-            || docNum <= 0)
+        if (CustomerReferenceDocNum(creditNote.NumAtCard) is not int docNum)
         {
+            var reference = creditNote.NumAtCard?.Trim();
             return SapCreditNoteOriginalInvoiceResult.Refused(
                 string.IsNullOrEmpty(reference)
                     ? "the credit note is not based on an invoice and its Customer Ref. No. is empty, so there is no receipt for it to reverse. " +
@@ -132,17 +178,17 @@ public static class SapCreditNoteOriginalInvoice
         }
 
         var cardCode = creditNote.CardCode?.Trim();
-        var live = (await sap.GetInvoiceHeadersByDocNumAsync(docNum, cancellationToken))
-            .Where(invoice => invoice.DocNum == docNum && !IsCancelled(invoice))
-            .ToList();
-        var own = live
-            .Where(invoice => !string.IsNullOrEmpty(cardCode)
-                              && string.Equals(invoice.CardCode?.Trim(), cardCode, StringComparison.OrdinalIgnoreCase))
-            .ToList();
+        var numbered = await sap.GetInvoiceHeadersByDocNumAsync(docNum, cancellationToken);
+        var own = OwnLiveInvoices(numbered, docNum, cardCode);
 
+        if (own is [var named])
+        {
+            return SapCreditNoteOriginalInvoiceResult.Found(named);
+        }
+
+        var live = numbered.Where(invoice => invoice.DocNum == docNum && !IsCancelled(invoice)).ToList();
         return own.Count switch
         {
-            1 => SapCreditNoteOriginalInvoiceResult.Found(own[0]),
             0 when live.Count > 0 => SapCreditNoteOriginalInvoiceResult.Refused(
                 $"the credit note names invoice {docNum} in Customer Ref. No., but that invoice belongs to " +
                 $"{string.Join(", ", live.Select(invoice => invoice.CardCode).Distinct())}, not {cardCode}. " +
@@ -156,8 +202,8 @@ public static class SapCreditNoteOriginalInvoice
         };
     }
 
-    // The platform's test: Cancelled alone. The document that cancels an invoice is a credit memo, not an
-    // invoice, so a cancellation never turns up in this read.
+    // The platform's test: Cancelled alone, so the invoice SAP adds when a credit memo is cancelled
+    // (CancelStatus csCancellation) is live to it, and so here.
     private static bool IsCancelled(Invoice invoice) =>
         invoice.Cancelled?.Trim() is { } cancelled
         && (cancelled.Equals(SapYesNo.Yes, StringComparison.OrdinalIgnoreCase)

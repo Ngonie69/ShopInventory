@@ -142,7 +142,8 @@ $ExternalPaths = @(
     'api/receipts/check',           # fiscalisation platform - read fiscal status back
     'api/fiscal-config',            # fiscalisation platform - device configuration
     'api/fiscal-status',            # fiscalisation platform - device status
-    'api/devices/known'             # fiscalisation platform - device ids, for the Settings key test
+    'api/devices/known',            # fiscalisation platform - device ids, for the Settings key test
+    'api/receipts/credit-standing'  # fiscalisation platform - what is credited against an invoice, for credit note approvals
 )
 
 # ---------------------------------------------------------------- file access

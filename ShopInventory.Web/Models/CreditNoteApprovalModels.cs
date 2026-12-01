@@ -173,6 +173,28 @@ public sealed class CreditNoteApprovalDetailDto
     public string? AttachmentsMessage { get; set; }
     public List<CreditNoteApprovalDecisionLineDto> Decisions { get; set; } = [];
     public CreditNoteApprovalStageDto? Stage { get; set; }
+
+    /// <summary>What is left on the invoice the open draft reverses; null when there is nothing to weigh it against.</summary>
+    public CreditNoteApprovalInvoiceRoomDto? InvoiceRoom { get; set; }
+    public string? InvoiceRoomMessage { get; set; }
+}
+
+public sealed class CreditNoteApprovalInvoiceRoomDto
+{
+    public int InvoiceDocEntry { get; set; }
+    public int InvoiceDocNum { get; set; }
+    public string Currency { get; set; } = "USD";
+    public decimal InvoiceTotal { get; set; }
+    public decimal AlreadyCredited { get; set; }
+    public decimal CreditedOnPlatform { get; set; }
+    public decimal Left { get; set; }
+    public decimal DraftTotal { get; set; }
+    public List<string> Credits { get; set; } = [];
+    public string? PlatformOrigin { get; set; }
+    public string? PlatformNote { get; set; }
+    public bool NamedOverCopiedLines { get; set; }
+    public bool Exceeds { get; set; }
+    public string Summary { get; set; } = string.Empty;
 }
 
 public sealed class CreditNoteApprovalDecisionRequestDto

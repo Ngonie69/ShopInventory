@@ -30,7 +30,10 @@ anything, and a credit memo with nothing copied is linked only by the number in 
 SAP lets the credit memo go past the invoice. Nothing in B1 blocks it.
 
 Measured on `KEFALOS_USD_NEW2` on 10 Nov 2026, over the 2,813 credit memos dated from 1 Oct (not
-cancelled), resolving each one's invoice the way the platform does (see below):
+cancelled), resolving each one's invoice the way the platform did then: copied lines first. The rule is
+now Customer Ref. No. first (see below), so a replay today will not give exactly these counts. Memos
+copied from one invoice but naming another of the customer's invoices are now weighed against the
+named one.
 
 | Credit memos | Count | Guard |
 |---|---|---|
@@ -59,23 +62,31 @@ not hours later when it is added.
 ### Which invoice a credit memo is against
 
 The same rule the fiscal platform uses to file it (`SapCreditNoteLinkResolver` in the Fiscalisation
-repo):
+repo, since 20 Nov 2026), and ShopInventory uses to weigh and fiscalise an approved draft
+(`SapCreditNoteOriginalInvoice`). The three must agree. If they don't, the guard checks one invoice and
+the credit note is filed against another.
 
-- **Any line copied from an A/R invoice:** that invoice. Customer Ref. No. is ignored. Credit note A
-  names a different invoice there, but is filed against the one it was copied from.
-- **Nothing copied:** Customer Ref. No. (`NumAtCard`) is the invoice's number. It must be exactly one
-  non-cancelled A/R invoice of the same customer.
+1. **Customer Ref. No. (`NumAtCard`) first.** When it is the number of exactly one A/R invoice of the
+   same customer that is not cancelled, that is the invoice, whatever the lines were copied from. Users
+   type the invoice they are correcting there, and copy lines from whichever invoice had them.
+2. **Otherwise, lines copied from one A/R invoice:** that invoice.
+3. **Otherwise refused:** copied from several invoices (70001), or nothing copied and Customer Ref. No.
+   naming none of the customer's invoices (70004).
+
+So a credit note copied from 820986 with 820933 in Customer Ref. No. is checked, and fiscalised,
+against 820933 when that is one of the customer's invoices, and against 820986 when it is not.
 
 | Code | Refused when | Message the user sees in B1 |
 |---|---|---|
-| 70001 | lines are copied from more than one invoice | `KEF: this credit note copies from 2 invoices. ZIMRA takes one invoice per credit note: raise a separate credit note for each invoice.` |
+| 70001 | Customer Ref. No. names no invoice of the customer, and lines are copied from more than one invoice | `KEF: this credit note copies from 2 invoices. ZIMRA takes one invoice per credit note: raise a separate credit note for each invoice.` |
 | 70002 | the currency differs from the invoice's | `KEF: this credit note is in ZiG but invoice 100234 is in USD. A credit note must be in its invoice's currency.` |
 | 70003 | the total is over what is left on the invoice | `KEF: 311.85 is more than is left on invoice 100234: 265.65 invoiced, 0.00 already credited, 265.65 left. Reduce the credit note.` |
 | 70004 | nothing is copied, and Customer Ref. No. is not exactly one invoice of this customer | `KEF: nothing is copied from an invoice, and Customer Ref. No. 'CRATES' is not an invoice of C00123. Use Copy From, or put the invoice number in Customer Ref. No.` (or, when the customer has two invoices with that number: `… Create the credit note with Copy From on the invoice instead.`) |
 
 "Already credited" is the total of every credit memo added before this one that the platform would file
-against the same invoice, by either route, not counting cancelled ones. That is how the fiscal console
-counts "previously credited". Amounts are in the invoice's currency and compared to the cent.
+against the same invoice, each one's invoice picked by the same rule, not counting cancelled ones. A
+memo copied from this invoice that names another of the customer's invoices in Customer Ref. No. counts
+against that other invoice, not this one. Amounts are in the invoice's currency and compared to the cent.
 
 **Not refused:**
 - **Typed lines next to copied ones.** They are allowed, and their amount counts toward the total.
@@ -104,9 +115,10 @@ procedures in the company schema (the B1 DB user or SYSTEM), using HANA Studio, 
 2. `SET SCHEMA "KEFALOS_TEST_3";` then run `01-KEF_CREDIT_MEMO_CHECK.sql`.
 3. Run `03-Replay-KEF_CREDIT_MEMO_CHECK.sql`. It only reads. On production, first fill in and run the two
    commented `CALL`s with the DocEntries of credit notes A and B: both must answer 70003 with the
-   265.65 / 46.20 figures above, and the list should hold about 187 rows from 1 Oct
-   (152 × 70003, 35 × 70004). A large gap from that means the SQL and the Service Layer replay disagree:
-   stop and find out why before step 4.
+   265.65 / 46.20 figures above. The 10 Nov replay found about 187 rows from 1 Oct
+   (152 × 70003, 35 × 70004) under the old copied-lines-first rule. Customer Ref. No. first moves some
+   memos to another invoice, so expect a somewhat different count. A large gap (half, or double) means
+   something is wrong: stop and find out why before step 4.
    On TEST_3, leave the two `CALL`s out.
 4. **Switch it on.** Open the procedure, paste the block from `02-TransactionNotification-call.sql`
    just before its final `select :error, :error_message FROM dummy;`, and re-create the procedure.
@@ -117,10 +129,12 @@ procedures in the company schema (the B1 DB user or SYSTEM), using HANA Studio, 
    ```
    It tries five drafts: three that must be refused (copied plus typed over the invoice, nothing copied
    but over the invoice named in Customer Ref. No., and nothing copied with a reference that is no
-   invoice) and two that must go through. Before step 4 the three report `FAIL … HTTP 201`, because SAP
-   accepts them. Seen on 10 Nov 2026: 1.56 and 1.15 drafts against a 0.41 invoice. After step 4 all
-   five must report `PASS`. It deletes every draft it added, and refuses to run against a company
-   without `TEST` in the name.
+   invoice) and two that must go through. When the customer has a smaller invoice it can use, it tries
+   a sixth: one unit copied from the test invoice (within it) with the smaller invoice in Customer Ref.
+   No. It must be refused, because it is weighed against the invoice Customer Ref. No. names. Before
+   step 4 the refusals report `FAIL … HTTP 201`, because SAP accepts them. Seen on 10 Nov 2026: 1.56 and
+   1.15 drafts against a 0.41 invoice. After step 4 every case must report `PASS`. It deletes every draft
+   it added, and refuses to run against a company without `TEST` in the name.
 6. In the B1 client on TEST_3, copy a line from an invoice into a credit memo, type in an extra line
    worth more than the invoice, and press Add. B1 must show the `KEF:` message.
 7. Repeat steps 1 to 4 on `KEFALOS_USD_NEW2`, then tell the wash bay and accounts users what the
@@ -138,7 +152,15 @@ Delete the block between `-- KEF credit memo guard` and `-- end KEF credit memo 
   the fiscal console will be refused the same way. They need an accounts decision: cancel and re-key
   them within the invoice (or against the right customer's invoice), or write them off in the console.
   The replay script's list is the worklist.
-- **ShopInventory's own fiscaliser disagrees with the platform.** `SapCreditNoteFiscaliser`, used by
-  the credit-memo sweep and the approval add, refuses every credit memo with nothing copied ("not based
-  on an invoice"), while the platform files those against the invoice in Customer Ref. No. So a
-  B1-keyed claim of that kind is fiscalised only when it is printed through the platform's B1 add-on.
+- **A draft that goes over while it waits.** The guard checks a draft when it is raised. If another
+  credit memo is added against the same invoice before the draft is approved, the draft is now over,
+  and is refused only at the add (by ShopInventory first, then by this guard's object-14 check).
+  The approval drawer in ShopInventory shows what is left on the invoice, so the wash bay sees it
+  before approving.
+- **Credits SAP does not hold.** The guard counts SAP credit memos only. For an invoice REVMax filed,
+  ZIMRA also holds the credits REVMax filed itself, and some have no SAP memo behind them (the fiscal
+  console's Legacy originals page shows them under "Credited"). HANA cannot ask the fiscal console, so
+  the guard can let such a draft through. ShopInventory's approval drawer and add check do count them:
+  they ask the console's `GET /api/receipts/credit-standing` (the preflight's own figure) and add the
+  SAP memos it has not fiscalised yet. The console's preflight refuses anything still over before ZIMRA
+  sees it.

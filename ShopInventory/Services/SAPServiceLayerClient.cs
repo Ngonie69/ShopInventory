@@ -2607,7 +2607,7 @@ public partial class SAPServiceLayerClient : ISAPServiceLayerClient
         const int pageSize = 50;
         var response = await ReadSapJsonAsync<SAPResponse<Invoice>>(
             // DocDate and DocTotal for the credit memo approval guard, which weighs a memo against the invoice it names.
-            $"Invoices?$filter=DocNum eq {docNum}&$select=DocEntry,DocNum,DocDate,CardCode,CardName,DocTotal,DocCurrency,Cancelled,CancelStatus,Comments&$top={pageSize}",
+            $"Invoices?$filter=DocNum eq {docNum}&$select=DocEntry,DocNum,DocDate,CardCode,CardName,DocTotal,DocTotalFc,DocCurrency,Cancelled,CancelStatus,Comments&$top={pageSize}",
             $"read invoices with DocNum {docNum}",
             cancellationToken,
             pageSize);

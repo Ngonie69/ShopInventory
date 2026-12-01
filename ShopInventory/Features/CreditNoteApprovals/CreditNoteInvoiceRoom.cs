@@ -21,16 +21,22 @@ namespace ShopInventory.Features.CreditNoteApprovals;
 /// </para>
 /// <para>
 /// The invoice is the one the fiscal platform files the memo against
-/// (<see cref="SapCreditNoteOriginalInvoice"/>), and what it has already been credited is every live
-/// credit note of the customer filed against it by the same rule: copied from it, or with nothing copied
-/// and its number in Customer Ref. No. — the same count as the HANA guard <c>KEF_CREDIT_MEMO_CHECK</c>
-/// (scripts/sap-credit-memo-guard). Totals are compared in SAP's local currency (USD), which is what
-/// <c>DocTotal</c> carries on every document.
+/// (<see cref="SapCreditNoteOriginalInvoice"/>). What it has already been credited is counted as the
+/// platform counts it when it fiscalises a SAP credit memo (<c>SapCreditNoteLinkResolver.DescribeOverCredit</c>):
+/// the credits its preflight holds against the receipt (<see cref="IPlatformCreditStanding"/>) — for an invoice
+/// REVMax filed, the ones REVMax filed itself too, which no SAP memo may show — plus every live SAP credit
+/// memo of the customer filed against the same invoice by the same rule that is not among them, since it
+/// will be once it is fiscalised. With no answer from the platform, the SAP memos alone are counted, as the
+/// HANA guard <c>KEF_CREDIT_MEMO_CHECK</c> counts them, and the drawer says the platform was not asked.
+/// </para>
+/// <para>
+/// Amounts are in the invoice's currency, as ZIMRA compares them: a document's foreign total when SAP holds
+/// one, else its total. Only memos in the invoice's currency count; ZIMRA files no other against it.
 /// </para>
 /// <para>
 /// A draft the platform could not file at all — copied from several invoices, or naming none it can find —
 /// is not this guard's to refuse; the fiscaliser says why after the add. Anything this guard cannot read
-/// refuses the write: guessing wrong strands a memo that cannot be fiscalised.
+/// from SAP refuses the write: guessing wrong strands a memo that cannot be fiscalised.
 /// </para>
 /// </remarks>
 internal static class CreditNoteInvoiceRoom
@@ -40,34 +46,57 @@ internal static class CreditNoteInvoiceRoom
 
     /// <summary>What has been credited against an invoice already, and so what is left.</summary>
     /// <param name="Invoice">The invoice the draft reverses.</param>
-    /// <param name="EarlierCreditNotes">The live credit notes already filed against it.</param>
-    internal sealed record Room(Invoice Invoice, IReadOnlyList<SAPCreditNote> EarlierCreditNotes)
+    /// <param name="EarlierCreditNotes">
+    /// The live SAP credit memos filed against it that the platform's credits do not already include.
+    /// </param>
+    /// <param name="NamedOverCopiedLines">
+    /// Whether the draft's Customer Ref. No. named this invoice while its lines were copied from another —
+    /// the case where the invoice is not the one the person sees in "Based On".
+    /// </param>
+    /// <param name="Platform">The platform's standing of the receipt, when it holds the original.</param>
+    /// <param name="PlatformNote">Why the platform's figure is not in the count, when it was asked and is not.</param>
+    internal sealed record Room(
+        Invoice Invoice,
+        IReadOnlyList<SAPCreditNote> EarlierCreditNotes,
+        bool NamedOverCopiedLines = false,
+        PlatformCreditStanding? Platform = null,
+        string? PlatformNote = null)
     {
-        public decimal InvoiceTotal => Math.Abs(Invoice.DocTotal);
+        public string Currency =>
+            Platform?.Currency ?? (string.IsNullOrWhiteSpace(Invoice.DocCurrency) ? "USD" : Invoice.DocCurrency.Trim());
 
-        public decimal AlreadyCredited => EarlierCreditNotes.Sum(note => Math.Abs(note.DocTotal));
+        /// <summary>The receipt's total as ZIMRA holds it, or the invoice's in SAP when the platform was not asked.</summary>
+        public decimal InvoiceTotal => Platform?.OriginalTotal ?? AmountOf(Invoice.DocTotalFc, Invoice.DocTotal);
+
+        public decimal CreditedOnPlatform => Platform?.TotalCredited ?? 0m;
+
+        public decimal CreditedInSapOnly => EarlierCreditNotes.Sum(AmountOf);
+
+        public decimal AlreadyCredited => CreditedOnPlatform + CreditedInSapOnly;
 
         public decimal Left => Math.Max(0m, InvoiceTotal - AlreadyCredited);
 
-        public bool Admits(SAPCreditNote draft) => Math.Abs(draft.DocTotal) <= Left + Tolerance;
+        public bool Admits(SAPCreditNote draft) => AmountOf(draft) <= Left + Tolerance;
     }
 
     /// <summary>
     /// The room on the invoice the draft reverses: null when the draft names no invoice the platform could
-    /// file it against. Throws when SAP cannot be read.
+    /// file it against. Throws when SAP cannot be read; a platform that cannot be asked is noted on the room.
     /// </summary>
     public static async Task<Room?> ReadAsync(
         ISAPServiceLayerClient sap,
+        IPlatformCreditStanding platform,
         SAPCreditNote draft,
+        ILogger logger,
         CancellationToken cancellationToken)
     {
-        var link = SapCreditNoteOriginalInvoice.BaseLinkOf(draft);
-        var resolved = await SapCreditNoteOriginalInvoice.ResolveAsync(sap, draft, earlyRead: null, cancellationToken);
+        var resolved = await SapCreditNoteOriginalInvoice.ResolveAsync(sap, draft, cancellationToken);
 
         if (resolved.Invoice is not Invoice invoice)
         {
-            // Copied from one invoice that SAP could not hand back is a failed read, not a draft with no invoice.
-            if (link.SingleInvoiceDocEntry is int unread)
+            // The rule fell through to the copied lines, and SAP could not hand that invoice back: a failed
+            // read, not a draft with no invoice.
+            if (SapCreditNoteOriginalInvoice.BaseLinkOf(draft).SingleInvoiceDocEntry is int unread)
             {
                 throw new InvalidOperationException($"Invoice DocEntry {unread} could not be read from SAP.");
             }
@@ -81,38 +110,85 @@ internal static class CreditNoteInvoiceRoom
             return null;
         }
 
+        // The platform is asked alongside SAP; it needs nothing SAP is about to say.
+        var standingTask = TryReadPlatformAsync(platform, invoice, logger, cancellationToken);
+
         // A memo cannot be dated before its invoice in SAP, so the invoice's date bounds the read; the upper
         // bound only has to lie past any memo already entered.
         var from = CreditNoteApprovalProjection.ParseSapDate(invoice.DocDate)?.Date ?? new DateTime(2000, 1, 1);
         var to = DateTime.UtcNow.Date.AddYears(1);
         var customerCreditNotes = await sap.GetCreditNotesByCustomerAsync(cardCode, from, to, cancellationToken);
+        var earlier = await EarlierCreditsAgainstAsync(sap, invoice, customerCreditNotes, cancellationToken);
+        var (standing, note) = await standingTask;
 
-        return new Room(invoice, EarlierCreditsAgainst(invoice, customerCreditNotes));
+        var copiedFrom = SapCreditNoteOriginalInvoice.BaseLinkOf(draft).InvoiceDocEntries;
+        var namedOverCopiedLines = copiedFrom.Count > 0 && !copiedFrom.Contains(invoice.DocEntry);
+
+        if (standing is not { Found: true })
+        {
+            return new Room(invoice, earlier, namedOverCopiedLines, PlatformNote: note);
+        }
+
+        // A memo the platform has already filed is in its figure; counting it again would refuse a credit
+        // that fits. One it has not is added, as the platform adds it when it fiscalises a SAP memo.
+        var filed = standing.Credits.Select(credit => credit.SapDocNum).OfType<int>().ToHashSet();
+        var notYetFiled = earlier.Where(memo => !filed.Contains(memo.DocNum)).ToList();
+
+        return new Room(invoice, notYetFiled, namedOverCopiedLines, standing);
     }
 
-    /// <summary>The live credit notes among <paramref name="creditNotes"/> the platform files against <paramref name="invoice"/>.</summary>
+    /// <summary>
+    /// The live credit notes among <paramref name="creditNotes"/> the platform files against
+    /// <paramref name="invoice"/>. Reads, once per number, the invoices SAP holds under the numbers their
+    /// Customer Ref. No. carries, since a memo copied from this invoice is filed elsewhere when that names
+    /// another of the customer's invoices.
+    /// </summary>
+    public static async Task<IReadOnlyList<SAPCreditNote>> EarlierCreditsAgainstAsync(
+        ISAPServiceLayerClient sap,
+        Invoice invoice,
+        IEnumerable<SAPCreditNote> creditNotes,
+        CancellationToken cancellationToken)
+    {
+        // Only a memo that names this invoice or was copied from it can be filed against it.
+        var candidates = creditNotes
+            .Where(Credits)
+            .Where(note => SapCreditNoteOriginalInvoice.CustomerReferenceDocNum(note.NumAtCard) == invoice.DocNum
+                           || SapCreditNoteOriginalInvoice.BaseLinkOf(note).InvoiceDocEntries.Contains(invoice.DocEntry))
+            .DistinctBy(note => note.DocEntry)
+            .ToList();
+
+        var numbers = candidates
+            .Select(note => SapCreditNoteOriginalInvoice.CustomerReferenceDocNum(note.NumAtCard))
+            .OfType<int>()
+            .Distinct()
+            .ToList();
+
+        var reads = numbers.Select(number => sap.GetInvoiceHeadersByDocNumAsync(number, cancellationToken)).ToList();
+        var answers = await Task.WhenAll(reads);
+        var invoicesNumbered = numbers
+            .Zip(answers, (number, numbered) => (number, (IReadOnlyList<Invoice>)numbered))
+            .ToDictionary(pair => pair.number, pair => pair.Item2);
+
+        return EarlierCreditsAgainst(invoice, candidates, invoicesNumbered);
+    }
+
+    /// <summary>
+    /// The live credit notes among <paramref name="creditNotes"/> the platform files against
+    /// <paramref name="invoice"/>, given every invoice SAP holds under each number their Customer Ref. No.
+    /// carries. Only memos in the invoice's currency count: ZIMRA files no other against its receipt. Reads
+    /// nothing.
+    /// </summary>
     public static IReadOnlyList<SAPCreditNote> EarlierCreditsAgainst(
         Invoice invoice,
-        IEnumerable<SAPCreditNote> creditNotes)
-    {
-        var invoiceNumber = invoice.DocNum.ToString(CultureInfo.InvariantCulture);
-
-        return creditNotes
-            .Where(note => Credits(note))
-            .Where(note =>
-            {
-                var link = SapCreditNoteOriginalInvoice.BaseLinkOf(note);
-                if (link.InvoiceDocEntries.Count > 0 || link.OtherBaseTypes.Count > 0)
-                {
-                    return link.SingleInvoiceDocEntry == invoice.DocEntry;
-                }
-
-                return string.Equals(note.NumAtCard?.Trim(), invoiceNumber, StringComparison.Ordinal);
-            })
+        IEnumerable<SAPCreditNote> creditNotes,
+        IReadOnlyDictionary<int, IReadOnlyList<Invoice>> invoicesNumbered) =>
+        creditNotes
+            .Where(Credits)
+            .Where(note => SameCurrency(note.DocCurrency, invoice.DocCurrency))
+            .Where(note => SapCreditNoteOriginalInvoice.FiledAgainst(note, invoicesNumbered) == invoice.DocEntry)
             .DistinctBy(note => note.DocEntry)
             .OrderBy(note => note.DocEntry)
             .ToList();
-    }
 
     /// <summary>
     /// The refusal for a draft whose total does not fit on <paramref name="room"/>; success when it does,
@@ -126,31 +202,93 @@ internal static class CreditNoteInvoiceRoom
         }
 
         logger.LogWarning(
-            "Draft {DraftEntry} credits {DraftTotal} against invoice {InvoiceDocNum} of {InvoiceTotal} with {Credited} already credited; refusing the add",
-            draft.DocEntry, Math.Abs(draft.DocTotal), room.Invoice.DocNum, room.InvoiceTotal, room.AlreadyCredited);
+            "Draft {DraftEntry} credits {DraftTotal} {Currency} against invoice {InvoiceDocNum} of {InvoiceTotal} with {Credited} already credited ({OnPlatform} on the platform); refusing the add",
+            draft.DocEntry, AmountOf(draft), room.Currency, room.Invoice.DocNum, room.InvoiceTotal, room.AlreadyCredited, room.CreditedOnPlatform);
         return Errors.CreditNoteApproval.ExceedsInvoice(Describe(draft, room));
     }
 
     /// <summary>The sentence the page shows and the refusal carries.</summary>
-    public static string Describe(SAPCreditNote draft, Room room)
+    public static string Describe(SAPCreditNote draft, Room room) =>
+        $"Not added: this credit note is {Money(room, AmountOf(draft))}, but {Standing(room)} "
+        + "ZIMRA will not fiscalise a credit note that credits more than its invoice. Lower the quantities, "
+        + "or correct the draft in SAP, so it is no more than what is left.";
+
+    /// <summary>
+    /// "invoice 820986 is USD 1,027.95, and credit note 64117 has already credited USD 150.15 of it. Only
+    /// USD 877.80 is left to credit." — the invoice's standing, for the refusal and the approval drawer.
+    /// </summary>
+    public static string Standing(Room room)
     {
-        var earlier = room.EarlierCreditNotes.Count switch
+        var credits = CreditLabels(room);
+        var earlier = credits.Count switch
         {
+            0 when room.AlreadyCredited > 0 => $", and {Money(room, room.AlreadyCredited)} of it is already credited",
             0 => string.Empty,
-            1 => $", and credit note {room.EarlierCreditNotes[0].DocNum} has already credited {Money(room.AlreadyCredited)} of it",
-            _ => $", and credit notes {string.Join(", ", room.EarlierCreditNotes.Select(note => note.DocNum))} have already credited {Money(room.AlreadyCredited)} of it"
+            1 => $", and credit note {credits[0]} has already credited {Money(room, room.AlreadyCredited)} of it",
+            _ => $", and credit notes {string.Join(", ", credits)} have already credited {Money(room, room.AlreadyCredited)} of it"
         };
 
         var left = room.Left > 0
-            ? $"Only {Money(room.Left)} is left to credit."
+            ? $"Only {Money(room, room.Left)} is left to credit."
             : "Nothing is left to credit on it.";
 
-        return $"Not added: this credit note is {Money(Math.Abs(draft.DocTotal))}, but invoice {room.Invoice.DocNum} is "
-               + $"{Money(room.InvoiceTotal)}{earlier}. {left} ZIMRA will not fiscalise a credit note that credits more "
-               + "than its invoice. Lower the quantities, or correct the draft in SAP, so it is no more than what is left.";
+        var named = room.NamedOverCopiedLines
+            ? " (named in Customer Ref. No., not the invoice the lines were copied from)"
+            : string.Empty;
+
+        var revMax = room.Platform is { IsLegacy: true } ? ", filed by REVMax before the fiscal console," : string.Empty;
+
+        return $"invoice {room.Invoice.DocNum}{named}{revMax} is {Money(room, room.InvoiceTotal)}{earlier}. {left}";
     }
 
-    private static string Money(decimal amount) => "USD " + amount.ToString("N2", CultureInfo.InvariantCulture);
+    /// <summary>
+    /// Every credit counted, by the number it is known under: the platform's (REVMax's marked), then the SAP
+    /// memos it has not filed yet.
+    /// </summary>
+    public static IReadOnlyList<string> CreditLabels(Room room) =>
+    [
+        .. (room.Platform?.Credits ?? [])
+            .Select(credit => credit.FiledByRevMax ? $"{credit.DocumentNo.Trim()} (filed by REVMax)" : credit.DocumentNo.Trim()),
+        .. room.EarlierCreditNotes.Select(note => note.DocNum.ToString(CultureInfo.InvariantCulture))
+    ];
+
+    /// <summary>A document's amount in its own currency, as ZIMRA holds it: the foreign total when SAP has one.</summary>
+    public static decimal AmountOf(SAPCreditNote document) => AmountOf(document.DocTotalFc, document.DocTotal);
+
+    private static decimal AmountOf(decimal foreign, decimal local) => foreign != 0m ? Math.Abs(foreign) : Math.Abs(local);
+
+    private static bool SameCurrency(string? left, string? right) =>
+        string.IsNullOrWhiteSpace(left) || string.IsNullOrWhiteSpace(right)
+        || string.Equals(left.Trim(), right.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    private static string Money(Room room, decimal amount) => $"{room.Currency} {amount.ToString("N2", CultureInfo.InvariantCulture)}";
+
+    /// <summary>Asks the platform; any failure becomes the note the drawer shows, never a refusal of its own.</summary>
+    private static async Task<(PlatformCreditStanding? Standing, string? Note)> TryReadPlatformAsync(
+        IPlatformCreditStanding platform,
+        Invoice invoice,
+        ILogger logger,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var standing = await platform.ReadAsync(invoice.DocNum.ToString(CultureInfo.InvariantCulture), cancellationToken);
+            return standing switch
+            {
+                null => (null, null),
+                { Found: true } => (standing, null),
+                _ => (standing, standing.Detail
+                    ?? $"The fiscal console holds no receipt for invoice {invoice.DocNum}, so only SAP's credit notes are counted.")
+            };
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            // The platform is a second opinion on SAP's count, and its own preflight still refuses an
+            // over-credit before ZIMRA sees it; an outage there must not stop every credit note here.
+            logger.LogWarning(exception, "Could not ask the fiscal platform what is credited against invoice {InvoiceDocNum}; weighing on SAP's credit notes alone", invoice.DocNum);
+            return (null, "The fiscal console could not be asked what is already credited against this invoice, so only SAP's credit notes are counted. Credits REVMax filed itself may be missing.");
+        }
+    }
 
     /// <summary>Neither a cancelled credit note nor the document that cancelled one credits anybody.</summary>
     private static bool Credits(SAPCreditNote creditNote) =>

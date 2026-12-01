@@ -12,18 +12,21 @@
 -- Customer Ref. No. So SAP lets the credit note exceed the invoice. Two credit notes refused on
 -- 9 Nov 2026 (311.85 against 265.65, and 115.50 against 46.20 left) were both built that way.
 --
--- WHICH INVOICE - the same rule the fiscal platform uses (Fiscalisation SapCreditNoteLinkResolver):
---   * any line copied from an A/R invoice: that invoice. Customer Ref. No. is ignored.
---   * no line copied: Customer Ref. No. (NumAtCard) is the invoice's DocNum, and it must be exactly one
---     non-cancelled A/R invoice of the same customer.
+-- WHICH INVOICE - the same rule the fiscal platform uses (Fiscalisation SapCreditNoteLinkResolver, since
+-- 2026-11-20) and ShopInventory (SapCreditNoteOriginalInvoice):
+--   * Customer Ref. No. (NumAtCard) first: when it is the DocNum of exactly one A/R invoice of the same
+--     customer that is not cancelled, that invoice, whatever the lines were copied from.
+--   * otherwise, lines copied from exactly one A/R invoice: that invoice.
+--   * otherwise refused (70001 or 70004 below).
 --
 -- Refuses, for a credit memo being added (object 14, 'A') or a credit memo draft being added or
 -- changed (object 112 with ObjType 14, 'A' or 'U' - this is what stops the wash bay at "send for
 -- approval"):
---   70001  lines copied from more than one invoice
+--   70001  Customer Ref. No. names no invoice of the customer, and lines are copied from more than one
 --   70002  a currency different from the invoice's
 --   70003  a total above what is left on the invoice:
---          invoice total - credit memos already added against it (not cancelled), by either route
+--          invoice total - credit memos already added against it (not cancelled), each one's invoice
+--          picked by the same rule
 --   70004  nothing copied, and Customer Ref. No. is not exactly one invoice of this customer - the
 --          platform cannot fiscalise it, so it is stopped here instead of failing at the console
 --
@@ -51,8 +54,10 @@ BEGIN
     DECLARE kef_found      INT := 0;
     DECLARE kef_card       NVARCHAR(50) := '';
     DECLARE kef_ref        NVARCHAR(100) := '';
+    DECLARE kef_ref_num    NVARCHAR(100) := '';
     DECLARE kef_ref_ok     INT := 0;
     DECLARE kef_ref_count  INT := 0;
+    DECLARE kef_ref_inv    INT := 0;
     DECLARE kef_cur        NVARCHAR(3) := '';
     DECLARE kef_total      DECIMAL(21, 6) := 0;
     DECLARE kef_invoices   INT := 0;
@@ -108,33 +113,41 @@ BEGIN
              WHERE "DocEntry" = :kef_entry AND "BaseType" = 13 AND "BaseEntry" IS NOT NULL;
         END IF;
 
-        IF :kef_found > 0 AND :kef_invoices > 1 THEN
+        -- Customer Ref. No. first: the DocNum of exactly one of this customer's invoices names the invoice,
+        -- whatever the lines are copied from. Digits only, as the platform reads it; leading zeros dropped
+        -- and at most 9 digits left, so TO_INTEGER cannot overflow. Cancelled means CANCELED 'Y' alone, as
+        -- to the platform: 'C' is the invoice SAP adds when a credit memo is cancelled, and it is live there.
+        IF :kef_found > 0 THEN
+            kef_ref_num := LTRIM(:kef_ref, '0');
+            SELECT CASE WHEN :kef_ref LIKE_REGEXPR '^[0-9]+$' AND LENGTH(:kef_ref_num) BETWEEN 1 AND 9 THEN 1 ELSE 0 END
+              INTO kef_ref_ok FROM DUMMY;
+            IF :kef_ref_ok = 1 THEN
+                SELECT COUNT(*), IFNULL(MAX("DocEntry"), 0)
+                  INTO kef_ref_count, kef_ref_inv
+                  FROM OINV
+                 WHERE "DocNum" = TO_INTEGER(:kef_ref_num) AND "CardCode" = :kef_card AND "CANCELED" <> 'Y';
+            END IF;
+        END IF;
+
+        IF :kef_found > 0 AND :kef_ref_count = 1 THEN
+            kef_invoice := :kef_ref_inv;
+            kef_invoices := 1;
+
+        ELSEIF :kef_found > 0 AND :kef_invoices > 1 THEN
             error := 70001;
             error_message := LEFT(N'KEF: this credit note copies from ' || TO_NVARCHAR(:kef_invoices)
                 || N' invoices. ZIMRA takes one invoice per credit note: raise a separate credit note for each invoice.', 200);
 
         ELSEIF :kef_found > 0 AND :kef_invoices = 0 THEN
-            -- Nothing copied: Customer Ref. No. names the invoice. Up to 9 digits, so TO_INTEGER cannot overflow.
-            SELECT CASE WHEN :kef_ref LIKE_REGEXPR '^[0-9]{1,9}$' THEN 1 ELSE 0 END INTO kef_ref_ok FROM DUMMY;
-            IF :kef_ref_ok = 1 THEN
-                SELECT COUNT(*), IFNULL(MAX("DocEntry"), 0)
-                  INTO kef_ref_count, kef_invoice
-                  FROM OINV
-                 WHERE "DocNum" = TO_INTEGER(:kef_ref) AND "CardCode" = :kef_card AND "CANCELED" = 'N';
-            END IF;
-
-            IF :kef_ref_count = 1 THEN
-                kef_invoices := 1;
-            ELSE
-                error := 70004;
-                error_message := LEFT(CASE WHEN :kef_ref_count > 1
-                    THEN N'KEF: ' || :kef_card || N' has ' || TO_NVARCHAR(:kef_ref_count) || N' invoices numbered '
-                         || :kef_ref || N'. Create the credit note with Copy From on the invoice instead.'
-                    ELSE N'KEF: nothing is copied from an invoice, and Customer Ref. No. ''' || LEFT(:kef_ref, 20)
-                         || N''' is not an invoice of ' || :kef_card
-                         || N'. Use Copy From, or put the invoice number in Customer Ref. No.'
-                    END, 200);
-            END IF;
+            -- Nothing copied, and Customer Ref. No. names none of this customer's invoices.
+            error := 70004;
+            error_message := LEFT(CASE WHEN :kef_ref_count > 1
+                THEN N'KEF: ' || :kef_card || N' has ' || TO_NVARCHAR(:kef_ref_count) || N' invoices numbered '
+                     || :kef_ref || N'. Create the credit note with Copy From on the invoice instead.'
+                ELSE N'KEF: nothing is copied from an invoice, and Customer Ref. No. ''' || LEFT(:kef_ref, 20)
+                     || N''' is not an invoice of ' || :kef_card
+                     || N'. Use Copy From, or put the invoice number in Customer Ref. No.'
+                END, 200);
         END IF;
 
         IF :error = 0 AND :kef_found > 0 AND :kef_invoices = 1 THEN
@@ -151,24 +164,37 @@ BEGIN
                     || N'. A credit note must be in its invoice''s currency.', 200);
 
             ELSEIF :kef_inv_found > 0 THEN
-                -- Every earlier credit memo the platform would file against this invoice, at its full
-                -- total: copied from it, or nothing copied and its number in Customer Ref. No.
-                SELECT IFNULL(SUM(CASE WHEN o."DocCur" = :kef_main_cur THEN o."DocTotal" ELSE o."DocTotalFC" END), 0)
+                -- Every earlier credit memo the platform files against this invoice, at its full total, its
+                -- invoice picked by the same rule: the one of its customer's invoices its Customer Ref. No.
+                -- names ("Named", 0 for none or several), else the one invoice its lines were copied from.
+                -- Only a memo naming this invoice or copied from it can be one, which bounds the read.
+                -- "Named" compares text, so a Customer Ref. No. that is not a number is never converted.
+                SELECT IFNULL(SUM(c."Amount"), 0)
                   INTO kef_credited
-                  FROM ORIN o
-                 WHERE o."CANCELED" = 'N'
-                   AND o."DocCur" = :kef_inv_cur
-                   AND o."DocEntry" < :kef_before
-                   AND (EXISTS (SELECT 1 FROM RIN1 l
-                                 WHERE l."DocEntry" = o."DocEntry"
-                                   AND l."BaseType" = 13
-                                   AND l."BaseEntry" = :kef_invoice)
-                        OR (o."CardCode" = :kef_inv_card
-                            AND LTRIM(TRIM(o."NumAtCard"), '0') = TO_NVARCHAR(:kef_inv_num)
-                            AND NOT EXISTS (SELECT 1 FROM RIN1 l
-                                             WHERE l."DocEntry" = o."DocEntry"
-                                               AND l."BaseType" = 13
-                                               AND l."BaseEntry" IS NOT NULL)));
+                  FROM (SELECT CASE WHEN o."DocCur" = :kef_main_cur THEN o."DocTotal" ELSE o."DocTotalFC" END AS "Amount",
+                               (SELECT CASE WHEN COUNT(*) = 1 THEN MAX(i."DocEntry") ELSE 0 END
+                                  FROM OINV i
+                                 WHERE i."CardCode" = o."CardCode"
+                                   AND i."CANCELED" <> 'Y'
+                                   AND TO_NVARCHAR(i."DocNum") = LTRIM(TRIM(o."NumAtCard"), '0')) AS "Named",
+                               (SELECT COUNT(DISTINCT l."BaseEntry")
+                                  FROM RIN1 l
+                                 WHERE l."DocEntry" = o."DocEntry" AND l."BaseType" = 13 AND l."BaseEntry" IS NOT NULL) AS "Copied",
+                               (SELECT IFNULL(MIN(l."BaseEntry"), 0)
+                                  FROM RIN1 l
+                                 WHERE l."DocEntry" = o."DocEntry" AND l."BaseType" = 13 AND l."BaseEntry" IS NOT NULL) AS "CopiedFrom"
+                          FROM ORIN o
+                         WHERE o."CANCELED" = 'N'
+                           AND o."DocCur" = :kef_inv_cur
+                           AND o."DocEntry" < :kef_before
+                           AND (EXISTS (SELECT 1 FROM RIN1 l
+                                         WHERE l."DocEntry" = o."DocEntry"
+                                           AND l."BaseType" = 13
+                                           AND l."BaseEntry" = :kef_invoice)
+                                OR (o."CardCode" = :kef_inv_card
+                                    AND LTRIM(TRIM(o."NumAtCard"), '0') = TO_NVARCHAR(:kef_inv_num)))) c
+                 WHERE c."Named" = :kef_invoice
+                    OR (c."Named" = 0 AND c."Copied" = 1 AND c."CopiedFrom" = :kef_invoice);
 
                 kef_left := :kef_inv_total - :kef_credited;
 
