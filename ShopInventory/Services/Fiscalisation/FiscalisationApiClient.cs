@@ -126,6 +126,24 @@ public class FiscalisationApiClient : IFiscalisationApiClient
         return await ReadResponseAsync<CheckFiscalisedReceiptApiResponse>(response, cancellationToken);
     }
 
+    public async Task<CreditStandingApiResponse> GetCreditStandingAsync(
+        string invoiceNo,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(invoiceNo))
+        {
+            throw new ArgumentException("Invoice number is required", nameof(invoiceNo));
+        }
+
+        ThrowIfNoApiKey();
+
+        using var response = await _httpClient.GetAsync(
+            $"api/receipts/credit-standing?invoiceNo={Uri.EscapeDataString(invoiceNo.Trim())}",
+            cancellationToken);
+
+        return await ReadResponseAsync<CreditStandingApiResponse>(response, cancellationToken);
+    }
+
     public async Task<FiscalConfigApiResponse> GetFiscalConfigAsync(
         int deviceId,
         CancellationToken cancellationToken = default)

@@ -13,6 +13,7 @@ public sealed class GetCreditNoteApprovalHandler(
     ISAPServiceLayerClient sap,
     ISapApprovalLookups lookups,
     ICreditNoteApprovalStageScope stageScope,
+    IPlatformCreditStanding platformCreditStanding,
     IOptions<SAPSettings> sapSettings,
     ILogger<GetCreditNoteApprovalHandler> logger)
     : IRequestHandler<GetCreditNoteApprovalQuery, ErrorOr<CreditNoteApprovalDetailDto>>
@@ -54,8 +55,9 @@ public sealed class GetCreditNoteApprovalHandler(
             }
         }
 
-        // Started before the labels, which need nothing from it, so the check costs no wait of its own.
+        // Started before the labels, which need nothing from them, so the checks cost no wait of their own.
         var alreadyCreditedTask = TryFindAlreadyCreditedAsync(request, draft, cancellationToken);
+        var invoiceRoomTask = TryReadInvoiceRoomAsync(request, draft, cancellationToken);
 
         var serviceApprover = await TryLookupAsync(() => lookups.GetServiceApproverAsync(cancellationToken), "the service approver");
         var originator = request.OriginatorID is int originatorId
@@ -85,6 +87,8 @@ public sealed class GetCreditNoteApprovalHandler(
             Decisions = await BuildDecisionsAsync(request, cancellationToken),
             Stage = await BuildStageAsync(request, stage, serviceApprover, alreadyDecided, cancellationToken)
         };
+
+        (detail.InvoiceRoom, detail.InvoiceRoomMessage) = await invoiceRoomTask;
 
         if (draft?.AttachmentEntry is int attachmentEntry && attachmentEntry > 0)
         {
@@ -198,6 +202,52 @@ public sealed class GetCreditNoteApprovalHandler(
         {
             logger.LogWarning(exception, "Could not check whether draft {DraftEntry} was already credited; the detail shows it unflagged", draft.DocEntry);
             return null;
+        }
+    }
+
+    /// <summary>
+    /// What is left on the invoice the open draft reverses, weighed as the add weighs it, so an over-credit
+    /// is seen while the request is still being decided rather than only when Add is pressed. A draft can
+    /// go over while it waits: another credit note against the same invoice, added after it was raised,
+    /// takes what it would have used. A failed read leaves the drawer saying so; the add checks again.
+    /// </summary>
+    private async Task<(CreditNoteApprovalInvoiceRoomDto? Room, string? Message)> TryReadInvoiceRoomAsync(
+        SAPApprovalRequest request,
+        SAPCreditNote? draft,
+        CancellationToken cancellationToken)
+    {
+        if (draft is null || !CreditNoteApprovalProjection.IsOpen(draft))
+        {
+            return (null, null);
+        }
+
+        try
+        {
+            var room = await CreditNoteInvoiceRoom.ReadAsync(sap, platformCreditStanding, draft, logger, cancellationToken);
+            return room is null
+                ? (null, null)
+                : (new CreditNoteApprovalInvoiceRoomDto
+                {
+                    InvoiceDocEntry = room.Invoice.DocEntry,
+                    InvoiceDocNum = room.Invoice.DocNum,
+                    Currency = room.Currency,
+                    InvoiceTotal = room.InvoiceTotal,
+                    AlreadyCredited = room.AlreadyCredited,
+                    CreditedOnPlatform = room.CreditedOnPlatform,
+                    Left = room.Left,
+                    DraftTotal = CreditNoteInvoiceRoom.AmountOf(draft),
+                    Credits = CreditNoteInvoiceRoom.CreditLabels(room).ToList(),
+                    PlatformOrigin = room.Platform?.Origin,
+                    PlatformNote = room.PlatformNote,
+                    NamedOverCopiedLines = room.NamedOverCopiedLines,
+                    Exceeds = !room.Admits(draft),
+                    Summary = CreditNoteInvoiceRoom.Standing(room)
+                }, null);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.LogWarning(exception, "Could not read what is left on the invoice behind draft {DraftEntry} for approval request {Code}", draft.DocEntry, request.Code);
+            return (null, "What is left to credit on the invoice could not be read from SAP. Adding checks it again.");
         }
     }
 

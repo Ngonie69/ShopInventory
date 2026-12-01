@@ -212,6 +212,55 @@ public sealed class CreditNoteApprovalDetailDto
     public string? AttachmentsMessage { get; set; }
     public List<CreditNoteApprovalDecisionLineDto> Decisions { get; set; } = [];
     public CreditNoteApprovalStageDto? Stage { get; set; }
+
+    /// <summary>
+    /// What is left to credit on the invoice the open draft reverses, as the add weighs it; null when the
+    /// draft is closed, names no invoice the platform could file it against, or the invoice could not be read.
+    /// </summary>
+    public CreditNoteApprovalInvoiceRoomDto? InvoiceRoom { get; set; }
+
+    /// <summary>Why <see cref="InvoiceRoom"/> could not be read, when SAP did not answer; the add checks again.</summary>
+    public string? InvoiceRoomMessage { get; set; }
+}
+
+/// <summary>
+/// The invoice an open credit memo draft reverses, picked by the fiscal platform's rule, and what earlier
+/// credit notes have already taken off it.
+/// </summary>
+public sealed class CreditNoteApprovalInvoiceRoomDto
+{
+    public int InvoiceDocEntry { get; set; }
+    public int InvoiceDocNum { get; set; }
+
+    /// <summary>The invoice's currency, which every amount here is in, as ZIMRA compares them.</summary>
+    public string Currency { get; set; } = "USD";
+    public decimal InvoiceTotal { get; set; }
+    public decimal AlreadyCredited { get; set; }
+
+    /// <summary>The part of <see cref="AlreadyCredited"/> the fiscal platform holds, REVMax's own credits included.</summary>
+    public decimal CreditedOnPlatform { get; set; }
+    public decimal Left { get; set; }
+
+    /// <summary>The draft as raised, in <see cref="Currency"/>; the page scales it by the quantities typed.</summary>
+    public decimal DraftTotal { get; set; }
+
+    /// <summary>Every credit counted, by the number it is known under; REVMax's are marked.</summary>
+    public List<string> Credits { get; set; } = [];
+
+    /// <summary>Console or Legacy when the fiscal platform's figure is in the count; null when it is not.</summary>
+    public string? PlatformOrigin { get; set; }
+
+    /// <summary>Why the platform's figure is not in the count, when it was asked.</summary>
+    public string? PlatformNote { get; set; }
+
+    /// <summary>Customer Ref. No. named this invoice while the lines were copied from another.</summary>
+    public bool NamedOverCopiedLines { get; set; }
+
+    /// <summary>The draft as raised credits more than is left.</summary>
+    public bool Exceeds { get; set; }
+
+    /// <summary>The invoice's standing in a sentence: total, earlier credits, what is left.</summary>
+    public string Summary { get; set; } = string.Empty;
 }
 
 public sealed class CreditNoteApprovalDecisionRequestDto

@@ -851,6 +851,65 @@ public partial class CreditNoteApprovals : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// The credit total the draft would be added with, in the invoice's currency: the draft's as raised,
+    /// scaled by the typed quantities as they scale its own total.
+    /// </summary>
+    private decimal RoomDraftTotal(CreditNoteApprovalInvoiceRoomDto room)
+    {
+        var raised = Math.Abs(detail?.Request.DocTotal ?? 0m);
+        if (!CanEditQuantities || QuantityEdits.Count == 0 || raised == 0m)
+        {
+            return room.DraftTotal;
+        }
+
+        return decimal.Round(room.DraftTotal * Math.Abs(EditedDocTotal) / raised, 2);
+    }
+
+    /// <summary>
+    /// How much more than is left on the invoice the draft credits, or null when it fits. The add allows
+    /// a cent of rounding, and so does this.
+    /// </summary>
+    private decimal? OverInvoiceBy(CreditNoteApprovalInvoiceRoomDto room)
+    {
+        var over = RoomDraftTotal(room) - room.Left;
+        return over > 0.01m ? over : null;
+    }
+
+    /// <summary>What the person in front of the drawer can do about an over-credit, at the step it is at.</summary>
+    private string OverInvoiceAdvice(CreditNoteApprovalListItemDto request, CreditNoteApprovalInvoiceRoomDto room)
+    {
+        var named = room.NamedOverCopiedLines
+            ? $" Invoice {room.InvoiceDocNum} is the one in Customer Ref. No., which ZIMRA files the credit note against. If that is the wrong invoice, correct Customer Ref. No. in SAP."
+            : string.Empty;
+
+        var action = CanEditQuantities
+            ? $"Lower the quantities until the new total is {FormatIn(room, room.Left)} or less, and credit the rest against the invoice it was sold on. Or reject it, so it is corrected in SAP."
+            : request.CanDecide
+                ? "Reject it, so it is corrected in SAP. If it is approved, it cannot be added until the quantities are lowered."
+                : "It cannot be added as it stands: lower the quantities, or correct the draft in SAP.";
+
+        return action + named;
+    }
+
+    private static string InvoiceRoomTitle(CreditNoteApprovalInvoiceRoomDto room)
+    {
+        var earlier = room.Credits.Count == 0
+            ? room.AlreadyCredited > 0 ? $"{FormatIn(room, room.AlreadyCredited)} credited" : "nothing credited yet"
+            : $"{FormatIn(room, room.AlreadyCredited)} credited by {string.Join(", ", room.Credits)}";
+        var source = room.PlatformOrigin switch
+        {
+            "Legacy" => " Filed by REVMax; the fiscal console's count, REVMax's own credits included.",
+            "Console" => " The fiscal console's count, plus SAP credit notes it has not fiscalised yet.",
+            _ => " SAP's credit notes only."
+        };
+        return $"Invoice {room.InvoiceDocNum}: {FormatIn(room, room.InvoiceTotal)} invoiced, {earlier}."
+               + (room.NamedOverCopiedLines ? " Named in Customer Ref. No., not the invoice the lines were copied from." : string.Empty)
+               + source;
+    }
+
+    private static string FormatIn(CreditNoteApprovalInvoiceRoomDto room, decimal value) => $"{room.Currency} {value:N2}";
+
     private void CloseAddConfirm() => showAddConfirm = false;
 
     private async Task AddAsync()

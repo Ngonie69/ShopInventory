@@ -87,6 +87,10 @@ public class PreSapFiscalInvoiceNumberTests
             IngestSignedReceiptApiRequest request, CancellationToken cancellationToken = default)
             => Task.FromResult(new PreflightReceiptApiResponse { Valid = true });
 
+        public Task<CreditStandingApiResponse> GetCreditStandingAsync(
+            string invoiceNo, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
         public Task<CheckFiscalisedReceiptApiResponse> CheckReceiptAsync(
             int deviceId, string invoiceNo, ReceiptType receiptType, CancellationToken cancellationToken = default)
             => throw new InvalidOperationException("No network call expected.");

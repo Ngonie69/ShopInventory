@@ -3541,6 +3541,7 @@ provider-agnostic and are marked where they differ.
 | Read fiscal status back | `GET /api/receipts/check?deviceId=0&invoiceNo=…&receiptType=…` |
 | Device configuration (QR base URL, serial, active taxes) | `GET /api/fiscal-config` — no `deviceId` unless one is pinned |
 | Which devices the console has, for the Settings key test | `GET /api/devices/known` — needs a key with no device allowlist |
+| What is already credited against an invoice, before a credit note approval adds a draft | `GET /api/receipts/credit-standing?invoiceNo=…` — the preflight's RCPT035 figure, REVMax's own credits included for an invoice REVMax filed; needs a key with no device allowlist. If it does not answer, the approval weighs on SAP's credit memos alone and the drawer says so |
 
 Authentication is an `X-API-Key` header. The key is configured as `Fiscalisation__ApiKey` and needs the
 `receipt.submit`, `sap.fiscalise`, `device.read` and `activity.read` scopes, and no device allowlist — a

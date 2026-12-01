@@ -36,11 +36,18 @@ public sealed class SapCreditNoteFiscaliser(
 {
     private const string FiscalDocumentType = "CreditNote";
 
+    /// <param name="creditNote">The memo, as SAP holds it.</param>
+    /// <param name="caller">Who is fiscalising it, for the record.</param>
+    /// <param name="cancellationToken">Cancels the reads before the submission.</param>
+    /// <param name="originalInvoice">
+    /// The invoice <see cref="SapCreditNoteOriginalInvoice"/> already picked for this memo, when the caller
+    /// has it; it is then not picked again.
+    /// </param>
     public async Task<SapCreditNoteFiscalisationOutcome> FiscaliseAsync(
         SAPCreditNote creditNote,
         SapCreditNoteFiscalisationCaller caller,
         CancellationToken cancellationToken,
-        SapInvoiceRead? originalInvoiceRead = null)
+        Invoice? originalInvoice = null)
     {
         var document = creditNote.ToFiscalDocument(creditNote.Comments);
 
@@ -53,7 +60,7 @@ public sealed class SapCreditNoteFiscaliser(
         {
             // The receipt being reversed is filed under the invoice's DocNum — or, for a sale fiscalised
             // before SAP, under the sale's own reference — never under the BaseEntry this used to send.
-            var original = await ResolveOriginalReceiptAsync(creditNote, originalInvoiceRead, cancellationToken);
+            var original = await ResolveOriginalReceiptAsync(creditNote, originalInvoice, cancellationToken);
 
             if (original.InvoiceNumber is not { } resolved)
             {
@@ -130,20 +137,25 @@ public sealed class SapCreditNoteFiscaliser(
     /// </summary>
     /// <remarks>
     /// See <see cref="CreditNoteOriginalReceipt"/>. The invoice is picked by
-    /// <see cref="SapCreditNoteOriginalInvoice"/>, the fiscal platform's rule — its lines' base invoice, or
-    /// the invoice number in Customer Ref. No. when nothing was copied — and read, because the receipt is
-    /// filed under its DocNum and its remarks say whether it was reposted.
+    /// <see cref="SapCreditNoteOriginalInvoice"/>, the fiscal platform's rule — the customer's invoice named
+    /// in Customer Ref. No., else its lines' one base invoice — and read, because the receipt is filed under
+    /// its DocNum and its remarks say whether it was reposted.
     /// </remarks>
     private async Task<CreditNoteOriginalReceiptNumber> ResolveOriginalReceiptAsync(
         SAPCreditNote creditNote,
-        SapInvoiceRead? originalInvoiceRead,
+        Invoice? originalInvoice,
         CancellationToken cancellationToken)
     {
-        var original = await SapCreditNoteOriginalInvoice.ResolveAsync(sap, creditNote, originalInvoiceRead, cancellationToken);
-
-        if (original.Invoice is not { } invoice)
+        var invoice = originalInvoice;
+        if (invoice is null)
         {
-            return CreditNoteOriginalReceiptNumber.Refused(original.Refusal!);
+            var original = await SapCreditNoteOriginalInvoice.ResolveAsync(sap, creditNote, cancellationToken);
+            if (original.Invoice is null)
+            {
+                return CreditNoteOriginalReceiptNumber.Refused(original.Refusal!);
+            }
+
+            invoice = original.Invoice;
         }
 
         return await CreditNoteOriginalReceipt.ResolveAsync(
@@ -256,12 +268,3 @@ public sealed record SapCreditNoteFiscalisationOutcome(
 
     public static SapCreditNoteFiscalisationOutcome Threw(Exception exception) => new(null, null, exception);
 }
-
-/// <summary>
-/// A read of a credit note's original invoice that is already under way, keyed by the DocEntry it reads.
-/// </summary>
-/// <remarks>
-/// The approval add knows the invoice from the draft before SAP converts it, so it starts this read
-/// alongside the conversion rather than after it. The task must not throw: a failed read answers null.
-/// </remarks>
-public sealed record SapInvoiceRead(int DocEntry, Task<Invoice?> Read);

@@ -84,6 +84,16 @@ public interface IFiscalisationApiClient
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// What ZIMRA is known to hold against the invoice a credit note naming <paramref name="invoiceNo"/> is
+    /// filed against: the platform's own original under that number, else the REVMax invoice registered under
+    /// it as a legacy original. The figure its credit-note preflight checks RCPT035 against, credits REVMax
+    /// filed itself included. <c>GET /api/receipts/credit-standing</c>; needs a key that may read every device.
+    /// </summary>
+    Task<CreditStandingApiResponse> GetCreditStandingAsync(
+        string invoiceNo,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Device configuration, including the QR base URL needed to compose receipt QR payloads.
     /// </summary>
     /// <remarks>

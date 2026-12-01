@@ -41,14 +41,18 @@ public sealed class SapCreditNoteOriginalInvoiceTests : IDisposable
         _connection.Dispose();
     }
 
-    // ── Lines copied from an invoice ─────────────────────────────────────────────
+    // ── Customer Ref. No. first ──────────────────────────────────────────────────
 
+    /// <summary>
+    /// The platform's order since 2026-11-20: the customer's invoice named in Customer Ref. No. is the
+    /// original even when the lines were copied from another — users copy from whichever invoice had the
+    /// lines. Request 100117 was copied from 820986 and named 820933.
+    /// </summary>
     [Fact]
-    public async Task Lines_copied_from_one_invoice_file_against_it_and_Customer_Ref_No_is_not_read()
+    public async Task Customer_Ref_No_naming_one_of_the_customers_live_invoices_wins_over_the_copied_lines()
     {
         var sap = new FakeSap();
         sap.Invoices.Add(new Invoice { DocEntry = 2350001, DocNum = 778423, CardCode = Customer });
-        // A different, perfectly good invoice number in Customer Ref. No. must lose to the copied lines.
         sap.Invoices.Add(new Invoice { DocEntry = 2350099, DocNum = 778500, CardCode = Customer });
         var memo = Memo(numAtCard: "778500", Copied(2350001), Copied(2350001, lineNum: 1), Manual(lineNum: 2));
         var fiscal = new RecordingFiscalisation();
@@ -56,9 +60,52 @@ public sealed class SapCreditNoteOriginalInvoiceTests : IDisposable
         var outcome = await Fiscaliser(sap, fiscal).FiscaliseAsync(memo, Caller, CancellationToken.None);
 
         Assert.Null(outcome.Refusal);
-        Assert.Equal("778423", Assert.Single(fiscal.Calls).OriginalInvoiceNumber);
-        Assert.DoesNotContain(nameof(ISAPServiceLayerClient.GetInvoiceHeadersByDocNumAsync), sap.Calls);
+        Assert.Equal("778500", Assert.Single(fiscal.Calls).OriginalInvoiceNumber);
+        Assert.Equal([nameof(ISAPServiceLayerClient.GetInvoiceHeadersByDocNumAsync)], sap.Calls);
     }
+
+    /// <summary>
+    /// Customer Ref. No. that names none of the customer's invoices — empty, not a number, no invoice,
+    /// another customer's, a cancelled one — changes nothing: the copied lines decide.
+    /// </summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("GRN 5512")]
+    [InlineData("778600")]
+    [InlineData("778700")]
+    [InlineData("778800")]
+    public async Task Lines_copied_from_one_invoice_file_against_it_when_Customer_Ref_No_names_none_of_the_customers_invoices(string? numAtCard)
+    {
+        var sap = new FakeSap();
+        sap.Invoices.Add(new Invoice { DocEntry = 2350001, DocNum = 778423, CardCode = Customer });
+        sap.Invoices.Add(new Invoice { DocEntry = 2350070, DocNum = 778700, CardCode = OtherCustomer });
+        sap.Invoices.Add(new Invoice { DocEntry = 2350080, DocNum = 778800, CardCode = Customer, Cancelled = SapYesNo.Yes });
+        var memo = Memo(numAtCard, Copied(2350001), Manual(lineNum: 1));
+        var fiscal = new RecordingFiscalisation();
+
+        var outcome = await Fiscaliser(sap, fiscal).FiscaliseAsync(memo, Caller, CancellationToken.None);
+
+        Assert.Null(outcome.Refusal);
+        Assert.Equal("778423", Assert.Single(fiscal.Calls).OriginalInvoiceNumber);
+        Assert.Contains(nameof(ISAPServiceLayerClient.GetInvoiceByDocEntryAsync), sap.Calls);
+    }
+
+    [Fact]
+    public async Task Customer_Ref_No_naming_a_number_two_of_the_customers_invoices_share_falls_back_to_the_copied_lines()
+    {
+        var sap = new FakeSap();
+        sap.Invoices.Add(new Invoice { DocEntry = 2350001, DocNum = 778423, CardCode = Customer });
+        sap.Invoices.Add(new Invoice { DocEntry = 2350050, DocNum = 778500, CardCode = Customer });
+        sap.Invoices.Add(new Invoice { DocEntry = 9100050, DocNum = 778500, CardCode = Customer });
+        var fiscal = new RecordingFiscalisation();
+
+        var outcome = await Fiscaliser(sap, fiscal).FiscaliseAsync(Memo("778500", Copied(2350001)), Caller, CancellationToken.None);
+
+        Assert.Null(outcome.Refusal);
+        Assert.Equal("778423", Assert.Single(fiscal.Calls).OriginalInvoiceNumber);
+    }
+
+    // ── Lines copied from an invoice ─────────────────────────────────────────────
 
     [Fact]
     public async Task Lines_copied_from_two_invoices_are_refused_rather_than_filed_against_the_first()
@@ -66,7 +113,7 @@ public sealed class SapCreditNoteOriginalInvoiceTests : IDisposable
         var sap = new FakeSap();
         sap.Invoices.Add(new Invoice { DocEntry = 2350001, DocNum = 778423, CardCode = Customer });
         sap.Invoices.Add(new Invoice { DocEntry = 2350002, DocNum = 778424, CardCode = Customer });
-        var memo = Memo(numAtCard: "778423", Copied(2350002), Copied(2350001, lineNum: 1));
+        var memo = Memo(numAtCard: null, Copied(2350002), Copied(2350001, lineNum: 1));
         var fiscal = new RecordingFiscalisation();
 
         var outcome = await Fiscaliser(sap, fiscal).FiscaliseAsync(memo, Caller, CancellationToken.None);
@@ -78,11 +125,27 @@ public sealed class SapCreditNoteOriginalInvoiceTests : IDisposable
         Assert.Contains("more than one invoice", Assert.Single(fiscal.Recorded).Request.Message);
     }
 
+    /// <summary>As the platform files it: Customer Ref. No. naming the customer's invoice decides before the lines are looked at.</summary>
+    [Fact]
+    public async Task Lines_copied_from_two_invoices_file_against_the_one_Customer_Ref_No_names()
+    {
+        var sap = new FakeSap();
+        sap.Invoices.Add(new Invoice { DocEntry = 2350001, DocNum = 778423, CardCode = Customer });
+        sap.Invoices.Add(new Invoice { DocEntry = 2350002, DocNum = 778424, CardCode = Customer });
+        var memo = Memo(numAtCard: "778423", Copied(2350002), Copied(2350001, lineNum: 1));
+        var fiscal = new RecordingFiscalisation();
+
+        var outcome = await Fiscaliser(sap, fiscal).FiscaliseAsync(memo, Caller, CancellationToken.None);
+
+        Assert.Null(outcome.Refusal);
+        Assert.Equal("778423", Assert.Single(fiscal.Calls).OriginalInvoiceNumber);
+    }
+
     [Fact]
     public async Task Lines_copied_from_something_other_than_an_invoice_are_refused()
     {
         var sap = new FakeSap();
-        var memo = Memo(numAtCard: "778423", new SAPCreditNoteLine { LineNum = 0, ItemCode = "ITEM1", Quantity = 1, LineTotal = 10m, BaseType = 16, BaseEntry = 40001 });
+        var memo = Memo(numAtCard: null, new SAPCreditNoteLine { LineNum = 0, ItemCode = "ITEM1", Quantity = 1, LineTotal = 10m, BaseType = 16, BaseEntry = 40001 });
         var fiscal = new RecordingFiscalisation();
 
         var outcome = await Fiscaliser(sap, fiscal).FiscaliseAsync(memo, Caller, CancellationToken.None);
