@@ -37,6 +37,38 @@ internal static class EmailRecipientParser
         return mailboxes;
     }
 
+    /// <summary>
+    /// The mailboxes in a list as <see cref="Parse"/> reads them, and the pieces of it that are not
+    /// addresses, so a form can name what was mistyped rather than drop it without a word. Stricter than
+    /// <see cref="Parse"/> about what an address is: it needs an @ and a domain, which MimeKit alone does
+    /// not ask of one ("nope" is a valid local mailbox to it).
+    /// </summary>
+    public static (List<string> Valid, List<string> Invalid) Validate(string? value)
+    {
+        var valid = new List<string>();
+        var invalid = new List<string>();
+        var seenAddresses = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var token in SplitRecipientList(value))
+        {
+            if (TryParseMailbox(token, out var mailbox) &&
+                System.Net.Mail.MailAddress.TryCreate(mailbox.Address, out var address) &&
+                address.Host.Length > 0)
+            {
+                if (seenAddresses.Add(mailbox.Address))
+                {
+                    valid.Add(mailbox.ToString());
+                }
+            }
+            else
+            {
+                invalid.Add(token);
+            }
+        }
+
+        return (valid, invalid);
+    }
+
     private static bool TryParseMailbox(string token, out MailboxAddress mailbox)
     {
         mailbox = null!;

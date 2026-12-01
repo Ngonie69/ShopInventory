@@ -1953,3 +1953,54 @@
         width: 100%;
     }
 }
+
+/* — Van sales management report email schedules ————————————————
+   VanManagementReportEmailSettings.razor, under the POD schedules in Email
+   Reports. Everything else on those cards is the POD cards' own `stg-sched-`
+   rules; these are only what they do not have: the day keys, which are
+   buttons wearing `stg-chip`, and a failed send's line on a card. */
+
+.stg .vmr-day {
+    min-width: 48px;
+    justify-content: center;
+    padding: 6px var(--stg-space-3);
+    border: 0;
+    color: inherit;
+    font: inherit;
+    font-size: 12.5px;
+    cursor: pointer;
+}
+
+.stg .vmr-day:hover {
+    box-shadow: inset 0 0 0 1px var(--stg-accent-400);
+}
+
+.stg .vmr-day:focus-visible,
+.stg .vmr-preset:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(var(--stg-accent-rgb), .3);
+}
+
+.stg .vmr-preset {
+    padding: 6px var(--stg-space-3);
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--stg-accent);
+    font: inherit;
+    font-size: 12.5px;
+    cursor: pointer;
+}
+
+.stg .vmr-preset:hover {
+    background: rgba(var(--stg-accent-rgb), .1);
+}
+
+.stg .vmr-failed {
+    align-items: flex-start !important;
+    color: var(--stg-warn);
+}
+
+.stg .vmr-failed i {
+    margin-top: 2px;
+}

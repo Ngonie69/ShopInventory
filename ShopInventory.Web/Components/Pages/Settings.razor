@@ -1605,6 +1605,9 @@
                         }
                     </section>
 
+                    @* The van sales management report's email schedules, kept with the POD ones. *@
+                    <VanManagementReportEmailSettings />
+
                     @* The desktop sales business review: the same review /reports/desktop-sales/review shows,
                        mailed with its PDF. The schedule lives in the API (SystemConfigs), so it is read and
                        saved through it, and the admin who saves it is the account the review is read as. *@
@@ -2807,7 +2810,8 @@
 
     /// <summary>
     /// Opens a category directly. <c>data-sync</c> is what the pages that used to sync their own
-    /// master data link to, now that only Data Sync does; <c>payments</c> opens the payment defaults.
+    /// master data link to, now that only Data Sync does; <c>payments</c> opens the payment defaults;
+    /// <c>email-reports</c> opens the POD and van management report email schedules.
     /// </summary>
     [SupplyParameterFromQuery(Name = "section")]
     public string? Section { get; set; }
@@ -2823,6 +2827,10 @@
         else if (string.Equals(Section, "payments", StringComparison.OrdinalIgnoreCase))
         {
             selectedCategory = PaymentsCategory;
+        }
+        else if (string.Equals(Section, "email-reports", StringComparison.OrdinalIgnoreCase))
+        {
+            selectedCategory = SettingCategories.EmailReports;
         }
 
         await LoadCurrentUser();

@@ -123,7 +123,7 @@ public partial class VanSalesManagementReport : IDisposable
                 extrasError = $"The product groups could not be read: {result.FirstError.Description}";
             }
 
-            if (groups.Any(group => group.Members.Any(member => member.Kind == ReportProductGroupMemberKind.ItemGroup)))
+            if (VanManagementReportInputs.NeedsItemMaster(groups))
             {
                 itemMaster = await Mediator.Send(new GetMonthOnMonthItemMasterQuery());
             }
@@ -134,16 +134,10 @@ public partial class VanSalesManagementReport : IDisposable
             extrasError = $"The product groups could not be read: {ex.Message}";
         }
 
-        var named = int.TryParse(GroupQuery, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id)
-            ? groups.FirstOrDefault(group => group.Id == id)
-            : null;
-
         // The workbook counted 5 litre Shamiso, so a group named for it is the one to open on.
-        var chosen = named
-                     ?? groups.FirstOrDefault(group => group.Name.Contains("shamiso", StringComparison.OrdinalIgnoreCase))
-                     ?? groups.FirstOrDefault(group => group.Name.Contains("5l", StringComparison.OrdinalIgnoreCase)
-                                                       || group.Name.Contains("5 l", StringComparison.OrdinalIgnoreCase))
-                     ?? groups.FirstOrDefault();
+        var chosen = VanManagementReportInputs.DefaultGroup(
+            groups,
+            int.TryParse(GroupQuery, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) ? id : null);
 
         selectedGroup = chosen?.Id.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
     }
@@ -215,11 +209,8 @@ public partial class VanSalesManagementReport : IDisposable
         {
             try
             {
-                var partners = await MasterDataCache.GetBusinessPartnersAsync(includeInactive: true);
-                partnerNames = partners
-                    .Where(partner => !string.IsNullOrWhiteSpace(partner.CardCode) && !string.IsNullOrWhiteSpace(partner.CardName))
-                    .GroupBy(partner => partner.CardCode!.Trim(), StringComparer.OrdinalIgnoreCase)
-                    .ToDictionary(group => group.Key, group => group.First().CardName!.Trim(), StringComparer.OrdinalIgnoreCase);
+                partnerNames = VanManagementReportInputs.PartnerNames(
+                    await MasterDataCache.GetBusinessPartnersAsync(includeInactive: true));
             }
             catch (Exception ex)
             {
@@ -291,39 +282,8 @@ public partial class VanSalesManagementReport : IDisposable
             ? groups.FirstOrDefault(group => group.Id == id)
             : null;
 
-    /// <summary>A group's items: those it names, and every item in an SAP item group it names.</summary>
-    private IReadOnlyCollection<string> ItemCodesOf(ReportProductGroupDto? group)
-    {
-        if (group is null)
-        {
-            return [];
-        }
-
-        var codes = group.Members
-            .Where(member => member.Kind == ReportProductGroupMemberKind.Item)
-            .Select(member => member.Code.Trim().ToUpperInvariant())
-            .ToHashSet(StringComparer.Ordinal);
-
-        var itemGroups = group.Members
-            .Where(member => member.Kind == ReportProductGroupMemberKind.ItemGroup)
-            .Select(member => int.TryParse(member.Code, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) ? number : (int?)null)
-            .Where(number => number.HasValue)
-            .Select(number => number!.Value)
-            .ToHashSet();
-
-        if (itemGroups.Count > 0 && itemMaster is not null)
-        {
-            foreach (var (code, info) in itemMaster.Items)
-            {
-                if (info.ItemsGroupCode is { } itemGroup && itemGroups.Contains(itemGroup))
-                {
-                    codes.Add(code.Trim().ToUpperInvariant());
-                }
-            }
-        }
-
-        return codes;
-    }
+    private IReadOnlyCollection<string> ItemCodesOf(ReportProductGroupDto? group) =>
+        VanManagementReportInputs.ItemCodesOf(group, itemMaster);
 
     private void ShowSection(Section next)
     {

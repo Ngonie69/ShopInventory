@@ -432,6 +432,8 @@ try
     builder.Services.AddScoped<IEmailService, EmailService>();
     builder.Services.AddScoped<IPodReportEmailScheduleService, PodReportEmailScheduleService>();
     builder.Services.AddScoped<IPodReportEmailService, PodReportEmailService>();
+    builder.Services.AddScoped<IVanManagementReportEmailScheduleService, VanManagementReportEmailScheduleService>();
+    builder.Services.AddScoped<IVanManagementReportEmailService, VanManagementReportEmailService>();
     builder.Services.Configure<StatementEmailSettings>(builder.Configuration.GetSection("StatementEmails"));
 
     // Scheduled statement + POD report emails run on the clustered Quartz scheduler
