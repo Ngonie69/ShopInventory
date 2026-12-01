@@ -24,6 +24,7 @@ public class WebAppDbContext : DbContext, IDataProtectionKeyContext
     public DbSet<AuditLog> AuditLogs { get; set; }
     public DbSet<AppSetting> AppSettings { get; set; }
     public DbSet<PodReportEmailSchedule> PodReportEmailSchedules { get; set; }
+    public DbSet<VanManagementReportEmailSchedule> VanManagementReportEmailSchedules { get; set; }
     public DbSet<RouteAssignmentOverride> RouteAssignmentOverrides { get; set; }
     public DbSet<CustomDeliveryRoute> CustomDeliveryRoutes { get; set; }
     public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }
@@ -447,6 +448,39 @@ public class WebAppDbContext : DbContext, IDataProtectionKeyContext
                 .HasMaxLength(100);
 
             entity.HasIndex(e => e.Enabled);
+        });
+
+        modelBuilder.Entity<VanManagementReportEmailSchedule>(entity =>
+        {
+            entity.ToTable("VanManagementReportEmailSchedules");
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.Name)
+                .HasMaxLength(200)
+                .IsRequired();
+
+            entity.Property(e => e.Frequency)
+                .HasMaxLength(20)
+                .IsRequired();
+
+            entity.Property(e => e.ToRecipients)
+                .HasColumnType("text");
+
+            entity.Property(e => e.CcRecipients)
+                .HasColumnType("text");
+
+            // A month, not an instant: the first of the month the last email carried.
+            entity.Property(e => e.LastSentMonth)
+                .HasColumnType("date");
+
+            entity.Property(e => e.LastError)
+                .HasMaxLength(1100);
+
+            entity.Property(e => e.CreatedBy)
+                .HasMaxLength(100);
+
+            entity.Property(e => e.LastModifiedBy)
+                .HasMaxLength(100);
         });
 
         // RouteAssignmentOverride configuration

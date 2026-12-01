@@ -1,0 +1,250 @@
+@* The management report's email schedules, on the report itself rather than under Settings: the people who
+   read the report are the ones who decide who else gets it.
+
+   Inside the page's `.vs` root, so it takes the van sales sheet's tokens; its own rules are the `vsm-mail`
+   block in wwwroot/css/van-sales.css. *@
+
+<section class="vsm-mail" id="vsm-mail" aria-labelledby="vsm-mail-title">
+    <div class="vsm-mail-head">
+        <div>
+            <h3 class="vsm-mail-title" id="vsm-mail-title">Email schedule</h3>
+            <p class="vsm-mail-sub">
+                This report, emailed on its own. On the days you choose it sends the month to date, and on the 1st
+                the month just closed; a monthly schedule sends the month before. Each email has the headline
+                figures, the insights and the trucks ranked, with the workbook attached.
+            </p>
+        </div>
+        <div class="vs-actions">
+            @if (editing is null)
+            {
+                <button type="button" class="vs-btn vs-btn-accent" id="vsm-mail-new" @onclick="StartNew">
+                    <i class="ph ph-plus" aria-hidden="true"></i>
+                    New schedule
+                </button>
+            }
+            <button type="button" class="vs-btn" id="vsm-mail-close" @onclick="OnClose">
+                <i class="ph ph-x" aria-hidden="true"></i>
+                Close
+            </button>
+        </div>
+    </div>
+
+    @if (error is not null)
+    {
+        <div class="vs-notice" role="alert">@error</div>
+    }
+
+    @if (status is not null)
+    {
+        <div class="vsm-mail-ok" role="status">
+            <i class="ph ph-check-circle" aria-hidden="true"></i>
+            @status
+        </div>
+    }
+
+    @if (editing is not null)
+    {
+        <div class="vsm-mail-editor" id="vsm-mail-editor">
+            <div class="vsm-mail-editor-title">@(editing.Id == 0 ? "New schedule" : $"Editing “{editing.Name}”")</div>
+
+            <div class="vsm-mail-grid">
+                <label class="vsm-mail-field">
+                    <span class="vs-filter-label">Name</span>
+                    <input class="vs-field" id="vsm-mail-name" @bind="editName" @bind:event="oninput"
+                           maxlength="200" placeholder="Directors – every morning" />
+                </label>
+
+                <div class="vsm-mail-field">
+                    <span class="vs-filter-label">Sends</span>
+                    <NocturneSelect Id="vsm-mail-frequency" Class="nsel-block" TValue="string"
+                                    Options="FrequencyOptions" @bind-Value="editFrequency"
+                                    AriaLabel="How often it sends" />
+                </div>
+
+                @if (IsMonthly)
+                {
+                    <div class="vsm-mail-field">
+                        <span class="vs-filter-label">Day of the month</span>
+                        <NocturneSelect Id="vsm-mail-day" Class="nsel-block" TValue="string"
+                                        Options="DayOfMonthOptions" @bind-Value="editDayOfMonth"
+                                        AriaLabel="Day of the month it sends" />
+                    </div>
+                }
+
+                <div class="vsm-mail-field">
+                    <span class="vs-filter-label">At (CAT)</span>
+                    <NocturneSelect Id="vsm-mail-time" Class="nsel-block" TValue="string"
+                                    Options="TimeOptions" @bind-Value="editTime"
+                                    AriaLabel="Time it sends, Central Africa Time" />
+                </div>
+
+                <div class="vsm-mail-field">
+                    <span class="vs-filter-label">Product group counted</span>
+                    <NocturneSelect Id="vsm-mail-group" Class="nsel-block" TValue="string"
+                                    Options="GroupOptions" @bind-Value="editGroup"
+                                    AriaLabel="Product group counted" Placeholder="No product group" />
+                </div>
+
+                @if (!IsMonthly)
+                {
+                    <div class="vsm-mail-field vsm-mail-wide">
+                        <span class="vs-filter-label" id="vsm-mail-days-label">On</span>
+                        <div class="vsm-mail-days" role="group" aria-labelledby="vsm-mail-days-label" id="vsm-mail-days">
+                            @foreach (var day in VanManagementReportEmailCalendar.Week)
+                            {
+                                var on = VanManagementReportEmailCalendar.SendsOn(editDays, day);
+                                <button type="button" class="vsm-mail-day @(on ? "vsm-mail-day-on" : null)"
+                                        aria-pressed="@(on ? "true" : "false")" data-day="@day"
+                                        @onclick="() => ToggleDay(day)">
+                                    @VanManagementReportEmailCalendar.Short(day)
+                                </button>
+                            }
+                            <span class="vsm-mail-presets">
+                                <button type="button" class="vsm-mail-preset" @onclick="() => editDays = VanManagementReportEmailCalendar.MondayToSaturday">Mon–Sat</button>
+                                <button type="button" class="vsm-mail-preset" @onclick="() => editDays = VanManagementReportEmailCalendar.EveryDay">Every day</button>
+                            </span>
+                        </div>
+                    </div>
+                }
+
+                <label class="vsm-mail-field vsm-mail-wide">
+                    <span class="vs-filter-label">To</span>
+                    <input class="vs-field" id="vsm-mail-to" @bind="editTo" @bind:event="oninput"
+                           placeholder="name@company.com, another@company.com" />
+                </label>
+
+                <label class="vsm-mail-field vsm-mail-wide">
+                    <span class="vs-filter-label">Cc <span class="vsm-mail-optional">optional</span></span>
+                    <input class="vs-field" id="vsm-mail-cc" @bind="editCc" @bind:event="oninput" />
+                </label>
+            </div>
+
+            <p class="vsm-mail-hint" id="vsm-mail-hint">@EditorHint</p>
+
+            @if (editError is not null)
+            {
+                <div class="vs-notice" role="alert">@editError</div>
+            }
+
+            <div class="vs-actions">
+                <button type="button" class="vs-btn vs-btn-accent" id="vsm-mail-save" @onclick="SaveAsync" disabled="@isSaving">
+                    <i class="ph ph-floppy-disk" aria-hidden="true"></i>
+                    @(isSaving ? "Saving…" : "Save schedule")
+                </button>
+                <button type="button" class="vs-btn" @onclick="CancelEdit" disabled="@isSaving">Cancel</button>
+            </div>
+        </div>
+    }
+
+    @if (isLoading)
+    {
+        <div class="vs-loading">
+            <MudProgressCircular Indeterminate="true" Size="Size.Small" />
+            <span>Reading the schedules…</span>
+        </div>
+    }
+    else if (schedules.Count == 0)
+    {
+        @if (editing is null)
+        {
+            <p class="vsm-mail-none">No schedules yet. <b>New schedule</b> sets one up.</p>
+        }
+    }
+    else
+    {
+        <div class="vs-table-wrap">
+            <table class="vs-table vsm-mail-table" id="vsm-mail-table">
+                <thead>
+                    <tr>
+                        <th>Schedule</th>
+                        <th>Sends</th>
+                        <th>To</th>
+                        <th>Last sent</th>
+                        <th>Next</th>
+                        <th><span class="visually-hidden">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var schedule in schedules)
+                    {
+                        var current = schedule;
+                        var sending = sendingIds.Contains(current.Id);
+                        <tr class="@(current.Enabled ? null : "vsm-mail-paused")" data-schedule="@current.Id">
+                            <td class="vs-primary">
+                                @current.Name
+                                @if (!current.Enabled)
+                                {
+                                    <span class="vs-chip vs-chip-neutral">Paused</span>
+                                }
+                            </td>
+                            <td>
+                                <div>@VanManagementReportEmailCalendar.Describe(current)</div>
+                                <div class="vsm-mail-meta">@GroupName(current.ProductGroupId)</div>
+                            </td>
+                            <td>
+                                <div class="vsm-mail-recipients">@string.Join(", ", EmailRecipientParser.Parse(current.ToRecipients))</div>
+                                @if (EmailRecipientParser.Parse(current.CcRecipients) is { Count: > 0 } cc)
+                                {
+                                    <div class="vsm-mail-meta">cc @string.Join(", ", cc)</div>
+                                }
+                            </td>
+                            <td>
+                                @if (current.LastSentUtc is { } sent)
+                                {
+                                    <div>@Moment(sent)</div>
+                                    @if (current.LastSentMonth is { } month)
+                                    {
+                                        <div class="vsm-mail-meta">@month.ToString("MMMM yyyy", Invariant)</div>
+                                    }
+                                }
+                                else
+                                {
+                                    <span class="vsm-mail-meta">Not yet</span>
+                                }
+                            </td>
+                            <td>@NextLabel(current)</td>
+                            <td>
+                                <span class="vsr-rowacts">
+                                    @if (confirmDeleteId == current.Id)
+                                    {
+                                        <button type="button" class="vs-btn vs-btn-danger" @onclick="() => DeleteAsync(current)">Delete it</button>
+                                        <button type="button" class="vs-btn" @onclick="() => confirmDeleteId = null">Keep</button>
+                                    }
+                                    else
+                                    {
+                                        <button type="button" class="vs-btn" data-action="send" @onclick="() => SendNowAsync(current)" disabled="@(sending || isSaving)"
+                                                title="Email it to these people now">
+                                            <i class="ph ph-paper-plane-tilt" aria-hidden="true"></i>
+                                            @(sending ? "Sending…" : "Send now")
+                                        </button>
+                                        <button type="button" class="vs-btn" data-action="edit" @onclick="() => StartEdit(current)" disabled="@(sending || isSaving)">
+                                            <i class="ph ph-pencil-simple" aria-hidden="true"></i>
+                                            Edit
+                                        </button>
+                                        <button type="button" class="vs-btn" data-action="pause" @onclick="() => SetEnabledAsync(current, !current.Enabled)" disabled="@(sending || isSaving)">
+                                            <i class="ph @(current.Enabled ? "ph-pause" : "ph-play")" aria-hidden="true"></i>
+                                            @(current.Enabled ? "Pause" : "Resume")
+                                        </button>
+                                        <button type="button" class="vs-btn" data-action="delete" @onclick="() => confirmDeleteId = current.Id" disabled="@(sending || isSaving)"
+                                                aria-label="Delete @current.Name">
+                                            <i class="ph ph-trash" aria-hidden="true"></i>
+                                        </button>
+                                    }
+                                </span>
+                            </td>
+                        </tr>
+                        @if (current.LastError is { } failure)
+                        {
+                            <tr class="vsm-mail-failed">
+                                <td colspan="6">
+                                    <i class="ph ph-warning" aria-hidden="true"></i>
+                                    @FailureLabel(current): @failure
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

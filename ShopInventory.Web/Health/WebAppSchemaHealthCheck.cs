@@ -13,6 +13,7 @@ public sealed class WebAppSchemaHealthCheck(IServiceScopeFactory scopeFactory) :
         "AuditLogs",
         "AppSettings",
         "PodReportEmailSchedules",
+        "VanManagementReportEmailSchedules",
         "CustomerPortalUsers"
     ];
 

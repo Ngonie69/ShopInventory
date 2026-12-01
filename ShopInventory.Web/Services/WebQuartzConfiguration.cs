@@ -36,6 +36,9 @@ public static class WebQuartzConfiguration
             // Polled every minute because POD schedules are configured to the minute; the job
             // itself is a cheap no-op unless a schedule's send time has just elapsed.
             AddIntervalJob<PodReportEmailJob>(q, "pod-report-emails", TimeSpan.FromMinutes(1));
+
+            // The van sales management report's emails, set to the minute like the POD ones.
+            AddIntervalJob<VanManagementReportEmailJob>(q, "van-management-report-emails", TimeSpan.FromMinutes(1));
         });
 
         services.AddQuartzHostedService(options =>
