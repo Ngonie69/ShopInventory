@@ -108,6 +108,31 @@ public sealed class MarketBreakageLineDto
     public decimal? ConfirmedQuantity { get; set; }
 }
 
+/// <summary>What a report's van holds of each item on it, read live from SAP when the drawer asks.</summary>
+public sealed class MarketBreakageStockDto
+{
+    public int BreakageId { get; set; }
+    public string WarehouseCode { get; set; } = string.Empty;
+    public DateTime CheckedAtUtc { get; set; }
+
+    /// <summary>False when SAP did not answer: every figure is then unknown, not zero.</summary>
+    public bool StockWasRead { get; set; }
+
+    public List<MarketBreakageItemStockDto> Items { get; set; } = [];
+}
+
+/// <summary>
+/// One item in the van. <see cref="Available"/> is SAP's In Stock less what the van's tills sold that
+/// SAP has not received — what a transfer may take. Null when the van was not read.
+/// </summary>
+public sealed class MarketBreakageItemStockDto
+{
+    public string ItemCode { get; set; } = string.Empty;
+    public decimal? InStock { get; set; }
+    public decimal HeldByTills { get; set; }
+    public decimal? Available { get; set; }
+}
+
 /// <summary>Every report a view of the list holds, with the lines and the figures: what the exports are built from.</summary>
 public sealed class MarketBreakageExportDto
 {

@@ -8,6 +8,7 @@ using ShopInventory.Web.Features.MarketBreakages.Commands.ConfirmMarketBreakage;
 using ShopInventory.Web.Features.MarketBreakages.Commands.RejectMarketBreakage;
 using ShopInventory.Web.Features.MarketBreakages.Queries.ExportMarketBreakages;
 using ShopInventory.Web.Features.MarketBreakages.Queries.GetMarketBreakage;
+using ShopInventory.Web.Features.MarketBreakages.Queries.GetMarketBreakageStock;
 using ShopInventory.Web.Features.MarketBreakages.Queries.GetMarketBreakages;
 using ShopInventory.Web.Models;
 using ShopInventory.Web.Services;
@@ -80,6 +81,18 @@ public partial class MarketBreakages : IDisposable
     /// from a count the office already confirmed, as on a failed transfer.
     /// </summary>
     private readonly Dictionary<int, decimal> counts = [];
+
+    /// <summary>
+    /// What the open report's van holds of each item on it, live from SAP. Read only for a report the
+    /// office can still confirm: a decided one's stock has moved or never will, and the van's figure
+    /// today says nothing about it.
+    /// </summary>
+    private MarketBreakageStockDto? vanStock;
+    private bool isLoadingStock;
+    private string? stockError;
+
+    /// <summary>Bumped by every read and every report change, so a slow read never lands on another report.</summary>
+    private int stockVersion;
 
     private bool isSubmitting;
     private string? submittingAction;
@@ -234,6 +247,19 @@ public partial class MarketBreakages : IDisposable
     }
 
     private string ReturnsText => string.IsNullOrWhiteSpace(detail?.ReturnsWarehouseCode) ? "Returns" : detail.ReturnsWarehouseCode;
+
+    private string StockReadAt => vanStock is null ? string.Empty : ToCat(vanStock.CheckedAtUtc).ToString("HH:mm", CultureInfo.InvariantCulture);
+
+    private string VanText => string.IsNullOrWhiteSpace(detail?.VanWarehouseCode) ? "the van" : detail.VanWarehouseCode;
+
+    /// <summary>The items the van holds less of than the count asks for, in line order.</summary>
+    private List<string> ShortItems => detail is null || vanStock is null
+        ? []
+        : detail.Lines
+            .Select(line => line.ItemCode.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Where(code => NeedsMoreThanVanHolds(code))
+            .ToList();
 
     private string ListTitle => Tabs.FirstOrDefault(tab => tab.Value == statusFilter).Label ?? "All reports";
 
@@ -499,6 +525,7 @@ public partial class MarketBreakages : IDisposable
         detailError = null;
         decisionRemarks = null;
         counts.Clear();
+        ClearStock();
         await LoadDetailAsync(id, keepCounts: false);
     }
 
@@ -524,12 +551,93 @@ public partial class MarketBreakages : IDisposable
         }
         catch (OperationCanceledException) when (disposal.IsCancellationRequested)
         {
+            return;
         }
         finally
         {
             if (detailId == id)
                 isLoadingDetail = false;
         }
+
+        // After the report is on screen, so a slow SAP read never holds up the count.
+        if (detail?.Id == id && CanConfirm)
+            await LoadStockAsync(id);
+        else
+            ClearStock();
+    }
+
+    private void ClearStock()
+    {
+        stockVersion++;
+        vanStock = null;
+        stockError = null;
+        isLoadingStock = false;
+    }
+
+    /// <summary>
+    /// Reads the van's stock of the report's items from SAP. A re-read keeps the last figures on screen
+    /// until the new ones arrive.
+    /// </summary>
+    private async Task LoadStockAsync(int id)
+    {
+        var version = ++stockVersion;
+        isLoadingStock = true;
+        stockError = null;
+        StateHasChanged();
+
+        try
+        {
+            var result = await Mediator.Send(new GetMarketBreakageStockQuery(id), disposal.Token);
+            if (version != stockVersion)
+                return; // Another report was opened, or the read was asked again, while this one ran.
+
+            if (result.IsError)
+            {
+                vanStock = null;
+                stockError = result.FirstError.Description;
+                return;
+            }
+
+            vanStock = result.Value;
+        }
+        catch (OperationCanceledException) when (disposal.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            if (version == stockVersion)
+                isLoadingStock = false;
+        }
+    }
+
+    private Task RecheckStockAsync() => detail is null || isLoadingStock ? Task.CompletedTask : LoadStockAsync(detail.Id);
+
+    /// <summary>The van's figures for an item; null until read, or when the report does not name it.</summary>
+    private MarketBreakageItemStockDto? StockFor(string itemCode)
+        => vanStock?.Items.FirstOrDefault(item => string.Equals(item.ItemCode, itemCode.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// What the transfer would take of an item, over every line that names it: the count where a line
+    /// has one, else what the rep reported. Per item, because the lines draw on the same stock.
+    /// </summary>
+    private decimal NeededFromVan(string itemCode)
+        => detail?.Lines
+            .Where(line => string.Equals(line.ItemCode.Trim(), itemCode.Trim(), StringComparison.OrdinalIgnoreCase))
+            .Sum(line => CountedFor(line) ?? line.ReportedQuantity) ?? 0m;
+
+    /// <summary>Whether the van is known to hold less of an item than the transfer would take.</summary>
+    private bool NeedsMoreThanVanHolds(string itemCode)
+        => StockFor(itemCode)?.Available is decimal available && NeededFromVan(itemCode) > available;
+
+    /// <summary>The hover on a van figure: SAP's own number, and what the tills hold back from it.</summary>
+    private static string StockTitle(MarketBreakageItemStockDto stock)
+    {
+        if (stock.InStock is not decimal inStock)
+            return "SAP did not answer";
+
+        return stock.HeldByTills > 0
+            ? $"SAP holds {QuantityDisplay.Format(inStock)}; {QuantityDisplay.Format(stock.HeldByTills)} are sold at a till and not yet in SAP, so they cannot move"
+            : $"SAP holds {QuantityDisplay.Format(inStock)}";
     }
 
     /// <summary>

@@ -665,6 +665,14 @@
     outline: 0;
 }
 
+/* Wider than the invoice drawer's 560px: an open report's count has five
+   columns — item, reported, what the van holds, the stepper and the
+   difference — and at 560 the last one scrolls out of sight. The same width
+   for a decided report, so stepping through the queue does not resize it. */
+.ops-overlay .ops-ds-drawer.mbk-drawer {
+    width: min(640px, 100%);
+}
+
 /* The glyphs are drawn inline rather than from the icon font the invoice
    drawer uses, so they take the sizes its glyphs render at. */
 .mbk-drawer .ops-icon-btn svg {
@@ -833,6 +841,37 @@
     font-size: 11.5px;
     font-weight: 400;
     opacity: 1;
+}
+
+/* The van's stock beside the count: a placeholder the width of a figure while
+   SAP is read, then a line under the sums saying when it was read, or which
+   items the van is short of, with the re-read beside it. */
+.mbk-drawer .mbk-skel-num {
+    display: inline-block;
+    width: 28px;
+    vertical-align: middle;
+}
+
+.mbk-stocknote {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ops-s3);
+    margin-top: var(--ops-s3);
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--ops-mute-2);
+}
+
+.mbk-stocknote-text {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.mbk-stocknote .ops-btn-sm {
+    flex: none;
 }
 
 /* The foot: Close, print and reject from the left, the confirm on the right,

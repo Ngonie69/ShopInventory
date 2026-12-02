@@ -410,6 +410,11 @@
                                     <tr>
                                         <th>Item</th>
                                         <th class="ops-num">Reported</th>
+                                        @if (CanConfirm)
+                                        {
+                                            @* What the transfer would take it from, so a short line shows before the confirm rather than after it. *@
+                                            <th class="ops-num" title="What @VanText holds in SAP now, less till sales SAP has not received">In @VanText</th>
+                                        }
                                         <th class="@(CanConfirm ? "ops-mid" : "ops-num")">Counted</th>
                                         <th class="ops-num">Difference</th>
                                     </tr>
@@ -434,6 +439,25 @@
                                             <td class="ops-num">@QuantityDisplay.Format(line.ReportedQuantity)</td>
                                             @if (CanConfirm)
                                             {
+                                                <td class="ops-num">
+                                                    @if (StockFor(line.ItemCode) is { Available: decimal available } stock)
+                                                    {
+                                                        var vanShort = NeedsMoreThanVanHolds(line.ItemCode);
+                                                        <span class="ops-qty @(vanShort ? "ops-fam-bad" : "")" title="@StockTitle(stock)">@QuantityDisplay.Format(available)</span>
+                                                        @if (vanShort)
+                                                        {
+                                                            <div class="ops-sub mbk-needed">needs @QuantityDisplay.Format(NeededFromVan(line.ItemCode))</div>
+                                                        }
+                                                    }
+                                                    else if (isLoadingStock)
+                                                    {
+                                                        <span class="mbk-skel mbk-skel-num" aria-label="Reading stock"></span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="ops-sub" title="@(stockError ?? "SAP did not answer")">—</span>
+                                                    }
+                                                </td>
                                                 <td class="ops-mid">
                                                     <span class="mbk-stepper @(counted is null ? "is-uncounted" : "")">
                                                         <button type="button" class="mbk-step" aria-label="One fewer @name"
@@ -477,6 +501,44 @@
                                     <span class="ops-qty @(AllCounted ? TotalDiffFamily : "")">@(AllCounted ? TotalDiffLabel : "—")</span>
                                 </div>
                             </div>
+
+                            @if (CanConfirm)
+                            {
+                                var shortItems = ShortItems;
+                                <div class="mbk-stocknote" role="status">
+                                    <span class="mbk-stocknote-text">
+                                        @if (isLoadingStock)
+                                        {
+                                            <span class="ops-spin" aria-hidden="true"></span>
+                                            <span>Reading @VanText's stock from SAP…</span>
+                                        }
+                                        else if (!string.IsNullOrEmpty(stockError))
+                                        {
+                                            <span class="mbk-needed">@stockError</span>
+                                        }
+                                        else if (vanStock is { StockWasRead: false })
+                                        {
+                                            <span class="mbk-needed">SAP did not answer, so what @VanText holds is not known.</span>
+                                        }
+                                        else if (shortItems.Count > 0)
+                                        {
+                                            <span class="mbk-needed">
+                                                @VanText holds less than this count needs of @string.Join(", ", shortItems). SAP will refuse the
+                                                transfer until the van's stock in SAP covers it or the count is lowered.
+                                            </span>
+                                        }
+                                        else if (vanStock is not null)
+                                        {
+                                            <span>@VanText holds enough of every item · read from SAP at @StockReadAt</span>
+                                        }
+                                    </span>
+                                    <button type="button" class="ops-btn ops-btn-ghost ops-btn-sm" @onclick="RecheckStockAsync"
+                                            disabled="@(isLoadingStock || isSubmitting)" title="Read @VanText's stock from SAP again">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" /></svg>
+                                        Re-check
+                                    </button>
+                                </div>
+                            }
                         </div>
 
                         @if (CanConfirm || CanReject)

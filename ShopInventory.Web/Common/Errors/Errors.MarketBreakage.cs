@@ -14,5 +14,8 @@ public static partial class Errors
 
         public static Error ExportFailed(string message) =>
             Error.Failure("MarketBreakage.ExportFailed", message);
+
+        public static Error StockFailed(string message) =>
+            Error.Failure("MarketBreakage.StockFailed", message);
     }
 }

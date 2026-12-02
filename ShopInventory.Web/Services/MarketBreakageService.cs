@@ -15,6 +15,9 @@ public interface IMarketBreakageService
 
     Task<(bool Success, string Message, MarketBreakageDetailDto? Value)> GetBreakageAsync(int id);
 
+    /// <summary>What the report's van holds of each item on it, live from SAP.</summary>
+    Task<(bool Success, string Message, MarketBreakageStockDto? Value)> GetStockAsync(int id);
+
     /// <summary>Every report the list holds for this status and search, with the lines.</summary>
     Task<(bool Success, string Message, MarketBreakageExportDto? Value)> GetExportAsync(string? status, string? search);
 
@@ -61,6 +64,20 @@ public sealed class MarketBreakageService(HttpClient httpClient, ILogger<MarketB
         catch (Exception ex)
         {
             logger.LogError(ex, "Error fetching market breakage report {Id}", id);
+            return (false, ApiErrorResponse.GetFriendlyMessage(ex, fallback), null);
+        }
+    }
+
+    public async Task<(bool Success, string Message, MarketBreakageStockDto? Value)> GetStockAsync(int id)
+    {
+        const string fallback = "The van's stock could not be read.";
+        try
+        {
+            return await ReadAsync<MarketBreakageStockDto>($"api/market-breakages/{id}/stock", fallback);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Error fetching van stock for market breakage report {Id}", id);
             return (false, ApiErrorResponse.GetFriendlyMessage(ex, fallback), null);
         }
     }
