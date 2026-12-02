@@ -118,6 +118,9 @@ public sealed class GetVanDailyTruckReportHandler(
 
         var plan = await RouteDayPlan.LoadAsync(db, routes.Select(route => route.Id).ToList(), cancellationToken);
 
+        // Each month's own target where the office set one; the route's daily target where it did not.
+        var targets = await VanRouteTargets.LoadAsync(db, routes.Select(route => route.Id).ToList(), from, to, cancellationToken);
+
         var days = new List<VanDailyTruckDayDto>();
 
         foreach (var route in routes.OrderBy(route => route.Territory).ThenBy(route => route.Name))
@@ -134,11 +137,15 @@ public sealed class GetVanDailyTruckReportHandler(
             foreach (var day in listed)
             {
                 rows.TryGetValue((route.Id, day), out var row);
-                days.Add(Build(route, day, row ?? new DayAccumulator(), plan[route.Id], today, margin));
+                days.Add(Build(
+                    route, day, row ?? new DayAccumulator(), plan[route.Id], today, margin,
+                    targets.ForDay(route.Id, route.DailySalesTarget, day)));
             }
         }
 
         var accounts = await RouteAccountsAsync(cancellationToken);
+
+        var routeTargets = routes.ToDictionary(route => route.Id, route => TargetsOf(route, targets, workingDays, workingDaysElapsed));
 
         var summaries = routes
             .OrderBy(route => route.Territory)
@@ -148,7 +155,7 @@ public sealed class GetVanDailyTruckReportHandler(
                 route.Code,
                 route.Name,
                 route.Territory,
-                route.DailySalesTarget,
+                routeTargets[route.Id],
                 days.Where(day => day.RouteId == route.Id).ToList(),
                 workingDays.Count,
                 workingDaysElapsed.Count) with
@@ -157,14 +164,18 @@ public sealed class GetVanDailyTruckReportHandler(
             })
             .ToList();
 
+        // The fleet's target is its live trucks' targets added up; a retired truck owes nothing.
+        var live = routes.Where(route => route.IsLive).Select(route => routeTargets[route.Id]).ToList();
+
         var total = Summarise(
             null,
             "ALL",
             "All trucks",
             null,
-            routes.Any(route => route.IsLive && route.DailySalesTarget.HasValue)
-                ? routes.Where(route => route.IsLive).Sum(route => route.DailySalesTarget ?? 0m)
-                : null,
+            new PeriodTargets(
+                SumOrNull(live.Select(target => target.Daily)),
+                SumOrNull(live.Select(target => target.Period)),
+                SumOrNull(live.Select(target => target.ToDate))),
             days,
             workingDays.Count,
             workingDaysElapsed.Count);
@@ -269,7 +280,8 @@ public sealed class GetVanDailyTruckReportHandler(
         DayAccumulator row,
         IEnumerable<RouteDayPlan.Stop> stops,
         DateTime today,
-        VanSalesMargin margin)
+        VanSalesMargin margin,
+        decimal? dayTarget)
     {
         var workingDay = IsWorkingDay(day);
         var dollars = row.Sales.Where(IsDollars).ToList();
@@ -363,7 +375,7 @@ public sealed class GetVanDailyTruckReportHandler(
             ClosingMileage: odometer?.ClosingMileage,
             Kilometres: odometer?.KilometresTravelled,
             FuelLitres: row.FuelLitres,
-            DailySalesTarget: workingDay ? route.DailySalesTarget : null,
+            DailySalesTarget: workingDay ? dayTarget : null,
             Notes: row.Notes)
         {
             GrossProfit = costed?.GrossProfit,
@@ -377,7 +389,7 @@ public sealed class GetVanDailyTruckReportHandler(
         string code,
         string name,
         string? territory,
-        decimal? dailyTarget,
+        PeriodTargets target,
         IReadOnlyCollection<VanDailyTruckDayDto> days,
         int workingDays,
         int workingDaysElapsed)
@@ -393,9 +405,9 @@ public sealed class GetVanDailyTruckReportHandler(
             RouteCode: code,
             RouteName: name,
             Territory: territory,
-            DailySalesTarget: dailyTarget,
-            PeriodTarget: dailyTarget * workingDays,
-            TargetToDate: dailyTarget * workingDaysElapsed,
+            DailySalesTarget: target.Daily,
+            PeriodTarget: target.Period,
+            TargetToDate: target.ToDate,
             Sales: days.Sum(day => day.Sales),
             Ecocash: days.Sum(day => day.Ecocash),
             AccountSales: days.Sum(day => day.AccountSales ?? 0m),
@@ -420,6 +432,48 @@ public sealed class GetVanDailyTruckReportHandler(
             CostedNetAmount = costedDays.Count == 0 ? null : costedDays.Sum(day => day.CostedNetAmount ?? 0m),
             CostedSalesCount = costedDays.Sum(day => day.CostedSalesCount)
         };
+    }
+
+    /// <summary>A truck's target over the period, over the working days so far, and per working day.</summary>
+    /// <param name="Daily">
+    /// Per working day: the route's daily target, or, where a month of the period has a target of its own,
+    /// the period's target spread over its working days.
+    /// </param>
+    private sealed record PeriodTargets(decimal? Daily, decimal? Period, decimal? ToDate);
+
+    private static PeriodTargets TargetsOf(
+        RouteFacts route,
+        VanRouteTargets targets,
+        IReadOnlyCollection<DateTime> workingDays,
+        IReadOnlyCollection<DateTime> workingDaysElapsed)
+    {
+        var period = targets.ForDays(route.Id, route.DailySalesTarget, workingDays);
+        var toDate = targets.ForDays(route.Id, route.DailySalesTarget, workingDaysElapsed);
+
+        var setByMonth = workingDays
+            .Select(VanRouteTargets.MonthOf)
+            .Distinct()
+            .Any(month => targets.MonthTarget(route.Id, month) is not null);
+
+        var daily = setByMonth && period is { } owed && workingDays.Count > 0
+            ? decimal.Round(owed / workingDays.Count, 2)
+            : route.DailySalesTarget;
+
+        return new PeriodTargets(daily, period, toDate);
+    }
+
+    private static decimal? SumOrNull(IEnumerable<decimal?> values)
+    {
+        decimal? total = null;
+        foreach (var value in values)
+        {
+            if (value is { } amount)
+            {
+                total = (total ?? 0m) + amount;
+            }
+        }
+
+        return total;
     }
 
     private static IEnumerable<DateTime> Days(DateTime from, DateTime to)

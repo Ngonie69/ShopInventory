@@ -8110,6 +8110,49 @@ namespace ShopInventory.Migrations
                     b.ToTable("VanRouteDayMileageCorrections", (string)null);
                 });
 
+            modelBuilder.Entity("ShopInventory.Models.Entities.VanRouteMonthTargetEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("Month")
+                        .HasColumnType("date");
+
+                    b.Property<int>("RouteId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("SalesTarget")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedByName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Month");
+
+                    b.HasIndex("RouteId", "Month")
+                        .IsUnique();
+
+                    b.ToTable("VanRouteMonthTargets", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_VanRouteMonthTargets_SalesTarget_Positive", "\"SalesTarget\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("ShopInventory.Models.Entities.VanSalesCustomerAccountEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -10698,6 +10741,17 @@ namespace ShopInventory.Migrations
                         .IsRequired();
 
                     b.Navigation("VanRouteDay");
+                });
+
+            modelBuilder.Entity("ShopInventory.Models.Entities.VanRouteMonthTargetEntity", b =>
+                {
+                    b.HasOne("ShopInventory.Models.Entities.RouteEntity", "Route")
+                        .WithMany()
+                        .HasForeignKey("RouteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Route");
                 });
 
             modelBuilder.Entity("ShopInventory.Models.Entities.VanSalesCustomerAccountEntity", b =>

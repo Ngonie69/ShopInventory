@@ -143,6 +143,7 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
 
   // What the office enters for a truck's day: fuel issued, account sales, the area worked
   public DbSet<VanTruckDayEntryEntity> VanTruckDayEntries { get; set; }
+  public DbSet<VanRouteMonthTargetEntity> VanRouteMonthTargets { get; set; }
 
   // The fleet as the telematics provider knows it, and what each tracker can measure
   public DbSet<TelematicsVehicleEntity> TelematicsVehicles { get; set; }
@@ -2135,6 +2136,29 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
             .WithMany()
             .HasForeignKey(e => e.RouteId)
             .OnDelete(DeleteBehavior.Restrict);
+    });
+
+    // What each truck is expected to sell in a month, as the office sets it.
+    modelBuilder.Entity<VanRouteMonthTargetEntity>(entity =>
+    {
+      entity.ToTable("VanRouteMonthTargets", table =>
+      {
+        table.HasCheckConstraint("CK_VanRouteMonthTargets_SalesTarget_Positive", "\"SalesTarget\" > 0");
+      });
+      entity.HasKey(e => e.Id);
+
+      // One figure per truck per month, corrected in place.
+      entity.HasIndex(e => new { e.RouteId, e.Month }).IsUnique();
+      entity.HasIndex(e => e.Month);
+
+      entity.Property(e => e.UpdatedByName).HasMaxLength(100);
+
+      // A route is only ever retired, never removed, so this never fires in practice; if it did, a
+      // month target alone records nothing that happened and goes with it.
+      entity.HasOne(e => e.Route)
+            .WithMany()
+            .HasForeignKey(e => e.RouteId)
+            .OnDelete(DeleteBehavior.Cascade);
     });
 
     modelBuilder.Entity<VanRouteDayEntity>(entity =>

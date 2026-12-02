@@ -553,6 +553,14 @@
                                     </span>
                                     <span class="snav-text">Routes</span>
                                 </NavLink>
+                                @* What each truck is expected to sell in a month, beside the routes
+                                   whose daily target stands in for a month without one. *@
+                                <NavLink class="snav-link" href="/van-sales/targets" Match="NavLinkMatch.Prefix">
+                                    <span class="snav-icon">
+                                        <i class="ph ph-target" aria-hidden="true"></i>
+                                    </span>
+                                    <span class="snav-text">Targets</span>
+                                </NavLink>
                                 @* Beside Routes rather than with the reports: this is where the
                                    fleet is administered — a truck is linked to its van account
                                    here — and only then where it is read. *@

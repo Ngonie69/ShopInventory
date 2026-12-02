@@ -101,6 +101,16 @@ public interface IVanSalesReportService
     Task<(VanTruckDayEntry? Entry, string? Error)> SaveTruckDayEntryAsync(
         int routeId, DateTime tradingDate, VanTruckDayEntryInput entry);
 
+    /// <summary>Every truck's sales target for the month <paramref name="month"/> falls in.</summary>
+    Task<ReportResult<VanMonthTargets>> GetMonthTargetsAsync(DateTime month, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Saves these trucks' targets for the month. Returns the month as it now stands, or the server's
+    /// refusal in its own words.
+    /// </summary>
+    Task<(VanMonthTargets? Targets, string? Error)> SaveMonthTargetsAsync(
+        DateTime month, IReadOnlyList<VanRouteMonthTargetInput> targets);
+
     /// <summary>
     /// Corrects the odometer readings a rep typed on one trading day. Admin only. Returns null on
     /// success, or the server's refusal in words a person can act on.
@@ -502,6 +512,42 @@ public class VanSalesReportService(HttpClient httpClient, ILogger<VanSalesReport
         {
             logger.LogError(ex, "Error saving the truck day entry for route {RouteId}", routeId);
             return (null, $"The figures could not be saved: {ex.Message}");
+        }
+    }
+
+    public async Task<ReportResult<VanMonthTargets>> GetMonthTargetsAsync(DateTime month, CancellationToken cancellationToken = default) =>
+        await GetReportAsync<VanMonthTargets>(
+            $"api/van-sales/targets?month={month:yyyy-MM-01}",
+            "sales targets",
+            cancellationToken);
+
+    public async Task<(VanMonthTargets? Targets, string? Error)> SaveMonthTargetsAsync(
+        DateTime month, IReadOnlyList<VanRouteMonthTargetInput> targets)
+    {
+        try
+        {
+            var response = await httpClient.PutAsJsonAsync(
+                $"api/van-sales/targets/{month:yyyy-MM-01}",
+                new { targets = targets.Select(target => new { routeId = target.RouteId, salesTarget = target.SalesTarget }) });
+
+            if (response.IsSuccessStatusCode)
+            {
+                return (await response.Content.ReadFromJsonAsync<VanMonthTargets>(), null);
+            }
+
+            // A refused figure is something a person can correct, so the server's own words are shown.
+            var problem = await ReadProblemDetailAsync(response);
+
+            logger.LogWarning(
+                "Saving the van sales targets for {Month:yyyy-MM} failed with {Status}: {Detail}",
+                month, (int)response.StatusCode, problem);
+
+            return (null, problem);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Error saving the van sales targets for {Month:yyyy-MM}", month);
+            return (null, $"The targets could not be saved: {ex.Message}");
         }
     }
 

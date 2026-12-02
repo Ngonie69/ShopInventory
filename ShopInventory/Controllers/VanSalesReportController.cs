@@ -9,6 +9,7 @@ using ShopInventory.Features.VanSalesReports.Commands.DeleteRouteStop;
 using ShopInventory.Features.VanSalesReports.Commands.ReorderRouteStops;
 using ShopInventory.Features.VanSalesReports.Commands.SaveRoute;
 using ShopInventory.Features.VanSalesReports.Commands.SaveRouteStop;
+using ShopInventory.Features.VanSalesReports.Commands.SaveVanMonthTargets;
 using ShopInventory.Features.VanSalesReports.Commands.SaveVanTruckDayEntry;
 using ShopInventory.Features.VanSalesReports.Queries.GetDepartureComplianceReport;
 using ShopInventory.Features.VanSalesReports.Queries.GetRouteStops;
@@ -18,6 +19,7 @@ using ShopInventory.Features.VanSalesReports.Queries.GetFleetAudit;
 using ShopInventory.Features.VanSalesReports.Queries.GetTelematicsVehicles;
 using ShopInventory.Features.VanSalesReports.Queries.GetVanDailyTruckReport;
 using ShopInventory.Features.VanSalesReports.Queries.GetVanManagementExtras;
+using ShopInventory.Features.VanSalesReports.Queries.GetVanMonthTargets;
 using ShopInventory.Features.VanSalesReports.Queries.GetVanReplenishmentReport;
 using ShopInventory.Features.VanSalesReports.Queries.GetVanSalesCoverageReport;
 using ShopInventory.Features.VanSalesReports.Queries.GetVanStockReport;
@@ -783,6 +785,59 @@ public class VanSalesReportController(IMediator mediator) : ApiControllerBase
     }
 
     /// <summary>
+    /// Every truck's sales target for one month: the month's own target where the office set one, and
+    /// the daily target times the month's working days, which stands in where it did not.
+    /// </summary>
+    /// <param name="month">Any day of the month, <c>yyyy-MM-dd</c>. Defaults to this month.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    [HttpGet("targets")]
+    [RequirePermission(Permission.ViewVanSalesAttendance)]
+    [ProducesResponseType(typeof(VanMonthTargetsResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> GetMonthTargets(
+        [FromQuery] DateTime? month = null,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await mediator.Send(
+            new GetVanMonthTargetsQuery(month ?? AuditService.ToCAT(DateTime.UtcNow).Date),
+            cancellationToken);
+
+        return result.Match(
+            value => Ok(value),
+            errors => Problem(errors));
+    }
+
+    /// <summary>
+    /// Sets the trucks' sales targets for one month, VAT included. Each listed truck's figure is taken as
+    /// given: a blank or zero clears it, and the month then falls back to the truck's daily target. Trucks
+    /// not listed are left alone. Kept per month, so changing one month never changes another.
+    /// </summary>
+    /// <param name="month">Any day of the month, <c>yyyy-MM-dd</c>.</param>
+    /// <param name="request">The targets.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    [HttpPut("targets/{month:datetime}")]
+    [RequirePermission(Permission.EditUsers, Permission.ManageVanSalesRoutes)]
+    [ProducesResponseType(typeof(VanMonthTargetsResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> SaveMonthTargets(
+        DateTime month,
+        [FromBody] SaveVanMonthTargetsRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(
+            new SaveVanMonthTargetsCommand(
+                month,
+                request.Targets ?? [],
+                UserClaimReader.GetUserId(User)),
+            cancellationToken);
+
+        return result.Match(
+            value => Ok(value),
+            errors => Problem(errors));
+    }
+
+    /// <summary>
     /// Corrects the odometer readings a rep typed on one trading day. Admin only.
     /// </summary>
     /// <remarks>
@@ -931,6 +986,9 @@ public record CorrectRouteDayMileageRequest(
     int? ExpectedStartingMileage,
     int? ExpectedClosingMileage,
     string? Reason);
+
+/// <summary>A month's targets as the portal submits them.</summary>
+public record SaveVanMonthTargetsRequest(List<VanRouteMonthTargetInput>? Targets);
 
 /// <summary>A route as the portal submits it. There is no delete: a route names historical days.</summary>
 public record SaveRouteRequest(

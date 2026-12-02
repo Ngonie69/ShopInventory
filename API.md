@@ -3866,6 +3866,8 @@ handlers and are not recorded twice.
 | GET | `/api/van-sales/truck-report` | `vansales.attendance.view` | The daily truck report: a row per route per day, and each route's period against its target |
 | GET | `/api/van-sales/management-extras` | `vansales.attendance.view` | For the management report: a chosen set of products sold per truck per day, and the market breakages each truck brought back |
 | PUT | `/api/van-sales/truck-days/{routeId}/{tradingDate}` | `users.edit` or `vansales.routes.manage` | The office's figures for a truck's day: fuel issued, account sales and the area worked |
+| GET | `/api/van-sales/targets` | `vansales.attendance.view` | Every truck's sales target for one month: its own, or its daily target's month |
+| PUT | `/api/van-sales/targets/{month}` | `users.edit` or `vansales.routes.manage` | Sets the trucks' sales targets for one month, VAT included |
 | PUT | `/api/van-sales/route-days/{id}/mileage` | role `Admin` | Correct the odometer readings a rep typed on one trading day, keeping what they typed |
 | GET | `/api/van-sales/visits` | `vansales.attendance.view` | A page of van sales calls, newest first |
 | GET | `/api/van-sales/visits/report` | `vansales.attendance.view` | Time on the round, summarised per rep |
@@ -4448,6 +4450,47 @@ are keyed into SAP and never pass through the van app, so nothing here can work 
 **Response:** `VanTruckDayEntryDto` — `routeId`, `tradingDate`, `hasEntry`, `areaName`,
 `fuelLitres`, `accountSales`, `notes`, `updatedByName`, `updatedAtUtc`. `hasEntry` is false when
 the save left nothing behind.
+
+##### GET `/api/van-sales/targets`
+
+Every truck's sales target for one month, VAT included. The truck report (and so the management
+report) holds a truck to its month's own target where one is set, spread evenly over the month's
+Monday-to-Friday days, and to its route's `dailySalesTarget` on each working day where not.
+
+| Parameter | Default | Notes |
+|-----------|---------|-------|
+| `month` | this month | Any day of the month, `yyyy-MM-dd`; the first is used |
+
+**Response:** `VanMonthTargetsResult` — `month`, `workingDays`, `total` (what the live trucks owe
+between them) and `routes`, a row per live truck and per retired one with a target that month:
+`routeId`, `code`, `name`, `territory`, `isLive`, `monthTarget` (null when none is set),
+`dailySalesTarget`, `fromDailyTarget` (the daily target times `workingDays`), `effectiveTarget`
+(`monthTarget`, else `fromDailyTarget`), `updatedByName`, `updatedAtUtc`.
+
+`400` for a month before 2020 or after 2100.
+
+##### PUT `/api/van-sales/targets/{month}`
+
+Sets the trucks' targets for one month. `month` is any day of it, `yyyy-MM-dd`.
+
+**Body:** `SaveVanMonthTargetsRequest`.
+
+```json
+{
+  "targets": [
+    { "routeId": 3, "salesTarget": 63250.00 },
+    { "routeId": 7, "salesTarget": null }
+  ]
+}
+```
+
+Each listed truck's figure is taken as given: a figure sets the month's target, and null or `0`
+clears it, so the month falls back to the daily target. Trucks not listed are left alone. Each
+month is kept on its own, so setting December never changes November. Changes are written to the
+audit log.
+
+**Response:** `VanMonthTargetsResult`, the month as it now stands. `400` for a negative target,
+one above 10,000,000, or a truck listed twice; `404` for a route that no longer exists.
 
 `400` for a day that has not happened yet, fuel outside 0 to 2,000 litres, or negative account
 sales. `404` for a route that does not exist.
