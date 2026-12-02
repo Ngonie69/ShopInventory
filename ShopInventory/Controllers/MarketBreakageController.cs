@@ -8,6 +8,7 @@ using ShopInventory.Features.MarketBreakages.Commands.ConfirmMarketBreakage;
 using ShopInventory.Features.MarketBreakages.Commands.RejectMarketBreakage;
 using ShopInventory.Features.MarketBreakages.Queries.ExportMarketBreakages;
 using ShopInventory.Features.MarketBreakages.Queries.GetMarketBreakage;
+using ShopInventory.Features.MarketBreakages.Queries.GetMarketBreakageStock;
 using ShopInventory.Features.MarketBreakages.Queries.GetMarketBreakages;
 using ShopInventory.Features.MarketBreakages.Queries.GetMarketBreakagesPdf;
 using ShopInventory.Models;
@@ -82,6 +83,21 @@ public sealed class MarketBreakageController(IMediator mediator) : ApiController
     public async Task<IActionResult> GetById(int id, CancellationToken cancellationToken)
     {
         var result = await mediator.Send(new GetMarketBreakageQuery(id), cancellationToken);
+        return result.Match(Ok, Problem);
+    }
+
+    /// <summary>
+    /// What the report's van holds of each item on it, live from SAP and less what the van's tills
+    /// have sold that SAP has not received — the stock a confirm would be held to.
+    /// <c>stockWasRead</c> is false when SAP did not answer.
+    /// </summary>
+    [HttpGet("{id:int}/stock")]
+    [RequirePermission(Permission.ConfirmMarketBreakages)]
+    [ProducesResponseType(typeof(MarketBreakageStockDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetStock(int id, CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(new GetMarketBreakageStockQuery(id), cancellationToken);
         return result.Match(Ok, Problem);
     }
 

@@ -10,7 +10,9 @@ using ShopInventory.DTOs;
 using ShopInventory.Features.MarketBreakages.Commands.ConfirmMarketBreakage;
 using ShopInventory.Features.MarketBreakages.Commands.RejectMarketBreakage;
 using ShopInventory.Features.MarketBreakages.Commands.ReportMarketBreakage;
+using ShopInventory.Common.Stock;
 using ShopInventory.Features.MarketBreakages.Queries.ExportMarketBreakages;
+using ShopInventory.Features.MarketBreakages.Queries.GetMarketBreakageStock;
 using ShopInventory.Features.MarketBreakages.Queries.GetMarketBreakages;
 using ShopInventory.Features.MarketBreakages.Queries.GetMarketBreakagesPdf;
 using ShopInventory.Features.MarketBreakages.Queries.GetMyMarketBreakages;
@@ -514,7 +516,122 @@ public sealed class MarketBreakageTests : IDisposable
         });
     }
 
+    // ---- The van's stock ---------------------------------------------------------------------
+
+    [Fact]
+    public async Task The_van_stock_is_read_once_per_item_from_the_reports_van_less_unposted_till_sales()
+    {
+        var id = await GivenReportAsync(("MILK500", 3m), ("YOG250", 2m), ("MILK500", 1m), ("CHEESE1", 4m));
+        string? askedWarehouse = null;
+        List<string>? askedCodes = null;
+
+        var result = await Stock(id,
+            (warehouse, codes) =>
+            {
+                askedWarehouse = warehouse;
+                askedCodes = codes;
+                return [new StockQuantityDto { ItemCode = "MILK500", InStock = 10m }, new StockQuantityDto { ItemCode = "yog250", InStock = 1m }];
+            },
+            new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase) { ["MILK500"] = 4m });
+
+        Assert.False(result.IsError);
+        Assert.Equal("VAN010", askedWarehouse);
+        Assert.Equal(["MILK500", "YOG250", "CHEESE1"], askedCodes);
+
+        var stock = result.Value;
+        Assert.True(stock.StockWasRead);
+        Assert.Equal("VAN010", stock.WarehouseCode);
+        Assert.Equal(3, stock.Items.Count);
+
+        var milk = stock.Items.Single(item => item.ItemCode == "MILK500");
+        Assert.Equal((10m, 4m, 6m), (milk.InStock, milk.HeldByTills, milk.Available));
+
+        // Matched whatever case SAP answers in.
+        Assert.Equal(1m, stock.Items.Single(item => item.ItemCode == "YOG250").Available);
+
+        // No row in SAP is none on the van, not unknown.
+        var cheese = stock.Items.Single(item => item.ItemCode == "CHEESE1");
+        Assert.Equal((0m, 0m), (cheese.InStock, cheese.Available));
+    }
+
+    [Fact]
+    public async Task Till_sales_beyond_what_sap_holds_leave_nothing_available_rather_than_less_than_nothing()
+    {
+        var id = await GivenReportAsync(("MILK500", 3m));
+
+        var result = await Stock(id,
+            (_, _) => [new StockQuantityDto { ItemCode = "MILK500", InStock = 2m }],
+            new Dictionary<string, decimal> { ["MILK500"] = 5m });
+
+        Assert.Equal(0m, Assert.Single(result.Value.Items).Available);
+    }
+
+    [Fact]
+    public async Task A_van_sap_does_not_answer_for_is_unknown_not_empty()
+    {
+        var id = await GivenReportAsync(("MILK500", 3m));
+
+        var result = await Stock(id, (_, _) => throw new HttpRequestException("Service Layer is down"));
+
+        Assert.False(result.IsError);
+        Assert.False(result.Value.StockWasRead);
+        var milk = Assert.Single(result.Value.Items);
+        Assert.Null(milk.InStock);
+        Assert.Null(milk.Available);
+    }
+
+    [Fact]
+    public async Task The_van_stock_of_a_missing_report_is_not_found()
+    {
+        var result = await Stock(999, (_, _) => throw new InvalidOperationException("SAP should not be asked"));
+
+        Assert.True(result.IsError);
+        Assert.Equal("MarketBreakage.NotFound", result.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task The_van_stock_is_not_read_when_sap_is_off()
+    {
+        var id = await GivenReportAsync(("MILK500", 3m));
+
+        var result = await Stock(id, (_, _) => throw new InvalidOperationException("SAP should not be asked"), sapEnabled: false);
+
+        Assert.True(result.IsError);
+        Assert.Equal("MarketBreakage.SapDisabled", result.FirstError.Code);
+    }
+
     // ---- Helpers -----------------------------------------------------------------------------
+
+    private Task<ErrorOr.ErrorOr<MarketBreakageStockDto>> Stock(
+        int id,
+        Func<string, List<string>, List<StockQuantityDto>> readStock,
+        IReadOnlyDictionary<string, decimal>? tillClaims = null,
+        bool sapEnabled = true)
+    {
+        var sap = StubProxy.For<ISAPServiceLayerClient>((method, args) => method.Name switch
+        {
+            nameof(ISAPServiceLayerClient.GetStockQuantitiesForItemsInWarehouseAsync) =>
+                ReadStockAsync(() => readStock((string)args![0]!, ((IEnumerable<string>)args[1]!).ToList())),
+            _ => throw new InvalidOperationException($"Unexpected SAP call: {method.Name}")
+        });
+        var claims = StubProxy.For<IUnpostedTillClaims>((_, _) =>
+            Task.FromResult(tillClaims ?? new Dictionary<string, decimal>()));
+
+        return new GetMarketBreakageStockHandler(
+                _context,
+                sap,
+                claims,
+                Options.Create(new SAPSettings { Enabled = sapEnabled }),
+                NullLogger<GetMarketBreakageStockHandler>.Instance)
+            .Handle(new GetMarketBreakageStockQuery(id), default);
+    }
+
+    private static async Task<List<StockQuantityDto>> ReadStockAsync(Func<List<StockQuantityDto>> read)
+    {
+        await Task.Yield();
+        return read();
+    }
+
 
     private static User NewUser(Guid id, string username, string role, string? first, string? last, string? van)
     {

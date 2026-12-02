@@ -72,6 +72,39 @@ public sealed class MarketBreakageLineDto
     public decimal? ConfirmedQuantity { get; set; }
 }
 
+/// <summary>
+/// What a report's van holds of each item on it, read live from SAP when asked: the stock the
+/// transfer to returns would take.
+/// </summary>
+public sealed class MarketBreakageStockDto
+{
+    public int BreakageId { get; set; }
+
+    /// <summary>The van the transfer takes the stock from.</summary>
+    public string WarehouseCode { get; set; } = string.Empty;
+
+    public DateTime CheckedAtUtc { get; set; }
+
+    /// <summary>False when SAP did not answer, so every item's figures are unknown rather than zero.</summary>
+    public bool StockWasRead { get; set; }
+
+    /// <summary>One per item code on the report, however many lines name it.</summary>
+    public List<MarketBreakageItemStockDto> Items { get; set; } = [];
+}
+
+/// <summary>
+/// One item in the van. <see cref="Available"/> is SAP's In Stock less what the tills have sold
+/// there that SAP has not been told about yet, never below zero — what the transfer may take.
+/// Both are null when the van was not read.
+/// </summary>
+public sealed class MarketBreakageItemStockDto
+{
+    public string ItemCode { get; set; } = string.Empty;
+    public decimal? InStock { get; set; }
+    public decimal HeldByTills { get; set; }
+    public decimal? Available { get; set; }
+}
+
 /// <summary>The office's count for each line, and the go-ahead to transfer it to returns.</summary>
 public sealed class ConfirmMarketBreakageRequestDto
 {
