@@ -46,6 +46,8 @@ public sealed class GetVanDailyTruckReportHandler(
         var workingDays = Days(from, to).Where(IsWorkingDay).ToList();
         var workingDaysElapsed = workingDays.Where(day => day <= today).ToList();
 
+        var amounts = new Amounts(query.BeforeVat, tax.Value.VatRate);
+
         var trucks = await VanTruckDays.LoadAsync(db, tax.Value, from, to, null, null, null, cancellationToken);
 
         // SAP's booked gross profit on the period's posted sales, for each truck-day's dollars.
@@ -79,7 +81,7 @@ public sealed class GetVanDailyTruckReportHandler(
 
             if (routeId is not { } route)
             {
-                salesOutsideRoutes += truckDay.Sales.Where(IsDollars).Sum(sale => sale.TotalAmount);
+                salesOutsideRoutes += truckDay.Sales.Where(IsDollars).Sum(amounts.Of);
                 outsideRoutes.AddRange(truckDay.Sales.Where(IsDollars));
                 continue;
             }
@@ -100,7 +102,7 @@ public sealed class GetVanDailyTruckReportHandler(
             var row = RowFor(entry.RouteId, entry.TradingDate.Date);
             row.OfficeArea = entry.AreaName;
             row.FuelLitres = entry.FuelLitres;
-            row.AccountSales = entry.AccountSales;
+            row.AccountSales = amounts.Typed(entry.AccountSales);
             row.Notes = entry.Notes;
         }
 
@@ -139,13 +141,13 @@ public sealed class GetVanDailyTruckReportHandler(
                 rows.TryGetValue((route.Id, day), out var row);
                 days.Add(Build(
                     route, day, row ?? new DayAccumulator(), plan[route.Id], today, margin,
-                    targets.ForDay(route.Id, route.DailySalesTarget, day)));
+                    amounts.Typed(targets.ForDay(route.Id, route.DailySalesTarget, day)), amounts));
             }
         }
 
         var accounts = await RouteAccountsAsync(cancellationToken);
 
-        var routeTargets = routes.ToDictionary(route => route.Id, route => TargetsOf(route, targets, workingDays, workingDaysElapsed));
+        var routeTargets = routes.ToDictionary(route => route.Id, route => TargetsOf(route, targets, workingDays, workingDaysElapsed, amounts));
 
         var summaries = routes
             .OrderBy(route => route.Territory)
@@ -203,11 +205,31 @@ public sealed class GetVanDailyTruckReportHandler(
                 OutsidePaid(VanSalesTender.Ecocash),
                 OutsidePaid(VanSalesTender.Innbucks),
                 OutsidePaid(VanSalesTender.Other),
-                OutsidePaid(VanSalesTender.Untendered))
+                OutsidePaid(VanSalesTender.Untendered)),
+            AmountsBeforeVat = amounts.BeforeVat,
+            TargetVatRate = amounts.BeforeVat ? amounts.VatRate : null
         };
 
         decimal OutsidePaid(VanSalesTender tender) =>
-            outsideRoutes.Where(sale => sale.Tender == tender).Sum(sale => sale.TotalAmount);
+            outsideRoutes.Where(sale => sale.Tender == tender).Sum(amounts.Of);
+    }
+
+    /// <summary>
+    /// What a figure is counted in: what the customer paid, or before VAT. A sale is taken back by its own
+    /// VAT, so a zero-rated line keeps its value; a figure the office types with VAT, a target or account
+    /// sales, has no lines and can only be taken back at the standard rate.
+    /// </summary>
+    private sealed class Amounts(bool beforeVat, decimal vatRate)
+    {
+        public bool BeforeVat => beforeVat;
+
+        public decimal VatRate => vatRate;
+
+        public decimal Of(VanSaleFact sale) => beforeVat ? sale.NetAmount : sale.TotalAmount;
+
+        /// <summary>A figure typed with VAT, to the cent, rounded as the targets page rounds it.</summary>
+        public decimal? Typed(decimal? withVat) =>
+            beforeVat && withVat is { } amount ? decimal.Round(amount / (1 + vatRate), 2) : withVat;
     }
 
     /// <summary>
@@ -281,14 +303,15 @@ public sealed class GetVanDailyTruckReportHandler(
         IEnumerable<RouteDayPlan.Stop> stops,
         DateTime today,
         VanSalesMargin margin,
-        decimal? dayTarget)
+        decimal? dayTarget,
+        Amounts amounts)
     {
         var workingDay = IsWorkingDay(day);
         var dollars = row.Sales.Where(IsDollars).ToList();
         var costed = margin.Book.ForInvoices(dollars.Select(sale => sale.SapDocEntry));
 
         decimal Paid(VanSalesTender tender) =>
-            dollars.Where(sale => sale.Tender == tender).Sum(sale => sale.TotalAmount);
+            dollars.Where(sale => sale.Tender == tender).Sum(amounts.Of);
 
         // The reading that covers the most road speaks for the truck: both reps may read the odometer,
         // and adding their readings would double the trip.
@@ -328,8 +351,11 @@ public sealed class GetVanDailyTruckReportHandler(
             : (DateTime?)null;
         var timeIn = returns.Count > 0 ? AuditService.ToCAT(returns.Max()) : (DateTime?)null;
 
-        var declared = row.RouteDays.Select(routeDay => routeDay.DeclaredTotal).Where(amount => amount.HasValue).ToList();
-        var otherCurrencies = row.Sales.Where(sale => !IsDollars(sale)).Sum(sale => sale.TotalAmount);
+        // Money counted has its VAT in it and no figure without it, so a report before VAT leaves it out.
+        var declared = amounts.BeforeVat
+            ? []
+            : row.RouteDays.Select(routeDay => routeDay.DeclaredTotal).Where(amount => amount.HasValue).ToList();
+        var otherCurrencies = row.Sales.Where(sale => !IsDollars(sale)).Sum(amounts.Of);
 
         return new VanDailyTruckDayDto(
             RouteId: route.Id,
@@ -354,7 +380,7 @@ public sealed class GetVanDailyTruckReportHandler(
             CallsMade: row.CallsMade,
             NewCustomers: row.NewCustomers,
             SalesCount: dollars.Count,
-            Sales: dollars.Sum(sale => sale.TotalAmount),
+            Sales: dollars.Sum(amounts.Of),
             Cash: Paid(VanSalesTender.Cash),
             Ecocash: Paid(VanSalesTender.Ecocash),
             Innbucks: Paid(VanSalesTender.Innbucks),
@@ -445,7 +471,8 @@ public sealed class GetVanDailyTruckReportHandler(
         RouteFacts route,
         VanRouteTargets targets,
         IReadOnlyCollection<DateTime> workingDays,
-        IReadOnlyCollection<DateTime> workingDaysElapsed)
+        IReadOnlyCollection<DateTime> workingDaysElapsed,
+        Amounts amounts)
     {
         var period = targets.ForDays(route.Id, route.DailySalesTarget, workingDays);
         var toDate = targets.ForDays(route.Id, route.DailySalesTarget, workingDaysElapsed);
@@ -459,7 +486,7 @@ public sealed class GetVanDailyTruckReportHandler(
             ? decimal.Round(owed / workingDays.Count, 2)
             : route.DailySalesTarget;
 
-        return new PeriodTargets(daily, period, toDate);
+        return new PeriodTargets(amounts.Typed(daily), amounts.Typed(period), amounts.Typed(toDate));
     }
 
     private static decimal? SumOrNull(IEnumerable<decimal?> values)

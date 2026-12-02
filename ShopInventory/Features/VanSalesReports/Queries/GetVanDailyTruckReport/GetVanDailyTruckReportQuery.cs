@@ -21,7 +21,12 @@ namespace ShopInventory.Features.VanSalesReports.Queries.GetVanDailyTruckReport;
 /// </remarks>
 /// <param name="FromDate">First trading day, CAT, inclusive.</param>
 /// <param name="ToDate">Last trading day, CAT, inclusive.</param>
-public sealed record GetVanDailyTruckReportQuery(DateTime FromDate, DateTime ToDate)
+/// <param name="BeforeVat">
+/// Every amount before VAT, for the management report: each sale less its own VAT, and the targets and
+/// account sales, which the office types with VAT, taken back at the standard rate. The figures are the
+/// same report's otherwise, so the rates and flags read as they do with VAT.
+/// </param>
+public sealed record GetVanDailyTruckReportQuery(DateTime FromDate, DateTime ToDate, bool BeforeVat = false)
     : IRequest<ErrorOr<VanDailyTruckReportResult>>;
 
 /// <summary>
@@ -59,9 +64,21 @@ public sealed record VanDailyTruckReportResult(
 
     /// <summary><c>SalesOutsideRoutes</c> by how it was paid, split as a day's row splits its <c>Sales</c>.</summary>
     public VanDailyTruckTenders SalesOutsideRoutesByTender { get; init; } = VanDailyTruckTenders.None;
+
+    /// <summary>
+    /// Every amount is before VAT, as <see cref="GetVanDailyTruckReportQuery.BeforeVat"/> asked. False is
+    /// the report as it always was: takings with VAT, as the customer paid them.
+    /// </summary>
+    public bool AmountsBeforeVat { get; init; }
+
+    /// <summary>
+    /// The standard rate the targets and account sales were taken back at when <see cref="AmountsBeforeVat"/>;
+    /// null otherwise. Sales need none: each is less its own VAT.
+    /// </summary>
+    public decimal? TargetVatRate { get; init; }
 }
 
-/// <summary>US dollars, VAT included, by tender: the same five columns a day's row carries.</summary>
+/// <summary>US dollars by tender: the same five columns a day's row carries, with VAT unless the report is before VAT.</summary>
 /// <param name="Cash">Cash takings in US dollars, VAT included.</param>
 /// <param name="Ecocash">Ecocash takings in US dollars, VAT included.</param>
 /// <param name="Innbucks">InnBucks takings in US dollars, VAT included.</param>
@@ -74,7 +91,8 @@ public sealed record VanDailyTruckTenders(decimal Cash, decimal Ecocash, decimal
 
 /// <summary>One truck on one day.</summary>
 /// <remarks>
-/// Money is US dollars and includes VAT. Takings in any other currency are in
+/// Money is US dollars and includes VAT, or is all before VAT where the report says
+/// <c>AmountsBeforeVat</c>. Takings in any other currency are in
 /// <c>OtherCurrencySales</c> and are in none of the dollar figures. A null is "not recorded", never
 /// zero: no Start Day leaves the times and the odometer null, and a day with no check-ins has no PCR.
 /// </remarks>
@@ -113,7 +131,10 @@ public sealed record VanDailyTruckTenders(decimal Cash, decimal Ecocash, decimal
 /// <param name="OtherCurrencySales">Takings in any currency but US dollars, left out of every dollar figure; null when there are none.</param>
 /// <param name="AccountSales">Sales on account, invoiced in SAP outside the van app and entered by the office. Not part of <c>Sales</c>.</param>
 /// <param name="OtherCurrencyCodes">The currencies in <c>OtherCurrencySales</c>, upper-cased and joined with "/"; null when there are none.</param>
-/// <param name="DeclaredTotal">What the reps declared handing in at End Day, summed over the route's days; null when no declaration was made.</param>
+/// <param name="DeclaredTotal">
+/// What the reps declared handing in at End Day, summed over the route's days; null when no declaration
+/// was made, and always null before VAT: it is money counted, VAT and all, and has no figure without it.
+/// </param>
 /// <param name="StartingMileage">Odometer on leaving, in kilometres.</param>
 /// <param name="ClosingMileage">Odometer on returning, in kilometres; null until End Day is tapped.</param>
 /// <param name="Kilometres">Distance in kilometres.</param>

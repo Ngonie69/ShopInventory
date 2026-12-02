@@ -31,10 +31,20 @@ public class VanDailyTruckReportResponse
 
     /// <summary>Whether SAP's booked gross profit could be read; null from an older API.</summary>
     public ShopInventory.Web.Features.Reports.Queries.GetManagementSalesReport.ManagementMarginStatus? Margin { get; set; }
+
+    /// <summary>
+    /// Every amount is before VAT: asked for with <c>beforeVat=true</c>, as the management report is. False,
+    /// and from an API that does not know the option, the money is with VAT.
+    /// </summary>
+    public bool AmountsBeforeVat { get; set; }
+
+    /// <summary>The standard rate targets and account sales were taken back at when <see cref="AmountsBeforeVat"/>.</summary>
+    public decimal? TargetVatRate { get; set; }
 }
 
 /// <summary>
-/// One truck on one day. Money is US dollars with VAT. A null is "not recorded", never zero.
+/// One truck on one day. Money is US dollars with VAT, or before VAT where the report says
+/// <see cref="VanDailyTruckReportResponse.AmountsBeforeVat"/>. A null is "not recorded", never zero.
 /// </summary>
 public class VanDailyTruckDay
 {

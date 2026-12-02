@@ -36,6 +36,27 @@ public partial class ReportExportService
     /// <summary>One column: its heading, the cell it writes for a row, and the format of its total if it has one.</summary>
     private sealed record TruckReportColumn<TRow>(string Header, Action<IXLCell, TRow> Write, string? TotalFormat = null);
 
+    private const string TruckSalesHeader = "Sales (USD, with VAT)";
+    private const string TruckSalesBeforeVatHeader = "Sales (USD, before VAT)";
+    private const string TruckDeclaredHeader = "Declared At End Day";
+
+    /// <summary>
+    /// The columns as a report before VAT heads them, which is how the management workbook reads these
+    /// sheets: its sales say so, and the money counted at End Day, which has its VAT in it and no figure
+    /// without it, is left out rather than shown blank as if nobody declared.
+    /// </summary>
+    private static TruckReportColumn<TRow>[] TruckColumnsFor<TRow>(TruckReportColumn<TRow>[] columns, VanDailyTruckReportResponse report) =>
+        !report.AmountsBeforeVat
+            ? columns
+            : columns
+                .Where(column => column.Header != TruckDeclaredHeader)
+                .Select(column => column.Header == TruckSalesHeader ? column with { Header = TruckSalesBeforeVatHeader } : column)
+                .ToArray();
+
+    /// <summary>A sheet's title, naming its money when it is before VAT.</summary>
+    private static string TruckTitle(string title, VanDailyTruckReportResponse report) =>
+        report.AmountsBeforeVat ? $"{title}  |  US$ BEFORE VAT" : title;
+
     public byte[] ExportVanDailyTruckReportToExcel(VanDailyTruckReportResponse report)
     {
         using var workbook = NewWorkbook("Van Daily Truck Report");
@@ -54,7 +75,7 @@ public partial class ReportExportService
         new("Territory", (cell, truck) => cell.Value = truck.Territory ?? string.Empty),
         new("Daily Target", (cell, truck) => TruckMoney(cell, truck.DailySalesTarget)),
         new("Period Target", (cell, truck) => TruckMoney(cell, truck.PeriodTarget)),
-        new("Sales (USD, with VAT)", (cell, truck) => TruckMoney(cell, truck.Sales)),
+        new(TruckSalesHeader, (cell, truck) => TruckMoney(cell, truck.Sales)),
         // SAP's booked gross profit on the posted dollar sales; blank where none of them is in SAP yet.
         new("Gross Profit (USD)", (cell, truck) => TruckMoney(cell, truck.GrossProfit, FormatUsdSigned)),
         new("Margin", (cell, truck) => TruckRate(cell, truck.MarginPercent is { } margin ? (double)(margin / 100m) : null)),
@@ -150,7 +171,7 @@ public partial class ReportExportService
         }),
         new("New Customers", (cell, day) => TruckCount(cell, Recorded(day, day.NewCustomers)), FormatCount),
         new("Invoices", (cell, day) => TruckCount(cell, Recorded(day, day.SalesCount)), FormatCount),
-        new("Sales (USD, with VAT)", (cell, day) => TruckMoney(cell, Recorded(day, day.Sales)), FormatUsd),
+        new(TruckSalesHeader, (cell, day) => TruckMoney(cell, Recorded(day, day.Sales)), FormatUsd),
         new("Gross Profit (USD)", (cell, day) => TruckMoney(cell, day.GrossProfit, FormatUsdSigned), FormatUsdSigned),
         new("Margin", (cell, day) => TruckRate(cell, day.MarginPercent is { } margin ? (double)(margin / 100m) : null)),
         new("Cash", (cell, day) => TruckMoney(cell, Recorded(day, day.Cash), FormatUsdDashZero), FormatUsdDashZero),
@@ -160,7 +181,7 @@ public partial class ReportExportService
         new("No Tender Recorded", (cell, day) => TruckMoney(cell, Recorded(day, day.Untendered), FormatUsdDashZero), FormatUsdDashZero),
         new("Account Sales (not in Sales)", (cell, day) => TruckMoney(cell, day.AccountSales), FormatUsd),
         new("Other Currency Takings (not in Sales)", (cell, day) => TruckNumber(cell, day.OtherCurrencySales, FormatMoney)),
-        new("Declared At End Day", (cell, day) => TruckMoney(cell, day.DeclaredTotal), FormatUsd),
+        new(TruckDeclaredHeader, (cell, day) => TruckMoney(cell, day.DeclaredTotal), FormatUsd),
         new("Day Target", (cell, day) => TruckMoney(cell, day.DailySalesTarget)),
         new("Sales Against Target", (cell, day) =>
             // Today is not over, so it is not held against a target it still has hours to meet.
@@ -182,13 +203,13 @@ public partial class ReportExportService
         VanDailyTruckReportResponse report,
         DateTime now)
     {
-        var columns = TruckSummaryColumns;
+        var columns = TruckColumnsFor(TruckSummaryColumns, report);
         int lastCol = columns.Length;
         var ws = workbook.Worksheets.Add("Trucks");
         TsApplyDefaults(ws);
 
         var period = $"VAN DAILY TRUCK REPORT  —  {report.FromDate:dd MMM yyyy} to {report.ToDate:dd MMM yyyy}";
-        int row = TsTitleBar(ws, period, lastCol, now);
+        int row = TsTitleBar(ws, TruckTitle(period, report), lastCol, now);
 
         var total = report.Total;
 
@@ -276,14 +297,14 @@ public partial class ReportExportService
         VanDailyTruckReportResponse report,
         DateTime now)
     {
-        var columns = TruckDayColumns;
+        var columns = TruckColumnsFor(TruckDayColumns, report);
         int lastCol = columns.Length;
         var ws = workbook.Worksheets.Add("Days");
         TsApplyDefaults(ws);
 
         int headerRow = TsTitleBar(
             ws,
-            $"EVERY TRUCK, EVERY DAY  —  {report.FromDate:dd MMM yyyy} to {report.ToDate:dd MMM yyyy}",
+            TruckTitle($"EVERY TRUCK, EVERY DAY  —  {report.FromDate:dd MMM yyyy} to {report.ToDate:dd MMM yyyy}", report),
             lastCol,
             now);
 
@@ -343,7 +364,16 @@ public partial class ReportExportService
 
     private static IEnumerable<string> TruckReportNotes(VanDailyTruckReportResponse report)
     {
-        yield return "Sales are US dollars with VAT, counted from the van invoices. A truck's period target is its daily target for every Monday to Friday in the period.";
+        yield return report.AmountsBeforeVat
+            ? "Every amount is US dollars before VAT. Sales are the van invoices, each less its own VAT; targets and account sales, which are entered with VAT, are taken back at the standard " +
+              $"{VanManagementReport.RateText(report.TargetVatRate ?? VanManagementReport.TargetVatRate)} rate."
+            : "Sales are US dollars with VAT, counted from the van invoices. A truck's period target is its daily target for every Monday to Friday in the period.";
+
+        if (report.AmountsBeforeVat)
+        {
+            yield return "A truck's period target is its daily target for every Monday to Friday in the period, or the month's own target where the office set one.";
+        }
+
         yield return "Account sales are the invoices keyed into SAP for account customers on the round. The office enters them, and they are not in the Sales column.";
         yield return "CCR is the planned calls made over the shops on each day's round: those scheduled for the weekday or called on before in the same area.";
 

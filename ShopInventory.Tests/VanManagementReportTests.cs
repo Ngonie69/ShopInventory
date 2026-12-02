@@ -320,33 +320,70 @@ public class VanManagementReportTests
     }
 
     /// <summary>
-    /// Targets are set with VAT, so the before-VAT figure is the target taken back at 15.5%: 8,000 a day
-    /// for 21 days is 168,000 with VAT and 145,454.55 before it, for the fleet and truck by truck.
+    /// The targets page still shows a target with VAT beside the figure the management report reads:
+    /// 8,000 a day for 21 days is 168,000 with VAT and 145,454.55 before it.
     /// </summary>
     [Fact]
-    public void The_overview_shows_the_target_with_and_before_vat()
+    public void A_target_with_vat_is_taken_back_at_the_standard_rate()
     {
-        var report = VanManagementReportBuilder.Build(Truck(), null, null);
+        Assert.Equal(145_454.55m, VanManagementReport.BeforeVat(168_000m));
+        Assert.Null(VanManagementReport.BeforeVat(null));
+    }
+
+    /// <summary>
+    /// The truck report arrives before VAT, targets included, so the overview has one target and no
+    /// figure with VAT: the month's target is the report's own, truck by truck and for the fleet.
+    /// </summary>
+    [Fact]
+    public void The_overview_has_one_target_before_vat()
+    {
+        var truck = Truck();
+        var report = VanManagementReportBuilder.Build(truck, null, null);
         using var workbook = Open(_service.ExportVanManagementReportToExcel(report, Through, null));
         var sheet = workbook.Worksheet("Management Overview");
 
-        Assert.Equal(145_454.55m, VanManagementReport.BeforeVat(168_000m));
-        Assert.Null(VanManagementReport.BeforeVat(null));
-
-        var kpi = sheet.CellsUsed().Single(cell => cell.GetString() == "Month Target Before VAT" && cell.Address.RowNumber < 10);
-        Assert.Equal(145_454.55m, sheet.Cell(kpi.Address.RowNumber - 1, kpi.Address.ColumnNumber).GetValue<decimal>());
+        var kpi = sheet.CellsUsed().Single(cell => cell.GetString() == "Month Target" && cell.Address.RowNumber < 10);
+        Assert.Equal(truck.Total.PeriodTarget, sheet.Cell(kpi.Address.RowNumber - 1, kpi.Address.ColumnNumber).GetValue<decimal>());
 
         int headings = sheet.Column(1).CellsUsed().First(cell => cell.GetString() == "Truck").Address.RowNumber;
-        int withVat = sheet.Row(headings).CellsUsed().Single(cell => cell.GetString() == "Target With VAT").Address.ColumnNumber;
-        int beforeVat = sheet.Row(headings).CellsUsed().Single(cell => cell.GetString() == "Target Before VAT").Address.ColumnNumber;
+        int target = sheet.Row(headings).CellsUsed().Single(cell => cell.GetString() == "Month Target").Address.ColumnNumber;
         int upc = sheet.Column(1).CellsUsed().First(cell => cell.Address.RowNumber > headings && cell.GetString() == "UPC 1").Address.RowNumber;
         int total = sheet.Column(1).CellsUsed().First(cell => cell.Address.RowNumber > headings && cell.GetString() == "ALL TRUCKS").Address.RowNumber;
 
-        Assert.Equal(63_000m, sheet.Cell(upc, withVat).GetValue<decimal>());
-        Assert.Equal(54_545.45m, sheet.Cell(upc, beforeVat).GetValue<decimal>());
-        Assert.Equal(168_000m, sheet.Cell(total, withVat).GetValue<decimal>());
-        Assert.Equal(145_454.55m, sheet.Cell(total, beforeVat).GetValue<decimal>());
-        Assert.Contains("15.5%", TextOf(sheet));
+        Assert.Equal(63_000m, sheet.Cell(upc, target).GetValue<decimal>());
+        Assert.Equal(168_000m, sheet.Cell(total, target).GetValue<decimal>());
+        Assert.DoesNotContain(sheet.Row(headings).CellsUsed(), cell => cell.GetString().Contains("VAT", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains("All amounts are US dollars before VAT.", TextOf(sheet));
+        Assert.Contains("standard 15.5% rate", TextOf(sheet));
+    }
+
+    /// <summary>
+    /// Every sheet with money on it says in its title that the money is before VAT, so a sheet copied out
+    /// of the book still says so; no heading or figure anywhere is with VAT; and the Raw Data leaves out
+    /// the cash declared at End Day, which has its VAT in it.
+    /// </summary>
+    [Fact]
+    public void Every_sheet_is_before_vat_and_none_carries_a_figure_with_vat()
+    {
+        var report = VanManagementReportBuilder.Build(Truck(), Extras(), "Shamiso 5L");
+        using var workbook = Open(_service.ExportVanManagementReportToExcel(report, Through, null));
+
+        foreach (var sheet in workbook.Worksheets.Where(sheet => sheet.Name is not ("Chart Data" or "PCR & CCR Trends")))
+        {
+            Assert.True(sheet.Cell(1, 1).GetString().Contains("US$ BEFORE VAT", StringComparison.Ordinal),
+                $"{sheet.Name}'s title does not say its money is before VAT: {sheet.Cell(1, 1).GetString()}");
+        }
+
+        var headings = workbook.Worksheets
+            .SelectMany(sheet => sheet.CellsUsed())
+            .Select(cell => cell.GetString())
+            .Where(text => text.Length < 60) // headings and labels, not the notes that explain the VAT
+            .ToList();
+
+        Assert.DoesNotContain(headings, text => text.Contains("with VAT", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains("Value Before VAT", headings);
+        Assert.Contains("Sales (USD, before VAT)", headings);
+        Assert.DoesNotContain("Declared At End Day", headings);
     }
 
     // — PCR & CCR trends ——————————————————————————————————————————————————————————————————————
@@ -591,7 +628,10 @@ public class VanManagementReportTests
             WorkingDaysElapsed = 13,
             Trucks = trucks,
             Days = days,
-            Total = Summary(null, "All trucks", Routes.Sum(route => route.Daily), days)
+            Total = Summary(null, "All trucks", Routes.Sum(route => route.Daily), days),
+            // As the management report reads it: every amount before VAT.
+            AmountsBeforeVat = true,
+            TargetVatRate = 0.155m
         };
     }
 
@@ -635,9 +675,9 @@ public class VanManagementReportTests
         ToDate = Last,
         Products =
         [
-            new() { RouteId = 1, TradingDate = new DateTime(2026, 11, 3), ItemCode = "ICS003", ItemName = "5 Litre Shamiso Icecream", Units = 4m, Value = 29.04m },
-            new() { RouteId = 1, TradingDate = new DateTime(2026, 11, 4), ItemCode = "ICS024", ItemName = "5 Litre Shamiso Vanilla", Units = 2m, Value = 14.44m },
-            new() { RouteId = 2, TradingDate = new DateTime(2026, 11, 4), ItemCode = "ICS003", ItemName = "5 Litre Shamiso Icecream", Units = 3m, Value = 21.78m }
+            new() { RouteId = 1, TradingDate = new DateTime(2026, 11, 3), ItemCode = "ICS003", ItemName = "5 Litre Shamiso Icecream", Units = 4m, ValueBeforeVat = 29.04m },
+            new() { RouteId = 1, TradingDate = new DateTime(2026, 11, 4), ItemCode = "ICS024", ItemName = "5 Litre Shamiso Vanilla", Units = 2m, ValueBeforeVat = 14.44m },
+            new() { RouteId = 2, TradingDate = new DateTime(2026, 11, 4), ItemCode = "ICS003", ItemName = "5 Litre Shamiso Icecream", Units = 3m, ValueBeforeVat = 21.78m }
         ],
         Breakages =
         [

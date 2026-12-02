@@ -87,6 +87,31 @@ public class VanDailyTruckWorkbookTests
         Assert.Equal(320m, Under(sheet, headings, west, "Account Sales (not in Sales)").GetValue<decimal>());
     }
 
+    /// <summary>
+    /// The same workbook made from a report counted before VAT, as the management report reads it, says so
+    /// in its titles and headings and leaves out the cash declared at End Day, which has its VAT in it.
+    /// </summary>
+    [Fact]
+    public void A_report_before_vat_says_so_and_leaves_out_the_declared_cash()
+    {
+        var report = Report();
+        report.AmountsBeforeVat = true;
+        report.TargetVatRate = 0.155m;
+
+        using var workbook = Open(_service.ExportVanDailyTruckReportToExcel(report));
+        var trucks = workbook.Worksheet("Trucks");
+        var days = workbook.Worksheet("Days");
+        int headings = HeadingRow(trucks, "Truck");
+        int west = RowWhere(trucks, headings, "Truck", "West 1");
+
+        Assert.Equal(9240.50m, Under(trucks, headings, west, "Sales (USD, before VAT)").GetValue<decimal>());
+        Assert.Contains("US$ BEFORE VAT", trucks.Cell(1, 1).GetString());
+        Assert.Contains("US$ BEFORE VAT", days.Cell(1, 1).GetString());
+        Assert.DoesNotContain(days.Row(HeadingRow(days, "Date")).CellsUsed(), cell => cell.GetString() == "Declared At End Day");
+        Assert.DoesNotContain("Sales (USD, with VAT)", TextOf(trucks) + TextOf(days));
+        Assert.Contains("15.5%", TextOf(trucks));
+    }
+
     [Fact]
     public void A_truck_with_no_target_no_plan_and_no_fuel_shows_gaps_rather_than_zeros()
     {

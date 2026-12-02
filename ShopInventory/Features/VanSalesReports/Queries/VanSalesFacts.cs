@@ -136,6 +136,12 @@ public sealed record VanSaleFact(
     /// </summary>
     public bool AmountIncludesVat { get; init; } = true;
 
+    /// <summary>
+    /// <c>TotalAmount</c> before VAT: less the sale's own <see cref="VatAmount"/>, so a zero-rated or
+    /// exempt line keeps its whole value. An online sale with nothing to gross it up from is already net.
+    /// </summary>
+    public decimal NetAmount => AmountIncludesVat ? TotalAmount - (VatAmount ?? 0m) : TotalAmount;
+
     /// <summary>The wallet or card reference the handset recorded. Only the offline path carries one.</summary>
     public string? PaymentReference { get; init; }
 

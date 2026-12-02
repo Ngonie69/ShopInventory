@@ -23,8 +23,8 @@ public class VanProductDay
     /// <summary>Quantity in the unit it was sold in.</summary>
     public decimal Units { get; set; }
 
-    /// <summary>US dollars, VAT included: the same money as the truck report's sales.</summary>
-    public decimal Value { get; set; }
+    /// <summary>US dollars before VAT: the same money as the management report's van sales.</summary>
+    public decimal ValueBeforeVat { get; set; }
 }
 
 /// <summary>Mirrors the API's <c>VanBreakageLineDto</c>: one line of a market breakage report.</summary>
@@ -53,6 +53,10 @@ public class VanBreakageLine
 /// truck report and the product and breakage figures beside it. The page and the workbook both read it,
 /// so neither can say something the other does not.
 /// </summary>
+/// <remarks>
+/// Every amount is US dollars before VAT: the truck report is read with <c>beforeVat=true</c> and the
+/// product values and breakages are before VAT too. See <see cref="AmountsNote"/>.
+/// </remarks>
 /// <param name="Month">The first of the month reported.</param>
 /// <param name="ReportDate">The latest day any truck reported in the month, or the first of the month with none.</param>
 /// <param name="Truck">The month's daily truck report.</param>
@@ -73,12 +77,23 @@ public sealed record VanManagementReport(
     public const decimal TargetVatRate = 0.155m;
 
     /// <summary>The rate as people write it, "15.5%", whatever the server's culture.</summary>
-    public static string TargetVatRateText =>
-        (TargetVatRate * 100).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "%";
+    public static string TargetVatRateText => RateText(TargetVatRate);
 
     /// <summary>A target with VAT, before VAT at <see cref="TargetVatRate"/>, to the cent; null with no target.</summary>
     public static decimal? BeforeVat(decimal? withVat) =>
         withVat is { } amount ? decimal.Round(amount / (1 + TargetVatRate), 2) : null;
+
+    /// <summary>A rate as people write it, 0.155 as "15.5%", whatever the server's culture.</summary>
+    public static string RateText(decimal rate) =>
+        (rate * 100).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "%";
+
+    /// <summary>
+    /// What every amount in the report is, in one sentence for each sheet, the page and the email: before
+    /// VAT, and how each kind of figure got there. The rate is the one the API used.
+    /// </summary>
+    public string AmountsNote =>
+        "All amounts are US dollars before VAT. Van sales are each invoice less its own VAT; targets and account sales, " +
+        $"which are entered with VAT, are taken back at the standard {RateText(Truck.TargetVatRate ?? TargetVatRate)} rate.";
 
     public IReadOnlyList<VanDailyTruckSummary> Trucks => Truck.Trucks;
 

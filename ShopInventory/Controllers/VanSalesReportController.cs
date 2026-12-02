@@ -683,11 +683,16 @@ public class VanSalesReportController(IMediator mediator) : ApiControllerBase
     /// </summary>
     /// <remarks>
     /// What the office's daily workbook held, read from the handsets, the invoices and the office's
-    /// own entries. Sales are US dollars and include VAT. A live route has a row for every working
-    /// day so far, traded or not, so a truck that reported nothing shows as that rather than as a gap.
+    /// own entries. Sales are US dollars and include VAT, unless <paramref name="beforeVat"/> asks for
+    /// every amount before it. A live route has a row for every working day so far, traded or not, so
+    /// a truck that reported nothing shows as that rather than as a gap.
     /// </remarks>
     /// <param name="fromDate">Inclusive CAT trading day. Defaults to the first of this month.</param>
     /// <param name="toDate">Inclusive CAT trading day. Defaults to the last of this month.</param>
+    /// <param name="beforeVat">
+    /// Every amount before VAT, as the management report counts: each sale less its own VAT, and the
+    /// targets and account sales taken back at the standard rate. The response says so in <c>amountsBeforeVat</c>.
+    /// </param>
     /// <param name="cancellationToken">Cancellation token.</param>
     [HttpGet("truck-report")]
     [RequirePermission(Permission.ViewVanSalesAttendance)]
@@ -696,6 +701,7 @@ public class VanSalesReportController(IMediator mediator) : ApiControllerBase
     public async Task<IActionResult> GetDailyTruckReport(
         [FromQuery] DateTime? fromDate = null,
         [FromQuery] DateTime? toDate = null,
+        [FromQuery] bool beforeVat = false,
         CancellationToken cancellationToken = default)
     {
         var today = AuditService.ToCAT(DateTime.UtcNow).Date;
@@ -704,7 +710,8 @@ public class VanSalesReportController(IMediator mediator) : ApiControllerBase
         var result = await mediator.Send(
             new GetVanDailyTruckReportQuery(
                 fromDate ?? monthStart,
-                toDate ?? monthStart.AddMonths(1).AddDays(-1)),
+                toDate ?? monthStart.AddMonths(1).AddDays(-1),
+                beforeVat),
             cancellationToken);
 
         return result.Match(
