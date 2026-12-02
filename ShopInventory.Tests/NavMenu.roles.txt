@@ -378,6 +378,7 @@ Tills & Vending
     Reconciliation  /vending/reconciliation
 Van Sales
     Routes  /van-sales/routes
+    Targets  /van-sales/targets
     Fleet  /van-sales/fleet
     Route Customers  /route-customers
     Van Orders  /van-sales-orders

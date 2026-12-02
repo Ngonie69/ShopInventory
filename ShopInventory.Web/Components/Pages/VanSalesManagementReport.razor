@@ -120,6 +120,11 @@
             {
                 <span> · <b>@Cents(report.Truck.SalesOutsideRoutes)</b> sold by logins on no route is in none of the figures</span>
             }
+            <AuthorizeView Roles="Admin" Context="targetsCtx">
+                <Authorized>
+                    <span> · <a class="vsm-link" id="vsm-targets" href="/van-sales/targets?month=@report.Month.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture)">Set targets</a></span>
+                </Authorized>
+            </AuthorizeView>
         </p>
 
         <div class="vsp-sections" role="tablist" aria-label="Report sections">
