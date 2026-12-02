@@ -1,11 +1,16 @@
 using System.Net;
+using MediatR;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using ShopInventory.Common.Idempotency;
+using ShopInventory.Common.Security;
 using ShopInventory.Configuration;
+using ShopInventory.Controllers;
 using ShopInventory.Data;
+using ShopInventory.DTOs;
 using ShopInventory.Features.CreditNoteApprovals;
 using ShopInventory.Features.CreditNoteApprovals.Commands.DecideCreditNoteApproval;
 using ShopInventory.Models;
@@ -71,6 +76,58 @@ public sealed class CreditNoteApprovalDecisionTests : IDisposable
         Assert.Equal(AuditActions.ApproveSapCreditNote, entry.Action);
         Assert.True(entry.Success);
         Assert.Contains("ngoni", entry.Details);
+    }
+
+    /// <summary>
+    /// From the Web's request to what SAP is told. The Web sends its integration key ahead of the
+    /// signed-in user's token, so the request's own name is the key's; SAP recorded approvals 97300,
+    /// 97400, 98500 and 99580 as "by MainIntegration" because of it, and kept no other name.
+    /// </summary>
+    [Fact]
+    public async Task A_web_approval_tells_sap_the_signed_in_person_not_the_integration_key()
+    {
+        var approverId = Guid.NewGuid();
+        await using (var context = new ApplicationDbContext(_options))
+        {
+            context.Users.Add(new User
+            {
+                Id = approverId,
+                Username = "tmoyo",
+                Email = "tmoyo@example.com",
+                PasswordHash = "hash",
+                Role = ApplicationRoles.Admin,
+                IsActive = true
+            });
+            await context.SaveChangesAsync();
+        }
+
+        var request = await ApiKeyWithUserTokenPermissionTests.AuthenticateAsync(
+            ApiKeyWithUserTokenPermissionTests.WebApiKey,
+            ApiKeyWithUserTokenPermissionTests.UserToken(approverId, ApplicationRoles.Admin),
+            StubProxy.Unused<IUserManagementService>());
+        Assert.Equal("ShopInventory.Web", request.User.Identity?.Name);
+
+        var sap = new RecordingSap(Pending(97300)) { AfterDecision = Approved(97300) };
+        var audit = new RecordingAuditService();
+        var handler = Handler(sap, audit);
+        var mediator = StubProxy.For<IMediator>((method, args) =>
+            method.Name == nameof(IMediator.Send) && args![0] is DecideCreditNoteApprovalCommand command
+                ? handler.Handle(command, (CancellationToken)args[1]!)
+                : throw new InvalidOperationException($"Unexpected call to {method.Name}"));
+
+        var controller = new CreditNoteApprovalController(mediator, new CallerAccountReader(new ApplicationDbContext(_options)))
+        {
+            ControllerContext = new ControllerContext { HttpContext = request }
+        };
+        var response = await controller.Decide(
+            97300,
+            new CreditNoteApprovalDecisionRequestDto { Decision = "Approved", Remarks = "crates counted" },
+            CancellationToken.None);
+
+        Assert.IsType<OkObjectResult>(response);
+        var patch = Assert.Single(sap.Decisions);
+        Assert.Equal("Approved in ShopInventory by tmoyo: crates counted", patch.Remarks);
+        Assert.DoesNotContain("ShopInventory.Web", Assert.Single(audit.Entries).Details);
     }
 
     /// <summary>

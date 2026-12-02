@@ -108,13 +108,13 @@ namespace ShopInventory.Controllers;
 [ServiceFilter(typeof(DesktopIntegrationAuditFilter))]
 [Route("api/[controller]")]
 [Authorize(Policy = "ApiAccess")]
-public class DesktopIntegrationController(IMediator mediator, IServiceScopeFactory scopeFactory) : ApiControllerBase
+public class DesktopIntegrationController(
+    IMediator mediator,
+    IServiceScopeFactory scopeFactory,
+    ICallerAccountReader callerAccounts) : ApiControllerBase
 {
     private string? GetUserId() =>
         User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("client_id")?.Value;
-
-    private string? GetUsername() =>
-        User.Identity?.Name ?? User.FindFirst(ClaimTypes.Name)?.Value;
 
     #region Stock Reservations
 
@@ -856,7 +856,7 @@ public class DesktopIntegrationController(IMediator mediator, IServiceScopeFacto
             return Unauthorized();
 
         var result = await mediator.Send(
-            new UpdateMonitoredWarehousesCommand(userId.Value, User.Identity?.Name, request.Warehouses ?? []),
+            new UpdateMonitoredWarehousesCommand(userId.Value, await CallerAuditName.ResolveAsync(callerAccounts, User, cancellationToken), request.Warehouses ?? []),
             cancellationToken);
 
         return result.Match(value => Ok(value), errors => Problem(errors));
@@ -1478,7 +1478,7 @@ public class DesktopIntegrationController(IMediator mediator, IServiceScopeFacto
 
         var result = await mediator.Send(
             new UpdateDesktopSalesReviewScheduleCommand(
-                userId.Value, User.Identity?.Name, request.WeeklyEnabled, request.MonthlyEnabled, request.Recipients ?? []),
+                userId.Value, await CallerAuditName.ResolveAsync(callerAccounts, User, cancellationToken), request.WeeklyEnabled, request.MonthlyEnabled, request.Recipients ?? []),
             cancellationToken);
 
         return result.Match(value => Ok(value), errors => Problem(errors));
@@ -1510,7 +1510,7 @@ public class DesktopIntegrationController(IMediator mediator, IServiceScopeFacto
             return Unauthorized();
 
         var result = await mediator.Send(
-            new UpdatePostingDatePolicyCommand(userId.Value, User.Identity?.Name, request.AllowCustomPostingDate),
+            new UpdatePostingDatePolicyCommand(userId.Value, await CallerAuditName.ResolveAsync(callerAccounts, User, cancellationToken), request.AllowCustomPostingDate),
             cancellationToken);
 
         return result.Match(value => Ok(value), errors => Problem(errors));
@@ -1535,7 +1535,7 @@ public class DesktopIntegrationController(IMediator mediator, IServiceScopeFacto
                 request.Cadence?.Trim().ToLowerInvariant() ?? string.Empty,
                 Scheduled: false,
                 userId.Value,
-                User.Identity?.Name,
+                await CallerAuditName.ResolveAsync(callerAccounts, User, cancellationToken),
                 request.FromDate,
                 request.ToDate,
                 request.Recipients),

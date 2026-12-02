@@ -5,6 +5,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using ShopInventory.Common.Security;
 using ShopInventory.Configuration;
 using ShopInventory.Data;
 using ShopInventory.DTOs;
@@ -52,6 +53,19 @@ public sealed class ExceptionCenterGuidKeyedSourceTests : IDisposable
                 .UseSqlite(_connection)
                 .Options);
         _context.Database.EnsureCreated();
+
+        // The account behind HttpContext(): who acknowledges and assigns is named from it.
+        _context.Users.Add(new User
+        {
+            Id = CurrentUserId,
+            Username = "kmutasa",
+            Email = "kmutasa@example.com",
+            PasswordHash = "hash",
+            Role = ApplicationRoles.Admin,
+            IsActive = true
+        });
+        _context.SaveChanges();
+        _context.ChangeTracker.Clear();
     }
 
     public void Dispose()
@@ -457,7 +471,7 @@ public sealed class ExceptionCenterGuidKeyedSourceTests : IDisposable
         await _context.SaveChangesAsync();
 
         var handler = new AssignExceptionCenterItemHandler(
-            _context, HttpContext(), NullLogger<AssignExceptionCenterItemHandler>.Instance);
+            _context, HttpContext(), new CallerAccountReader(_context), NullLogger<AssignExceptionCenterItemHandler>.Instance);
 
         var result = await handler.Handle(
             new AssignExceptionCenterItemCommand(
@@ -468,6 +482,35 @@ public sealed class ExceptionCenterGuidKeyedSourceTests : IDisposable
         var state = Assert.Single(await _context.ExceptionCenterItemStates.ToListAsync());
         Assert.Equal(edit.Id.ToString("D"), state.ItemKey);
         Assert.Equal("kmutasa", state.AssignedToUsername);
+        Assert.Equal(CurrentUserId, state.AssignedToUserId);
+    }
+
+    /// <summary>
+    /// "Assign to me" needs a person. The key on its own used to take the assignment under its own
+    /// name, where nobody's "Mine" filter would ever find it.
+    /// </summary>
+    [Fact]
+    public async Task An_integration_key_on_its_own_cannot_take_an_assignment()
+    {
+        var edit = PendingEdit(PendingTransferRequestEditStatuses.ApplyFailed);
+        _context.PendingTransferRequestEdits.Add(edit);
+        await _context.SaveChangesAsync();
+
+        var keyOnly = new HttpContextAccessor
+        {
+            HttpContext = new DefaultHttpContext { User = new System.Security.Claims.ClaimsPrincipal(KeyIdentity()) }
+        };
+        var handler = new AssignExceptionCenterItemHandler(
+            _context, keyOnly, new CallerAccountReader(_context), NullLogger<AssignExceptionCenterItemHandler>.Instance);
+
+        var result = await handler.Handle(
+            new AssignExceptionCenterItemCommand(
+                ExceptionCenterSources.PendingTransferRequestEditApply, edit.Id.ToString("D")),
+            default);
+
+        Assert.True(result.IsError);
+        Assert.Equal("ExceptionCenter.AssignFailed", result.FirstError.Code);
+        Assert.Empty(await _context.ExceptionCenterItemStates.Where(state => state.AssignedToUsername != null).ToListAsync());
     }
 
     // ── Retrying ────────────────────────────────────────
@@ -644,7 +687,7 @@ public sealed class ExceptionCenterGuidKeyedSourceTests : IDisposable
     private Task<ErrorOr<Success>> Acknowledge(string source, string itemKey)
     {
         var handler = new AcknowledgeExceptionCenterItemHandler(
-            _context, HttpContext(), NullLogger<AcknowledgeExceptionCenterItemHandler>.Instance);
+            _context, HttpContext(), new CallerAccountReader(_context), NullLogger<AcknowledgeExceptionCenterItemHandler>.Instance);
 
         return handler.Handle(new AcknowledgeExceptionCenterItemCommand(source, itemKey), default);
     }
@@ -679,22 +722,39 @@ public sealed class ExceptionCenterGuidKeyedSourceTests : IDisposable
             Options.Create(new VanSalesPostingSettings()),
             NullLogger<VanSalesEndOfDayPostingService>.Instance);
 
+    /// <summary>
+    /// A request as the Web sends it: its integration key's identity first, then the user's token. The
+    /// request's own name is therefore the key's, so the names asserted above come from the account.
+    /// </summary>
     private static IHttpContextAccessor HttpContext()
     {
         var context = new DefaultHttpContext
         {
             User = new System.Security.Claims.ClaimsPrincipal(
+            [
+                KeyIdentity(),
                 new System.Security.Claims.ClaimsIdentity(
                 [
                     new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.Name, "kmutasa"),
                     new System.Security.Claims.Claim(
                         System.Security.Claims.ClaimTypes.NameIdentifier, CurrentUserId.ToString())
                 ],
-                "Test"))
+                "Test")
+            ])
         };
 
         return new HttpContextAccessor { HttpContext = context };
     }
+
+    /// <summary>The identity <c>ApiKeyAuthenticationHandler</c> issues for the Web's key.</summary>
+    private static System.Security.Claims.ClaimsIdentity KeyIdentity() => new(
+        [
+            new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.Name, "MainIntegration"),
+            new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.AuthenticationMethod, "ApiKey"),
+            new System.Security.Claims.Claim("api_key_name", "MainIntegration"),
+            new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.Role, ApplicationRoles.Admin)
+        ],
+        "ApiKey");
 
     /// <summary>Records what the exception center delegated, without running it.</summary>
     private sealed class RecordingMediator : IMediator

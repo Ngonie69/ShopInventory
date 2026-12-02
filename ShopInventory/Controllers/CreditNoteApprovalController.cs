@@ -30,7 +30,7 @@ namespace ShopInventory.Controllers;
 [Route("api/credit-note-approvals")]
 [Authorize(Policy = "ApiAccess")]
 [Produces("application/json")]
-public sealed class CreditNoteApprovalController(IMediator mediator) : ApiControllerBase
+public sealed class CreditNoteApprovalController(IMediator mediator, ICallerAccountReader callerAccounts) : ApiControllerBase
 {
     /// <summary>
     /// The requests SAP holds. <c>status</c> is open (the default: pending, or approved and not yet
@@ -135,6 +135,11 @@ public sealed class CreditNoteApprovalController(IMediator mediator) : ApiContro
     /// in the remarks. Send an <c>Idempotency-Key</c> (or <c>clientRequestId</c>) so a repeat replays
     /// the first answer instead of reaching SAP twice.
     /// </summary>
+    /// <remarks>
+    /// The remark is the only place SAP keeps the person's name, so it is read from their account
+    /// (<see cref="CallerAuditName"/>), never from <c>User.Identity.Name</c>, which is the Web's
+    /// integration key.
+    /// </remarks>
     [HttpPost("{code:int}/decision")]
     [RequirePermission(Permission.ApproveSapCreditNotes)]
     [ProducesResponseType(typeof(CreditNoteApprovalDecisionResultDto), StatusCodes.Status200OK)]
@@ -157,7 +162,7 @@ public sealed class CreditNoteApprovalController(IMediator mediator) : ApiContro
                 request.Decision,
                 request.Remarks,
                 userId.Value,
-                User.Identity?.Name ?? "unknown",
+                await CallerAuditName.ResolveAsync(callerAccounts, User, cancellationToken),
                 ClientRequestId(request.ClientRequestId)),
             cancellationToken);
 
@@ -188,7 +193,7 @@ public sealed class CreditNoteApprovalController(IMediator mediator) : ApiContro
             new AddApprovedCreditNoteCommand(
                 code,
                 userId.Value,
-                User.Identity?.Name ?? "unknown",
+                await CallerAuditName.ResolveAsync(callerAccounts, User, cancellationToken),
                 ClientRequestId(request?.ClientRequestId),
                 request?.LineQuantities),
             cancellationToken);

@@ -590,6 +590,38 @@ otherwise be surprised.
   `SAP_SWIPE_TRANSFER_ACCOUNT` repo variable. Where a slot's web.config still holds
   `SAP__SwipeTransferAccount`, the API ignores it.
 
+### Fixed
+
+- **SAP approval decisions name the person who decided, not the integration key.** A credit memo or
+  transfer approved or rejected in ShopInventory is recorded in SAP against ShopInventory's own SAP user,
+  so the decision remark is the only place SAP keeps a person's name. That remark read "Approved in
+  ShopInventory by MainIntegration" for every decision taken on the Web (for example approval requests
+  97300, 97400, 98500 and 99580 in November 2026), because the Web's integration key rides ahead of the
+  user's token and the API took the request's name. It now names the signed-in person's username, read
+  from their account: "Approved in ShopInventory by tmoyo: …". The same name now goes into the fiscal
+  record and audit text of an approved credit note or transfer added from the queue. A call carrying the
+  key alone is still refused with 401, and anything that has to name such a caller says "an integration
+  key". Nothing in SAP changes. Decisions already recorded keep their old remark; ShopInventory's audit
+  log has the person for each one (actions `ApproveSapCreditNote`, `RejectSapCreditNote`,
+  `ApproveSapTransfer` and `RejectSapTransfer`, entity id the approval request code).
+
+- **Other records the Web writes name the person, not the integration key.** The same mistake signed
+  these "MainIntegration": the Exception Center's *seen by* and *assigned to* (so its *Mine* filter never
+  matched an item someone took on the Web), `UpdatedBy` on merchandiser product assignments and report
+  product groups, `ChangedBy` on the till custom-posting-date switch, and the audit text of transfer
+  request conversions, monitored-warehouse changes, and the Shop & Vending review and sales performance
+  email schedules and sends. Rows written before this deploy keep the key's name. An Exception Center
+  item can no longer be taken by a call carrying the key alone; it answers `ExceptionCenter.AssignFailed`.
+
+- **Cashiers get their "Invoice Created" and fiscalised notifications.** An invoice raised on the Web
+  (`POST /api/Invoice`) targeted both at "MainIntegration", so they never showed in the cashier's bell or
+  live feed. They are now targeted at the signed-in person, as is `CreatedByUsername` on the fiscal record
+  of an invoice raised or fiscalised (`POST /api/Invoice/{docEntry}/fiscalize`) on the Web, and the uploader
+  of a POD sent without `uploadedByUsername`. A till or integration calling with its key alone is still
+  named by the key, as before. A token whose account is gone or disabled now names nobody, so that
+  invoice sends no "Invoice Created" notification. Notifications created before this deploy stay
+  targeted at "MainIntegration".
+
 ### Added
 
 - **The till can see which lines of a sale were credited, and which credit notes put stock back.**

@@ -70,7 +70,7 @@ public class InvoiceController(ISender mediator, ICallerAccountReader callerAcco
         }
 
         var result = await mediator.Send(
-            new CreateInvoiceCommand(request, autoAllocateBatches, allocationStrategy, GetUserId(), GetUsername()), cancellationToken);
+            new CreateInvoiceCommand(request, autoAllocateBatches, allocationStrategy, GetUserId(), await RaisedByAsync(cancellationToken)), cancellationToken);
 
         return result.Match(
             invoice => CreatedAtAction(nameof(GetInvoiceByDocEntry), new { docEntry = invoice.Invoice?.DocEntry }, invoice),
@@ -189,7 +189,7 @@ public class InvoiceController(ISender mediator, ICallerAccountReader callerAcco
         CancellationToken cancellationToken = default)
     {
         var result = await mediator.Send(
-            new FiscalizeInvoiceCommand(docEntry, GetUserId(), GetUsername()),
+            new FiscalizeInvoiceCommand(docEntry, GetUserId(), await RaisedByAsync(cancellationToken)),
             cancellationToken);
 
         return result.Match(Ok, Problem);
@@ -390,7 +390,7 @@ public class InvoiceController(ISender mediator, ICallerAccountReader callerAcco
             return BadRequest(new ErrorResponseDto { Message = "Invalid file type. Only JPEG, PNG, WebP images and PDF files are allowed." });
 
         var effectiveUploadedByUsername = string.IsNullOrWhiteSpace(uploadedByUsername)
-            ? User.FindFirstValue(ClaimTypes.Name) ?? User.Identity?.Name
+            ? await RaisedByAsync(cancellationToken)
             : uploadedByUsername.Trim();
 
         using var stream = file.OpenReadStream();
@@ -615,8 +615,27 @@ public class InvoiceController(ISender mediator, ICallerAccountReader callerAcco
         return null;
     }
 
-    private string? GetUsername()
-        => User.Identity?.Name ?? User.FindFirst(ClaimTypes.Name)?.Value;
+    /// <summary>
+    /// Who is acting, for the invoice's notifications and its fiscal record: the signed-in person's account
+    /// username, or, for a till or integration calling with its key alone, the key's own name. Null when the
+    /// request names an account that is gone or disabled.
+    /// </summary>
+    /// <remarks>
+    /// Not <c>User.Identity.Name</c> when a person is behind the request. The Web sends its integration key
+    /// ahead of the user's token, so that name is the key's: the "Invoice Created" and fiscalised
+    /// notifications were targeted at "MainIntegration", where nobody's bell or live feed would show them, and
+    /// the fiscal record named the key instead of the cashier.
+    /// </remarks>
+    private async Task<string?> RaisedByAsync(CancellationToken cancellationToken)
+    {
+        var caller = await callerAccounts.ReadAsync(User, cancellationToken);
+        if (caller.IsError)
+            return null;
+
+        return caller.Value.IsServiceCaller
+            ? User.Identity?.Name ?? User.FindFirst(ClaimTypes.Name)?.Value
+            : caller.Value.Username;
+    }
 }
 
 /// <summary>

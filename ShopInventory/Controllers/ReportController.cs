@@ -37,7 +37,7 @@ namespace ShopInventory.Controllers;
 // Every report reads across the whole company, so each takes reports.view. The two a sales rep opens
 // (/reports/item-volume and /reports/order-fulfillment) also admit quotations.view, the one code a
 // sales rep holds that no low-privilege role does; a rep holds no reports.view.
-public class ReportController(IMediator mediator) : ApiControllerBase
+public class ReportController(IMediator mediator, ICallerAccountReader callerAccounts) : ApiControllerBase
 {
     /// <summary>
     /// How much stock SAP has been holding below zero, day by day.
@@ -338,7 +338,7 @@ public class ReportController(IMediator mediator) : ApiControllerBase
 
         var result = await mediator.Send(
             new UpdateSalesPerformanceEmailScheduleCommand(
-                userId.Value, User.Identity?.Name, request.DailyEnabled, request.WeeklyEnabled, request.MonthlyEnabled, request.Recipients ?? []),
+                userId.Value, await CallerAuditName.ResolveAsync(callerAccounts, User, cancellationToken), request.DailyEnabled, request.WeeklyEnabled, request.MonthlyEnabled, request.Recipients ?? []),
             cancellationToken);
 
         return result.Match(value => Ok(value), errors => Problem(errors));
@@ -363,7 +363,7 @@ public class ReportController(IMediator mediator) : ApiControllerBase
                 request.Cadence?.Trim().ToLowerInvariant() ?? string.Empty,
                 Scheduled: false,
                 userId.Value,
-                User.Identity?.Name,
+                await CallerAuditName.ResolveAsync(callerAccounts, User, cancellationToken),
                 request.FromDate,
                 request.ToDate,
                 request.Recipients),

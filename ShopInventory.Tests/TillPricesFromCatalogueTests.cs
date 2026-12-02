@@ -3,6 +3,7 @@ using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using ShopInventory.Common.Security;
 using ShopInventory.Controllers;
 using ShopInventory.DTOs;
 using ShopInventory.Features.Prices.Queries.GetPricesByBusinessPartner;
@@ -62,7 +63,7 @@ public sealed class TillPricesFromCatalogueTests
             return handler.Handle(query, (CancellationToken)args[1]!);
         });
 
-        return new DesktopIntegrationController(mediator, StubProxy.Unused<IServiceScopeFactory>());
+        return new DesktopIntegrationController(mediator, StubProxy.Unused<IServiceScopeFactory>(), StubProxy.Unused<ICallerAccountReader>());
     }
 
     private static ILocalPriceCatalogService Catalogue() =>

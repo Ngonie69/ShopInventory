@@ -1,15 +1,20 @@
-using System.Security.Claims;
 using ErrorOr;
 using MediatR;
 using Microsoft.AspNetCore.Http;
 using ShopInventory.Common.Errors;
+using ShopInventory.Common.Security;
 using ShopInventory.Data;
 
 namespace ShopInventory.Features.ExceptionCenter.Commands.AcknowledgeExceptionCenterItem;
 
+/// <remarks>
+/// "Seen by" is the person's account name (<see cref="CallerAuditName"/>), not the request's name: the
+/// Web's integration key rides ahead of the user's token, so that name is the key's.
+/// </remarks>
 public sealed class AcknowledgeExceptionCenterItemHandler(
     ApplicationDbContext context,
     IHttpContextAccessor httpContextAccessor,
+    ICallerAccountReader callerAccounts,
     ILogger<AcknowledgeExceptionCenterItemHandler> logger
 ) : IRequestHandler<AcknowledgeExceptionCenterItemCommand, ErrorOr<Success>>
 {
@@ -26,7 +31,9 @@ public sealed class AcknowledgeExceptionCenterItemHandler(
         var state = await ExceptionCenterItemLookup.GetOrCreateStateAsync(
             context, source, command.ItemKey, cancellationToken);
 
-        var (userId, username) = ResolveCurrentUser();
+        var principal = httpContextAccessor.HttpContext?.User;
+        var userId = UserClaimReader.GetUserId(principal);
+        var username = await CallerAuditName.ResolveAsync(callerAccounts, principal, cancellationToken);
         state.IsAcknowledged = true;
         state.AcknowledgedAtUtc = DateTime.UtcNow;
         state.AcknowledgedByUserId = userId;
@@ -37,18 +44,5 @@ public sealed class AcknowledgeExceptionCenterItemHandler(
 
         logger.LogInformation("Acknowledged exception center item {Source}:{ItemKey} by {Username}", source, command.ItemKey, username);
         return Result.Success;
-    }
-
-    private (Guid? userId, string username) ResolveCurrentUser()
-    {
-        var user = httpContextAccessor.HttpContext?.User;
-        var username = user?.Identity?.Name
-            ?? user?.FindFirst(ClaimTypes.Name)?.Value
-            ?? "Unknown";
-
-        var userIdClaim = user?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        return Guid.TryParse(userIdClaim, out var userId)
-            ? (userId, username)
-            : (null, username);
     }
 }

@@ -11,30 +11,20 @@ namespace ShopInventory.Features.SapUsers;
 /// integration key and the signed-in user's token on the same request, and the key's identity comes
 /// first — so the name claim on the merged principal is the key's, and every one of these rows
 /// would be signed "MainIntegration" instead of the person who pressed the button. That is the one
-/// fact an audit of an unlock exists to record.
+/// fact an audit of an unlock exists to record. The rule itself lives in <see cref="CallerAuditName"/>,
+/// which the approval decisions use for their SAP remarks too.
 /// </remarks>
 internal static class SapUserAuditActor
 {
     /// <summary>The key calling on its own, with no user behind it.</summary>
-    public const string ServiceCaller = "an integration key";
+    public const string ServiceCaller = CallerAuditName.ServiceCaller;
 
     /// <summary>When the request names a user this application cannot resolve to an account.</summary>
-    public const string Unknown = "an unidentified caller";
+    public const string Unknown = CallerAuditName.Unknown;
 
-    public static async Task<string> ResolveAsync(
+    public static Task<string> ResolveAsync(
         ICallerAccountReader callerAccounts,
         IHttpContextAccessor httpContextAccessor,
         CancellationToken cancellationToken)
-    {
-        var caller = await callerAccounts.ReadAsync(httpContextAccessor.HttpContext?.User, cancellationToken);
-
-        if (caller.IsError)
-        {
-            return Unknown;
-        }
-
-        return caller.Value.IsServiceCaller
-            ? ServiceCaller
-            : caller.Value.Username ?? Unknown;
-    }
+        => CallerAuditName.ResolveAsync(callerAccounts, httpContextAccessor.HttpContext?.User, cancellationToken);
 }

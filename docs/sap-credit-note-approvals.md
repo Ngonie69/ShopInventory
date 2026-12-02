@@ -28,7 +28,8 @@ decides as one **service approver**: `SAP:ApprovalApproverUsername` / `SAP:Appro
 defaulting to the session account `SAP:Username` / `SAP:Password`. The app's own `creditnotes.approve`
 permission decides who may click, the decision remarks name that person
 (`Approved in ShopInventory by ngoni: …`), and the app's audit trail records them; SAP's own record shows
-the service account.
+the service account. The name is the username on the person's ShopInventory account, read by user id —
+never the request's own name, which on a Web call is the integration key's (`MainIntegration`).
 
 **Prerequisite in SAP:** the service approver must be listed as an approver on every stage of every
 approval template that covers A/R credit memos (`ApprovalTemplateDocuments.DocumentType = atdtArCreditMemo`).

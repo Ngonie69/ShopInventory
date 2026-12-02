@@ -26,6 +26,7 @@ using ShopInventory.Features.Merchandiser.Queries.GetProductCategories;
 using ShopInventory.Features.Merchandiser.Queries.GetSapSalesItems;
 using ShopInventory.Models.Entities;
 using System.Security.Claims;
+using ShopInventory.Common.Security;
 using ShopInventory.Middleware;
 
 namespace ShopInventory.Controllers;
@@ -35,7 +36,7 @@ namespace ShopInventory.Controllers;
 [Route("api/[controller]")]
 [Authorize(Policy = "ApiAccess")]
 [Produces("application/json")]
-public class MerchandiserController(IMediator mediator) : ApiControllerBase
+public class MerchandiserController(IMediator mediator, ICallerAccountReader callerAccounts) : ApiControllerBase
 {
     /// <summary>
     /// List the merchandisers
@@ -84,7 +85,7 @@ public class MerchandiserController(IMediator mediator) : ApiControllerBase
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> AssignProductsGlobal([FromBody] AssignMerchandiserProductsRequest request, CancellationToken cancellationToken)
     {
-        var username = User.FindFirst(ClaimTypes.Name)?.Value ?? "system";
+        var username = await CallerAuditName.ResolveAsync(callerAccounts, User, cancellationToken);
         var result = await mediator.Send(new AssignProductsGlobalCommand(request, username), cancellationToken);
         return result.Match(value => Ok(value), errors => Problem(errors));
     }
@@ -96,7 +97,7 @@ public class MerchandiserController(IMediator mediator) : ApiControllerBase
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> AssignProducts(Guid userId, [FromBody] AssignMerchandiserProductsRequest request, CancellationToken cancellationToken)
     {
-        var username = User.FindFirst(ClaimTypes.Name)?.Value ?? "system";
+        var username = await CallerAuditName.ResolveAsync(callerAccounts, User, cancellationToken);
         var result = await mediator.Send(new AssignProductsCommand(userId, request, username), cancellationToken);
         return result.Match(value => Ok(value), errors => Problem(errors));
     }
@@ -119,7 +120,7 @@ public class MerchandiserController(IMediator mediator) : ApiControllerBase
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> UpdateProductStatusGlobal([FromBody] UpdateMerchandiserProductStatusRequest request, CancellationToken cancellationToken)
     {
-        var username = User.FindFirst(ClaimTypes.Name)?.Value ?? "system";
+        var username = await CallerAuditName.ResolveAsync(callerAccounts, User, cancellationToken);
         var result = await mediator.Send(new UpdateProductStatusGlobalCommand(request, username), cancellationToken);
         return result.Match(value => Ok(value), errors => Problem(errors));
     }
@@ -131,7 +132,7 @@ public class MerchandiserController(IMediator mediator) : ApiControllerBase
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> UpdateProductStatus(Guid userId, [FromBody] UpdateMerchandiserProductStatusRequest request, CancellationToken cancellationToken)
     {
-        var username = User.FindFirst(ClaimTypes.Name)?.Value ?? "system";
+        var username = await CallerAuditName.ResolveAsync(callerAccounts, User, cancellationToken);
         var result = await mediator.Send(new UpdateProductStatusCommand(userId, request, username), cancellationToken);
         return result.Match(value => Ok(value), errors => Problem(errors));
     }
