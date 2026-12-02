@@ -9,13 +9,10 @@ using ShopInventory.Data;
 using ShopInventory.DTOs;
 using ShopInventory.Features.Password;
 using ShopInventory.Models;
-using System.Net;
-using System.Net.Sockets;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
-using System.Collections.Concurrent;
 using Microsoft.Extensions.Options;
 
 namespace ShopInventory.Services;
@@ -46,19 +43,20 @@ public interface IAuthService
     ApiKeyConfig? ValidateApiKey(string apiKey);
 
     /// <summary>
-    /// Check if an IP address is locked out
+    /// Whether a sign-in as <paramref name="username"/> from <paramref name="ipAddress"/> is refused for
+    /// too many failures: from that address as that name, or from that address at all.
     /// </summary>
-    bool IsLockedOut(string ipAddress);
+    bool IsLockedOut(string ipAddress, string username);
 
     /// <summary>
-    /// Record a failed login attempt
+    /// Record a failed sign-in as <paramref name="username"/> from <paramref name="ipAddress"/>.
     /// </summary>
-    void RecordFailedAttempt(string ipAddress);
+    void RecordFailedAttempt(string ipAddress, string username);
 
     /// <summary>
-    /// Clear failed attempts for an IP address
+    /// Forget the failed sign-ins as <paramref name="username"/> from <paramref name="ipAddress"/>.
     /// </summary>
-    void ClearFailedAttempts(string ipAddress);
+    void ClearFailedAttempts(string ipAddress, string username);
 
     /// <summary>
     /// Register a new user
@@ -90,8 +88,6 @@ public interface IAuthService
 /// </summary>
 public class AuthService : IAuthService
 {
-    private const string UnknownIpAddress = "unknown";
-
     private readonly ApplicationDbContext _dbContext;
     private readonly JwtSettings _jwtSettings;
     private readonly SecuritySettings _securitySettings;
@@ -100,13 +96,15 @@ public class AuthService : IAuthService
     // Pre-built dictionary for O(1) API key lookups instead of O(n) linear scan
     private readonly Dictionary<string, ApiKeyConfig> _apiKeyLookup;
 
-    // In-memory storage for IP-based lockout (could also be moved to Redis for distributed scenarios)
-    private static readonly ConcurrentDictionary<string, FailedLoginInfo> _failedAttempts = new();
+    // One for the process: this service is scoped, and the counts have to outlive a request.
+    private static readonly SignInThrottle SharedThrottle = new();
 
+    private readonly SignInThrottle _throttle;
     private readonly ITwoFactorPendingStore _pendingStore;
     private readonly ITwoFactorService _twoFactorService;
     private readonly UserPasswords _passwords;
 
+    // throttle: for tests, which need counts of their own; the process's own otherwise.
     public AuthService(
         ApplicationDbContext dbContext,
         IOptions<JwtSettings> jwtSettings,
@@ -114,7 +112,8 @@ public class AuthService : IAuthService
         ILogger<AuthService> logger,
         ITwoFactorPendingStore pendingStore,
         ITwoFactorService twoFactorService,
-        UserPasswords passwords)
+        UserPasswords passwords,
+        SignInThrottle? throttle = null)
     {
         _dbContext = dbContext;
         _jwtSettings = jwtSettings.Value;
@@ -123,6 +122,7 @@ public class AuthService : IAuthService
         _pendingStore = pendingStore;
         _twoFactorService = twoFactorService;
         _passwords = passwords;
+        _throttle = throttle ?? SharedThrottle;
 
         // Build dictionary once at construction for fast API key validation.
         // Production config can merge appsettings + web.config arrays, so do not let a
@@ -139,10 +139,10 @@ public class AuthService : IAuthService
 
     public async Task<AuthLoginResponse?> AuthenticateAsync(AuthLoginRequest request, string ipAddress)
     {
-        // Check for IP-based lockout
-        if (IsLockedOut(ipAddress))
+        if (IsLockedOut(ipAddress, request.Username))
         {
-            _logger.LogWarning("Login attempt from locked out IP: {IpAddress}", ipAddress);
+            _logger.LogWarning("Login attempt for {Username} from IP {IpAddress} refused: too many failed attempts",
+                request.Username, ipAddress);
             return null;
         }
 
@@ -153,7 +153,7 @@ public class AuthService : IAuthService
 
         if (user == null)
         {
-            RecordFailedAttempt(ipAddress);
+            RecordFailedAttempt(ipAddress, request.Username);
             _logger.LogWarning("Failed login attempt for unknown user: {Username} from IP: {IpAddress}",
                 request.Username, ipAddress);
             await Task.Delay(Random.Shared.Next(100, 500)); // Timing attack mitigation
@@ -179,7 +179,7 @@ public class AuthService : IAuthService
         // Verify password using BCrypt (timing-safe)
         if (!BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
         {
-            RecordFailedAttempt(ipAddress);
+            RecordFailedAttempt(ipAddress, request.Username);
 
             // Also track failed attempts on the user record
             user.FailedLoginAttempts++;
@@ -198,7 +198,7 @@ public class AuthService : IAuthService
         }
 
         // Clear failed attempts on successful login
-        ClearFailedAttempts(ipAddress);
+        ClearFailedAttempts(ipAddress, request.Username);
         user.FailedLoginAttempts = 0;
         user.LockoutEnd = null;
 
@@ -457,7 +457,7 @@ public class AuthService : IAuthService
             return null;
         }
 
-        ClearFailedAttempts(ipAddress);
+        ClearFailedAttempts(ipAddress, user.Username);
         user.FailedLoginAttempts = 0;
         user.LockoutEnd = null;
         user.LastLoginAt = DateTime.UtcNow;
@@ -511,134 +511,24 @@ public class AuthService : IAuthService
         return keyConfig;
     }
 
-    public bool IsLockedOut(string ipAddress)
+    public bool IsLockedOut(string ipAddress, string username) => _throttle.IsLockedOut(ipAddress, username);
+
+    public void RecordFailedAttempt(string ipAddress, string username)
     {
-        if (!TryGetTrackedIpAddress(ipAddress, out var trackedIpAddress))
+        switch (_throttle.RecordFailure(ipAddress, username, _securitySettings))
         {
-            return false;
-        }
-
-        if (!_failedAttempts.TryGetValue(trackedIpAddress, out var info))
-        {
-            return false;
-        }
-
-        if (info.LockoutEnd.HasValue && info.LockoutEnd.Value > DateTime.UtcNow)
-        {
-            return true;
-        }
-
-        // Reset if lockout has expired
-        if (info.LockoutEnd.HasValue && info.LockoutEnd.Value <= DateTime.UtcNow)
-        {
-            _failedAttempts.TryRemove(ipAddress, out _);
-        }
-
-        return false;
-    }
-
-    public void RecordFailedAttempt(string ipAddress)
-    {
-        if (!TryGetTrackedIpAddress(ipAddress, out var trackedIpAddress))
-        {
-            return;
-        }
-
-        var info = _failedAttempts.GetOrAdd(trackedIpAddress, _ => new FailedLoginInfo());
-
-        info.AttemptCount++;
-        info.LastAttempt = DateTime.UtcNow;
-
-        if (info.AttemptCount >= _securitySettings.MaxFailedLoginAttempts)
-        {
-            info.LockoutEnd = DateTime.UtcNow.AddMinutes(_securitySettings.LockoutDurationMinutes);
-            _logger.LogWarning("IP {IpAddress} locked out after {AttemptCount} failed attempts",
-                trackedIpAddress, info.AttemptCount);
+            case SignInLockout.Account:
+                _logger.LogWarning("Sign-in as {Username} from IP {IpAddress} locked for {Minutes} minutes after {AttemptCount} failed attempts",
+                    username, ipAddress, _securitySettings.LockoutDurationMinutes, _securitySettings.MaxFailedLoginAttempts);
+                break;
+            case SignInLockout.Address:
+                _logger.LogWarning("IP {IpAddress} locked for {Minutes} minutes after {AttemptCount} failed sign-ins across accounts",
+                    ipAddress, _securitySettings.LockoutDurationMinutes, _securitySettings.MaxFailedLoginAttemptsPerIpAddress);
+                break;
         }
     }
 
-    public void ClearFailedAttempts(string ipAddress)
-    {
-        if (!string.IsNullOrWhiteSpace(ipAddress))
-        {
-            _failedAttempts.TryRemove(ipAddress, out _);
-        }
-
-        if (TryGetTrackedIpAddress(ipAddress, out var trackedIpAddress))
-        {
-            _failedAttempts.TryRemove(trackedIpAddress, out _);
-        }
-    }
-
-    private static bool TryGetTrackedIpAddress(string? ipAddress, out string trackedIpAddress)
-    {
-        trackedIpAddress = UnknownIpAddress;
-
-        if (string.IsNullOrWhiteSpace(ipAddress) ||
-            string.Equals(ipAddress, UnknownIpAddress, StringComparison.OrdinalIgnoreCase) ||
-            !IPAddress.TryParse(ipAddress, out var parsedAddress))
-        {
-            return false;
-        }
-
-        parsedAddress = NormalizeIpAddress(parsedAddress);
-        if (IsInternalOrReservedAddress(parsedAddress))
-        {
-            return false;
-        }
-
-        trackedIpAddress = parsedAddress.ToString();
-        return true;
-    }
-
-    private static IPAddress NormalizeIpAddress(IPAddress address)
-    {
-        if (address.AddressFamily != AddressFamily.InterNetworkV6)
-        {
-            return address;
-        }
-
-        var bytes = address.GetAddressBytes();
-        var hasEmbeddedIpv4 = bytes.Take(12).All(static value => value == 0) ||
-                              (bytes.Take(10).All(static value => value == 0) && bytes[10] == 0xFF && bytes[11] == 0xFF);
-
-        return hasEmbeddedIpv4 ? new IPAddress(bytes[^4..]) : address;
-    }
-
-    private static bool IsInternalOrReservedAddress(IPAddress address)
-    {
-        if (IPAddress.IsLoopback(address) || address.Equals(IPAddress.None) || address.Equals(IPAddress.IPv6None))
-        {
-            return true;
-        }
-
-        if (address.AddressFamily == AddressFamily.InterNetwork)
-        {
-            var bytes = address.GetAddressBytes();
-            return bytes[0] switch
-            {
-                0 => true,
-                10 => true,
-                127 => true,
-                169 when bytes[1] == 254 => true,
-                172 when bytes[1] >= 16 && bytes[1] <= 31 => true,
-                192 when bytes[1] == 168 => true,
-                _ => false
-            };
-        }
-
-        if (address.AddressFamily == AddressFamily.InterNetworkV6)
-        {
-            var bytes = address.GetAddressBytes();
-            return address.IsIPv6LinkLocal ||
-                   address.IsIPv6SiteLocal ||
-                   address.IsIPv6Multicast ||
-                   address.Equals(IPAddress.IPv6Loopback) ||
-                   (bytes[0] & 0xFE) == 0xFC;
-        }
-
-        return false;
-    }
+    public void ClearFailedAttempts(string ipAddress, string username) => _throttle.Clear(ipAddress, username);
 
     /// <param name="user">The account the token is for.</param>
     /// <param name="warehouseCodes">
@@ -800,12 +690,5 @@ public class AuthService : IAuthService
     public static bool VerifyPassword(string password, string hash)
     {
         return BCrypt.Net.BCrypt.Verify(password, hash);
-    }
-
-    private class FailedLoginInfo
-    {
-        public int AttemptCount { get; set; }
-        public DateTime LastAttempt { get; set; }
-        public DateTime? LockoutEnd { get; set; }
     }
 }

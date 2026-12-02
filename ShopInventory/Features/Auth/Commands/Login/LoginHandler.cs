@@ -17,9 +17,12 @@ public sealed class LoginHandler(
         LoginCommand command,
         CancellationToken cancellationToken)
     {
-        if (authService.IsLockedOut(command.IpAddress))
+        // Per account name as well as per address: every till in a shop shares one address, and one
+        // cashier's mistakes must not lock the others out. See SignInThrottle.
+        if (authService.IsLockedOut(command.IpAddress, command.Username))
         {
-            logger.LogWarning("Login attempt from locked out IP: {IpAddress}", command.IpAddress);
+            logger.LogWarning("Login attempt for {Username} from IP {IpAddress} refused: too many failed attempts",
+                command.Username, command.IpAddress);
             return Errors.Auth.LockedOut;
         }
 
