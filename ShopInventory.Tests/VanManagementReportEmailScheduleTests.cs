@@ -265,6 +265,21 @@ public sealed class VanManagementReportEmailScheduleTests
         Assert.Contains("Change it under Settings → Email Reports.", body);
     }
 
+    /// <summary>The email is the management report's own figures: every amount before VAT, and it says so.</summary>
+    [Fact]
+    public void The_email_says_its_amounts_are_before_vat_and_shows_no_figure_with_vat()
+    {
+        var report = VanManagementReportBuilder.Build(Truck("East"), null, null);
+
+        var body = VanManagementReportEmailService.Body(report, MondayToSaturdayAtSeven(), closed: false, notes: [], link: "https://sis.example.com/van-sales/reports/management");
+
+        Assert.Contains("amounts in US$ before VAT", body);
+        Assert.Contains("All amounts are US dollars before VAT.", body);
+        Assert.Contains("Month target", body);
+        Assert.DoesNotContain("target with VAT", body, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Declared", body);
+    }
+
     [Fact]
     public void The_subject_says_whether_the_month_is_to_date_or_closed()
     {
@@ -316,7 +331,9 @@ public sealed class VanManagementReportEmailScheduleTests
             WorkingDaysElapsed = 1,
             Trucks = [Summary(1, name)],
             Days = [day],
-            Total = Summary(null, "All trucks")
+            Total = Summary(null, "All trucks"),
+            AmountsBeforeVat = true,
+            TargetVatRate = 0.155m
         };
     }
 }

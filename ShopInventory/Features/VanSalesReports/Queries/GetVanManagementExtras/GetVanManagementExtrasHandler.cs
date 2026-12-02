@@ -67,7 +67,7 @@ public sealed class GetVanManagementExtrasHandler(
                 group.Key.Item,
                 group.Select(line => line.ItemDescription).FirstOrDefault(name => !string.IsNullOrWhiteSpace(name)),
                 units,
-                group.Sum(line => line.LineTotal)));
+                group.Sum(line => line.NetLineTotal)));
         }
 
         // An item's price before VAT over the period, per unit sold. Only where the quantities are in

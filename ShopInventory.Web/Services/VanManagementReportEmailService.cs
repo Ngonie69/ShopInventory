@@ -98,7 +98,7 @@ public sealed class VanManagementReportEmailService(
                 }
             }
 
-            var truckTask = vanSalesReports.GetDailyTruckReportAsync(fromDate, toDate, cancellationToken);
+            var truckTask = vanSalesReports.GetDailyTruckReportBeforeVatAsync(fromDate, toDate, cancellationToken);
             var extrasTask = vanSalesReports.GetManagementExtrasAsync(
                 fromDate, toDate, VanManagementReportInputs.ItemCodesOf(group, itemMaster), cancellationToken);
 
@@ -238,7 +238,7 @@ public sealed class VanManagementReportEmailService(
             html.Append($" · product group counted: {E(report.ProductGroupName)}");
         }
 
-        html.Append("</p>");
+        html.Append(" · <b>amounts in US$ before VAT</b></p>");
 
         foreach (var note in notes)
         {
@@ -250,7 +250,7 @@ public sealed class VanManagementReportEmailService(
         var cells = new (string Value, string Label)[]
         {
             (Money(total.Sales), "Van sales to date"),
-            (Money(total.PeriodTarget), $"Month target with VAT · {Money(VanManagementReport.BeforeVat(total.PeriodTarget))} before VAT"),
+            (Money(total.PeriodTarget), "Month target"),
             (Percent(total.TargetAchieved), "Target achieved"),
             (Money(total.BalanceToTarget), "Gap to target"),
             (Money(report.DailyRunRate), $"Daily run-rate · {report.WorkingDaysToReportDate} working days"),
@@ -353,7 +353,7 @@ public sealed class VanManagementReportEmailService(
         html.Append($"""
             <p style="margin: 16px 0 4px; color: #52606d; font-size: 12px; line-height: 1.5;">
                 The whole report — management overview, daily and weekly views, route ranking, product group and breakages — is in the attached workbook.
-                Sales are US dollars with VAT and include Ecocash; account sales are shown on their own and are not in van sales.
+                {E(report.AmountsNote)} Van sales include Ecocash; account sales are shown on their own and are not in van sales.
             </p>
             <p style="margin: 0; color: #829ab1; font-size: 12px;">
                 Sent by the schedule “{E(schedule.Name)}”: {E(VanManagementReportEmailCalendar.Describe(schedule))}.

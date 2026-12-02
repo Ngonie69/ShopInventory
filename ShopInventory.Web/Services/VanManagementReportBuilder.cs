@@ -347,7 +347,7 @@ public static class VanManagementReportBuilder
             .Select(row =>
             {
                 var mine = extras.Products.Where(product => product.RouteId == row.RouteId).ToList();
-                return new VanManagementProductTruck(row.RouteId ?? 0, row.RouteName, mine.Sum(product => product.Units), mine.Sum(product => product.Value));
+                return new VanManagementProductTruck(row.RouteId ?? 0, row.RouteName, mine.Sum(product => product.Units), mine.Sum(product => product.ValueBeforeVat));
             })
             .ToList();
 
@@ -360,7 +360,7 @@ public static class VanManagementReportBuilder
             .Select(date =>
             {
                 var onDay = extras.Products.Where(product => product.TradingDate.Date == date).ToList();
-                return new VanManagementProductDay(date, onDay.Sum(product => product.Units), onDay.Sum(product => product.Value));
+                return new VanManagementProductDay(date, onDay.Sum(product => product.Units), onDay.Sum(product => product.ValueBeforeVat));
             })
             .ToList();
 
@@ -370,7 +370,7 @@ public static class VanManagementReportBuilder
                 item.Key,
                 item.Select(product => product.ItemName).FirstOrDefault(name => !string.IsNullOrWhiteSpace(name)),
                 item.Sum(product => product.Units),
-                item.Sum(product => product.Value)))
+                item.Sum(product => product.ValueBeforeVat)))
             .OrderByDescending(item => item.Units)
             .ThenBy(item => item.ItemCode, StringComparer.OrdinalIgnoreCase)
             .ToList();

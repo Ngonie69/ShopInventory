@@ -179,10 +179,11 @@ public partial class ReportExportService
         var ws = workbook.Worksheets.Add(sheet);
         TsApplyDefaults(ws);
 
-        int row = TsTitleBar(ws, $"{MgmtPeriod(report).ToUpperInvariant()}  |  SALES PERFORMANCE INSIGHTS", lastCol, now);
+        int row = MgmtTitleBar(ws, $"{MgmtPeriod(report).ToUpperInvariant()}  |  SALES PERFORMANCE INSIGHTS", lastCol, now);
         row = MgmtNote(ws, row, lastCol,
             $"Reporting through {report.ReportDate:d MMMM yyyy}  ·  {report.Trucks.Count} trucks  ·  {report.Routes.SalesRecords} truck-days reported  ·  {report.Total.SalesCount:N0} invoices. " +
             "Van sales include Ecocash and exclude account customers, which are reported separately.");
+        row = MgmtNote(ws, row, lastCol, report.AmountsNote);
         row++;
 
         var total = report.Total;
@@ -299,13 +300,12 @@ public partial class ReportExportService
         var ws = workbook.Worksheets.Add(sheet);
         TsApplyDefaults(ws);
 
-        int row = TsTitleBar(ws, $"VAN SALES  |  MANAGEMENT OVERVIEW  —  {MgmtPeriod(report).ToUpperInvariant()}", lastCol, now);
+        int row = MgmtTitleBar(ws, $"VAN SALES  |  MANAGEMENT OVERVIEW  —  {MgmtPeriod(report).ToUpperInvariant()}", lastCol, now);
         var total = report.Total;
         var payments = report.Payments;
 
         row = MgmtKpiStrip(ws, row, lastCol,
-            ("Month Target With VAT", total.PeriodTarget, MgmtMoney, null),
-            ("Month Target Before VAT", VanManagementReport.BeforeVat(total.PeriodTarget), MgmtMoney, null),
+            ("Month Target", total.PeriodTarget, MgmtMoney, null),
             ("Van Sales To Date", total.Sales, MgmtMoney, null),
             ("Balance To Target", total.BalanceToTarget, MgmtMoney, null),
             ("Target Achieved", total.TargetAchieved, MgmtRate, MgmtToneInk(total.TargetAchieved)),
@@ -335,32 +335,32 @@ public partial class ReportExportService
         row = MgmtTable(ws, row, lastCol, report.Trucks.ToList(),
         [
             new("Truck", truck => truck.RouteName),
-            new("Target With VAT", truck => truck.PeriodTarget, FormatUsd),
-            new("Target Before VAT", truck => VanManagementReport.BeforeVat(truck.PeriodTarget), FormatUsd),
+            new("Month Target", truck => truck.PeriodTarget, FormatUsd),
             new("Van Sales To Date", truck => truck.Sales, FormatUsd),
             new("Balance", truck => truck.BalanceToTarget, FormatUsdSigned),
             new("% Target", truck => truck.TargetAchieved, FormatPercent),
             new("Days Reported", truck => $"{truck.DaysReported} of {truck.WorkingDaysElapsed}")
-        ], total: ["ALL TRUCKS", total.PeriodTarget, VanManagementReport.BeforeVat(total.PeriodTarget), total.Sales, total.BalanceToTarget, total.TargetAchieved, $"{total.DaysReported} of {total.WorkingDaysElapsed}"]);
+        ], total: ["ALL TRUCKS", total.PeriodTarget, total.Sales, total.BalanceToTarget, total.TargetAchieved, $"{total.DaysReported} of {total.WorkingDaysElapsed}"]);
 
         foreach (var (truck, offset) in report.Trucks.Select((truck, offset) => (truck, offset)))
         {
-            MgmtTone(ws.Cell(firstData + offset, 6), truck.TargetAchieved);
+            MgmtTone(ws.Cell(firstData + offset, 5), truck.TargetAchieved);
 
             if (truck.DaysReported < truck.WorkingDaysElapsed)
             {
-                ws.Cell(firstData + offset, 7).Style.Font.FontColor = TsOrange;
-                ws.Cell(firstData + offset, 7).Style.Font.Bold = true;
+                ws.Cell(firstData + offset, 6).Style.Font.FontColor = TsOrange;
+                ws.Cell(firstData + offset, 6).Style.Font.Bold = true;
             }
         }
 
-        row = MgmtNote(ws, row - 1, lastCol,
-            $"Targets are set with VAT, as van sales are counted. Before VAT is the target taken back at the standard {VanManagementReport.TargetVatRateText} rate; balance and % of target are against the target with VAT.");
+        row = MgmtNote(ws, row - 1, lastCol, report.AmountsNote + " Balance and % of target set the van sales against the target, both before VAT.");
         row++;
 
         TsSectionTitle(ws, row, lastCol, "MONTH-TO-DATE VANSALES PAYMENT SUMMARY");
         row += 2;
-        row = MgmtNote(ws, row, lastCol, "Van sales include Ecocash. Cash sales are van sales less Ecocash; account deliveries are their own figure and not in van sales.");
+        row = MgmtNote(ws, row, lastCol,
+            "Van sales include Ecocash. Cash sales are van sales less Ecocash; account deliveries are their own figure and not in van sales. " +
+            "Each tender is the sales paid that way before VAT, so it is less than the money taken by the VAT on it.");
         var paymentRows = new List<(string Label, object? Value, string Format, bool Strong)>
         {
             ("Vansales total sales", payments.VanSales, FormatUsd, true),
@@ -458,7 +458,7 @@ public partial class ReportExportService
         var ws = workbook.Worksheets.Add(sheet);
         TsApplyDefaults(ws);
 
-        int row = TsTitleBar(ws, $"DAILY MANAGEMENT  |  {day.ToString("dddd d MMMM yyyy").ToUpperInvariant()}", lastCol, now);
+        int row = MgmtTitleBar(ws, $"DAILY MANAGEMENT  |  {day.ToString("dddd d MMMM yyyy").ToUpperInvariant()}", lastCol, now);
         var rows = VanManagementReportBuilder.DayView(report, day);
         var reporting = rows.Count(item => item.Day?.HasActivity == true);
         var daySales = rows.Sum(item => item.Day?.Sales ?? 0m);
@@ -552,7 +552,7 @@ public partial class ReportExportService
         var ws = workbook.Worksheets.Add("Daily Truck Cards");
         TsApplyDefaults(ws);
 
-        int row = TsTitleBar(ws, $"DAILY TRUCK CARDS  |  {day.ToString("dddd d MMMM yyyy").ToUpperInvariant()}", Math.Max(lastCol, 3), now);
+        int row = MgmtTitleBar(ws, $"DAILY TRUCK CARDS  |  {day.ToString("dddd d MMMM yyyy").ToUpperInvariant()}", Math.Max(lastCol, 3), now);
 
         // A truck's name over its Daily and MTD columns, the workbook's card laid side by side.
         ws.Cell(row, 1).Value = "Metric";
@@ -905,7 +905,7 @@ public partial class ReportExportService
         var ws = workbook.Worksheets.Add(sheet);
         TsApplyDefaults(ws);
 
-        int row = TsTitleBar(ws, $"WEEKLY VAN SALES  |  {MgmtPeriod(report).ToUpperInvariant()}", lastCol, now);
+        int row = MgmtTitleBar(ws, $"WEEKLY VAN SALES  |  {MgmtPeriod(report).ToUpperInvariant()}", lastCol, now);
         var week = VanManagementReportBuilder.WeekOf(report, weekStart);
 
         if (week is not null)
@@ -994,7 +994,7 @@ public partial class ReportExportService
         var ws = workbook.Worksheets.Add(sheet);
         TsApplyDefaults(ws);
 
-        int row = TsTitleBar(ws, $"{MgmtPeriod(report).ToUpperInvariant()}  |  ROUTE SALES RANKING", lastCol, now);
+        int row = MgmtTitleBar(ws, $"{MgmtPeriod(report).ToUpperInvariant()}  |  ROUTE SALES RANKING", lastCol, now);
         var routes = report.Routes;
 
         row = MgmtKpiStrip(ws, row, lastCol,
@@ -1049,11 +1049,11 @@ public partial class ReportExportService
         TsApplyDefaults(ws);
 
         var products = report.Products;
-        int row = TsTitleBar(ws, $"{report.ProductGroupName!.ToUpperInvariant()}  |  UNITS AND SALES VALUE", lastCol, now);
+        int row = MgmtTitleBar(ws, $"{report.ProductGroupName!.ToUpperInvariant()}  |  UNITS AND SALES VALUE", lastCol, now);
 
         row = MgmtKpiStrip(ws, row, lastCol,
             ("Units", products.Units, MgmtWhole, null),
-            ("Value With VAT", products.Value, MgmtMoney, null),
+            ("Value Before VAT", products.Value, MgmtMoney, null),
             ("Share Of Van Sales", report.Total.Sales > 0 ? (double)(products.Value / report.Total.Sales) : null, MgmtRate, null),
             ("Units On No Route", products.UnitsOutsideRoutes, MgmtWhole, products.UnitsOutsideRoutes > 0 ? TsOrange : null));
 
@@ -1089,7 +1089,7 @@ public partial class ReportExportService
             width: MgmtChartWidth * 2 + MgmtChartGap, height: 380);
         row = MgmtChartBand(row, 380);
 
-        row = MgmtNote(ws, row, lastCol, "Counted from the van invoices' lines in the unit each was sold in. Value is US dollars with VAT, the same money as van sales.");
+        row = MgmtNote(ws, row, lastCol, "Counted from the van invoices' lines in the unit each was sold in. Value is US dollars before VAT, the same money as van sales.");
         row++;
 
         TsSectionTitle(ws, row, lastCol, "BY TRUCK");
@@ -1098,7 +1098,7 @@ public partial class ReportExportService
         [
             new("Truck", truck => truck.RouteName),
             new("Units", truck => truck.Units, FormatCount),
-            new("Value With VAT", truck => truck.Value, FormatUsd)
+            new("Value Before VAT", truck => truck.Value, FormatUsd)
         ], total: ["ALL TRUCKS", products.Units, products.Value]);
 
         TsSectionTitle(ws, row, lastCol, "BY ITEM");
@@ -1108,7 +1108,7 @@ public partial class ReportExportService
             new("SAP Code", item => item.ItemCode),
             new("Item", item => item.ItemName),
             new("Units", item => item.Units, FormatCount),
-            new("Value With VAT", item => item.Value, FormatUsd)
+            new("Value Before VAT", item => item.Value, FormatUsd)
         ]);
 
         TsSectionTitle(ws, row, lastCol, "DAILY UNITS AND VALUE");
@@ -1117,7 +1117,7 @@ public partial class ReportExportService
         [
             new("Date", item => item.Date, FormatDayDate),
             new("Units", item => item.Units, FormatCount),
-            new("Value With VAT", item => item.Value, FormatUsd)
+            new("Value Before VAT", item => item.Value, FormatUsd)
         ]);
 
         TsFinalize(ws, lastCol);
@@ -1134,7 +1134,7 @@ public partial class ReportExportService
         TsApplyDefaults(ws);
 
         var breakages = report.Breakages;
-        int row = TsTitleBar(ws, $"VAN SALES  |  MARKET BREAKAGES  —  {MgmtPeriod(report).ToUpperInvariant()}", lastCol, now);
+        int row = MgmtTitleBar(ws, $"VAN SALES  |  MARKET BREAKAGES  —  {MgmtPeriod(report).ToUpperInvariant()}", lastCol, now);
 
         row = MgmtKpiStrip(ws, row, lastCol,
             ("Reported SKU Lines", breakages.Lines.Count, MgmtWhole, null),
@@ -1401,9 +1401,21 @@ public partial class ReportExportService
         cell.Style.Font.Italic = true;
         cell.Style.Font.FontColor = TsTextMuted;
         cell.Style.Alignment.WrapText = true;
-        ws.Row(row).Height = text.Length > 140 ? 30 : 16;
+        ws.Row(row).Height = text.Length switch
+        {
+            > 260 => 42,
+            > 140 => 30,
+            _ => 16
+        };
         return row + 1;
     }
+
+    /// <summary>What every amount on the management sheets is, said in each title so a sheet copied out of the book still says it.</summary>
+    private const string MgmtMoneyBasis = "US$ BEFORE VAT";
+
+    /// <summary>A management sheet's title bar, naming its money as <see cref="MgmtMoneyBasis"/>.</summary>
+    private static int MgmtTitleBar(IXLWorksheet ws, string title, int lastCol, DateTime now) =>
+        TsTitleBar(ws, $"{title}  |  {MgmtMoneyBasis}", lastCol, now);
 
     private static string MgmtPeriod(VanManagementReport report)
     {

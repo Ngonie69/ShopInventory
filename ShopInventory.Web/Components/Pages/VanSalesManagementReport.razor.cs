@@ -157,7 +157,7 @@ public partial class VanSalesManagementReport : IDisposable
 
         try
         {
-            var truckTask = VanSalesReportService.GetDailyTruckReportAsync(from, to, token);
+            var truckTask = VanSalesReportService.GetDailyTruckReportBeforeVatAsync(from, to, token);
             var extrasTask = VanSalesReportService.GetManagementExtrasAsync(from, to, ItemCodesOf(SelectedGroup), token);
 
             var truckResult = await truckTask;

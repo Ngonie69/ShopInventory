@@ -333,6 +333,58 @@ public sealed class VanDailyTruckReportTests : IDisposable
         Assert.Null(Day(report, _west1, Friday).OtherCurrencyCodes);
     }
 
+    /// <summary>
+    /// The management report counts before VAT. A sale is taken back by its own VAT, and so is every figure
+    /// built from it; a target and account sales, typed with VAT as one figure, at the standard rate; and
+    /// the cash declared at End Day, which has its VAT in it, is not given at all. Nothing else moves.
+    /// </summary>
+    [Fact]
+    public async Task Before_vat_every_amount_is_without_it()
+    {
+        AddDay(Rep, Thursday, declaredCash: 115.50m);
+        AddSale(Rep, Thursday, "SHOP1", 100m);
+        AddSale(Rep, Thursday, "SHOP2", 1000m, currency: "ZWG");
+        AddSale(Rep, Friday, "SHOP3", 40m, paymentMethod: "Ecocash");
+        AddSale(Loose, Thursday, "ELSEWHERE", 100m);
+        _context.VanTruckDayEntries.Add(new VanTruckDayEntryEntity { RouteId = _west1.Id, TradingDate = Monday, AccountSales = 388m });
+        await _context.SaveChangesAsync();
+
+        var withVat = await ReportAsync();
+        var report = await ReportAsync(beforeVat: true);
+
+        Assert.False(withVat.AmountsBeforeVat);
+        Assert.Null(withVat.TargetVatRate);
+        Assert.True(report.AmountsBeforeVat);
+        Assert.Equal(0.155m, report.TargetVatRate);
+
+        var thursday = Day(report, _west1, Thursday);
+        Assert.Equal((100m, 100m, 1000m), (thursday.Sales, thursday.Cash, thursday.OtherCurrencySales));
+        Assert.Equal(115.50m, Day(withVat, _west1, Thursday).Sales);
+
+        // 2,500 a day with VAT is 2,164.50 before it.
+        Assert.Equal(2164.50m, thursday.DailySalesTarget);
+        Assert.Null(thursday.DeclaredTotal);
+        Assert.Equal(115.50m, Day(withVat, _west1, Thursday).DeclaredTotal);
+
+        Assert.Equal(40m, Day(report, _west1, Friday).Ecocash);
+        Assert.Equal(335.93m, Day(report, _west1, Monday).AccountSales);
+        Assert.Equal(100m, report.SalesOutsideRoutes);
+        Assert.Equal(100m, report.SalesOutsideRoutesByTender.Cash);
+
+        var west1 = report.Trucks.Single(truck => truck.RouteId == _west1.Id);
+        Assert.Equal((140m, 40m, 335.93m), (west1.Sales, west1.Ecocash, west1.AccountSales));
+        Assert.Equal((2164.50m, 10822.51m), (west1.DailySalesTarget, west1.PeriodTarget));
+        Assert.Equal(10682.51m, west1.BalanceToTarget);
+
+        // The fleet's target is its live trucks' before VAT, added up: 10,822.51 and 12,987.01.
+        Assert.Equal(23809.52m, report.Total.PeriodTarget);
+        Assert.Equal(140m, report.Total.Sales);
+
+        Assert.Equal(
+            withVat.Days.Select(day => (day.RouteId, day.TradingDate, day.SalesCount, day.HasActivity, day.NotReported)),
+            report.Days.Select(day => (day.RouteId, day.TradingDate, day.SalesCount, day.HasActivity, day.NotReported)));
+    }
+
     // --- The period ---
 
     [Fact]
@@ -526,10 +578,10 @@ public sealed class VanDailyTruckReportTests : IDisposable
 
     private GetVanDailyTruckReportHandler Handler() => new(_context, Options.Create(new TaxSettings()));
 
-    private async Task<VanDailyTruckReportResult> ReportAsync()
+    private async Task<VanDailyTruckReportResult> ReportAsync(bool beforeVat = false)
     {
         var result = await Handler().Handle(
-            new GetVanDailyTruckReportQuery(Thursday, Wednesday), CancellationToken.None);
+            new GetVanDailyTruckReportQuery(Thursday, Wednesday, beforeVat), CancellationToken.None);
 
         Assert.False(result.IsError, result.IsError ? result.FirstError.Description : null);
         return result.Value;
@@ -581,10 +633,12 @@ public sealed class VanDailyTruckReportTests : IDisposable
         int? close = null,
         int planned = 0,
         string? area = null,
-        DateTime? returnedAtUtc = null)
+        DateTime? returnedAtUtc = null,
+        decimal? declaredCash = null)
     {
         _context.VanRouteDays.Add(new VanRouteDayEntity
         {
+            DeclaredCash = declaredCash,
             UserId = rep,
             Username = "rep",
             TradingDate = day,

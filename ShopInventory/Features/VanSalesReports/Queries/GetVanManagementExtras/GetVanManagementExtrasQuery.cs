@@ -37,14 +37,17 @@ public sealed record VanManagementExtrasResult(
 /// <param name="ItemCode">The item.</param>
 /// <param name="ItemName">The item's description as sold; null when none was recorded.</param>
 /// <param name="Units">Quantity in the unit it was sold in.</param>
-/// <param name="Value">The lines' value, VAT included.</param>
+/// <param name="ValueBeforeVat">
+/// The lines' value before VAT: the same money as the daily truck report's sales before VAT, which is
+/// how the management report counts them.
+/// </param>
 public sealed record VanProductDayDto(
     int RouteId,
     DateTime TradingDate,
     string ItemCode,
     string? ItemName,
     decimal Units,
-    decimal Value);
+    decimal ValueBeforeVat);
 
 /// <summary>One line of a market breakage report.</summary>
 /// <param name="BreakageId">The report the line belongs to.</param>

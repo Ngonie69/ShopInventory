@@ -78,23 +78,23 @@ public sealed class VanManagementExtrasTests : IDisposable
     }
 
     /// <summary>
-    /// The value is the same money as the truck report's sales: VAT included. A day that sold nothing but
-    /// the chosen product must come to the truck report's figure for that day, to the cent.
+    /// The value is the same money as the management report's sales: before VAT. A day that sold nothing
+    /// but the chosen product must come to the truck report's figure before VAT for that day, to the cent.
     /// </summary>
     [Fact]
-    public async Task Product_value_is_the_same_money_as_the_truck_reports_sales()
+    public async Task Product_value_is_the_same_money_as_the_truck_reports_sales_before_vat()
     {
         AddSale(Rep, Tuesday, (Shamiso, 3m, 6.29m));
         await _context.SaveChangesAsync();
 
         var extras = await ExtrasAsync(Shamiso);
         var truck = await new GetVanDailyTruckReportHandler(_context, Options.Create(new TaxSettings()))
-            .Handle(new GetVanDailyTruckReportQuery(Monday, Friday), CancellationToken.None);
+            .Handle(new GetVanDailyTruckReportQuery(Monday, Friday, BeforeVat: true), CancellationToken.None);
 
         var day = truck.Value.Days.Single(row => row.RouteId == _west1.Id && row.TradingDate == Tuesday);
 
-        Assert.True(extras.Products.Single().Value > 3m * 6.29m, "the value is grossed up for VAT");
-        Assert.Equal(day.Sales, extras.Products.Single().Value);
+        Assert.Equal(18.87m, extras.Products.Single().ValueBeforeVat);
+        Assert.Equal(day.Sales, extras.Products.Single().ValueBeforeVat);
     }
 
     [Fact]

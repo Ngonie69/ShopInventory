@@ -4342,9 +4342,11 @@ day, and a period summary against target.
 |-----------|---------|-------|
 | `fromDate` | first of this month | Inclusive CAT trading day |
 | `toDate` | last of this month | Inclusive CAT trading day. The period may be at most 93 days |
+| `beforeVat` | `false` | `true` puts every amount before VAT, as the management report counts (see below) |
 
 **Response:** `VanDailyTruckReportResult` — `fromDate`, `toDate`, `generatedAtUtc`, `workingDays`,
-`workingDaysElapsed`, `trucks`, `days`, `total`, `exceptions`, `salesOutsideRoutes`. Each truck carries
+`workingDaysElapsed`, `trucks`, `days`, `total`, `exceptions`, `salesOutsideRoutes`,
+`amountsBeforeVat` and `targetVatRate`. Each truck carries
 `businessPartnerCode`: the van account most of the route's active reps are assigned to (null when none
 is), so a client can name the truck by its SAP business partner.
 
@@ -4353,6 +4355,13 @@ pooled across them. Money is US dollars and **includes VAT**: an online van sale
 tax and is grossed up as it is read, from its signed receipt where it has one and from its lines
 at each line's VAT rate where it has not. Takings in another currency are in
 `otherCurrencySales` and in none of the dollar figures.
+
+With `beforeVat=true` every amount is before VAT and `amountsBeforeVat` is `true`. Each sale is
+taken back by its own VAT (the receipt's, or its lines' at each line's rate), so a zero-rated line
+keeps its whole value; the tenders, `otherCurrencySales` and `salesOutsideRoutes` follow the sales.
+The targets and `accountSales` are typed with VAT as single figures, so they are taken back at the
+standard rate, which `targetVatRate` states (`Tax:VatRate`), to the cent. `declaredTotal` is null:
+it is money counted, with its VAT in it. Gross profit is before VAT either way.
 
 `days` holds a row for every Monday-to-Friday day so far for every live route, traded or not, and
 for any other day a truck traded on. A truck that reported nothing therefore shows as a run of
@@ -4414,8 +4423,8 @@ how many of a chosen set of products each truck sold each day, and the market br
 | `items` | none | Comma-separated item codes to count. None counts nothing and still returns the breakages |
 
 **Response:** `VanManagementExtrasResult` — `fromDate`, `toDate`, `products` (one row per
-`routeId`, `tradingDate` and `itemCode`, with `units` in the unit sold and `value` in US dollars
-with VAT), `breakages` (one row per breakage line: `routeId`, `tradingDate`, `reportedBy`,
+`routeId`, `tradingDate` and `itemCode`, with `units` in the unit sold and `valueBeforeVat` in US
+dollars before VAT, the same money as the truck report's `sales` with `beforeVat=true`), `breakages` (one row per breakage line: `routeId`, `tradingDate`, `reportedBy`,
 `customerName`, `itemCode`, `reason`, `units`, `isConfirmed`, `status`, `valueBeforeVat`) and
 `productUnitsOutsideRoutes`.
 

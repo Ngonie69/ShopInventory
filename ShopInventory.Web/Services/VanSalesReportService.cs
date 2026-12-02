@@ -88,8 +88,14 @@ public interface IVanSalesReportService
     Task<ReportResult<VanDailyTruckReportResponse>> GetDailyTruckReportAsync(DateTime fromDate, DateTime toDate, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// The daily truck report with every amount before VAT, which is how the management report counts. A
+    /// report that comes back with VAT is a failure, not a report: its figures would be read as before VAT.
+    /// </summary>
+    Task<ReportResult<VanDailyTruckReportResponse>> GetDailyTruckReportBeforeVatAsync(DateTime fromDate, DateTime toDate, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// What the management report needs beyond the truck report: the chosen products sold per truck per
-    /// day, and the market breakages each truck brought back.
+    /// day, before VAT, and the market breakages each truck brought back.
     /// </summary>
     Task<ReportResult<VanManagementExtrasResponse>> GetManagementExtrasAsync(
         DateTime fromDate, DateTime toDate, IReadOnlyCollection<string> itemCodes, CancellationToken cancellationToken = default);
@@ -465,6 +471,25 @@ public class VanSalesReportService(HttpClient httpClient, ILogger<VanSalesReport
             $"api/van-sales/truck-report?fromDate={fromDate:yyyy-MM-dd}&toDate={toDate:yyyy-MM-dd}",
             "daily truck report",
             cancellationToken);
+    }
+
+    public async Task<ReportResult<VanDailyTruckReportResponse>> GetDailyTruckReportBeforeVatAsync(DateTime fromDate, DateTime toDate, CancellationToken cancellationToken = default)
+    {
+        var result = await GetReportAsync<VanDailyTruckReportResponse>(
+            $"api/van-sales/truck-report?fromDate={fromDate:yyyy-MM-dd}&toDate={toDate:yyyy-MM-dd}&beforeVat=true",
+            "daily truck report",
+            cancellationToken);
+
+        // An API older than the option ignores it and answers with VAT. Its figures under before-VAT
+        // headings would be wrong by the VAT and look right, so they are refused, not shown.
+        if (result.Value is { AmountsBeforeVat: false })
+        {
+            logger.LogWarning("The API answered the truck report before VAT with amounts that include VAT; it predates the beforeVat option.");
+            return ReportResult<VanDailyTruckReportResponse>.Failure(
+                "The server sent the van figures with VAT, and this report counts them before VAT. Update the API to the same version as the web app.");
+        }
+
+        return result;
     }
 
     public async Task<ReportResult<VanManagementExtrasResponse>> GetManagementExtrasAsync(

@@ -25,8 +25,8 @@
             <h2 class="vs-title">Management report</h2>
             <p class="vs-subtitle">
                 The month against target, what is driving it and what to look at: the office's van sales
-                workbook, counted from the handsets and the invoices. Sales are US dollars with VAT and include
-                Ecocash; account sales are shown on their own and are not in van sales.
+                workbook, counted from the handsets and the invoices. Every amount is US dollars before VAT. Van
+                sales include Ecocash; account sales are shown on their own and are not in van sales.
             </p>
         </div>
         <div class="vs-actions">
@@ -89,7 +89,7 @@
             </div>
             <div class="vs-summary-cell" id="vsm-month-target">
                 <div class="vs-summary-value">@Money(total.PeriodTarget)</div>
-                <div class="vs-summary-label">Month target with VAT · @Money(VanManagementReport.BeforeVat(total.PeriodTarget)) before VAT</div>
+                <div class="vs-summary-label">Month target</div>
             </div>
             <div class="vs-summary-cell">
                 <div class="vs-summary-value">@Percent(total.TargetAchieved)</div>
@@ -258,8 +258,7 @@
                 <thead>
                     <tr>
                         <th>Truck</th>
-                        <th class="vs-num">Target with VAT</th>
-                        <th class="vs-num">Target before VAT</th>
+                        <th class="vs-num">Month target</th>
                         <th class="vs-num">Van sales to date</th>
                         <th class="vs-num">Balance</th>
                         <th>% of target</th>
@@ -280,7 +279,6 @@
                         <tr>
                             <td class="vs-primary">@truck.RouteName</td>
                             <td class="vs-num">@Money(truck.PeriodTarget)</td>
-                            <td class="vs-num">@Money(VanManagementReport.BeforeVat(truck.PeriodTarget))</td>
                             <td class="vs-num">@Cents(truck.Sales)</td>
                             <td class="vs-num">@Cents(truck.BalanceToTarget)</td>
                             <td>@Achieved(truck.TargetAchieved)</td>
@@ -300,7 +298,6 @@
                     <tr class="vsm-total">
                         <td>All trucks</td>
                         <td class="vs-num">@Money(report.Total.PeriodTarget)</td>
-                        <td class="vs-num">@Money(VanManagementReport.BeforeVat(report.Total.PeriodTarget))</td>
                         <td class="vs-num">@Cents(report.Total.Sales)</td>
                         <td class="vs-num">@Cents(report.Total.BalanceToTarget)</td>
                         <td>@Achieved(report.Total.TargetAchieved)</td>
@@ -318,14 +315,16 @@
             </table>
         </div>
         <p class="vsp-note" id="vsm-target-vat-note">
-            Targets are set with VAT, as van sales are counted. Before VAT is the target taken back at the standard
-            @VanManagementReport.TargetVatRateText rate; balance and % of target are against the target with VAT.
+            @report.AmountsNote Balance and % of target set the van sales against the target, both before VAT.
         </p>
 
         <div class="vsm-grid">
             <div class="vsm-card" id="vsm-payments">
                 <h3 class="vsp-heading">Month-to-date payment summary</h3>
-                <p class="vsp-note">Ecocash is part of van sales. Cash sales are van sales less Ecocash; account deliveries are separate.</p>
+                <p class="vsp-note">
+                    Ecocash is part of van sales. Cash sales are van sales less Ecocash; account deliveries are separate.
+                    Each tender is the sales paid that way before VAT, so it is less than the money taken by the VAT on it.
+                </p>
                 <dl class="vsm-facts">
                     <dt>Van sales total</dt><dd><b>@Cents(report.Payments.VanSales)</b></dd>
                     <dt>Ecocash</dt><dd>@Cents(report.Payments.Ecocash)</dd>
@@ -734,7 +733,7 @@
                 </div>
                 <div class="vs-summary-cell">
                     <div class="vs-summary-value">@Cents(products.Value)</div>
-                    <div class="vs-summary-label">Sales value with VAT</div>
+                    <div class="vs-summary-label">Sales value before VAT</div>
                 </div>
                 <div class="vs-summary-cell">
                     <div class="vs-summary-value">@Percent(report.Total.Sales > 0 ? (double)(products.Value / report.Total.Sales) : null)</div>
@@ -751,7 +750,7 @@
                 <div class="vsm-card">
                     <h3 class="vsp-heading">By truck</h3>
                     <table class="vs-table vsm-table">
-                        <thead><tr><th>Truck</th><th class="vs-num">Units</th><th class="vs-num">Value with VAT</th></tr></thead>
+                        <thead><tr><th>Truck</th><th class="vs-num">Units</th><th class="vs-num">Value before VAT</th></tr></thead>
                         <tbody>
                             @foreach (var truck in products.Trucks.OrderByDescending(truck => truck.Units))
                             {
@@ -774,7 +773,7 @@
                     else
                     {
                         <table class="vs-table vsm-table">
-                            <thead><tr><th>Item</th><th class="vs-num">Units</th><th class="vs-num">Value with VAT</th></tr></thead>
+                            <thead><tr><th>Item</th><th class="vs-num">Units</th><th class="vs-num">Value before VAT</th></tr></thead>
                             <tbody>
                                 @foreach (var item in products.Items)
                                 {
