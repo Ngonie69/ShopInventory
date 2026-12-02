@@ -46,7 +46,7 @@ namespace ShopInventory.Tests;
 /// </remarks>
 public sealed class ApiKeyWithUserTokenPermissionTests
 {
-    private const string WebApiKey = "web-app-test-key";
+    internal const string WebApiKey = "web-app-test-key";
     private const string Issuer = "ShopInventory.Tests";
     private const string Audience = "ShopInventory.Tests.Clients";
 
@@ -202,9 +202,10 @@ public sealed class ApiKeyWithUserTokenPermissionTests
 
     /// <summary>
     /// Runs the API's "ApiAccess" policy — built the way Program.cs builds it — through the evaluator the
-    /// authorization middleware uses, and returns the request with the principal it produced.
+    /// authorization middleware uses, and returns the request with the principal it produced. Shared with
+    /// the tests that check who a request from the Web names (<see cref="WebCallerNameTests"/>).
     /// </summary>
-    private static async Task<HttpContext> AuthenticateAsync(
+    internal static async Task<HttpContext> AuthenticateAsync(
         string? apiKey,
         string? bearerToken,
         IUserManagementService users)
@@ -258,7 +259,7 @@ public sealed class ApiKeyWithUserTokenPermissionTests
     }
 
     /// <summary>The claims <c>AuthService.GenerateAccessToken</c> issues, signed the same way.</summary>
-    private static string UserToken(Guid userId, string role)
+    internal static string UserToken(Guid userId, string role)
     {
         var claims = new[]
         {

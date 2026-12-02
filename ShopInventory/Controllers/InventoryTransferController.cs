@@ -39,7 +39,7 @@ namespace ShopInventory.Controllers;
 // transfer approvers (UserRoles.InventoryTransferRoles on /inventory-transfers) for the rest.
 [Route("api/[controller]")]
 [Authorize(Policy = "ApiAccess")]
-public class InventoryTransferController(IMediator mediator) : ApiControllerBase
+public class InventoryTransferController(IMediator mediator, ICallerAccountReader callerAccounts) : ApiControllerBase
 {
     /// <summary>
     /// Submits an inventory transfer. The transfer is held and only posts to SAP once every
@@ -388,7 +388,7 @@ public class InventoryTransferController(IMediator mediator) : ApiControllerBase
             return Unauthorized();
 
         var result = await mediator.Send(
-            new ConvertTransferRequestCommand(docEntry, userId.Value, Username: User.Identity?.Name), cancellationToken);
+            new ConvertTransferRequestCommand(docEntry, userId.Value, Username: await CallerAuditName.ResolveAsync(callerAccounts, User, cancellationToken)), cancellationToken);
         return result.Match(
             value => value.Transfer is null
                 ? Ok(value)

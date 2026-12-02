@@ -28,7 +28,7 @@ namespace ShopInventory.Controllers;
 [Authorize(Policy = "ApiAccess")]
 [Authorize(Roles = "Admin,StockController,WashBay,DepotController,ShopStock")]
 [Produces("application/json")]
-public sealed class SapTransferApprovalController(IMediator mediator) : ApiControllerBase
+public sealed class SapTransferApprovalController(IMediator mediator, ICallerAccountReader callerAccounts) : ApiControllerBase
 {
     /// <summary>
     /// The approved transfer and transfer request drafts still waiting to be added, newest first.
@@ -123,7 +123,7 @@ public sealed class SapTransferApprovalController(IMediator mediator) : ApiContr
                 request.Decision,
                 request.Remarks,
                 userId.Value,
-                User.Identity?.Name ?? "unknown",
+                await CallerAuditName.ResolveAsync(callerAccounts, User, cancellationToken),
                 clientRequestId),
             cancellationToken);
         return result.Match(Ok, Problem);
@@ -154,7 +154,11 @@ public sealed class SapTransferApprovalController(IMediator mediator) : ApiContr
             : Request.Headers.TryGetValue("Idempotency-Key", out var values) ? values.FirstOrDefault() : null;
 
         var result = await mediator.Send(
-            new AddApprovedSapTransferCommand(draftEntry, userId.Value, User.Identity?.Name ?? "unknown", clientRequestId),
+            new AddApprovedSapTransferCommand(
+                draftEntry,
+                userId.Value,
+                await CallerAuditName.ResolveAsync(callerAccounts, User, cancellationToken),
+                clientRequestId),
             cancellationToken);
         return result.Match(Ok, Problem);
     }

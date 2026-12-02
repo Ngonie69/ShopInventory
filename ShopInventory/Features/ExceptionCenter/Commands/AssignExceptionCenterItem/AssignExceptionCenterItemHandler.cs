@@ -1,15 +1,21 @@
-using System.Security.Claims;
 using ErrorOr;
 using MediatR;
 using Microsoft.AspNetCore.Http;
 using ShopInventory.Common.Errors;
+using ShopInventory.Common.Security;
 using ShopInventory.Data;
 
 namespace ShopInventory.Features.ExceptionCenter.Commands.AssignExceptionCenterItem;
 
+/// <remarks>
+/// Assigns the item to the caller, named from their account (<see cref="CallerAuditName"/>). The
+/// request's own name is the Web's integration key, which put every assignment under "MainIntegration"
+/// and left the Web's "Mine" filter empty. A request with no person behind it is refused.
+/// </remarks>
 public sealed class AssignExceptionCenterItemHandler(
     ApplicationDbContext context,
     IHttpContextAccessor httpContextAccessor,
+    ICallerAccountReader callerAccounts,
     ILogger<AssignExceptionCenterItemHandler> logger
 ) : IRequestHandler<AssignExceptionCenterItemCommand, ErrorOr<Success>>
 {
@@ -23,8 +29,10 @@ public sealed class AssignExceptionCenterItemHandler(
             return Errors.ExceptionCenter.ItemNotFound(command.Source, command.ItemKey);
         }
 
-        var (userId, username) = ResolveCurrentUser();
-        if (string.IsNullOrWhiteSpace(username) || string.Equals(username, "Unknown", StringComparison.OrdinalIgnoreCase))
+        var principal = httpContextAccessor.HttpContext?.User;
+        var userId = UserClaimReader.GetUserId(principal);
+        var username = await CallerAuditName.ResolveAsync(callerAccounts, principal, cancellationToken);
+        if (userId is null || username is CallerAuditName.ServiceCaller or CallerAuditName.Unknown)
         {
             return Errors.ExceptionCenter.UpdateFailed("Assign", "Could not resolve the current user for assignment.");
         }
@@ -41,18 +49,5 @@ public sealed class AssignExceptionCenterItemHandler(
 
         logger.LogInformation("Assigned exception center item {Source}:{ItemKey} to {Username}", source, command.ItemKey, username);
         return Result.Success;
-    }
-
-    private (Guid? userId, string username) ResolveCurrentUser()
-    {
-        var user = httpContextAccessor.HttpContext?.User;
-        var username = user?.Identity?.Name
-            ?? user?.FindFirst(ClaimTypes.Name)?.Value
-            ?? "Unknown";
-
-        var userIdClaim = user?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        return Guid.TryParse(userIdClaim, out var userId)
-            ? (userId, username)
-            : (null, username);
     }
 }

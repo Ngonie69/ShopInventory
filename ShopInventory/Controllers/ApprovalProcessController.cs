@@ -18,7 +18,8 @@ namespace ShopInventory.Controllers;
 [Authorize(Policy = "ApiAccess")]
 public sealed class ApprovalProcessController(
     IInventoryTransferApprovalService approvalService,
-    IMediator mediator) : ApiControllerBase
+    IMediator mediator,
+    ICallerAccountReader callerAccounts) : ApiControllerBase
 {
     /// <summary>
     /// List the approval stage definitions
@@ -125,7 +126,7 @@ public sealed class ApprovalProcessController(
         {
             var result = await mediator.Send(
                 new ConvertTransferRequestCommand(
-                    docEntry, userId.Value, request.StageId, request.Remarks, request.GenerateDocument, User.Identity?.Name),
+                    docEntry, userId.Value, request.StageId, request.Remarks, request.GenerateDocument, await CallerAuditName.ResolveAsync(callerAccounts, User, cancellationToken)),
                 cancellationToken);
             return result.Match(value => Ok(value), errors => Problem(errors));
         }
