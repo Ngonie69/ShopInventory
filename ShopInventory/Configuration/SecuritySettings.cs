@@ -31,6 +31,16 @@ public class SecuritySettings
     public int MaxFailedLoginAttempts { get; set; } = 5;
 
     /// <summary>
+    /// Failed sign-ins from one address, across every account name, before the address is locked.
+    /// </summary>
+    /// <remarks>
+    /// Every till in a shop shares the shop's public address, so this has to sit well above what a
+    /// shop's honest mistakes add up to in <see cref="LockoutDurationMinutes"/>; one account's
+    /// mistakes are held by <see cref="MaxFailedLoginAttempts"/>. See <see cref="Services.SignInThrottle"/>.
+    /// </remarks>
+    public int MaxFailedLoginAttemptsPerIpAddress { get; set; } = 25;
+
+    /// <summary>
     /// Account lockout duration in minutes
     /// </summary>
     public int LockoutDurationMinutes { get; set; } = 15;
