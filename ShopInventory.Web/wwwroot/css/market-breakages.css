@@ -761,6 +761,106 @@
     vertical-align: 1px;
 }
 
+/* A product the office added, which the rep did not report: its tags carry
+   an "Added" mark in the accent, so it reads as the office's line rather than
+   the rep's, and one not yet sent has a remove button at the cell's end. */
+.mbk-dline {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+/* The code and its tags hold to one line, so the item column widens to take
+   them rather than dropping "Added" under the code on its own. The gap spaces
+   the tags, not their own margins. A long reason the rep typed is cut short
+   (the tag's title carries all of it) instead of stretching the table. */
+.mbk-dline-tags {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.mbk-dline-tags .mbk-reason,
+.mbk-dline-tags .mbk-added {
+    margin-left: 0;
+}
+
+.mbk-dline-tags .mbk-reason {
+    display: block;
+    max-width: 12em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.mbk-added {
+    display: inline-flex;
+    margin-left: 6px;
+    padding: 0 6px;
+    border-radius: var(--ops-r-sm);
+    font-size: 10.5px;
+    line-height: 17px;
+    color: var(--ops-accent);
+    background: rgba(var(--ops-accent-rgb), .14);
+    vertical-align: 1px;
+}
+
+.mbk .mbk-remove {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ops-mute-2);
+    cursor: pointer;
+    transition: background-color .13s, color .13s;
+}
+
+.mbk .mbk-remove:hover:not(:disabled) {
+    background: var(--ops-press);
+    color: var(--ops-fam-bad);
+}
+
+.mbk .mbk-remove:disabled {
+    opacity: .3;
+    cursor: not-allowed;
+}
+
+.mbk .mbk-remove svg {
+    width: 12px;
+    height: 12px;
+    stroke-width: 2.4;
+}
+
+/* Adding a product: the reason it goes in under, then the product search.
+   Picking a product puts it in the count above, uncounted, so the dashed
+   stepper draws the eye to it next. One column at phone width. */
+.mbk-add {
+    display: grid;
+    gap: 6px;
+    margin-top: var(--ops-s3);
+}
+
+.mbk-add-row {
+    display: grid;
+    grid-template-columns: minmax(120px, 150px) minmax(0, 1fr);
+    gap: var(--ops-s2);
+    align-items: start;
+}
+
+@media (max-width: 520px) {
+    .mbk-add-row {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
 /* The stepper: minus, the count box, plus, in one well the height of a row
    control. An uncounted line is outlined dashed in the accent so the eye
    finds what is left. */

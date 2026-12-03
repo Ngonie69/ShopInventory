@@ -22,6 +22,7 @@ public sealed class ConfirmMarketBreakageHandler(
             var (success, message, value) = await breakageService.ConfirmAsync(request.Id, new ConfirmMarketBreakageRequestDto
             {
                 Lines = request.Lines.ToList(),
+                AddedLines = request.AddedLines.ToList(),
                 Remarks = string.IsNullOrWhiteSpace(request.Remarks) ? null : request.Remarks.Trim()
             });
 
@@ -41,12 +42,16 @@ public sealed class ConfirmMarketBreakageHandler(
     {
         try
         {
-            var counted = request.Lines.Sum(line => line.ConfirmedQuantity);
+            var counted = request.Lines.Sum(line => line.ConfirmedQuantity)
+                + request.AddedLines.Sum(line => line.ConfirmedQuantity);
+            var added = request.AddedLines.Count == 0
+                ? string.Empty
+                : $", adding {string.Join(", ", request.AddedLines.Select(line => $"{line.ItemCode} x {line.ConfirmedQuantity:0.##}"))} the rep did not report";
             await auditService.LogAsync(
                 AuditActions.ConfirmMarketBreakage,
                 "MarketBreakage",
                 request.Id.ToString(),
-                $"Confirmed breakage report {request.Id}: {counted:0.##} unit(s) counted"
+                $"Confirmed breakage report {request.Id}: {counted:0.##} unit(s) counted{added}"
                     + (docNum is int number ? $", transfer #{number} to returns." : ".")
                     + $" {message}",
                 success,

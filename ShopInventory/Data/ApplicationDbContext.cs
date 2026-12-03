@@ -505,7 +505,9 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
     {
       entity.ToTable("MarketBreakageLines", t =>
       {
-        t.HasCheckConstraint("CK_MarketBreakageLines_ReportedQuantity_Positive", "\"ReportedQuantity\" > 0");
+        // A line the rep sent reported something; only a line the office added may report nothing.
+        t.HasCheckConstraint("CK_MarketBreakageLines_ReportedQuantity_Positive",
+          "\"ReportedQuantity\" > 0 OR (\"ReportedQuantity\" = 0 AND \"AddedByUserId\" IS NOT NULL)");
         t.HasCheckConstraint("CK_MarketBreakageLines_ConfirmedQuantity_NonNegative", "\"ConfirmedQuantity\" IS NULL OR \"ConfirmedQuantity\" >= 0");
       });
     });

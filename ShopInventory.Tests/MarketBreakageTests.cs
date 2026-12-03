@@ -600,13 +600,135 @@ public sealed class MarketBreakageTests : IDisposable
         Assert.Equal("MarketBreakage.SapDisabled", result.FirstError.Code);
     }
 
+    // ---- Lines the office adds -----------------------------------------------------------------
+
+    [Fact]
+    public async Task A_product_the_rep_did_not_report_is_added_and_moved_in_the_same_transfer()
+    {
+        var id = await GivenReportAsync(("MILK500", 3m));
+        var lines = await LineIdsAsync(id);
+        var sap = new FakeSap();
+
+        var result = await ConfirmAdding(id, sap, [Added("Yog160", 2m, "Leaking")], (lines[0], 3m));
+
+        Assert.False(result.IsError);
+        var transfer = Assert.Single(sap.Requests);
+        Assert.Equal([("MILK500", 3m), ("Yog160", 2m)], transfer.Lines!.Select(line => (line.ItemCode, line.Quantity)));
+
+        // Recorded as the office's line: nothing reported, the count, and who added it. The code is
+        // kept as SAP's item list spells it.
+        var saved = await ReloadAsync(id);
+        var added = saved.Lines.Single(line => line.ItemCode == "Yog160");
+        Assert.Equal((0m, 2m), (added.ReportedQuantity, added.ConfirmedQuantity));
+        Assert.Equal(("Office Clerk", Office), (added.AddedByName, added.AddedByUserId));
+        Assert.Equal(("Yog160 description", "Leaking"), (added.ItemDescription, added.Reason));
+        Assert.Equal(1, added.LineNum);
+        Assert.Null(saved.Lines.Single(line => line.ItemCode == "MILK500").AddedByName);
+
+        var line = Assert.Single(result.Value.Breakage.Lines, line => line.ItemCode == "Yog160");
+        Assert.Equal("Office Clerk", line.AddedByName);
+    }
+
+    [Fact]
+    public async Task A_product_already_on_the_report_cannot_be_added_again()
+    {
+        var id = await GivenReportAsync(("MILK500", 3m));
+        var lines = await LineIdsAsync(id);
+        var sap = new FakeSap();
+
+        var result = await ConfirmAdding(id, sap, [Added("milk500", 1m)], (lines[0], 3m));
+
+        Assert.True(result.IsError);
+        Assert.Equal("MarketBreakage.LinesMismatch", result.FirstError.Code);
+        Assert.Contains("already on this report", result.FirstError.Description);
+        Assert.Empty(sap.Requests);
+
+        var saved = await ReloadAsync(id);
+        Assert.Equal(MarketBreakageStatuses.Pending, saved.Status);
+        Assert.Single(saved.Lines);
+    }
+
+    [Fact]
+    public async Task An_added_product_is_something_to_transfer_when_every_reported_line_counts_zero()
+    {
+        var id = await GivenReportAsync(("MILK500", 3m));
+        var lines = await LineIdsAsync(id);
+        var sap = new FakeSap();
+
+        var result = await ConfirmAdding(id, sap, [Added("YOG160", 4m)], (lines[0], 0m));
+
+        Assert.False(result.IsError);
+        var line = Assert.Single(Assert.Single(sap.Requests).Lines!);
+        Assert.Equal(("YOG160", 4m), (line.ItemCode, line.Quantity));
+    }
+
+    [Fact]
+    public async Task An_added_product_stays_on_a_refused_transfer_and_is_retried_as_an_ordinary_line()
+    {
+        var id = await GivenReportAsync(("MILK500", 3m));
+        var lines = await LineIdsAsync(id);
+        var store = BuildStore();
+
+        var failing = new FakeSap { Failure = new InvalidOperationException("SAP is down") };
+        var failed = await Confirm(id, failing, store, _context, "RETURNS", StockValidationResult.Success(),
+            [Added("YOG160", 2m)], (lines[0], 3m));
+        Assert.True(failed.IsError);
+
+        var afterFailure = await ReloadAsync(id);
+        Assert.Equal(MarketBreakageStatuses.TransferFailed, afterFailure.Status);
+        var kept = afterFailure.Lines.Single(line => line.ItemCode == "YOG160");
+        Assert.Equal(2m, kept.ConfirmedQuantity);
+
+        // The retry counts it by its line id like the rep's lines; adding it again would be refused.
+        await using var retryContext = new ApplicationDbContext(_options);
+        var sap = new FakeSap();
+        var retry = await Confirm(id, sap, store, retryContext, "RETURNS", StockValidationResult.Success(),
+            [], (lines[0], 3m), (kept.Id, 1m));
+
+        Assert.False(retry.IsError);
+        Assert.Equal([("MILK500", 3m), ("YOG160", 1m)], Assert.Single(sap.Requests).Lines!.Select(line => (line.ItemCode, line.Quantity)));
+        Assert.Equal(2, (await ReloadAsync(id)).Lines.Count);
+    }
+
+    [Fact]
+    public void The_validator_refuses_an_added_product_with_no_count_or_added_twice()
+    {
+        var validator = new ConfirmMarketBreakageValidator();
+        ConfirmMarketBreakageCommand Command(params AddMarketBreakageLineDto[] added) => new(
+            1, [new ConfirmMarketBreakageLineDto { LineId = 1, ConfirmedQuantity = 1m }], added, null, Office);
+
+        Assert.True(validator.Validate(Command(Added("YOG160", 1m))).IsValid);
+        Assert.False(validator.Validate(Command(Added("YOG160", 0m))).IsValid);
+        Assert.False(validator.Validate(Command(Added("", 1m))).IsValid);
+        Assert.False(validator.Validate(Command(Added("YOG160", 1m), Added("yog160", 2m))).IsValid);
+    }
+
+    [Fact]
+    public async Task The_van_stock_also_reads_the_products_the_office_is_adding()
+    {
+        var id = await GivenReportAsync(("MILK500", 3m));
+        List<string>? askedCodes = null;
+
+        var result = await Stock(id,
+            (_, codes) =>
+            {
+                askedCodes = codes;
+                return [new StockQuantityDto { ItemCode = "YOG160", InStock = 7m }];
+            },
+            extraItemCodes: ["YOG160", "milk500"]);
+
+        Assert.Equal(["MILK500", "YOG160"], askedCodes);
+        Assert.Equal(7m, result.Value.Items.Single(item => item.ItemCode == "YOG160").Available);
+    }
+
     // ---- Helpers -----------------------------------------------------------------------------
 
     private Task<ErrorOr.ErrorOr<MarketBreakageStockDto>> Stock(
         int id,
         Func<string, List<string>, List<StockQuantityDto>> readStock,
         IReadOnlyDictionary<string, decimal>? tillClaims = null,
-        bool sapEnabled = true)
+        bool sapEnabled = true,
+        IReadOnlyList<string>? extraItemCodes = null)
     {
         var sap = StubProxy.For<ISAPServiceLayerClient>((method, args) => method.Name switch
         {
@@ -623,7 +745,7 @@ public sealed class MarketBreakageTests : IDisposable
                 claims,
                 Options.Create(new SAPSettings { Enabled = sapEnabled }),
                 NullLogger<GetMarketBreakageStockHandler>.Instance)
-            .Handle(new GetMarketBreakageStockQuery(id), default);
+            .Handle(new GetMarketBreakageStockQuery(id, extraItemCodes), default);
     }
 
     private static async Task<List<StockQuantityDto>> ReadStockAsync(Func<List<StockQuantityDto>> read)
@@ -710,6 +832,24 @@ public sealed class MarketBreakageTests : IDisposable
     private static Task<ErrorOr.ErrorOr<MarketBreakageDecisionResultDto>> Confirm(
         int id, FakeSap sap, IIdempotencyRequestStore store, ApplicationDbContext context,
         string returnsWarehouse, StockValidationResult stock, params (int LineId, decimal Quantity)[] lines)
+        => Confirm(id, sap, store, context, returnsWarehouse, stock, [], lines);
+
+    private Task<ErrorOr.ErrorOr<MarketBreakageDecisionResultDto>> ConfirmAdding(
+        int id, FakeSap sap, IReadOnlyList<AddMarketBreakageLineDto> added, params (int LineId, decimal Quantity)[] lines)
+        => Confirm(id, sap, BuildStore(), _context, "RETURNS", StockValidationResult.Success(), added, lines);
+
+    private static AddMarketBreakageLineDto Added(string code, decimal quantity, string? reason = "Broken") => new()
+    {
+        ItemCode = code,
+        ItemDescription = code + " description",
+        Reason = reason,
+        ConfirmedQuantity = quantity
+    };
+
+    private static Task<ErrorOr.ErrorOr<MarketBreakageDecisionResultDto>> Confirm(
+        int id, FakeSap sap, IIdempotencyRequestStore store, ApplicationDbContext context,
+        string returnsWarehouse, StockValidationResult stock, IReadOnlyList<AddMarketBreakageLineDto> added,
+        params (int LineId, decimal Quantity)[] lines)
     {
         var handler = new ConfirmMarketBreakageHandler(
             context,
@@ -729,6 +869,7 @@ public sealed class MarketBreakageTests : IDisposable
             new ConfirmMarketBreakageCommand(
                 id,
                 lines.Select(line => new ConfirmMarketBreakageLineDto { LineId = line.LineId, ConfirmedQuantity = line.Quantity }).ToList(),
+                added,
                 "Counted at the depot",
                 Office),
             default);

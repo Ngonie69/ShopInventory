@@ -15,8 +15,12 @@ public interface IMarketBreakageService
 
     Task<(bool Success, string Message, MarketBreakageDetailDto? Value)> GetBreakageAsync(int id);
 
-    /// <summary>What the report's van holds of each item on it, live from SAP.</summary>
-    Task<(bool Success, string Message, MarketBreakageStockDto? Value)> GetStockAsync(int id);
+    /// <summary>
+    /// What the report's van holds of each item on it, live from SAP, and of any product the office
+    /// is adding to the count.
+    /// </summary>
+    Task<(bool Success, string Message, MarketBreakageStockDto? Value)> GetStockAsync(
+        int id, IReadOnlyCollection<string>? extraItemCodes = null);
 
     /// <summary>Every report the list holds for this status and search, with the lines.</summary>
     Task<(bool Success, string Message, MarketBreakageExportDto? Value)> GetExportAsync(string? status, string? search);
@@ -68,12 +72,16 @@ public sealed class MarketBreakageService(HttpClient httpClient, ILogger<MarketB
         }
     }
 
-    public async Task<(bool Success, string Message, MarketBreakageStockDto? Value)> GetStockAsync(int id)
+    public async Task<(bool Success, string Message, MarketBreakageStockDto? Value)> GetStockAsync(
+        int id, IReadOnlyCollection<string>? extraItemCodes = null)
     {
         const string fallback = "The van's stock could not be read.";
         try
         {
-            return await ReadAsync<MarketBreakageStockDto>($"api/market-breakages/{id}/stock", fallback);
+            var query = extraItemCodes is { Count: > 0 }
+                ? "?" + string.Join('&', extraItemCodes.Select(code => $"item={Uri.EscapeDataString(code)}"))
+                : string.Empty;
+            return await ReadAsync<MarketBreakageStockDto>($"api/market-breakages/{id}/stock{query}", fallback);
         }
         catch (Exception ex)
         {

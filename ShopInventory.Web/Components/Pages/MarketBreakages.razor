@@ -420,23 +420,47 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @foreach (var line in detail.Lines)
+                                    @foreach (var line in Lines)
                                     {
                                         var counted = CountedFor(line);
                                         var name = string.IsNullOrWhiteSpace(line.ItemDescription) ? line.ItemCode : line.ItemDescription;
-                                        <tr @key="line.Id">
+                                        var added = IsAdded(line);
+                                        <tr @key="line.Id" class="@(added ? "mbk-row-added" : null)">
                                             <td>
-                                                <span class="ops-code mbk-dcode">@line.ItemCode</span>
-                                                @if (!string.IsNullOrWhiteSpace(line.Reason))
-                                                {
-                                                    <span class="mbk-reason">@line.Reason</span>
-                                                }
+                                                <span class="mbk-dline">
+                                                    <span class="mbk-dline-tags">
+                                                        <span class="ops-code mbk-dcode">@line.ItemCode</span>
+                                                        @if (!string.IsNullOrWhiteSpace(line.Reason))
+                                                        {
+                                                            <span class="mbk-reason" title="@line.Reason">@line.Reason</span>
+                                                        }
+                                                        @if (added)
+                                                        {
+                                                            <span class="mbk-added" title="@AddedTitle(line)">Added</span>
+                                                        }
+                                                    </span>
+                                                    @if (IsUnsent(line))
+                                                    {
+                                                        <button type="button" class="mbk-remove" title="Take @line.ItemCode out of the count"
+                                                                aria-label="Remove @name" disabled="@isSubmitting" @onclick="() => RemoveAdded(line)">
+                                                            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" /></svg>
+                                                        </button>
+                                                    }
+                                                </span>
                                                 @if (!string.IsNullOrWhiteSpace(line.ItemDescription))
                                                 {
                                                     <div class="ops-sub">@line.ItemDescription</div>
                                                 }
                                             </td>
-                                            <td class="ops-num">@QuantityDisplay.Format(line.ReportedQuantity)</td>
+                                            @if (added)
+                                            {
+                                                @* Nothing reported, rather than a zero that reads as a count of nothing. *@
+                                                <td class="ops-num"><span class="ops-sub" title="Not on the rep's report">—</span></td>
+                                            }
+                                            else
+                                            {
+                                                <td class="ops-num">@QuantityDisplay.Format(line.ReportedQuantity)</td>
+                                            }
                                             @if (CanConfirm)
                                             {
                                                 <td class="ops-num">
@@ -486,6 +510,29 @@
                                 </tbody>
                             </table>
                             </div>
+
+                            @if (CanConfirm)
+                            {
+                                @* Stock that came off the van but is not on the report. Picking a product puts it in the
+                                   count above, uncounted; the confirm saves it to the report and moves it with the rest. *@
+                                <div class="mbk-add">
+                                    <div class="mbk-dlabel">
+                                        <span class="ops-def-k">Add a product the rep did not report</span>
+                                        <span class="ops-sub">it moves with the rest when you confirm</span>
+                                    </div>
+                                    <div class="mbk-add-row">
+                                        <NocturneSelect Class="nsel-block mbk-add-reason" TValue="string" Options="reasonOptions"
+                                                        @bind-Value="addReason" Caption="Reason" Placeholder="Reason"
+                                                        AriaLabel="Reason for the product you add" Disabled="isSubmitting" />
+                                        <NocturnePicker Class="npick-block mbk-add-pick" Options="addOptions" Value="@addPickerValue"
+                                                        ValueChanged="@(value => AddProductAsync(value))" Loading="isLoadingProducts"
+                                                        Disabled="isSubmitting" AllowClear="false"
+                                                        Placeholder="Search products to add" LoadingText="Loading products…"
+                                                        EmptyText="@(productsError ?? "No other products to add")"
+                                                        AriaLabel="Add a product the rep did not report" />
+                                    </div>
+                                </div>
+                            }
 
                             <div class="ops-ds-sum">
                                 <div>

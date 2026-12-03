@@ -39,10 +39,15 @@ public static class MarketBreakageDocumentBuilder
     /// missing from it prints as not counted. Ignored once the report is decided, when the confirmed
     /// quantities are the record.
     /// </param>
+    /// <param name="draftAddedLines">
+    /// For a draft only: products the office has added in the drawer and not yet sent, which print
+    /// after the report's own lines with their typed counts.
+    /// </param>
     public static string Build(
         MarketBreakageDetailDto report,
         DateTime generatedAtCat,
-        IReadOnlyDictionary<int, decimal>? draftCounts = null)
+        IReadOnlyDictionary<int, decimal>? draftCounts = null,
+        IReadOnlyCollection<MarketBreakageLineDto>? draftAddedLines = null)
     {
         ArgumentNullException.ThrowIfNull(report);
 
@@ -52,19 +57,23 @@ public static class MarketBreakageDocumentBuilder
                 ? draftCounts.TryGetValue(line.Id, out var typed) ? typed : null
                 : line.ConfirmedQuantity;
 
+        IReadOnlyCollection<MarketBreakageLineDto> lines = draft && draftAddedLines is { Count: > 0 }
+            ? [.. report.Lines, .. draftAddedLines]
+            : report.Lines;
+
         var transferred = report.Status == MarketBreakageStatus.Transferred;
-        var counted = report.Lines.Any(line => CountOf(line) is not null);
-        var allCounted = report.Lines.All(line => CountOf(line) is not null);
-        var reportedTotal = report.Lines.Sum(line => line.ReportedQuantity);
-        var countedTotal = report.Lines.Sum(line => CountOf(line) ?? 0m);
+        var counted = lines.Any(line => CountOf(line) is not null);
+        var allCounted = lines.All(line => CountOf(line) is not null);
+        var reportedTotal = lines.Sum(line => line.ReportedQuantity);
+        var countedTotal = lines.Sum(line => CountOf(line) ?? 0m);
         var returns = string.IsNullOrWhiteSpace(report.ReturnsWarehouseCode) ? "Returns" : report.ReturnsWarehouseCode;
 
         var body = new StringBuilder();
         AppendTitleBlock(body, report, returns, generatedAtCat);
-        AppendStatBand(body, report.Lines.Count, reportedTotal, countedTotal, counted, allCounted, transferred);
+        AppendStatBand(body, lines.Count, reportedTotal, countedTotal, counted, allCounted, transferred);
         AppendSummary(body, report, returns);
         AppendRemarks(body, report);
-        AppendLines(body, report.Lines, CountOf);
+        AppendLines(body, lines, CountOf);
         AppendSignatures(body, report, returns);
 
         var documentTitle = draft ? $"Breakage Report #{report.Id} — Draft" : $"Breakage Report #{report.Id}";
@@ -217,9 +226,15 @@ public static class MarketBreakageDocumentBuilder
             body.Append("<tr>");
             body.Append($"<td class=\"mod-idx\">{index.ToString(CultureInfo.InvariantCulture)}</td>");
             body.Append($"<td class=\"mod-code\">{Html(line.ItemCode)}</td>");
-            body.Append($"<td>{NotRecorded(line.ItemDescription, "—")}</td>");
+            var added = line.AddedByName is not null;
+            var addedNote = !added
+                ? string.Empty
+                : $"<div class=\"mod-dim mbd-added\">Not on the rep's report · added by {(string.IsNullOrWhiteSpace(line.AddedByName) ? "the office" : Html(line.AddedByName))}</div>";
+            body.Append($"<td>{NotRecorded(line.ItemDescription, "—")}{addedNote}</td>");
             body.Append($"<td class=\"mod-dim\">{NotRecorded(line.Reason, "—")}</td>");
-            body.Append($"<td class=\"mod-r\">{Html(QuantityDisplay.Format(line.ReportedQuantity))}</td>");
+            body.Append(added
+                ? "<td class=\"mod-r\"><span class=\"mod-none\">—</span></td>"
+                : $"<td class=\"mod-r\">{Html(QuantityDisplay.Format(line.ReportedQuantity))}</td>");
             if (countOf(line) is decimal confirmed)
             {
                 var diff = confirmed - line.ReportedQuantity;
@@ -309,6 +324,7 @@ public static class MarketBreakageDocumentBuilder
         .mbd-w-qty { width: 78px; }
         .mbd-diff { color: var(--mod-accent); font-weight: 500; white-space: nowrap; }
         .mbd-nowrap { white-space: nowrap; }
+        .mbd-added { font-size: 0.85em; margin-top: 1px; }
 
         /* A draft's stamp has to be read at a glance, so it is larger and darker than the
            confidentiality mark it borrows its placement from. */

@@ -17,7 +17,7 @@ public sealed class GetMarketBreakageStockHandler(
     {
         try
         {
-            var (success, message, stock) = await breakageService.GetStockAsync(request.Id);
+            var (success, message, stock) = await breakageService.GetStockAsync(request.Id, request.ExtraItemCodes);
             return success && stock is not null ? stock : Errors.MarketBreakage.StockFailed(message);
         }
         catch (Exception ex)
