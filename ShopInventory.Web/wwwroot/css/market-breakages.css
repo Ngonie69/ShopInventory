@@ -771,8 +771,28 @@
     gap: 6px;
 }
 
+/* The code and its tags hold to one line, so the item column widens to take
+   them rather than dropping "Added" under the code on its own. The gap spaces
+   the tags, not their own margins. A long reason the rep typed is cut short
+   (the tag's title carries all of it) instead of stretching the table. */
 .mbk-dline-tags {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     min-width: 0;
+    white-space: nowrap;
+}
+
+.mbk-dline-tags .mbk-reason,
+.mbk-dline-tags .mbk-added {
+    margin-left: 0;
+}
+
+.mbk-dline-tags .mbk-reason {
+    display: block;
+    max-width: 12em;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .mbk-added {
