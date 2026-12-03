@@ -52,6 +52,7 @@ public sealed class GetMarketBreakageStockHandler(
 
         var van = report.VanWarehouseCode.Trim();
         var codes = report.ItemCodes
+            .Concat(query.ExtraItemCodes ?? [])
             .Where(code => !string.IsNullOrWhiteSpace(code))
             .Select(code => code.Trim())
             .Distinct(StringComparer.OrdinalIgnoreCase)

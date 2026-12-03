@@ -70,6 +70,9 @@ public sealed class MarketBreakageLineDto
     public string? Reason { get; set; }
     public decimal ReportedQuantity { get; set; }
     public decimal? ConfirmedQuantity { get; set; }
+
+    /// <summary>Who added the line while counting; null on a line the rep reported.</summary>
+    public string? AddedByName { get; set; }
 }
 
 /// <summary>
@@ -109,12 +112,28 @@ public sealed class MarketBreakageItemStockDto
 public sealed class ConfirmMarketBreakageRequestDto
 {
     public List<ConfirmMarketBreakageLineDto> Lines { get; set; } = [];
+
+    /// <summary>
+    /// Products the office found on the van that the rep did not report. Each becomes a line with
+    /// nothing reported and this count, saved with the confirm and moved in the same transfer.
+    /// </summary>
+    public List<AddMarketBreakageLineDto> AddedLines { get; set; } = [];
+
     public string? Remarks { get; set; }
 }
 
 public sealed class ConfirmMarketBreakageLineDto
 {
     public int LineId { get; set; }
+    public decimal ConfirmedQuantity { get; set; }
+}
+
+/// <summary>A product the office counted off the van that is not on the rep's report.</summary>
+public sealed class AddMarketBreakageLineDto
+{
+    public string ItemCode { get; set; } = string.Empty;
+    public string? ItemDescription { get; set; }
+    public string? Reason { get; set; }
     public decimal ConfirmedQuantity { get; set; }
 }
 

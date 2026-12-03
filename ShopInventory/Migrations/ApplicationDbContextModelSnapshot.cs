@@ -4838,6 +4838,13 @@ namespace ShopInventory.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("AddedByName")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<Guid?>("AddedByUserId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("BreakageId")
                         .HasColumnType("integer");
 
@@ -4871,7 +4878,7 @@ namespace ShopInventory.Migrations
                         {
                             t.HasCheckConstraint("CK_MarketBreakageLines_ConfirmedQuantity_NonNegative", "\"ConfirmedQuantity\" IS NULL OR \"ConfirmedQuantity\" >= 0");
 
-                            t.HasCheckConstraint("CK_MarketBreakageLines_ReportedQuantity_Positive", "\"ReportedQuantity\" > 0");
+                            t.HasCheckConstraint("CK_MarketBreakageLines_ReportedQuantity_Positive", "\"ReportedQuantity\" > 0 OR (\"ReportedQuantity\" = 0 AND \"AddedByUserId\" IS NOT NULL)");
                         });
                 });
 

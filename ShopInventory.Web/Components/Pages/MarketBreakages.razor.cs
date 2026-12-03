@@ -25,6 +25,11 @@ namespace ShopInventory.Web.Components.Pages;
 /// count that differs from the report needs a remark, because the rep sees it. Every action reloads
 /// the report and the list from the API rather than patching what is on screen, and a decided report
 /// hands the drawer to the next one in the queue.
+/// <para>
+/// A product that came off the van but is not on the report is added to the count, not to the report:
+/// it sits on screen like a typed count until the confirm, which saves it and moves it in the same
+/// transfer. Closing the drawer forgets it, as it forgets the counts, and a reject never sees it.
+/// </para>
 /// </remarks>
 public partial class MarketBreakages : IDisposable
 {
@@ -51,6 +56,11 @@ public partial class MarketBreakages : IDisposable
     [Inject] private IMediator Mediator { get; set; } = default!;
     [Inject] private ISnackbar Snackbar { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
+    [Inject] private IMasterDataCacheService MasterData { get; set; } = default!;
+    [Inject] private ILogger<MarketBreakages> Logger { get; set; } = default!;
+
+    /// <summary>Offered first when a product is added, after whatever reasons the report itself gives.</summary>
+    private static readonly string[] CommonReasons = ["Broken", "Expired", "Damaged"];
 
     private readonly CancellationTokenSource disposal = new();
 
@@ -83,6 +93,25 @@ public partial class MarketBreakages : IDisposable
     private readonly Dictionary<int, decimal> counts = [];
 
     /// <summary>
+    /// Products the office found on the van that the rep did not report, not yet sent. Their ids are
+    /// negative, so they share <see cref="counts"/> with the report's own lines without colliding;
+    /// <see cref="MarketBreakageLineDto.AddedByName"/> is empty until the confirm saves them.
+    /// </summary>
+    private readonly List<MarketBreakageLineDto> addedLines = [];
+    private int nextAddedId = -1;
+
+    /// <summary>The product list, read once from the master-data cache when a report can first be counted.</summary>
+    private List<ProductDto>? products;
+    private bool isLoadingProducts;
+    private string? productsError;
+
+    /// <summary>What the add picker offers: every product the count does not already hold.</summary>
+    private List<NocturnePickerOption> addOptions = [];
+    private List<NocturneSelectOption<string>> reasonOptions = [];
+    private string? addPickerValue;
+    private string? addReason;
+
+    /// <summary>
     /// What the open report's van holds of each item on it, live from SAP. Read only for a report the
     /// office can still confirm: a decided one's stock has moved or never will, and the van's figure
     /// today says nothing about it.
@@ -109,11 +138,15 @@ public partial class MarketBreakages : IDisposable
 
     private bool CanReject => detail is not null && MarketBreakageStatus.MayReject(detail.Status);
 
-    private int CountedLines => detail?.Lines.Count(line => CountedFor(line) is not null) ?? 0;
+    /// <summary>The report's lines and, while it can still be counted, the products the office added.</summary>
+    private IReadOnlyList<MarketBreakageLineDto> Lines
+        => detail is null ? [] : addedLines.Count == 0 ? detail.Lines : [.. detail.Lines, .. addedLines];
 
-    private bool AllCounted => detail is not null && CountedLines == detail.Lines.Count;
+    private int CountedLines => Lines.Count(line => CountedFor(line) is not null);
 
-    private decimal CountedTotal => detail?.Lines.Sum(line => CountedFor(line) ?? 0m) ?? 0m;
+    private bool AllCounted => detail is not null && CountedLines == Lines.Count;
+
+    private decimal CountedTotal => Lines.Sum(line => CountedFor(line) ?? 0m);
 
     private decimal ReportedTotal => detail?.Lines.Sum(line => line.ReportedQuantity) ?? 0m;
 
@@ -124,7 +157,7 @@ public partial class MarketBreakages : IDisposable
     /// Whether any line was counted other than reported. Per line, not the total, so a short line and
     /// an over line that cancel out still need saying.
     /// </summary>
-    private bool CountDiffers => detail?.Lines.Any(line => CountedFor(line) is decimal counted && counted != line.ReportedQuantity) ?? false;
+    private bool CountDiffers => Lines.Any(line => CountedFor(line) is decimal counted && counted != line.ReportedQuantity);
 
     private bool HasRemark => !string.IsNullOrWhiteSpace(decisionRemarks);
 
@@ -151,8 +184,8 @@ public partial class MarketBreakages : IDisposable
             }
 
             return AllCounted
-                ? $"All {LinesText(detail.Lines.Count)} counted"
-                : $"{CountedLines} of {detail.Lines.Count} counted";
+                ? $"All {LinesText(Lines.Count)} counted"
+                : $"{CountedLines} of {Lines.Count} counted";
         }
     }
 
@@ -215,7 +248,7 @@ public partial class MarketBreakages : IDisposable
             if (detail is null)
                 return string.Empty;
             if (!AllCounted)
-                return $"Count {(detail.Lines.Count - CountedLines == 1 ? "1 more line" : $"{detail.Lines.Count - CountedLines} more lines")}";
+                return $"Count {(Lines.Count - CountedLines == 1 ? "1 more line" : $"{Lines.Count - CountedLines} more lines")}";
             if (RemarkMissing)
                 return "Add a remark to confirm";
             if (CountedTotal <= 0)
@@ -255,7 +288,7 @@ public partial class MarketBreakages : IDisposable
     /// <summary>The items the van holds less of than the count asks for, in line order.</summary>
     private List<string> ShortItems => detail is null || vanStock is null
         ? []
-        : detail.Lines
+        : Lines
             .Select(line => line.ItemCode.Trim())
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Where(code => NeedsMoreThanVanHolds(code))
@@ -421,7 +454,7 @@ public partial class MarketBreakages : IDisposable
 
         try
         {
-            var html = MarketBreakageDocumentBuilder.Build(detail, IAuditService.ToCAT(DateTime.UtcNow), counts);
+            var html = MarketBreakageDocumentBuilder.Build(detail, IAuditService.ToCAT(DateTime.UtcNow), counts, addedLines);
             await JS.InvokeVoidAsync("printReportHtml", disposal.Token, html);
         }
         catch (OperationCanceledException) when (disposal.IsCancellationRequested)
@@ -525,6 +558,8 @@ public partial class MarketBreakages : IDisposable
         detailError = null;
         decisionRemarks = null;
         counts.Clear();
+        addedLines.Clear();
+        addPickerValue = null;
         ClearStock();
         await LoadDetailAsync(id, keepCounts: false);
     }
@@ -559,11 +594,18 @@ public partial class MarketBreakages : IDisposable
                 isLoadingDetail = false;
         }
 
-        // After the report is on screen, so a slow SAP read never holds up the count.
+        // After the report is on screen, so a slow SAP read never holds up the count. The product list
+        // is a cache read, so it runs alongside rather than waiting behind SAP.
         if (detail?.Id == id && CanConfirm)
+        {
+            var productsRead = EnsureProductsAsync();
             await LoadStockAsync(id);
+            await productsRead;
+        }
         else
+        {
             ClearStock();
+        }
     }
 
     private void ClearStock()
@@ -587,7 +629,8 @@ public partial class MarketBreakages : IDisposable
 
         try
         {
-            var result = await Mediator.Send(new GetMarketBreakageStockQuery(id), disposal.Token);
+            var added = addedLines.Select(line => line.ItemCode).ToList();
+            var result = await Mediator.Send(new GetMarketBreakageStockQuery(id, added.Count == 0 ? null : added), disposal.Token);
             if (version != stockVersion)
                 return; // Another report was opened, or the read was asked again, while this one ran.
 
@@ -621,9 +664,9 @@ public partial class MarketBreakages : IDisposable
     /// has one, else what the rep reported. Per item, because the lines draw on the same stock.
     /// </summary>
     private decimal NeededFromVan(string itemCode)
-        => detail?.Lines
+        => Lines
             .Where(line => string.Equals(line.ItemCode.Trim(), itemCode.Trim(), StringComparison.OrdinalIgnoreCase))
-            .Sum(line => CountedFor(line) ?? line.ReportedQuantity) ?? 0m;
+            .Sum(line => CountedFor(line) ?? line.ReportedQuantity);
 
     /// <summary>Whether the van is known to hold less of an item than the transfer would take.</summary>
     private bool NeedsMoreThanVanHolds(string itemCode)
@@ -642,7 +685,9 @@ public partial class MarketBreakages : IDisposable
 
     /// <summary>
     /// What the office already confirmed, where it has; every other line starts uncounted. A count
-    /// typed before a refresh is kept, so reloading to see a failure does not throw the work away.
+    /// typed before a refresh is kept, so reloading to see a failure does not throw the work away, and
+    /// so is a product the office added — unless the report now carries it, because a confirm SAP then
+    /// refused saved it: it is the report's own line from there, with the count it was sent with.
     /// </summary>
     private void SeedCounts(bool keepCounts)
     {
@@ -650,9 +695,19 @@ public partial class MarketBreakages : IDisposable
             return;
 
         if (!keepCounts)
+        {
             counts.Clear();
+            addedLines.Clear();
+            addReason = DefaultReason();
+        }
 
-        var ids = detail.Lines.Select(line => line.Id).ToHashSet();
+        if (!CanConfirm)
+            addedLines.Clear();
+
+        var onReport = detail.Lines.Select(line => line.ItemCode.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        addedLines.RemoveAll(line => onReport.Contains(line.ItemCode.Trim()));
+
+        var ids = Lines.Select(line => line.Id).ToHashSet();
         foreach (var stale in counts.Keys.Where(key => !ids.Contains(key)).ToList())
             counts.Remove(stale);
 
@@ -661,6 +716,8 @@ public partial class MarketBreakages : IDisposable
             if (!counts.ContainsKey(line.Id) && line.ConfirmedQuantity is decimal confirmed)
                 counts[line.Id] = confirmed;
         }
+
+        RebuildAddOptions();
     }
 
     /// <summary>
@@ -692,14 +749,21 @@ public partial class MarketBreakages : IDisposable
 
     /// <summary>
     /// The stepper beside the count box. On an uncounted line plus takes the reported figure and minus
-    /// one below it; after that, one unit at a time and never below zero.
+    /// one below it; after that, one unit at a time and never below zero. An added line has nothing
+    /// reported, so plus starts it at one.
     /// </summary>
     private void StepCount(MarketBreakageLineDto line, decimal delta)
     {
-        var start = counts.TryGetValue(line.Id, out var current) ? current : line.ReportedQuantity - (delta > 0 ? delta : 0m);
+        var start = counts.TryGetValue(line.Id, out var current)
+            ? current
+            : line.ReportedQuantity > 0 ? line.ReportedQuantity - (delta > 0 ? delta : 0m) : 0m;
         counts[line.Id] = Math.Max(0m, start + delta);
     }
 
+    /// <summary>
+    /// Fills the rep's uncounted lines with what they reported. Not an added line: nothing was reported
+    /// of it, and a zero there would drop the product the office just added without a word.
+    /// </summary>
     private void FillRestWithReported()
     {
         if (detail is null)
@@ -707,6 +771,137 @@ public partial class MarketBreakages : IDisposable
 
         foreach (var line in detail.Lines)
             counts.TryAdd(line.Id, line.ReportedQuantity);
+    }
+
+    /// <summary>A line the office added — still on screen, or saved by an earlier confirm.</summary>
+    private static bool IsAdded(MarketBreakageLineDto line) => line.AddedByName is not null;
+
+    /// <summary>An added line not yet sent, which can still be taken out of the count.</summary>
+    private static bool IsUnsent(MarketBreakageLineDto line) => line.Id < 0;
+
+    private static string AddedTitle(MarketBreakageLineDto line)
+        => IsUnsent(line)
+            ? "Not on the rep's report. Saved to it when you confirm."
+            : string.IsNullOrWhiteSpace(line.AddedByName)
+                ? "Not on the rep's report; added by the office"
+                : $"Not on the rep's report; added by {line.AddedByName}";
+
+    /// <summary>Reads the product list for the add picker, once per page.</summary>
+    private async Task EnsureProductsAsync()
+    {
+        if (products is not null || isLoadingProducts)
+            return;
+
+        isLoadingProducts = true;
+        productsError = null;
+        StateHasChanged();
+
+        try
+        {
+            products = await MasterData.GetProductsAsync(cancellationToken: disposal.Token);
+        }
+        catch (OperationCanceledException) when (disposal.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Could not load the product list for adding a market breakage line");
+            productsError = "The product list could not be loaded.";
+        }
+        finally
+        {
+            isLoadingProducts = false;
+        }
+
+        RebuildAddOptions();
+    }
+
+    /// <summary>
+    /// The add picker's rows, less every product the count already holds — more of one of those is a
+    /// higher count on its own line, which the API insists on too — and the reasons offered with it.
+    /// </summary>
+    private void RebuildAddOptions()
+    {
+        if (detail is null || !CanConfirm)
+        {
+            addOptions = [];
+            reasonOptions = [];
+            return;
+        }
+
+        var taken = Lines.Select(line => line.ItemCode.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        addOptions = (products ?? [])
+            .Where(product => !string.IsNullOrWhiteSpace(product.ItemCode) && !taken.Contains(product.ItemCode.Trim()))
+            .DistinctBy(product => product.ItemCode!.Trim(), StringComparer.OrdinalIgnoreCase)
+            .OrderBy(product => product.ItemCode!.Trim(), StringComparer.OrdinalIgnoreCase)
+            .Select(product => new NocturnePickerOption(
+                product.ItemCode!.Trim(),
+                string.IsNullOrWhiteSpace(product.ItemName) ? product.ItemCode!.Trim() : product.ItemName.Trim(),
+                string.IsNullOrWhiteSpace(product.UoM) ? null : product.UoM.Trim()))
+            .ToList();
+
+        reasonOptions =
+        [
+            new(string.Empty, "No reason", "neutral") { IsUnset = true, RuleAfter = true },
+            .. detail.Lines
+                .Select(line => line.Reason?.Trim())
+                .Concat(CommonReasons)
+                .Where(reason => !string.IsNullOrWhiteSpace(reason))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Select(reason => new NocturneSelectOption<string>(reason!, reason!))
+        ];
+    }
+
+    /// <summary>The reason most of the rep's lines give, so an added product usually needs no change.</summary>
+    private string DefaultReason()
+        => detail?.Lines
+            .Select(line => line.Reason?.Trim())
+            .Where(reason => !string.IsNullOrWhiteSpace(reason))
+            .GroupBy(reason => reason!, StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(group => group.Count())
+            .Select(group => group.Key)
+            .FirstOrDefault()
+            ?? CommonReasons[0];
+
+    /// <summary>
+    /// Puts a product the rep did not report into the count, uncounted like every other line until the
+    /// office counts it, and reads the van's stock of it so a short count shows before the confirm.
+    /// </summary>
+    private async Task AddProductAsync(string? itemCode)
+    {
+        addPickerValue = null;
+        if (detail is null || !CanConfirm || isSubmitting || string.IsNullOrWhiteSpace(itemCode))
+            return;
+
+        var code = itemCode.Trim();
+        if (Lines.Any(line => string.Equals(line.ItemCode.Trim(), code, StringComparison.OrdinalIgnoreCase)))
+            return;
+
+        var product = products?.FirstOrDefault(item => string.Equals(item.ItemCode?.Trim(), code, StringComparison.OrdinalIgnoreCase));
+        addedLines.Add(new MarketBreakageLineDto
+        {
+            Id = nextAddedId--,
+            LineNum = Lines.Select(line => line.LineNum).DefaultIfEmpty(-1).Max() + 1,
+            ItemCode = code,
+            ItemDescription = string.IsNullOrWhiteSpace(product?.ItemName) ? null : product.ItemName.Trim(),
+            Reason = string.IsNullOrWhiteSpace(addReason) ? null : addReason.Trim(),
+            ReportedQuantity = 0m,
+            AddedByName = string.Empty
+        });
+
+        RebuildAddOptions();
+        await LoadStockAsync(detail.Id);
+    }
+
+    private void RemoveAdded(MarketBreakageLineDto line)
+    {
+        if (isSubmitting || !IsUnsent(line))
+            return;
+
+        addedLines.Remove(line);
+        counts.Remove(line.Id);
+        RebuildAddOptions();
     }
 
     private void ClearRejectHint() => rejectNeedsReason = false;
@@ -733,7 +928,18 @@ public partial class MarketBreakages : IDisposable
                     LineId = line.Id,
                     ConfirmedQuantity = counts.GetValueOrDefault(line.Id)
                 }).ToList(),
-                decisionRemarks));
+                decisionRemarks,
+                // An added product counted at zero never came off the van after all, so it is not sent.
+                addedLines
+                    .Where(line => counts.GetValueOrDefault(line.Id) > 0)
+                    .Select(line => new AddMarketBreakageLineDto
+                    {
+                        ItemCode = line.ItemCode,
+                        ItemDescription = line.ItemDescription,
+                        Reason = line.Reason,
+                        ConfirmedQuantity = counts[line.Id]
+                    })
+                    .ToList()));
 
             if (result.IsError)
             {

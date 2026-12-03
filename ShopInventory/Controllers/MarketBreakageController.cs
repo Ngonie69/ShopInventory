@@ -89,15 +89,19 @@ public sealed class MarketBreakageController(IMediator mediator) : ApiController
     /// <summary>
     /// What the report's van holds of each item on it, live from SAP and less what the van's tills
     /// have sold that SAP has not received — the stock a confirm would be held to.
-    /// <c>stockWasRead</c> is false when SAP did not answer.
+    /// <c>stockWasRead</c> is false when SAP did not answer. Each <c>item</c> adds a product the
+    /// office is adding to the count, which is not on the report yet.
     /// </summary>
     [HttpGet("{id:int}/stock")]
     [RequirePermission(Permission.ConfirmMarketBreakages)]
     [ProducesResponseType(typeof(MarketBreakageStockDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetStock(int id, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetStock(
+        int id,
+        [FromQuery(Name = "item")] string[]? items,
+        CancellationToken cancellationToken)
     {
-        var result = await mediator.Send(new GetMarketBreakageStockQuery(id), cancellationToken);
+        var result = await mediator.Send(new GetMarketBreakageStockQuery(id, items), cancellationToken);
         return result.Match(Ok, Problem);
     }
 
@@ -123,7 +127,7 @@ public sealed class MarketBreakageController(IMediator mediator) : ApiController
         }
 
         var result = await mediator.Send(
-            new ConfirmMarketBreakageCommand(id, request.Lines, request.Remarks, userId.Value),
+            new ConfirmMarketBreakageCommand(id, request.Lines, request.AddedLines ?? [], request.Remarks, userId.Value),
             cancellationToken);
         return result.Match(Ok, Problem);
     }

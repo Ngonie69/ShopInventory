@@ -70,7 +70,8 @@ public static class MarketBreakageProjections
                     ItemDescription = line.ItemDescription,
                     Reason = line.Reason,
                     ReportedQuantity = line.ReportedQuantity,
-                    ConfirmedQuantity = line.ConfirmedQuantity
+                    ConfirmedQuantity = line.ConfirmedQuantity,
+                    AddedByName = line.AddedByName
                 })
                 .ToList()
         };

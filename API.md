@@ -6361,8 +6361,8 @@ into the returns warehouse (`MarketBreakages:ReturnsWarehouseCode`, default `RET
 | GET | `/api/market-breakages/export` | `vansales.breakages.confirm` | Every report the list holds for `status` and `search` (same meanings as the list), every page, newest first, with lines — plus `totals`, `byVan` and `byProduct`. At most 2,000 reports; `truncated` says there were more. The Web builds its Excel workbook from this |
 | GET | `/api/market-breakages/export/pdf` | `vansales.breakages.confirm` | The same reports as `export`, as a landscape A4 PDF (`application/pdf`): figures, by van, by product, then each report with its lines |
 | GET | `/api/market-breakages/{id}` | `vansales.breakages.confirm` | One report: lines with the reported and confirmed quantity, who decided, the transfer's `sapDocNum`, `lastError` |
-| GET | `/api/market-breakages/{id}/stock` | `vansales.breakages.confirm` | What the report's van holds of each item on it, live from SAP: per `itemCode`, `inStock`, `heldByTills` (sold at a till, not yet in SAP) and `available` = `inStock` − `heldByTills`, never below zero — the figure a confirm is held to. `stockWasRead` false means SAP did not answer and the figures are null, not zero. `MarketBreakage.SapDisabled` when SAP integration is off |
-| POST | `/api/market-breakages/{id}/confirm` | `vansales.breakages.confirm` | `{ "lines": [{ "lineId": 1, "confirmedQuantity": 2 }], "remarks": "…" }` — every line, exactly once; zero drops a line; all zeros is refused (reject instead). Posts the transfer |
+| GET | `/api/market-breakages/{id}/stock` | `vansales.breakages.confirm` | What the report's van holds of each item on it — plus any repeated `item` query codes (`?item=YOG102&item=YOG110`, at most 100) for products the office is about to add — live from SAP: per `itemCode`, `inStock`, `heldByTills` (sold at a till, not yet in SAP) and `available` = `inStock` − `heldByTills`, never below zero — the figure a confirm is held to. `stockWasRead` false means SAP did not answer and the figures are null, not zero. `MarketBreakage.SapDisabled` when SAP integration is off |
+| POST | `/api/market-breakages/{id}/confirm` | `vansales.breakages.confirm` | `{ "lines": [{ "lineId": 1, "confirmedQuantity": 2 }], "addedLines": [{ "itemCode": "YOG102", "itemDescription": "…", "reason": "Damaged", "confirmedQuantity": 2 }], "remarks": "…" }` — every line, exactly once; zero drops a line; all zeros (added lines included) is refused (reject instead). `addedLines` is optional: products the rep did not report, each counted above zero, none already on the report (`MarketBreakage.LinesMismatch`), at most 100 lines in all. Posts the transfer |
 | POST | `/api/market-breakages/{id}/reject` | `vansales.breakages.confirm` | `{ "remarks": "…" }` — required. Nothing is transferred |
 
 **The report's van, not the rep's current one.** The van warehouse is snapshotted when the report
@@ -6371,6 +6371,12 @@ wrong van. A rep with no van assigned is refused at the handset (`MarketBreakage
 
 **Reported and confirmed are kept apart.** `reportedQuantity` is what the rep sent and never changes;
 `confirmedQuantity` is the office's count and the only figure the transfer uses.
+
+**The office can add what the rep left off.** A product counted off the van that is not on the report
+goes in the confirm's `addedLines`. It is saved as a line of the report with `reportedQuantity` 0 and
+`addedByName` set to whoever confirmed, together with the counts and before SAP is called, so it moves
+in the same transfer — and if SAP refuses the transfer it stays on the report as an ordinary line for
+the retry. Only an office-added line may have a reported quantity of zero.
 
 **One transfer per report.** The confirm holds a post lock keyed on the report alone (scope
 `market-breakage-transfer`), so two people confirming at once get one transfer and a

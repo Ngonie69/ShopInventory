@@ -66,7 +66,7 @@ public sealed class ConfirmMarketBreakageHandler(
         if (!MarketBreakageStatuses.MayConfirm(current.Status))
             return Errors.MarketBreakage.NotActionable(current.Status);
 
-        var linesCheck = CheckLines(current, command.Lines);
+        var linesCheck = CheckLines(current, command.Lines, command.AddedLines);
         if (linesCheck.IsError)
             return linesCheck.Errors;
 
@@ -168,6 +168,26 @@ public sealed class ConfirmMarketBreakageHandler(
         foreach (var line in breakage.Lines)
             line.ConfirmedQuantity = confirmedById[line.Id];
 
+        // Saved with the count rather than after the transfer, so a transfer SAP refuses leaves them
+        // on the report to retry like any other line, and the office does not have to add them again.
+        var nextLineNum = breakage.Lines.Count == 0 ? 0 : breakage.Lines.Max(line => line.LineNum) + 1;
+        foreach (var added in command.AddedLines)
+        {
+            breakage.Lines.Add(new MarketBreakageLineEntity
+            {
+                LineNum = nextLineNum++,
+                // As SAP spells it: the code came from SAP's own item list, and a code changed in
+                // case is one SAP may not find.
+                ItemCode = added.ItemCode.Trim(),
+                ItemDescription = Blank(added.ItemDescription),
+                Reason = Blank(added.Reason),
+                ReportedQuantity = 0m,
+                ConfirmedQuantity = added.ConfirmedQuantity,
+                AddedByUserId = userId,
+                AddedByName = userName
+            });
+        }
+
         await context.SaveChangesAsync(token);
 
         var transferLines = breakage.Lines
@@ -239,7 +259,7 @@ public sealed class ConfirmMarketBreakageHandler(
                 "Market breakage {BreakageId} transferred {From} -> {To}. DocEntry {DocEntry}, DocNum {DocNum}",
                 breakage.Id, breakage.VanWarehouseCode, returnsWarehouse, transfer.DocEntry, transfer.DocNum);
 
-            await AuditAsync(breakage, returnsWarehouse, transfer.DocNum);
+            await AuditAsync(breakage, returnsWarehouse, transfer.DocNum, command.AddedLines.Count);
 
             return new MarketBreakageDecisionResultDto
             {
@@ -275,14 +295,15 @@ public sealed class ConfirmMarketBreakageHandler(
         await context.SaveChangesAsync(CancellationToken.None);
     }
 
-    private async Task AuditAsync(MarketBreakageEntity breakage, string returnsWarehouse, int docNum)
+    private async Task AuditAsync(MarketBreakageEntity breakage, string returnsWarehouse, int docNum, int addedLines)
     {
         try
         {
             await auditService.LogAsync(
                 AuditActions.ConfirmMarketBreakage, "MarketBreakage", breakage.Id.ToString(),
                 $"Breakage report #{breakage.Id} from {breakage.ReportedByName} confirmed; transfer #{docNum} "
-                + $"{breakage.VanWarehouseCode} -> {returnsWarehouse}",
+                + $"{breakage.VanWarehouseCode} -> {returnsWarehouse}"
+                + (addedLines > 0 ? $"; {addedLines} product(s) added by the office that the rep did not report" : string.Empty),
                 true);
         }
         catch (Exception exception)
@@ -293,11 +314,13 @@ public sealed class ConfirmMarketBreakageHandler(
 
     /// <summary>
     /// Every line must be counted, and exactly the lines this report has — a count sent for a report
-    /// that has since changed on screen would otherwise transfer a line nobody looked at.
+    /// that has since changed on screen would otherwise transfer a line nobody looked at. A product
+    /// the office adds must not already be on the report: more of it is a higher count on its line.
     /// </summary>
     private static ErrorOr<Success> CheckLines(
         MarketBreakageDetailDto current,
-        IReadOnlyList<ConfirmMarketBreakageLineDto> lines)
+        IReadOnlyList<ConfirmMarketBreakageLineDto> lines,
+        IReadOnlyList<AddMarketBreakageLineDto> addedLines)
     {
         var expected = current.Lines.Select(line => line.Id).ToHashSet();
         var given = lines.Select(line => line.LineId).ToHashSet();
@@ -306,7 +329,19 @@ public sealed class ConfirmMarketBreakageHandler(
             return Errors.MarketBreakage.LinesMismatch(
                 "The confirmed lines do not match this report's lines. Reload the report and count it again.");
 
-        if (lines.All(line => line.ConfirmedQuantity <= 0))
+        var onReport = current.Lines
+            .Select(line => line.ItemCode.Trim())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var already = addedLines
+            .Select(line => line.ItemCode.Trim())
+            .Where(onReport.Contains)
+            .ToList();
+        if (already.Count > 0)
+            return Errors.MarketBreakage.LinesMismatch(
+                $"{string.Join(", ", already)} {(already.Count == 1 ? "is" : "are")} already on this report. "
+                + "Change the count on that line instead of adding it again.");
+
+        if (lines.All(line => line.ConfirmedQuantity <= 0) && addedLines.All(line => line.ConfirmedQuantity <= 0))
             return Errors.MarketBreakage.NothingToTransfer;
 
         return Result.Success;

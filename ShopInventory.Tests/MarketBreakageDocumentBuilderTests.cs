@@ -121,6 +121,41 @@ public sealed class MarketBreakageDocumentBuilderTests
         Assert.Contains("&lt;script&gt;alert(1)&lt;/script&gt; &amp; two torn", html);
     }
 
+    [Fact]
+    public void A_draft_prints_the_products_the_office_added_with_nothing_reported()
+    {
+        var added = new MarketBreakageLineDto
+        {
+            Id = -1, LineNum = 2, ItemCode = "YOG160", ItemDescription = "Banana Scoop 150g",
+            Reason = "Damaged", ReportedQuantity = 0, AddedByName = string.Empty
+        };
+
+        var html = MarketBreakageDocumentBuilder.Build(
+            Pending(MarketBreakageStatus.Pending), PrintedAtCat,
+            new Dictionary<int, decimal> { [1] = 150, [2] = 16, [-1] = 4 }, [added]);
+
+        Assert.Contains("YOG160", html);
+        Assert.Contains("added by the office", html);
+        Assert.Contains("+4 over", html);                          // the whole count: 170 against 166 reported
+        Assert.Contains("mod-stat-value mod-num\">170<", html);
+    }
+
+    [Fact]
+    public void A_decided_report_prints_who_added_a_line_and_ignores_unsent_ones()
+    {
+        var report = Transferred();
+        report.Lines.Add(new MarketBreakageLineDto
+        {
+            Id = 3, LineNum = 2, ItemCode = "YOG160", ReportedQuantity = 0, ConfirmedQuantity = 4, AddedByName = "Tendai Moyo"
+        });
+        var unsent = new MarketBreakageLineDto { Id = -1, LineNum = 3, ItemCode = "MILK500", AddedByName = string.Empty };
+
+        var html = MarketBreakageDocumentBuilder.Build(report, PrintedAtCat, null, [unsent]);
+
+        Assert.Contains("added by Tendai Moyo", html);
+        Assert.DoesNotContain("MILK500", html);
+    }
+
     private static string Build(MarketBreakageDetailDto report, string name, IReadOnlyDictionary<int, decimal>? draftCounts = null)
     {
         var html = MarketBreakageDocumentBuilder.Build(report, PrintedAtCat, draftCounts);
