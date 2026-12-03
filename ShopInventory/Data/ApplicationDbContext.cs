@@ -676,6 +676,32 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
             .OnDelete(DeleteBehavior.SetNull);
     });
 
+    // Documents outlive the account that uploaded, generated, signed or authored them. Without
+    // SET NULL the database refuses to delete any user who ever uploaded a POD or emailed a document.
+    modelBuilder.Entity<DocumentAttachmentEntity>()
+      .HasOne(e => e.UploadedByUser)
+      .WithMany()
+      .HasForeignKey(e => e.UploadedByUserId)
+      .OnDelete(DeleteBehavior.SetNull);
+
+    modelBuilder.Entity<DocumentHistoryEntity>()
+      .HasOne(e => e.GeneratedByUser)
+      .WithMany()
+      .HasForeignKey(e => e.GeneratedByUserId)
+      .OnDelete(DeleteBehavior.SetNull);
+
+    modelBuilder.Entity<DocumentSignatureEntity>()
+      .HasOne(e => e.User)
+      .WithMany()
+      .HasForeignKey(e => e.UserId)
+      .OnDelete(DeleteBehavior.SetNull);
+
+    modelBuilder.Entity<DocumentTemplateEntity>()
+      .HasOne(e => e.CreatedByUser)
+      .WithMany()
+      .HasForeignKey(e => e.CreatedByUserId)
+      .OnDelete(DeleteBehavior.SetNull);
+
     // RefreshToken configuration
     modelBuilder.Entity<RefreshToken>(entity =>
     {

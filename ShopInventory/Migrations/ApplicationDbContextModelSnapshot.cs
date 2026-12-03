@@ -10204,7 +10204,8 @@ namespace ShopInventory.Migrations
                 {
                     b.HasOne("ShopInventory.Models.User", "UploadedByUser")
                         .WithMany()
-                        .HasForeignKey("UploadedByUserId");
+                        .HasForeignKey("UploadedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("UploadedByUser");
                 });
@@ -10213,7 +10214,8 @@ namespace ShopInventory.Migrations
                 {
                     b.HasOne("ShopInventory.Models.User", "GeneratedByUser")
                         .WithMany()
-                        .HasForeignKey("GeneratedByUserId");
+                        .HasForeignKey("GeneratedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("ShopInventory.Models.Entities.DocumentTemplateEntity", "Template")
                         .WithMany()
@@ -10228,7 +10230,8 @@ namespace ShopInventory.Migrations
                 {
                     b.HasOne("ShopInventory.Models.User", "User")
                         .WithMany()
-                        .HasForeignKey("UserId");
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("User");
                 });
@@ -10237,7 +10240,8 @@ namespace ShopInventory.Migrations
                 {
                     b.HasOne("ShopInventory.Models.User", "CreatedByUser")
                         .WithMany()
-                        .HasForeignKey("CreatedByUserId");
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("CreatedByUser");
                 });
