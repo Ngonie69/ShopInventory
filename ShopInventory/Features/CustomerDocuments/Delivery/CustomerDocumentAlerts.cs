@@ -79,7 +79,7 @@ public sealed class CustomerDocumentAlerts(
                 .FirstOrDefaultAsync(cancellationToken);
 
             var state = SessionDownEscalationState.Parse(stored?.Value);
-            var (email, next) = SessionDownEscalation.Decide(
+            var (kind, next) = SessionDownEscalation.Decide(
                 state,
                 snapshot.IsDown,
                 snapshot.DownSinceUtc,
@@ -99,15 +99,15 @@ public sealed class CustomerDocumentAlerts(
                 return;
             }
 
-            if (email == SessionDownEmail.None)
+            if (kind == SessionDownEmail.None)
             {
                 return;
             }
 
-            var downSince = email == SessionDownEmail.BackUp ? state!.DownSinceUtc : next!.DownSinceUtc;
-            await EmailAsync(scope.ServiceProvider, email, snapshot, downSince, now, cancellationToken);
+            var downSince = kind == SessionDownEmail.BackUp ? state!.DownSinceUtc : next!.DownSinceUtc;
+            await EmailAsync(scope.ServiceProvider, kind, snapshot, downSince, now, cancellationToken);
 
-            if (email == SessionDownEmail.BackUp)
+            if (kind == SessionDownEmail.BackUp)
             {
                 await scope.ServiceProvider.GetRequiredService<INotificationService>().CreateNotificationAsync(new CreateNotificationRequest
                 {
@@ -181,7 +181,7 @@ public sealed class CustomerDocumentAlerts(
 
     private async Task EmailAsync(
         IServiceProvider services,
-        SessionDownEmail email,
+        SessionDownEmail kind,
         DocumentsSessionSnapshot snapshot,
         DateTime downSinceUtc,
         DateTime now,
@@ -191,12 +191,12 @@ public sealed class CustomerDocumentAlerts(
         if (recipients.Count == 0)
         {
             logger.LogWarning(
-                "The WhatsApp documents session alert ({Email}) was not emailed: set CustomerDocuments:AlertRecipients or SystemHealthAlert:AlertRecipients",
-                email);
+                "The WhatsApp documents session alert ({Kind}) was not emailed: set CustomerDocuments:AlertRecipients or SystemHealthAlert:AlertRecipients",
+                kind);
             return;
         }
 
-        var (subject, body) = SessionDownEscalation.Compose(email, snapshot, downSinceUtc, now);
+        var (subject, body) = SessionDownEscalation.Compose(kind, snapshot, downSinceUtc, now);
 
         try
         {

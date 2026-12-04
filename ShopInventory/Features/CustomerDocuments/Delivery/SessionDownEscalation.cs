@@ -65,7 +65,7 @@ internal sealed record SessionDownEscalationState(
 /// </remarks>
 internal static class SessionDownEscalation
 {
-    public static (SessionDownEmail Email, SessionDownEscalationState? Next) Decide(
+    public static (SessionDownEmail Kind, SessionDownEscalationState? Next) Decide(
         SessionDownEscalationState? state,
         bool down,
         DateTime? downSinceUtc,
@@ -100,13 +100,13 @@ internal static class SessionDownEscalation
             : (SessionDownEmail.None, state);
     }
 
-    /// <summary>The subject and HTML body for <paramref name="email"/>.</summary>
-    /// <param name="email">Which email.</param>
+    /// <summary>The subject and HTML body for <paramref name="kind"/>.</summary>
+    /// <param name="kind">Which email to write.</param>
     /// <param name="snapshot">The reading that called for it.</param>
     /// <param name="nowUtc">When it is sent.</param>
     /// <param name="downSinceUtc">When the outage began: for <see cref="SessionDownEmail.BackUp"/>, the one just ended.</param>
     public static (string Subject, string Body) Compose(
-        SessionDownEmail email,
+        SessionDownEmail kind,
         DocumentsSessionSnapshot snapshot,
         DateTime downSinceUtc,
         DateTime nowUtc)
@@ -122,7 +122,7 @@ internal static class SessionDownEscalation
         // Already HTML: every piece of text is encoded as it goes in.
         var paragraphs = new List<string>();
 
-        if (email == SessionDownEmail.BackUp)
+        if (kind == SessionDownEmail.BackUp)
         {
             subject = $"WhatsApp is back: session '{name}' is ready again after {lasted}";
             colour = "#16a34a";
@@ -135,11 +135,11 @@ internal static class SessionDownEscalation
         }
         else
         {
-            subject = email == SessionDownEmail.Reminder
+            subject = kind == SessionDownEmail.Reminder
                 ? $"Still down after {lasted}: WhatsApp customer invoices and sales reports are not being sent"
                 : $"WhatsApp is down: customer invoices and sales reports have not been sent for {lasted}";
             colour = "#dc2626";
-            heading = email == SessionDownEmail.Reminder ? "WhatsApp is still down" : "WhatsApp is down";
+            heading = kind == SessionDownEmail.Reminder ? "WhatsApp is still down" : "WhatsApp is down";
             paragraphs.Add(Html($"{DocumentsSessionWording.Problem(snapshot)}. Nothing has been sendable on WhatsApp since {sinceCat}, {lasted} ago."));
             paragraphs.Add(Html(DocumentsSessionWording.Consequence));
             paragraphs.Add("<strong>To fix it:</strong> " + Html(DocumentsSessionWording.Fix(snapshot)));
