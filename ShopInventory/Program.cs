@@ -278,7 +278,10 @@ try
         .AddCheck<VanSalesReceiptIngestHealthCheck>("van-receipt-ingest", tags: ["dependencies"])
         .AddCheck<SapDependencyHealthCheck>("sap", tags: ["dependencies"])
         .AddCheck<TransferListenerHealthCheck>("transfer-listener", tags: ["dependencies"])
-        .AddCheck<AttachmentStorageHealthCheck>("attachment-storage", tags: ["dependencies"]);
+        .AddCheck<AttachmentStorageHealthCheck>("attachment-storage", tags: ["dependencies"])
+        // The session customer documents and the daily sales report go from. Its reading is reused for
+        // a minute, so this endpoint does not ask the gateway on every poll. See WhatsAppSessionWatch.
+        .AddCheck<WhatsAppSessionHealthCheck>("whatsapp", tags: ["dependencies"]);
     // The test write behind the attachment-storage check. The check only reads its last result, so a
     // dead share cannot hold up /api/health. See AttachmentStorageMonitor.
     builder.Services.AddSingleton<AttachmentStorageMonitor>();
@@ -1228,6 +1231,10 @@ try
         ShopInventory.Features.CustomerDocuments.Delivery.CustomerDocumentDispatchTrigger>();
     builder.Services.AddSingleton<ShopInventory.Features.CustomerDocuments.Delivery.ICustomerDocumentPacer,
         ShopInventory.Features.CustomerDocuments.Delivery.CustomerDocumentPacer>();
+    // Reads the documents session for the whatsapp health check, and once a minute on every node with
+    // the gateway raises, emails and clears the SessionDown alert from it, whatever the delivery job does.
+    builder.Services.AddSingleton<ShopInventory.Features.CustomerDocuments.Delivery.WhatsAppSessionWatch>();
+    builder.Services.AddHostedService<ShopInventory.Features.CustomerDocuments.Delivery.WhatsAppSessionWatchService>();
 
     var app = builder.Build();
     var startupReadiness = app.Services.GetRequiredService<StartupReadinessSignal>();

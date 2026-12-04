@@ -172,4 +172,28 @@ public sealed class CustomerDocumentDeliverySettings
 
     /// <summary>How many documents may wait before an administrator is told the queue is backing up.</summary>
     public int BacklogAlertThreshold { get; set; } = 50;
+
+    /// <summary>
+    /// How long the documents session may be down before the administrators are emailed as well as
+    /// given the in-app alert. A restart of the gateway takes a minute or two, so this is long enough
+    /// never to mail about one, and short enough that a logged-out number is fixed the same morning.
+    /// </summary>
+    /// <remarks>
+    /// From 2026-11-21 to 2026-12-03 the session sat logged out for twelve days, after the gateway's
+    /// host rebooted. The in-app alert was raised every six hours throughout, and nobody read it.
+    /// </remarks>
+    public int SessionDownEmailAfterMinutes { get; set; } = 120;
+
+    /// <summary>How often the email about a session that is still down is sent again.</summary>
+    public int SessionDownReminderHours { get; set; } = 24;
+
+    /// <summary>
+    /// Who is emailed when the documents session stays down. Empty falls back to
+    /// <c>SystemHealthAlert:AlertRecipients</c>. The in-app alert to the Admin role is always raised.
+    /// </summary>
+    /// <remarks>
+    /// No collection initializer with items: the configuration binder appends to a list that already
+    /// holds some (see <see cref="OpenWASettings.WebhookEvents"/>).
+    /// </remarks>
+    public List<string> AlertRecipients { get; set; } = [];
 }

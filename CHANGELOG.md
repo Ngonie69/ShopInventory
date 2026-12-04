@@ -18,6 +18,26 @@ otherwise be surprised.
 
 ### Added
 
+- **A `whatsapp` check on `/api/health`, and an email when the WhatsApp documents session stays down.**
+  The check, under `dependencies`, reads the session customer documents and the morning daily sales
+  report go from (`CustomerDocuments.WhatsAppSessionId`, or the one the delivery job would choose). It is
+  `Degraded` while that session is not `ready` (`qr_ready`, `disconnected`, `failed`, gone from the
+  gateway) or the gateway cannot be reached, and `Healthy` when it is ready. A node with
+  `OpenWA__Enabled` off, as .58 is, reports `Healthy` with a note. Its data gives the session id and
+  name, its status, `statusSinceUtc`/`minutesInStatus` and, while down, `downSinceUtc`/`minutesDown`;
+  never the phone number, the API key or the webhook secret. The reading is reused for a minute. Every
+  node with the gateway now also reads the session once a minute itself, whether or not the delivery job
+  runs, automatic sending is on, or anything is queued. While the session is down it raises the existing
+  in-app SessionDown alert to the Admin role (every 6 hours). Once it has been down for
+  `CustomerDocuments:SessionDownEmailAfterMinutes` (120) it also queues an email to
+  `CustomerDocuments:AlertRecipients`, or `SystemHealthAlert:AlertRecipients` when that is empty, then a
+  reminder every `SessionDownReminderHours` (24) while it lasts, and a "WhatsApp is back" email when it
+  is ready again. From 2026-11-21 to 2026-12-03 the session sat logged out after the gateway's host
+  rebooted, `/api/health` said Healthy throughout, and twelve days of sales reports were never sent.
+  With `SystemHealthAlert:Enabled` on, the system health alert mail now lists `whatsapp` too when it is
+  Degraded. The check is never `Unhealthy` and is not tagged `ready`, so it cannot take a node out of
+  rotation or block a deployment.
+
 - **The wash bay and shops' stock users see every SAP-held transfer, and approve and add those into or out
   of their warehouses.** On SAP-Held Transfers, WashBay and ShopStock now see every warehouse's held drafts.
   They approve and add a draft that leaves *or enters* their warehouses — WASHBAY for the wash bay, the
