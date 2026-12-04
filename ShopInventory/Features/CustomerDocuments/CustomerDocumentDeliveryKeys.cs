@@ -31,6 +31,12 @@ internal static class CustomerDocumentDeliveryKeys
     public const string SettingsChangedBy = "CustomerDocuments.SettingsChangedBy";
     public const string AlertState = "CustomerDocuments.AlertState";
 
+    /// <summary>The documents session's last status and since when, kept by <c>WhatsAppSessionWatch</c>.</summary>
+    public const string SessionWatch = "CustomerDocuments.SessionWatch";
+
+    /// <summary>Which emails have gone out about the current session outage.</summary>
+    public const string SessionDownEscalation = "CustomerDocuments.SessionDownEscalation";
+
     /// <summary>A new number's first fortnight: low enough that WhatsApp sees a business, not a broadcast.</summary>
     public const int DefaultMaxAutoPerDay = 20;
 

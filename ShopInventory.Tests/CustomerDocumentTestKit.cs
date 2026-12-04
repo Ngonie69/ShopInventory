@@ -319,6 +319,14 @@ internal sealed class RecordingAlerts : ICustomerDocumentAlerts
         Raised.Add(condition);
         return Task.CompletedTask;
     }
+
+    public List<DocumentsSessionSnapshot> Observed { get; } = [];
+
+    public Task ObserveSessionAsync(DocumentsSessionSnapshot snapshot, CancellationToken cancellationToken)
+    {
+        Observed.Add(snapshot);
+        return Task.CompletedTask;
+    }
 }
 
 internal sealed class RecordingDispatchTrigger : ICustomerDocumentDispatchTrigger

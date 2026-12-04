@@ -272,6 +272,25 @@ verifies no signature at all.
 
 ## When it breaks
 
+**How you find out.** The `whatsapp` check in the `dependencies` section of `GET /api/health` (and on
+the Admin dashboard) reads the session customer documents and the daily sales report go from. It is
+`Degraded` while that session is not `ready` or the gateway cannot be reached, and its data says which
+session, its status, and since when (`statusSinceUtc`, `downSinceUtc`). On .58 it reads `Healthy`,
+"switched off on this node", because .58 has no `OpenWA__*` on purpose. .9's API also reads the session
+every minute and, while it is down, raises the *WhatsApp documents are not being sent* bell for the
+Admin role every six hours. After two hours down it emails `CustomerDocuments:AlertRecipients`, or
+`SystemHealthAlert:AlertRecipients` when that is empty, then once a day while it lasts, and once more
+when it is back. This happens whether or not automatic sending is on or anything is queued. From
+2026-11-21 to 2026-12-03 the session sat logged out after .9 rebooted, and only the bell said so,
+for twelve days.
+
+**Session `qr_ready` (logged out).** WhatsApp dropped the linked device, usually after the gateway's
+host restarted or the phone was offline too long. On `/whatsapp-inbox`, select the session and scan its
+QR code with the business phone (WhatsApp → Linked devices → Link a device). The health check turns
+`Healthy` within a minute or two and the *WhatsApp is back* email goes out. Customer documents that
+waited are sent on their own. A morning sales report that was missed is not: **Send yesterday now** on
+Settings → Daily Sales on WhatsApp covers yesterday only.
+
 **Gateway Unreachable.** OpenWA is not running, or the firewall is not letting this node through.
 On 10.10.10.9: `Invoke-WebRequest http://127.0.0.1:2785/api/health`. If that answers and the API
 still cannot reach it, the rule is the problem. Logs are in `OpenWA\logs\`.
@@ -618,7 +637,8 @@ arrived, it asks for a tick confirming the customer did not receive it.
 Administrators get at most one notification per condition every six hours, never one per document.
 The conditions are:
 
-- the session is not ready, or the gateway cannot be reached;
+- the session is not ready, or the gateway cannot be reached (also emailed after two hours; see
+  [When it breaks](#when-it-breaks));
 - the gateway refused the job (`401`, `403` or `404`);
 - a document is too large (`413`);
 - a pass held sends or left them uncertain;
