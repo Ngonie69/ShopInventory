@@ -598,6 +598,16 @@ otherwise be surprised.
     page says the items are every partner added together.
   - The exported workbook is the channel on screen, and is titled with it.
 
+- **Every SAP request now goes to the Service Layer node that holds its session.** The API sends the
+  `ROUTEID` cookie SAP's load balancer sets at login beside `B1SESSION`, as SAP documents. Without it
+  the balancer spread one session over all four of KFLDB's nodes, and a node given a session it did not
+  create logs it in again before answering. That is the leading explanation for a sharp 6.0 to 6.75 s
+  band in about 4,600 handler runs over two weeks, and for the SAP availability probe's 6.2 s p95.
+  New setting `SAP:PinSessionToNode` (default `true`). Each slot now sends all its SAP work to one
+  node: the one its login landed on, or the one the balancer moves it to if that node stops
+  answering. The log says which (`SAP login landed on Service Layer node .node2`). If SAP slot waits
+  rise afterwards, set it to `false` to go back to the old spreading.
+
 ### Removed
 
 - **`SAP:SwipeTransferAccount` and `SAP:SwipeCreditCardCode` are gone, and so is the deploy's warning
