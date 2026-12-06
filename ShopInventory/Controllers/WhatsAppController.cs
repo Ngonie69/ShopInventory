@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using System.Net;
 using ShopInventory.Common.Errors;
+using ShopInventory.Common.Security;
 using ShopInventory.Configuration;
 using ShopInventory.DTOs;
 using ShopInventory.Features.WhatsApp.Commands.ReceiveOpenWAWebhook;
@@ -181,6 +182,9 @@ public class WhatsAppController(
         TaskCanceledException startTimeout,
         CancellationToken cancellationToken)
     {
+        // The id comes from the route, so it is neutralised before it reaches a log line
+        var loggedSessionId = SensitiveDataSanitizer.SanitizeIdentifierForLog(sessionId);
+
         WhatsAppSessionDto? session = null;
         try
         {
@@ -189,7 +193,7 @@ public class WhatsAppController(
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            _logger.LogWarning(ex, "Could not read WhatsApp session {SessionId} back after its start timed out", sessionId);
+            _logger.LogWarning(ex, "Could not read WhatsApp session {SessionId} back after its start timed out", loggedSessionId);
         }
 
         if (session is null || !IsStartingOrStarted(session.Status))
@@ -199,8 +203,8 @@ public class WhatsAppController(
 
         _logger.LogInformation(
             "OpenWA had not answered the start of WhatsApp session {SessionId} in time, but it is {Status}; the start goes on at the gateway",
-            sessionId,
-            session.Status);
+            loggedSessionId,
+            SensitiveDataSanitizer.SanitizeIdentifierForLog(session.Status));
 
         await EnsureWebhookAsync(sessionId, cancellationToken);
 
