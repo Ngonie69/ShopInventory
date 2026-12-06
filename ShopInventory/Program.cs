@@ -611,6 +611,10 @@ try
     builder.Services.AddSingleton<
         ShopInventory.Features.Statements.IStatementBuildCache,
         ShopInventory.Features.Statements.StatementBuildCache>();
+    // The van handset's invoice history, held per window and topped up from SAP. Singleton for the
+    // same reason: a read a handset gave up on is finished and kept for its retry.
+    builder.Services.AddSingleton<
+        ShopInventory.Features.VanSalesCompatibility.Queries.GetVanSalesOrderHistory.VanInvoiceHistoryCache>();
     builder.Services.AddScoped<IInvoicePdfService, InvoicePdfService>();
     builder.Services.AddScoped<ShopInventory.Features.Invoices.Slip.IInvoiceSlipPdfService, ShopInventory.Features.Invoices.Slip.InvoiceSlipPdfService>();
     builder.Services.AddScoped<ShopInventory.Features.Invoices.IInvoicePdfComposer, ShopInventory.Features.Invoices.InvoicePdfComposer>();
