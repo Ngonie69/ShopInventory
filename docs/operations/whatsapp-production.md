@@ -380,20 +380,45 @@ stopped by hand before the reboot stays stopped. That is deliberate, so press **
 **Session stuck in `authenticating` or `initializing`.** WhatsApp Web loaded but never finished.
 whatsapp-web.js can accept the stored login and then never report ready. The gateway restarts an
 engine that is still in either state after five minutes (`readyTimeoutMs` in the session's config),
-up to five times with a growing gap. After that it marks the session `failed`, so a session in
-either state for more than about half an hour means the gateway is older than Ngonie69/OpenWA#3.
-On that older gateway, press **Stop** and then **Start**: Start alone answers "Session is already
-started".
+and goes through its reconnect backoff each time, so the session passes through `disconnected`
+between tries. A session that has sat in either state for more than about half an hour therefore
+means the gateway is older than Ngonie69/OpenWA#3. On that older gateway, press **Stop** and then
+**Start**: Start alone answers "Session is already started".
 
 **Every session shows a QR code after an installer run.** That run switched the gateway to Chrome for
 Testing with `-AcceptSessionRepair`, and the older Chrome deleted the logins that the newer one had
 written. It is expected: scan each one. See [The gateway's Chrome](#the-gateways-chrome).
 
-**Session reads `failed`.** Its retries are used up. Press **Start**. If it shows a QR code, the
+**Session reads `failed`.** Its last start failed. From Ngonie69/OpenWA#9 on the gateway keeps
+retrying it by itself. The wait between tries starts at 5 seconds, doubles, and stays at 5 minutes
+(`reconnectBaseDelay` and `reconnectMaxDelay` in the session's config), so `failed` turns back
+into `initializing` within five minutes. It stays `failed` only when the session's config sets
+`maxReconnectAttempts` and they are used up. On an older gateway it means its five retries are used
+up and nothing will try again. Either way, pressing **Start** tries at once. If it shows a QR code, the
 phone has dropped the linked device: scan it from WhatsApp → Linked devices. If it fails again,
-the reason is in the newest `OpenWA\logs\*.log`. *Execution context was destroyed* is whatsapp-web.js
-losing a race with WhatsApp Web reloading itself. It is usually transient, and the gateway already
-retries it.
+the reason is in the newest `OpenWA\logs\*.err.log`. *Execution context was destroyed* is
+whatsapp-web.js losing a race with WhatsApp Web reloading itself. It is usually transient, and the
+gateway already retries it.
+
+**A session dropped while the host was busy, and came back needing a QR code.** On 2026-12-04
+Windows' scheduled **Optimize drives** task ran a full defragmentation of C: on .9 from 10:50 to
+11:32 UTC, and Chrome and node stalled. `fiscal-alerts` disconnected at 11:17 with reason `null`, and
+the gateway (older than Ngonie69/OpenWA#9) went wrong three ways. Its newest `.err.log` shows each:
+
+- `The browser is already running for …\session-<name>` on the first reconnects. whatsapp-web.js
+  closes the browser itself on a disconnect, and the gateway launched the next one before the old
+  one had exited. From #9 on it waits for the old Chrome's process to be gone.
+- `Browser for <name> had not closed after 15000ms; ending process …`, then
+  `Page.navigate timed out`. A browser the gateway restarts by itself now gets 60 seconds to exit
+  before it is ended. **Stop** and delete keep 15 seconds, because the console is waiting on them.
+- `Max reconnect attempts reached`, 73 seconds before the defrag ended. From #9 on there is no such
+  limit unless the session's config sets one.
+
+Nobody pressed **Start** until 2026-12-06, and by then the saved login was gone. Since 2026-12-07
+the `\Microsoft\Windows\Defrag\ScheduledDefrag` task is disabled on .9. Windows sees the VMware disk
+as a hard drive and fully defragmented it about every five weeks, cutting each run off after an hour
+and retrying it two hours later, so it ran into business hours. A Windows feature update can enable
+the task again: after one, check that `Get-ScheduledTask ScheduledDefrag` still reads `Disabled`.
 
 **Stop fails with "OpenWA did not answer POST /api/sessions/…/stop within 30 seconds".** The gateway
 is older than Ngonie69/OpenWA#4. To stop a session it closes that session's Chrome, and the older
