@@ -160,6 +160,64 @@ public sealed class RevmaxHistoryFiscalizationTests
         Assert.Empty(revmax.Posted);
     }
 
+    /// <summary>
+    /// The tests above hand the service a dated document. This one goes through the mapping every SAP
+    /// credit note is filed from. That mapping dropped the date, so every credit note looked as if REVMax
+    /// might hold it. From 2026-11-30, with REVMax unreachable, each waited 5 s on the lookup and was held
+    /// back unfiled.
+    /// </summary>
+    [Theory]
+    [InlineData("2026-12-04")]
+    [InlineData("2026-12-04T00:00:00Z")]
+    public async Task A_SAP_credit_note_dated_after_REVMax_stopped_filing_never_waits_on_REVMax(string docDate)
+    {
+        var revmax = new FakeRevmax { Unreachable = true };
+        var platform = new FakePlatform { Holds = { "780001" } };
+
+        var result = await Service(platform, revmax).FiscalizeCreditNoteAsync(SapCreditNote(5004, docDate), "780001");
+
+        Assert.NotEqual(RevmaxHistoryFiscalizationService.HistoryUnavailableErrorCode, result.ErrorCode);
+        Assert.Empty(revmax.Asked);
+        Assert.Single(platform.Filed);
+    }
+
+    [Theory]
+    [InlineData("2026-09-30")]
+    [InlineData(null)]
+    public async Task A_SAP_credit_note_REVMax_may_have_filed_is_still_checked_there(string? docDate)
+    {
+        var revmax = new FakeRevmax { Unreachable = true };
+        var platform = new FakePlatform { Holds = { "780001" } };
+
+        var result = await Service(platform, revmax).FiscalizeCreditNoteAsync(SapCreditNote(5005, docDate), "780001");
+
+        Assert.Equal(RevmaxHistoryFiscalizationService.HistoryUnavailableErrorCode, result.ErrorCode);
+        Assert.Equal(["5005"], revmax.Asked);
+        Assert.Empty(platform.Filed);
+    }
+
+    /// <summary>
+    /// A credit note dated after the switch can still be on REVMax, when its original is. Skipping the
+    /// early lookup cannot file it there twice, because REVMax's own filing path asks first.
+    /// </summary>
+    [Fact]
+    public async Task A_new_SAP_credit_note_REVMax_already_filed_against_its_own_invoice_is_not_filed_again()
+    {
+        var revmax = new FakeRevmax
+        {
+            ["771485"] = Held("FiscalInvoice", 216407),
+            ["5006"] = Held("CreditNote", 216500)
+        };
+        var platform = new FakePlatform();
+
+        var result = await Service(platform, revmax).FiscalizeCreditNoteAsync(SapCreditNote(5006, "2026-12-04"), "771485");
+
+        Assert.True(result.AlreadyFiscalised, $"{result.ErrorCode}: {result.Message}");
+        Assert.Equal(["771485", "5006"], revmax.Asked);
+        Assert.Empty(revmax.Posted);
+        Assert.Empty(platform.Filed);
+    }
+
     [Fact]
     public async Task A_till_sale_REVMax_signed_before_the_switch_is_found_on_retry()
     {
@@ -383,6 +441,26 @@ public sealed class RevmaxHistoryFiscalizationTests
         DocTotal = 10m,
         Lines = [new InvoiceLineDto { LineNum = 1, ItemCode = "A", Quantity = 1, UnitPrice = 10m, TaxCode = "O01" }]
     };
+
+    /// <summary>A credit note as SAP returns it, put through the mapping every filing route uses.</summary>
+    private static InvoiceDto SapCreditNote(int docNum, string? docDate) =>
+        ShopInventory.Mappings.MappingExtensions.ToFiscalDocument(
+            new ShopInventory.Models.SAPCreditNote
+            {
+                DocEntry = docNum + 1_000_000,
+                DocNum = docNum,
+                DocDate = docDate,
+                DocCurrency = "USD",
+                DocTotal = 10m,
+                DocumentLines =
+                [
+                    new ShopInventory.Models.SAPCreditNoteLine
+                    {
+                        LineNum = 1, ItemCode = "A", Quantity = 1, UnitPrice = 10m, TaxCode = "O01"
+                    }
+                ]
+            },
+            "Returned");
 
     private static InvoiceResponse Held(string receiptType, long globalNo, string deviceId = "22862") => new()
     {
