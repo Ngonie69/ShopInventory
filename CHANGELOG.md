@@ -612,6 +612,23 @@ otherwise be surprised.
 
 ### Fixed
 
+- **SAP credit notes are fiscalised again, and adding one no longer waits 5 s on REVMax.** The fiscal
+  document built from a SAP credit note (`MappingExtensions.ToFiscalDocument`) left out the credit
+  note's date. Without one, fiscalisation assumed REVMax might already hold the credit note and asked it
+  first, as it does for anything dated on or before `Revmax:LastFilingDate`. REVMax has not answered
+  since 2026-11-30, so each lookup timed out after 5 s and the credit note was then held back unfiled
+  (`REVMAX_HISTORY_UNAVAILABLE`). In the API logs for 30 Nov to 6 Dec, 165 credit notes added from the
+  approval queue (`POST /api/credit-note-approvals/{code}/add`) were held back this way. A credit note
+  dated after the last filing day now skips that lookup, as invoices already did. It is filed on the
+  platform, or on REVMax when the invoice it credits is there; REVMax's own filing path checks what it
+  holds first, so it cannot file one twice. A credit note dated on or before the last filing day is
+  still asked about first. This covers the approval-queue add, credit notes raised through
+  `CreditNoteService.CreateAsync`, and the scheduled credit memo sweep. The add's fiscalise step took
+  1.1 s at the median before the outage, and 5.0 s during it.
+  - Credit notes already held back are not refiled by the deploy itself. The scheduled credit memo
+    sweep (`CreditNoteFiscalisation`) retries memos with no fiscal receipt dated within its last
+    `LookbackDays` (14). Older ones have to be fiscalised from the console.
+
 - **SAP approval decisions name the person who decided, not the integration key.** A credit memo or
   transfer approved or rejected in ShopInventory is recorded in SAP against ShopInventory's own SAP user,
   so the decision remark is the only place SAP keeps a person's name. That remark read "Approved in
