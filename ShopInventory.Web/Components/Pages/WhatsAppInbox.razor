@@ -1089,8 +1089,8 @@
 
         try
         {
-            await WhatsAppService.StartSessionAsync(session.Id);
-            actionInfoMessage = $"Session {session.Name} start was sent to OpenWA.";
+            var startedSession = await WhatsAppService.StartSessionAsync(session.Id);
+            actionInfoMessage = DescribeStartedSession(session.Name, startedSession.Status);
             await LoadAsync();
         }
         catch (Exception ex)
@@ -1778,6 +1778,22 @@
     private static bool IsPairableStatus(string? status)
     {
         return string.Equals(status, "qr_ready", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// The API answers a start once OpenWA has taken it, which is usually before WhatsApp Web has
+    /// loaded: loading it can take a few minutes. The auto-refresh picks up QR READY or READY.
+    /// </summary>
+    private static string DescribeStartedSession(string sessionName, string? status)
+    {
+        return (status ?? string.Empty).ToLowerInvariant() switch
+        {
+            "ready" => $"Session {sessionName} is connected and ready.",
+            "qr_ready" => $"Session {sessionName} is waiting for its QR code to be scanned.",
+            "initializing" or "authenticating" =>
+                $"OpenWA is starting session {sessionName}. Loading WhatsApp Web can take a few minutes. This page refreshes itself and shows the QR code or READY when it gets there.",
+            _ => $"Session {sessionName} start was sent to OpenWA."
+        };
     }
 
     private static string? ValidateSessionName(string? value)

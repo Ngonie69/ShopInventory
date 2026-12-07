@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using System.Net;
 using ShopInventory.Common.Errors;
+using ShopInventory.Common.Security;
 using ShopInventory.Configuration;
 using ShopInventory.DTOs;
 using ShopInventory.Features.WhatsApp.Commands.ReceiveOpenWAWebhook;
@@ -131,8 +132,13 @@ public class WhatsAppController(
     /// <summary>
     /// Start a WhatsApp session
     /// </summary>
+    /// <remarks>
+    /// Answers 202 with the session when OpenWA is still starting it after the call's deadline (see
+    /// <see cref="AnswerStartStillRunningAsync"/>), and 200 when OpenWA answered in time.
+    /// </remarks>
     [HttpPost("sessions/{sessionId}/start")]
     [ProducesResponseType(typeof(WhatsAppSessionDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(WhatsAppSessionDto), StatusCodes.Status202Accepted)]
     public async Task<IActionResult> StartSession(string sessionId, CancellationToken cancellationToken)
     {
         var configurationErrors = ValidateOperatorAccess();
@@ -151,11 +157,64 @@ public class WhatsAppController(
 
             return Ok(session);
         }
+        catch (TaskCanceledException ex) when (ex.InnerException is TimeoutException && !cancellationToken.IsCancellationRequested)
+        {
+            return await AnswerStartStillRunningAsync(sessionId, ex, cancellationToken);
+        }
         catch (Exception ex)
         {
             return BuildGatewayFailure(ex, $"start WhatsApp session {sessionId}");
         }
     }
+
+    /// <summary>
+    /// OpenWA answers a start only once its Chrome is up and WhatsApp Web has loaded, which on the
+    /// gateway host often takes longer than the call's deadline. Its own watchdog gives each step
+    /// five minutes. Giving up on the answer does not stop the start: OpenWA carries on, and the
+    /// session moves on to QR READY or READY. On 2026-12-06 the console reported "OpenWA did not
+    /// answer ... within 30 seconds" while it showed fiscal-alerts initializing beside the error.
+    /// So the session is read back. If OpenWA is still starting it, or has finished, the start
+    /// succeeded and is answered as such. A session that is not on its way up keeps the timeout as
+    /// its error.
+    /// </summary>
+    private async Task<IActionResult> AnswerStartStillRunningAsync(
+        string sessionId,
+        TaskCanceledException startTimeout,
+        CancellationToken cancellationToken)
+    {
+        // The id comes from the route, so it is neutralised before it reaches a log line
+        var loggedSessionId = SensitiveDataSanitizer.SanitizeIdentifierForLog(sessionId);
+
+        WhatsAppSessionDto? session = null;
+        try
+        {
+            var sessions = await _openWaClient.GetSessionsAsync(cancellationToken);
+            session = sessions.FirstOrDefault(candidate => string.Equals(candidate.Id, sessionId, StringComparison.Ordinal));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning(ex, "Could not read WhatsApp session {SessionId} back after its start timed out", loggedSessionId);
+        }
+
+        if (session is null || !IsStartingOrStarted(session.Status))
+        {
+            return BuildGatewayFailure(startTimeout, $"start WhatsApp session {sessionId}");
+        }
+
+        _logger.LogInformation(
+            "OpenWA had not answered the start of WhatsApp session {SessionId} in time, but it is {Status}; the start goes on at the gateway",
+            loggedSessionId,
+            SensitiveDataSanitizer.SanitizeIdentifierForLog(session.Status));
+
+        await EnsureWebhookAsync(sessionId, cancellationToken);
+
+        return string.Equals(session.Status, "ready", StringComparison.OrdinalIgnoreCase)
+            ? Ok(session)
+            : Accepted(session);
+    }
+
+    private static bool IsStartingOrStarted(string? status) =>
+        (status ?? string.Empty).ToLowerInvariant() is "initializing" or "authenticating" or "qr_ready" or "ready";
 
     /// <summary>
     /// Stop a WhatsApp session
