@@ -4811,6 +4811,190 @@ ORDER BY T0."DistNumber"
         }).ToList();
 
     /// <summary>
+    /// The batches of several items in one warehouse, read together: the rows
+    /// <see cref="GetBatchNumbersForItemInWarehouseAsync"/> returns for each of them, in one read per
+    /// <see cref="ItemSetBatchesSlotCount"/> items. Null while this process has not yet confirmed the
+    /// query exists in SAP.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Why.</b> A till sale is checked against SAP before it is taken, and the check read each batch
+    /// line's batches on its own, one after another, with the customer waiting. Each read is quick: on
+    /// 2026-12-07 the per-item read answered in 54 ms at the median and 113 ms at p95. But any SAP read
+    /// can take about six seconds instead (that day's longest was 6.4 s), and the sale pays for every read
+    /// it makes. In the API logs for 23 Nov to 6 Dec, 600 of the 889 till sales that took over five seconds
+    /// finished between 6.0 and 7.75 s. Fewer reads per sale means fewer chances of that.
+    /// </para>
+    /// <para>
+    /// <b>Bound, not written in.</b> One parameter cannot carry an <c>IN</c> list (see
+    /// <see cref="BuildSalesOrderLineUomHistorySql"/>), so the codes go into a fixed number of
+    /// single-value slots, OR'd. Spare slots are bound to the empty string, which no item code equals.
+    /// The text never changes, so this is one query object in SAP, not one per set of items.
+    /// </para>
+    /// <para>
+    /// <b>Null rather than a wait.</b> The first time this query is ever created is a POST of 30 to 40
+    /// seconds against SAP's oversized query table, and a till sale must not wait for that. So when this
+    /// process has not confirmed the query exists, the call returns null at once and the caller reads each
+    /// item as before. The query is checked, or created, in the background. If that fails, no further
+    /// attempt is made for <see cref="ItemSetBatchesRetryAfter"/>, so a statement SAP refuses is not
+    /// re-POSTed on every sale.
+    /// </para>
+    /// </remarks>
+    public async Task<List<BatchNumber>?> TryGetBatchNumbersForItemSetAsync(
+        IReadOnlyCollection<string> itemCodes,
+        string warehouseCode,
+        CancellationToken cancellationToken = default)
+    {
+        var codes = itemCodes
+            .Where(code => !string.IsNullOrWhiteSpace(code))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        if (codes.Count == 0)
+        {
+            return [];
+        }
+
+        // Argument checks only, as in the per-item read: every value is bound.
+        foreach (var code in codes)
+        {
+            _ = SanitizeSqlValue(code);
+        }
+
+        _ = SanitizeSqlValue(warehouseCode);
+
+        if (!IsSqlQueryVerified(ItemSetBatchesQueryCode, ItemSetBatchesSql))
+        {
+            StartItemSetBatchesProvisioning();
+            return null;
+        }
+
+        await EnsureAuthenticatedAsync(cancellationToken);
+
+        try
+        {
+            var batches = new List<BatchNumber>();
+            foreach (var chunk in codes.Chunk(ItemSetBatchesSlotCount))
+            {
+                var rows = await ExecuteStockSqlQueryWithBudgetAsync(
+                    ItemSetBatchesQueryCode,
+                    ItemSetBatchesQueryName,
+                    ItemSetBatchesSql,
+                    BuildItemSetBatchesParameters(chunk, warehouseCode),
+                    $"read batch numbers for {chunk.Length} items in warehouse {warehouseCode}",
+                    cancellationToken);
+
+                batches.AddRange(MapBatchNumberRows(rows, warehouseCode));
+            }
+
+            return batches;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or TimeoutException)
+        {
+            // Left as themselves, as the per-item read leaves them.
+            throw;
+        }
+        catch (Exception ex)
+        {
+            throw new InvalidOperationException(
+                $"Could not read the batches of {codes.Count} items in warehouse {warehouseCode}.", ex);
+        }
+    }
+
+    /// <summary>
+    /// Checks, or creates, the item-set batch query without anyone waiting on it.
+    /// </summary>
+    /// <remarks>
+    /// Shares <see cref="EnsureSqlQueryAsync"/>'s single run with any other caller, so concurrent sales
+    /// start one probe between them. The retry hold lives in the shared memory cache rather than on this
+    /// client, which is created per request.
+    /// </remarks>
+    private void StartItemSetBatchesProvisioning()
+    {
+        if (_memoryCache.TryGetValue(ItemSetBatchesRetryHoldCacheKey, out _))
+        {
+            return;
+        }
+
+        _ = ProvisionAsync();
+
+        async Task ProvisionAsync()
+        {
+            try
+            {
+                await EnsureAuthenticatedAsync(CancellationToken.None);
+                await EnsureSqlQueryAsync(
+                    ItemSetBatchesQueryCode, ItemSetBatchesQueryName, ItemSetBatchesSql, CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                _memoryCache.Set(ItemSetBatchesRetryHoldCacheKey, true, ItemSetBatchesRetryAfter);
+                _logger.LogWarning(ex,
+                    "Could not set up SAP query {QueryCode}; documents read their batches one item at a time, and it is tried again in {RetryAfter}",
+                    ItemSetBatchesQueryCode,
+                    ItemSetBatchesRetryAfter);
+            }
+        }
+    }
+
+    internal const string ItemSetBatchesQueryCode = "ITEMSET_BATCHES_V1";
+
+    private const string ItemSetBatchesQueryName = "Batches for items in a warehouse";
+
+    internal const string ItemSetBatchesRetryHoldCacheKey = "SAP_ItemSetBatches_RetryHold";
+
+    /// <summary>How long a failed setup of the item-set batch query waits before it is tried again.</summary>
+    internal static readonly TimeSpan ItemSetBatchesRetryAfter = TimeSpan.FromMinutes(15);
+
+    /// <summary>
+    /// How many item codes one item-set batch read carries. Changing it changes the statement, which
+    /// is then re-created under the same code.
+    /// </summary>
+    internal const int ItemSetBatchesSlotCount = 20;
+
+    /// <summary>
+    /// <see cref="ItemBatchesSql"/> for up to <see cref="ItemSetBatchesSlotCount"/> items at once, with
+    /// the item code added to the ordering so each item's batches come back together.
+    /// </summary>
+    internal static readonly string ItemSetBatchesSql = $"""
+SELECT T0."ItemCode", T0."DistNumber" as "BatchNum", {SapSqlAmount.Column("T1", "Quantity")}, T1."WhsCode", T0."ExpDate", T0."MnfDate", T0."InDate", T0."Notes"
+FROM OBTN T0 INNER JOIN OBTQ T1 ON T0."AbsEntry" = T1."MdAbsEntry"
+WHERE ({BuildItemSetBatchesItemPredicate()}) AND T1."WhsCode" = :whsCode AND T1."Quantity" > 0
+ORDER BY T0."ItemCode", T0."DistNumber"
+""";
+
+    private static string BuildItemSetBatchesItemPredicate() =>
+        string.Join(
+            " OR ",
+            Enumerable
+                .Range(1, ItemSetBatchesSlotCount)
+                .Select(slot => $@"T0.""ItemCode"" = :{ItemSetBatchesSlotName(slot)}"));
+
+    private static string ItemSetBatchesSlotName(int slot) => $"i{slot:D2}";
+
+    /// <summary>
+    /// Binds one chunk of codes across the fixed slots, the spare ones to a value no item code equals,
+    /// so a short chunk matches exactly what a full one would.
+    /// </summary>
+    internal static Dictionary<string, string> BuildItemSetBatchesParameters(
+        IReadOnlyList<string> itemCodes,
+        string warehouseCode)
+    {
+        var parameters = new Dictionary<string, string>(ItemSetBatchesSlotCount + 1);
+        for (var slot = 1; slot <= ItemSetBatchesSlotCount; slot++)
+        {
+            parameters[ItemSetBatchesSlotName(slot)] = slot <= itemCodes.Count ? itemCodes[slot - 1] : string.Empty;
+        }
+
+        parameters["whsCode"] = warehouseCode;
+        return parameters;
+    }
+
+    /// <summary>
     /// The batches backing <paramref name="itemCodes"/> in one warehouse.
     /// </summary>
     /// <param name="itemCodes">The item codes to report batches for. Others are filtered out.</param>

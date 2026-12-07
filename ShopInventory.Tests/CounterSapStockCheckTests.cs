@@ -33,6 +33,10 @@ public sealed class CounterSapStockCheckTests : IDisposable
 {
     private const string Shop = "KEFSHOP";
     private const string Cheese = "ICA004";
+
+    /// <summary>A second batch-managed item, for sales whose batches can be read together.</summary>
+    private const string Feta = "ICA005";
+
     private const string Container = "CON020";
     private const string Lid = "CON021";
 
@@ -61,6 +65,14 @@ public sealed class CounterSapStockCheckTests : IDisposable
     private Exception? _itemReadFailure;
     private int _batchReads;
     private int _stockReads;
+
+    /// <summary>
+    /// SAP's answer to reading several items' batches at once. Unset, it answers null, as the client
+    /// does before its query is set up, so each line reads its own.
+    /// </summary>
+    private Func<IReadOnlyCollection<string>, CancellationToken, Task<List<BatchNumber>?>>? _itemSetRead;
+    private int _itemSetReads;
+    private readonly List<string> _itemSetAsked = [];
 
     /// <summary>The posting date the next <see cref="SellAsync"/> asks for; null asks for none.</summary>
     private string? _postingDate;
@@ -531,6 +543,134 @@ public sealed class CounterSapStockCheckTests : IDisposable
     }
 
     // ---------------------------------------------------------------
+    // A sale's batches in one read
+    // ---------------------------------------------------------------
+
+    /// <summary>
+    /// Each batch line used to read SAP on its own, one after another, with the customer waiting. Any
+    /// SAP read can take about six seconds instead of tens of milliseconds, so every read a sale makes is
+    /// another chance of that wait.
+    /// </summary>
+    [Fact]
+    public async Task A_sale_of_several_batch_items_reads_their_batches_in_one_call()
+    {
+        HoldInSap((Cheese, "B1", 10m), (Feta, "F1", 10m));
+        _sapContainerStock = 50m;
+
+        var result = await CheckAsync(Line(Cheese, 5m), Line(Feta, 3m), Line(Container, 1m));
+
+        Assert.False(result.IsError);
+        Assert.Equal(1, _itemSetReads);
+        Assert.Equal(0, _batchReads);
+        // Only the batch-managed items: the container's stock comes from the stock read.
+        Assert.Equal([Cheese, Feta], _itemSetAsked.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task The_one_read_refuses_a_sale_SAP_cannot_supply_as_the_line_reads_did()
+    {
+        HoldInSap((Cheese, "B1", 10m), (Feta, "F1", 2m));
+
+        var result = await CheckAsync(Line(Cheese, 5m), Line(Feta, 3m));
+
+        Assert.True(result.IsError);
+        Assert.Equal("DesktopSales.SapStockShort", result.FirstError.Code);
+        Assert.Contains("ICA005: 3 on this sale, only 2 left in SAP at KEFSHOP", result.FirstError.Description);
+        Assert.DoesNotContain("ICA004", result.FirstError.Description);
+    }
+
+    /// <summary>
+    /// SAP returns no rows for an item with no stocked batches in the warehouse, whether it is asked
+    /// about alone or with others. Either way that is none left, not an unreadable item.
+    /// </summary>
+    [Fact]
+    public async Task An_item_the_one_read_found_no_batches_for_has_none_left()
+    {
+        HoldInSap((Cheese, "B1", 10m));
+
+        var result = await CheckAsync(Line(Cheese, 5m), Line(Feta, 1m));
+
+        Assert.True(result.IsError);
+        Assert.Contains("ICA005: 1 on this sale, only 0 left in SAP at KEFSHOP", result.FirstError.Description);
+        Assert.Equal(0, _batchReads);
+    }
+
+    /// <summary>
+    /// The query behind the one read is set up in SAP in the background the first time, and the first
+    /// set-up ever takes 30 to 40 seconds. A sale does not wait for it.
+    /// </summary>
+    [Fact]
+    public async Task Until_the_one_read_is_set_up_each_line_reads_its_own()
+    {
+        _sapBatches.Add(("B1", 10m));
+
+        var result = await CheckAsync(Line(Cheese, 5m), Line(Feta, 3m));
+
+        Assert.False(result.IsError);
+        Assert.Equal(1, _itemSetReads);
+        Assert.Equal(2, _batchReads);
+    }
+
+    [Fact]
+    public async Task A_failed_one_read_leaves_each_line_to_read_its_own()
+    {
+        _sapBatches.Add(("B1", 10m));
+        _itemSetRead = (_, _) => Task.FromException<List<BatchNumber>?>(
+            new InvalidOperationException("Could not read the batches of 2 items in warehouse KEFSHOP."));
+
+        var result = await CheckAsync(Line(Cheese, 5m), Line(Feta, 3m));
+
+        Assert.False(result.IsError);
+        Assert.Equal(2, _batchReads);
+    }
+
+    [Fact]
+    public async Task A_sale_with_one_batch_item_reads_it_on_its_own()
+    {
+        _sapBatches.Add(("B1", 10m));
+        _sapContainerStock = 50m;
+
+        var result = await CheckAsync(Line(Cheese, 5m), Line(Container, 2m));
+
+        Assert.False(result.IsError);
+        Assert.Equal(0, _itemSetReads);
+        Assert.Equal(1, _batchReads);
+    }
+
+    [Fact]
+    public async Task A_one_read_that_does_not_answer_in_time_sells_unchecked()
+    {
+        _settings.CounterSapCheckSeconds = 1;
+        _itemSetRead = async (_, token) =>
+        {
+            await Task.Delay(Timeout.Infinite, token);
+            return [];
+        };
+
+        var started = DateTime.UtcNow;
+        var result = await CheckAsync(Line(Cheese, 5m), Line(Feta, 3m));
+
+        Assert.False(result.IsError);
+        Assert.True(DateTime.UtcNow - started < TimeSpan.FromSeconds(10));
+        // Running out of time ends the check; the lines do not go on to read one by one.
+        Assert.Equal(0, _batchReads);
+    }
+
+    /// <summary>SAP answers the one read with these batches, each under its own item.</summary>
+    private void HoldInSap(params (string ItemCode, string Batch, decimal Quantity)[] batches) =>
+        _itemSetRead = (codes, _) => Task.FromResult<List<BatchNumber>?>(batches
+            .Where(batch => codes.Contains(batch.ItemCode))
+            .Select((batch, index) => new BatchNumber
+            {
+                ItemCode = batch.ItemCode,
+                BatchNum = batch.Batch,
+                Quantity = batch.Quantity,
+                Warehouse = Shop,
+                ExpiryDate = new DateTime(2026, 10, 1).AddDays(index).ToString("yyyy-MM-dd")
+            })
+            .ToList());
+
+    // ---------------------------------------------------------------
     // Through the real handler
     // ---------------------------------------------------------------
 
@@ -913,6 +1053,9 @@ public sealed class CounterSapStockCheckTests : IDisposable
             nameof(ISAPServiceLayerClient.GetBatchNumbersForItemInWarehouseAsync) =>
                 ReadBatches((CancellationToken)args![2]!),
 
+            nameof(ISAPServiceLayerClient.TryGetBatchNumbersForItemSetAsync) =>
+                ReadItemSetBatches((IReadOnlyCollection<string>)args![0]!, (CancellationToken)args[2]!),
+
             nameof(ISAPServiceLayerClient.GetStockQuantitiesForItemsInWarehouseAsync) =>
                 ReadStock((IEnumerable<string>)args![1]!, (CancellationToken)args[2]!),
 
@@ -947,6 +1090,14 @@ public sealed class CounterSapStockCheckTests : IDisposable
                 })
                 .ToList()
             : []);
+    }
+
+    private Task<List<BatchNumber>?> ReadItemSetBatches(IReadOnlyCollection<string> itemCodes, CancellationToken token)
+    {
+        _itemSetReads++;
+        _itemSetAsked.AddRange(itemCodes);
+
+        return _itemSetRead?.Invoke(itemCodes, token) ?? Task.FromResult<List<BatchNumber>?>(null);
     }
 
     private Task<List<BatchNumber>> ReadBatches(CancellationToken token)

@@ -407,6 +407,12 @@ public interface ISAPServiceLayerClient
     Task<Dictionary<string, string?>> GetItemNamesAsync(IEnumerable<string> itemCodes, CancellationToken cancellationToken = default);
     Task<List<BatchNumber>> GetBatchNumbersForItemInWarehouseAsync(string itemCode, string warehouseCode, CancellationToken cancellationToken = default);
     /// <summary>
+    /// What <see cref="GetBatchNumbersForItemInWarehouseAsync"/> returns for each of
+    /// <paramref name="itemCodes"/>, live, in one read rather than one per item. Null while the query
+    /// it uses is still being set up in SAP; read each item on its own then.
+    /// </summary>
+    Task<List<BatchNumber>?> TryGetBatchNumbersForItemSetAsync(IReadOnlyCollection<string> itemCodes, string warehouseCode, CancellationToken cancellationToken = default);
+    /// <summary>
     /// The batches backing <paramref name="itemCodes"/> in one warehouse.
     /// </summary>
     /// <param name="itemCodes">The item codes to report batches for. Others are filtered out.</param>

@@ -280,13 +280,143 @@ public class SapItemBatchSerialReadTests
         Assert.InRange(clock.Elapsed, TimeSpan.FromSeconds(4.5), TimeSpan.FromSeconds(30));
     }
 
+    // ---------------------------------------------------------------
+    // Several items' batches in one read
+    // ---------------------------------------------------------------
+
+    /// <summary>
+    /// The first set-up of a query ever is a POST of 30 to 40 seconds, and a till sale is waiting behind
+    /// this read. So the first call answers null at once and the query is set up behind it.
+    /// </summary>
+    [Fact]
+    public async Task Several_items_read_in_one_bound_query_once_it_is_set_up()
+    {
+        var sap = new ScriptedServiceLayer();
+        var client = CreateClient(sap);
+
+        Assert.Null(await client.TryGetBatchNumbersForItemSetAsync(["CHE011", "MLK-002"], "KEFBYC"));
+
+        await ReadyAsync(client);
+
+        var created = Assert.Single(sap.Created);
+        Assert.Equal(SAPServiceLayerClient.ItemSetBatchesQueryCode, created.Code);
+        Assert.Equal("ITEMSET_BATCHES_V1", created.Code);
+        foreach (var value in new[] { "CHE011", "MLK-002", "KEFBYC" })
+        {
+            Assert.DoesNotContain(value, created.SqlText, StringComparison.OrdinalIgnoreCase);
+        }
+
+        Assert.Contains(":i01", created.SqlText, StringComparison.Ordinal);
+        Assert.Contains($":i{SAPServiceLayerClient.ItemSetBatchesSlotCount:D2}", created.SqlText, StringComparison.Ordinal);
+        Assert.Contains(":whsCode", created.SqlText, StringComparison.Ordinal);
+        // SAP strips trailing whitespace when it stores a statement, so a line ending in a space would
+        // never compare equal and every probe would rewrite the query.
+        Assert.All(created.SqlText.Split('\n'), line => Assert.Equal(line.TrimEnd('\r').TrimEnd(), line.TrimEnd('\r')));
+
+        sap.ExecutedQueries.Clear();
+        await client.TryGetBatchNumbersForItemSetAsync(["CHE011", "MLK-002"], "KEFBYC");
+
+        var url = Assert.Single(sap.ExecutedQueries);
+        Assert.StartsWith("/b1s/v1/SQLQueries('ITEMSET_BATCHES_V1')/List", url);
+        Assert.Contains("i01='CHE011'", url, StringComparison.Ordinal);
+        Assert.Contains("i02='MLK-002'", url, StringComparison.Ordinal);
+        // The spare slots are bound to a value no item code equals, so they match nothing.
+        Assert.Contains("i03=''", url, StringComparison.Ordinal);
+        Assert.Contains($"i{SAPServiceLayerClient.ItemSetBatchesSlotCount:D2}=''", url, StringComparison.Ordinal);
+        Assert.Contains("whsCode='KEFBYC'", url, StringComparison.Ordinal);
+        Assert.Single(sap.Created);
+    }
+
+    [Fact]
+    public async Task More_items_than_slots_are_read_in_more_than_one_call()
+    {
+        var sap = new ScriptedServiceLayer();
+        var client = CreateClient(sap);
+        await ReadyAsync(client);
+        sap.ExecutedQueries.Clear();
+
+        var codes = Enumerable.Range(1, SAPServiceLayerClient.ItemSetBatchesSlotCount + 5)
+            .Select(index => $"CHE{index:D3}")
+            .ToList();
+
+        await client.TryGetBatchNumbersForItemSetAsync(codes, "KEFBYC");
+
+        Assert.Equal(2, sap.ExecutedQueries.Count);
+        Assert.Contains("i01='CHE001'", sap.ExecutedQueries[0], StringComparison.Ordinal);
+        Assert.Contains($"i{SAPServiceLayerClient.ItemSetBatchesSlotCount:D2}='CHE{SAPServiceLayerClient.ItemSetBatchesSlotCount:D3}'",
+            sap.ExecutedQueries[0], StringComparison.Ordinal);
+        Assert.Contains($"i01='CHE{SAPServiceLayerClient.ItemSetBatchesSlotCount + 1:D3}'", sap.ExecutedQueries[1], StringComparison.Ordinal);
+        Assert.Contains("i06=''", sap.ExecutedQueries[1], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Each_row_keeps_its_item_and_takes_the_warehouse_asked_about()
+    {
+        var sap = new ScriptedServiceLayer
+        {
+            Pages =
+            [
+                """{"value":[{"ItemCode":"CHE011","BatchNum":"C1","Quantity":4,"WhsCode":"OTHER"},{"ItemCode":"MLK-002","BatchNum":"M1","Quantity":2.5,"WhsCode":"OTHER"},{"ItemCode":"MLK-002","BatchNum":"M2","Quantity":1,"WhsCode":"OTHER"}]}"""
+            ]
+        };
+        var client = CreateClient(sap);
+        await ReadyAsync(client);
+
+        var batches = await client.TryGetBatchNumbersForItemSetAsync(["CHE011", "MLK-002"], "KEFBYC");
+
+        Assert.NotNull(batches);
+        Assert.Equal(["CHE011|C1|4", "MLK-002|M1|2.5", "MLK-002|M2|1"],
+            batches.Select(batch => $"{batch.ItemCode}|{batch.BatchNum}|{batch.Quantity.ToString(System.Globalization.CultureInfo.InvariantCulture)}"));
+        Assert.All(batches, batch => Assert.Equal("KEFBYC", batch.Warehouse));
+    }
+
+    /// <summary>
+    /// A statement SAP refuses would otherwise be POSTed again on every sale, each one a slow write
+    /// against SAP's query table, while every sale read its lines one by one anyway.
+    /// </summary>
+    [Fact]
+    public async Task A_query_SAP_will_not_set_up_is_not_tried_again_on_the_next_call()
+    {
+        var sap = new ScriptedServiceLayer { CreateStatus = HttpStatusCode.BadRequest };
+        var cache = new MemoryCache(new MemoryCacheOptions());
+        var client = CreateClient(sap, cache: cache);
+
+        Assert.Null(await client.TryGetBatchNumbersForItemSetAsync(["CHE011", "MLK-002"], "KEFBYC"));
+        await WaitUntilAsync(() => cache.TryGetValue(SAPServiceLayerClient.ItemSetBatchesRetryHoldCacheKey, out _));
+        var attempts = sap.CreateAttempts;
+
+        Assert.Null(await client.TryGetBatchNumbersForItemSetAsync(["CHE011", "MLK-002"], "KEFBYC"));
+        await Task.Delay(200);
+
+        Assert.True(attempts > 0);
+        Assert.Equal(attempts, sap.CreateAttempts);
+        Assert.Empty(sap.ExecutedQueries);
+    }
+
+    /// <summary>Lets the background set-up finish, so the next call reads.</summary>
+    private static Task ReadyAsync(SAPServiceLayerClient client) =>
+        WaitUntilAsync(async () => await client.TryGetBatchNumbersForItemSetAsync(["CHE011", "MLK-002"], "KEFBYC") is not null);
+
+    private static Task WaitUntilAsync(Func<bool> condition) =>
+        WaitUntilAsync(() => Task.FromResult(condition()));
+
+    private static async Task WaitUntilAsync(Func<Task<bool>> condition)
+    {
+        var giveUp = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        while (!await condition())
+        {
+            Assert.True(DateTime.UtcNow < giveUp, "The background set-up did not finish within 10 seconds.");
+            await Task.Delay(20);
+        }
+    }
+
     private static string BatchRow(string batch, decimal quantity) =>
         $"{{\"ItemCode\":\"CHE011\",\"BatchNum\":\"{batch}\",\"Quantity\":{quantity},\"WhsCode\":\"KEFBYC\",\"ExpDate\":null,\"MnfDate\":null,\"InDate\":null,\"Notes\":null}}";
 
     private static string SerialRow(int index) =>
         $"{{\"ItemCode\":\"FRG100\",\"DistNumber\":\"SN-{index}\",\"Quantity\":1,\"WhsCode\":\"KEFBYC\",\"SystemNumber\":{index},\"InternalSerialNumber\":\"INT-{index}\",\"ManufacturerSerialNumber\":null}}";
 
-    private static SAPServiceLayerClient CreateClient(ScriptedServiceLayer sap, int budgetSeconds = 60)
+    private static SAPServiceLayerClient CreateClient(ScriptedServiceLayer sap, int budgetSeconds = 60, IMemoryCache? cache = null)
     {
         var httpClient = new HttpClient(sap)
         {
@@ -305,7 +435,7 @@ public class SapItemBatchSerialReadTests
             }),
             new StubHostEnvironment(),
             NullLogger<SAPServiceLayerClient>.Instance,
-            new MemoryCache(new MemoryCacheOptions()),
+            cache ?? new MemoryCache(new MemoryCacheOptions()),
             new CacheSyncStateRecorder(
                 services.GetRequiredService<IServiceScopeFactory>(),
                 NullLogger<CacheSyncStateRecorder>.Instance),
@@ -330,6 +460,13 @@ public class SapItemBatchSerialReadTests
 
         public List<(string Code, string SqlText)> Created { get; } = [];
 
+        /// <summary>What SAP answers a create with. Anything but success records no object.</summary>
+        public HttpStatusCode CreateStatus { get; init; } = HttpStatusCode.Created;
+
+        public int CreateAttempts => Volatile.Read(ref _createAttempts);
+
+        private int _createAttempts;
+
         /// <summary>Path and query of each List call, unescaped so assertions read the bound values.</summary>
         public List<string> ExecutedQueries { get; } = [];
 
@@ -348,6 +485,12 @@ public class SapItemBatchSerialReadTests
 
             if (path.EndsWith("/SQLQueries", StringComparison.Ordinal) && request.Method == HttpMethod.Post)
             {
+                Interlocked.Increment(ref _createAttempts);
+                if (CreateStatus != HttpStatusCode.Created)
+                {
+                    return Json("{\"error\":{\"code\":-1,\"message\":{\"lang\":\"en-us\",\"value\":\"Invalid statement\"}}}", CreateStatus);
+                }
+
                 var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken)).RootElement;
                 Created.Add((body.GetProperty("SqlCode").GetString()!, body.GetProperty("SqlText").GetString()!));
                 return Json("{}", HttpStatusCode.Created);
