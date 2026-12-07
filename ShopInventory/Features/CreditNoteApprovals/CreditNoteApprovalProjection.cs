@@ -21,9 +21,11 @@ internal static class CreditNoteApprovalProjection
         string serviceApproverUserCode,
         bool serviceApproverAlreadyDecided,
         SAPCreditNote? alreadyCredited = null,
-        SAPUser? alreadyCreditedBy = null)
+        SAPUser? alreadyCreditedBy = null,
+        IReadOnlyCollection<CreditNoteDraftHold>? otherHolds = null)
     {
-        var (canDecide, canAdd, note) = Flags(request, draft, stage, serviceApprover, serviceApproverUserCode, serviceApproverAlreadyDecided);
+        var (canDecide, canAdd, note) = Flags(
+            request, draft, stage, serviceApprover, serviceApproverUserCode, serviceApproverAlreadyDecided, otherHolds);
         var canApprove = canDecide;
 
         // A credit keyed straight into SAP leaves the draft Pending, so nothing above can see it. It
@@ -84,13 +86,19 @@ internal static class CreditNoteApprovalProjection
         };
     }
 
+    /// <remarks>
+    /// <c>otherHolds</c> are the other approval requests on an approved request's draft, which say why SAP
+    /// left the draft Pending (<see cref="CreditNoteDraftHolds"/>); null when they were not or could not
+    /// be read.
+    /// </remarks>
     public static (bool CanDecide, bool CanAdd, string? StatusNote) Flags(
         SAPApprovalRequest request,
         SAPCreditNote? draft,
         SAPApprovalStage? stage,
         SAPUser? serviceApprover,
         string serviceApproverUserCode,
-        bool serviceApproverAlreadyDecided)
+        bool serviceApproverAlreadyDecided,
+        IReadOnlyCollection<CreditNoteDraftHold>? otherHolds = null)
     {
         var status = request.Status ?? string.Empty;
 
@@ -136,11 +144,10 @@ internal static class CreditNoteApprovalProjection
                 return (false, false, "The draft is closed or cancelled in SAP.");
             }
 
-            if (!string.IsNullOrWhiteSpace(draft.AuthorizationStatus)
-                && !string.Equals(draft.AuthorizationStatus, SapDocumentAuthorizationStatuses.Approved, StringComparison.OrdinalIgnoreCase))
+            if (CreditNoteDraftHolds.LeftBehind(request, draft))
             {
                 var draftState = SapEnumNames.StripPrefix(draft.AuthorizationStatus, "das");
-                return (false, false, $"SAP marked the request Approved but left the draft {draftState}, so it cannot be added. Ask the originator to raise it again in SAP.");
+                return (false, false, CreditNoteDraftHolds.Explain(draftState, otherHolds));
             }
 
             return (false, true, null);

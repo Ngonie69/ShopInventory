@@ -150,7 +150,36 @@ public sealed class CreditNoteApprovalDecisionTests : IDisposable
         Assert.False(result.Value.CanAdd);
         Assert.False(result.Value.StillPending);
         Assert.DoesNotContain("can now be added", result.Value.Message);
-        Assert.Contains("left draft 88123 Pending", result.Value.Message);
+        Assert.Equal(
+            "Approved at stage 'Finance review'. SAP marked the request Approved but left the draft Pending, and no other "
+            + "approval request holds it, so it cannot be added. Ask the originator to raise it again in SAP.",
+            result.Value.Message);
+    }
+
+    /// <summary>
+    /// Production, 2026-12-07: the wash bay approved 101187 and the draft stayed Pending, because SAP also
+    /// held it under 101186 at CMFS. The answer to the approval is where to look next, not "raise it again".
+    /// </summary>
+    [Fact]
+    public async Task An_approval_whose_draft_waits_on_another_request_names_that_request()
+    {
+        var sap = new RecordingSap(Pending(3110))
+        {
+            AfterDecision = Approved(3110),
+            DraftAfterDecision = Draft(SapDocumentAuthorizationStatuses.Pending),
+            OthersOnDraft = [new SAPApprovalRequest { Code = 3109, Status = SapApprovalRequestStatuses.Pending, DraftEntry = 88123, CurrentStage = 6 }]
+        };
+        var lookups = FakeSapApprovalLookups.WithStage(4, "Finance review", [Manager, Finance], 1, 9);
+        lookups.Stages[6] = new SAPApprovalStage { Code = 6, Name = "CMFS" };
+
+        var result = await Handler(sap, new RecordingAuditService(), lookups).Handle(Command(3110, "Approved", null), CancellationToken.None);
+
+        Assert.False(result.IsError);
+        Assert.False(result.Value.CanAdd);
+        Assert.Equal(
+            "Approved at stage 'Finance review'. SAP also holds this draft for approval request 3109 at stage 'CMFS'. "
+            + "The draft stays Pending, and cannot be added, until that request is approved too.",
+            result.Value.Message);
     }
 
     [Fact]
@@ -592,6 +621,9 @@ public sealed class CreditNoteApprovalDecisionTests : IDisposable
         public bool CreditNoteReadFails { get; init; }
         public int CreditNoteReads { get; private set; }
 
+        /// <summary>The other requests SAP holds the draft under, as a read of them finds them.</summary>
+        public List<SAPApprovalRequest> OthersOnDraft { get; init; } = [];
+
         public string? RefuseWith { get; init; }
         public Exception? ThrowOnDecision { get; init; }
         public List<(int Code, string? Approver, string? Password, string Decision, string? Remarks, CancellationToken Token)> Decisions { get; } = [];
@@ -604,6 +636,7 @@ public sealed class CreditNoteApprovalDecisionTests : IDisposable
                 => Task.FromResult(_decided ? DraftAfterDecision : DraftBeforeDecision ?? DraftAfterDecision),
             nameof(ISAPServiceLayerClient.GetCreditNotesByCustomerTotalsAsync) => ReadCreditNotes(),
             nameof(ISAPServiceLayerClient.SubmitApprovalDecisionAsync) => Decide(args!),
+            nameof(ISAPServiceLayerClient.GetCreditNoteApprovalRequestsForDraftsAsync) => Task.FromResult(OthersOnDraft.ToList()),
             _ => throw new InvalidOperationException($"{method.Name} was not expected.")
         });
 

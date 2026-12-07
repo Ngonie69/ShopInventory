@@ -96,6 +96,18 @@ public sealed class GetCreditNoteApprovalsHandler(
             .GroupBy(draft => draft.DocEntry)
             .ToDictionary(group => group.Key, group => group.First());
 
+        // An approved request whose draft SAP left Pending is waiting on another request on the same
+        // draft — another template's — or is stranded. One read for the page says which, and only when
+        // the page holds such a row.
+        var leftBehind = requests
+            .Where(request => request.DraftEntry is int entry && CreditNoteDraftHolds.LeftBehind(request, drafts.GetValueOrDefault(entry)))
+            .Select(request => request.DraftEntry!.Value)
+            .Distinct()
+            .ToList();
+        var holds = leftBehind.Count == 0
+            ? null
+            : await CreditNoteDraftHolds.TryReadAsync(sap, lookups, leftBehind, logger, cancellationToken);
+
         // The labels were read per row and awaited in turn, so a cold page of 25 was a chain of up to
         // 76 waits. They are read once per distinct code instead — the live queue names a handful of
         // originators and stages over 25 rows — and together rather than one after another.
@@ -144,7 +156,8 @@ public sealed class GetCreditNoteApprovalsHandler(
             // already-credited row; it names nobody here — the drawer reads who keyed the credit note.
             items.Add(CreditNoteApprovalProjection.ToListItem(
                 request, draft, originator, template, stage, serviceApprover, lookups.ServiceApproverUserCode,
-                serviceApproverAlreadyDecided: false, alreadyCredited: index.GetValueOrDefault(request.Code)?.CreditNote));
+                serviceApproverAlreadyDecided: false, alreadyCredited: index.GetValueOrDefault(request.Code)?.CreditNote,
+                otherHolds: CreditNoteDraftHolds.For(holds, request.DraftEntry)));
         }
 
         return new CreditNoteApprovalListResponseDto

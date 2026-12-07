@@ -6152,9 +6152,11 @@ page reached so Previous is a re-read of the same window rather than a fresh cou
 Each row says what may happen next: `canDecide` when the request is pending and SAP's current stage
 lists the service approver, `canAdd` when SAP shows the request approved and its draft is still open and
 itself `dasApproved`, and `statusNote` in a sentence otherwise. SAP can approve a request and leave its
-draft Pending; that row cannot be added and has to be raised again in SAP. The decision answer follows
-the same rule: an approval that leaves the draft Pending comes back `status: "Approved"` with
-`canAdd: false` and a message that says so. A decision or an add that SAP refuses comes back as
+draft Pending, usually because another template's request holds the same draft; that row cannot be
+added, and its `statusNote` names the other pending or rejected request and its stage, or says to raise
+the draft again in SAP when no other request holds it. The decision answer follows the same rule: an
+approval that leaves the draft Pending comes back `status: "Approved"` with `canAdd: false` and a
+message that says so. A decision or an add that SAP refuses comes back as
 `400 CreditNoteApproval.SapRejected` carrying SAP's own message, except an add refused because SAP's
 Service Layer cannot reach its attachments folder (`[Message 131-102]`, a draft with an attachment):
 that is `400 CreditNoteApproval.AddBlockedByAttachmentsFolder`, which says nothing was added and to add
