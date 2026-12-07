@@ -4856,27 +4856,33 @@ ORDER BY T0."DistNumber"
 
         await EnsureAuthenticatedAsync(cancellationToken);
 
-        var safeWarehouse = SanitizeSqlValue(warehouseCode);
+        // Argument check only: the warehouse is bound rather than written into the SQL. Kept so a
+        // blank or suspicious code still surfaces as an ArgumentException, as it always has.
+        _ = SanitizeSqlValue(warehouseCode);
 
-        // Scoped by warehouse and item-code family rather than by the requested set, which used to
-        // go into the SQL text and mint a permanent OUQR row per distinct set — see
-        // SqlItemCodePrefixCover. Each bucket returns every batch in the family, filtered below.
+        // One read per item-code family rather than per requested set or per code — see
+        // SqlItemCodePrefixCover. Each returns every batch in the family, filtered below. Warehouse
+        // and family are both bound, so every read runs the one stored query: see
+        // WarehouseItemBatchesSql.
         var batches = new List<BatchNumber>();
         foreach (var prefix in SqlItemCodePrefixCover.Cover(codes))
         {
-            var sqlText = $@"SELECT T0.""ItemCode"", T2.""ItemName"", T0.""DistNumber"" as ""BatchNum"", {SapSqlAmount.Column("T1", "Quantity", "InStock")}, T1.""WhsCode"",
-T0.""ExpDate"", T0.""MnfDate"", T0.""InDate"", T0.""Notes""
-FROM OBTN T0 INNER JOIN OBTQ T1 ON T0.""AbsEntry"" = T1.""MdAbsEntry""
-INNER JOIN OITM T2 ON T0.""ItemCode"" = T2.""ItemCode""
-WHERE T1.""WhsCode"" = '{safeWarehouse}' AND T1.""Quantity"" > 0 AND T0.""ItemCode"" LIKE '{SanitizeSqlValue(prefix)}%'
-ORDER BY T0.""ItemCode"", T0.""DistNumber""";
+            var rows = await ExecuteStockSqlQueryWithBudgetAsync(
+                WarehouseItemBatchesQueryCode,
+                "Batches for an item family in a warehouse",
+                WarehouseItemBatchesSql,
+                BuildWarehouseItemFamilyParameters(warehouseCode, prefix),
+                $"read batch numbers for {prefix} items in warehouse {warehouseCode}",
+                cancellationToken);
 
-            var queryCode = BuildContentAddressedQueryCode(
-                $"WHS_BATCHES_{warehouseCode.Replace("-", "_").Replace("/", "_").ToUpperInvariant()}",
-                sqlText);
+            var family = MapBatchNumberRows(rows, warehouseCode);
+            batches.AddRange(family);
 
-            await EnsureSqlQueryAsync(queryCode, $"Batches for {warehouseCode} items {prefix}", sqlText, cancellationToken);
-            batches.AddRange(await ExecuteBatchQueryAsync(queryCode, warehouseCode, cancellationToken));
+            _logger.LogInformation(
+                "Retrieved {Count} batches of {Prefix} items from warehouse {Warehouse}",
+                family.Count,
+                prefix,
+                warehouseCode);
         }
 
         var requested = new HashSet<string>(codes, StringComparer.OrdinalIgnoreCase);
@@ -4884,6 +4890,57 @@ ORDER BY T0.""ItemCode"", T0.""DistNumber""";
             .Where(batch => !string.IsNullOrWhiteSpace(batch.ItemCode) && requested.Contains(batch.ItemCode))
             .ToList();
     }
+
+    internal const string WarehouseItemBatchesQueryCode = "WHS_BATCHES_PREFIX_V1";
+
+    /// <summary>
+    /// The batches of one item-code family in one warehouse, with both bound as parameters.
+    /// </summary>
+    /// <remarks>
+    /// Same statement as the one it replaces, with the two literals turned into <c>:whsCode</c> and
+    /// <c>:prefix</c>. That one ran under <c>WHS_BATCHES_{warehouse}_{fingerprint}</c>, the
+    /// fingerprint taken over text that held the warehouse and the family, so the first read of each
+    /// warehouse and family pair created a permanent SQLQueries object: a 47–50 s POST against the
+    /// oversized OUQR, on the path of transfer posting and stock validation. From 30 Nov to 7 Dec
+    /// 2026 it was most of every transfer conversion or approval that took over 50 s, eight of 49,
+    /// while each later read of the same pair took 0.1 s. Dozens of warehouses times dozens of
+    /// families is thousands of pairs, so the stalls were never going to stop. The objects already
+    /// created stay behind; SQLQueries DELETE does not work here.
+    ///
+    /// <para>
+    /// A bound prefix across a join has been slow before: the merchandiser's OITM/ITM1 join under
+    /// <c>ItemCode LIKE :prefix</c> took 46–93 s per family on the test company (see
+    /// <c>MerchandiserItemSql</c>). This one keeps the shape of statements that run fast bound in
+    /// production: <see cref="ItemBatchesSql"/> binds the warehouse across the same OBTN/OBTQ join,
+    /// and <see cref="BatchSearchSql"/> binds a <c>LIKE</c> across the same three tables. Its
+    /// timings show under <c>WHS_BATCHES_PREFIX_V1</c> on the call-timings page.
+    /// </para>
+    ///
+    /// <para>
+    /// The code stays in the <c>WHS_BATCHES</c> read family (<see cref="SAPSettings.ReadFamilies"/>),
+    /// as the per-pair codes were. The bound values travel in the URL, so the stuck-read hold still
+    /// tells one warehouse's read from another's.
+    /// </para>
+    /// </remarks>
+    internal static readonly string WarehouseItemBatchesSql = $"""
+SELECT T0."ItemCode", T2."ItemName", T0."DistNumber" as "BatchNum", {SapSqlAmount.Column("T1", "Quantity", "InStock")}, T1."WhsCode",
+T0."ExpDate", T0."MnfDate", T0."InDate", T0."Notes"
+FROM OBTN T0 INNER JOIN OBTQ T1 ON T0."AbsEntry" = T1."MdAbsEntry"
+INNER JOIN OITM T2 ON T0."ItemCode" = T2."ItemCode"
+WHERE T1."WhsCode" = :whsCode AND T1."Quantity" > 0 AND T0."ItemCode" LIKE :prefix
+ORDER BY T0."ItemCode", T0."DistNumber"
+""";
+
+    /// <summary>
+    /// Binds one read's warehouse and family for <see cref="WarehouseItemBatchesSql"/>, the family as
+    /// the <c>LIKE</c> pattern the literal used to spell out.
+    /// </summary>
+    internal static Dictionary<string, string> BuildWarehouseItemFamilyParameters(string warehouseCode, string prefix) =>
+        new()
+        {
+            ["whsCode"] = warehouseCode,
+            [SqlItemCodePrefixQuery.PrefixParameter] = $"{prefix}%"
+        };
 
     internal List<BatchNumber> ParseBatchNumbersFromSqlResult(string jsonContent, string warehouseCode)
     {

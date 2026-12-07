@@ -612,6 +612,22 @@ otherwise be surprised.
 
 ### Fixed
 
+- **Converting a transfer request or approving a pending transfer no longer stops for about 50 s the
+  first time a warehouse and item family meet.** Before a transfer posts, the API reads from SAP the
+  batches its items hold in the source warehouse, one read per item-code family (`CHE`, `NRI`, …). That
+  read ran a SAP stored query (`SQLQueries`) whose code and text named the warehouse and the family, so
+  the first read of each new warehouse and family pair created a stored query first, and creating one
+  takes 47–50 s on this SAP server. From 30 Nov to 7 Dec 2026, that wait was most of every transfer
+  conversion (`ConvertTransferRequestCommand`) or pending-transfer approval (`DecidePendingTransferCommand`)
+  that took over 50 s: eight of 49, the longest 79 s. The same read takes 0.1 s once its query exists,
+  but there are thousands of possible pairs. Warehouse and family are now bound as parameters of one
+  stored query, `WHS_BATCHES_PREFIX_V1`, so only the first read after the deploy creates anything. The
+  same read serves stock validation before invoices and transfers post, and the stock ledger divergence
+  job. The stored queries the old read created stay in SAP, unused.
+  - Its timings show under `WHS_BATCHES_PREFIX_V1` on `/call-timings`, about 0.1 s a read expected. A
+    bound prefix across a join has been slow on HANA before (see `MerchandiserItemSql`), so if these
+    reads take seconds, revert this change.
+
 - **SAP credit notes are fiscalised again, and adding one no longer waits 5 s on REVMax.** The fiscal
   document built from a SAP credit note (`MappingExtensions.ToFiscalDocument`) left out the credit
   note's date. Without one, fiscalisation assumed REVMax might already hold the credit note and asked it

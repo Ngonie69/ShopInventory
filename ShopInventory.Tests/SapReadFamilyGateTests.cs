@@ -36,6 +36,8 @@ public class SapReadFamilyGateTests
     [InlineData("SQLQueries('STK_ITEMS_9F09D30404FF')/List?$skip=0", "STK_ITEMS")]
     [InlineData("SQLQueries('WHS_BATCHES_VAN004')/List?$skip=500", "WHS_BATCHES")]
     [InlineData("SQLQueries('WHS_BATCHES_KEFSHOP_ABC123DEF456')/List", "WHS_BATCHES")]
+    // The bound family read that replaced the per-warehouse-and-family codes stays in their family.
+    [InlineData("SQLQueries('WHS_BATCHES_PREFIX_V1')/List?whsCode=%27WH01%27&prefix=%27CHE%25%27&$skip=0", "WHS_BATCHES")]
     [InlineData("SQLQueries('DSK_INV_COST_RANGE')/List?$skip=0", "DSK_INV_COST_RANGE")]
     [InlineData("SQLQueries('STOCK_QTY_KEFSHOP')/List", "STOCK_QTY")]
     [InlineData("SQLQueries('RPT_STK_ITEMS')/List", null)]
