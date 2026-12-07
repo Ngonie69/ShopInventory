@@ -235,15 +235,27 @@ approval required) was approved from the app as SAP user `Software`. The request
 draft **78069** stayed `bost_Open` / `dasPending` with its update stamp untouched, so the B1 client
 showed it "[Pending]" and the add refused it.
 
-It was the first decision the app had ever made in production. Every B1-client decision among the
-newest 2,000 credit memo requests moved its draft, non-superusers included, and so did the Service Layer
-decisions in `KEFALOS_TEST_3` — all made by `manager`, a superuser. `Software` is not one. That is the
-leading explanation and it is **not yet proven**; reproducing it means deciding a test request as a
-non-superuser (`Mgmt` is listed on stage 21 "Jay Phil Tat").
+It was the first decision the app had ever made in production. At the time the leading explanation was
+that `Software` is not a superuser. That is ruled out: by 2026-11-23 the app had made 75 decisions at
+stage 44 as `Software`, and their drafts flipped as a B1 decision does (see
+[sap-transfer-approvals.md](sap-transfer-approvals.md)).
 
-What the code does about it: after an approval the decision handler reads the draft back and does not
-say "can now be added" unless the draft is `dasApproved`; the list and detail say SAP left the draft
-Pending. A draft stranded this way has to be raised again in SAP.
+**The usual cause is a second approval request on the same draft.** A credit memo that matches two
+approval templates gets one request per template, and SAP approves the draft only once every one of
+them is approved. Production, 2026-12-07: three credit memos Rose raised on 06 Dec each went to
+"Factory Washbay" (template #89) and to "CMFS". The wash bay approved 101187, 101185 and 101178 from the
+app; the drafts stayed Pending, waiting on 101186, 101184 and 101177 at CMFS, a stage the service
+approver is not on. They become addable once CMFS approves them in SAP. All three drafts also showed
+"No. 64702": a draft takes the series' next number, so drafts raised before the next real credit memo
+share it, and the number does not tell them apart.
+
+What the code does about it (`CreditNoteDraftHolds`): after an approval the decision handler reads the
+draft back and does not say "can now be added" unless the draft is `dasApproved`. When an approved
+request's draft is not, the list, the detail and the decision answer read the draft's other requests
+(pending or rejected, every stage, so the wash bay learns about a stage it cannot see) and name them:
+"SAP also holds this draft for approval request 101186 at stage 'CMFS'…". Only when no other request
+holds the draft does it say to raise it again in SAP; when that read fails it says another request may
+still be waiting.
 
 ### The add: what survives it, and how the credit note is found
 

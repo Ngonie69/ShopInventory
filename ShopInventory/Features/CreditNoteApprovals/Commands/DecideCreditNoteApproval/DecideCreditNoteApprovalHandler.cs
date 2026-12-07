@@ -223,16 +223,21 @@ public sealed class DecideCreditNoteApprovalHandler(
             // The request has moved queue, or left them: the hidden set is rebuilt on the next read.
             alreadyCreditedIndex.Invalidate();
 
-            // The request is not the whole answer. SAP has marked a request Approved and left its draft
-            // Pending (production request 86300), and the draft is what the B1 client and the add both
-            // read. Ask it before saying the credit note can be added.
+            // The request is not the whole answer. A draft held by a second template's request stays
+            // Pending until that one is approved too, and the draft is what the B1 client and the add both
+            // read. Ask it before saying the credit note can be added, and name what it still waits on.
             var draftAfter = approving
                 && string.Equals(final.Status, SapApprovalRequestStatuses.Approved, StringComparison.OrdinalIgnoreCase)
                 && final.DraftEntry is int draftEntry
                     ? await TryReadDraftAsync(draftEntry)
                     : null;
+            var othersOnDraft = draftAfter is not null && CreditNoteDraftHolds.LeftBehind(final, draftAfter)
+                ? CreditNoteDraftHolds.For(
+                    await CreditNoteDraftHolds.TryReadAsync(sap, lookups, [draftAfter.DocEntry], logger, CancellationToken.None),
+                    draftAfter.DocEntry)
+                : null;
 
-            var result = Describe(command.Code, decision, approving, final, stageName, draftAfter);
+            var result = Describe(command.Code, decision, approving, final, stageName, draftAfter, othersOnDraft);
             await TryAuditAsync(approving, command, stageName, true, $"Status now {result.Status}.", remarks);
 
             if (idempotencyRequestId.HasValue)
@@ -286,7 +291,8 @@ public sealed class DecideCreditNoteApprovalHandler(
     /// <remarks>
     /// <c>draftAfter</c> is the draft read back after an approval SAP reports complete; null when there was
     /// nothing to read or the read failed, in which case the add checks the draft again before it converts
-    /// anything.
+    /// anything. <c>othersOnDraft</c> are the other requests SAP holds that draft under, read only when it
+    /// left the draft behind; null when unread.
     /// </remarks>
     private static CreditNoteApprovalDecisionResultDto Describe(
         int code,
@@ -294,7 +300,8 @@ public sealed class DecideCreditNoteApprovalHandler(
         bool approving,
         SAPApprovalRequest after,
         string stageName,
-        SAPCreditNote? draftAfter)
+        SAPCreditNote? draftAfter,
+        IReadOnlyCollection<CreditNoteDraftHold>? othersOnDraft)
     {
         var status = SapApprovalRequestStatuses.ToDisplay(after.Status);
         var stillPending = string.Equals(after.Status, SapApprovalRequestStatuses.Pending, StringComparison.OrdinalIgnoreCase);
@@ -307,9 +314,8 @@ public sealed class DecideCreditNoteApprovalHandler(
         var message = (approving, stillPending, canAdd, draftLeftBehind) switch
         {
             (true, _, _, true) =>
-                $"SAP recorded the approval and marked the request Approved, but left draft {draftAfter!.DocEntry} "
-                + $"{SapEnumNames.StripPrefix(draftAfter.AuthorizationStatus, "das")}, so the credit note cannot be added. "
-                + "Ask the originator to raise it again in SAP.",
+                $"Approved at stage '{stageName}'. "
+                + CreditNoteDraftHolds.Explain(SapEnumNames.StripPrefix(draftAfter!.AuthorizationStatus, "das"), othersOnDraft),
             (true, _, true, _) => "Approval complete. The credit note can now be added.",
             (true, true, _, _) => $"Approved at stage '{stageName}'. SAP is waiting on another stage before the credit note can be added.",
             (true, _, _, _) => $"Approval recorded. SAP now shows the request as {status}.",

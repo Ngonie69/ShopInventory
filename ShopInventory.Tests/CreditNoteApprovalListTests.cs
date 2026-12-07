@@ -104,8 +104,41 @@ public sealed class CreditNoteApprovalListTests
         Assert.Equal("The draft is closed or cancelled in SAP.", rows[1].StatusNote);
     }
 
+    /// <summary>
+    /// Production, 2026-12-07: a credit memo matched two templates, so SAP held its draft under two
+    /// requests. The wash bay approved 101187 at "Factory Washbay"; the draft stayed Pending, waiting on
+    /// 101186 at "CMFS". The row told the wash bay to have it raised again, when it only needed CMFS.
+    /// </summary>
     [Fact]
-    public async Task An_approved_request_whose_draft_sap_left_pending_cannot_be_added_and_says_why()
+    public async Task An_approved_request_whose_draft_waits_on_another_request_names_that_request()
+    {
+        var sap = new RecordingSapClient([Approved(101187, 91570)], 1, [Draft(91570, "GAI054", "GAINS CHIREDZI", 57.75m, null)])
+        {
+            OthersOnDrafts = [OnDraft(101186, 91570, SapApprovalRequestStatuses.Pending, stage: 6)]
+        };
+        var lookups = LookupsWithStage(4, "Factory Washbay", 1);
+        lookups.Stages[6] = new SAPApprovalStage { Code = 6, Name = "CMFS" };
+        var scope = FixedStageScope.Stages("Factory Washbay", 4);
+
+        var row = Assert.Single((await Handler(sap, lookups, scope)
+            .Handle(new GetCreditNoteApprovalsQuery("approved", 1, 25, CallerUserId: WashBayUserId), CancellationToken.None)).Value.Items);
+
+        Assert.Equal("Approved", row.Status);
+        Assert.Equal("Pending", row.DraftAuthorizationStatus);
+        Assert.False(row.CanAdd);
+        Assert.Equal(
+            "SAP also holds this draft for approval request 101186 at stage 'CMFS'. The draft stays Pending, and cannot be added, until that request is approved too.",
+            row.StatusNote);
+
+        // Read across every stage: the wash bay cannot see CMFS's queue, but its draft waits on it.
+        var (statuses, drafts, stages) = sap.RequestedOthers!.Value;
+        Assert.Equal([SapApprovalRequestStatuses.Pending, SapApprovalRequestStatuses.NotApproved], statuses);
+        Assert.Equal([91570], drafts);
+        Assert.Null(stages);
+    }
+
+    [Fact]
+    public async Task An_approved_request_whose_draft_no_other_request_holds_says_to_raise_it_again()
     {
         var sap = new RecordingSapClient([Approved(3111, 88124)], 1, [Draft(88124, "TMP065", "TM Newlands USD", 265.65m, null)]);
         var handler = Handler(sap, LookupsWithStage(4, "Finance review", 1));
@@ -116,8 +149,60 @@ public sealed class CreditNoteApprovalListTests
         Assert.Equal("Pending", row.DraftAuthorizationStatus);
         Assert.False(row.CanAdd);
         Assert.Equal(
-            "SAP marked the request Approved but left the draft Pending, so it cannot be added. Ask the originator to raise it again in SAP.",
+            "SAP marked the request Approved but left the draft Pending, and no other approval request holds it, so it cannot be added. Ask the originator to raise it again in SAP.",
             row.StatusNote);
+    }
+
+    [Fact]
+    public async Task A_draft_rejected_under_another_request_says_so()
+    {
+        var sap = new RecordingSapClient(
+            [Approved(3111, 88124)], 1,
+            [Draft(88124, "TMP065", "TM Newlands USD", 265.65m, null, authorization: SapDocumentAuthorizationStatuses.Rejected)])
+        {
+            OthersOnDrafts = [OnDraft(3110, 88124, SapApprovalRequestStatuses.NotApproved, stage: 9)]
+        };
+
+        var row = Assert.Single((await Handler(sap, LookupsWithStage(4, "Finance review", 1))
+            .Handle(new GetCreditNoteApprovalsQuery("approved", 1, 25), CancellationToken.None)).Value.Items);
+
+        Assert.False(row.CanAdd);
+        Assert.Equal(
+            "The draft was rejected under approval request 3110 at stage 9, so SAP will not add it even though this request is approved.",
+            row.StatusNote);
+    }
+
+    [Fact]
+    public async Task When_sap_cannot_say_what_else_holds_the_draft_the_row_does_not_say_raise_it_again()
+    {
+        var sap = new RecordingSapClient([Approved(3111, 88124)], 1, [Draft(88124, "TMP065", "TM Newlands USD", 265.65m, null)])
+        {
+            OthersReadFails = true
+        };
+
+        var result = await Handler(sap, LookupsWithStage(4, "Finance review", 1))
+            .Handle(new GetCreditNoteApprovalsQuery("approved", 1, 25), CancellationToken.None);
+
+        Assert.False(result.IsError);
+        var row = Assert.Single(result.Value.Items);
+        Assert.False(row.CanAdd);
+        Assert.Contains("may still be waiting", row.StatusNote);
+        Assert.DoesNotContain("raise it again", row.StatusNote);
+    }
+
+    [Fact]
+    public async Task A_page_with_no_draft_left_behind_reads_no_other_requests()
+    {
+        var sap = new RecordingSapClient(
+            [Approved(3111, 88124), Pending(3110, 88123, stage: 4, originator: 12, template: 7)], 2,
+            [
+                Draft(88124, "SPA059", "Spar Avondale", 10m, null, authorization: SapDocumentAuthorizationStatuses.Approved),
+                Draft(88123, "SPA059", "Spar Avondale", 10m, null)
+            ]);
+
+        await Handler(sap, LookupsWithStage(4, "Finance review", 1)).Handle(new GetCreditNoteApprovalsQuery(null, 1, 25), CancellationToken.None);
+
+        Assert.Null(sap.RequestedOthers);
     }
 
     [Fact]
@@ -417,6 +502,18 @@ public sealed class CreditNoteApprovalListTests
         ApprovalTemplatesID = 7
     };
 
+    /// <summary>Another template's request on <paramref name="draftEntry"/>, at <paramref name="stage"/>.</summary>
+    private static SAPApprovalRequest OnDraft(int code, int draftEntry, string status, int stage) => new()
+    {
+        Code = code,
+        ObjectType = SapObjectTypes.CreditNote,
+        Status = status,
+        DraftEntry = draftEntry,
+        CurrentStage = stage,
+        OriginatorID = 12,
+        ApprovalTemplatesID = 8
+    };
+
     private static SAPCreditNote Draft(
         int docEntry,
         string cardCode,
@@ -579,12 +676,30 @@ public sealed class CreditNoteApprovalListTests
         public IReadOnlyCollection<int>? RequestedStageCodes { get; private set; }
         public CreditNoteApprovalRequestFilter? RequestedFilter { get; private set; }
 
+        /// <summary>The other requests SAP holds drafts under, as the read of a draft's other requests finds them.</summary>
+        public List<SAPApprovalRequest> OthersOnDrafts { get; init; } = [];
+        public bool OthersReadFails { get; init; }
+        public (IReadOnlyCollection<string> Statuses, IReadOnlyCollection<int> Drafts, IReadOnlyCollection<int>? Stages)? RequestedOthers { get; private set; }
+
         public ISAPServiceLayerClient AsClient() => StubProxy.For<ISAPServiceLayerClient>((method, args) => method.Name switch
         {
             nameof(ISAPServiceLayerClient.GetCreditNoteApprovalRequestsAsync) => Record(args!),
             nameof(ISAPServiceLayerClient.GetCreditNoteDraftsAsync) => Drafts(args!),
+            nameof(ISAPServiceLayerClient.GetCreditNoteApprovalRequestsForDraftsAsync) => Others(args!),
             _ => throw new InvalidOperationException($"{method.Name} was not expected.")
         });
+
+        private Task<List<SAPApprovalRequest>> Others(object?[] args)
+        {
+            var statuses = (IReadOnlyCollection<string>)args[0]!;
+            var entries = (IReadOnlyCollection<int>)args[1]!;
+            RequestedOthers = (statuses, entries, (IReadOnlyCollection<int>?)args[2]);
+            return OthersReadFails
+                ? throw new HttpRequestException("SAP is not answering")
+                : Task.FromResult(OthersOnDrafts
+                    .Where(request => statuses.Contains(request.Status!) && request.DraftEntry is int entry && entries.Contains(entry))
+                    .ToList());
+        }
 
         private Task<(List<SAPApprovalRequest> Items, int TotalCount)> Record(object?[] args)
         {

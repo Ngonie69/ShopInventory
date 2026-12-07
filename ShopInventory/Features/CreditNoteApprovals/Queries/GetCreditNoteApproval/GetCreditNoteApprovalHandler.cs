@@ -72,6 +72,13 @@ public sealed class GetCreditNoteApprovalHandler(
 
         var alreadyDecided = CreditNoteApprovalProjection.ServiceApproverAlreadyDecided(request, serviceApprover);
 
+        // An approved request whose draft SAP left Pending: name the request the draft still waits on.
+        var otherHolds = CreditNoteDraftHolds.LeftBehind(request, draft)
+            ? CreditNoteDraftHolds.For(
+                await CreditNoteDraftHolds.TryReadAsync(sap, lookups, [draft!.DocEntry], logger, cancellationToken),
+                draft.DocEntry)
+            : null;
+
         // The drawer names who keyed the credit note, which the list leaves out to keep its reads down.
         var alreadyCredited = await alreadyCreditedTask;
         var alreadyCreditedBy = alreadyCredited?.UserSign is int userSign
@@ -82,7 +89,7 @@ public sealed class GetCreditNoteApprovalHandler(
         {
             Request = CreditNoteApprovalProjection.ToListItem(
                 request, draft, originator, template, stage, serviceApprover, lookups.ServiceApproverUserCode, alreadyDecided,
-                alreadyCredited, alreadyCreditedBy),
+                alreadyCredited, alreadyCreditedBy, otherHolds),
             Lines = draft?.DocumentLines?.Select(CreditNoteApprovalProjection.ToLine).ToList() ?? [],
             Decisions = await BuildDecisionsAsync(request, cancellationToken),
             Stage = await BuildStageAsync(request, stage, serviceApprover, alreadyDecided, cancellationToken)
