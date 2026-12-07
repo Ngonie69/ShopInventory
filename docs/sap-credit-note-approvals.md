@@ -416,6 +416,10 @@ A SAP administrator adding the service approver to those opens the rest; nothing
 ### Performance
 
 A page of 25 costs ~95 ms once the reference caches are warm and ~4 s cold (SAP login plus the first
-read of each distinct user, template and stage, held for ten minutes). The first call after an API
-restart can be far slower — 15 s was observed — while the startup sync jobs hold all six SAP
-concurrency slots.
+read of each distinct user, template and stage). Users and templates are held for a working day (12 h)
+and stages for ten minutes. A stage carries its approvers, and a decision depends on them, so a change
+made to them in SAP reaches the pages within ten minutes. A user or template renamed in SAP can show
+its old name until the next day, or until the API restarts. Until 2026-12-07 all three were held for
+ten minutes. The pages are opened about every eight to twelve minutes, so most loads read them again.
+The first call after an API restart can be far slower — 15 s was observed — while the startup sync
+jobs hold all six SAP concurrency slots.

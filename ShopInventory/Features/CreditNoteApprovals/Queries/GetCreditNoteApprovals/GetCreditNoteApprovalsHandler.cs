@@ -111,9 +111,9 @@ public sealed class GetCreditNoteApprovalsHandler(
         // The labels were read per row and awaited in turn, so a cold page of 25 was a chain of up to
         // 76 waits. They are read once per distinct code instead — the live queue names a handful of
         // originators and stages over 25 rows — and together rather than one after another.
-        // Deliberately after the drafts rather than alongside them: on every load but the first of
-        // the ten-minute window these are cache hits costing nothing, and overlapping them with the
-        // drafts would buy one round trip once in ten minutes at the price of holding most of the
+        // Deliberately after the drafts rather than alongside them: names are kept for a day and stages
+        // for ten minutes, so on most loads these are cache hits costing nothing, and overlapping them
+        // with the drafts would buy one round trip on a cold load at the price of holding most of the
         // application's SAP connections on every load.
         using var slots = new SemaphoreSlim(LookupConcurrency, LookupConcurrency);
 

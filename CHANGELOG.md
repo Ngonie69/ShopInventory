@@ -89,6 +89,14 @@ otherwise be surprised.
 
 ### Changed
 
+- **The approval pages keep SAP user and template names for 12 hours instead of 10 minutes.** This
+  covers the credit note approvals and the SAP-held transfers, their lists and their details. A user or
+  approval template renamed in SAP can show its old name until the next day, or until the API restarts.
+  Stages are still held for 10 minutes, because they carry their approvers: adding the service approver
+  to a stage in SAP still opens it within 10 minutes. Before this, each page was opened about once
+  every 8–12 minutes, so most loads read every name from SAP again. On 2026-12-07 a held-transfers list
+  load averaged 14.5 SAP calls, where 5 do the work.
+
 - **A cashier reads the shop, vending and van sales and no longer credits them.** Cashier now has the
   Shop & Vending Sales link (`/desktop-sales`), and keeps posting and fiscalising those sales.
   `POST /api/DesktopIntegration/sales/{reference}/credit-notes` and its `/{id}/reconcile` and
