@@ -87,6 +87,12 @@ REVMax stays switched on after the cut-over and files nothing new. Its licence r
 
 ## Rollback
 
+**No longer available.** REVMax is retired (see below), and its device is being deregistered. With
+`Revmax:Enabled` off, the REVMax provider answers every document "skipped" with success, which is
+recorded as if it were handled. `scripts/Set-FiscalProviderOverride.ps1 -Provider Revmax` now refuses,
+and an unset `Fiscalisation:Provider` means the platform. What follows is kept as the record of what the
+rollback was.
+
 Set `Fiscalisation__Provider=Revmax` in web.config and recycle the pool. This is a last resort. REVMax
 has never seen the receipts the platform filed in between, so the same double-filing risk now runs the
 other way. Do not re-fiscalise anything dated after the cut-over while rolled back. If the platform has
@@ -100,10 +106,25 @@ removes the override again once `Fiscalisation__ApiKey` is set.
 
 ## Retiring REVMax
 
-Set `Revmax__Enabled=false` once no REVMax receipt is left to credit and nothing from before the switch is
-pending. The plain platform service takes over and REVMax is never asked again. Do this **before
-21 Nov 2026**, when the licence ends. After that, a credit note against a REVMax invoice is refused
-(RCPT032), because the platform only credits originals in its own archive. Till credit notes on sales
-the platform filed are unaffected; those on REVMax-filed sales are refused with "raise the credit note
-in SAP". Lifting that needs a change
-to the platform that lets it reference a receipt another device filed.
+**Done in December 2026**, in the shipped appsettings.json (`Revmax:Enabled` false). The step was due
+before the licence ended on 21 Nov 2026 and was missed. REVMax stopped answering on 2026-11-30, and in
+December Kefalos asked ZIMRA to deregister its device, 22862, with eight older devices (3044,
+3180–3183, 8197, 15862, 24762). The platform's devices, 46668–46670, are unaffected.
+
+Before the deploy that carries it, run `scripts/Check-PlatformCutover.ps1` and check that neither slot's
+web.config sets `Revmax__Enabled`. A web.config value overrides appsettings.json.
+
+What it changes:
+
+- REVMax is never called: not before filing, not by the status reads, the receipt pickup or the console.
+- Anything dated on or before `Revmax:LastFilingDate` is still held back (`REVMAX_HISTORY_UNAVAILABLE`),
+  without asking. REVMax may hold it, and the platform cannot tell. It is the same answer an outage
+  gave, without the 5 s wait. Fiscalise such a document by hand only after checking REVMax's records.
+  A till sale created on or before that day is left unsigned for the same reason. Clearing
+  `Revmax:LastFilingDate` as well would let the platform file anything of any date. Do not do that while
+  anything from before the switch can still be fiscalised.
+- A credit note against a REVMax invoice goes to the platform, which refuses it (RCPT032): the platform
+  only credits originals in its own archive. Before, it was held back waiting for REVMax, which can no
+  longer credit anything. Till credit notes on sales the platform filed are unaffected; those on
+  REVMax-filed sales are refused with "raise the credit note in SAP". Lifting that needs a change to the
+  platform that lets it reference a receipt another device filed.

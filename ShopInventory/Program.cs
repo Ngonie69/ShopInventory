@@ -1014,6 +1014,14 @@ try
             revmaxStartupSettings.LastFilingDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
                 ?? "any date (Revmax:LastFilingDate is not set)");
     }
+    else if (fiscalisationStartupSettings?.UsesPlatform == true && revmaxStartupSettings.LastFilingDate is { } lastFilingDate)
+    {
+        Log.Information(
+            "Fiscalisation provider: the platform at {BaseUrl}. REVMax is retired. Documents dated up to "
+            + "{LastFilingDate} are held back, not filed: REVMax may hold them and is not asked.",
+            fiscalisationStartupSettings.BaseUrl,
+            lastFilingDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+    }
     else if (fiscalisationStartupSettings?.UsesPlatform == true)
     {
         Log.Information(
@@ -1153,8 +1161,10 @@ try
         }
 
         // New documents go to the platform either way. While REVMax is still in use, anything it may
-        // already hold is checked there first, and credits against its receipts are filed there.
-        return serviceProvider.GetRequiredService<IOptions<RevmaxSettings>>().Value.Enabled
+        // already hold is checked there first, and credits against its receipts are filed there. Once it
+        // is retired, anything dated up to its last filing day is still held back, since nothing can ask.
+        return RevmaxHistoryFiscalizationService.IsNeeded(
+                serviceProvider.GetRequiredService<IOptions<RevmaxSettings>>().Value)
             ? serviceProvider.GetRequiredService<RevmaxHistoryFiscalizationService>()
             : serviceProvider.GetRequiredService<FiscalizationService>();
     });

@@ -189,6 +189,27 @@ otherwise be surprised.
   `.sql` beside it read-only and reads the API logs); to test REVMax from the API
   server, run `scripts/Test-RevmaxReachable.ps1`.
 
+- **REVMax is retired: the API no longer calls it.** The shipped appsettings.json sets `Revmax:Enabled`
+  to false. REVMax has not answered since 2026-11-30, and in December 2026 Kefalos asked ZIMRA to
+  deregister its device, 22862, with eight older devices. The platform's devices, 46668–46670, are not
+  affected. The cut-over runbook had this step due before the licence ended on 21 Nov 2026.
+  - REVMax is never called: not before filing, not by status reads, the receipt pickup or the
+    fiscalisation console. A call to it could wait out the 5 s connect timeout before failing.
+  - A document dated on or before `Revmax:LastFilingDate` (2026-09-30) is still held back
+    (`REVMAX_HISTORY_UNAVAILABLE`), now without asking, and a till sale created by then is left
+    unsigned. REVMax may hold either, and the platform cannot tell, so filing them could sign a second
+    receipt. Until now this guard lapsed when REVMax was switched off. It now stays while
+    `Revmax:LastFilingDate` is set.
+  - A credit note against an invoice REVMax filed goes to the platform, which refuses it (RCPT032) and
+    raises an incident. Before, it was held back to wait for REVMax, which can no longer credit
+    anything.
+  - There is no rollback to REVMax. With REVMax off, the REVMax provider answers every document
+    "skipped" with success, and that is recorded as handled. So an unset `Fiscalisation:Provider` now
+    means the platform, not REVMax, and `scripts/Set-FiscalProviderOverride.ps1 -Provider Revmax`
+    refuses.
+  - A slot whose web.config sets `Revmax__Enabled` overrides this. `scripts/Check-PlatformCutover.ps1`
+    lists each slot's `Revmax__` settings.
+
 - **A credit note the fiscalisation console refuses says why, and names who raised it.** Creating a credit note
   (`POST /api/CreditNote` and `POST /api/CreditNote/from-invoice/{invoiceId}`) answers with two new fields, `fiscalisationRefusal` (the console's
   plain sentence for the person, e.g. "The note credits more than is left on its invoice. Reduce the note to 265.65

@@ -168,11 +168,11 @@ Other integrations:
 - Keep fiscalisation behind `IFiscalizationService` (writes) and `IFiscalReceiptReader` (read-back);
   never call a fiscal device directly from a controller or page. Both resolve by
   `Fiscalisation:Provider`. **The in-house platform (`IFiscalisationApiClient`) is live**, on three
-  Online ZIMRA devices issued in September 2026. REVMax files nothing new, but while `Revmax:Enabled`
-  is on it is still asked about what it filed (`RevmaxHistoryFiscalizationService`,
-  `RevmaxHistoryFiscalReceiptReader`) and still credits its own receipts. Never file a document dated
-  on or before `Revmax:LastFilingDate` on the platform without asking REVMax first: the platform has
-  never seen REVMax's receipts, so it would sign a second one.
+  Online ZIMRA devices issued in September 2026. REVMax is retired (`Revmax:Enabled` false since
+  December 2026; its device is being deregistered), so it is never called and credits nothing. Never
+  file a document dated on or before `Revmax:LastFilingDate` on the platform: REVMax may hold it, the
+  platform has never seen REVMax's receipts, and it would sign a second one.
+  `RevmaxHistoryFiscalizationService` holds such documents back.
   Code that must talk to the platform specifically — the fiscalisation console, handset
   registration, signed-receipt ingest — may take `IFiscalisationApiClient` directly, but must guard
   on `FiscalisationSettings.UsesPlatform`.
