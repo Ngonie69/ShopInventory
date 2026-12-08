@@ -286,6 +286,36 @@ public sealed class WebPageGatePermissionAlignmentTests
         Assert.False(await Passes<CustomerWhatsAppContactsController>(action, ApplicationRoles.Manager));
     }
 
+    /// <summary>
+    /// /warehouse-stock reads each DIS and CM warehouse's stock rows and, for the item picked, its
+    /// batches. Neither endpoint carries a permission of its own, only the ApiAccess role gate, so every
+    /// role the page admits must be in that gate and pass whatever permission the action may gain.
+    /// </summary>
+    [Theory]
+    [InlineData(typeof(StockController), nameof(StockController.GetStockInWarehouse))]
+    [InlineData(typeof(StockController), nameof(StockController.GetStockInWarehousePaged))]
+    [InlineData(typeof(ProductController), nameof(ProductController.GetProductBatchesInWarehouse))]
+    public async Task Every_role_the_warehouse_stock_page_admits_can_read_it(Type controller, string action)
+    {
+        var policy = controller.GetCustomAttributes<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>(inherit: true)
+            .Select(attribute => attribute.Policy)
+            .Single();
+        Assert.Equal("ApiAccess", policy);
+
+        var method = controller
+            .GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .Single(candidate => candidate.Name == action);
+        Assert.Empty(method.GetCustomAttributes<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>(inherit: true));
+
+        foreach (var role in PageRoles("ShopInventory.Web.Components.Pages.WarehouseStock"))
+        {
+            Assert.Contains(role, ApplicationRoles.ApiAccessRoles);
+            Assert.True(
+                await PassesPermissions(controller, method, role),
+                $"{role} can open /warehouse-stock but the API refuses {action}.");
+        }
+    }
+
     /// <summary>The non-Admin roles in a Web role list such as <c>UserRoles.DocumentWhatsAppRoles</c>.</summary>
     private static string[] WebRoles(string roleList) => roleList
         .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)

@@ -127,6 +127,8 @@ public sealed class StockRefreshBatcherTests
         public Task<ShopInventory.Web.Data.CacheSyncInfo?> GetSyncStatusAsync(string warehouseCode) =>
             throw new NotSupportedException();
 
+        public Task<DateTime?> GetStockReadAtAsync(string warehouseCode) => throw new NotSupportedException();
+
         public event EventHandler<string>? SyncCompleted { add { } remove { } }
     }
 

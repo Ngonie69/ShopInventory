@@ -64,6 +64,8 @@
     <StaffStylesheetLate Include="wwwroot/css/role-dashboards.css" />
     <!-- /stock-in-hand, on the same kit and the role dashboards' pieces. -->
     <StaffStylesheetLate Include="wwwroot/css/stock-in-hand.css" />
+    <!-- /warehouse-stock, the sales rep's read of the DIS and CM warehouses, on the same kit. -->
+    <StaffStylesheetLate Include="wwwroot/css/warehouse-stock.css" />
     <!-- /shop-sales, the ShopStock user's partner sales, on the same kit. -->
     <StaffStylesheetLate Include="wwwroot/css/shop-sales.css" />
     <StaffStylesheetLate Include="wwwroot/css/operations-dashboard.css" />

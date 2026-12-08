@@ -110,6 +110,18 @@
                             </Authorized>
                         </AuthorizeView>
 
+                        @* What the DIS and CM warehouses can sell, read before an order is promised. *@
+                        <AuthorizeView Roles="@UserRoles.WarehouseStockRoles" Context="warehouseStockCtx">
+                            <Authorized>
+                                <NavLink class="snav-link" href="/warehouse-stock" Match="NavLinkMatch.Prefix">
+                                    <span class="snav-icon">
+                                        <i class="ph ph-warehouse" aria-hidden="true"></i>
+                                    </span>
+                                    <span class="snav-text">Warehouse Stock</span>
+                                </NavLink>
+                            </Authorized>
+                        </AuthorizeView>
+
                         <AuthorizeView Roles="Admin,Cashier,Merchandiser,SalesRep" Context="mobileDraftsCtx">
                             <Authorized>
                                 <NavLink class="snav-link" href="/mobile-drafts" Match="NavLinkMatch.Prefix">

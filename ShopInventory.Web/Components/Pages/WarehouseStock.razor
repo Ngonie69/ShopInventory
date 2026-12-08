@@ -1,0 +1,345 @@
+@page "/warehouse-stock"
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize(Roles = UserRoles.WarehouseStockRoles)]
+@rendermode InteractiveServer
+@inject PageLifetime PageLifetime
+
+<PageTitle>Warehouse stock - Kefalos Cheese</PageTitle>
+
+@* What the dispatch (DIS…) and CM warehouses can sell right now, for a sales rep checking stock
+   before promising it. Read only. Every figure is SAP's, through the Web's stock cache — the rows
+   Stock in Hand shows for Now — and SalesWarehouseStock decides which warehouses and items count.
+
+   Built on the dashboard kit plus warehouse-stock.css. Drawn in the "Warehouse Stock for Sales Reps"
+   design canvas (2026-12-08); the design's "Low" status is not here, because SAP's minimum levels are
+   not read anywhere in the app. *@
+
+<div class="dsh wst">
+
+    <header class="dsh-head">
+        <div class="dsh-head-inner">
+            <nav class="dsh-crumbs" aria-label="Breadcrumb">
+                <span>Sales</span>
+                <span class="dsh-crumb-sep" aria-hidden="true">/</span>
+                <span class="dsh-crumb-now" aria-current="page">Warehouse stock</span>
+            </nav>
+
+            <div class="dsh-head-meta">
+                <span class="dsh-synced" role="status">
+                    <span class="wst-live-dot @(staleWarehouses.Count > 0 ? "is-stale" : null)" aria-hidden="true"></span>
+                    @ReadAtText
+                </span>
+                <button type="button" class="dsh-btn dsh-btn-quiet" @onclick="RefreshAsync"
+                        disabled="@(isRefreshing || isLoading || warehouses.Count == 0)">
+                    <DashIcon Name="refresh" Size="15" />
+                    @(isRefreshing ? "Refreshing…" : "Refresh")
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <div class="dsh-body">
+
+        <section class="dsh-hero">
+            <div>
+                <div class="dsh-kicker">Dispatch &amp; CM warehouses</div>
+                <h1>Warehouse stock</h1>
+                <p>
+                    What each dispatch and CM warehouse can sell, from SAP. Free to sell is what is on the
+                    shelf less what open sales orders have already committed.
+                </p>
+            </div>
+        </section>
+
+        @if (loadError is not null)
+        {
+            <div class="dsh-state" role="alert">@loadError</div>
+        }
+
+        @if (unreadWarehouses.Count > 0 && loadError is null)
+        {
+            <div class="wst-notice" role="status">
+                <DashIcon Name="warning" Size="16" />
+                <span>
+                    @(string.Join(", ", unreadWarehouses)) could not be read from SAP, so
+                    @(unreadWarehouses.Count == 1 ? "its" : "their") stock is missing below. Try Refresh in a moment.
+                </span>
+            </div>
+        }
+
+        @if (staleWarehouses.Count > 0 && loadError is null)
+        {
+            <div class="wst-notice" role="status">
+                <DashIcon Name="warning" Size="16" />
+                <span>
+                    SAP could not be read for @(string.Join(", ", staleWarehouses)) on the last try, so
+                    @(staleWarehouses.Count == 1 ? "its" : "their") figures below are from an earlier read, as at the
+                    time above. Try Refresh in a moment.
+                </span>
+            </div>
+        }
+
+        @if (!isLoading && warehouses.Count == 0 && loadError is null)
+        {
+            <div class="dsh-state">No active DIS or CM warehouse was found in SAP.</div>
+        }
+        else if (warehouses.Count > 0)
+        {
+            <section class="wst-picker" aria-label="Warehouse">
+                <div class="wst-group">
+                    <span class="wst-group-label">Everything</span>
+                    <div class="wst-cards">
+                        @WarehouseCard(AllCard)
+                    </div>
+                </div>
+                @foreach (var group in Groups)
+                {
+                    <div class="wst-group">
+                        <span class="wst-group-label">@GroupLabel(group.Key)</span>
+                        <div class="wst-cards">
+                            @foreach (var warehouse in group)
+                            {
+                                @WarehouseCard(CardFor(warehouse))
+                            }
+                        </div>
+                    </div>
+                }
+            </section>
+
+            <div class="wst-grid">
+
+                <section class="dsh-panel wst-items" aria-labelledby="wst-items-heading">
+                    <header class="dsh-panel-head">
+                        <span class="dsh-panel-icon"><DashIcon Name="box" Size="15" /></span>
+                        <h2 id="wst-items-heading">@PanelTitle</h2>
+                        <span class="wst-count">@VisibleRows.Count.ToString("N0") of @ScopedRows.Count.ToString("N0")</span>
+                    </header>
+
+                    <div class="wst-tools">
+                        <label class="wst-search">
+                            <DashIcon Name="search" Size="15" />
+                            <span class="wst-sr">Search items</span>
+                            <input type="text" placeholder="Item name or code" value="@search"
+                                   @oninput="e => search = e.Value?.ToString() ?? string.Empty" />
+                        </label>
+                        <div class="wst-chips" role="group" aria-label="Show">
+                            @foreach (var filter in Filters)
+                            {
+                                var isOn = view == filter.Key;
+                                <button type="button" class="wst-chip @(isOn ? "is-on" : null)" aria-pressed="@(isOn ? "true" : "false")"
+                                        @onclick="() => view = filter.Key">
+                                    @filter.Label <span class="wst-chip-n">@CountFor(filter.Key)</span>
+                                </button>
+                            }
+                        </div>
+                    </div>
+
+                    @if (isLoading && items.Count == 0)
+                    {
+                        <div class="dsh-state" role="status">
+                            <span class="dsh-spin" aria-hidden="true"></span>
+                            <span>Reading the warehouses' stock…</span>
+                        </div>
+                    }
+                    else if (VisibleRows.Count == 0)
+                    {
+                        <div class="dsh-state">@EmptyText</div>
+                    }
+                    else
+                    {
+                        <div class="dsh-scroll">
+                            <table class="dsh-table wst-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Item</th>
+                                        <th scope="col" class="dsh-th-money">On hand</th>
+                                        <th scope="col" class="dsh-th-money">Committed</th>
+                                        <th scope="col" class="dsh-th-money">Free to sell</th>
+                                        <th scope="col">Status</th>
+                                        <th scope="col">@WhereHead</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var row in VisibleRows)
+                                    {
+                                        var isSelected = string.Equals(row.Item.Code, selectedCode, StringComparison.OrdinalIgnoreCase);
+                                        var where = WhereFor(row.Item).ToList();
+                                        <tr class="@(isSelected ? "is-on" : null)" @key="row.Item.Code">
+                                            <td>
+                                                <button type="button" class="wst-item" aria-pressed="@(isSelected ? "true" : "false")"
+                                                        @onclick="() => SelectAsync(row.Item.Code)">
+                                                    <span class="wst-item-name">@row.Item.Name</span>
+                                                    <span class="wst-item-code">@row.Item.Code@(string.IsNullOrWhiteSpace(row.Item.UoM) ? null : $" · {row.Item.UoM}")</span>
+                                                </button>
+                                            </td>
+                                            <td class="dsh-money">@Qty(row.Figures.OnHand)</td>
+                                            <td class="dsh-money wst-mute">@(row.Figures.Committed == 0 ? "—" : Qty(row.Figures.Committed))</td>
+                                            <td class="dsh-money wst-free @FreeClass(row.Figures.Free)">@Qty(row.Figures.Free)</td>
+                                            <td><span class="wst-status @StatusClass(row.Figures.Status)">@StatusLabel(row.Figures.Status)</span></td>
+                                            <td>
+                                                @if (where.Count == 0)
+                                                {
+                                                    <span class="wst-mute">Nowhere else</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="wst-where">
+                                                        @foreach (var holding in where)
+                                                        {
+                                                            <span class="wst-where-chip" title="@NameOf(holding.Warehouse)">
+                                                                @holding.Warehouse <b class="@FreeClass(holding.Free)">@Qty(holding.Free)</b>
+                                                            </span>
+                                                        }
+                                                    </span>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                    <p class="rdb-note">
+                        Each quantity is in the item's own unit, so there is no total across items. Pick an
+                        item to see it in every DIS and CM warehouse.
+                    </p>
+                </section>
+
+                <aside class="dsh-panel wst-detail" id="wst-detail" aria-labelledby="wst-detail-heading">
+                    @if (Selected is not { } item)
+                    {
+                        <header class="dsh-panel-head">
+                            <span class="dsh-panel-icon"><DashIcon Name="list-check" Size="15" /></span>
+                            <h2 id="wst-detail-heading">An item everywhere</h2>
+                        </header>
+                        <div class="dsh-state">Pick an item to see what each warehouse can sell of it, and its batches.</div>
+                    }
+                    else
+                    {
+                        var total = item.Figures(null)!;
+                        <div class="wst-detail-head">
+                            <span class="wst-kicker">@item.Code@(string.IsNullOrWhiteSpace(item.UoM) ? null : $" · {item.UoM}")</span>
+                            <h2 id="wst-detail-heading">@item.Name</h2>
+                        </div>
+
+                        <div class="wst-total">
+                            <span class="wst-total-label">Free to sell across DIS &amp; CM</span>
+                            <span class="wst-total-fig">
+                                <strong class="@FreeClass(total.Free)">@Qty(total.Free)</strong>
+                                @if (!string.IsNullOrWhiteSpace(item.UoM))
+                                {
+                                    <span>@item.UoM</span>
+                                }
+                            </span>
+                            <span class="wst-total-sub">@Qty(total.OnHand) on hand · @Qty(total.Committed) committed to open orders</span>
+                        </div>
+
+                        <section class="wst-section" aria-labelledby="wst-by-heading">
+                            <h3 id="wst-by-heading" class="wst-section-head">By warehouse</h3>
+                            <ul class="wst-holdings">
+                                @foreach (var holding in item.Holdings)
+                                {
+                                    <li class="wst-holding">
+                                        <div class="wst-holding-top">
+                                            <span class="wst-holding-code">@holding.Warehouse</span>
+                                            <span class="wst-holding-name">@NameOf(holding.Warehouse)</span>
+                                            <span class="wst-holding-free @FreeClass(holding.Free)">@Qty(holding.Free)</span>
+                                        </div>
+                                        <div class="wst-bar" aria-hidden="true">
+                                            <div class="wst-bar-fill @StatusClass(holding.Status)" style="width:@BarWidth(holding, item)"></div>
+                                        </div>
+                                        <span class="wst-holding-sub">
+                                            @Qty(holding.OnHand) on hand · @(holding.Committed == 0 ? "nothing committed" : $"{Qty(holding.Committed)} committed")
+                                        </span>
+                                    </li>
+                                }
+                            </ul>
+                            <p class="wst-note">@NotCarriedText(item)</p>
+                        </section>
+
+                        <section class="wst-section" aria-labelledby="wst-batch-heading">
+                            <h3 id="wst-batch-heading" class="wst-section-head">Batches · expiry, soonest first</h3>
+                            @if (isLoadingBatches)
+                            {
+                                <div class="wst-inline-state" role="status">
+                                    <span class="dsh-spin" aria-hidden="true"></span>
+                                    <span>Reading batches from SAP…</span>
+                                </div>
+                            }
+                            else
+                            {
+                                @if (batches.Count > 0)
+                                {
+                                    <table class="wst-batches">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">Batch</th>
+                                                <th scope="col">Warehouse</th>
+                                                <th scope="col" class="wst-num">Qty</th>
+                                                <th scope="col" class="wst-num">Expires</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var batch in batches)
+                                            {
+                                                <tr>
+                                                    <td class="wst-batch-no">@batch.Batch</td>
+                                                    <td>@batch.Warehouse</td>
+                                                    <td class="wst-num">@Qty(batch.Quantity)</td>
+                                                    <td class="wst-num @ExpiryClass(batch.Expiry)" title="@ExpiryTitle(batch.Expiry)">@ExpiryText(batch.Expiry)</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                }
+                                else if (batchError is null)
+                                {
+                                    <p class="wst-note">SAP holds no batches with stock for this item in these warehouses.</p>
+                                }
+                                @if (batchError is not null)
+                                {
+                                    <p class="wst-note wst-note-warn">@batchError</p>
+                                }
+                            }
+                        </section>
+
+                        <a class="dsh-btn dsh-btn-primary dsh-btn-lg wst-cta" href="/sales-orders/create">
+                            <DashIcon Name="plus-circle" Size="15" />
+                            Create sale order
+                        </a>
+                    }
+                </aside>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private RenderFragment WarehouseCard(Card card)
+    {
+        var isOn = string.Equals(scope, card.Code, StringComparison.OrdinalIgnoreCase);
+        var unread = IsUnread(card.Code);
+        return @<button type="button" class="wst-card @(isOn ? "is-on" : null)" aria-pressed="@(isOn ? "true" : "false")"
+                        @onclick="() => PickWarehouse(card.Code)">
+            <span class="wst-card-code">@card.Title</span>
+            <span class="wst-card-name">@card.Sub</span>
+            <span class="wst-card-meta">
+                @if (unread)
+                {
+                    <span class="wst-flag is-bad">Could not be read</span>
+                }
+                else
+                {
+                    @CardMeta(card)
+                    @if (!isLoading || items.Count > 0)
+                    {
+                        <span aria-hidden="true"> · </span>
+                        <span class="wst-flag @(card.NotFree > 0 ? "is-warn" : "is-ok")">
+                            @(card.NotFree > 0 ? $"{card.NotFree:N0} not free to sell" : "all free to sell")
+                        </span>
+                    }
+                }
+            </span>
+        </button>;
+    }
+}

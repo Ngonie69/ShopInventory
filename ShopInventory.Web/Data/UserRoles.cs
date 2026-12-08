@@ -436,6 +436,14 @@ public static class UserRoles
     /// warehouses on their own account, plus the manager, who reads it.
     /// </summary>
     public const string StockInHandRoles = "Admin,ShopStock,StockController,DepotController,DispatchOfficer,WashBay,Manager";
+
+    /// <summary>
+    /// Who can open /warehouse-stock: the sales rep, reading what the dispatch (DIS…) and CM warehouses
+    /// can sell before promising it to a customer. Read only, and not scoped to the warehouses on the
+    /// account: a rep sells from all of them. The API reads it through api/stock and api/product, which
+    /// every staff role reaches.
+    /// </summary>
+    public const string WarehouseStockRoles = "Admin,SalesRep";
     public const string UserManagementRoles = "Admin,PodOperator,SalesRep";
     public const string MerchandiserAccountManagementRoles = "Admin,SalesRep";
 
