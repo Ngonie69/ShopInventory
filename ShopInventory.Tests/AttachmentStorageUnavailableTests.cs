@@ -17,6 +17,10 @@ namespace ShopInventory.Tests;
 /// An unreachable attachment store must reach the client as a retryable 503, not a bare 500.
 /// </summary>
 /// <remarks>
+/// These services have no spool, so the store's failure is the upload's. With one, the upload is kept
+/// on the server instead, and the 503 is left for when the spool fails too; see
+/// <see cref="AttachmentSpoolTests"/>.
+///
 /// On 2026-08-13 the production store went away and <see cref="Directory.CreateDirectory"/> threw
 /// "The network path was not found" straight out of the request pipeline: 120 POD uploads over
 /// eighty minutes, a 100% failure rate, every one of them answered with an unhandled 500 that the

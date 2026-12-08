@@ -74,7 +74,7 @@ public sealed class AttachmentStorageHealthCheckTests : IDisposable
 
         Assert.Equal(HealthStatus.Unhealthy, afterTwo.Status);
         Assert.Contains(Path.Combine("attachments", "Invoice"), afterTwo.Description);
-        Assert.Contains("Every POD and crate POD upload fails", afterTwo.Description);
+        Assert.Contains("kept on this server's disk", afterTwo.Description);
         Assert.Equal(2, afterTwo.Data["consecutiveFailures"]);
         Assert.Contains(AttachmentStorageMonitor.DescribeError(first.Error!), afterTwo.Description);
 

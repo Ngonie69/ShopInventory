@@ -20,6 +20,12 @@ public static partial class DocumentStoragePath
     public const string AttachmentsFolder = "attachments";
 
     /// <summary>
+    /// The folder under the upload root that holds uploads while the attachment store cannot take
+    /// them, laid out as the store is. See <see cref="AttachmentSpool"/>.
+    /// </summary>
+    public const string SpoolFolder = "attachments-spool";
+
+    /// <summary>
     /// The upload root: <c>FileStorage:UploadPath</c>, or <c>uploads</c> under the working directory.
     /// </summary>
     /// <remarks>

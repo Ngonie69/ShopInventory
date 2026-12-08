@@ -286,6 +286,10 @@ try
     // dead share cannot hold up /api/health. See AttachmentStorageMonitor.
     builder.Services.AddSingleton<AttachmentStorageMonitor>();
     builder.Services.AddHostedService<AttachmentStorageProbeService>();
+    // While the store cannot take uploads they are kept on this server's disk, and moved into the store
+    // once it answers. See AttachmentSpool.
+    builder.Services.AddSingleton<AttachmentSpool>();
+    builder.Services.AddHostedService<AttachmentSpoolMoverService>();
 
     // Configure Swagger with version-aware API metadata.
     builder.Services.AddSwaggerGen();
