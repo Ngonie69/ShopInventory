@@ -89,6 +89,14 @@ otherwise be surprised.
 
 ### Changed
 
+- **The API and Web keep 31 days of log files, where they kept about two weeks.** Each slot's `logs`
+  folder was limited to 31 files, and one day often took several: every start opened a new file, and
+  a new process opened another while the one it replaced still held the day's file. On 2026-12-02 each
+  API slot had nine. Files are now deleted once they are 31 days old, however many there are, and a
+  restart carries on in the day's file when it is free. A slot's folder holds only the days that slot
+  was live, so look in both the Blue and Green folders. Across both slots that is about 150 MB for the
+  API and 25 MB for the Web.
+
 - **Uploads no longer fail while the attachment store is down.** POD, crate POD, van POD and every
   other attachment upload is written to `attachments-spool` under the upload root, on the API server's
   own disk, when the store cannot take it. It goes there straight away once the `attachment-storage`
