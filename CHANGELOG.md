@@ -89,6 +89,26 @@ otherwise be surprised.
 
 ### Changed
 
+- **Uploads no longer fail while the attachment store is down.** POD, crate POD, van POD and every
+  other attachment upload is written to `attachments-spool` under the upload root, on the API server's
+  own disk, when the store cannot take it. It goes there straight away once the `attachment-storage`
+  probe has failed, and after the store's own error for uploads that arrive before the probe notices.
+  The upload answers as usual, and its row points at the spooled file, so the attachment can be viewed
+  and downloaded at once. Every minute, once the store takes the probe's test write again, the API
+  copies each spooled file into the same place under `attachments`, points the row at the copy, and
+  deletes the spooled file. Only one process moves files at a time (`attachments-spool\.mover.lock`),
+  so both slots can run during a deploy. An upload is still refused with the retryable 503 if the spool
+  cannot be written either, or if the store failed after reading a request body that cannot be read
+  again (no controller sends one). Between 20 November and 2 December the store was down for about four
+  days in all, and every POD upload in that time was refused.
+  The `attachment-storage` check still reports an outage as `Unhealthy`, because only the server that
+  took a spooled upload can serve it until it is moved. Its message now says uploads are kept on the
+  server, and how many are waiting. Its data gains `spooledUploads`, `oldestSpooledUtc`,
+  `spooledWithoutRecord`, `lastSpoolMoveUtc` and `spoolMoveError`. It is `Degraded` while the store
+  takes test writes but refuses the moves. A spooled file no row points to is counted in
+  `spooledWithoutRecord`, left where it is, and never alerted on. See
+  `docs/operations/attachment-store.md`.
+
 - **The van handset's invoice history is read whole from SAP once an hour and topped up in between.**
   `POST /api/vansales/order/history` keeps each van's window of invoices in memory after the first
   read, and on later calls asks SAP only for invoices with a higher `DocEntry` (new ones, backdated ones

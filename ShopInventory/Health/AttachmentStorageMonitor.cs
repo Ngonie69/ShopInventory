@@ -166,7 +166,7 @@ public sealed class AttachmentStorageMonitor(
         {
             logger.LogError(
                 result.Error,
-                "The attachment store failed a test write ({Stage} in {Folder}); POD and crate POD uploads fail until it answers again. Upload root: {UploadRoot}",
+                "The attachment store failed a test write ({Stage} in {Folder}); uploads are kept on this server's disk until it answers again. Upload root: {UploadRoot}",
                 result.FailedStage,
                 result.FailedFolder,
                 result.UploadRoot);
@@ -260,6 +260,24 @@ public sealed record AttachmentStorageSnapshot(
     DateTimeOffset? ProbeStartedAt)
 {
     public static readonly AttachmentStorageSnapshot NotProbed = new(null, null, 0, null);
+
+    /// <summary>
+    /// Whether an upload should skip the store and go straight to <see cref="AttachmentSpool"/>: the
+    /// last write did not reach the store, or the one running now has had no answer for
+    /// <see cref="AttachmentStorageHealthCheck.NoAnswerAfter"/>. Trying the store would only make the
+    /// upload wait 20 to 60 seconds to fail.
+    /// </summary>
+    public bool StoreUnavailable(DateTimeOffset now) =>
+        LastResult is { Stored: false }
+        || (ProbeStartedAt is { } startedAt && now - startedAt >= AttachmentStorageHealthCheck.NoAnswerAfter);
+
+    /// <summary>
+    /// Whether the store took the last write and no write is waiting on it now, so spooled uploads
+    /// can be moved into it. Stricter than <see cref="StoreUnavailable"/>: before the first write
+    /// finishes nothing is moved.
+    /// </summary>
+    public bool StoreAnswering(DateTimeOffset now) =>
+        LastResult is { Stored: true } && !StoreUnavailable(now);
 }
 
 /// <summary>Writes into the attachment store every <see cref="AttachmentStorageMonitor.ProbeInterval"/>.</summary>
