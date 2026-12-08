@@ -6,13 +6,14 @@
 
 <PageTitle>Warehouse stock - Kefalos Cheese</PageTitle>
 
-@* What the dispatch (DIS…) and CM warehouses can sell right now, for a sales rep checking stock
+@* What the dispatch (DIS…) and CM warehouses have on hand right now, for a sales rep checking stock
    before promising it. Read only. Every figure is SAP's, through the Web's stock cache — the rows
    Stock in Hand shows for Now — and SalesWarehouseStock decides which warehouses and items count.
 
    Built on the dashboard kit plus warehouse-stock.css. Drawn in the "Warehouse Stock for Sales Reps"
    design canvas (2026-12-08); the design's "Low" status is not here, because SAP's minimum levels are
-   not read anywhere in the app. *@
+   not read anywhere in the app. On hand leads: SAP's committed is shown for reference only, because in
+   these warehouses it runs far above on hand for most items (see SalesWarehouseStock). *@
 
 <div class="dsh wst">
 
@@ -45,8 +46,8 @@
                 <div class="dsh-kicker">Dispatch &amp; CM warehouses</div>
                 <h1>Warehouse stock</h1>
                 <p>
-                    What each dispatch and CM warehouse can sell, from SAP. Free to sell is what is on the
-                    shelf less what open sales orders have already committed.
+                    What each dispatch and CM warehouse has on hand, from SAP. Committed is SAP's quantity
+                    on open sales orders, shown for reference.
                 </p>
             </div>
         </section>
@@ -153,8 +154,7 @@
                                     <tr>
                                         <th scope="col">Item</th>
                                         <th scope="col" class="dsh-th-money">On hand</th>
-                                        <th scope="col" class="dsh-th-money">Committed</th>
-                                        <th scope="col" class="dsh-th-money">Free to sell</th>
+                                        <th scope="col" class="dsh-th-money wst-mute" title="SAP's quantity on open sales orders, for reference">Committed</th>
                                         <th scope="col">Status</th>
                                         <th scope="col">@WhereHead</th>
                                     </tr>
@@ -172,14 +172,13 @@
                                                     <span class="wst-item-code">@row.Item.Code@(string.IsNullOrWhiteSpace(row.Item.UoM) ? null : $" · {row.Item.UoM}")</span>
                                                 </button>
                                             </td>
-                                            <td class="dsh-money">@Qty(row.Figures.OnHand)</td>
+                                            <td class="dsh-money wst-onhand @QtyClass(row.Figures.OnHand)">@Qty(row.Figures.OnHand)</td>
                                             <td class="dsh-money wst-mute">@(row.Figures.Committed == 0 ? "—" : Qty(row.Figures.Committed))</td>
-                                            <td class="dsh-money wst-free @FreeClass(row.Figures.Free)">@Qty(row.Figures.Free)</td>
                                             <td><span class="wst-status @StatusClass(row.Figures.Status)">@StatusLabel(row.Figures.Status)</span></td>
                                             <td>
                                                 @if (where.Count == 0)
                                                 {
-                                                    <span class="wst-mute">Nowhere else</span>
+                                                    <span class="wst-mute">@WhereNoneText</span>
                                                 }
                                                 else
                                                 {
@@ -187,7 +186,7 @@
                                                         @foreach (var holding in where)
                                                         {
                                                             <span class="wst-where-chip" title="@NameOf(holding.Warehouse)">
-                                                                @holding.Warehouse <b class="@FreeClass(holding.Free)">@Qty(holding.Free)</b>
+                                                                @holding.Warehouse <b class="@QtyClass(holding.OnHand)">@Qty(holding.OnHand)</b>
                                                             </span>
                                                         }
                                                     </span>
@@ -212,7 +211,7 @@
                             <span class="dsh-panel-icon"><DashIcon Name="list-check" Size="15" /></span>
                             <h2 id="wst-detail-heading">An item everywhere</h2>
                         </header>
-                        <div class="dsh-state">Pick an item to see what each warehouse can sell of it, and its batches.</div>
+                        <div class="dsh-state">Pick an item to see what each warehouse has on hand of it, and its batches.</div>
                     }
                     else
                     {
@@ -223,15 +222,15 @@
                         </div>
 
                         <div class="wst-total">
-                            <span class="wst-total-label">Free to sell across DIS &amp; CM</span>
+                            <span class="wst-total-label">On hand across DIS &amp; CM</span>
                             <span class="wst-total-fig">
-                                <strong class="@FreeClass(total.Free)">@Qty(total.Free)</strong>
+                                <strong class="@QtyClass(total.OnHand)">@Qty(total.OnHand)</strong>
                                 @if (!string.IsNullOrWhiteSpace(item.UoM))
                                 {
                                     <span>@item.UoM</span>
                                 }
                             </span>
-                            <span class="wst-total-sub">@Qty(total.OnHand) on hand · @Qty(total.Committed) committed to open orders</span>
+                            <span class="wst-total-sub">SAP shows @CommittedText(total.Committed) to open sales orders</span>
                         </div>
 
                         <section class="wst-section" aria-labelledby="wst-by-heading">
@@ -243,13 +242,13 @@
                                         <div class="wst-holding-top">
                                             <span class="wst-holding-code">@holding.Warehouse</span>
                                             <span class="wst-holding-name">@NameOf(holding.Warehouse)</span>
-                                            <span class="wst-holding-free @FreeClass(holding.Free)">@Qty(holding.Free)</span>
+                                            <span class="wst-holding-qty @QtyClass(holding.OnHand)">@Qty(holding.OnHand)</span>
                                         </div>
                                         <div class="wst-bar" aria-hidden="true">
                                             <div class="wst-bar-fill @StatusClass(holding.Status)" style="width:@BarWidth(holding, item)"></div>
                                         </div>
                                         <span class="wst-holding-sub">
-                                            @Qty(holding.OnHand) on hand · @(holding.Committed == 0 ? "nothing committed" : $"{Qty(holding.Committed)} committed")
+                                            @StatusLabel(holding.Status) · @CommittedText(holding.Committed)
                                         </span>
                                     </li>
                                 }
@@ -334,8 +333,8 @@
                     @if (!isLoading || items.Count > 0)
                     {
                         <span aria-hidden="true"> · </span>
-                        <span class="wst-flag @(card.NotFree > 0 ? "is-warn" : "is-ok")">
-                            @(card.NotFree > 0 ? $"{card.NotFree:N0} not free to sell" : "all free to sell")
+                        <span class="wst-flag @(card.OutOfStock > 0 ? null : "is-ok")">
+                            @(card.OutOfStock > 0 ? $"{card.OutOfStock:N0} out of stock" : "all in stock")
                         </span>
                     }
                 }
