@@ -329,8 +329,8 @@ function Get-ApiSites {
             Folder         = $physicalPath
             Config         = $config
             Variables      = Get-EnvironmentVariables -Config $config
-            BaseKeys       = Get-JsonApiKeys (Read-JsonFile (Join-Path $physicalPath 'appsettings.json'))
-            ProductionKeys = Get-JsonApiKeys (Read-JsonFile (Join-Path $physicalPath 'appsettings.Production.json'))
+            BaseKeys       = @(Get-JsonApiKeys (Read-JsonFile (Join-Path $physicalPath 'appsettings.json')))
+            ProductionKeys = @(Get-JsonApiKeys (Read-JsonFile (Join-Path $physicalPath 'appsettings.Production.json')))
             IsLive         = $isLive
             SiteState      = [string]$site.state
             PoolState      = [string]$poolState
@@ -550,10 +550,12 @@ function Find-OtherHolders {
 }
 
 # ══ Steps ═════════════════════════════════════════════════════════════════════════════════════════
-$sites = Get-ApiSites
+# @() throughout: a function returning one object hands back the object itself, and Windows
+# PowerShell 5.1 gives a PSCustomObject no Count, so a single key would otherwise count as none.
+$sites = @(Get-ApiSites)
 $listener = Get-Listener
 $liveSite = @($sites | Where-Object IsLive)[0]
-$liveKeys = Get-TransferListenerKeys -Site $liveSite
+$liveKeys = @(Get-TransferListenerKeys -Site $liveSite)
 
 Write-Host "Step $Step on $env:COMPUTERNAME at $([DateTime]::UtcNow.ToString('u'))" -ForegroundColor Cyan
 
