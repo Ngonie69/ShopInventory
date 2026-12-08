@@ -78,7 +78,7 @@ public sealed class CreditNoteAlreadyCreditedIndex(
 {
     internal const string CacheKey = "credit-note-approvals:already-credited-index";
 
-    /// <summary>The labels' ten-minute window: a credit keyed in SAP shows here within it.</summary>
+    /// <summary>Ten minutes: a credit keyed in SAP shows here within it.</summary>
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
 
     // Process-wide, because the index is: scoped instances share the one cache entry and so one build.
