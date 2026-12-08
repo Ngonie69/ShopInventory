@@ -11,8 +11,10 @@
         <div class="stg-section-text">
             <h2>Van Sales Management Report</h2>
             <p>
-                The <a href="@VanReportLinks.ManagementPath">management report</a> by email — the month to date on
-                the days you choose, or the month just closed once a month — with the workbook attached.
+                The daily report by email — each truck's check-out and check-in times, CCR, PCR, sales against its
+                daily and cumulative target, and kilometres — and the detailed
+                <a href="@VanReportLinks.ManagementPath">management report</a> with its workbook, usually once a
+                month for the month just closed.
             </p>
         </div>
         <div class="stg-section-head-action">
@@ -47,7 +49,7 @@
         <div class="stg-sync-grid" style="grid-template-columns: 1fr">
             <div class="stg-empty" style="flex-direction:column; text-align:center; gap:var(--stg-space-3); padding:var(--stg-space-8)">
                 <i class="ph ph-truck" style="font-size:22px"></i>
-                <span>No schedules yet — add one to send the management report to a group of people.</span>
+                <span>No schedules yet — add one to send the daily report or the management report to a group of people.</span>
                 <button type="button" class="stg-btn stg-btn-primary" @onclick="OpenNew">
                     <i class="ph ph-plus"></i>Add your first schedule
                 </button>
@@ -79,7 +81,14 @@
                         <div><i class="ph ph-clock"></i><span>@VanManagementReportEmailCalendar.Describe(current)</span></div>
                         <div><i class="ph ph-calendar-blank"></i><span>Next: @NextSend(current)</span></div>
                         <div><i class="ph ph-users"></i><span>@VanManagementReportEmailText.Recipients(current)</span></div>
-                        <div><i class="ph ph-package"></i><span>@GroupName(current.ProductGroupId)</span></div>
+                        @if (VanManagementReportEmailCalendar.ParseReport(current.Report) == VanManagementReportEmailReport.DailyTargets)
+                        {
+                            <div><i class="ph ph-list-checks"></i><span>@VanManagementReportEmailText.DailyContents</span></div>
+                        }
+                        else
+                        {
+                            <div><i class="ph ph-package"></i><span>@GroupName(current.ProductGroupId)</span></div>
+                        }
                         <div><i class="ph ph-clock-counter-clockwise"></i><span>Last sent: @LastSent(current)</span></div>
                         @if (current.LastError is { } failure)
                         {
@@ -132,7 +141,7 @@
         <div class="stg-dialog stg-dialog-wide" id="vmr-dialog" @onclick:stopPropagation="true">
             <div class="stg-dialog-head">
                 <div class="stg-section-text">
-                    <h2 style="font-size:18px">@(form.IsNew ? "New management report schedule" : "Edit schedule")</h2>
+                    <h2 style="font-size:18px">@(form.IsNew ? "New van sales email schedule" : "Edit schedule")</h2>
                     <p id="vmr-hint">@form.Hint(NowLocal)</p>
                 </div>
                 <button type="button" class="stg-dialog-close" @onclick="CloseEditor"><i class="ph ph-x"></i></button>
@@ -152,6 +161,31 @@
                         <label for="vmr-name">Schedule name <span class="stg-req">*</span></label>
                         <input id="vmr-name" class="stg-input" maxlength="200" placeholder="e.g. Directors — every morning"
                                @bind="form.Name" @bind:event="oninput" />
+                    </div>
+
+                    <div class="stg-field">
+                        <label for="vmr-report">Report</label>
+                        <div class="stg-select-wrap">
+                            <select id="vmr-report" class="stg-input stg-select" @bind="form.Report">
+                                <option value="@nameof(VanManagementReportEmailReport.DailyTargets)">Daily report</option>
+                                <option value="@nameof(VanManagementReportEmailReport.Management)">Management report (detailed, with workbook)</option>
+                            </select>
+                            <i class="ph ph-caret-down stg-select-caret"></i>
+                        </div>
+                        <span class="stg-field-hint">
+                            @(form.IsDaily
+                                ? "Out, CCR, PCR, in, sales against the daily and cumulative target, and km, per truck."
+                                : "Headline, insights and ranked trucks, with the whole report as a workbook.")
+                        </span>
+                    </div>
+
+                    <div class="stg-field">
+                        <label>Enabled</label>
+                        <label class="stg-switch">
+                            <input type="checkbox" @bind="form.Enabled" />
+                            <span class="stg-switch-track"></span>
+                            <span class="stg-switch-text">@(form.Enabled ? "On" : "Off")</span>
+                        </label>
                     </div>
 
                     <div class="stg-field">
@@ -184,7 +218,11 @@
                                 </select>
                                 <i class="ph ph-caret-down stg-select-caret"></i>
                             </div>
-                            <span class="stg-field-hint">It sends the whole of the month before.</span>
+                            <span class="stg-field-hint">
+                                @(form.IsDaily
+                                    ? "It sends the last day of the month before, with the whole month."
+                                    : "It sends the whole of the month before.")
+                            </span>
                         </div>
                     }
                     else
@@ -203,32 +241,30 @@
                                 <button type="button" class="vmr-preset" @onclick="() => form.Days = VanManagementReportEmailCalendar.MondayToSaturday">Mon–Sat</button>
                                 <button type="button" class="vmr-preset" @onclick="() => form.Days = VanManagementReportEmailCalendar.EveryDay">Every day</button>
                             </div>
-                            <span class="stg-field-hint">The month to date; on the 1st, the month just closed, in full.</span>
+                            <span class="stg-field-hint">
+                                @(form.IsDaily
+                                    ? "Each email carries the day before — Monday's carries Saturday — with the month to that day."
+                                    : "The month to date; on the 1st, the month just closed, in full.")
+                            </span>
                         </div>
                     }
 
-                    <div class="stg-field">
-                        <label for="vmr-group">Product group counted</label>
-                        <div class="stg-select-wrap">
-                            <select id="vmr-group" class="stg-input stg-select" @bind="form.Group">
-                                <option value="">No product group</option>
-                                @foreach (var group in groups)
-                                {
-                                    <option value="@group.Id">@group.Name</option>
-                                }
-                            </select>
-                            <i class="ph ph-caret-down stg-select-caret"></i>
+                    @if (!form.IsDaily)
+                    {
+                        <div class="stg-field">
+                            <label for="vmr-group">Product group counted</label>
+                            <div class="stg-select-wrap">
+                                <select id="vmr-group" class="stg-input stg-select" @bind="form.Group">
+                                    <option value="">No product group</option>
+                                    @foreach (var group in groups)
+                                    {
+                                        <option value="@group.Id">@group.Name</option>
+                                    }
+                                </select>
+                                <i class="ph ph-caret-down stg-select-caret"></i>
+                            </div>
                         </div>
-                    </div>
-
-                    <div class="stg-field">
-                        <label>Enabled</label>
-                        <label class="stg-switch">
-                            <input type="checkbox" @bind="form.Enabled" />
-                            <span class="stg-switch-track"></span>
-                            <span class="stg-switch-text">@(form.Enabled ? "On" : "Off")</span>
-                        </label>
-                    </div>
+                    }
 
                     <div class="stg-field stg-form-grid-full">
                         <label for="vmr-to">To recipients <span class="stg-req">*</span></label>

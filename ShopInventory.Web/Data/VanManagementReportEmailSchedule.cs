@@ -15,8 +15,23 @@ public enum VanManagementReportEmailFrequency
 }
 
 /// <summary>
-/// One automatic email of the van sales management report: when it goes, the product group it counts and
-/// who receives it. Several can be kept, each to its own people.
+/// What a schedule sends. Stored by name, so new values go at the end.
+/// </summary>
+public enum VanManagementReportEmailReport
+{
+    /// <summary>The whole management report: headline, insights, ranked trucks, with the workbook attached.</summary>
+    Management,
+
+    /// <summary>
+    /// The daily targets email: each truck's PCR, CCR, daily target and sales for one day, and its target and
+    /// sales from the first of the month to that day, all before VAT. No workbook.
+    /// </summary>
+    DailyTargets
+}
+
+/// <summary>
+/// One automatic email of the van sales management report, or of its daily targets: when it goes, the product
+/// group it counts and who receives it. Several can be kept, each to its own people.
 /// </summary>
 /// <remarks>
 /// Times are CAT wall-clock (see <c>PodScheduleTime</c>), so "07:00" is seven in the morning at the office
@@ -31,6 +46,9 @@ public class VanManagementReportEmailSchedule
 
     /// <summary>Whether it sends on its own. A paused schedule can still be sent by hand.</summary>
     public bool Enabled { get; set; } = true;
+
+    /// <summary>A <see cref="VanManagementReportEmailReport"/> name: what the email carries.</summary>
+    public string Report { get; set; } = nameof(VanManagementReportEmailReport.Management);
 
     /// <summary>A <see cref="VanManagementReportEmailFrequency"/> name.</summary>
     public string Frequency { get; set; } = nameof(VanManagementReportEmailFrequency.Days);
@@ -47,7 +65,10 @@ public class VanManagementReportEmailSchedule
     /// <summary>The CAT time it sends at, as minutes after midnight (420 = 07:00).</summary>
     public int SendMinuteOfDay { get; set; } = 7 * 60;
 
-    /// <summary>The report product group counted, as on the page's "Product group counted"; null for none.</summary>
+    /// <summary>
+    /// The report product group counted, as on the page's "Product group counted"; null for none. The daily
+    /// targets email counts no product group and ignores it.
+    /// </summary>
     public int? ProductGroupId { get; set; }
 
     /// <summary>To recipients, comma, semicolon or newline separated.</summary>

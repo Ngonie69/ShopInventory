@@ -1358,6 +1358,13 @@ namespace ShopInventory.Web.Migrations
                     b.Property<int?>("ProductGroupId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Report")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Management");
+
                     b.Property<int>("SendMinuteOfDay")
                         .HasColumnType("integer");
 
