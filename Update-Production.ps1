@@ -1463,6 +1463,31 @@ try {
             Set-ItemProperty "IIS:\AppPools\$Name" -Name managedRuntimeVersion -Value ""
             Set-ItemProperty "IIS:\AppPools\$Name" -Name startMode -Value "AlwaysRunning"
             Set-ItemProperty "IIS:\AppPools\$Name" -Name processModel.idleTimeout -Value ([TimeSpan]::FromMinutes(0))
+            Set-AppPoolNightlyRecycle -Name $Name
+        }
+
+        function Set-AppPoolNightlyRecycle {
+            param([string]$Name)
+
+            # IIS restarts a pool every 29 hours unless told otherwise, and 29 hours lands five hours
+            # later each day. Over 30 days to 2026-12-06 that recycled the live API and Web in working
+            # hours twice: the API froze for about 20 s and every open Web page lost its connection.
+            # 03:00 is the quietest hour, after the 02:30 Cartrack rollup and before the 03:15 fleet sync.
+            # A pool restarts when its settings change, so each one is written only when it differs:
+            # the deploy that first applies this recycles each pool once, and later deploys touch nothing.
+            $nightly = [TimeSpan]::FromHours(3)
+            $poolPath = "IIS:\AppPools\$Name"
+            $periodicRestart = (Get-Item $poolPath).recycling.periodicRestart
+
+            if ([TimeSpan]$periodicRestart.time -ne [TimeSpan]::Zero) {
+                Set-ItemProperty $poolPath -Name recycling.periodicRestart.time -Value ([TimeSpan]::Zero)
+            }
+
+            $schedule = @($periodicRestart.schedule.Collection | ForEach-Object { [TimeSpan]$_.value })
+            if ($schedule.Count -ne 1 -or $schedule[0] -ne $nightly) {
+                Clear-ItemProperty $poolPath -Name recycling.periodicRestart.schedule
+                New-ItemProperty $poolPath -Name recycling.periodicRestart.schedule -Value @{ value = $nightly.ToString() } | Out-Null
+            }
         }
 
         function Ensure-Site {
@@ -2028,6 +2053,12 @@ try {
                     [void]$environmentVariableNode.Attributes.Append($valueAttribute)
 
                     [void]$environmentVariablesNode.AppendChild($environmentVariableNode)
+                }
+                elseif ($environmentVariableNode.GetAttribute("value") -ceq $Value) {
+                    # Saving web.config restarts a running app even when nothing in it changed, and the
+                    # deploy writes the API-key expiry into the live slot's file as well as the new one.
+                    # Saving that unchanged value froze the live API for 10-35 s before every cutover.
+                    return
                 }
                 else {
                     $environmentVariableNode.SetAttribute("value", $Value)
@@ -2644,10 +2675,18 @@ Then redeploy with:
                         }
                     }
 
+                    # The live slot's file is only written when the expiry changed: a save restarts the
+                    # live API, and Set-WebConfigEnvironmentVariableValue leaves an unchanged value alone.
+                    $apiKeyExpiryName = "Security__ApiKeys__${ApiKeyIndexToDeploy}__ExpiresAt"
                     foreach ($apiWebConfigPath in ($apiWebConfigPaths | Select-Object -Unique)) {
+                        if ((Get-WebConfigEnvironmentVariableValue -WebConfigPath $apiWebConfigPath -Name $apiKeyExpiryName) -ceq $ApiKeyExpiryToDeploy) {
+                            Write-Host "  MainIntegration API-key expiry already current in $apiWebConfigPath" -ForegroundColor DarkGray
+                            continue
+                        }
+
                         Set-WebConfigEnvironmentVariableValue `
                             -WebConfigPath $apiWebConfigPath `
-                            -Name "Security__ApiKeys__${ApiKeyIndexToDeploy}__ExpiresAt" `
+                            -Name $apiKeyExpiryName `
                             -Value $ApiKeyExpiryToDeploy
                         Write-Host "  Applied MainIntegration API-key expiry to $apiWebConfigPath" -ForegroundColor Green
                     }

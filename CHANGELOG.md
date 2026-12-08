@@ -89,6 +89,16 @@ otherwise be surprised.
 
 ### Changed
 
+- **The IIS app pools recycle at 03:00 every night instead of every 29 hours, and a deploy no longer
+  restarts the live API before its cutover.** `Update-Production.ps1` sets each pool it manages (the
+  API and Web slots and the old public pools) to `periodicRestart.time` 0 with one recycle scheduled
+  at 03:00. IIS's 29-hour default reached working hours about twice a month: the API froze for about
+  20 s and every open Web page lost its connection. The first deploy to apply the setting recycles
+  each pool once when it writes it, the live one included, so run that deploy outside trading hours.
+  The deploy also no longer saves the live slot's web.config when the API-key expiry it writes is
+  unchanged. That save had restarted the live API for 10–35 s about 40 s before every cutover. The
+  live slot is still written, and restarted, when the expiry is renewed.
+
 - **The van handset's invoice history is read whole from SAP once an hour and topped up in between.**
   `POST /api/vansales/order/history` keeps each van's window of invoices in memory after the first
   read, and on later calls asks SAP only for invoices with a higher `DocEntry` (new ones, backdated ones
