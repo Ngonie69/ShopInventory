@@ -109,7 +109,6 @@
 .wst .wst-card-meta { font-size: 11.5px; color: var(--dsh-mute-2); font-variant-numeric: tabular-nums; }
 
 .wst .wst-flag.is-ok { color: var(--noct-fam-good); }
-.wst .wst-flag.is-warn { color: var(--noct-fam-warn); }
 .wst .wst-flag.is-bad { color: var(--noct-fam-bad); }
 
 /* — Items and the item panel, side by side, stacking on a phone — */
@@ -250,8 +249,8 @@
 .wst .wst-item-code { font-size: 12px; color: var(--dsh-mute-3); }
 
 .wst .wst-mute { color: var(--dsh-mute-3); }
-.wst .wst-free { font-size: 14px; font-weight: 600; }
-.wst .wst-zero { color: var(--noct-fam-warn); }
+.wst .wst-onhand { font-size: 14px; font-weight: 600; }
+.wst .wst-zero { color: var(--dsh-mute-3); }
 .wst .wst-neg { color: var(--noct-fam-bad); }
 
 .wst .wst-status {
@@ -265,8 +264,6 @@
 }
 
 .wst .wst-status.is-ok { border-color: var(--dsh-ok-edge); background: var(--dsh-ok-bg); color: var(--dsh-ok-ink); }
-.wst .wst-status.is-warn { border-color: var(--dsh-warn-edge); background: var(--dsh-warn-bg); color: var(--dsh-warn-ink); }
-.wst .wst-status.is-bad { border-color: var(--dsh-crit-edge); background: var(--dsh-crit-bg); color: var(--dsh-crit-ink); }
 
 .wst .wst-where { display: flex; flex-wrap: wrap; gap: 4px; }
 
@@ -283,7 +280,7 @@
 }
 
 .wst .wst-where-chip b { font-weight: 600; color: var(--dsh-ink); }
-.wst .wst-where-chip b.wst-zero { color: var(--noct-fam-warn); }
+.wst .wst-where-chip b.wst-zero { color: var(--dsh-mute-3); }
 .wst .wst-where-chip b.wst-neg { color: var(--noct-fam-bad); }
 
 /* — The item panel — */
@@ -369,7 +366,7 @@
     white-space: nowrap;
 }
 
-.wst .wst-holding-free { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.wst .wst-holding-qty { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .wst .wst-holding-sub { font-size: 11.5px; color: var(--dsh-mute-3); font-variant-numeric: tabular-nums; }
 
 .wst .wst-bar {
@@ -380,8 +377,6 @@
 }
 
 .wst .wst-bar-fill { height: 100%; border-radius: 2px; background: var(--dsh-accent); }
-.wst .wst-bar-fill.is-warn { background: var(--noct-fam-warn); }
-.wst .wst-bar-fill.is-bad { background: var(--noct-fam-bad); }
 
 .wst .wst-note { margin: 0; font-size: 12px; color: var(--dsh-mute-3); }
 .wst .wst-note-warn { color: var(--noct-fam-warn); }

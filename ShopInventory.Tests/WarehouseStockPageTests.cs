@@ -49,33 +49,44 @@ public sealed class WarehouseStockPageTests
         // An item at zero everywhere is not listed.
         Assert.Equal(["Cheddar 1kg", "Feta 400g", "Gouda 1kg", "Mozzarella", "Yoghurt 500ml"], ItemNames(html));
 
-        // Cheddar across both of its warehouses: 450 on hand, 96 committed, 354 free.
+        // Cheddar across both of its warehouses: 450 on hand, with 96 committed shown beside it.
         var cheddar = RowHtml(html, "Cheddar 1kg");
-        Assert.Contains(">450<", cheddar);
+        Assert.Matches(@"wst-onhand\s*"">450<", cheddar);
         Assert.Contains(">96<", cheddar);
-        Assert.Matches(@"wst-free\s*"">354<", cheddar);
-        Assert.Contains("Available", cheddar);
-        Assert.Matches(@"DISPCH <b class="""">316</b>", cheddar);
+        Assert.Contains("In stock", cheddar);
+        Assert.Matches(@"DISPCH <b class="""">412</b>", cheddar);
         Assert.Matches(@"CMFS <b class="""">38</b>", cheddar);
+
+        // Feta has orders against it and none on hand anywhere.
+        var feta = RowHtml(html, "Feta 400g");
+        Assert.Matches(@"wst-onhand wst-zero"">0<", feta);
+        Assert.Contains("Out of stock", feta);
+        Assert.Contains("None on hand", feta);
     }
 
     [Fact]
-    public async Task The_chips_count_by_free_to_sell()
+    public async Task The_chips_and_cards_count_by_on_hand_whatever_is_committed()
     {
         await using var page = await StockPage.OpenAsync();
         var html = await page.HtmlAsync();
 
+        // Mozzarella (48 on hand, 60 committed) and Gouda (80 and 80) are in stock.
         Assert.Equal(5, ChipCount(html, "All"));
-        Assert.Equal(2, ChipCount(html, "Available"));
-        Assert.Equal(1, ChipCount(html, "Fully committed"));
-        Assert.Equal(2, ChipCount(html, "Oversold"));
+        Assert.Equal(4, ChipCount(html, "In stock"));
+        Assert.Equal(1, ChipCount(html, "Out of stock"));
+        Assert.DoesNotContain("Free to sell", html);
+        Assert.DoesNotContain("Oversold", html);
 
-        await page.SetFieldAsync("view", "oversold");
-        Assert.Equal(["Feta 400g", "Mozzarella"], ItemNames(await page.HtmlAsync()));
+        Assert.Contains("1 out of stock", CardHtml(html, "All DIS &amp; CM"));
+        Assert.Contains("all in stock", CardHtml(html, "DISPCH"));
+        Assert.Contains("1 out of stock", CardHtml(html, "CMFS"));
+
+        await page.SetFieldAsync("view", "out");
+        Assert.Equal(["Feta 400g"], ItemNames(await page.HtmlAsync()));
     }
 
     [Fact]
-    public async Task Picking_a_warehouse_shows_its_figures_and_where_else_is_free()
+    public async Task Picking_a_warehouse_shows_its_figures_and_where_else_has_some_on_hand()
     {
         await using var page = await StockPage.OpenAsync();
 
@@ -83,17 +94,18 @@ public sealed class WarehouseStockPageTests
         var html = await page.HtmlAsync();
 
         Assert.Contains("Items in DISPCH", html);
-        Assert.Contains("Also free in", html);
+        Assert.Contains("Also on hand in", html);
         Assert.Equal(["Cheddar 1kg", "Gouda 1kg", "Mozzarella"], ItemNames(html));
         Assert.EndsWith("warehouse=DISPCH", page.Navigation.Uri);
 
         var cheddar = RowHtml(html, "Cheddar 1kg");
-        Assert.Matches(@"wst-free\s*"">316<", cheddar);
+        Assert.Matches(@"wst-onhand\s*"">412<", cheddar);
         Assert.Matches(@"CMFS <b class="""">38</b>", cheddar);
 
         var mozzarella = RowHtml(html, "Mozzarella");
-        Assert.Contains("−12", mozzarella);
-        Assert.Contains("Oversold", mozzarella);
+        Assert.Matches(@"wst-onhand\s*"">48<", mozzarella);
+        Assert.Contains(">60<", mozzarella);
+        Assert.Contains("In stock", mozzarella);
         Assert.Contains("Nowhere else", mozzarella);
     }
 
@@ -106,8 +118,11 @@ public sealed class WarehouseStockPageTests
         var html = await page.HtmlAsync();
 
         Assert.Equal(["CHD1K@CMFS", "CHD1K@DISPCH"], page.BatchReads.Order().ToList());
-        Assert.Contains("Free to sell across DIS &amp; CM", html);
-        Assert.Contains("450 on hand · 96 committed to open orders", html);
+        Assert.Contains("On hand across DIS &amp; CM", html);
+        Assert.Contains("<strong class=\"\">450</strong>", html);
+        Assert.Contains("SAP shows 96 committed to open sales orders", html);
+        Assert.Contains("In stock · 96 committed", html);
+        Assert.Contains("In stock · nothing committed", html);
         Assert.Contains("None on hand or committed in DISPYOG.", html);
 
         var batchNumbers = Regex.Matches(html, @"<td class=""wst-batch-no"">([^<]+)</td>").Select(match => match.Groups[1].Value);
@@ -181,6 +196,13 @@ public sealed class WarehouseStockPageTests
         Assert.True(match.Success, $"No row for {itemName}.");
         // The renderer writes a figure's minus sign (U+2212) as an entity.
         return System.Net.WebUtility.HtmlDecode(match.Value);
+    }
+
+    private static string CardHtml(string html, string title)
+    {
+        var match = Regex.Match(html, $@"<button[^>]*class=""wst-card[^""]*""[^>]*>\s*<span class=""wst-card-code"">{Regex.Escape(title)}</span>[\s\S]*?</button>");
+        Assert.True(match.Success, $"No \"{title}\" card was rendered.");
+        return match.Value;
     }
 
     private static int ChipCount(string html, string label)

@@ -70,9 +70,9 @@ public sealed class SalesWarehouseStockTests
         var yoghurt = items[2];
         Assert.Equal(["DISPYOG"], yoghurt.Holdings.Select(holding => holding.Warehouse));
 
-        // Committed with nothing on hand is still held: it is oversold there.
+        // Committed with nothing on hand is still held: it is out of stock there.
         var feta = items[1];
-        Assert.Equal(SalesStockStatus.Oversold, feta.Figures("CMFS")!.Status);
+        Assert.Equal(SalesStockStatus.OutOfStock, feta.Figures("CMFS")!.Status);
     }
 
     [Fact]
@@ -90,20 +90,23 @@ public sealed class SalesWarehouseStockTests
         var all = cheddar.Figures(null)!;
         Assert.Equal(462m, all.OnHand);
         Assert.Equal(100m, all.Committed);
-        Assert.Equal(362m, all.Free);
 
         var dispatch = cheddar.Figures("dispch")!;
-        Assert.Equal(316m, dispatch.Free);
+        Assert.Equal(412m, dispatch.OnHand);
+        Assert.Equal(96m, dispatch.Committed);
 
         Assert.Null(cheddar.Figures("DISPYOG"));
     }
 
     [Theory]
-    [InlineData(10, 4, SalesStockStatus.Available)]
-    [InlineData(5, 5, SalesStockStatus.FullyCommitted)]
-    [InlineData(3, 8, SalesStockStatus.Oversold)]
-    [InlineData(-2, 0, SalesStockStatus.Oversold)]
-    public void Status_follows_free_to_sell(decimal onHand, decimal committed, SalesStockStatus status)
+    [InlineData(10, 4, SalesStockStatus.InStock)]
+    // Committed plays no part: SAP's runs far above on hand in these warehouses.
+    [InlineData(5, 5, SalesStockStatus.InStock)]
+    [InlineData(3, 8, SalesStockStatus.InStock)]
+    [InlineData(0, 0, SalesStockStatus.OutOfStock)]
+    [InlineData(0, 6, SalesStockStatus.OutOfStock)]
+    [InlineData(-2, 0, SalesStockStatus.OutOfStock)]
+    public void Status_follows_on_hand(decimal onHand, decimal committed, SalesStockStatus status)
     {
         Assert.Equal(status, new SalesStockFigures(onHand, committed).Status);
         Assert.Equal(status, new SalesStockHolding("DISPCH", onHand, committed).Status);
