@@ -3431,12 +3431,14 @@ public partial class SAPServiceLayerClient : ISAPServiceLayerClient
         return await GetPagedInvoicesByOffsetAsync(skip, pageSize, null, null, null, null, null, cancellationToken: cancellationToken);
     }
 
-    public async Task<List<Invoice>> GetPagedInvoicesByOffsetAsync(int skip, int pageSize, int? docNum = null, string? cardCode = null, DateTime? fromDate = null, DateTime? toDate = null, bool? vanSalesOnly = null, bool includeDocumentLines = false, CancellationToken cancellationToken = default, string? search = null)
+    public async Task<List<Invoice>> GetPagedInvoicesByOffsetAsync(int skip, int pageSize, int? docNum = null, string? cardCode = null, DateTime? fromDate = null, DateTime? toDate = null, bool? vanSalesOnly = null, bool includeDocumentLines = false, CancellationToken cancellationToken = default, string? search = null, int? afterDocEntry = null)
     {
         await EnsureAuthenticatedAsync(cancellationToken);
         var currentSession = _sessionId;
 
         var filters = BuildInvoiceListFilters(docNum, cardCode, fromDate, toDate, vanSalesOnly, search);
+        if (afterDocEntry is { } after)
+            filters.Add($"DocEntry gt {after}");
 
         var filterClause = filters.Count > 0 ? $"$filter={string.Join(" and ", filters)}&" : "";
         var selectFields = "DocEntry,DocNum,DocDate,DocDueDate,CardCode,CardName,NumAtCard,Comments,DocCurrency,DocTotal,VatSum,DiscountPercent,TotalDiscount,Address,Address2,DocumentStatus,Cancelled,U_Van_saleorder";
@@ -4811,6 +4813,190 @@ ORDER BY T0."DistNumber"
         }).ToList();
 
     /// <summary>
+    /// The batches of several items in one warehouse, read together: the rows
+    /// <see cref="GetBatchNumbersForItemInWarehouseAsync"/> returns for each of them, in one read per
+    /// <see cref="ItemSetBatchesSlotCount"/> items. Null while this process has not yet confirmed the
+    /// query exists in SAP.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Why.</b> A till sale is checked against SAP before it is taken, and the check read each batch
+    /// line's batches on its own, one after another, with the customer waiting. Each read is quick: on
+    /// 2026-12-07 the per-item read answered in 54 ms at the median and 113 ms at p95. But any SAP read
+    /// can take about six seconds instead (that day's longest was 6.4 s), and the sale pays for every read
+    /// it makes. In the API logs for 23 Nov to 6 Dec, 600 of the 889 till sales that took over five seconds
+    /// finished between 6.0 and 7.75 s. Fewer reads per sale means fewer chances of that.
+    /// </para>
+    /// <para>
+    /// <b>Bound, not written in.</b> One parameter cannot carry an <c>IN</c> list (see
+    /// <see cref="BuildSalesOrderLineUomHistorySql"/>), so the codes go into a fixed number of
+    /// single-value slots, OR'd. Spare slots are bound to the empty string, which no item code equals.
+    /// The text never changes, so this is one query object in SAP, not one per set of items.
+    /// </para>
+    /// <para>
+    /// <b>Null rather than a wait.</b> The first time this query is ever created is a POST of 30 to 40
+    /// seconds against SAP's oversized query table, and a till sale must not wait for that. So when this
+    /// process has not confirmed the query exists, the call returns null at once and the caller reads each
+    /// item as before. The query is checked, or created, in the background. If that fails, no further
+    /// attempt is made for <see cref="ItemSetBatchesRetryAfter"/>, so a statement SAP refuses is not
+    /// re-POSTed on every sale.
+    /// </para>
+    /// </remarks>
+    public async Task<List<BatchNumber>?> TryGetBatchNumbersForItemSetAsync(
+        IReadOnlyCollection<string> itemCodes,
+        string warehouseCode,
+        CancellationToken cancellationToken = default)
+    {
+        var codes = itemCodes
+            .Where(code => !string.IsNullOrWhiteSpace(code))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        if (codes.Count == 0)
+        {
+            return [];
+        }
+
+        // Argument checks only, as in the per-item read: every value is bound.
+        foreach (var code in codes)
+        {
+            _ = SanitizeSqlValue(code);
+        }
+
+        _ = SanitizeSqlValue(warehouseCode);
+
+        if (!IsSqlQueryVerified(ItemSetBatchesQueryCode, ItemSetBatchesSql))
+        {
+            StartItemSetBatchesProvisioning();
+            return null;
+        }
+
+        await EnsureAuthenticatedAsync(cancellationToken);
+
+        try
+        {
+            var batches = new List<BatchNumber>();
+            foreach (var chunk in codes.Chunk(ItemSetBatchesSlotCount))
+            {
+                var rows = await ExecuteStockSqlQueryWithBudgetAsync(
+                    ItemSetBatchesQueryCode,
+                    ItemSetBatchesQueryName,
+                    ItemSetBatchesSql,
+                    BuildItemSetBatchesParameters(chunk, warehouseCode),
+                    $"read batch numbers for {chunk.Length} items in warehouse {warehouseCode}",
+                    cancellationToken);
+
+                batches.AddRange(MapBatchNumberRows(rows, warehouseCode));
+            }
+
+            return batches;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or TimeoutException)
+        {
+            // Left as themselves, as the per-item read leaves them.
+            throw;
+        }
+        catch (Exception ex)
+        {
+            throw new InvalidOperationException(
+                $"Could not read the batches of {codes.Count} items in warehouse {warehouseCode}.", ex);
+        }
+    }
+
+    /// <summary>
+    /// Checks, or creates, the item-set batch query without anyone waiting on it.
+    /// </summary>
+    /// <remarks>
+    /// Shares <see cref="EnsureSqlQueryAsync"/>'s single run with any other caller, so concurrent sales
+    /// start one probe between them. The retry hold lives in the shared memory cache rather than on this
+    /// client, which is created per request.
+    /// </remarks>
+    private void StartItemSetBatchesProvisioning()
+    {
+        if (_memoryCache.TryGetValue(ItemSetBatchesRetryHoldCacheKey, out _))
+        {
+            return;
+        }
+
+        _ = ProvisionAsync();
+
+        async Task ProvisionAsync()
+        {
+            try
+            {
+                await EnsureAuthenticatedAsync(CancellationToken.None);
+                await EnsureSqlQueryAsync(
+                    ItemSetBatchesQueryCode, ItemSetBatchesQueryName, ItemSetBatchesSql, CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                _memoryCache.Set(ItemSetBatchesRetryHoldCacheKey, true, ItemSetBatchesRetryAfter);
+                _logger.LogWarning(ex,
+                    "Could not set up SAP query {QueryCode}; documents read their batches one item at a time, and it is tried again in {RetryAfter}",
+                    ItemSetBatchesQueryCode,
+                    ItemSetBatchesRetryAfter);
+            }
+        }
+    }
+
+    internal const string ItemSetBatchesQueryCode = "ITEMSET_BATCHES_V1";
+
+    private const string ItemSetBatchesQueryName = "Batches for items in a warehouse";
+
+    internal const string ItemSetBatchesRetryHoldCacheKey = "SAP_ItemSetBatches_RetryHold";
+
+    /// <summary>How long a failed setup of the item-set batch query waits before it is tried again.</summary>
+    internal static readonly TimeSpan ItemSetBatchesRetryAfter = TimeSpan.FromMinutes(15);
+
+    /// <summary>
+    /// How many item codes one item-set batch read carries. Changing it changes the statement, which
+    /// is then re-created under the same code.
+    /// </summary>
+    internal const int ItemSetBatchesSlotCount = 20;
+
+    /// <summary>
+    /// <see cref="ItemBatchesSql"/> for up to <see cref="ItemSetBatchesSlotCount"/> items at once, with
+    /// the item code added to the ordering so each item's batches come back together.
+    /// </summary>
+    internal static readonly string ItemSetBatchesSql = $"""
+SELECT T0."ItemCode", T0."DistNumber" as "BatchNum", {SapSqlAmount.Column("T1", "Quantity")}, T1."WhsCode", T0."ExpDate", T0."MnfDate", T0."InDate", T0."Notes"
+FROM OBTN T0 INNER JOIN OBTQ T1 ON T0."AbsEntry" = T1."MdAbsEntry"
+WHERE ({BuildItemSetBatchesItemPredicate()}) AND T1."WhsCode" = :whsCode AND T1."Quantity" > 0
+ORDER BY T0."ItemCode", T0."DistNumber"
+""";
+
+    private static string BuildItemSetBatchesItemPredicate() =>
+        string.Join(
+            " OR ",
+            Enumerable
+                .Range(1, ItemSetBatchesSlotCount)
+                .Select(slot => $@"T0.""ItemCode"" = :{ItemSetBatchesSlotName(slot)}"));
+
+    private static string ItemSetBatchesSlotName(int slot) => $"i{slot:D2}";
+
+    /// <summary>
+    /// Binds one chunk of codes across the fixed slots, the spare ones to a value no item code equals,
+    /// so a short chunk matches exactly what a full one would.
+    /// </summary>
+    internal static Dictionary<string, string> BuildItemSetBatchesParameters(
+        IReadOnlyList<string> itemCodes,
+        string warehouseCode)
+    {
+        var parameters = new Dictionary<string, string>(ItemSetBatchesSlotCount + 1);
+        for (var slot = 1; slot <= ItemSetBatchesSlotCount; slot++)
+        {
+            parameters[ItemSetBatchesSlotName(slot)] = slot <= itemCodes.Count ? itemCodes[slot - 1] : string.Empty;
+        }
+
+        parameters["whsCode"] = warehouseCode;
+        return parameters;
+    }
+
+    /// <summary>
     /// The batches backing <paramref name="itemCodes"/> in one warehouse.
     /// </summary>
     /// <param name="itemCodes">The item codes to report batches for. Others are filtered out.</param>
@@ -4856,27 +5042,33 @@ ORDER BY T0."DistNumber"
 
         await EnsureAuthenticatedAsync(cancellationToken);
 
-        var safeWarehouse = SanitizeSqlValue(warehouseCode);
+        // Argument check only: the warehouse is bound rather than written into the SQL. Kept so a
+        // blank or suspicious code still surfaces as an ArgumentException, as it always has.
+        _ = SanitizeSqlValue(warehouseCode);
 
-        // Scoped by warehouse and item-code family rather than by the requested set, which used to
-        // go into the SQL text and mint a permanent OUQR row per distinct set — see
-        // SqlItemCodePrefixCover. Each bucket returns every batch in the family, filtered below.
+        // One read per item-code family rather than per requested set or per code — see
+        // SqlItemCodePrefixCover. Each returns every batch in the family, filtered below. Warehouse
+        // and family are both bound, so every read runs the one stored query: see
+        // WarehouseItemBatchesSql.
         var batches = new List<BatchNumber>();
         foreach (var prefix in SqlItemCodePrefixCover.Cover(codes))
         {
-            var sqlText = $@"SELECT T0.""ItemCode"", T2.""ItemName"", T0.""DistNumber"" as ""BatchNum"", {SapSqlAmount.Column("T1", "Quantity", "InStock")}, T1.""WhsCode"",
-T0.""ExpDate"", T0.""MnfDate"", T0.""InDate"", T0.""Notes""
-FROM OBTN T0 INNER JOIN OBTQ T1 ON T0.""AbsEntry"" = T1.""MdAbsEntry""
-INNER JOIN OITM T2 ON T0.""ItemCode"" = T2.""ItemCode""
-WHERE T1.""WhsCode"" = '{safeWarehouse}' AND T1.""Quantity"" > 0 AND T0.""ItemCode"" LIKE '{SanitizeSqlValue(prefix)}%'
-ORDER BY T0.""ItemCode"", T0.""DistNumber""";
+            var rows = await ExecuteStockSqlQueryWithBudgetAsync(
+                WarehouseItemBatchesQueryCode,
+                "Batches for an item family in a warehouse",
+                WarehouseItemBatchesSql,
+                BuildWarehouseItemFamilyParameters(warehouseCode, prefix),
+                $"read batch numbers for {prefix} items in warehouse {warehouseCode}",
+                cancellationToken);
 
-            var queryCode = BuildContentAddressedQueryCode(
-                $"WHS_BATCHES_{warehouseCode.Replace("-", "_").Replace("/", "_").ToUpperInvariant()}",
-                sqlText);
+            var family = MapBatchNumberRows(rows, warehouseCode);
+            batches.AddRange(family);
 
-            await EnsureSqlQueryAsync(queryCode, $"Batches for {warehouseCode} items {prefix}", sqlText, cancellationToken);
-            batches.AddRange(await ExecuteBatchQueryAsync(queryCode, warehouseCode, cancellationToken));
+            _logger.LogInformation(
+                "Retrieved {Count} batches of {Prefix} items from warehouse {Warehouse}",
+                family.Count,
+                prefix,
+                warehouseCode);
         }
 
         var requested = new HashSet<string>(codes, StringComparer.OrdinalIgnoreCase);
@@ -4884,6 +5076,57 @@ ORDER BY T0.""ItemCode"", T0.""DistNumber""";
             .Where(batch => !string.IsNullOrWhiteSpace(batch.ItemCode) && requested.Contains(batch.ItemCode))
             .ToList();
     }
+
+    internal const string WarehouseItemBatchesQueryCode = "WHS_BATCHES_PREFIX_V1";
+
+    /// <summary>
+    /// The batches of one item-code family in one warehouse, with both bound as parameters.
+    /// </summary>
+    /// <remarks>
+    /// Same statement as the one it replaces, with the two literals turned into <c>:whsCode</c> and
+    /// <c>:prefix</c>. That one ran under <c>WHS_BATCHES_{warehouse}_{fingerprint}</c>, the
+    /// fingerprint taken over text that held the warehouse and the family, so the first read of each
+    /// warehouse and family pair created a permanent SQLQueries object: a 47–50 s POST against the
+    /// oversized OUQR, on the path of transfer posting and stock validation. From 30 Nov to 7 Dec
+    /// 2026 it was most of every transfer conversion or approval that took over 50 s, eight of 49,
+    /// while each later read of the same pair took 0.1 s. Dozens of warehouses times dozens of
+    /// families is thousands of pairs, so the stalls were never going to stop. The objects already
+    /// created stay behind; SQLQueries DELETE does not work here.
+    ///
+    /// <para>
+    /// A bound prefix across a join has been slow before: the merchandiser's OITM/ITM1 join under
+    /// <c>ItemCode LIKE :prefix</c> took 46–93 s per family on the test company (see
+    /// <c>MerchandiserItemSql</c>). This one keeps the shape of statements that run fast bound in
+    /// production: <see cref="ItemBatchesSql"/> binds the warehouse across the same OBTN/OBTQ join,
+    /// and <see cref="BatchSearchSql"/> binds a <c>LIKE</c> across the same three tables. Its
+    /// timings show under <c>WHS_BATCHES_PREFIX_V1</c> on the call-timings page.
+    /// </para>
+    ///
+    /// <para>
+    /// The code stays in the <c>WHS_BATCHES</c> read family (<see cref="SAPSettings.ReadFamilies"/>),
+    /// as the per-pair codes were. The bound values travel in the URL, so the stuck-read hold still
+    /// tells one warehouse's read from another's.
+    /// </para>
+    /// </remarks>
+    internal static readonly string WarehouseItemBatchesSql = $"""
+SELECT T0."ItemCode", T2."ItemName", T0."DistNumber" as "BatchNum", {SapSqlAmount.Column("T1", "Quantity", "InStock")}, T1."WhsCode",
+T0."ExpDate", T0."MnfDate", T0."InDate", T0."Notes"
+FROM OBTN T0 INNER JOIN OBTQ T1 ON T0."AbsEntry" = T1."MdAbsEntry"
+INNER JOIN OITM T2 ON T0."ItemCode" = T2."ItemCode"
+WHERE T1."WhsCode" = :whsCode AND T1."Quantity" > 0 AND T0."ItemCode" LIKE :prefix
+ORDER BY T0."ItemCode", T0."DistNumber"
+""";
+
+    /// <summary>
+    /// Binds one read's warehouse and family for <see cref="WarehouseItemBatchesSql"/>, the family as
+    /// the <c>LIKE</c> pattern the literal used to spell out.
+    /// </summary>
+    internal static Dictionary<string, string> BuildWarehouseItemFamilyParameters(string warehouseCode, string prefix) =>
+        new()
+        {
+            ["whsCode"] = warehouseCode,
+            [SqlItemCodePrefixQuery.PrefixParameter] = $"{prefix}%"
+        };
 
     internal List<BatchNumber> ParseBatchNumbersFromSqlResult(string jsonContent, string warehouseCode)
     {

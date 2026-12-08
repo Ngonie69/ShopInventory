@@ -383,6 +383,8 @@ public class BatchInventoryValidationService : IBatchInventoryValidationService
             await PrefetchWarehouseStockAsync(request.Lines, cancellationToken);
         }
 
+        await PrefetchWarehouseBatchesAsync(request.Lines, cancellationToken);
+
         var lineResults = new List<LineValidationResult>();
         for (int i = 0; i < request.Lines.Count; i++)
         {
@@ -1372,22 +1374,24 @@ public class BatchInventoryValidationService : IBatchInventoryValidationService
                 itemCode, warehouseCode);
         }
 
-        var batches = sapBatches is { Count: > 0 }
-            ? sapBatches
-                .Where(b => b.Quantity > 0)
-                .Select(b => new AvailableBatchDto
-                {
-                    BatchNumber = b.BatchNum ?? "",
-                    AvailableQuantity = b.Quantity,
-                    ExpiryDate = ParseDate(b.ExpiryDate),
-                    AdmissionDate = ParseDate(b.AdmissionDate)
-                })
-                .ToList()
-            : [];
+        var batches = sapBatches is { Count: > 0 } ? ToAvailableBatches(sapBatches) : [];
 
         _passBatchReads[key] = (batches, failure);
         return batches;
     }
+
+    /// <summary>What the memo holds of SAP's batches: those with stock, as the allocator reads them.</summary>
+    private static List<AvailableBatchDto> ToAvailableBatches(IEnumerable<BatchNumber> sapBatches) =>
+        sapBatches
+            .Where(b => b.Quantity > 0)
+            .Select(b => new AvailableBatchDto
+            {
+                BatchNumber = b.BatchNum ?? "",
+                AvailableQuantity = b.Quantity,
+                ExpiryDate = ParseDate(b.ExpiryDate),
+                AdmissionDate = ParseDate(b.AdmissionDate)
+            })
+            .ToList();
 
     /// <summary>
     /// The exception this warehouse batch read failed with during this pass, if it failed.
@@ -2282,6 +2286,102 @@ public class BatchInventoryValidationService : IBatchInventoryValidationService
                 _logger.LogDebug(ex,
                     "Could not pre-read stock for {Count} items in {Warehouse}; each line will read its own",
                     itemCodes.Count, warehouse.Key);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Fills the pass memo with the batches of every batch-managed item on the document, in one read
+    /// per warehouse, so each line's batch read is served from memory.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The batch counterpart of <see cref="PrefetchWarehouseStockAsync"/>. Each batch line used to read
+    /// SAP on its own, one after another. At the till that is a sale's customer waiting on every read,
+    /// and while any one read can take about six seconds instead of tens of milliseconds, each extra read
+    /// is another chance of that wait. See
+    /// <see cref="ISAPServiceLayerClient.TryGetBatchNumbersForItemSetAsync"/> for the figures.
+    /// </para>
+    /// <para>
+    /// The same rows, read live, so the memo holds what the per-item reads would have put there. An item
+    /// with no stocked batches is memoised as an empty list, which is how the per-item read answers it.
+    /// </para>
+    /// <para>
+    /// A warm-up and nothing else, like the stock pre-read. A document with fewer than two batch-managed
+    /// items has nothing to save and reads as before. A failure, or a query SAP does not have yet, is
+    /// passed over with nothing memoised, so each line reads its own and raises its own error. A
+    /// cancellation is the caller hanging up, or the till's time running out, and ends the pass.
+    /// </para>
+    /// <para>
+    /// The batch flags come from the same cached item reads the lines make next, so asking for them
+    /// here costs SAP nothing extra.
+    /// </para>
+    /// </remarks>
+    private async Task PrefetchWarehouseBatchesAsync(
+        IReadOnlyList<CreateInvoiceLineRequest> lines,
+        CancellationToken cancellationToken)
+    {
+        var byWarehouse = lines
+            .Where(line => !string.IsNullOrWhiteSpace(line.ItemCode)
+                        && !string.IsNullOrWhiteSpace(line.WarehouseCode))
+            .GroupBy(line => line.WarehouseCode!, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var warehouse in byWarehouse)
+        {
+            var unread = warehouse
+                .Select(line => line.ItemCode!)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Where(itemCode => !_passBatchReads.ContainsKey(BuildStockKey(itemCode, warehouse.Key)))
+                .ToList();
+
+            if (unread.Count < 2)
+            {
+                continue;
+            }
+
+            try
+            {
+                var batchManaged = new List<string>();
+                foreach (var itemCode in unread)
+                {
+                    if (await IsBatchManagedItemAsync(itemCode, cancellationToken))
+                    {
+                        batchManaged.Add(itemCode);
+                    }
+                }
+
+                if (batchManaged.Count < 2)
+                {
+                    continue;
+                }
+
+                var read = await _sapClient.TryGetBatchNumbersForItemSetAsync(
+                    batchManaged, warehouse.Key, cancellationToken);
+
+                if (read is null)
+                {
+                    continue;
+                }
+
+                var byItem = read
+                    .Where(batch => !string.IsNullOrWhiteSpace(batch.ItemCode))
+                    .ToLookup(batch => batch.ItemCode!, StringComparer.OrdinalIgnoreCase);
+
+                foreach (var itemCode in batchManaged)
+                {
+                    _passBatchReads[BuildStockKey(itemCode, warehouse.Key)] =
+                        (ToAvailableBatches(byItem[itemCode]), null);
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogDebug(ex,
+                    "Could not pre-read batches for {Count} items in {Warehouse}; each line will read its own",
+                    unread.Count, warehouse.Key);
             }
         }
     }

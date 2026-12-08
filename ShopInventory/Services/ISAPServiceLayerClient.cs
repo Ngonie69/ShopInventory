@@ -282,7 +282,11 @@ public interface ISAPServiceLayerClient
     /// <param name="includeDocumentLines">Whether each invoice carries its lines.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <param name="search">An exact doc number, or text anywhere in the customer code or name.</param>
-    Task<List<Invoice>> GetPagedInvoicesByOffsetAsync(int skip, int pageSize, int? docNum = null, string? cardCode = null, DateTime? fromDate = null, DateTime? toDate = null, bool? vanSalesOnly = null, bool includeDocumentLines = false, CancellationToken cancellationToken = default, string? search = null);
+    /// <param name="afterDocEntry">
+    /// Only invoices whose DocEntry is greater than this, when set: the ones added since a reader last
+    /// looked. SAP gives every new invoice the next DocEntry, a backdated one included.
+    /// </param>
+    Task<List<Invoice>> GetPagedInvoicesByOffsetAsync(int skip, int pageSize, int? docNum = null, string? cardCode = null, DateTime? fromDate = null, DateTime? toDate = null, bool? vanSalesOnly = null, bool includeDocumentLines = false, CancellationToken cancellationToken = default, string? search = null, int? afterDocEntry = null);
     Task<int> GetInvoicesCountAsync(int? docNum = null, string? cardCode = null, DateTime? fromDate = null, DateTime? toDate = null, bool? vanSalesOnly = null, CancellationToken cancellationToken = default, string? search = null);
 
     /// <summary>
@@ -406,6 +410,12 @@ public interface ISAPServiceLayerClient
     /// </remarks>
     Task<Dictionary<string, string?>> GetItemNamesAsync(IEnumerable<string> itemCodes, CancellationToken cancellationToken = default);
     Task<List<BatchNumber>> GetBatchNumbersForItemInWarehouseAsync(string itemCode, string warehouseCode, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// What <see cref="GetBatchNumbersForItemInWarehouseAsync"/> returns for each of
+    /// <paramref name="itemCodes"/>, live, in one read rather than one per item. Null while the query
+    /// it uses is still being set up in SAP; read each item on its own then.
+    /// </summary>
+    Task<List<BatchNumber>?> TryGetBatchNumbersForItemSetAsync(IReadOnlyCollection<string> itemCodes, string warehouseCode, CancellationToken cancellationToken = default);
     /// <summary>
     /// The batches backing <paramref name="itemCodes"/> in one warehouse.
     /// </summary>

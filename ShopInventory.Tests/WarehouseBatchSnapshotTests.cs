@@ -105,11 +105,14 @@ public class WarehouseBatchSnapshotTests
         var sap = new RecordingServiceLayer();
         var client = CreateClient(sap);
 
-        await client.GetBatchNumbersForItemsInWarehouseAsync(PageCodes, Warehouse);
+        var batches = await client.GetBatchNumbersForItemsInWarehouseAsync(PageCodes, Warehouse);
 
-        // One per family — CHE, NRI, PIC — and every one of them prefix-filtered.
+        // One read per family — CHE, NRI, PIC — all through the one prefix-filtered statement, and
+        // between them each code's batches exactly once.
         Assert.Equal(3, sap.ExecutedBatchQueries.Count);
-        Assert.Equal(3, sap.CreatedStatements.Count(s => s.Contains("LIKE", StringComparison.Ordinal)));
+        var statement = Assert.Single(sap.CreatedStatements);
+        Assert.Contains("LIKE :prefix", statement, StringComparison.Ordinal);
+        Assert.Equal(PageCodes, batches.Select(batch => batch.ItemCode));
     }
 
     /// <summary>A live read after a snapshot read is still a live read; the cache does not leak across.</summary>
@@ -161,8 +164,11 @@ public class WarehouseBatchSnapshotTests
         var sap = new RecordingServiceLayer { BatchQueryMissing = true };
         var client = CreateClient(sap);
 
-        await Assert.ThrowsAsync<HttpRequestException>(
+        // The live path runs a bound statement, which reports any failed read this way. Its callers
+        // catch every exception, so only "it is an error" matters, not which type.
+        var error = await Assert.ThrowsAsync<SapReadFailedException>(
             () => client.GetBatchNumbersForItemsInWarehouseAsync(PageCodes, Warehouse));
+        Assert.Equal(HttpStatusCode.NotFound, error.StatusCode);
     }
 
     /// <summary>
@@ -390,7 +396,7 @@ public class WarehouseBatchSnapshotTests
                 {
                     lock (ExecutedBatchQueries) ExecutedBatchQueries.Add(queryCode);
 
-                    var rows = Rows(StatementFor(queryCode));
+                    var rows = Rows(StatementFor(queryCode), Uri.UnescapeDataString(uri.Query));
 
                     return BatchQueryMissingAfterFirstPage
                         ? Json($"{{\"value\":{rows},\"odata.nextLink\":\"SQLQueries('{queryCode}')/List?$skip=500\"}}")
@@ -419,21 +425,35 @@ public class WarehouseBatchSnapshotTests
             }
         }
 
-        /// <summary>One row per stocked code the statement selects — all of them, or one family.</summary>
-        private static string Rows(string statement)
+        /// <summary>
+        /// One row per stocked code the read selects — all of them, or one family, whether the family
+        /// is written into the statement or bound as <c>prefix</c> on the read.
+        /// </summary>
+        private static string Rows(string statement, string query)
         {
             var codes = Stocked.AsEnumerable();
 
-            var marker = statement.IndexOf("LIKE '", StringComparison.Ordinal);
-            if (marker >= 0)
+            var prefix = LikePattern(statement, "LIKE '") ?? LikePattern(query, "prefix='");
+            if (prefix is not null)
             {
-                var prefix = statement[(marker + 6)..];
-                prefix = prefix[..prefix.IndexOf('%')];
                 codes = codes.Where(code => code.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
             }
 
             return "[" + string.Join(",", codes.Select(code =>
                 $$"""{"ItemCode":"{{code}}","ItemName":"{{code}} name","BatchNum":"B-{{code}}","InStock":12.0,"WhsCode":"MSA"}""")) + "]";
+        }
+
+        /// <summary>The text between <paramref name="marker"/> and the next <c>%</c>, or null.</summary>
+        private static string? LikePattern(string text, string marker)
+        {
+            var start = text.IndexOf(marker, StringComparison.Ordinal);
+            if (start < 0)
+            {
+                return null;
+            }
+
+            var pattern = text[(start + marker.Length)..];
+            return pattern[..pattern.IndexOf('%')];
         }
 
         private static string ExtractQueryCode(string path)

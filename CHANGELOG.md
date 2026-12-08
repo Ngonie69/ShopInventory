@@ -97,6 +97,16 @@ otherwise be surprised.
   every 8–12 minutes, so most loads read every name from SAP again. On 2026-12-07 a held-transfers list
   load averaged 14.5 SAP calls, where 5 do the work.
 
+- **The van handset's invoice history is read whole from SAP once an hour and topped up in between.**
+  `POST /api/vansales/order/history` keeps each van's window of invoices in memory after the first
+  read, and on later calls asks SAP only for invoices with a higher `DocEntry` (new ones, backdated ones
+  included). The response is unchanged. Fiscal state, sale numbers and credits are still read from the
+  database on every call. What can lag: a header field edited by hand in SAP after posting (customer
+  reference, due date) reaches the handset at the window's next full read, up to an hour later. A
+  window of 500 invoices or more is still read whole every time. Between 6 Nov and 6 Dec 2026 the route
+  averaged 9.4 s over 15,550 calls. A read the handset gives up on now finishes and is kept for the
+  retry. Each call slower than 1 s logs its SAP and database time at Information.
+
 - **A cashier reads the shop, vending and van sales and no longer credits them.** Cashier now has the
   Shop & Vending Sales link (`/desktop-sales`), and keeps posting and fiscalising those sales.
   `POST /api/DesktopIntegration/sales/{reference}/credit-notes` and its `/{id}/reconcile` and
@@ -105,6 +115,21 @@ otherwise be surprised.
   Sales, Vending Sales and Van Invoices, a cashier or a manager sees **View credit notes** (read only)
   in place of **Credit notes**, and only on a sale that already has credits. SAP credit notes at
   `/credit-notes/create` are unchanged.
+
+- **A till sale checks its batches against SAP in one read, not one per line.** Before a till sale is
+  taken, its stock is checked against SAP. That check used to read each batch-managed line's batches
+  on its own, one after another, while the customer waited. A sale with two or more batch-managed items
+  now reads all their batches at once, through a new stored query, `ITEMSET_BATCHES_V1`. It returns the
+  same rows the per-line reads did, so a sale is refused, or allowed, exactly as before.
+  - Why: each read is quick (54 ms median on 2026-12-07), but any SAP read can take about six seconds
+    instead. In the API logs for 23 Nov to 6 Dec, 600 of the 889 till sales that took over five
+    seconds finished between 6.0 and 7.75 s. Fewer reads per sale means fewer chances of that wait.
+  - The new query is set up in SAP in the background the first time it is needed. Setting it up for
+    the first time takes 30 to 40 seconds, so until it is ready, and if SAP ever refuses it, each line
+    reads its own batches as before. A failed set-up is retried after 15 minutes.
+  - Everything else that allocates batches through the same check reads them the same way: web
+    invoices and their validation, the till sale posting job, the 18:00 consolidation, van end-of-day
+    posting and stock reservations.
 
 - **Stored SAP queries ask for their decimals as text, and a read SAP never answers is not sent again.**
   A Service Layer worker writing a decimal into a `SQLQueries` answer can stall for good, at a full core
@@ -196,6 +221,27 @@ otherwise be surprised.
   see REVMax's own error, run `scripts/Check-RevmaxHeldCreditNotes.ps1` on the API box (it runs the
   `.sql` beside it read-only and reads the API logs); to test REVMax from the API
   server, run `scripts/Test-RevmaxReachable.ps1`.
+
+- **REVMax is retired: the API no longer calls it.** The shipped appsettings.json sets `Revmax:Enabled`
+  to false. REVMax has not answered since 2026-11-30, and in December 2026 Kefalos asked ZIMRA to
+  deregister its device, 22862, with eight older devices. The platform's devices, 46668–46670, are not
+  affected. The cut-over runbook had this step due before the licence ended on 21 Nov 2026.
+  - REVMax is never called: not before filing, not by status reads, the receipt pickup or the
+    fiscalisation console. A call to it could wait out the 5 s connect timeout before failing.
+  - A document dated on or before `Revmax:LastFilingDate` (2026-09-30) is still held back
+    (`REVMAX_HISTORY_UNAVAILABLE`), now without asking, and a till sale created by then is left
+    unsigned. REVMax may hold either, and the platform cannot tell, so filing them could sign a second
+    receipt. Until now this guard lapsed when REVMax was switched off. It now stays while
+    `Revmax:LastFilingDate` is set.
+  - A credit note against an invoice REVMax filed goes to the platform, which refuses it (RCPT032) and
+    raises an incident. Before, it was held back to wait for REVMax, which can no longer credit
+    anything.
+  - There is no rollback to REVMax. With REVMax off, the REVMax provider answers every document
+    "skipped" with success, and that is recorded as handled. So an unset `Fiscalisation:Provider` now
+    means the platform, not REVMax, and `scripts/Set-FiscalProviderOverride.ps1 -Provider Revmax`
+    refuses.
+  - A slot whose web.config sets `Revmax__Enabled` overrides this. `scripts/Check-PlatformCutover.ps1`
+    lists each slot's `Revmax__` settings.
 
 - **A credit note the fiscalisation console refuses says why, and names who raised it.** Creating a credit note
   (`POST /api/CreditNote` and `POST /api/CreditNote/from-invoice/{invoiceId}`) answers with two new fields, `fiscalisationRefusal` (the console's
@@ -606,6 +652,16 @@ otherwise be surprised.
     page says the items are every partner added together.
   - The exported workbook is the channel on screen, and is titled with it.
 
+- **Every SAP request now goes to the Service Layer node that holds its session.** The API sends the
+  `ROUTEID` cookie SAP's load balancer sets at login beside `B1SESSION`, as SAP documents. Without it
+  the balancer spread one session over all four of KFLDB's nodes, and a node given a session it did not
+  create logs it in again before answering. That is the leading explanation for a sharp 6.0 to 6.75 s
+  band in about 4,600 handler runs over two weeks, and for the SAP availability probe's 6.2 s p95.
+  New setting `SAP:PinSessionToNode` (default `true`). Each slot now sends all its SAP work to one
+  node: the one its login landed on, or the one the balancer moves it to if that node stops
+  answering. The log says which (`SAP login landed on Service Layer node .node2`). If SAP slot waits
+  rise afterwards, set it to `false` to go back to the old spreading.
+
 ### Removed
 
 - **`SAP:SwipeTransferAccount` and `SAP:SwipeCreditCardCode` are gone, and so is the deploy's warning
@@ -619,6 +675,22 @@ otherwise be surprised.
   `SAP__SwipeTransferAccount`, the API ignores it.
 
 ### Fixed
+
+- **Converting a transfer request or approving a pending transfer no longer stops for about 50 s the
+  first time a warehouse and item family meet.** Before a transfer posts, the API reads from SAP the
+  batches its items hold in the source warehouse, one read per item-code family (`CHE`, `NRI`, …). That
+  read ran a SAP stored query (`SQLQueries`) whose code and text named the warehouse and the family, so
+  the first read of each new warehouse and family pair created a stored query first, and creating one
+  takes 47–50 s on this SAP server. From 30 Nov to 7 Dec 2026, that wait was most of every transfer
+  conversion (`ConvertTransferRequestCommand`) or pending-transfer approval (`DecidePendingTransferCommand`)
+  that took over 50 s: eight of 49, the longest 79 s. The same read takes 0.1 s once its query exists,
+  but there are thousands of possible pairs. Warehouse and family are now bound as parameters of one
+  stored query, `WHS_BATCHES_PREFIX_V1`, so only the first read after the deploy creates anything. The
+  same read serves stock validation before invoices and transfers post, and the stock ledger divergence
+  job. The stored queries the old read created stay in SAP, unused.
+  - Its timings show under `WHS_BATCHES_PREFIX_V1` on `/call-timings`, about 0.1 s a read expected. A
+    bound prefix across a join has been slow on HANA before (see `MerchandiserItemSql`), so if these
+    reads take seconds, revert this change.
 
 - **SAP credit notes are fiscalised again, and adding one no longer waits 5 s on REVMax.** The fiscal
   document built from a SAP credit note (`MappingExtensions.ToFiscalDocument`) left out the credit
