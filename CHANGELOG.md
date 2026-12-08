@@ -108,6 +108,21 @@ otherwise be surprised.
   in place of **Credit notes**, and only on a sale that already has credits. SAP credit notes at
   `/credit-notes/create` are unchanged.
 
+- **A till sale checks its batches against SAP in one read, not one per line.** Before a till sale is
+  taken, its stock is checked against SAP. That check used to read each batch-managed line's batches
+  on its own, one after another, while the customer waited. A sale with two or more batch-managed items
+  now reads all their batches at once, through a new stored query, `ITEMSET_BATCHES_V1`. It returns the
+  same rows the per-line reads did, so a sale is refused, or allowed, exactly as before.
+  - Why: each read is quick (54 ms median on 2026-12-07), but any SAP read can take about six seconds
+    instead. In the API logs for 23 Nov to 6 Dec, 600 of the 889 till sales that took over five
+    seconds finished between 6.0 and 7.75 s. Fewer reads per sale means fewer chances of that wait.
+  - The new query is set up in SAP in the background the first time it is needed. Setting it up for
+    the first time takes 30 to 40 seconds, so until it is ready, and if SAP ever refuses it, each line
+    reads its own batches as before. A failed set-up is retried after 15 minutes.
+  - Everything else that allocates batches through the same check reads them the same way: web
+    invoices and their validation, the till sale posting job, the 18:00 consolidation, van end-of-day
+    posting and stock reservations.
+
 - **Stored SAP queries ask for their decimals as text, and a read SAP never answers is not sent again.**
   A Service Layer worker writing a decimal into a `SQLQueries` answer can stall for good, at a full core
   and up to 8 GB; on 23 Nov 2026 thirteen of them held 76.8 GB on the SAP server and HANA's index server
