@@ -98,6 +98,11 @@ The next rotation uses the same four steps, and the new key goes back to index 2
 policy caps a key at 90 days, so the rotation comes round about once a quarter. The health check
 gives 14 days' warning.
 
+`scripts/Test-RotateTransferListenerApiKey.ps1` runs the four steps twice, on fake sites, in pwsh and
+in Windows PowerShell 5.1: the first time from index 2 to 3, the second back to 2. The CI
+`deploy-script` job runs it under both shells. Run it after any change to the script: the steps run
+on the server in 5.1, and an edit can pass in pwsh and still refuse every step there.
+
 `scripts/Set-TransferListenerApiKey.ps1` is the older one-shot version. It replaces the key in
 place, with one API restart. The listener then gets 401 until it is switched over, about two
 minutes, and the queued lines go through afterwards. Use it only for a first install, or once the
