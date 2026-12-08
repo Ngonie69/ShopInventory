@@ -192,6 +192,18 @@ jobs:
           ./scripts/Test-StrandedIisAppWatchdog.ps1
           exit $LASTEXITCODE
 
+      # The TransferEventListener key rotation edits every API slot's web.config and the listener's. It
+      # runs on the server in Windows PowerShell 5.1, where a function's one-item result has no .Count:
+      # with production's single key, Inspect said "Nothing to do" and AddKey would have refused, while
+      # pwsh passed. So it is run end to end here against fake sites, under both shells.
+      - name: Check the TransferEventListener key rotation in pwsh and Windows PowerShell 5.1
+        shell: pwsh
+        run: |
+          ./scripts/Test-RotateTransferListenerApiKey.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./scripts/Test-RotateTransferListenerApiKey.ps1
+          exit $LASTEXITCODE
+
   # New-SapSqlQueryCleanupSql.ps1 writes the SQL that deletes rows from SAP's OSQL table in
   # production. What it must never do is name a query something still uses: one of ours, a
   # recent one, or the Production Plan app's. This fails on an edit that loosens any of those

@@ -30,6 +30,8 @@
     which asks for the login once and runs the step there over Invoke-Command.
 
     The runbook is docs/operations/transfer-listener-api-key-rotation.md.
+    scripts/Test-RotateTransferListenerApiKey.ps1 runs the four steps on fake sites, in pwsh and in
+    Windows PowerShell 5.1.
 
 .PARAMETER Step
     Inspect, AddKey, SwitchListener or RetireOldKey.
@@ -102,6 +104,10 @@ $ApiBase = "http://localhost:$ApiPort"
 $ListenerBase = "http://localhost:$ListenerPort"
 $ProbePath = '/api/DesktopIntegration/stock/monitored-warehouses'
 $WebhookPath = '/api/DesktopIntegration/webhook/transfer-event'
+# How long each watch waits, in seconds. The test shortens them.
+$ListenerProofSeconds = 180
+$SapPollSeconds = 300
+$WarehouseResyncSeconds = 330
 
 $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -307,6 +313,29 @@ function Get-MergedApiKeys {
     return $entries
 }
 
+# One API site as read from its folder. IIS-free, so the test script can build sites from files.
+function Read-ApiSite {
+    param([string]$Name, [string]$Folder, [bool]$IsLive, [string]$SiteState, [string]$PoolState)
+
+    $path = Join-Path $Folder 'web.config'
+    [xml]$config = Get-Content -LiteralPath $path -Raw
+    $entry = [pscustomobject]@{
+        Site           = $Name
+        Path           = $path
+        Folder         = $Folder
+        Config         = $config
+        Variables      = Get-EnvironmentVariables -Config $config
+        BaseKeys       = @(Get-JsonApiKeys (Read-JsonFile (Join-Path $Folder 'appsettings.json')))
+        ProductionKeys = @(Get-JsonApiKeys (Read-JsonFile (Join-Path $Folder 'appsettings.Production.json')))
+        IsLive         = $IsLive
+        SiteState      = $SiteState
+        PoolState      = $PoolState
+        Keys           = $null
+    }
+    $entry.Keys = @(Get-MergedApiKeys -Site $entry)
+    return $entry
+}
+
 function Get-ApiSites {
     $sites = @()
     foreach ($siteName in $ApiSiteNames) {
@@ -322,22 +351,7 @@ function Get-ApiSites {
         $site = Get-Item "IIS:\Sites\$siteName"
         $poolState = (Get-WebAppPoolState -Name $site.applicationPool -ErrorAction SilentlyContinue).Value
         $isLive = @(Get-WebBinding -Name $siteName | Where-Object { $_.bindingInformation -match ":${ApiPort}:" }).Count -gt 0
-
-        $entry = [pscustomobject]@{
-            Site           = $siteName
-            Path           = $path
-            Folder         = $physicalPath
-            Config         = $config
-            Variables      = Get-EnvironmentVariables -Config $config
-            BaseKeys       = @(Get-JsonApiKeys (Read-JsonFile (Join-Path $physicalPath 'appsettings.json')))
-            ProductionKeys = @(Get-JsonApiKeys (Read-JsonFile (Join-Path $physicalPath 'appsettings.Production.json')))
-            IsLive         = $isLive
-            SiteState      = [string]$site.state
-            PoolState      = [string]$poolState
-            Keys           = $null
-        }
-        $entry.Keys = @(Get-MergedApiKeys -Site $entry)
-        $sites += $entry
+        $sites += Read-ApiSite -Name $siteName -Folder $physicalPath -IsLive $isLive -SiteState ([string]$site.state) -PoolState ([string]$poolState)
     }
 
     if ($sites.Count -eq 0) { throw "No ShopInventory API web.config found under the IIS sites $($ApiSiteNames -join ', ')." }
@@ -349,17 +363,18 @@ function Get-ApiSites {
     return @($sites | Sort-Object IsLive)
 }
 
-function Get-Listener {
-    $physicalPath = Get-SitePhysicalPath -Name $ListenerSiteName
-    if ($null -eq $physicalPath) { throw "No IIS site '$ListenerSiteName' on this server." }
-    $path = Join-Path $physicalPath 'web.config'
+# The listener as read from its folder. IIS-free, so the test script can build it from files.
+function Read-Listener {
+    param([string]$Folder, [string]$PoolState)
+
+    $path = Join-Path $Folder 'web.config'
     [xml]$config = Get-Content -LiteralPath $path -Raw
     $variables = Get-EnvironmentVariables -Config $config
 
     # As the listener reads DesktopIntegration:ApiKey: an environment variable wins even when empty.
     $layers = @()
     foreach ($file in @('appsettings.json', 'appsettings.Production.json')) {
-        $json = Read-JsonFile (Join-Path $physicalPath $file)
+        $json = Read-JsonFile (Join-Path $Folder $file)
         if ($null -ne $json -and $null -ne $json.DesktopIntegration -and $null -ne $json.DesktopIntegration.ApiKey) {
             $layers += [pscustomobject]@{ Source = $file; Value = [string]$json.DesktopIntegration.ApiKey }
         }
@@ -369,22 +384,38 @@ function Get-Listener {
     }
     $effective = $layers | Select-Object -Last 1
 
-    $site = Get-Item "IIS:\Sites\$ListenerSiteName"
     return [pscustomobject]@{
         Path         = $path
-        Folder       = $physicalPath
+        Folder       = $Folder
         Config       = $config
         Layers       = $layers
         Key          = $(if ($effective) { $effective.Value } else { '' })
         KeySource    = $(if ($effective) { $effective.Source } else { '(not set)' })
         WriteTimeUtc = (Get-Item -LiteralPath $path).LastWriteTimeUtc
-        PoolState    = [string](Get-WebAppPoolState -Name $site.applicationPool -ErrorAction SilentlyContinue).Value
+        PoolState    = $PoolState
     }
+}
+
+function Get-Listener {
+    $physicalPath = Get-SitePhysicalPath -Name $ListenerSiteName
+    if ($null -eq $physicalPath) { throw "No IIS site '$ListenerSiteName' on this server." }
+    $site = Get-Item "IIS:\Sites\$ListenerSiteName"
+    $poolState = [string](Get-WebAppPoolState -Name $site.applicationPool -ErrorAction SilentlyContinue).Value
+    return Read-Listener -Folder $physicalPath -PoolState $poolState
 }
 
 function Get-TransferListenerKeys {
     param($Site)
     return @($Site.Keys | Where-Object { $_.Name -eq $KeyName -and $_.Usable })
+}
+
+# The live API's usable TransferEventListener keys. Always call it inside @(): a function returning
+# one object hands back the object itself, and Windows PowerShell 5.1 gives a PSCustomObject no Count,
+# so a single key would otherwise count as none. On 10.10.10.9 that made Inspect say "Nothing to do"
+# and would have made AddKey refuse (7ef3dbaf).
+function Get-LiveKeys {
+    param($Sites)
+    return @(Get-TransferListenerKeys -Site (@($Sites | Where-Object IsLive)[0]))
 }
 
 function Invoke-Probe {
@@ -550,252 +581,270 @@ function Find-OtherHolders {
 }
 
 # ══ Steps ═════════════════════════════════════════════════════════════════════════════════════════
-# @() throughout: a function returning one object hands back the object itself, and Windows
-# PowerShell 5.1 gives a PSCustomObject no Count, so a single key would otherwise count as none.
+# Each step takes the sites and the listener as read for this run, so the test script can run it on
+# fake ones. Inside them, every function result used for Count or [0] is wrapped in @() (see
+# Get-LiveKeys).
+
+function Invoke-Inspect {
+    param($Sites, $Listener)
+
+    $liveKeys = @(Get-LiveKeys -Sites $Sites)
+    Show-Inventory -Sites $Sites -Listener $Listener
+
+    Write-Host ''
+    Write-Host 'Other places holding a TransferEventListener key' -ForegroundColor Cyan
+    $values = @($liveKeys | ForEach-Object Key) + @($Listener.Key) | Where-Object { $_ } | Select-Object -Unique
+    $known = @($Sites | ForEach-Object Folder) + @($Listener.Folder)
+    $others = @(Find-OtherHolders -Values $values -KnownFolders $known)
+    if ($others.Count -eq 0) { Write-Host '  none in any other IIS site''s web.config or appsettings*.json' -ForegroundColor Gray }
+    foreach ($line in $others) { Write-Host "  $line" -ForegroundColor Yellow }
+
+    Write-Host ''
+    Write-Host 'Next step' -ForegroundColor Cyan
+    $listenerMatch = @($liveKeys | Where-Object { $_.Key -ceq $Listener.Key })
+    if ($liveKeys.Count -eq 1 -and $listenerMatch.Count -eq 1) {
+        Write-Host "  AddKey: a new key would go to Security:ApiKeys index $(Find-NewKeyIndex -Sites $Sites)." -ForegroundColor White
+    }
+    elseif ($liveKeys.Count -ge 2 -and $listenerMatch.Count -eq 1 -and $listenerMatch[0].Key -cne (Get-NewestKey $liveKeys).Key) {
+        Write-Host '  SwitchListener: the API has the new key and the listener still uses the old one.' -ForegroundColor White
+    }
+    elseif ($liveKeys.Count -ge 2 -and $listenerMatch.Count -eq 1) {
+        Write-Host '  RetireOldKey: the listener uses the newest key; the older one is still configured.' -ForegroundColor White
+    }
+    elseif ($listenerMatch.Count -eq 0) {
+        Write-Host '  None: the listener''s key is not among the live API''s usable keys. Sort this out by hand first.' -ForegroundColor Red
+    }
+    else {
+        Write-Host '  Nothing to do.' -ForegroundColor Green
+    }
+
+    Write-Host ''
+    Write-Host 'Live API' -ForegroundColor Cyan
+    $null = Show-ApiKeysCheck -Health (Get-ApiHealth)
+    Write-Host 'Listener' -ForegroundColor Cyan
+    Show-ListenerState
+}
+
+function Invoke-AddKey {
+    param($Sites, $Listener, [int]$LifetimeDays)
+
+    $liveKeys = @(Get-LiveKeys -Sites $Sites)
+    if ($liveKeys.Count -ne 1) {
+        throw "The live API has $($liveKeys.Count) usable $KeyName keys; AddKey expects exactly one. Run Inspect. Nothing was changed."
+    }
+    $oldKey = $liveKeys[0]
+    if ($oldKey.Key -cne $Listener.Key) {
+        throw "The listener's key ($(Get-Fingerprint $Listener.Key)) is not the live API's $KeyName key ($(Get-Fingerprint $oldKey.Key)). Run Inspect. Nothing was changed."
+    }
+    if ($oldKey.KeySource -ne 'web.config') {
+        throw "The current key comes from $($oldKey.KeySource), not web.config; RetireOldKey could not remove it. Move it into web.config first. Nothing was changed."
+    }
+
+    $index = Find-NewKeyIndex -Sites $Sites
+    $bytes = New-Object byte[] 32
+    $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+    $newKey = -join ($bytes | ForEach-Object { $_.ToString('x2') })
+    $expiresAt = [DateTime]::UtcNow.Date.AddDays($LifetimeDays).AddSeconds(-1).ToString("yyyy-MM-ddTHH:mm:ss'Z'")
+
+    Write-Host "  New key  $(Get-Fingerprint $newKey) at Security:ApiKeys index $index, role ApiUser, expires $expiresAt" -ForegroundColor White
+    Write-Host "  Old key  $(Get-Fingerprint $oldKey.Key) at index $($oldKey.Index) stays until RetireOldKey" -ForegroundColor White
+
+    $savedAtUtc = $null
+    foreach ($site in $Sites) {
+        $prefix = "Security__ApiKeys__${index}__"
+        Set-EnvironmentVariable -Config $site.Config -Name "${prefix}Name" -Value $KeyName
+        Set-EnvironmentVariable -Config $site.Config -Name "${prefix}Key" -Value $newKey
+        Set-EnvironmentVariable -Config $site.Config -Name "${prefix}Roles__0" -Value 'ApiUser'
+        Set-EnvironmentVariable -Config $site.Config -Name "${prefix}IsActive" -Value 'true'
+        Set-EnvironmentVariable -Config $site.Config -Name "${prefix}ExpiresAt" -Value $expiresAt
+        if ($site.IsLive) { $savedAtUtc = [DateTime]::UtcNow }
+        $null = Save-WebConfig -Config $site.Config -Path $site.Path
+    }
+
+    $health = Wait-ApiRestart -SavedAtUtc $savedAtUtc
+    $newStatus = Invoke-Probe -Url "$ApiBase$ProbePath" -ApiKey $newKey
+    $oldStatus = Invoke-Probe -Url "$ApiBase$ProbePath" -ApiKey $oldKey.Key
+    $webhookStatus = Invoke-Probe -Url "$ApiBase$WebhookPath" -ApiKey $newKey -Method POST -Body '{}'
+    Write-Host "  GET monitored-warehouses: new key $newStatus, old key $oldStatus (200 = accepted)" -ForegroundColor Gray
+    Write-Host "  POST an empty line to the webhook with the new key: $webhookStatus (400 = authenticated, line refused by validation, nothing written)" -ForegroundColor Gray
+    $null = Show-ApiKeysCheck -Health $health
+
+    if ($newStatus -ne 200 -or $oldStatus -ne 200 -or $webhookStatus -ne 400) {
+        throw 'The API does not accept both keys as expected. The listener was not touched and still uses the old key. Restore the backups above to undo.'
+    }
+    Write-Host 'AddKey done: the API accepts both keys. Next: SwitchListener.' -ForegroundColor Green
+}
+
+function Invoke-SwitchListener {
+    param($Sites, $Listener)
+
+    $liveKeys = @(Get-LiveKeys -Sites $Sites)
+    $current = @($liveKeys | Where-Object { $_.Key -ceq $Listener.Key })
+    if ($current.Count -ne 1) {
+        throw "The listener's key ($(Get-Fingerprint $Listener.Key)) is not one of the live API's $KeyName keys. Run Inspect. Nothing was changed."
+    }
+    $newest = Get-NewestKey $liveKeys
+    if ($liveKeys.Count -lt 2 -or $newest.Key -ceq $Listener.Key) {
+        throw "There is no newer $KeyName key for the listener to switch to. Run AddKey first, or Inspect. Nothing was changed."
+    }
+
+    $probe = Invoke-Probe -Url "$ApiBase$ProbePath" -ApiKey $newest.Key
+    if ($probe -ne 200) {
+        throw "The live API answers $probe to the new key. Nothing was changed."
+    }
+
+    if ($Listener.KeySource -ne 'web.config') {
+        Write-Warning "The listener's key came from $($Listener.KeySource). It now goes into web.config, which overrides it; the old value stays in that file."
+    }
+
+    Write-Host "  Listener key $(Get-Fingerprint $Listener.Key) -> $(Get-Fingerprint $newest.Key) (index $($newest.Index), expires $($newest.ExpiresAt))" -ForegroundColor White
+    $logFolder = Join-Path $Listener.Folder 'Logs'
+    $logMark = Get-LogMark -Folder $logFolder
+    Set-EnvironmentVariable -Config $Listener.Config -Name 'DesktopIntegration__ApiKey' -Value $newest.Key
+    $switchedAtUtc = [DateTime]::UtcNow
+    $backup = Save-WebConfig -Config $Listener.Config -Path $Listener.Path
+
+    # The listener reads its warehouse list from the API with its key as soon as it starts.
+    $deadline = (Get-Date).AddSeconds($ListenerProofSeconds)
+    $proven = $false
+    $refused = $false
+    while ((Get-Date) -lt $deadline) {
+        Start-Sleep -Seconds 5
+        if (Test-ListenerKeyProven -SinceUtc $switchedAtUtc) { $proven = $true; break }
+        $health = Get-ListenerJson '/api/Transfer/health'
+        if ($null -ne $health -and (ConvertTo-UtcDate $health.poll.lastDeliveryErrorUtc) -gt $switchedAtUtc -and
+            "$($health.poll.lastDeliveryError)" -match '401|403') { $refused = $true; break }
+        if ((Read-LogSince -Folder $logFolder -Mark $logMark) -match '\[WarehouseSync\] ShopInventory answered 40[13]') { $refused = $true; break }
+    }
+
+    if ($refused) {
+        Copy-Item -LiteralPath $backup -Destination $Listener.Path -Force
+        throw "The API refused the listener's new key, so its web.config was put back from $backup (old key, which the API still accepts). Run Inspect."
+    }
+
+    Show-ListenerState
+    if (-not $proven) {
+        Write-Warning 'The listener has not shown a successful call to the API since its restart, and no refusal either. Run Inspect in a few minutes before RetireOldKey.'
+        return
+    }
+    Write-Host 'SwitchListener done: the listener restarted and read its warehouse list from the API with the new key.' -ForegroundColor Green
+
+    # Not about the key: the listener logs in to SAP again after a restart. Say so if that is slow.
+    $pollDeadline = (Get-Date).AddSeconds($SapPollSeconds)
+    while ((Get-Date) -lt $pollDeadline) {
+        $health = Get-ListenerJson '/api/Transfer/health'
+        if ($null -ne $health -and (ConvertTo-UtcDate $health.poll.lastSuccessUtc) -gt $switchedAtUtc) {
+            Write-Host "  First SAP poll since the restart succeeded at $($health.poll.lastSuccessUtc)." -ForegroundColor Green
+            break
+        }
+        Start-Sleep -Seconds 15
+    }
+    if ((Get-Date) -ge $pollDeadline) {
+        Write-Warning "No successful SAP poll within 5 minutes of the restart. That is the listener's SAP login, not the key: read $ListenerBase/api/Transfer/health."
+    }
+    Write-Host 'Next: RetireOldKey.' -ForegroundColor Green
+}
+
+function Invoke-RetireOldKey {
+    param($Sites, $Listener)
+
+    $liveKeys = @(Get-LiveKeys -Sites $Sites)
+    $current = @($liveKeys | Where-Object { $_.Key -ceq $Listener.Key })
+    if ($current.Count -ne 1) {
+        throw "The listener's key ($(Get-Fingerprint $Listener.Key)) is not one of the live API's $KeyName keys. Run Inspect. Nothing was changed."
+    }
+    $newest = Get-NewestKey $liveKeys
+    if ($newest.Key -cne $Listener.Key) {
+        throw "The listener still uses the older key. Run SwitchListener first. Nothing was changed."
+    }
+    # A slot without the current key would refuse the listener if traffic were ever switched back to it.
+    $lacking = @($Sites | Where-Object { @(Get-TransferListenerKeys -Site $_ | Where-Object { $_.Key -ceq $Listener.Key }).Count -eq 0 })
+    if ($lacking.Count -gt 0) {
+        throw "$(@($lacking | ForEach-Object Site) -join ', ') do(es) not hold the listener's current key. Run Inspect. Nothing was changed."
+    }
+    if (-not (Test-ListenerKeyProven -SinceUtc $Listener.WriteTimeUtc.AddSeconds(-1))) {
+        throw "The listener has not shown a successful call to the API since its web.config was last saved ($($Listener.WriteTimeUtc.ToString('u'))). Run Inspect. Nothing was changed."
+    }
+
+    $retiring = @()
+    foreach ($site in $Sites) {
+        $retiring += @($site.Keys | Where-Object { $_.Name -eq $KeyName -and -not [string]::IsNullOrEmpty($_.Key) -and $_.Key -cne $Listener.Key })
+    }
+    if ($retiring.Count -eq 0) {
+        Write-Host 'No old key is configured. Nothing to do.' -ForegroundColor Green
+        $null = Show-ApiKeysCheck -Health (Get-ApiHealth)
+        return
+    }
+    $notInWebConfig = @($retiring | Where-Object { $_.KeySource -ne 'web.config' })
+    if ($notInWebConfig.Count -gt 0) {
+        throw "An old key comes from $(@($notInWebConfig | ForEach-Object KeySource | Select-Object -Unique) -join ', '), which this script does not edit. Remove it by hand. Nothing was changed."
+    }
+    $oldValues = @($retiring | ForEach-Object Key | Select-Object -Unique)
+
+    $savedAtUtc = $null
+    foreach ($site in $Sites) {
+        $indexes = @($site.Keys | Where-Object { $_.Name -eq $KeyName -and -not [string]::IsNullOrEmpty($_.Key) -and $_.Key -cne $Listener.Key } | ForEach-Object Index)
+        if ($indexes.Count -eq 0) { continue }
+        foreach ($i in $indexes) {
+            $removed = Remove-EnvironmentVariablesByPrefix -Config $site.Config -Prefix "Security__ApiKeys__${i}__"
+            Write-Host "  $($site.Site): removed $removed variable(s) of index $i" -ForegroundColor Gray
+        }
+        if ($site.IsLive) { $savedAtUtc = [DateTime]::UtcNow }
+        $null = Save-WebConfig -Config $site.Config -Path $site.Path
+    }
+
+    if ($null -eq $savedAtUtc) {
+        Write-Warning 'The live site held no old key; it was not restarted.'
+        $health = Get-ApiHealth
+    }
+    else {
+        $health = Wait-ApiRestart -SavedAtUtc $savedAtUtc
+    }
+
+    $newStatus = Invoke-Probe -Url "$ApiBase$ProbePath" -ApiKey $Listener.Key
+    $oldStatuses = @($oldValues | ForEach-Object { Invoke-Probe -Url "$ApiBase$ProbePath" -ApiKey $_ })
+    Write-Host "  GET monitored-warehouses: current key $newStatus (200 = accepted), retired key $($oldStatuses -join ', ') (401 = refused)" -ForegroundColor Gray
+    $check = Show-ApiKeysCheck -Health $health
+
+    if ($newStatus -ne 200) {
+        throw 'The API refuses the current key after the restart. Restore the API web.config backups above at once: the listener cannot deliver.'
+    }
+    if (@($oldStatuses | Where-Object { $_ -ne 401 }).Count -gt 0) {
+        Write-Warning 'The API still accepts a retired key. Run Inspect.'
+    }
+
+    # End to end: the listener's next 5-minute read of its warehouse list, after the API restart.
+    $restartedAtUtc = ConvertTo-UtcDate $health.instance.startedAtUtc
+    $deadline = (Get-Date).AddSeconds($WarehouseResyncSeconds)
+    while ((Get-Date) -lt $deadline) {
+        $warehouses = Get-ListenerJson '/api/Transfer/warehouses'
+        if ($null -ne $warehouses -and $warehouses.source -eq 'ShopInventory' -and
+            (ConvertTo-UtcDate $warehouses.syncedUtc) -gt $restartedAtUtc) {
+            Write-Host "  The listener read its warehouse list from the restarted API at $($warehouses.syncedUtc)." -ForegroundColor Green
+            break
+        }
+        Start-Sleep -Seconds 15
+    }
+    if ((Get-Date) -ge $deadline) {
+        Write-Warning 'The listener has not read its warehouse list from the restarted API within 5.5 minutes. Run Inspect.'
+    }
+    Show-ListenerState
+
+    if ($null -ne $check -and $check.status -eq 'Healthy') {
+        Write-Host 'RetireOldKey done: one TransferEventListener key, api-keys Healthy.' -ForegroundColor Green
+    }
+}
+
+# ══ Run the step ══════════════════════════════════════════════════════════════════════════════════
 $sites = @(Get-ApiSites)
 $listener = Get-Listener
-$liveSite = @($sites | Where-Object IsLive)[0]
-$liveKeys = @(Get-TransferListenerKeys -Site $liveSite)
 
 Write-Host "Step $Step on $env:COMPUTERNAME at $([DateTime]::UtcNow.ToString('u'))" -ForegroundColor Cyan
 
 switch ($Step) {
-    'Inspect' {
-        Show-Inventory -Sites $sites -Listener $listener
-
-        Write-Host ''
-        Write-Host 'Other places holding a TransferEventListener key' -ForegroundColor Cyan
-        $values = @($liveKeys | ForEach-Object Key) + @($listener.Key) | Where-Object { $_ } | Select-Object -Unique
-        $known = @($sites | ForEach-Object Folder) + @($listener.Folder)
-        $others = @(Find-OtherHolders -Values $values -KnownFolders $known)
-        if ($others.Count -eq 0) { Write-Host '  none in any other IIS site''s web.config or appsettings*.json' -ForegroundColor Gray }
-        foreach ($line in $others) { Write-Host "  $line" -ForegroundColor Yellow }
-
-        Write-Host ''
-        Write-Host 'Next step' -ForegroundColor Cyan
-        $listenerMatch = @($liveKeys | Where-Object { $_.Key -ceq $listener.Key })
-        if ($liveKeys.Count -eq 1 -and $listenerMatch.Count -eq 1) {
-            Write-Host "  AddKey: a new key would go to Security:ApiKeys index $(Find-NewKeyIndex -Sites $sites)." -ForegroundColor White
-        }
-        elseif ($liveKeys.Count -ge 2 -and $listenerMatch.Count -eq 1 -and $listenerMatch[0].Key -cne (Get-NewestKey $liveKeys).Key) {
-            Write-Host '  SwitchListener: the API has the new key and the listener still uses the old one.' -ForegroundColor White
-        }
-        elseif ($liveKeys.Count -ge 2 -and $listenerMatch.Count -eq 1) {
-            Write-Host '  RetireOldKey: the listener uses the newest key; the older one is still configured.' -ForegroundColor White
-        }
-        elseif ($listenerMatch.Count -eq 0) {
-            Write-Host '  None: the listener''s key is not among the live API''s usable keys. Sort this out by hand first.' -ForegroundColor Red
-        }
-        else {
-            Write-Host '  Nothing to do.' -ForegroundColor Green
-        }
-
-        Write-Host ''
-        Write-Host 'Live API' -ForegroundColor Cyan
-        $null = Show-ApiKeysCheck -Health (Get-ApiHealth)
-        Write-Host 'Listener' -ForegroundColor Cyan
-        Show-ListenerState
-    }
-
-    'AddKey' {
-        if ($liveKeys.Count -ne 1) {
-            throw "The live API has $($liveKeys.Count) usable $KeyName keys; AddKey expects exactly one. Run Inspect. Nothing was changed."
-        }
-        $oldKey = $liveKeys[0]
-        if ($oldKey.Key -cne $listener.Key) {
-            throw "The listener's key ($(Get-Fingerprint $listener.Key)) is not the live API's $KeyName key ($(Get-Fingerprint $oldKey.Key)). Run Inspect. Nothing was changed."
-        }
-        if ($oldKey.KeySource -ne 'web.config') {
-            throw "The current key comes from $($oldKey.KeySource), not web.config; RetireOldKey could not remove it. Move it into web.config first. Nothing was changed."
-        }
-
-        $index = Find-NewKeyIndex -Sites $sites
-        $bytes = New-Object byte[] 32
-        $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
-        try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
-        $newKey = -join ($bytes | ForEach-Object { $_.ToString('x2') })
-        $expiresAt = [DateTime]::UtcNow.Date.AddDays($LifetimeDays).AddSeconds(-1).ToString("yyyy-MM-ddTHH:mm:ss'Z'")
-
-        Write-Host "  New key  $(Get-Fingerprint $newKey) at Security:ApiKeys index $index, role ApiUser, expires $expiresAt" -ForegroundColor White
-        Write-Host "  Old key  $(Get-Fingerprint $oldKey.Key) at index $($oldKey.Index) stays until RetireOldKey" -ForegroundColor White
-
-        $savedAtUtc = $null
-        foreach ($site in $sites) {
-            $prefix = "Security__ApiKeys__${index}__"
-            Set-EnvironmentVariable -Config $site.Config -Name "${prefix}Name" -Value $KeyName
-            Set-EnvironmentVariable -Config $site.Config -Name "${prefix}Key" -Value $newKey
-            Set-EnvironmentVariable -Config $site.Config -Name "${prefix}Roles__0" -Value 'ApiUser'
-            Set-EnvironmentVariable -Config $site.Config -Name "${prefix}IsActive" -Value 'true'
-            Set-EnvironmentVariable -Config $site.Config -Name "${prefix}ExpiresAt" -Value $expiresAt
-            if ($site.IsLive) { $savedAtUtc = [DateTime]::UtcNow }
-            $null = Save-WebConfig -Config $site.Config -Path $site.Path
-        }
-
-        $health = Wait-ApiRestart -SavedAtUtc $savedAtUtc
-        $newStatus = Invoke-Probe -Url "$ApiBase$ProbePath" -ApiKey $newKey
-        $oldStatus = Invoke-Probe -Url "$ApiBase$ProbePath" -ApiKey $oldKey.Key
-        $webhookStatus = Invoke-Probe -Url "$ApiBase$WebhookPath" -ApiKey $newKey -Method POST -Body '{}'
-        Write-Host "  GET monitored-warehouses: new key $newStatus, old key $oldStatus (200 = accepted)" -ForegroundColor Gray
-        Write-Host "  POST an empty line to the webhook with the new key: $webhookStatus (400 = authenticated, line refused by validation, nothing written)" -ForegroundColor Gray
-        $null = Show-ApiKeysCheck -Health $health
-
-        if ($newStatus -ne 200 -or $oldStatus -ne 200 -or $webhookStatus -ne 400) {
-            throw 'The API does not accept both keys as expected. The listener was not touched and still uses the old key. Restore the backups above to undo.'
-        }
-        Write-Host 'AddKey done: the API accepts both keys. Next: SwitchListener.' -ForegroundColor Green
-    }
-
-    'SwitchListener' {
-        $current = @($liveKeys | Where-Object { $_.Key -ceq $listener.Key })
-        if ($current.Count -ne 1) {
-            throw "The listener's key ($(Get-Fingerprint $listener.Key)) is not one of the live API's $KeyName keys. Run Inspect. Nothing was changed."
-        }
-        $newest = Get-NewestKey $liveKeys
-        if ($liveKeys.Count -lt 2 -or $newest.Key -ceq $listener.Key) {
-            throw "There is no newer $KeyName key for the listener to switch to. Run AddKey first, or Inspect. Nothing was changed."
-        }
-
-        $probe = Invoke-Probe -Url "$ApiBase$ProbePath" -ApiKey $newest.Key
-        if ($probe -ne 200) {
-            throw "The live API answers $probe to the new key. Nothing was changed."
-        }
-
-        if ($listener.KeySource -ne 'web.config') {
-            Write-Warning "The listener's key came from $($listener.KeySource). It now goes into web.config, which overrides it; the old value stays in that file."
-        }
-
-        Write-Host "  Listener key $(Get-Fingerprint $listener.Key) -> $(Get-Fingerprint $newest.Key) (index $($newest.Index), expires $($newest.ExpiresAt))" -ForegroundColor White
-        $logFolder = Join-Path $listener.Folder 'Logs'
-        $logMark = Get-LogMark -Folder $logFolder
-        Set-EnvironmentVariable -Config $listener.Config -Name 'DesktopIntegration__ApiKey' -Value $newest.Key
-        $switchedAtUtc = [DateTime]::UtcNow
-        $backup = Save-WebConfig -Config $listener.Config -Path $listener.Path
-
-        # The listener reads its warehouse list from the API with its key as soon as it starts.
-        $deadline = (Get-Date).AddSeconds(180)
-        $proven = $false
-        $refused = $false
-        while ((Get-Date) -lt $deadline) {
-            Start-Sleep -Seconds 5
-            if (Test-ListenerKeyProven -SinceUtc $switchedAtUtc) { $proven = $true; break }
-            $health = Get-ListenerJson '/api/Transfer/health'
-            if ($null -ne $health -and (ConvertTo-UtcDate $health.poll.lastDeliveryErrorUtc) -gt $switchedAtUtc -and
-                "$($health.poll.lastDeliveryError)" -match '401|403') { $refused = $true; break }
-            if ((Read-LogSince -Folder $logFolder -Mark $logMark) -match '\[WarehouseSync\] ShopInventory answered 40[13]') { $refused = $true; break }
-        }
-
-        if ($refused) {
-            Copy-Item -LiteralPath $backup -Destination $listener.Path -Force
-            throw "The API refused the listener's new key, so its web.config was put back from $backup (old key, which the API still accepts). Run Inspect."
-        }
-
-        Show-ListenerState
-        if (-not $proven) {
-            Write-Warning 'The listener has not shown a successful call to the API since its restart, and no refusal either. Run Inspect in a few minutes before RetireOldKey.'
-            return
-        }
-        Write-Host 'SwitchListener done: the listener restarted and read its warehouse list from the API with the new key.' -ForegroundColor Green
-
-        # Not about the key: the listener logs in to SAP again after a restart. Say so if that is slow.
-        $pollDeadline = (Get-Date).AddSeconds(300)
-        while ((Get-Date) -lt $pollDeadline) {
-            $health = Get-ListenerJson '/api/Transfer/health'
-            if ($null -ne $health -and (ConvertTo-UtcDate $health.poll.lastSuccessUtc) -gt $switchedAtUtc) {
-                Write-Host "  First SAP poll since the restart succeeded at $($health.poll.lastSuccessUtc)." -ForegroundColor Green
-                break
-            }
-            Start-Sleep -Seconds 15
-        }
-        if ((Get-Date) -ge $pollDeadline) {
-            Write-Warning "No successful SAP poll within 5 minutes of the restart. That is the listener's SAP login, not the key: read $ListenerBase/api/Transfer/health."
-        }
-        Write-Host 'Next: RetireOldKey.' -ForegroundColor Green
-    }
-
-    'RetireOldKey' {
-        $current = @($liveKeys | Where-Object { $_.Key -ceq $listener.Key })
-        if ($current.Count -ne 1) {
-            throw "The listener's key ($(Get-Fingerprint $listener.Key)) is not one of the live API's $KeyName keys. Run Inspect. Nothing was changed."
-        }
-        $newest = Get-NewestKey $liveKeys
-        if ($newest.Key -cne $listener.Key) {
-            throw "The listener still uses the older key. Run SwitchListener first. Nothing was changed."
-        }
-        # A slot without the current key would refuse the listener if traffic were ever switched back to it.
-        $lacking = @($sites | Where-Object { @(Get-TransferListenerKeys -Site $_ | Where-Object { $_.Key -ceq $listener.Key }).Count -eq 0 })
-        if ($lacking.Count -gt 0) {
-            throw "$(@($lacking | ForEach-Object Site) -join ', ') do(es) not hold the listener's current key. Run Inspect. Nothing was changed."
-        }
-        if (-not (Test-ListenerKeyProven -SinceUtc $listener.WriteTimeUtc.AddSeconds(-1))) {
-            throw "The listener has not shown a successful call to the API since its web.config was last saved ($($listener.WriteTimeUtc.ToString('u'))). Run Inspect. Nothing was changed."
-        }
-
-        $retiring = @()
-        foreach ($site in $sites) {
-            $retiring += @($site.Keys | Where-Object { $_.Name -eq $KeyName -and -not [string]::IsNullOrEmpty($_.Key) -and $_.Key -cne $listener.Key })
-        }
-        if ($retiring.Count -eq 0) {
-            Write-Host 'No old key is configured. Nothing to do.' -ForegroundColor Green
-            $null = Show-ApiKeysCheck -Health (Get-ApiHealth)
-            return
-        }
-        $notInWebConfig = @($retiring | Where-Object { $_.KeySource -ne 'web.config' })
-        if ($notInWebConfig.Count -gt 0) {
-            throw "An old key comes from $(@($notInWebConfig | ForEach-Object KeySource | Select-Object -Unique) -join ', '), which this script does not edit. Remove it by hand. Nothing was changed."
-        }
-        $oldValues = @($retiring | ForEach-Object Key | Select-Object -Unique)
-
-        $savedAtUtc = $null
-        foreach ($site in $sites) {
-            $indexes = @($site.Keys | Where-Object { $_.Name -eq $KeyName -and -not [string]::IsNullOrEmpty($_.Key) -and $_.Key -cne $listener.Key } | ForEach-Object Index)
-            if ($indexes.Count -eq 0) { continue }
-            foreach ($i in $indexes) {
-                $removed = Remove-EnvironmentVariablesByPrefix -Config $site.Config -Prefix "Security__ApiKeys__${i}__"
-                Write-Host "  $($site.Site): removed $removed variable(s) of index $i" -ForegroundColor Gray
-            }
-            if ($site.IsLive) { $savedAtUtc = [DateTime]::UtcNow }
-            $null = Save-WebConfig -Config $site.Config -Path $site.Path
-        }
-
-        if ($null -eq $savedAtUtc) {
-            Write-Warning 'The live site held no old key; it was not restarted.'
-            $health = Get-ApiHealth
-        }
-        else {
-            $health = Wait-ApiRestart -SavedAtUtc $savedAtUtc
-        }
-
-        $newStatus = Invoke-Probe -Url "$ApiBase$ProbePath" -ApiKey $listener.Key
-        $oldStatuses = @($oldValues | ForEach-Object { Invoke-Probe -Url "$ApiBase$ProbePath" -ApiKey $_ })
-        Write-Host "  GET monitored-warehouses: current key $newStatus (200 = accepted), retired key $($oldStatuses -join ', ') (401 = refused)" -ForegroundColor Gray
-        $check = Show-ApiKeysCheck -Health $health
-
-        if ($newStatus -ne 200) {
-            throw 'The API refuses the current key after the restart. Restore the API web.config backups above at once: the listener cannot deliver.'
-        }
-        if (@($oldStatuses | Where-Object { $_ -ne 401 }).Count -gt 0) {
-            Write-Warning 'The API still accepts a retired key. Run Inspect.'
-        }
-
-        # End to end: the listener's next 5-minute read of its warehouse list, after the API restart.
-        $restartedAtUtc = ConvertTo-UtcDate $health.instance.startedAtUtc
-        $deadline = (Get-Date).AddSeconds(330)
-        while ((Get-Date) -lt $deadline) {
-            $warehouses = Get-ListenerJson '/api/Transfer/warehouses'
-            if ($null -ne $warehouses -and $warehouses.source -eq 'ShopInventory' -and
-                (ConvertTo-UtcDate $warehouses.syncedUtc) -gt $restartedAtUtc) {
-                Write-Host "  The listener read its warehouse list from the restarted API at $($warehouses.syncedUtc)." -ForegroundColor Green
-                break
-            }
-            Start-Sleep -Seconds 15
-        }
-        if ((Get-Date) -ge $deadline) {
-            Write-Warning 'The listener has not read its warehouse list from the restarted API within 5.5 minutes. Run Inspect.'
-        }
-        Show-ListenerState
-
-        if ($null -ne $check -and $check.status -eq 'Healthy') {
-            Write-Host 'RetireOldKey done: one TransferEventListener key, api-keys Healthy.' -ForegroundColor Green
-        }
-    }
+    'Inspect' { Invoke-Inspect -Sites $sites -Listener $listener }
+    'AddKey' { Invoke-AddKey -Sites $sites -Listener $listener -LifetimeDays $LifetimeDays }
+    'SwitchListener' { Invoke-SwitchListener -Sites $sites -Listener $listener }
+    'RetireOldKey' { Invoke-RetireOldKey -Sites $sites -Listener $listener }
 }
