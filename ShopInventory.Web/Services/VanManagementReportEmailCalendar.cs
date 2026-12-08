@@ -4,7 +4,8 @@ using ShopInventory.Web.Data;
 namespace ShopInventory.Web.Services;
 
 /// <summary>
-/// When a van sales management report schedule sends, and which month each email carries.
+/// When a van sales management report schedule sends, and which month (or, for daily targets, which day)
+/// each email carries.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -48,6 +49,11 @@ public static class VanManagementReportEmailCalendar
         Enum.TryParse<VanManagementReportEmailFrequency>(value, ignoreCase: true, out var parsed)
             ? parsed
             : VanManagementReportEmailFrequency.Days;
+
+    public static VanManagementReportEmailReport ParseReport(string? value) =>
+        Enum.TryParse<VanManagementReportEmailReport>(value, ignoreCase: true, out var parsed)
+            ? parsed
+            : VanManagementReportEmailReport.Management;
 
     public static int Bit(DayOfWeek day) => 1 << (int)day;
 
@@ -172,6 +178,25 @@ public static class VanManagementReportEmailCalendar
 
         var yesterday = sendLocal.Date.AddDays(-1);
         return new DateTime(yesterday.Year, yesterday.Month, 1);
+    }
+
+    /// <summary>
+    /// The trading day a daily targets email sent at <paramref name="sendLocal"/> carries: yesterday on a
+    /// schedule of chosen days, the last day of the month before on a monthly one. The vans do not work on
+    /// Sundays, so a Sunday is read as the Saturday before it, and Monday's email has Saturday.
+    /// </summary>
+    /// <remarks>
+    /// The month the email reports is the month of this day, which is not always the month
+    /// <see cref="MonthReported"/> names: on Monday the 2nd, yesterday is Sunday the 1st and the day carried is
+    /// Saturday, the last day of the month before.
+    /// </remarks>
+    public static DateTime DayReported(VanManagementReportEmailFrequency frequency, DateTime sendLocal)
+    {
+        var day = frequency == VanManagementReportEmailFrequency.Monthly
+            ? new DateTime(sendLocal.Year, sendLocal.Month, 1).AddDays(-1)
+            : sendLocal.Date.AddDays(-1);
+
+        return day.DayOfWeek == DayOfWeek.Sunday ? day.AddDays(-1) : day;
     }
 
     /// <summary>"Mon–Sat at 07:00 CAT", "Mondays at 07:00 CAT", "The 1st of each month at 07:00 CAT".</summary>

@@ -18,6 +18,9 @@ public sealed class VanManagementReportEmailForm
 
     public bool Enabled { get; set; } = true;
 
+    /// <summary>A <see cref="VanManagementReportEmailReport"/> name.</summary>
+    public string Report { get; set; } = nameof(VanManagementReportEmailReport.DailyTargets);
+
     public string Frequency { get; set; } = nameof(VanManagementReportEmailFrequency.Days);
 
     public int Days { get; set; } = VanManagementReportEmailCalendar.MondayToSaturday;
@@ -40,7 +43,14 @@ public sealed class VanManagementReportEmailForm
     public bool IsMonthly =>
         VanManagementReportEmailCalendar.ParseFrequency(Frequency) == VanManagementReportEmailFrequency.Monthly;
 
-    /// <summary>A new schedule: Monday to Saturday at seven, counting <paramref name="groupId"/>.</summary>
+    /// <summary>The daily report, which counts no product group and attaches no workbook.</summary>
+    public bool IsDaily =>
+        VanManagementReportEmailCalendar.ParseReport(Report) == VanManagementReportEmailReport.DailyTargets;
+
+    /// <summary>
+    /// A new schedule: the daily report Monday to Saturday at seven. <paramref name="groupId"/> is the product
+    /// group it counts if it is changed to the management report.
+    /// </summary>
     public static VanManagementReportEmailForm New(string? groupId) => new() { Group = groupId ?? string.Empty };
 
     public static VanManagementReportEmailForm From(VanManagementReportEmailSchedule schedule) => new()
@@ -48,6 +58,7 @@ public sealed class VanManagementReportEmailForm
         Id = schedule.Id,
         Name = schedule.Name,
         Enabled = schedule.Enabled,
+        Report = VanManagementReportEmailCalendar.ParseReport(schedule.Report).ToString(),
         Frequency = VanManagementReportEmailCalendar.ParseFrequency(schedule.Frequency).ToString(),
         Days = schedule.DaysOfWeek,
         DayOfMonth = VanManagementReportEmailCalendar.DayOfMonthOf(schedule).ToString(Invariant),
@@ -116,6 +127,9 @@ public sealed class VanManagementReportEmailForm
             Id = Id,
             Name = name,
             Enabled = Enabled,
+            Report = IsDaily
+                ? nameof(VanManagementReportEmailReport.DailyTargets)
+                : nameof(VanManagementReportEmailReport.Management),
             Frequency = monthly
                 ? nameof(VanManagementReportEmailFrequency.Monthly)
                 : nameof(VanManagementReportEmailFrequency.Days),
@@ -125,6 +139,7 @@ public sealed class VanManagementReportEmailForm
                 ? Math.Clamp(day, 1, VanManagementReportEmailCalendar.LatestDayOfMonth)
                 : monthly ? 1 : null,
             SendMinuteOfDay = minuteOfDay,
+            // The daily report keeps the group it had, unused, so switching back to the management report does not lose it.
             ProductGroupId = int.TryParse(Group, NumberStyles.Integer, Invariant, out var group) ? group : null,
             ToRecipients = string.Join(", ", to),
             CcRecipients = string.Join(", ", cc)
@@ -133,7 +148,8 @@ public sealed class VanManagementReportEmailForm
 
     /// <summary>
     /// What the schedule will do, said back before it is saved: "Mon–Fri at 06:30 CAT. The next email goes
-    /// tomorrow 06:30 and carries December 2026 to date."
+    /// tomorrow 06:30 and carries December 2026 to date.", or for the daily report "… and carries Tue 1 Dec,
+    /// with December to that day."
     /// </summary>
     public string Hint(DateTime nowLocal)
     {
@@ -150,9 +166,19 @@ public sealed class VanManagementReportEmailForm
             return "Choose a day for it to send on.";
         }
 
-        var month = VanManagementReportEmailCalendar.MonthReported(VanManagementReportEmailCalendar.ParseFrequency(probe.Frequency), next);
-        var monthName = month.ToString("MMMM yyyy", Invariant);
-        var carries = month.AddMonths(1) <= next.Date ? $"{monthName}, the month closed" : $"{monthName} to date";
+        var frequency = VanManagementReportEmailCalendar.ParseFrequency(probe.Frequency);
+        string carries;
+        if (IsDaily)
+        {
+            var reported = VanManagementReportEmailCalendar.DayReported(frequency, next);
+            carries = $"{reported.ToString("ddd d MMM", Invariant)}, with {reported.ToString("MMMM", Invariant)} to that day";
+        }
+        else
+        {
+            var month = VanManagementReportEmailCalendar.MonthReported(frequency, next);
+            var monthName = month.ToString("MMMM yyyy", Invariant);
+            carries = month.AddMonths(1) <= next.Date ? $"{monthName}, the month closed" : $"{monthName} to date";
+        }
 
         return $"{VanManagementReportEmailCalendar.Describe(probe)}. The next email goes " +
                $"{VanManagementReportEmailText.Moment(PodScheduleTime.ToUtc(next), nowLocal)} and carries {carries}.";
@@ -205,9 +231,22 @@ public static class VanManagementReportEmailText
             : $"Not sent {when} (try {schedule.FailedAttempts} of {VanManagementReportEmailCalendar.MaxAttempts}; it tries again in {VanManagementReportEmailCalendar.RetryAfter.TotalMinutes:0} minutes)";
     }
 
-    /// <summary>The month a schedule carries, as its tag: "Month to date" or "Month closed".</summary>
-    public static string Tag(VanManagementReportEmailSchedule schedule) =>
-        VanManagementReportEmailCalendar.ParseFrequency(schedule.Frequency) == VanManagementReportEmailFrequency.Monthly
-            ? "Month closed"
-            : "Month to date";
+    /// <summary>
+    /// What a schedule sends, as its tag: "Daily report", or the management report's "Month to date" or
+    /// "Month closed".
+    /// </summary>
+    public static string Tag(VanManagementReportEmailSchedule schedule)
+    {
+        if (VanManagementReportEmailCalendar.ParseReport(schedule.Report) == VanManagementReportEmailReport.DailyTargets)
+        {
+            return "Daily report";
+        }
+
+        return VanManagementReportEmailCalendar.ParseFrequency(schedule.Frequency) == VanManagementReportEmailFrequency.Monthly
+            ? "Management report · month closed"
+            : "Management report · month to date";
+    }
+
+    /// <summary>What a daily report schedule's email holds, for its card in place of the product group.</summary>
+    public const string DailyContents = "Out, CCR, PCR, in, sales vs daily and cumulative target, km";
 }

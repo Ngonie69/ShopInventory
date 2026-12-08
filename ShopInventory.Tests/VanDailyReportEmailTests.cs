@@ -1,0 +1,323 @@
+using ShopInventory.Web.Data;
+using ShopInventory.Web.Models;
+using ShopInventory.Web.Services;
+
+namespace ShopInventory.Tests;
+
+/// <summary>
+/// The daily report email: which day it carries, the figures management asked for (out, CCR, PCR, in, sales
+/// against the daily and the cumulative target, km), and what the email and the schedule editor say.
+/// December 2026 starts on a Tuesday; Monday 7 December is the day most of these carry.
+/// </summary>
+public sealed class VanDailyReportEmailTests
+{
+    private static readonly DateTime Monday7Dec = new(2026, 12, 7);
+
+    [Theory]
+    [InlineData("Days", "2026-12-08T07:00:00", "2026-12-07")] // Tuesday: Monday
+    [InlineData("Days", "2026-12-07T07:00:00", "2026-12-05")] // Monday: Saturday, not Sunday
+    [InlineData("Days", "2026-12-06T07:00:00", "2026-12-05")] // Sunday: Saturday
+    [InlineData("Days", "2026-12-01T07:00:00", "2026-11-30")] // the 1st: the last day of the month before
+    [InlineData("Days", "2026-11-02T07:00:00", "2026-10-31")] // Monday the 2nd: Sunday the 1st is Saturday the 31st
+    [InlineData("Monthly", "2026-12-02T08:00:00", "2026-11-30")]
+    [InlineData("Monthly", "2027-01-01T07:00:00", "2026-12-31")]
+    public void It_carries_yesterday_and_reads_a_Sunday_as_the_Saturday_before(string frequency, string sendLocal, string expectedDay)
+    {
+        Assert.Equal(
+            DateTime.Parse(expectedDay),
+            VanManagementReportEmailCalendar.DayReported(Enum.Parse<VanManagementReportEmailFrequency>(frequency), DateTime.Parse(sendLocal)));
+    }
+
+    [Fact]
+    public void A_truck_has_its_day_against_its_daily_target_and_its_month_to_that_day_against_the_target_to_date()
+    {
+        var report = VanDailyTargetsBuilder.Build(December(), Monday7Dec);
+        var east = report.Trucks.Single(truck => truck.Name == "East");
+
+        Assert.True(east.Reported);
+        Assert.Equal(new DateTime(2026, 12, 7, 6, 40, 0), east.CheckOut);
+        Assert.Equal(new DateTime(2026, 12, 7, 17, 55, 0), east.CheckIn);
+        Assert.Equal(0.75, east.CallComplianceRate);
+        Assert.Equal(0.8, east.ProductiveCallRate);
+        Assert.Equal(1200m, east.Sales);
+        Assert.Equal(1000m, east.DailyTarget);
+        Assert.Equal(1.2, east.DailyTargetMet!.Value, 6);
+        Assert.Equal(142, east.Kilometres);
+
+        // Five working days to the 7th (1–4 and 7) owe $1,000 each; Saturday's $300 counts as sales, not target.
+        // Tuesday the 8th's early sales are left out: the email carries the 7th.
+        Assert.Equal(5000m, east.TargetToDate);
+        Assert.Equal(5100m, east.SalesToDate);
+        Assert.Equal(1.02, east.TargetToDateMet!.Value, 6);
+        Assert.Equal(-100m, east.BehindTargetToDate);
+        Assert.Equal(23000m, east.MonthTarget);
+        Assert.Equal(5, report.WorkingDaysToDay);
+    }
+
+    [Fact]
+    public void A_silent_truck_still_owes_the_day_and_one_closed_late_has_no_time_in()
+    {
+        var report = VanDailyTargetsBuilder.Build(December(), Monday7Dec);
+        var west = report.Trucks.Single(truck => truck.Name == "West <&>");
+        var north = report.Trucks.Single(truck => truck.Name == "North");
+
+        Assert.False(west.Reported);
+        Assert.Equal(800m, west.DailyTarget);
+        Assert.Equal(0d, west.DailyTargetMet);
+        Assert.Equal(4000m, west.TargetToDate);
+        Assert.Equal(2800m, west.SalesToDate);
+
+        Assert.True(north.ClosedLate);
+        Assert.Null(north.CheckIn);
+        Assert.Equal(new DateTime(2026, 12, 7, 7, 10, 0), north.CheckOut);
+        Assert.True(north.MileageNeedsReview);
+        Assert.Null(north.Kilometres);
+        Assert.Null(north.DailyTarget);
+
+        // Best day's sales first; the truck that reported nothing last.
+        Assert.Equal(["East", "North", "West <&>"], report.Trucks.Select(truck => truck.Name));
+        Assert.Equal(2, report.TrucksReporting);
+    }
+
+    [Fact]
+    public void The_fleet_adds_the_trucks_up_and_measures_its_rates_over_all_their_calls()
+    {
+        var fleet = VanDailyTargetsBuilder.Build(December(), Monday7Dec).Fleet;
+
+        Assert.Equal(1800m, fleet.Sales);
+        Assert.Equal(1800m, fleet.DailyTarget);
+        Assert.Equal(1d, fleet.DailyTargetMet);
+        Assert.Equal(9000m, fleet.TargetToDate);
+        Assert.Equal(8500m, fleet.SalesToDate);
+        Assert.Equal(500m, fleet.BehindTargetToDate);
+        Assert.Equal(41400m, fleet.MonthTarget);
+        Assert.Equal(142, fleet.Kilometres);
+        Assert.Equal(20d / 30, fleet.CallComplianceRate!.Value, 6);
+        Assert.Equal(24d / 33, fleet.ProductiveCallRate!.Value, 6);
+    }
+
+    [Fact]
+    public void The_email_has_managements_columns_in_their_order_and_encodes_what_people_typed()
+    {
+        var report = VanDailyTargetsBuilder.Build(December(), Monday7Dec);
+        var schedule = DailySchedule();
+        schedule.Name = "Directors <daily>";
+
+        var body = VanManagementReportEmailService.DailyBody(
+            report, schedule, ["Names could not be read."],
+            "https://sis.example.com/van-sales/reports/management?from=2026-12-01&to=2026-12-31&view=daily&day=2026-12-07");
+
+        Assert.Contains("Van sales daily report · Monday 7 December 2026", body);
+        Assert.Contains("2 of 3 trucks reported · 142 km driven", body);
+        Assert.Contains("amounts in US$ before VAT", body);
+
+        // Two header rows: the groups over the columns, then the day's columns under the first group.
+        var header = body[body.IndexOf("<thead>", StringComparison.Ordinal)..body.IndexOf("</thead>", StringComparison.Ordinal)];
+        var rows = header.Split("</tr>");
+        AssertInOrder(rows[0], ">Truck<", ">Mon 7 Dec<", ">Sales vs daily target<", ">Cumulative sales vs target<", ">Km<");
+        AssertInOrder(rows[1], ">Out<", ">CCR<", ">PCR<", ">In<", ">Sales<", ">Target<", ">Met<");
+
+        Assert.Contains("06:40", body);
+        Assert.Contains("17:55", body);
+        Assert.Contains("75.0%", body);
+        Assert.Contains("80.0%", body);
+        Assert.Contains("$1,200", body);
+        Assert.Contains("$5,000", body);
+        Assert.Contains("102.0%", body);
+        Assert.Contains("not reported", body);
+        Assert.Contains("closed late", body);
+        Assert.Contains("check odometer", body);
+        Assert.Contains("Behind target to date", body);
+        Assert.Contains("$500", body);
+        Assert.Contains("over the 5 working days from 1 to 7 December", body);
+        Assert.Contains("standard 15.5% rate", body);
+
+        Assert.Contains("West &lt;&amp;&gt;", body);
+        Assert.DoesNotContain("West <&>", body);
+        Assert.Contains("Directors &lt;daily&gt;", body);
+        Assert.Contains("Names could not be read.", body);
+        Assert.Contains("view=daily&amp;day=2026-12-07", body);
+        Assert.Contains("Mon–Sat at 07:00 CAT", body);
+        Assert.DoesNotContain("workbook", body, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void A_Saturday_has_no_daily_target_and_a_truck_that_stayed_in_did_not_go_out()
+    {
+        var report = VanDailyTargetsBuilder.Build(December(), new DateTime(2026, 12, 5));
+
+        Assert.False(report.IsWorkingDay);
+        Assert.Null(report.Fleet.DailyTarget);
+        Assert.Equal(4000m + 3200m, report.Fleet.TargetToDate);
+
+        var body = VanManagementReportEmailService.DailyBody(report, DailySchedule(), [], link: string.Empty);
+
+        Assert.Contains("Daily target &#183; none on Saturdays", body);
+        Assert.Contains("did not go out", body);
+        Assert.DoesNotContain("not reported", body);
+    }
+
+    [Fact]
+    public void The_subject_names_the_day()
+    {
+        var report = VanDailyTargetsBuilder.Build(December(), Monday7Dec);
+
+        Assert.Equal("Van sales daily report – Mon 7 Dec 2026", VanManagementReportEmailService.DailySubject(report));
+    }
+
+    [Fact]
+    public void A_schedule_saved_before_the_choice_sends_the_management_report()
+    {
+        var existing = new VanManagementReportEmailSchedule();
+
+        Assert.Equal(nameof(VanManagementReportEmailReport.Management), existing.Report);
+        Assert.Equal(VanManagementReportEmailReport.Management, VanManagementReportEmailCalendar.ParseReport(null));
+        Assert.Equal("Management report · month to date", VanManagementReportEmailText.Tag(existing));
+
+        existing.Frequency = nameof(VanManagementReportEmailFrequency.Monthly);
+        Assert.Equal("Management report · month closed", VanManagementReportEmailText.Tag(existing));
+    }
+
+    [Fact]
+    public void A_new_schedule_is_the_daily_report_and_says_which_day_it_will_carry()
+    {
+        var form = VanManagementReportEmailForm.New(groupId: "3");
+        form.Name = "Directors – daily";
+        form.To = "md@example.com";
+
+        Assert.True(form.IsDaily);
+        Assert.Equal(
+            "Mon–Sat at 07:00 CAT. The next email goes tomorrow 07:00 and carries Sat 5 Dec, with December to that day.",
+            form.Hint(new DateTime(2026, 12, 6, 13, 0, 0)));
+
+        var (schedule, problem) = form.Build();
+        Assert.Null(problem);
+        Assert.Equal(nameof(VanManagementReportEmailReport.DailyTargets), schedule!.Report);
+        Assert.Equal("Daily report", VanManagementReportEmailText.Tag(schedule));
+
+        // Turned into the month-end management report, it keeps the product group it was given.
+        form.Report = nameof(VanManagementReportEmailReport.Management);
+        form.Frequency = nameof(VanManagementReportEmailFrequency.Monthly);
+        form.DayOfMonth = "1";
+        var monthly = form.Build().Schedule!;
+        Assert.Equal(nameof(VanManagementReportEmailReport.Management), monthly.Report);
+        Assert.Equal(3, monthly.ProductGroupId);
+        Assert.Equal(
+            "The 1st of each month at 07:00 CAT. The next email goes 1 Jan 2027 07:00 and carries December 2026, the month closed.",
+            form.Hint(new DateTime(2026, 12, 6, 13, 0, 0)));
+
+        Assert.Equal(nameof(VanManagementReportEmailReport.Management), VanManagementReportEmailForm.From(monthly).Report);
+    }
+
+    private static void AssertInOrder(string html, params string[] parts)
+    {
+        var positions = parts.Select(part => html.IndexOf(part, StringComparison.Ordinal)).ToList();
+        Assert.DoesNotContain(-1, positions);
+        Assert.Equal(positions.Order(), positions);
+    }
+
+    private static VanManagementReportEmailSchedule DailySchedule() => new()
+    {
+        Name = "Directors",
+        Report = nameof(VanManagementReportEmailReport.DailyTargets),
+        Frequency = nameof(VanManagementReportEmailFrequency.Days),
+        DaysOfWeek = VanManagementReportEmailCalendar.MondayToSaturday,
+        SendMinuteOfDay = 7 * 60,
+        ToRecipients = "md@example.com"
+    };
+
+    /// <summary>
+    /// December 2026 to Tuesday the 8th, before VAT, as the API lists it: a live truck has a row on every
+    /// working day so far, with that day's target, whether or not it went out.
+    /// <list type="bullet">
+    /// <item>East ($1,000 a day) sold $900 each day of the 1st–4th, $300 on Saturday, $1,200 on Monday and $500 so far on Tuesday.</item>
+    /// <item>West ($800 a day) sold $700 each day of the 1st–4th and stayed in on Saturday and Monday.</item>
+    /// <item>North (no target) went out on Monday only, sold $600, closed the day on Tuesday and has no closing odometer.</item>
+    /// </list>
+    /// </summary>
+    private static VanDailyTruckReportResponse December()
+    {
+        var days = new List<VanDailyTruckDay>();
+
+        VanDailyTruckDay Day(int routeId, string name, int date, decimal sales, decimal? target, bool activity = true)
+        {
+            var tradingDate = new DateTime(2026, 12, date);
+            var working = tradingDate.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday);
+            var row = new VanDailyTruckDay
+            {
+                RouteId = routeId,
+                RouteCode = $"R{routeId}",
+                RouteName = name,
+                TradingDate = tradingDate,
+                IsWorkingDay = working,
+                IsComplete = date < 8,
+                HasDayRecord = activity,
+                HasActivity = activity,
+                Sales = sales,
+                Cash = sales,
+                DailySalesTarget = working ? target : null
+            };
+            days.Add(row);
+            return row;
+        }
+
+        foreach (var date in new[] { 1, 2, 3, 4 })
+        {
+            Day(1, "East", date, 900m, 1000m);
+            Day(2, "West <&>", date, 700m, 800m);
+        }
+
+        Day(1, "East", 5, 300m, 1000m);
+
+        var eastMonday = Day(1, "East", 7, 1200m, 1000m);
+        eastMonday.TimeOut = new DateTime(2026, 12, 7, 6, 40, 0);
+        eastMonday.TimeIn = new DateTime(2026, 12, 7, 17, 55, 0);
+        eastMonday.StartingMileage = 52_000;
+        eastMonday.ClosingMileage = 52_142;
+        eastMonday.Kilometres = 142;
+        eastMonday.PlannedCustomers = 20;
+        eastMonday.PlannedCallsMade = 15;
+        eastMonday.CustomersVisited = 25;
+        eastMonday.CallsMade = 25;
+        eastMonday.ProductiveCalls = 20;
+
+        Day(2, "West <&>", 7, 0m, 800m, activity: false);
+
+        var northMonday = Day(3, "North", 7, 600m, null);
+        northMonday.TimeOut = new DateTime(2026, 12, 7, 7, 10, 0);
+        northMonday.TimeIn = new DateTime(2026, 12, 8, 9, 0, 0);
+        northMonday.ReturnedLate = true;
+        northMonday.StartingMileage = 31_000;
+        northMonday.PlannedCustomers = 10;
+        northMonday.PlannedCallsMade = 5;
+        northMonday.CustomersVisited = 8;
+        northMonday.CallsMade = 8;
+        northMonday.ProductiveCalls = 4;
+
+        Day(1, "East", 8, 500m, 1000m);
+        Day(2, "West <&>", 8, 0m, 800m, activity: false);
+
+        VanDailyTruckSummary Summary(int? id, string name, decimal? daily, decimal? month) => new()
+        {
+            RouteId = id,
+            RouteCode = id is null ? "ALL" : $"R{id}",
+            RouteName = name,
+            DailySalesTarget = daily,
+            PeriodTarget = month,
+            Sales = days.Where(day => id is null || day.RouteId == id).Sum(day => day.Sales)
+        };
+
+        return new VanDailyTruckReportResponse
+        {
+            FromDate = new DateTime(2026, 12, 1),
+            ToDate = new DateTime(2026, 12, 31),
+            WorkingDays = 23,
+            WorkingDaysElapsed = 6,
+            Trucks = [Summary(1, "East", 1000m, 23000m), Summary(2, "West <&>", 800m, 18400m), Summary(3, "North", null, null)],
+            Days = days,
+            Total = Summary(null, "All trucks", 1800m, 41400m),
+            AmountsBeforeVat = true,
+            TargetVatRate = 0.155m
+        };
+    }
+}
