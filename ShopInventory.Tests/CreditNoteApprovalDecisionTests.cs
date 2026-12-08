@@ -508,9 +508,12 @@ public sealed class CreditNoteApprovalDecisionTests : IDisposable
         Assert.Equal(1, sap.CreditNoteReads);
     }
 
-    /// <summary>A rejected request leaves the open queues, so the hidden set is rebuilt on the next read.</summary>
+    /// <summary>
+    /// A rejected request leaves the open queues. The index is told which request and draft, and decides
+    /// for itself whether that touches what it holds; a refused decision changed nothing.
+    /// </summary>
     [Fact]
-    public async Task A_recorded_decision_clears_the_already_credited_index_and_a_refused_one_does_not()
+    public async Task A_recorded_decision_is_told_to_the_already_credited_index_and_a_refused_one_is_not()
     {
         var index = new FakeAlreadyCreditedIndex();
         var rejected = new RecordingSap(Pending(3110)) { AfterDecision = WithStatus(3110, SapApprovalRequestStatuses.NotApproved) };
@@ -518,11 +521,12 @@ public sealed class CreditNoteApprovalDecisionTests : IDisposable
         var result = await Handler(rejected, new RecordingAuditService(), index: index).Handle(Command(3110, "NotApproved", null), CancellationToken.None);
 
         Assert.False(result.IsError);
-        Assert.Equal(1, index.Invalidations);
+        Assert.Equal((3110, (int?)88123), Assert.Single(index.Decisions));
+        Assert.Equal(0, index.Invalidations);
 
         var refused = new RecordingSap(Pending(3111)) { RefuseWith = "No matching records found" };
         await Handler(refused, new RecordingAuditService(), index: index).Handle(Command(3111, "NotApproved", null), CancellationToken.None);
-        Assert.Equal(1, index.Invalidations);
+        Assert.Single(index.Decisions);
     }
 
     // ── Harness ──────────────────────────────────────────────────────────────────

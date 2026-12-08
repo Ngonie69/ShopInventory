@@ -101,6 +101,132 @@ public sealed class CreditNoteAlreadyCreditedIndexTests
         Assert.Equal(2, sap.QueueReads);
     }
 
+    /// <summary>
+    /// The Web reloads the list right after every decision. A decision that changes nothing the index holds
+    /// must not make that reload wait for a rebuild.
+    /// </summary>
+    [Fact]
+    public async Task A_decision_on_a_request_the_index_neither_hides_nor_misses_keeps_it()
+    {
+        var sap = new FakeQueue([Request(3110, 801)], [Draft(801, "800123"), Draft(802, "800124")], [Note(1, "800123", "2026-08-15")]);
+        var cache = new MemoryCache(new MemoryCacheOptions());
+
+        // Before any build there is nothing to keep or forget.
+        Index(sap, cache).Decided(3120, 802);
+        await Index(sap, cache).GetAsync(CancellationToken.None);
+
+        Index(sap, cache).Decided(3120, 802);
+        var index = await Index(sap, cache).GetAsync(CancellationToken.None);
+
+        Assert.Equal(1, sap.QueueReads);
+        Assert.Equal(new[] { 3110 }, index.Keys.ToArray());
+    }
+
+    /// <summary>The hidden request's status has moved, so its entry no longer says which queue hides it.</summary>
+    [Fact]
+    public async Task A_decision_on_a_hidden_request_rebuilds_the_index()
+    {
+        var sap = new FakeQueue([Request(3110, 801)], [Draft(801, "800123")], [Note(1, "800123", "2026-08-15")]);
+        var cache = new MemoryCache(new MemoryCacheOptions());
+        await Index(sap, cache).GetAsync(CancellationToken.None);
+
+        Index(sap, cache).Decided(3110, 801);
+        await Index(sap, cache).GetAsync(CancellationToken.None);
+
+        Assert.Equal(2, sap.QueueReads);
+    }
+
+    /// <summary>
+    /// The Approved queue reads only the held drafts, so a request approved over a draft raised since the
+    /// build would be left out of it until the next one.
+    /// </summary>
+    [Theory]
+    [InlineData(999)]
+    [InlineData(null)]
+    public async Task A_decision_over_a_draft_the_build_did_not_see_rebuilds_the_index(int? draftEntry)
+    {
+        var sap = new FakeQueue([Request(3110, 801)], [Draft(801, "800123")], [Note(1, "800123", "2026-08-15")]);
+        var cache = new MemoryCache(new MemoryCacheOptions());
+        await Index(sap, cache).GetAsync(CancellationToken.None);
+
+        Index(sap, cache).Decided(3130, draftEntry);
+        await Index(sap, cache).GetAsync(CancellationToken.None);
+
+        Assert.Equal(2, sap.QueueReads);
+    }
+
+    /// <summary>
+    /// SAP can leave an added draft's request Approved, and the Approved queue reads the held drafts, so the
+    /// draft has to leave them at once. That needs no rebuild.
+    /// </summary>
+    [Fact]
+    public async Task An_add_takes_its_draft_out_of_the_held_drafts_without_a_rebuild()
+    {
+        var sap = new FakeQueue([Request(3110, 801)], [Draft(801, "800123"), Draft(802, "800124"), Draft(803, "800125")], [Note(1, "800123", "2026-08-15")]);
+        var cache = new MemoryCache(new MemoryCacheOptions());
+        await Index(sap, cache).GetAsync(CancellationToken.None);
+
+        Index(sap, cache).Added(802, Note(9, "800124", "2026-08-16"));
+        var held = await Index(sap, cache).GetHeldDraftEntriesAsync(CancellationToken.None);
+        var index = await Index(sap, cache).GetAsync(CancellationToken.None);
+
+        Assert.Equal(new[] { 801, 803 }, held.Order().ToArray());
+        Assert.Equal(new[] { 3110 }, index.Keys.ToArray());
+        Assert.Equal(1, sap.QueueReads);
+    }
+
+    /// <summary>Two adds landing together each take out their own draft.</summary>
+    [Fact]
+    public async Task Two_adds_each_take_out_their_own_draft()
+    {
+        var sap = new FakeQueue([], [Draft(801, "800123"), Draft(802, "800124"), Draft(803, "800125")], []);
+        var cache = new MemoryCache(new MemoryCacheOptions());
+        await Index(sap, cache).GetAsync(CancellationToken.None);
+
+        Parallel.Invoke(
+            () => Index(sap, cache).Added(801, Note(8, "800123", "2026-08-16")),
+            () => Index(sap, cache).Added(803, Note(9, "800125", "2026-08-16")));
+        var held = await Index(sap, cache).GetHeldDraftEntriesAsync(CancellationToken.None);
+
+        Assert.Equal(new[] { 802 }, held.ToArray());
+        Assert.Equal(1, sap.QueueReads);
+    }
+
+    /// <summary>
+    /// A draft raised twice for one credit: adding the first makes the second already credited, and only a
+    /// build can say which request that is, so the next read rebuilds and hides it.
+    /// </summary>
+    [Fact]
+    public async Task An_add_whose_credit_note_also_credits_another_held_draft_rebuilds_the_index()
+    {
+        var creditNotes = new List<SAPCreditNote>();
+        var sap = new FakeQueue([Request(3111, 802), Request(3112, 803)], [Draft(802, "800124"), Draft(803, "800124")], creditNotes);
+        var cache = new MemoryCache(new MemoryCacheOptions());
+        Assert.Empty(await Index(sap, cache).GetAsync(CancellationToken.None));
+
+        var added = Note(9, "800124", "2026-08-16");
+        creditNotes.Add(added);
+        Index(sap, cache).Added(802, added);
+        var index = await Index(sap, cache).GetAsync(CancellationToken.None);
+
+        Assert.Equal(2, sap.QueueReads);
+        Assert.Contains(3112, index.Keys);
+    }
+
+    /// <summary>A credit note that could not be read back cannot be checked against the other drafts.</summary>
+    [Fact]
+    public async Task An_add_whose_credit_note_could_not_be_read_rebuilds_the_index()
+    {
+        var sap = new FakeQueue([], [Draft(801, "800123"), Draft(802, "800124")], []);
+        var cache = new MemoryCache(new MemoryCacheOptions());
+        await Index(sap, cache).GetAsync(CancellationToken.None);
+
+        Index(sap, cache).Added(802, null);
+        await Index(sap, cache).GetAsync(CancellationToken.None);
+
+        Assert.Equal(2, sap.QueueReads);
+    }
+
     [Fact]
     public void A_request_falls_in_a_queue_only_by_its_status_stage_raised_day_and_originator()
     {
