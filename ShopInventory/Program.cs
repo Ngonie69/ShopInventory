@@ -748,6 +748,11 @@ try
     // client's timeout, which is how it tells a timeout from a caller that stopped waiting.
     builder.Services.AddTransient<SAPConcurrencyHandler>();
     builder.Services.AddTransient<SAPRequestLoggingHandler>();
+    // Innermost in both SAP clients: adds the ROUTEID SAP's load balancer set at login, so each request
+    // reaches the Service Layer node holding its session (SAP:PinSessionToNode). One record of routes
+    // for both clients, because they share the session.
+    builder.Services.AddSingleton<SapSessionRoutes>();
+    builder.Services.AddTransient<SAPSessionRouteHandler>();
     // Outermost in both SAP clients: a background read SAP is still working on is refused before it
     // queues for a slot or reaches the breaker. One state for both, so either client's stuck read holds.
     builder.Services.AddSingleton<SapStuckReadState>();
@@ -790,6 +795,7 @@ try
         TimeSpan.FromMinutes(serviceProvider.GetRequiredService<IOptions<SAPSettings>>().Value.LongRunningRequestTimeoutMinutes)))
     .AddHttpMessageHandler<SAPConcurrencyHandler>()
     .AddHttpMessageHandler<SAPRequestLoggingHandler>()
+    .AddHttpMessageHandler<SAPSessionRouteHandler>()
     .ConfigurePrimaryHttpMessageHandler(serviceProvider =>
     {
         var sapSettings = serviceProvider.GetRequiredService<IOptions<SAPSettings>>().Value;
@@ -851,6 +857,7 @@ try
         TimeSpan.FromMinutes(serviceProvider.GetRequiredService<IOptions<SAPSettings>>().Value.RequestTimeoutMinutes)))
     .AddHttpMessageHandler<SAPConcurrencyHandler>()
     .AddHttpMessageHandler<SAPRequestLoggingHandler>()
+    .AddHttpMessageHandler<SAPSessionRouteHandler>()
     .ConfigurePrimaryHttpMessageHandler(serviceProvider =>
     {
         var sapSettings = serviceProvider.GetRequiredService<IOptions<SAPSettings>>().Value;
