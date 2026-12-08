@@ -639,6 +639,7 @@ try
     builder.Services.AddScoped<IInvoiceService, InvoiceService>();
     builder.Services.AddScoped<IPaymentService, PaymentService>();
     builder.Services.AddScoped<IBusinessPartnerService, BusinessPartnerService>();
+    builder.Services.AddScoped<IVanSalesPartners, VanSalesPartners>();
     builder.Services.AddScoped<ILocalPriceCatalogService, LocalPriceCatalogService>();
     // Register email queue service for password reset
     builder.Services.AddScoped<IEmailQueueService, EmailQueueService>();
