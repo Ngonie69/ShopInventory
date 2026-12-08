@@ -65,6 +65,34 @@ could have fallen between two probes. A row saying "not measured" means the prob
 the deploy says why, and goes ahead regardless, because measuring a cutover must never be the reason
 one fails.
 
+### What restarts the API
+
+The probe measures the port, not the app behind it. While the API starts, requests wait about 10 s,
+and up to 35 s straight after the package is copied. The Web's notification connections drop and
+reconnect. Its caches cost little to refill: in the ten minutes after a restart, slow requests took
+about 50 s longer than usual in total.
+
+- **The cutover restarts the new slot.** Moving the public port binding changes both slots' site
+  settings, and IIS restarts an in-process ASP.NET Core app when its site's settings change. The
+  slot the deploy has just warmed starts again about 3 s after the switch. Expect that one start
+  per deploy, about 10 s. Other sites on the server are not touched. The app pool's
+  `disallowRotationOnConfigChange` only stops restarts for global changes, so it does not help here.
+- **The live slot is left alone until the cutover.** The deploy writes the MainIntegration key's
+  expiry into the live slot's web.config as well as the new slot's. It used to save the file every
+  time, and a save restarts the app even when nothing changed. Up to December 2026, that froze the
+  live API for 10–35 s about 40 s before every cutover. Now the file is saved only when the expiry
+  differs, so the live API restarts there only on the deploy that renews the key.
+- **The pools recycle at 03:00, not every 29 hours.** The 29 hours left by IIS's default land five
+  hours later each day, so they reached working hours about twice a month. Each time, the API froze
+  for about 20 s and every open Web page lost its connection. `Update-Production.ps1` now sets every
+  pool it manages to recycle once, at 03:00. That is the quietest hour, after the 02:30 Cartrack
+  rollup and before the 03:15 fleet sync. A pool restarts when its settings change, so the deploy
+  that first applies this recycles each pool once, the live one included. Later deploys find the
+  setting in place and write nothing.
+
+`scripts/Test-DeployRestarts.ps1` checks both: an unchanged value must leave web.config alone, and
+the recycle settings are written only when they differ.
+
 ## Why a self-hosted runner
 
 Production is `10.10.10.9` and `10.10.10.58`, both private addresses. GitHub-hosted runners run in

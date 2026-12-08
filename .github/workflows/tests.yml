@@ -160,6 +160,16 @@ jobs:
           ./scripts/Test-DeployCutoverProbe.ps1
           exit $LASTEXITCODE
 
+      # Saving web.config restarts the app in it, even when nothing in the file changed. The deploy used
+      # to save the live slot's file on every run and froze the live API before each cutover. It also
+      # pins the pools' recycle to 03:00, and must write those settings only when they differ, or every
+      # deploy restarts the pools a second time.
+      - name: Check a deployment restarts only what it has to
+        shell: pwsh
+        run: |
+          ./scripts/Test-DeployRestarts.ps1
+          exit $LASTEXITCODE
+
       # The watchdog on the IIS box recycles production app pools on its own. Its value is in what it
       # leaves alone - a normal recycle, a deploy's stopped slot, an app_offline - so an edit that
       # loosens one of those checks must fail here, not on a live pool during trading hours.
