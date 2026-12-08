@@ -109,6 +109,24 @@ otherwise be surprised.
   `spooledWithoutRecord`, left where it is, and never alerted on. See
   `docs/operations/attachment-store.md`.
 
+- **The approval pages keep SAP user and template names for 12 hours instead of 10 minutes.** This
+  covers the credit note approvals and the SAP-held transfers, their lists and their details. A user or
+  approval template renamed in SAP can show its old name until the next day, or until the API restarts.
+  Stages are still held for 10 minutes, because they carry their approvers: adding the service approver
+  to a stage in SAP still opens it within 10 minutes. Before this, each page was opened about once
+  every 8–12 minutes, so most loads read every name from SAP again. On 2026-12-07 a held-transfers list
+  load averaged 14.5 SAP calls, where 5 do the work.
+
+- **The IIS app pools recycle at 03:00 every night instead of every 29 hours, and a deploy no longer
+  restarts the live API before its cutover.** `Update-Production.ps1` sets each pool it manages (the
+  API and Web slots and the old public pools) to `periodicRestart.time` 0 with one recycle scheduled
+  at 03:00. IIS's 29-hour default reached working hours about twice a month: the API froze for about
+  20 s and every open Web page lost its connection. The first deploy to apply the setting recycles
+  each pool once when it writes it, the live one included, so run that deploy outside trading hours.
+  The deploy also no longer saves the live slot's web.config when the API-key expiry it writes is
+  unchanged. That save had restarted the live API for 10–35 s about 40 s before every cutover. The
+  live slot is still written, and restarted, when the expiry is renewed.
+
 - **The van handset's invoice history is read whole from SAP once an hour and topped up in between.**
   `POST /api/vansales/order/history` keeps each van's window of invoices in memory after the first
   read, and on later calls asks SAP only for invoices with a higher `DocEntry` (new ones, backdated ones

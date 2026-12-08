@@ -4,7 +4,8 @@ namespace ShopInventory.Features.CreditNoteApprovals;
 
 /// <summary>
 /// The reference rows the approval pages name people, stages and templates by — read from SAP once
-/// and held for a few minutes, because every row of the list asks for the same handful.
+/// and held, because every row of the list asks for the same handful: users and templates for a
+/// working day, stages, which carry their approvers, for ten minutes (<see cref="SapApprovalLookups"/>).
 /// </summary>
 /// <remarks>
 /// A miss is a null, not an exception. A failure to reach SAP is an exception, so a caller that can
