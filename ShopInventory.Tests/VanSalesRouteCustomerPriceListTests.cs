@@ -1,8 +1,10 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using ShopInventory.Data;
 using ShopInventory.DTOs;
+using ShopInventory.Features.VanSalesCompatibility;
 using ShopInventory.Features.VanSalesCompatibility.Queries.GetVanSalesCustomers;
 using ShopInventory.Models;
 using ShopInventory.Models.Entities;
@@ -125,7 +127,7 @@ public sealed class VanSalesRouteCustomerPriceListTests : IDisposable
     {
         var handler = new GetVanSalesCustomersHandler(
             _context,
-            VanAccountPartner(),
+            new VanSalesPartners(VanAccountPartner(), new MemoryCache(new MemoryCacheOptions())),
             NullLogger<GetVanSalesCustomersHandler>.Instance);
 
         var result = await handler.Handle(new GetVanSalesCustomersQuery(Rep), CancellationToken.None);
@@ -135,10 +137,10 @@ public sealed class VanSalesRouteCustomerPriceListTests : IDisposable
     }
 
     /// <summary>As production reads it: the partner read selects PriceListNum, never a list name.</summary>
-    private static IBusinessPartnerService VanAccountPartner() =>
-        StubProxy.For<IBusinessPartnerService>((method, _) => method.Name switch
+    private static ISAPServiceLayerClient VanAccountPartner() =>
+        StubProxy.For<ISAPServiceLayerClient>((method, _) => method.Name switch
         {
-            nameof(IBusinessPartnerService.GetBusinessPartnerByCodeAsync) => Task.FromResult<BusinessPartnerDto?>(
+            nameof(ISAPServiceLayerClient.GetBusinessPartnerByCodeAsync) => Task.FromResult<BusinessPartnerDto?>(
                 new BusinessPartnerDto
                 {
                     CardCode = VanAccount,
@@ -147,6 +149,6 @@ public sealed class VanSalesRouteCustomerPriceListTests : IDisposable
                     PriceListNum = 48,
                     IsActive = true
                 }),
-            _ => throw new InvalidOperationException($"IBusinessPartnerService.{method.Name} was not expected.")
+            _ => throw new InvalidOperationException($"ISAPServiceLayerClient.{method.Name} was not expected.")
         });
 }

@@ -5,14 +5,13 @@ using ShopInventory.Data;
 using ShopInventory.DTOs;
 using ShopInventory.Features.Auth.Commands.RefreshToken;
 using ShopInventory.Features.VanSalesCompatibility.Queries.GetVanSalesCustomers;
-using ShopInventory.Services;
 
 namespace ShopInventory.Features.VanSalesCompatibility.Commands.RefreshVanSales;
 
 public sealed class RefreshVanSalesHandler(
     IMediator mediator,
     ApplicationDbContext db,
-    ISAPServiceLayerClient sapClient,
+    IVanSalesPartners partners,
     ILogger<RefreshVanSalesHandler> logger
 ) : IRequestHandler<RefreshVanSalesCommand, ErrorOr<VanSalesLoginResponse>>
 {
@@ -54,7 +53,7 @@ public sealed class RefreshVanSalesHandler(
 
         var routeName = await VanSalesRouteName.ResolveAsync(
             user.AssignedBusinessPartnerCode,
-            sapClient.GetBusinessPartnerByCodeAsync,
+            partners.GetAsync,
             logger,
             cancellationToken);
 

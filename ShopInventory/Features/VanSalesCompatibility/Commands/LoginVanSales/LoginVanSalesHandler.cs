@@ -5,14 +5,13 @@ using ShopInventory.Data;
 using ShopInventory.DTOs;
 using ShopInventory.Features.Auth.Commands.Login;
 using ShopInventory.Features.VanSalesCompatibility.Queries.GetVanSalesCustomers;
-using ShopInventory.Services;
 
 namespace ShopInventory.Features.VanSalesCompatibility.Commands.LoginVanSales;
 
 public sealed class LoginVanSalesHandler(
     IMediator mediator,
     ApplicationDbContext db,
-    ISAPServiceLayerClient sapClient,
+    IVanSalesPartners partners,
     ILogger<LoginVanSalesHandler> logger
 ) : IRequestHandler<LoginVanSalesCommand, ErrorOr<VanSalesLoginResponse>>
 {
@@ -61,7 +60,7 @@ public sealed class LoginVanSalesHandler(
 
         var routeName = await VanSalesRouteName.ResolveAsync(
             user.AssignedBusinessPartnerCode,
-            sapClient.GetBusinessPartnerByCodeAsync,
+            partners.GetAsync,
             logger,
             cancellationToken);
 

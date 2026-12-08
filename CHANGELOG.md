@@ -89,6 +89,13 @@ otherwise be surprised.
 
 ### Changed
 
+- **The van handset's sign-in, refresh, customer list, check-in and start of day reuse the van
+  account's SAP business partner for 30 minutes.** Each of them read it from SAP, and a sign-in or a
+  refresh read it twice. A change to a van account's currency, price list or branch in SAP, or to the
+  name shown for its route, now reaches the handsets within 30 minutes, or at once after an API
+  restart. Reps without a route account have their customers' partners kept the same way. A partner
+  SAP has no record of, or a failed read, is not kept.
+
 - **The API and Web keep 31 days of log files, where they kept about two weeks.** Each slot's `logs`
   folder was limited to 31 files, and one day often took several: every start opened a new file, and
   a new process opened another while the one it replaced still held the day's file. On 2026-12-02 each
