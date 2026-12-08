@@ -23,7 +23,13 @@ using ShopInventory.Web.Services;
 using System.Net;
 using System.IO.Compression;
 
-// Configure Serilog
+// Configure Serilog. Log files are kept for 31 days by their date, not by count: a day is split into
+// another file whenever a new process finds the day's file still held by the one it replaces (an
+// overlapped recycle or a deploy), so a 31-file limit kept only about two weeks.
+// It is a bootstrap logger so that UseSerilog below closes its file and the host's logger carries on
+// in the same one. A plain logger held its file until the process exited, which added a file every
+// time the app started.
+var logFileRetention = TimeSpan.FromDays(31);
 Log.Logger = new LoggerConfiguration()
     .MinimumLevel.Information()
     .MinimumLevel.Override("Microsoft", Serilog.Events.LogEventLevel.Warning)
@@ -31,8 +37,12 @@ Log.Logger = new LoggerConfiguration()
     .MinimumLevel.Override("Microsoft.AspNetCore", Serilog.Events.LogEventLevel.Warning)
     .MinimumLevel.Override("System", Serilog.Events.LogEventLevel.Warning)
     .WriteTo.Console()
-    .WriteTo.File("logs/shopinventory-web-.log", rollingInterval: RollingInterval.Day, retainedFileCountLimit: 31)
-    .CreateLogger();
+    .WriteTo.File(
+        "logs/shopinventory-web-.log",
+        rollingInterval: RollingInterval.Day,
+        retainedFileCountLimit: null,
+        retainedFileTimeLimit: logFileRetention)
+    .CreateBootstrapLogger();
 
 try
 {
@@ -99,7 +109,11 @@ try
         // is the user moving on rather than a fault; see PageReads.
         .Filter.ByExcluding(logEvent => logEvent.Exception is OperationCanceledException && PageReads.HasLeft)
         .WriteTo.Console()
-        .WriteTo.File("logs/shopinventory-web-.log", rollingInterval: RollingInterval.Day, retainedFileCountLimit: 31));
+        .WriteTo.File(
+            "logs/shopinventory-web-.log",
+            rollingInterval: RollingInterval.Day,
+            retainedFileCountLimit: null,
+            retainedFileTimeLimit: logFileRetention));
 
     // Add services to the container.
     builder.Services.AddRazorComponents()
