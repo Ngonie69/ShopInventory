@@ -7,12 +7,13 @@ using ShopInventory.Services.Fiscalisation;
 namespace ShopInventory.Services;
 
 /// <summary>
-/// Fiscalises through the platform, and still asks REVMax about anything it may already have filed.
+/// Fiscalises through the platform, and never files twice what REVMax may already have filed.
 /// </summary>
 /// <remarks>
 /// <para>
 /// This is what <see cref="FiscalisationProvider.Platform"/> resolves to while <c>Revmax:Enabled</c> stays
-/// on. It files every new document on the platform. Before it does, it checks REVMax for the documents
+/// on, or while <see cref="RevmaxSettings.LastFilingDate"/> is set. It files every new document on the
+/// platform. Before it does, it checks REVMax for the documents
 /// REVMax might already hold. The platform knows nothing about those receipts. Its duplicate check covers
 /// only its own archive, so without this step an old invoice would read "Not Fiscalised", offer a
 /// Fiscalise button, and file a second receipt when pressed. The same goes for a till sale left pending
@@ -30,9 +31,13 @@ namespace ShopInventory.Services;
 /// <see cref="RevmaxSettings.LastFilingDate"/> is what makes that possible.
 /// </para>
 /// <para>
-/// Retire REVMax by setting <c>Revmax:Enabled</c> to false. Do that once nothing it filed is left to
-/// credit and nothing from before the switch is still pending. The plain platform service then takes
-/// over and REVMax is never asked again.
+/// <c>Revmax:Enabled</c> false retires REVMax, and this service stays in place while
+/// <see cref="RevmaxSettings.LastFilingDate"/> is set. REVMax is then never asked anything. A document
+/// dated on or before the last filing day is still held back, because REVMax may hold it and nothing can
+/// ask any more; it is the same answer as when REVMax does not answer, without the wait. A credit note
+/// whose original the platform does not hold goes to the platform, which refuses it (RCPT032) and names
+/// the reason, rather than waiting on a device that can no longer credit anything. Kefalos asked ZIMRA in
+/// December 2026 to deregister REVMax's device, 22862.
 /// </para>
 /// </remarks>
 public sealed class RevmaxHistoryFiscalizationService(
@@ -43,6 +48,15 @@ public sealed class RevmaxHistoryFiscalizationService(
 {
     /// <summary>The error code for a filing held back because REVMax could not be asked first.</summary>
     public const string HistoryUnavailableErrorCode = "REVMAX_HISTORY_UNAVAILABLE";
+
+    /// <summary>
+    /// Whether the platform files through this service rather than the plain platform one.
+    /// </summary>
+    /// <remarks>
+    /// While REVMax is in use, and after it is retired while a last filing date still says which
+    /// documents it may hold. Only with both gone is there nothing left to hold back.
+    /// </remarks>
+    public static bool IsNeeded(RevmaxSettings settings) => settings.Enabled || settings.LastFilingDate is not null;
 
     public async Task<FiscalizationResult> FiscalizeInvoiceAsync(
         InvoiceDto invoice,
@@ -56,6 +70,11 @@ public sealed class RevmaxHistoryFiscalizationService(
 
         if (MayBeOnRevmax(invoice.DocDate))
         {
+            if (Retired)
+            {
+                return HeldBackForRetiredRevmax(invoiceNumber);
+            }
+
             var held = await revmax.LookUpOwnReceiptAsync(
                 invoiceNumber, RevmaxFiscalizationService.InvoiceReceiptType, cancellationToken);
 
@@ -96,6 +115,11 @@ public sealed class RevmaxHistoryFiscalizationService(
 
         if (MayBeOnRevmax(creditNote.DocDate))
         {
+            if (Retired)
+            {
+                return HeldBackForRetiredRevmax(creditNoteNumber);
+            }
+
             var held = await revmax.LookUpOwnReceiptAsync(
                 creditNoteNumber, RevmaxFiscalizationService.CreditNoteReceiptType, cancellationToken);
 
@@ -114,8 +138,10 @@ public sealed class RevmaxHistoryFiscalizationService(
         }
 
         // The platform is asked first because it holds everything filed since the switch. That way a
-        // credit against a new invoice never depends on REVMax answering.
-        if (await platform.IsInvoiceFiscalizedAsync(originalInvoiceNumber, cancellationToken))
+        // credit against a new invoice never depends on REVMax answering. Once REVMax is retired the
+        // platform takes every credit: nothing here can credit a REVMax receipt any more, and the platform
+        // refuses an original it does not hold (RCPT032) in its own words.
+        if (Retired || await platform.IsInvoiceFiscalizedAsync(originalInvoiceNumber, cancellationToken))
         {
             return await platform.FiscalizeCreditNoteAsync(
                 creditNote, originalInvoiceNumber, customerDetails, raisedBy, cancellationToken);
@@ -161,6 +187,11 @@ public sealed class RevmaxHistoryFiscalizationService(
             return true;
         }
 
+        if (Retired)
+        {
+            return false;
+        }
+
         var held = await revmax.LookUpOwnReceiptAsync(
             invoiceNumber, RevmaxFiscalizationService.InvoiceReceiptType, cancellationToken);
 
@@ -177,6 +208,9 @@ public sealed class RevmaxHistoryFiscalizationService(
     /// a sale comes after the sale reached us, so a sale created later was only ever offered to the
     /// platform. Asking REVMax about it anyway turned a REVMax outage into "the fiscal device could not
     /// be asked" on today's sales.
+    ///
+    /// Once REVMax is retired, a sale it may have signed throws too. It cannot be asked, so it is the
+    /// same answer as an outage, with no end to it: the sale stays unsigned for a person to look up.
     /// </remarks>
     public async Task<FiscalizationResult?> FindPreSapReceiptAsync(
         string externalReference,
@@ -187,6 +221,14 @@ public sealed class RevmaxHistoryFiscalizationService(
         if (onPlatform is not null || !MayBeOnRevmax(createdAtUtc))
         {
             return onPlatform;
+        }
+
+        if (Retired)
+        {
+            throw new InvalidOperationException(
+                $"Not signing sale {externalReference}. It was created on or before REVMax's last filing day, "
+                + "so REVMax may already have signed it, and REVMax is retired, so it cannot be asked. "
+                + "Signing it on the platform might issue a second receipt. Check REVMax's records for it first.");
         }
 
         return await revmax.FindPreSapReceiptAsync(externalReference, createdAtUtc, cancellationToken);
@@ -243,6 +285,22 @@ public sealed class RevmaxHistoryFiscalizationService(
             + $"sign a second receipt, and a fiscal receipt cannot be withdrawn. {held.Reason}"),
         _ => null
     };
+
+    /// <summary>
+    /// <c>Revmax:Enabled</c> is off: REVMax is never asked anything, and credits nothing.
+    /// </summary>
+    private bool Retired => !revmaxOptions.Value.Enabled;
+
+    /// <remarks>
+    /// The same error code as an outage, because it means the same to every caller: nothing was sent, and
+    /// nothing was recorded. Only the message differs, since waiting will not change this answer.
+    /// </remarks>
+    private FiscalizationResult HeldBackForRetiredRevmax(string documentNumber) => HeldBack(
+        documentNumber,
+        $"Not fiscalising {documentNumber}. It is dated on or before REVMax's last filing day, so REVMax may "
+        + "already have filed it, and REVMax is retired, so it cannot be asked. Filing it on the platform "
+        + "might sign a second receipt, and a fiscal receipt cannot be withdrawn. Check REVMax's records for "
+        + "it before it is fiscalised any other way.");
 
     private FiscalizationResult HeldBack(string documentNumber, string message)
     {

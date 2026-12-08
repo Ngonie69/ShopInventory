@@ -14,8 +14,11 @@ public class RevmaxSettings
     /// Under <see cref="FiscalisationProvider.Revmax"/> this switches fiscalisation itself. Under
     /// <see cref="FiscalisationProvider.Platform"/> REVMax files nothing new. This switch then decides
     /// whether REVMax is still asked about what it filed before the switch, and whether it may still
-    /// credit those receipts. Leave it on until nothing REVMax filed is left to credit. Turning it off
-    /// is what retires REVMax.
+    /// credit those receipts. Turning it off is what retires REVMax, and appsettings.json does that:
+    /// REVMax has not answered since 2026-11-30, and Kefalos asked ZIMRA in December 2026 to deregister
+    /// its device, 22862. Off, REVMax is never called, and nothing can credit what it filed.
+    /// The default stays true so that a missing section fails safe: an unreachable REVMax holds documents
+    /// back rather than letting them through.
     /// </remarks>
     public bool Enabled { get; set; } = true;
 
@@ -27,6 +30,10 @@ public class RevmaxSettings
     /// REVMax first. A document dated on or before it is checked against REVMax first, and is held back
     /// if REVMax cannot answer. Null means every document is checked. That is the safe setting until the
     /// cut-over day is known, and it makes a REVMax outage hold back new invoices too.
+    ///
+    /// It still counts once REVMax is retired. A document dated on or before it is then held back without
+    /// asking, since REVMax may hold it and nothing can ask any more. Clearing it as well as switching
+    /// REVMax off lets the plain platform service file anything of any date.
     ///
     /// This holds only if REVMax really did stop filing on this date. The REVMax vendor's own SAP B1
     /// add-on files invoices straight from the SAP client, so it has to be switched off on every
