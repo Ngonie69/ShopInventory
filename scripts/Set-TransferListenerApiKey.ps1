@@ -32,8 +32,11 @@
     web.config, and otherwise takes the first index past both - never one appsettings.json already
     uses for another key, which would silently merge the two.
 
-    Re-run it to rotate the key before it expires. The api-keys check on /health/dependencies goes
-    Degraded 14 days before ExpiresAt.
+    The api-keys check on /health/dependencies goes Degraded 14 days before ExpiresAt. To rotate,
+    use Rotate-TransferListenerApiKey.ps1 instead: it runs the old and new keys side by side, so the
+    listener is never refused. Re-running this script also rotates, but the listener gets 401 from
+    the API's restart until its own web.config is saved (its lines wait in its queue meanwhile).
+    See docs/operations/transfer-listener-api-key-rotation.md.
 
     web.config rather than appsettings.json: every publish overwrites appsettings.json, while each
     deployment seeds the new slot's web.config from the live one.
