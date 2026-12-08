@@ -170,6 +170,19 @@ jobs:
           ./scripts/Test-DeployRestarts.ps1
           exit $LASTEXITCODE
 
+      # The MainIntegration key rotation edits the live API's and Web's web.config. A mistake there
+      # refuses the Web's own calls (the POD report among them) without breaking a single page, so
+      # it is run end to end here against fake sites, with its undo paths. Under Windows PowerShell 5.1
+      # too, which is what runs it on the server: there a function's one-item result has no .Count, and
+      # the first draft passed in pwsh while refusing every step in 5.1.
+      - name: Check the MainIntegration key rotation keeps the Web accepted
+        shell: pwsh
+        run: |
+          ./scripts/Test-RotateMainIntegrationApiKey.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./scripts/Test-RotateMainIntegrationApiKey.ps1
+          exit $LASTEXITCODE
+
       # The watchdog on the IIS box recycles production app pools on its own. Its value is in what it
       # leaves alone - a normal recycle, a deploy's stopped slot, an app_offline - so an edit that
       # loosens one of those checks must fail here, not on a live pool during trading hours.
