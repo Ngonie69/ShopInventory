@@ -270,6 +270,29 @@ public sealed class WarehouseStockCacheTests : IDisposable
     }
 
     [Fact]
+    public async Task A_failed_sync_leaves_the_figures_read_time_at_the_read_that_wrote_them()
+    {
+        // The sync record's time moves to the failed attempt; a page that showed it would pass the
+        // old figures off as just read.
+        var readAt = new DateTime(2026, 12, 7, 14, 10, 0, DateTimeKind.Utc);
+        var row = Stock("DIS01", "CHD1K", inStock: 40);
+        row.LastSyncedAt = readAt;
+        await SeedAsync(row);
+        var service = CreateService(new RecordingHandler(_ => throw new HttpRequestException("SAP is down.")));
+
+        Assert.False(await service.SyncWarehouseStockAsync("DIS01"));
+
+        Assert.True((await service.GetSyncStatusAsync("DIS01"))!.LastSyncedAt > readAt);
+        Assert.Equal(readAt, await service.GetStockReadAtAsync("DIS01"));
+    }
+
+    [Fact]
+    public async Task A_warehouse_with_nothing_cached_has_no_read_time()
+    {
+        Assert.Null(await CreateService().GetStockReadAtAsync("DIS01"));
+    }
+
+    [Fact]
     public void Rows_are_served_for_fifteen_minutes_before_a_resync()
     {
         // Every expiry is the whole warehouse read from SAP again. Five minutes was the largest

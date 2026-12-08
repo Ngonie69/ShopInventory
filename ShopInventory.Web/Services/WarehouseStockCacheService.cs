@@ -89,6 +89,13 @@ public interface IWarehouseStockCacheService
     Task<CacheSyncInfo?> GetSyncStatusAsync(string warehouseCode);
 
     /// <summary>
+    /// When the warehouse's cached rows were read from SAP, UTC, or null when it has none. Unlike
+    /// <see cref="GetSyncStatusAsync"/>'s time, which a failed sync moves to the attempt, this is
+    /// the sync that wrote the figures being served.
+    /// </summary>
+    Task<DateTime?> GetStockReadAtAsync(string warehouseCode);
+
+    /// <summary>
     /// Event raised when background sync completes
     /// </summary>
     event EventHandler<string>? SyncCompleted;
@@ -550,6 +557,16 @@ public class WarehouseStockCacheService : IWarehouseStockCacheService
         await using var dbContext = await _dbContextFactory.CreateDbContextAsync();
         var cacheKey = $"WarehouseStock_{warehouseCode}";
         return await dbContext.CacheSyncInfo.FindAsync(cacheKey);
+    }
+
+    public async Task<DateTime?> GetStockReadAtAsync(string warehouseCode)
+    {
+        // A successful sync writes every row of the warehouse with one time; a failed one writes none.
+        await using var dbContext = await _dbContextFactory.CreateDbContextAsync();
+        return await dbContext.CachedWarehouseStocks
+            .AsNoTracking()
+            .Where(s => s.WarehouseCode == warehouseCode)
+            .MaxAsync(s => (DateTime?)s.LastSyncedAt);
     }
 
     private async Task<bool> SyncWarehouseStockInBackgroundAsync(string warehouseCode)

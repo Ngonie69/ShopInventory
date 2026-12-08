@@ -332,6 +332,20 @@ window.shopInventory.scrollIntoView = function (elementId) {
     }
 };
 
+// Brings an element into view unless its top is already in the upper part of the screen: a
+// detail panel kept beside its list is left alone, one stacked under the list on a narrow
+// screen is scrolled to. A no-op when the element is not rendered.
+window.shopInventory.scrollIntoViewIfAway = function (elementId) {
+    const element = document.getElementById(elementId);
+    if (!element) {
+        return;
+    }
+    const top = element.getBoundingClientRect().top;
+    if (top < 0 || top > window.innerHeight * 0.6) {
+        element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+};
+
 window.shopInventory.formatUtcForBrowserLocalDisplay = function (utcIsoString) {
     if (!utcIsoString) {
         return null;

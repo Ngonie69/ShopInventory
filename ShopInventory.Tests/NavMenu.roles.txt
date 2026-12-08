@@ -45,6 +45,7 @@ Overview
 Sales
     Sales Orders  /sales-orders
     Create Sale Order  /sales-orders/create
+    Warehouse Stock  /warehouse-stock
     Retail orders  /mobile-drafts
     Quotations  /quotations
     Create Quotation  /quotations/create
@@ -333,6 +334,7 @@ Sales
     Create Invoice  /invoices/create
     Sales Orders  /sales-orders
     Create Sale Order  /sales-orders/create
+    Warehouse Stock  /warehouse-stock
     Retail orders  /mobile-drafts
     Quotations  /quotations
     Create Quotation  /quotations/create

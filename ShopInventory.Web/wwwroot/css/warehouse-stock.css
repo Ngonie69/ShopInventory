@@ -1,0 +1,447 @@
+/* ==========================================================================
+   /warehouse-stock — what the dispatch (DIS…) and CM warehouses can sell, for
+   a sales rep.
+
+   The page sits on the dashboard kit (`.dsh`), so it reads the kit's tokens,
+   which carry both schemes, and the family hues from nocturne-tokens.css. No
+   palette is restated here. Prefix `wst-`. Drawn in the "Warehouse Stock for
+   Sales Reps" design canvas (2026-12-08).
+   ========================================================================== */
+
+.wst .wst-live-dot {
+    width: 7px;
+    height: 7px;
+    flex: none;
+    border-radius: 50%;
+    background: var(--noct-fam-good);
+    box-shadow: 0 0 0 3px rgba(var(--noct-fam-good-rgb), .2);
+}
+
+/* Some warehouse's last read from SAP failed: its figures are older than a fresh read. */
+.wst .wst-live-dot.is-stale {
+    background: var(--noct-fam-warn);
+    box-shadow: 0 0 0 3px rgba(var(--noct-fam-warn-rgb), .2);
+}
+
+.wst .wst-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--dsh-s4);
+    padding: var(--dsh-s4) var(--dsh-s6);
+    border: 1px solid rgba(var(--noct-fam-warn-rgb), .35);
+    border-radius: var(--dsh-r-md);
+    background: rgba(var(--noct-fam-warn-rgb), .1);
+    font-size: 13px;
+    color: var(--dsh-ink);
+}
+
+.wst .wst-notice > svg { flex: none; margin-top: 2px; color: var(--noct-fam-warn); }
+
+/* — The warehouse picker: All, then one card per warehouse, grouped by prefix — */
+
+.wst .wst-picker {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--dsh-s6);
+}
+
+.wst .wst-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--dsh-s3);
+    min-width: 0;
+}
+
+.wst .wst-group-label {
+    font-size: 10.5px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--dsh-mute-2);
+}
+
+.wst .wst-cards {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--dsh-s3);
+}
+
+/* align-items and justify-content are stated because MudBlazor's sheet loads last and its bare
+   `button` rule centres a button's content. */
+.wst .wst-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 2px;
+    width: 180px;
+    min-height: 78px;
+    padding: var(--dsh-s4) var(--dsh-s4) var(--dsh-s4) var(--dsh-s6);
+    border: 1px solid var(--dsh-divider);
+    border-radius: var(--dsh-r-md);
+    background: var(--dsh-surface);
+    color: var(--dsh-ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color .15s, background-color .15s;
+}
+
+.wst .wst-card:hover { border-color: var(--dsh-field-edge-hi); }
+
+.wst .wst-card.is-on {
+    border-color: var(--dsh-accent);
+    background: rgba(var(--dsh-accent-rgb), .12);
+    box-shadow: inset 0 0 0 1px var(--dsh-accent);
+}
+
+.wst .wst-card-code { font-size: 13.5px; font-weight: 600; }
+
+.wst .wst-card-name {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 12px;
+    color: var(--dsh-mute-2);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wst .wst-card-meta { font-size: 11.5px; color: var(--dsh-mute-2); font-variant-numeric: tabular-nums; }
+
+.wst .wst-flag.is-ok { color: var(--noct-fam-good); }
+.wst .wst-flag.is-warn { color: var(--noct-fam-warn); }
+.wst .wst-flag.is-bad { color: var(--noct-fam-bad); }
+
+/* — Items and the item panel, side by side, stacking on a phone — */
+
+.wst .wst-grid {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--dsh-s8);
+}
+
+.wst .wst-items { flex: 999 1 640px; min-width: 0; }
+.wst .wst-detail {
+    flex: 1 1 340px;
+    min-width: 0;
+    /* Clears the sticky top bar and page head when a click on an item scrolls here. */
+    scroll-margin-top: calc(var(--kf-topbar-h, 54px) + 80px);
+}
+
+/* Side by side (the grid is as wide as both panels' bases and the gap), the detail panel follows a
+   long list down the page under the sticky top bar and page head. Stacked, it stays put, and a
+   click on an item scrolls to it instead. The table sets no width of its own: it fills the panel,
+   and below its narrowest layout the panel's scroll wrapper scrolls it sideways. */
+.wst .wst-grid { container-type: inline-size; }
+
+@container (min-width: 1003px) {
+    .wst .wst-detail {
+        position: sticky;
+        top: calc(var(--kf-topbar-h, 54px) + 80px);
+        max-height: calc(100vh - var(--kf-topbar-h, 54px) - 102px);
+        overflow-y: auto;
+    }
+}
+
+.wst .wst-count { margin-left: auto; font-size: 12.5px; color: var(--dsh-mute-3); font-variant-numeric: tabular-nums; }
+
+.wst .wst-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--dsh-s3);
+    padding: var(--dsh-s4) var(--dsh-s8);
+    border-bottom: 1px solid var(--dsh-rule);
+}
+
+.wst .wst-search {
+    flex: 1 1 220px;
+    display: flex;
+    align-items: center;
+    gap: var(--dsh-s3);
+    min-height: 40px;
+    margin: 0;
+    padding: 0 var(--dsh-s4);
+    border: 1px solid var(--dsh-field-edge);
+    border-radius: var(--dsh-r-md);
+    background: var(--dsh-field-bg);
+    color: var(--dsh-mute-3);
+}
+
+.wst .wst-search:focus-within { border-color: var(--dsh-accent); }
+
+.wst .wst-search input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--dsh-ink);
+    font: inherit;
+    font-size: 14px;
+}
+
+.wst .wst-search input::placeholder { color: var(--dsh-mute-3); }
+
+.wst .wst-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.wst .wst-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.wst .wst-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--dsh-rule);
+    border-radius: 999px;
+    background: var(--dsh-field-bg);
+    color: var(--dsh-mute);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.wst .wst-chip.is-on {
+    border-color: var(--dsh-accent);
+    background: var(--dsh-accent);
+    color: var(--dsh-accent-ink);
+}
+
+.wst .wst-chip-n { font-variant-numeric: tabular-nums; opacity: .8; }
+
+.wst .wst-card:focus-visible,
+.wst .wst-chip:focus-visible,
+.wst .wst-item:focus-visible {
+    outline: 2px solid var(--dsh-accent);
+    outline-offset: 2px;
+}
+
+.wst .wst-table tr.is-on td { background: rgba(var(--dsh-accent-rgb), .1); }
+.wst .wst-table tr.is-on td:first-child { box-shadow: inset 3px 0 0 var(--dsh-accent); }
+
+.wst .wst-item {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 1px;
+    width: 100%;
+    min-height: 40px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--dsh-ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.wst .wst-item-name { font-weight: 500; }
+.wst .wst-item-code { font-size: 12px; color: var(--dsh-mute-3); }
+
+.wst .wst-mute { color: var(--dsh-mute-3); }
+.wst .wst-free { font-size: 14px; font-weight: 600; }
+.wst .wst-zero { color: var(--noct-fam-warn); }
+.wst .wst-neg { color: var(--noct-fam-bad); }
+
+.wst .wst-status {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border: 1px solid var(--dsh-divider);
+    border-radius: 999px;
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.wst .wst-status.is-ok { border-color: var(--dsh-ok-edge); background: var(--dsh-ok-bg); color: var(--dsh-ok-ink); }
+.wst .wst-status.is-warn { border-color: var(--dsh-warn-edge); background: var(--dsh-warn-bg); color: var(--dsh-warn-ink); }
+.wst .wst-status.is-bad { border-color: var(--dsh-crit-edge); background: var(--dsh-crit-bg); color: var(--dsh-crit-ink); }
+
+.wst .wst-where { display: flex; flex-wrap: wrap; gap: 4px; }
+
+.wst .wst-where-chip {
+    display: inline-flex;
+    gap: 5px;
+    padding: 2px 8px;
+    border: 1px solid var(--dsh-divider);
+    border-radius: 999px;
+    font-size: 11.5px;
+    color: var(--dsh-mute-2);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.wst .wst-where-chip b { font-weight: 600; color: var(--dsh-ink); }
+.wst .wst-where-chip b.wst-zero { color: var(--noct-fam-warn); }
+.wst .wst-where-chip b.wst-neg { color: var(--noct-fam-bad); }
+
+/* — The item panel — */
+
+.wst .wst-detail-head {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: var(--dsh-s6) var(--dsh-s8) var(--dsh-s4);
+}
+
+.wst .wst-detail-head h2 { margin: 0; font-size: 18px; letter-spacing: -.01em; }
+
+.wst .wst-kicker { font-size: 12px; color: var(--dsh-mute-3); }
+
+.wst .wst-total {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0 var(--dsh-s8) var(--dsh-s6);
+    padding: var(--dsh-s4) var(--dsh-s6);
+    border-radius: var(--dsh-r-md);
+    background: rgba(var(--dsh-accent-rgb), .12);
+}
+
+.wst .wst-total-label {
+    font-size: 10.5px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--dsh-accent-text);
+}
+
+.wst .wst-total-fig { display: flex; align-items: baseline; gap: 6px; }
+
+.wst .wst-total-fig strong {
+    font-size: 30px;
+    font-weight: 600;
+    letter-spacing: -.02em;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+}
+
+.wst .wst-total-fig span { font-size: 13px; color: var(--dsh-mute-2); }
+.wst .wst-total-sub { font-size: 12px; color: var(--dsh-mute-2); font-variant-numeric: tabular-nums; }
+
+.wst .wst-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--dsh-s4);
+    padding: var(--dsh-s6) var(--dsh-s8);
+    border-top: 1px solid var(--dsh-rule);
+}
+
+.wst .wst-section-head {
+    margin: 0;
+    font-size: 10.5px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--dsh-mute-2);
+}
+
+.wst .wst-holdings {
+    display: flex;
+    flex-direction: column;
+    gap: var(--dsh-s4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.wst .wst-holding { display: flex; flex-direction: column; gap: 5px; }
+
+.wst .wst-holding-top { display: flex; align-items: baseline; gap: var(--dsh-s3); }
+.wst .wst-holding-code { font-size: 13px; font-weight: 600; }
+
+.wst .wst-holding-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 12px;
+    color: var(--dsh-mute-3);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wst .wst-holding-free { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.wst .wst-holding-sub { font-size: 11.5px; color: var(--dsh-mute-3); font-variant-numeric: tabular-nums; }
+
+.wst .wst-bar {
+    height: 4px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: var(--dsh-rule);
+}
+
+.wst .wst-bar-fill { height: 100%; border-radius: 2px; background: var(--dsh-accent); }
+.wst .wst-bar-fill.is-warn { background: var(--noct-fam-warn); }
+.wst .wst-bar-fill.is-bad { background: var(--noct-fam-bad); }
+
+.wst .wst-note { margin: 0; font-size: 12px; color: var(--dsh-mute-3); }
+.wst .wst-note-warn { color: var(--noct-fam-warn); }
+
+.wst .wst-inline-state {
+    display: flex;
+    align-items: center;
+    gap: var(--dsh-s3);
+    font-size: 12.5px;
+    color: var(--dsh-mute-3);
+}
+
+.wst .wst-batches {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+.wst .wst-batches th {
+    padding: 0 var(--dsh-s3) var(--dsh-s2) 0;
+    font-size: 10.5px;
+    font-weight: 400;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--dsh-mute-3);
+    text-align: left;
+}
+
+.wst .wst-batches td {
+    padding: 6px var(--dsh-s3) 6px 0;
+    border-top: 1px solid var(--dsh-rule);
+    color: var(--dsh-mute);
+}
+
+.wst .wst-batches th:last-child,
+.wst .wst-batches td:last-child { padding-right: 0; }
+
+.wst .wst-batches .wst-num { text-align: right; white-space: nowrap; }
+.wst .wst-batches td.wst-num { color: var(--dsh-ink); }
+.wst .wst-batches td.is-warn { color: var(--noct-fam-warn); font-weight: 600; }
+.wst .wst-batches td.is-bad { color: var(--noct-fam-bad); font-weight: 600; }
+
+.wst .wst-batch-no {
+    font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+    font-size: 12px;
+    color: var(--dsh-ink);
+    word-break: break-all;
+}
+
+.wst .wst-cta {
+    display: flex;
+    margin: var(--dsh-s2) var(--dsh-s8) var(--dsh-s8);
+}
+
+@media (max-width: 620px) {
+    .wst .wst-card { flex: 1 1 150px; width: auto; }
+    .wst .wst-tools { padding-inline: var(--dsh-s6); }
+    .wst .wst-section { padding-inline: var(--dsh-s6); }
+    .wst .wst-total { margin-inline: var(--dsh-s6); }
+    .wst .wst-detail-head { padding-inline: var(--dsh-s6); }
+    .wst .wst-cta { margin-inline: var(--dsh-s6); }
+}
