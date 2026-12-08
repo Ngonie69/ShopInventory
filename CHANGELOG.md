@@ -89,6 +89,16 @@ otherwise be surprised.
 
 ### Changed
 
+- **The van handset's invoice history is read whole from SAP once an hour and topped up in between.**
+  `POST /api/vansales/order/history` keeps each van's window of invoices in memory after the first
+  read, and on later calls asks SAP only for invoices with a higher `DocEntry` (new ones, backdated ones
+  included). The response is unchanged. Fiscal state, sale numbers and credits are still read from the
+  database on every call. What can lag: a header field edited by hand in SAP after posting (customer
+  reference, due date) reaches the handset at the window's next full read, up to an hour later. A
+  window of 500 invoices or more is still read whole every time. Between 6 Nov and 6 Dec 2026 the route
+  averaged 9.4 s over 15,550 calls. A read the handset gives up on now finishes and is kept for the
+  retry. Each call slower than 1 s logs its SAP and database time at Information.
+
 - **A cashier reads the shop, vending and van sales and no longer credits them.** Cashier now has the
   Shop & Vending Sales link (`/desktop-sales`), and keeps posting and fiscalising those sales.
   `POST /api/DesktopIntegration/sales/{reference}/credit-notes` and its `/{id}/reconcile` and

@@ -1,6 +1,7 @@
 using System.Reflection;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using ShopInventory.Common.Sales;
 using ShopInventory.Data;
@@ -371,6 +372,59 @@ public sealed class VanSalesInvoiceHistoryScopeTests : IDisposable
             });
     }
 
+    // ── A later read of the same window ─────────────────────────────────
+
+    /// <summary>
+    /// The second read of a window asks SAP only for what it added since, and still lists what the
+    /// van sold in between.
+    /// </summary>
+    /// <remarks>
+    /// The handset asks for the same seven days many times a day, and reading all of them from SAP
+    /// each time made this the slowest route served. The sale in between is the one a rep would be
+    /// asked about first, so the cheap read must not be a stale one.
+    /// </remarks>
+    [Fact]
+    public async Task A_later_read_asks_SAP_only_for_what_it_added_and_lists_it()
+    {
+        GivenVanRep();
+        var cache = NewCache();
+        var sapHolds = new List<Invoice> { Invoice(docEntry: 9011, docNum: 4031) };
+        var askedAfter = new List<int?>();
+        var sap = SapReading(() => sapHolds, new List<string?>(), new List<bool>(), askedAfter);
+
+        await WhenHistoryIsRead(sap, cache);
+        sapHolds.Add(Invoice(docEntry: 9012, docNum: 4032));
+        var history = await WhenHistoryIsRead(sap, cache);
+
+        Assert.Equal(new int?[] { null, 9011 }, askedAfter);
+        Assert.Equal(["4032", "4031"], history.Select(invoice => invoice.DocNum).OrderDescending());
+    }
+
+    /// <summary>
+    /// A held window is SAP's half only. Whether an invoice is fiscalised, and what was credited
+    /// against it, are read from this database on every call.
+    /// </summary>
+    /// <remarks>
+    /// Those change after SAP posts the invoice: a receipt is written back, the office raises a
+    /// credit. Held with the invoice, they would show the van the morning's answer all afternoon.
+    /// </remarks>
+    [Fact]
+    public async Task A_held_window_still_reads_fiscal_state_afresh()
+    {
+        GivenVanRep();
+        var cache = NewCache();
+        var sap = SapHolds(Invoice(docEntry: 9013, docNum: 4033));
+
+        var before = await WhenHistoryIsRead(sap, cache);
+        GivenFiscalTransaction(docNum: 4033, createdBy: null, verification: "LATER-RECEIPT");
+        var after = await WhenHistoryIsRead(sap, cache);
+
+        Assert.Equal(0, Assert.Single(before).Fiscalized);
+        var invoice = Assert.Single(after);
+        Assert.Equal(1, invoice.Fiscalized);
+        Assert.Equal("LATER-RECEIPT", invoice.Verification);
+    }
+
     // ── Given ───────────────────────────────────────────────────────────────
 
     private void GivenVanRep(string? businessPartner = VanBusinessPartner)
@@ -502,11 +556,19 @@ public sealed class VanSalesInvoiceHistoryScopeTests : IDisposable
 
     // ── When ────────────────────────────────────────────────────────────────
 
-    private async Task<List<VanSalesLegacyOrderDto>> WhenHistoryIsRead(ISAPServiceLayerClient sap)
+    /// <param name="sap">The SAP the read is answered from.</param>
+    /// <param name="cache">
+    /// The invoice windows held from earlier reads. A fresh one unless the test is about a later read,
+    /// so every other test sees SAP asked for the whole window, as the first read of the day is.
+    /// </param>
+    private async Task<List<VanSalesLegacyOrderDto>> WhenHistoryIsRead(
+        ISAPServiceLayerClient sap,
+        VanInvoiceHistoryCache? cache = null)
     {
         var handler = new GetVanSalesOrderHistoryHandler(
             _context,
             sap,
+            cache ?? NewCache(),
             NullLogger<GetVanSalesOrderHistoryHandler>.Instance);
 
         var result = await handler.Handle(
@@ -565,6 +627,22 @@ public sealed class VanSalesInvoiceHistoryScopeTests : IDisposable
         List<string?> asked,
         List<bool> askedForLines,
         params Invoice[] invoices) =>
+        SapReading(() => invoices, asked, askedForLines, new List<int?>());
+
+    /// <summary>
+    /// A SAP whose invoices are read from <paramref name="holds"/> at the moment it is asked, so a
+    /// test can add one between two reads, as the van does by selling.
+    /// </summary>
+    /// <remarks>
+    /// It honours <c>afterDocEntry</c> and the page size the way SAP does, newest first and no more
+    /// than asked for, because a top-up read against a stub that ignored them would return the whole
+    /// window and pass whatever the cache did with it.
+    /// </remarks>
+    private static ISAPServiceLayerClient SapReading(
+        Func<IEnumerable<Invoice>> holds,
+        List<string?> asked,
+        List<bool> askedForLines,
+        List<int?> askedAfter) =>
         StubProxy.For<ISAPServiceLayerClient>((method, args) =>
         {
             if (method.Name != nameof(ISAPServiceLayerClient.GetPagedInvoicesByOffsetAsync))
@@ -573,13 +651,25 @@ public sealed class VanSalesInvoiceHistoryScopeTests : IDisposable
             }
 
             var cardCode = (string?)Argument(method, args, "cardCode");
+            var after = (int?)Argument(method, args, "afterDocEntry");
+            var top = (int)Argument(method, args, "pageSize")!;
             asked.Add(cardCode);
             askedForLines.Add((bool)(Argument(method, args, "includeDocumentLines") ?? false));
+            askedAfter.Add(after);
 
-            return Task.FromResult(invoices
+            return Task.FromResult(holds()
                 .Where(invoice => string.Equals(invoice.CardCode, cardCode, StringComparison.OrdinalIgnoreCase))
+                .Where(invoice => after is null || invoice.DocEntry > after)
+                .OrderByDescending(invoice => invoice.DocEntry)
+                .Take(top)
                 .ToList());
         });
+
+    private static VanInvoiceHistoryCache NewCache() =>
+        new(
+            new MemoryCache(new MemoryCacheOptions()),
+            TimeProvider.System,
+            NullLogger<VanInvoiceHistoryCache>.Instance);
 
     /// <summary>
     /// Reads one argument of the SAP call by parameter name.
