@@ -18,13 +18,16 @@ namespace ShopInventory.Web.Services;
 /// <param name="Month">The first of the month it carried, or would have.</param>
 public sealed record VanManagementReportEmailResult(bool Success, string Message, DateTime Month);
 
-/// <summary>Emails the van sales management report as a schedule would send it.</summary>
+/// <summary>Emails the van sales management report, or its daily targets, as a schedule would send it.</summary>
 public interface IVanManagementReportEmailService
 {
     /// <summary>
-    /// Builds the month <paramref name="sendLocal"/> calls for (see <see cref="VanManagementReportEmailCalendar.MonthReported"/>)
-    /// exactly as the page does, and mails the headline, the insights and the ranked trucks with the page's
-    /// workbook attached to the schedule's recipients. Used by "Send now" and by the background job.
+    /// Sends what the schedule's <see cref="VanManagementReportEmailSchedule.Report"/> names to its recipients.
+    /// The management report builds the month <paramref name="sendLocal"/> calls for (see
+    /// <see cref="VanManagementReportEmailCalendar.MonthReported"/>) exactly as the page does, and mails the
+    /// headline, the insights and the ranked trucks with the page's workbook attached. The daily targets email
+    /// carries the day <see cref="VanManagementReportEmailCalendar.DayReported"/> names: each truck's PCR, CCR
+    /// and daily target, and its target to date, with no attachment. Used by "Send now" and by the background job.
     /// </summary>
     Task<VanManagementReportEmailResult> SendAsync(
         VanManagementReportEmailSchedule schedule,
@@ -33,7 +36,7 @@ public interface IVanManagementReportEmailService
         CancellationToken cancellationToken = default);
 }
 
-public sealed class VanManagementReportEmailService(
+public sealed partial class VanManagementReportEmailService(
     IVanSalesReportService vanSalesReports,
     IMediator mediator,
     IMasterDataCacheService masterDataCache,
@@ -46,11 +49,20 @@ public sealed class VanManagementReportEmailService(
 
     private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
 
-    public async Task<VanManagementReportEmailResult> SendAsync(
+    public Task<VanManagementReportEmailResult> SendAsync(
         VanManagementReportEmailSchedule schedule,
         DateTime sendLocal,
         string triggeredBy,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        VanManagementReportEmailCalendar.ParseReport(schedule.Report) == VanManagementReportEmailReport.DailyTargets
+            ? SendDailyTargetsAsync(schedule, sendLocal, triggeredBy, cancellationToken)
+            : SendManagementReportAsync(schedule, sendLocal, triggeredBy, cancellationToken);
+
+    private async Task<VanManagementReportEmailResult> SendManagementReportAsync(
+        VanManagementReportEmailSchedule schedule,
+        DateTime sendLocal,
+        string triggeredBy,
+        CancellationToken cancellationToken)
     {
         var frequency = VanManagementReportEmailCalendar.ParseFrequency(schedule.Frequency);
         var month = VanManagementReportEmailCalendar.MonthReported(frequency, sendLocal);
@@ -121,16 +133,7 @@ public sealed class VanManagementReportEmailService(
                 notes.Add($"The product units and breakages could not be read, so those parts of the workbook are empty: {extrasFailure}");
             }
 
-            try
-            {
-                var partners = await masterDataCache.GetBusinessPartnersAsync(includeInactive: true, cancellationToken: cancellationToken);
-                VanManagementReportBuilder.NameTrucksByBusinessPartner(truck, VanManagementReportInputs.PartnerNames(partners));
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                logger.LogWarning(ex, "SAP business partner names could not be read for the van management report email; trucks keep their route names.");
-                notes.Add("SAP business partner names could not be read, so trucks show their route names.");
-            }
+            await NameTrucksAsync(truck, notes, cancellationToken);
 
             var report = VanManagementReportBuilder.Build(truck, extrasResult.Value, group?.Name);
             var workbook = exportService.ExportVanManagementReportToExcel(
@@ -175,6 +178,24 @@ public sealed class VanManagementReportEmailService(
             return Fail(ex is OperationCanceledException or TimeoutException
                 ? "The report took too long to read from the server. It will be tried again."
                 : $"It could not be sent: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Names the trucks by their SAP business partners, as the page does. Without the names they keep their
+    /// route names and the email says why.
+    /// </summary>
+    private async Task NameTrucksAsync(VanDailyTruckReportResponse truck, List<string> notes, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var partners = await masterDataCache.GetBusinessPartnersAsync(includeInactive: true, cancellationToken: cancellationToken);
+            VanManagementReportBuilder.NameTrucksByBusinessPartner(truck, VanManagementReportInputs.PartnerNames(partners));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "SAP business partner names could not be read for the van management report email; trucks keep their route names.");
+            notes.Add("SAP business partner names could not be read, so trucks show their route names.");
         }
     }
 

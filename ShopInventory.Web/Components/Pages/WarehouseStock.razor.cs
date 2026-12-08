@@ -8,7 +8,7 @@ using ShopInventory.Web.Services;
 namespace ShopInventory.Web.Components.Pages;
 
 /// <summary>
-/// /warehouse-stock: what the dispatch (DIS…) and CM warehouses can sell, for a sales rep.
+/// /warehouse-stock: what the dispatch (DIS…) and CM warehouses have on hand, for a sales rep.
 /// </summary>
 /// <remarks>
 /// <para><b>Where the figures come from.</b> The Web's warehouse stock cache, the same rows Stock in
@@ -41,9 +41,8 @@ public partial class WarehouseStock : IDisposable
     private static readonly Filter[] Filters =
     [
         new("all", "All"),
-        new("available", "Available"),
-        new("committed", "Fully committed"),
-        new("oversold", "Oversold")
+        new("in", "In stock"),
+        new("out", "Out of stock")
     ];
 
     private List<SalesWarehouse> warehouses = [];
@@ -330,21 +329,23 @@ public partial class WarehouseStock : IDisposable
 
     private static bool Matches(SalesStockFigures figures, string key) => key switch
     {
-        "available" => figures.Status == SalesStockStatus.Available,
-        "committed" => figures.Status == SalesStockStatus.FullyCommitted,
-        "oversold" => figures.Status == SalesStockStatus.Oversold,
+        "in" => figures.Status == SalesStockStatus.InStock,
+        "out" => figures.Status == SalesStockStatus.OutOfStock,
         _ => true
     };
 
     private int CountFor(string key) => ScopedRows.Count(row => Matches(row.Figures, key));
 
     /// <summary>
-    /// The holdings the last column lists: every warehouse holding the item when all are shown, and
-    /// otherwise the others that can sell some of it.
+    /// The holdings the last column lists: every warehouse with some of the item on hand (or less than
+    /// none, which SAP allows and a rep should see) when all are shown, and otherwise the others that
+    /// have some on hand.
     /// </summary>
     private IEnumerable<SalesStockHolding> WhereFor(SalesStockItem item) => scope is null
-        ? item.Holdings
-        : item.Holdings.Where(holding => !holding.Warehouse.Equals(scope, StringComparison.OrdinalIgnoreCase) && holding.Free > 0);
+        ? item.Holdings.Where(holding => holding.OnHand != 0)
+        : item.Holdings.Where(holding => !holding.Warehouse.Equals(scope, StringComparison.OrdinalIgnoreCase) && holding.OnHand > 0);
+
+    private string WhereNoneText => scope is null ? "None on hand" : "Nowhere else";
 
     private SalesStockItem? Selected => selectedCode is null
         ? null
@@ -352,14 +353,14 @@ public partial class WarehouseStock : IDisposable
 
     // ── The warehouse cards ─────────────────────────────────────────────────
 
-    private sealed record Card(string? Code, string Title, string Sub, int Items, int NotFree);
+    private sealed record Card(string? Code, string Title, string Sub, int Items, int OutOfStock);
 
     private Card AllCard => new(
         null,
         "All DIS & CM",
         warehouses.Count == 1 ? "1 warehouse" : $"{warehouses.Count} warehouses",
         items.Count,
-        items.Count(item => item.Figures(null)!.Status != SalesStockStatus.Available));
+        items.Count(item => item.Figures(null)!.Status == SalesStockStatus.OutOfStock));
 
     private Card CardFor(SalesWarehouse warehouse)
     {
@@ -369,7 +370,7 @@ public partial class WarehouseStock : IDisposable
             warehouse.Code,
             warehouse.Name.Equals(warehouse.Code, StringComparison.OrdinalIgnoreCase) ? "—" : warehouse.Name,
             held.Count,
-            held.Count(holding => holding.Status != SalesStockStatus.Available));
+            held.Count(holding => holding.Status == SalesStockStatus.OutOfStock));
     }
 
     private IEnumerable<IGrouping<string, SalesWarehouse>> Groups => warehouses.GroupBy(warehouse => warehouse.Group);
@@ -386,7 +387,7 @@ public partial class WarehouseStock : IDisposable
 
     private string PanelTitle => scope is null ? "Items across DIS & CM" : $"Items in {scope}";
 
-    private string WhereHead => scope is null ? "Free by warehouse" : "Also free in";
+    private string WhereHead => scope is null ? "On hand by warehouse" : "Also on hand in";
 
     private string ReadAtText => isRefreshing
         ? "Reading SAP…"
@@ -431,24 +432,19 @@ public partial class WarehouseStock : IDisposable
 
     private static string StatusLabel(SalesStockStatus status) => status switch
     {
-        SalesStockStatus.Available => "Available",
-        SalesStockStatus.FullyCommitted => "Fully committed",
-        _ => "Oversold"
+        SalesStockStatus.InStock => "In stock",
+        _ => "Out of stock"
     };
 
-    private static string StatusClass(SalesStockStatus status) => status switch
-    {
-        SalesStockStatus.Available => "is-ok",
-        SalesStockStatus.FullyCommitted => "is-warn",
-        _ => "is-bad"
-    };
+    private static string StatusClass(SalesStockStatus status) =>
+        status == SalesStockStatus.InStock ? "is-ok" : string.Empty;
 
-    /// <summary>A holding's free figure as a share of the largest on hand among the item's warehouses.</summary>
+    /// <summary>A holding's on hand as a share of the largest on hand among the item's warehouses.</summary>
     private static string BarWidth(SalesStockHolding holding, SalesStockItem item)
     {
         var largest = item.Holdings.Max(h => h.OnHand);
-        if (largest <= 0 || holding.Free <= 0) return "0%";
-        return (Math.Min(1m, holding.Free / largest) * 100m).ToString("0.#", CultureInfo.InvariantCulture) + "%";
+        if (largest <= 0 || holding.OnHand <= 0) return "0%";
+        return (Math.Min(1m, holding.OnHand / largest) * 100m).ToString("0.#", CultureInfo.InvariantCulture) + "%";
     }
 
     private static string ExpiryText(DateTime? expiry) =>
@@ -470,6 +466,10 @@ public partial class WarehouseStock : IDisposable
             _ => string.Empty
         };
 
+    /// <summary>What a warehouse has committed, for the line under its on hand.</summary>
+    private static string CommittedText(decimal committed) =>
+        committed == 0 ? "nothing committed" : $"{Qty(committed)} committed";
+
     private static string Qty(decimal value)
     {
         var text = value == Math.Round(value)
@@ -478,7 +478,7 @@ public partial class WarehouseStock : IDisposable
         return value < 0 ? "−" + text : text;
     }
 
-    private static string FreeClass(decimal free) => free switch
+    private static string QtyClass(decimal quantity) => quantity switch
     {
         > 0 => string.Empty,
         0 => "wst-zero",

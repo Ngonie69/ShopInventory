@@ -69,6 +69,7 @@ public sealed class VanManagementReportEmailScheduleService(
 
         target.Name = schedule.Name.Trim();
         target.Enabled = schedule.Enabled;
+        target.Report = VanManagementReportEmailCalendar.ParseReport(schedule.Report).ToString();
         target.Frequency = schedule.Frequency;
         target.DaysOfWeek = schedule.DaysOfWeek;
         target.DayOfMonth = schedule.DayOfMonth;
@@ -84,11 +85,12 @@ public sealed class VanManagementReportEmailScheduleService(
         await db.SaveChangesAsync(cancellationToken);
 
         logger.LogInformation(
-            "Van management report email schedule {Name} (#{Id}) {Action} by {User}: {When} to {To}",
+            "Van management report email schedule {Name} (#{Id}) {Action} by {User}: {Report}, {When} to {To}",
             target.Name,
             target.Id,
             schedule.Id == 0 ? "created" : "updated",
             modifiedBy,
+            target.Report,
             VanManagementReportEmailCalendar.Describe(target),
             target.ToRecipients);
 

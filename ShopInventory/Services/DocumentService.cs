@@ -130,7 +130,11 @@ public class DocumentService : IDocumentService
     private readonly IMemoryCache _memoryCache;
     private readonly HybridCache _hybridCache;
     private readonly string _uploadPath;
+    private readonly AttachmentSpool? _attachmentSpool;
 
+    // attachmentSpool is where uploads go while the attachment store cannot take them. Without it an
+    // upload the store refuses fails with AttachmentStorageUnavailableException, as it did before the
+    // spool existed.
     public DocumentService(
         ApplicationDbContext context,
         IEmailService emailService,
@@ -138,7 +142,8 @@ public class DocumentService : IDocumentService
         ILogger<DocumentService> logger,
         IMemoryCache memoryCache,
         HybridCache hybridCache,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        AttachmentSpool? attachmentSpool = null)
     {
         _context = context;
         _emailService = emailService;
@@ -147,6 +152,7 @@ public class DocumentService : IDocumentService
         _memoryCache = memoryCache;
         _hybridCache = hybridCache;
         _uploadPath = DocumentStoragePath.UploadRoot(configuration);
+        _attachmentSpool = attachmentSpool;
 
         // Ensure upload directory exists
         if (!Directory.Exists(_uploadPath))
@@ -580,46 +586,58 @@ public class DocumentService : IDocumentService
         var storedFileName = $"{Guid.NewGuid()}{fileExtension}";
         var attachmentPath = DocumentStoragePath.Within(_uploadPath, DocumentStoragePath.AttachmentsFolder, request.EntityType, request.EntityId.ToString());
 
-        // Ensure directory exists. The attachment root is a network location in production, so an
-        // unreachable store fails here for every upload at once rather than for one bad file — which
-        // is a retryable outage, not a bad request. Nothing reads the client stream yet, so an IO
-        // failure at this point is always storage.
-        try
+        string fullPath;
+        if (_attachmentSpool is { StoreUnavailable: true })
         {
-            Directory.CreateDirectory(attachmentPath);
+            // The monitor's last test write already failed, so trying the store would only hold this
+            // upload for the 20 to 60 seconds an unreachable share takes to say so.
+            fullPath = await SaveUploadAsync(SpoolFolderFor(request), storedFileName, fileStream, isCompressibleImage, cancellationToken);
+            _logger.LogInformation(
+                "Kept an upload for {EntityType} {EntityId} on this server: the attachment store is not answering. It is moved there when it answers.",
+                request.EntityType,
+                request.EntityId);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        else
         {
-            throw new AttachmentStorageUnavailableException(attachmentPath, ex);
+            var startPosition = fileStream.CanSeek ? fileStream.Position : (long?)null;
+            try
+            {
+                fullPath = await SaveUploadAsync(attachmentPath, storedFileName, fileStream, isCompressibleImage, cancellationToken);
+            }
+            catch (AttachmentStorageUnavailableException storeFailure)
+                when (_attachmentSpool is not null && startPosition is not null)
+            {
+                // The store failed before the monitor noticed. The upload has been read, so it can only
+                // be written again from a stream that can go back; every controller passes a buffered
+                // form file or a byte array, so in practice they all can.
+                fileStream.Position = startPosition.Value;
+                try
+                {
+                    fullPath = await SaveUploadAsync(SpoolFolderFor(request), storedFileName, fileStream, isCompressibleImage, cancellationToken);
+                }
+                catch (AttachmentStorageUnavailableException spoolFailure)
+                {
+                    _logger.LogError(
+                        spoolFailure.InnerException,
+                        "Could not keep an upload for {EntityType} {EntityId} on this server either, after the attachment store refused it. Spool: {SpoolPath}",
+                        request.EntityType,
+                        request.EntityId,
+                        spoolFailure.AttachmentPath);
+                    throw storeFailure;
+                }
+
+                _logger.LogWarning(
+                    storeFailure.InnerException,
+                    "The attachment store refused an upload for {EntityType} {EntityId}; kept it on this server, to be moved there when it answers. Store folder: {StorePath}",
+                    request.EntityType,
+                    request.EntityId,
+                    storeFailure.AttachmentPath);
+            }
         }
 
-        var fullPath = Path.Combine(attachmentPath, storedFileName);
-
-        try
+        if (isCompressibleImage)
         {
-            if (isCompressibleImage)
-            {
-                // Compress and resize the image before saving
-                await CompressAndSaveImageAsync(fileStream, fullPath, cancellationToken);
-                mimeType = "image/jpeg";
-            }
-            else
-            {
-                // Save non-image files as-is
-                using var fileStreamDisk = File.Create(fullPath);
-                await fileStream.CopyToAsync(fileStreamDisk, cancellationToken);
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
-            && !cancellationToken.IsCancellationRequested)
-        {
-            // The cancellation guard matters here and not above: this block reads the request body,
-            // and Kestrel's ConnectionResetException derives from IOException, so a caller that
-            // walks away mid-upload would otherwise be logged as a storage outage. A share that dies
-            // mid-write also leaves a truncated file behind — drop it so the content hash on the
-            // retry does not match a partial upload.
-            TryDeleteStoredFile(fullPath);
-            throw new AttachmentStorageUnavailableException(attachmentPath, ex);
+            mimeType = "image/jpeg";
         }
 
         // Get file size
@@ -675,6 +693,66 @@ public class DocumentService : IDocumentService
         await _context.SaveChangesAsync(cancellationToken);
 
         return new AttachmentUploadOutcome(MapToDto(attachment), WasReused: false);
+    }
+
+    /// <summary>The folder in <see cref="AttachmentSpool"/> an upload for this entity is kept in.</summary>
+    private string SpoolFolderFor(UploadAttachmentRequest request) =>
+        DocumentStoragePath.Within(_uploadPath, DocumentStoragePath.SpoolFolder, request.EntityType, request.EntityId.ToString());
+
+    /// <summary>
+    /// Writes an upload into <paramref name="folder"/>, as a compressed JPEG if it is a photo, and
+    /// returns its full path. Any IO failure that is not the caller going away is reported as
+    /// <see cref="AttachmentStorageUnavailableException"/>, with no file left behind.
+    /// </summary>
+    private async Task<string> SaveUploadAsync(
+        string folder,
+        string storedFileName,
+        Stream fileStream,
+        bool isCompressibleImage,
+        CancellationToken cancellationToken)
+    {
+        // The attachment root is a network location in production, so an unreachable store fails
+        // here for every upload at once rather than for one bad file — which is a retryable outage,
+        // not a bad request. Nothing reads the client stream yet, so an IO failure at this point is
+        // always storage.
+        try
+        {
+            Directory.CreateDirectory(folder);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new AttachmentStorageUnavailableException(folder, ex);
+        }
+
+        var fullPath = Path.Combine(folder, storedFileName);
+
+        try
+        {
+            if (isCompressibleImage)
+            {
+                // Compress and resize the image before saving
+                await CompressAndSaveImageAsync(fileStream, fullPath, cancellationToken);
+            }
+            else
+            {
+                // Save non-image files as-is
+                using var fileStreamDisk = File.Create(fullPath);
+                await fileStream.CopyToAsync(fileStreamDisk, cancellationToken);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
+            && !cancellationToken.IsCancellationRequested)
+        {
+            // The cancellation guard matters here and not above: this block reads the request body,
+            // and Kestrel's ConnectionResetException derives from IOException, so a caller that
+            // walks away mid-upload would otherwise be logged as a storage outage. A share that dies
+            // mid-write also leaves a truncated file behind — drop it so the content hash on the
+            // retry does not match a partial upload.
+            TryDeleteStoredFile(fullPath);
+            throw new AttachmentStorageUnavailableException(folder, ex);
+        }
+
+        return fullPath;
     }
 
     /// <summary>
@@ -881,13 +959,49 @@ public class DocumentService : IDocumentService
         var attachment = await _context.Set<DocumentAttachmentEntity>()
             .FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
 
-        if (attachment == null || !File.Exists(attachment.StoredFileName))
+        if (attachment == null)
         {
             return (null, null, null);
         }
 
-        var stream = File.OpenRead(attachment.StoredFileName);
-        return (stream, attachment.FileName, attachment.MimeType);
+        var stream = TryOpenStoredFile(attachment.StoredFileName);
+        if (stream is null)
+        {
+            // The spool may have moved the file into the store between reading the row and opening it,
+            // and the row now says where.
+            var storedNow = await _context.Set<DocumentAttachmentEntity>()
+                .AsNoTracking()
+                .Where(a => a.Id == id)
+                .Select(a => a.StoredFileName)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (storedNow is not null && !string.Equals(storedNow, attachment.StoredFileName, StringComparison.Ordinal))
+            {
+                stream = TryOpenStoredFile(storedNow);
+            }
+        }
+
+        return stream is null
+            ? (null, null, null)
+            : (stream, attachment.FileName, attachment.MimeType);
+    }
+
+    /// <summary>The stored file opened for reading, or null if it is not there.</summary>
+    private static Stream? TryOpenStoredFile(string path)
+    {
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        try
+        {
+            return File.OpenRead(path);
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return null;
+        }
     }
 
     public async Task<bool> DeleteAttachmentAsync(int id, CancellationToken cancellationToken = default)

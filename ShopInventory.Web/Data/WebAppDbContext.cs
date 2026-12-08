@@ -463,6 +463,12 @@ public class WebAppDbContext : DbContext, IDataProtectionKeyContext
                 .HasMaxLength(20)
                 .IsRequired();
 
+            // Schedules made before there was a choice send the management report, as they always did.
+            entity.Property(e => e.Report)
+                .HasMaxLength(20)
+                .IsRequired()
+                .HasDefaultValue(nameof(VanManagementReportEmailReport.Management));
+
             entity.Property(e => e.ToRecipients)
                 .HasColumnType("text");
 

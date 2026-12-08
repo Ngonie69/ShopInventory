@@ -17,8 +17,10 @@ namespace ShopInventory.Web.Common;
 /// only when it has something on hand or committed there; an item at zero in all of them is not
 /// listed.</para>
 ///
-/// <para><b>Free to sell</b> is on hand less committed (open sales orders), the figure Stock in Hand
-/// shows for Now. Quantities are in each item's own unit, so nothing is ever added across items.</para>
+/// <para><b>On hand leads.</b> An item is in stock where SAP has some on hand. Committed (SAP's
+/// quantity on open sales orders) is shown beside it for reference only: in these warehouses it runs
+/// far above on hand for most items, so on hand less committed would call nearly everything oversold.
+/// Quantities are in each item's own unit, so nothing is ever added across items.</para>
 /// </remarks>
 public static class SalesWarehouseStock
 {
@@ -142,8 +144,7 @@ public sealed record SalesWarehouse(string Code, string Name, string Group);
 /// <summary>What one warehouse holds of an item.</summary>
 public sealed record SalesStockHolding(string Warehouse, decimal OnHand, decimal Committed)
 {
-    public decimal Free => OnHand - Committed;
-    public SalesStockStatus Status => SalesStockFigures.StatusOf(Free);
+    public SalesStockStatus Status => SalesStockFigures.StatusOf(OnHand);
 }
 
 /// <summary>An item held in at least one DIS or CM warehouse.</summary>
@@ -167,22 +168,16 @@ public sealed record SalesStockItem(string Code, string Name, string? UoM, IRead
 
 public sealed record SalesStockFigures(decimal OnHand, decimal Committed)
 {
-    public decimal Free => OnHand - Committed;
-    public SalesStockStatus Status => StatusOf(Free);
+    public SalesStockStatus Status => StatusOf(OnHand);
 
-    public static SalesStockStatus StatusOf(decimal free) => free switch
-    {
-        > 0 => SalesStockStatus.Available,
-        0 => SalesStockStatus.FullyCommitted,
-        _ => SalesStockStatus.Oversold
-    };
+    public static SalesStockStatus StatusOf(decimal onHand) =>
+        onHand > 0 ? SalesStockStatus.InStock : SalesStockStatus.OutOfStock;
 }
 
 /// <summary>
-/// Whether an item can be sold: some free to sell, all of it already committed to orders, or more
-/// committed than is on hand.
+/// Whether SAP has any of an item on hand. Committed plays no part: see <see cref="SalesWarehouseStock"/>.
 /// </summary>
-public enum SalesStockStatus { Available, FullyCommitted, Oversold }
+public enum SalesStockStatus { InStock, OutOfStock }
 
 public sealed record SalesStockBatch(string Batch, string Warehouse, decimal Quantity, DateTime? Expiry);
 
