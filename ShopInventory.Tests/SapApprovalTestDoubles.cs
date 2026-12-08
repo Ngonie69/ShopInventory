@@ -127,7 +127,7 @@ internal sealed class SingleDbContextScopeFactory(DbContextOptions<ApplicationDb
     }
 }
 
-/// <summary>The already-credited index, answered from a fixed list and counting its invalidations.</summary>
+/// <summary>The already-credited index, answered from a fixed list and recording what it is told.</summary>
 internal sealed class FakeAlreadyCreditedIndex(params AlreadyCreditedRequest[] entries) : ICreditNoteAlreadyCreditedIndex
 {
     public static FakeAlreadyCreditedIndex Empty => new();
@@ -152,6 +152,16 @@ internal sealed class FakeAlreadyCreditedIndex(params AlreadyCreditedRequest[] e
         => Fails
             ? throw new HttpRequestException("SAP is not answering")
             : Task.FromResult<IReadOnlyDictionary<int, AlreadyCreditedRequest>>(entries.ToDictionary(entry => entry.Code));
+
+    /// <summary>The decisions it was told of: request code and draft.</summary>
+    public List<(int Code, int? DraftEntry)> Decisions { get; } = [];
+
+    /// <summary>The adds it was told of: draft and the credit note it became.</summary>
+    public List<(int DraftEntry, SAPCreditNote? CreditNote)> Adds { get; } = [];
+
+    public void Decided(int requestCode, int? draftEntry) => Decisions.Add((requestCode, draftEntry));
+
+    public void Added(int draftEntry, SAPCreditNote? creditNote) => Adds.Add((draftEntry, creditNote));
 
     public void Invalidate() => Invalidations++;
 }

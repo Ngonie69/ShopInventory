@@ -157,6 +157,11 @@ public sealed class AddApprovedCreditNoteHandler(
                     $"approved, but its draft's own state is {SapEnumNames.StripPrefix(draft.AuthorizationStatus, "das")}");
             }
 
+            // What is left on the invoice (weighed below) is read alongside the checks in between. It needs
+            // only the draft as raised, and it is the longest read an add makes: the invoice, the customer's
+            // credit notes since it, and the invoices they name, one after another.
+            var invoiceRoomTask = ReadInvoiceRoomAsync(draft, cancellationToken);
+
             // Approved in SAP is not the same as not yet credited: the credit may have been keyed straight
             // into SAP while the draft waited, and adding this one would pay the customer twice. Checked on
             // the draft as raised, before any quantity is changed.
@@ -199,14 +204,10 @@ public sealed class AddApprovedCreditNoteHandler(
             // never fiscalised. The fiscal platform's count is in it (REVMax's own credits included), and
             // SAP's memos the platform has not filed yet. Read before any quantity is changed — the lines'
             // base links do not move — and weighed against the total the draft will be added with.
-            CreditNoteInvoiceRoom.Room? invoiceRoom;
-            try
+            var (invoiceRoom, roomFailure) = await invoiceRoomTask;
+            if (roomFailure is not null)
             {
-                invoiceRoom = await CreditNoteInvoiceRoom.ReadAsync(sap, platformCreditStanding, draft, logger, cancellationToken);
-            }
-            catch (Exception exception) when (exception is not OperationCanceledException)
-            {
-                logger.LogWarning(exception, "Could not read what is left to credit on the invoice behind draft {DraftEntry}; refusing the add", draftEntry);
+                logger.LogWarning(roomFailure, "Could not read what is left to credit on the invoice behind draft {DraftEntry}; refusing the add", draftEntry);
                 await TryAuditAsync(command, draft, false, Errors.CreditNoteApproval.InvoiceRoomUnchecked.Description);
                 return Errors.CreditNoteApproval.InvoiceRoomUnchecked;
             }
@@ -289,9 +290,6 @@ public sealed class AddApprovedCreditNoteHandler(
 
             var savedAt = clock.Elapsed;
 
-            // A new credit note can be the one that already credits another held draft.
-            alreadyCreditedIndex.Invalidate();
-
             // When SAP's answer names no document — the usual case, a 204 — the read that finds the
             // created credit note returns it whole, so it is not read a second time.
             var identified = createdDocEntry is null
@@ -301,6 +299,10 @@ public sealed class AddApprovedCreditNoteHandler(
 
             var creditNote = identified
                 ?? (createdDocEntry is int entry ? await TryReadCreditNoteAsync(entry) : null);
+
+            // The draft leaves the held drafts. A new credit note can also be the one that already credits
+            // another held draft, and then the index is rebuilt on the next read.
+            alreadyCreditedIndex.Added(draftEntry, creditNote);
 
             // The memo is created under the app's SAP account, so its Remarks name who raised the draft.
             // The read-back copy keeps the remarks it was added with: they are the reason the fiscal
@@ -423,6 +425,25 @@ public sealed class AddApprovedCreditNoteHandler(
             : string.Empty;
 
         return added + quantities + fiscal;
+    }
+
+    /// <summary>
+    /// What is left on the invoice behind <paramref name="draft"/>, or the failure that kept it from being
+    /// read, so an add refused earlier for another reason leaves no unobserved fault behind. Cancellation
+    /// still throws.
+    /// </summary>
+    private async Task<(CreditNoteInvoiceRoom.Room? Room, Exception? Failure)> ReadInvoiceRoomAsync(
+        SAPCreditNote draft,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return (await CreditNoteInvoiceRoom.ReadAsync(sap, platformCreditStanding, draft, logger, cancellationToken), null);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return (null, exception);
+        }
     }
 
     /// <summary>
