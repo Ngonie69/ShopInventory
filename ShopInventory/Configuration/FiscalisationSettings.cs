@@ -40,11 +40,12 @@ public class FiscalisationSettings
     /// Which device fiscalisation actually goes to.
     /// </summary>
     /// <remarks>
-    /// Defaults to <see cref="FiscalisationProvider.Revmax"/> when unset or unparseable, which is the
-    /// rollback. appsettings.json sets the platform explicitly. Once REVMax is retired, move the default
-    /// to the platform.
+    /// Defaults to <see cref="FiscalisationProvider.Platform"/> when unset. It defaulted to REVMax, the
+    /// rollback, until REVMax was retired. With <c>Revmax:Enabled</c> off, the REVMax provider answers
+    /// every document "skipped" with success, so a default left there would file nothing and record each
+    /// document as handled.
     /// </remarks>
-    public FiscalisationProvider Provider { get; set; } = FiscalisationProvider.Revmax;
+    public FiscalisationProvider Provider { get; set; } = FiscalisationProvider.Platform;
 
     /// <summary>Whether the in-house platform is the selected provider.</summary>
     public bool UsesPlatform => Provider == FiscalisationProvider.Platform;

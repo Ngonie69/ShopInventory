@@ -611,6 +611,10 @@ try
     builder.Services.AddSingleton<
         ShopInventory.Features.Statements.IStatementBuildCache,
         ShopInventory.Features.Statements.StatementBuildCache>();
+    // The van handset's invoice history, held per window and topped up from SAP. Singleton for the
+    // same reason: a read a handset gave up on is finished and kept for its retry.
+    builder.Services.AddSingleton<
+        ShopInventory.Features.VanSalesCompatibility.Queries.GetVanSalesOrderHistory.VanInvoiceHistoryCache>();
     builder.Services.AddScoped<IInvoicePdfService, InvoicePdfService>();
     builder.Services.AddScoped<ShopInventory.Features.Invoices.Slip.IInvoiceSlipPdfService, ShopInventory.Features.Invoices.Slip.InvoiceSlipPdfService>();
     builder.Services.AddScoped<ShopInventory.Features.Invoices.IInvoicePdfComposer, ShopInventory.Features.Invoices.InvoicePdfComposer>();
@@ -744,6 +748,11 @@ try
     // client's timeout, which is how it tells a timeout from a caller that stopped waiting.
     builder.Services.AddTransient<SAPConcurrencyHandler>();
     builder.Services.AddTransient<SAPRequestLoggingHandler>();
+    // Innermost in both SAP clients: adds the ROUTEID SAP's load balancer set at login, so each request
+    // reaches the Service Layer node holding its session (SAP:PinSessionToNode). One record of routes
+    // for both clients, because they share the session.
+    builder.Services.AddSingleton<SapSessionRoutes>();
+    builder.Services.AddTransient<SAPSessionRouteHandler>();
     // Outermost in both SAP clients: a background read SAP is still working on is refused before it
     // queues for a slot or reaches the breaker. One state for both, so either client's stuck read holds.
     builder.Services.AddSingleton<SapStuckReadState>();
@@ -786,6 +795,7 @@ try
         TimeSpan.FromMinutes(serviceProvider.GetRequiredService<IOptions<SAPSettings>>().Value.LongRunningRequestTimeoutMinutes)))
     .AddHttpMessageHandler<SAPConcurrencyHandler>()
     .AddHttpMessageHandler<SAPRequestLoggingHandler>()
+    .AddHttpMessageHandler<SAPSessionRouteHandler>()
     .ConfigurePrimaryHttpMessageHandler(serviceProvider =>
     {
         var sapSettings = serviceProvider.GetRequiredService<IOptions<SAPSettings>>().Value;
@@ -847,6 +857,7 @@ try
         TimeSpan.FromMinutes(serviceProvider.GetRequiredService<IOptions<SAPSettings>>().Value.RequestTimeoutMinutes)))
     .AddHttpMessageHandler<SAPConcurrencyHandler>()
     .AddHttpMessageHandler<SAPRequestLoggingHandler>()
+    .AddHttpMessageHandler<SAPSessionRouteHandler>()
     .ConfigurePrimaryHttpMessageHandler(serviceProvider =>
     {
         var sapSettings = serviceProvider.GetRequiredService<IOptions<SAPSettings>>().Value;
@@ -1014,6 +1025,14 @@ try
             revmaxStartupSettings.LastFilingDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
                 ?? "any date (Revmax:LastFilingDate is not set)");
     }
+    else if (fiscalisationStartupSettings?.UsesPlatform == true && revmaxStartupSettings.LastFilingDate is { } lastFilingDate)
+    {
+        Log.Information(
+            "Fiscalisation provider: the platform at {BaseUrl}. REVMax is retired. Documents dated up to "
+            + "{LastFilingDate} are held back, not filed: REVMax may hold them and is not asked.",
+            fiscalisationStartupSettings.BaseUrl,
+            lastFilingDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+    }
     else if (fiscalisationStartupSettings?.UsesPlatform == true)
     {
         Log.Information(
@@ -1153,8 +1172,10 @@ try
         }
 
         // New documents go to the platform either way. While REVMax is still in use, anything it may
-        // already hold is checked there first, and credits against its receipts are filed there.
-        return serviceProvider.GetRequiredService<IOptions<RevmaxSettings>>().Value.Enabled
+        // already hold is checked there first, and credits against its receipts are filed there. Once it
+        // is retired, anything dated up to its last filing day is still held back, since nothing can ask.
+        return RevmaxHistoryFiscalizationService.IsNeeded(
+                serviceProvider.GetRequiredService<IOptions<RevmaxSettings>>().Value)
             ? serviceProvider.GetRequiredService<RevmaxHistoryFiscalizationService>()
             : serviceProvider.GetRequiredService<FiscalizationService>();
     });

@@ -752,6 +752,34 @@ van.
 /api/product/warehouse/" against 90; "Answered a catalogue page for … from its batch read" for how often a
 stale read stood in, and "Not refreshing …'s batch read before" for refreshes held back.
 
+## 7f. Requests did not name their session's node, so one session was spread over every node
+
+Found 2026-12-06. In the two weeks of API logs then on 10.10.10.9, about 4,600 handler runs across 109
+handlers finished in a sharp 6.0–6.75 s band, mostly one at a time rather than in bursts. The SAP
+availability probe, one small read every 30 s with no slot wait, had a p95 of 6.2 s overnight.
+
+- SAP's load balancer (`b1s50000`, members node1–node4 on KFLDB) routes on the `ROUTEID` cookie it
+  sets at login. *Working with SAP Business One Service Layer* (§3.1.1 Session) shows it sent beside
+  `B1SESSION` on every request. Its High Availability chapter says a node handed a session it does not
+  hold validates it against the shared session record and logs the user in again, which it calls a
+  heavy job.
+- This client kept `B1SESSION` from the login and dropped `ROUTEID`. Unauthenticated probes on
+  2026-12-06 got `ROUTEID=.node1`, `.node3` and `.node2` in turn, so requests without the cookie are
+  spread over the nodes.
+
+`SAPSessionRouteHandler`, innermost in both SAP clients, now adds the route it learned for the session
+(`SapSessionRoutes`): from the login's answer, and from any later answer that moves the session because
+its node stopped answering. `SAP:PinSessionToNode` (default `true`) turns it off.
+
+Not yet explained: the refresh-token handler, which never calls SAP, landed in the same band 53 times
+in the same fortnight. So the band may have a second cause outside SAP.
+
+**How to measure it.** On `/call-timings`, the availability probe's p95 against 6.2 s. In the API log,
+"completed in" lines between 6,000 and 6,750 ms per day against about 330, and slot waits ("waited …
+for a concurrency slot") against the days before, which would rise if one node cannot keep up with a
+slot's work. "SAP login landed on Service Layer node" names the node per login, and "moved the session"
+records a failover.
+
 ## 8. What is already good
 
 Worth stating so it is not undone:

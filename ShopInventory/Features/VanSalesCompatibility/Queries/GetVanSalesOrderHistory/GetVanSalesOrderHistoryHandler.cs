@@ -1,4 +1,5 @@
 
+using System.Diagnostics;
 using ErrorOr;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -16,6 +17,7 @@ namespace ShopInventory.Features.VanSalesCompatibility.Queries.GetVanSalesOrderH
 public sealed class GetVanSalesOrderHistoryHandler(
     ApplicationDbContext db,
     ISAPServiceLayerClient sapClient,
+    VanInvoiceHistoryCache invoiceHistoryCache,
     ILogger<GetVanSalesOrderHistoryHandler> logger
 ) : IRequestHandler<GetVanSalesOrderHistoryQuery, ErrorOr<List<VanSalesLegacyOrderDto>>>
 {
@@ -42,6 +44,9 @@ public sealed class GetVanSalesOrderHistoryHandler(
     /// hundreds. The ceiling is a backstop against an open window, not a page size.</para>
     /// </remarks>
     private const int MaxInvoicesPerCustomer = 500;
+
+    /// <summary>How long an invoice history may take before its timing is logged at Information.</summary>
+    private static readonly TimeSpan SlowInvoiceHistory = TimeSpan.FromSeconds(1);
 
     public async Task<ErrorOr<List<VanSalesLegacyOrderDto>>> Handle(
         GetVanSalesOrderHistoryQuery query,
@@ -218,17 +223,22 @@ public sealed class GetVanSalesOrderHistoryHandler(
         var sapFromDate = window.FromDate ?? todayCat.AddDays(-DefaultInvoiceHistoryDays);
         var sapToDate = window.ToDate ?? todayCat;
 
-        var invoices = await ReadScopedInvoicesAsync(
+        var sapStarted = Stopwatch.GetTimestamp();
+        var read = await ReadScopedInvoicesAsync(
             effectiveCustomerCodes,
             sapFromDate,
             sapToDate,
             cancellationToken);
+        var sapElapsed = Stopwatch.GetElapsedTime(sapStarted);
+        var invoices = read.Invoices;
 
         if (invoices.Count == 0)
         {
+            LogInvoiceHistoryRead(userId, sapFromDate, sapToDate, read, sapElapsed, TimeSpan.Zero);
             return new List<VanSalesLegacyOrderDto>();
         }
 
+        var localStarted = Stopwatch.GetTimestamp();
         var docNums = invoices.Select(invoice => invoice.DocNum).ToList();
 
         var latestFiscalByDocNum = await ReadFiscalNotesAsync(docNums, cancellationToken);
@@ -247,6 +257,8 @@ public sealed class GetVanSalesOrderHistoryHandler(
             db,
             invoices.Select(invoice => invoice.DocEntry),
             cancellationToken);
+
+        LogInvoiceHistoryRead(userId, sapFromDate, sapToDate, read, sapElapsed, Stopwatch.GetElapsedTime(localStarted));
 
         return invoices
             .Select(invoice => VanSalesCompatibilityMapper.MapLegacyInvoice(
@@ -269,38 +281,54 @@ public sealed class GetVanSalesOrderHistoryHandler(
     ///
     /// <para>Deduplicated on <c>DocEntry</c> because two codes in scope may name the same account
     /// under different spellings, and an invoice drawn twice would be listed twice.</para>
+    ///
+    /// <para>Each window is read whole once and then only topped up with what SAP added since; see
+    /// <see cref="VanInvoiceHistoryCache"/>. The handset asks for the same seven days many times a
+    /// day, and reading all of them from SAP every time is what made this the slowest route served.</para>
     /// </remarks>
-    private async Task<List<Invoice>> ReadScopedInvoicesAsync(
+    private async Task<ScopedInvoiceRead> ReadScopedInvoicesAsync(
         IReadOnlyCollection<string> effectiveCustomerCodes,
         DateTime sapFromDate,
         DateTime sapToDate,
         CancellationToken cancellationToken)
     {
         var byDocEntry = new Dictionary<int, Invoice>();
+        var readInFull = 0;
+        var added = 0;
 
         foreach (var cardCode in effectiveCustomerCodes)
         {
-            var scoped = await sapClient.GetPagedInvoicesByOffsetAsync(
-                0,
+            var window = await invoiceHistoryCache.ReadAsync(
+                cardCode,
+                sapFromDate,
+                sapToDate,
                 MaxInvoicesPerCustomer,
-                docNum: null,
-                cardCode: cardCode,
-                fromDate: sapFromDate,
-                toDate: sapToDate,
-                vanSalesOnly: null,
+                (afterDocEntry, top, token) => sapClient.GetPagedInvoicesByOffsetAsync(
+                    0,
+                    top,
+                    docNum: null,
+                    cardCode: cardCode,
+                    fromDate: sapFromDate,
+                    toDate: sapToDate,
+                    vanSalesOnly: null,
 
-                // The detail page draws the document, so the lines have to come with it. The read
-                // this replaced asked for them too; without it every invoice would arrive looking
-                // like one with nothing on it, which is not a shape the page can tell from the truth.
-                includeDocumentLines: true,
-                cancellationToken: cancellationToken);
+                    // The detail page draws the document, so the lines have to come with it. The read
+                    // this replaced asked for them too; without it every invoice would arrive looking
+                    // like one with nothing on it, which is not a shape the page can tell from the truth.
+                    includeDocumentLines: true,
+                    cancellationToken: token,
+                    afterDocEntry: afterDocEntry),
+                cancellationToken);
 
-            foreach (var invoice in scoped)
+            readInFull += window.ReadInFull ? 1 : 0;
+            added += window.AddedSinceLastRead;
+
+            foreach (var invoice in window.Invoices)
             {
                 byDocEntry[invoice.DocEntry] = invoice;
             }
 
-            if (scoped.Count == MaxInvoicesPerCustomer)
+            if (window.HitCeiling)
             {
                 logger.LogWarning(
                     "Invoice history for {CardCode} hit the {Limit} row ceiling between {From:yyyy-MM-dd} and {To:yyyy-MM-dd}; older invoices in that window are not listed",
@@ -311,8 +339,59 @@ public sealed class GetVanSalesOrderHistoryHandler(
             }
         }
 
-        return byDocEntry.Values.ToList();
+        return new ScopedInvoiceRead(
+            byDocEntry.Values.ToList(),
+            effectiveCustomerCodes.Count,
+            readInFull,
+            added);
     }
+
+    /// <summary>
+    /// Records how long an invoice history took and where the time went, so the effect of
+    /// <see cref="VanInvoiceHistoryCache"/> can be read off production rather than assumed.
+    /// </summary>
+    /// <remarks>
+    /// At Information only when the call was slow enough to matter to a rep, so the quick ones the
+    /// cache is meant to produce do not fill the log; Debug otherwise.
+    /// </remarks>
+    private void LogInvoiceHistoryRead(
+        Guid userId,
+        DateTime sapFromDate,
+        DateTime sapToDate,
+        ScopedInvoiceRead read,
+        TimeSpan sapElapsed,
+        TimeSpan localElapsed)
+    {
+        var level = sapElapsed + localElapsed >= SlowInvoiceHistory ? LogLevel.Information : LogLevel.Debug;
+        if (!logger.IsEnabled(level))
+        {
+            return;
+        }
+
+        logger.Log(
+            level,
+            "Van invoice history for {UserId} from {From:yyyy-MM-dd} to {To:yyyy-MM-dd} listed {InvoiceCount} invoices: SAP {SapMs:F0} ms with {ReadInFull} of {Windows} windows read whole and {Added} invoices topped up, local {LocalMs:F0} ms",
+            userId,
+            sapFromDate,
+            sapToDate,
+            read.Invoices.Count,
+            sapElapsed.TotalMilliseconds,
+            read.ReadInFull,
+            read.Windows,
+            read.AddedSinceLastRead,
+            localElapsed.TotalMilliseconds);
+    }
+
+    /// <summary>The SAP half of an invoice history, and how much of it SAP was asked for.</summary>
+    /// <param name="Invoices">Every window's invoices, one copy of each.</param>
+    /// <param name="Windows">How many windows were read, one per code in scope.</param>
+    /// <param name="ReadInFull">How many of them SAP was asked for whole.</param>
+    /// <param name="AddedSinceLastRead">How many invoices the top-ups of the others brought in.</param>
+    private sealed record ScopedInvoiceRead(
+        List<Invoice> Invoices,
+        int Windows,
+        int ReadInFull,
+        int AddedSinceLastRead);
 
     /// <summary>
     /// The fiscal transaction behind each invoice number, where there is one.

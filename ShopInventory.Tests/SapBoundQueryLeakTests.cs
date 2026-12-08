@@ -13,8 +13,9 @@ using ShopInventory.Services;
 namespace ShopInventory.Tests;
 
 /// <summary>
-/// The two SQL paths whose SqlCode used to carry request data: the warehouse sales report, keyed by
-/// warehouse and date range, and the batch search, keyed by whatever a user typed.
+/// The SQL paths whose SqlCode used to carry request data: the warehouse sales report, keyed by
+/// warehouse and date range, the batch search, keyed by whatever a user typed, and the batch read
+/// behind transfer posting and stock validation, keyed by warehouse and item family.
 /// </summary>
 /// <remarks>
 /// A SAP <c>SQLQueries</c> object cannot practically be deleted — DELETE returns 502 at 300s and the
@@ -122,6 +123,80 @@ public class SapBoundQueryLeakTests
         Assert.Contains($"upperTerm='{expectedUpper}'", executed, StringComparison.Ordinal);
         Assert.Contains($"lowerTerm='{expectedLower}'", executed, StringComparison.Ordinal);
         Assert.Contains($"exactTerm='{expectedExact}'", executed, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Each new warehouse and item family pair used to create its own object: 47–50 s spent creating
+    /// it, while someone waited on a transfer. A text that varied per call under the fixed code would
+    /// show here too, as the same code created more than once.
+    /// </summary>
+    [Fact]
+    public async Task Every_warehouse_and_item_family_shares_one_batch_query_object()
+    {
+        var sap = new RecordingServiceLayer();
+        var client = CreateClient(sap);
+
+        await client.GetBatchNumbersForItemsInWarehouseAsync(["CHE011", "NRI049"], "WH01");
+        await client.GetBatchNumbersForItemsInWarehouseAsync(["PIC003", "CHE042"], "WH02");
+        await client.GetBatchNumbersForItemsInWarehouseAsync(["NRI050"], "WH03");
+
+        Assert.Equal([SAPServiceLayerClient.WarehouseItemBatchesQueryCode], sap.CreatedCodes);
+        Assert.Equal(5, sap.ExecutedQueries.Count);
+    }
+
+    [Fact]
+    public async Task The_warehouse_and_item_family_reach_sap_as_bound_values()
+    {
+        var sap = new RecordingServiceLayer();
+        var client = CreateClient(sap);
+
+        await client.GetBatchNumbersForItemsInWarehouseAsync(["NRI049", "CHE011", "CHE042"], "WH01");
+
+        // One read per family, in family order, each naming its warehouse.
+        Assert.Collection(
+            sap.ExecutedQueries,
+            first =>
+            {
+                Assert.Contains("whsCode='WH01'", first, StringComparison.Ordinal);
+                Assert.Contains("prefix='CHE%'", first, StringComparison.Ordinal);
+            },
+            second =>
+            {
+                Assert.Contains("whsCode='WH01'", second, StringComparison.Ordinal);
+                Assert.Contains("prefix='NRI%'", second, StringComparison.Ordinal);
+            });
+        Assert.DoesNotContain("WH01", SAPServiceLayerClient.WarehouseItemBatchesSql, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A family read returns every batch of the family; only the codes asked for come back, mapped
+    /// as the read it replaced mapped them.
+    /// </summary>
+    [Fact]
+    public async Task A_family_read_returns_only_the_batches_asked_for()
+    {
+        var sap = new RecordingServiceLayer
+        {
+            Rows = """
+                [
+                  {"ItemCode":"CHE011","ItemName":"Cheddar","BatchNum":"B-1","InStock":"12.5","WhsCode":"WH01","ExpDate":"2027-01-31","MnfDate":"2026-11-01","InDate":"2026-11-02","Notes":null},
+                  {"ItemCode":"CHE042","ItemName":"Gouda","BatchNum":"B-2","InStock":"3","WhsCode":"WH01","ExpDate":null,"MnfDate":null,"InDate":null,"Notes":null}
+                ]
+                """
+        };
+        var client = CreateClient(sap);
+
+        var batches = await client.GetBatchNumbersForItemsInWarehouseAsync(["che011"], "WH01");
+
+        var batch = Assert.Single(batches);
+        Assert.Equal("CHE011", batch.ItemCode);
+        Assert.Equal("Cheddar", batch.ItemName);
+        Assert.Equal("B-1", batch.BatchNum);
+        Assert.Equal(12.5m, batch.Quantity);
+        Assert.Equal("WH01", batch.Warehouse);
+        Assert.Equal("2027-01-31", batch.ExpiryDate);
+        Assert.Equal("2026-11-01", batch.ManufacturingDate);
+        Assert.Equal("2026-11-02", batch.AdmissionDate);
     }
 
     /// <summary>

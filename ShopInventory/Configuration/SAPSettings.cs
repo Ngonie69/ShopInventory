@@ -309,6 +309,30 @@ public class SAPSettings
     /// </summary>
     public int InteractiveReservedRequests { get; set; } = 2;
 
+    /// <summary>
+    /// Whether each request sends the <c>ROUTEID</c> cookie SAP's load balancer set at login, so it
+    /// reaches the Service Layer node that holds its session.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// SAP's load balancer routes on <c>ROUTEID</c>, and SAP documents sending it beside
+    /// <c>B1SESSION</c> on every request after login. This client only ever sent <c>B1SESSION</c>, so the
+    /// balancer spread one session over every node (four on KFLDB). A node handed a session it did not
+    /// create validates it against the shared session record and logs it in again, which SAP calls a
+    /// heavy job. In the two weeks of API logs read on 2026-12-06, about 4,600 handler runs across 109
+    /// handlers finished in a sharp 6.0 to 6.75 s band, and the SAP availability probe, one small read
+    /// every 30 s, had a p95 of 6.2 s overnight with no wait for a slot.
+    /// </para>
+    /// <para>
+    /// On, all of one process's requests go to the node its login landed on, which serves them in
+    /// parallel across its own processes. Off sends <c>B1SESSION</c> alone, as before: the load is shared
+    /// by every node, and a request that lands on a new one pays that login. SAP advises sticky sessions
+    /// for heavy work and not for very high concurrency, so if slot waits ("waited … for a concurrency
+    /// slot") rise once this is on, turn it off.
+    /// </para>
+    /// </remarks>
+    public bool PinSessionToNode { get; set; } = true;
+
     public bool SkipCertificateValidation { get; set; }
 
     /// <summary>

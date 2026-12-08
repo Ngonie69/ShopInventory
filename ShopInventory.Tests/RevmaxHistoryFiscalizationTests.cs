@@ -29,19 +29,36 @@ public sealed class RevmaxHistoryFiscalizationTests
     [Fact]
     public void Shipped_appsettings_name_the_cut_over_day_as_REVMaxs_last_filing_date()
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "ShopInventory.sln")))
-        {
-            dir = dir.Parent;
-        }
-
-        var settings = new ConfigurationBuilder()
-            .AddJsonFile(Path.Combine(dir!.FullName, "ShopInventory", "appsettings.json"))
-            .Build()
-            .GetSection(RevmaxSettings.SectionName)
-            .Get<RevmaxSettings>()!;
+        var settings = ShippedSettings().GetSection(RevmaxSettings.SectionName).Get<RevmaxSettings>()!;
 
         Assert.Equal(LastFilingDate, settings.LastFilingDate);
+    }
+
+    /// <summary>
+    /// REVMax has not answered since 2026-11-30, and Kefalos asked ZIMRA in December 2026 to deregister
+    /// its device. Left on, it held back every credit note whose original the platform does not hold,
+    /// waiting on a device that can never answer. The last filing date stays set, because it is what
+    /// still holds back the documents REVMax may have filed.
+    /// </summary>
+    [Fact]
+    public void Shipped_appsettings_retire_REVMax_and_file_on_the_platform()
+    {
+        var shipped = ShippedSettings();
+
+        Assert.False(shipped.GetSection(RevmaxSettings.SectionName).Get<RevmaxSettings>()!.Enabled);
+        Assert.Equal(
+            FiscalisationProvider.Platform,
+            shipped.GetSection(FiscalisationSettings.SectionName).Get<FiscalisationSettings>()!.Provider);
+    }
+
+    /// <summary>
+    /// A REVMax provider with REVMax switched off answers every document "skipped" with success, which is
+    /// recorded as handled. So an unset provider is the platform now, not the old rollback.
+    /// </summary>
+    [Fact]
+    public void An_unset_provider_is_the_platform()
+    {
+        Assert.Equal(FiscalisationProvider.Platform, new FiscalisationSettings().Provider);
     }
 
     [Fact]
@@ -390,12 +407,142 @@ public sealed class RevmaxHistoryFiscalizationTests
         Assert.Equal(["880041"], revmax.Asked);
     }
 
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(false, true, true)]
+    [InlineData(true, false, true)]
+    [InlineData(false, false, false)]
+    public void A_retired_REVMax_keeps_this_service_while_a_last_filing_date_is_set(
+        bool enabled, bool lastFilingDateSet, bool needed)
+    {
+        Assert.Equal(needed, RevmaxHistoryFiscalizationService.IsNeeded(new RevmaxSettings
+        {
+            Enabled = enabled,
+            LastFilingDate = lastFilingDateSet ? LastFilingDate : null
+        }));
+    }
+
+    [Fact]
+    public async Task A_retired_REVMax_is_never_asked_about_a_new_invoice()
+    {
+        var revmax = new FakeRevmax();
+        var platform = new FakePlatform();
+
+        await Service(platform, revmax, retired: true).FiscalizeInvoiceAsync(Invoice(780002, "2026-12-04"));
+
+        Assert.Empty(revmax.Asked);
+        Assert.Single(platform.Filed);
+    }
+
+    /// <summary>
+    /// The guard that asking REVMax gave, kept without asking. "Not there" can no longer be heard, so the
+    /// answer is the one an outage gives.
+    /// </summary>
+    [Theory]
+    [InlineData("2026-09-10")]
+    [InlineData("2026-09-30")]
+    [InlineData("")]
+    public async Task A_retired_REVMax_still_holds_back_an_invoice_it_may_have_filed(string docDate)
+    {
+        var revmax = new FakeRevmax();
+        var platform = new FakePlatform();
+
+        var result = await Service(platform, revmax, retired: true).FiscalizeInvoiceAsync(Invoice(771488, docDate));
+
+        Assert.False(result.Success);
+        Assert.Equal(RevmaxHistoryFiscalizationService.HistoryUnavailableErrorCode, result.ErrorCode);
+        Assert.Contains("REVMax is retired", result.Message);
+        Assert.Empty(revmax.Asked);
+        Assert.Empty(platform.Filed);
+    }
+
+    [Fact]
+    public async Task A_retired_REVMax_still_holds_back_a_credit_note_dated_before_the_switch()
+    {
+        var revmax = new FakeRevmax();
+        var platform = new FakePlatform { Holds = { "780001" } };
+
+        var result = await Service(platform, revmax, retired: true)
+            .FiscalizeCreditNoteAsync(Invoice(5008, "2026-09-20"), "780001");
+
+        Assert.Equal(RevmaxHistoryFiscalizationService.HistoryUnavailableErrorCode, result.ErrorCode);
+        Assert.Empty(revmax.Asked);
+        Assert.Empty(platform.Filed);
+    }
+
+    /// <summary>
+    /// Held back, a credit against a REVMax invoice waited on a device that can never credit it again. The
+    /// platform refuses an original it does not hold (RCPT032) and says so; this fake files anything, so
+    /// what is checked here is where the credit note went.
+    /// </summary>
+    [Fact]
+    public async Task A_retired_REVMax_sends_a_credit_against_its_own_invoice_to_the_platform()
+    {
+        var revmax = new FakeRevmax { ["771485"] = Held("FiscalInvoice", 216407) };
+        var platform = new FakePlatform();
+
+        var result = await Service(platform, revmax, retired: true)
+            .FiscalizeCreditNoteAsync(Invoice(5007, "2026-12-04"), "771485");
+
+        Assert.NotEqual(RevmaxHistoryFiscalizationService.HistoryUnavailableErrorCode, result.ErrorCode);
+        Assert.Empty(revmax.Asked);
+        Assert.Empty(revmax.Posted);
+        Assert.Single(platform.Filed);
+    }
+
+    [Fact]
+    public async Task A_retired_REVMax_is_not_asked_whether_an_invoice_was_fiscalised()
+    {
+        var revmax = new FakeRevmax { ["771485"] = Held("FiscalInvoice", 216407) };
+
+        Assert.False(await Service(new FakePlatform(), revmax, retired: true).IsInvoiceFiscalizedAsync("771485"));
+        Assert.Empty(revmax.Asked);
+    }
+
+    [Fact]
+    public async Task A_retired_REVMax_leaves_a_till_sale_it_may_have_signed_unsigned()
+    {
+        var revmax = new FakeRevmax { ["SI-123458"] = Held("FiscalInvoice", 216501) };
+        var service = Service(new FakePlatform(), revmax, retired: true);
+
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.FindPreSapReceiptAsync("123458", BeforeTheSwitch));
+
+        Assert.Contains("REVMax is retired", refused.Message);
+        Assert.Empty(revmax.Asked);
+    }
+
+    [Fact]
+    public async Task A_retired_REVMax_is_never_asked_about_a_till_sale_created_after_the_switch()
+    {
+        var revmax = new FakeRevmax();
+
+        var found = await Service(new FakePlatform(), revmax, retired: true)
+            .FindPreSapReceiptAsync("123459", new DateTime(2026, 12, 4, 8, 0, 0, DateTimeKind.Utc));
+
+        Assert.Null(found);
+        Assert.Empty(revmax.Asked);
+    }
+
+    private static IConfiguration ShippedSettings()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "ShopInventory.sln")))
+        {
+            dir = dir.Parent;
+        }
+
+        return new ConfigurationBuilder()
+            .AddJsonFile(Path.Combine(dir!.FullName, "ShopInventory", "appsettings.json"))
+            .Build();
+    }
+
     private static RevmaxHistoryFiscalizationService Service(
-        FakePlatform platform, FakeRevmax revmax, bool noLastFilingDate = false)
+        FakePlatform platform, FakeRevmax revmax, bool noLastFilingDate = false, bool retired = false)
     {
         var revmaxSettings = Options.Create(new RevmaxSettings
         {
-            Enabled = true,
+            Enabled = !retired,
             DefaultRefDeviceId = OurRevmaxDevice,
             LastFilingDate = noLastFilingDate ? null : LastFilingDate
         });

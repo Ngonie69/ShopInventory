@@ -5,8 +5,10 @@
 .DESCRIPTION
     Run on KFL-DNS2 in Windows PowerShell 5.1, as an administrator.
 
-    -Provider Revmax   adds Fiscalisation__Provider=Revmax to ShopInventory-API-Blue and -Green. This is
-                       the rollback in docs/operations/revmax-to-platform-cutover.md.
+    -Provider Revmax   is refused. It added Fiscalisation__Provider=Revmax to ShopInventory-API-Blue and
+                       -Green, the rollback in docs/operations/revmax-to-platform-cutover.md. REVMax is
+                       retired (Revmax:Enabled is false) and its device, 22862, is being deregistered, so
+                       there is nothing to roll back to.
     -Provider Platform removes that override, so appsettings.json (Provider=Platform) applies again. Do
                        this once Fiscalisation__ApiKey is set.
 
@@ -30,6 +32,13 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+
+# With REVMax switched off, the REVMax provider answers every document "skipped" with success, and that
+# is recorded as if it were handled: nothing would be filed, and nothing would say so.
+if ($Provider -eq 'Revmax') {
+    throw 'REVMax is retired (Revmax:Enabled is false) and its device, 22862, is being deregistered. There is no REVMax to roll back to.'
+}
+
 $variableName = 'Fiscalisation__Provider'
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 
