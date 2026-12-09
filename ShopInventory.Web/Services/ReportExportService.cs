@@ -815,7 +815,9 @@ public partial class ReportExportService : IReportExportService
     private static void ApplyPrintHeaderFooter(IXLWorksheet ws)
     {
         ws.PageSetup.Header.Left.AddText(CompanyName);
-        ws.PageSetup.Header.Right.AddText(ws.Name);
+        // Excel's own sheet-name field, not the name now: a sheet renamed after this (the management
+        // workbook's "Days" becomes "Raw Data") would otherwise print its old name.
+        ws.PageSetup.Header.Right.AddText(XLHFPredefinedText.SheetName);
         ws.PageSetup.Footer.Left.AddText($"CONFIDENTIAL \u2022 {SystemName}");
         ws.PageSetup.Footer.Right.AddText("Page ");
         ws.PageSetup.Footer.Right.AddText(XLHFPredefinedText.PageNumber);

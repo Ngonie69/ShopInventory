@@ -300,7 +300,7 @@ public sealed class VanDailyReportEmailTests
     }
 
     [Fact]
-    public void The_printed_company_and_page_lines_clear_the_title_bar()
+    public void The_printed_company_and_page_lines_clear_the_title_bar_and_name_the_sheet_as_it_is_called_now()
     {
         var truck = December();
         var report = VanDailyTargetsBuilder.Build(truck, Monday7Dec);
@@ -317,6 +317,8 @@ public sealed class VanDailyReportEmailTests
             var margins = sheet.PageSetup.Margins;
             Assert.True(margins.Top - margins.Header >= 0.35, $"{sheet.Name}: the header line ends past a {margins.Top}\" top margin");
             Assert.True(margins.Bottom - margins.Footer >= 0.35, $"{sheet.Name}: the footer line starts above a {margins.Bottom}\" bottom margin");
+            // Excel's sheet-name field: Raw Data was "Days" when its header was written.
+            Assert.Equal("&A", sheet.PageSetup.Header.Right.GetText(XLHFOccurrence.OddPages));
         });
     }
 
