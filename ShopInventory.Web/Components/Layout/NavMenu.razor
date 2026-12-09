@@ -969,6 +969,17 @@
                                     </span>
                                     <span class="snav-text">Month on Month</span>
                                 </NavLink>
+                                @* Admin only: the targets and the email list are management's. *@
+                                <AuthorizeView Roles="Admin" Context="salesTrackerCtx">
+                                    <Authorized>
+                                        <NavLink class="snav-link sub-link" href="/reports/sales-tracker" Match="NavLinkMatch.All">
+                                            <span class="snav-icon">
+                                                <i class="ph ph-target" aria-hidden="true"></i>
+                                            </span>
+                                            <span class="snav-text">Sales Tracker</span>
+                                        </NavLink>
+                                    </Authorized>
+                                </AuthorizeView>
                             </Authorized>
                         </AuthorizeView>
                         @* A rep's copy is scoped to one business partner they pick; the page

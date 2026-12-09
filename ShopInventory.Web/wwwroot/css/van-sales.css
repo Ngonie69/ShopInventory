@@ -6837,3 +6837,152 @@
     flex-wrap: wrap;
     margin-top: 16px;
 }
+
+/* ==========================================================================
+   Sales tracker (SalesTracker.razor) — `str-`
+   Three tabs on the `vs-` chrome. The tracker tab frames the email as it is
+   sent, on white, because that is how it reads in a mailbox; the targets tab
+   borrows the `vtg-` month bar and editing table from the van targets page.
+   ========================================================================== */
+
+.vs .str-tabs {
+    display: inline-flex;
+    margin-bottom: 18px;
+}
+
+.vs .str-tabs .vsa-seg-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 14px;
+    font-size: 0.84rem;
+}
+
+.vs .str-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 16px;
+}
+
+.vs .str-bar .vs-actions {
+    margin-left: auto;
+}
+
+.vs .str-shown {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--vs-ink);
+}
+
+.vs .str-note {
+    margin: 0 0 10px;
+    font-size: 0.83rem;
+    color: var(--vs-mute-2);
+}
+
+/* The email is light by design; the frame keeps it so in dark theme too. */
+.vs .str-preview {
+    display: block;
+    width: 100%;
+    height: 80vh;
+    min-height: 640px;
+    border: 1px solid var(--vs-divider);
+    border-radius: var(--vs-r-md);
+    background: #ffffff;
+    color-scheme: light;
+}
+
+.vs .str-targets .str-group td {
+    padding-top: 16px;
+    font-size: 0.74rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--vs-mute-2);
+    background: transparent;
+}
+
+.vs .str-targets tbody .vtg-total td {
+    padding: 11px 16px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    color: var(--vs-ink);
+    border-top: 1px solid var(--vs-rule);
+}
+
+.vs .vtg-table .vtg-input.str-days {
+    width: 72px;
+}
+
+.vs .str-emails {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 18px;
+    align-items: start;
+}
+
+.vs .str-card {
+    padding: 18px 20px;
+    border: 1px solid var(--vs-divider);
+    border-radius: var(--vs-r-lg);
+    background: var(--vs-surface);
+}
+
+.vs .str-card-title {
+    margin: 0 0 14px;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--vs-ink);
+}
+
+.vs .str-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 14px;
+    color: var(--vs-ink);
+    font-size: 0.88rem;
+    cursor: pointer;
+}
+
+.vs .str-check input {
+    margin-top: 3px;
+    accent-color: var(--vs-accent);
+}
+
+.vs .str-check > span {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.vs .str-check-note {
+    display: block;
+    margin: 2px 0 0;
+    font-size: 0.8rem;
+    color: var(--vs-mute-2);
+}
+
+.vs .vs-field.str-recipients {
+    height: auto;
+    padding: 9px 11px;
+    resize: vertical;
+    line-height: 1.5;
+}
+
+.vs .str-card-actions {
+    flex-wrap: wrap;
+    margin-top: 14px;
+}
+
+@media (max-width: 900px) {
+    .vs .str-emails {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .vs .str-bar .vs-actions {
+        margin-left: 0;
+    }
+}

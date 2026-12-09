@@ -424,6 +424,7 @@ Reports
     Shop & Vending Analysis  /reports/desktop-sales
     Shop & Vending Review  /reports/desktop-sales/review
     Month on Month  /reports/shop-vending-month-on-month
+    Sales Tracker  /reports/sales-tracker
     Sales Order vs Invoice  /reports/order-fulfillment
     Customer Revenue  /reports/customer-revenue
     Partner Performance  /reports/partner-performance

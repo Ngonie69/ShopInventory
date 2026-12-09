@@ -219,6 +219,9 @@ public static class AuditActions
     public const string SendSalesPerformanceEmail = "SendSalesPerformanceEmail";
     public const string UpdateDailySalesWhatsAppSettings = "UpdateDailySalesWhatsAppSettings";
     public const string SendDailySalesWhatsApp = "SendDailySalesWhatsApp";
+    public const string SaveCounterMonthTargets = "SaveCounterMonthTargets";
+    public const string UpdateSalesTrackerEmailSchedule = "UpdateSalesTrackerEmailSchedule";
+    public const string SendSalesTrackerEmail = "SendSalesTrackerEmail";
 
     // Timesheet actions
     public const string CheckIn = "CheckIn";

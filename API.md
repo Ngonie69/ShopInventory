@@ -2632,6 +2632,54 @@ deleted here stays deleted.
 ```
 ---
 
+### 23c. Sales Tracker
+
+**Base route:** `/api/sales-tracker`  
+**Auth:** Bearer + API access, Admin only
+
+Each shop (by warehouse code) and vending centre (by its business partner code) against its month's
+target, day by day and cumulatively, from the counter sales (van sales are left out). Figures are US
+dollars with VAT; other currencies are listed apart and not counted. Alongside: each vending centre's
+average sales per vendor (vendors are the route customers under the centre's partner), and the units
+and before-VAT value of the "Shamiso new flavours" report product group per outlet.
+
+A month's target is spread over its `targetDays`: all the month's days at the month's length; fewer
+(26 in a 31-day month) spreads it over Monday to Saturday, closed on 25 December and 1 January, so
+Sundays and those days carry no target. December 2026's targets are seeded by the migration that
+creates the table.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/sales-tracker?date=2026-12-08` | The month to `date`; yesterday (CAT) when left out. A day not yet over shows its sales so far against its whole target |
+| GET | `/api/sales-tracker/workbook?date=` | The same as an Excel workbook: Summary, Daily, Day by day, Vending productivity, Vendors, Shamiso and Targets sheets |
+| GET | `/api/sales-tracker/email-preview?cadence=daily&date=` | The email as it would be sent, as `text/html`. `monthly` runs to `date`'s month end, or yesterday if sooner |
+| GET | `/api/sales-tracker/targets?month=2026-12-01` | The month's targets, with every active shop and vending centre that has none yet |
+| PUT | `/api/sales-tracker/targets` | Replaces the month's whole set: each outlet listed is set, any other the month had is cleared |
+| GET | `/api/sales-tracker/email-schedule` | Whether the daily and monthly emails are on, the recipients, and the last day and month sent |
+| PUT | `/api/sales-tracker/email-schedule` | Switches them and saves the recipients (at most 25; at least one to switch either on) |
+| POST | `/api/sales-tracker/email` | Sends now to the saved recipients, or to `recipients` when given, whether or not the schedule is on. `cadence` is `daily` (default) or `monthly`; `asOf` defaults to yesterday, or last month; a day after today is refused |
+
+The `sales-tracker-email` job runs at 07:45 CAT. With `monthly` on it sends the month just ended on
+the 1st (catching up for three days if a run was missed); with `daily` on it sends yesterday, except a
+month's last day while `monthly` is on. Each is sent once per day or month. One email per recipient,
+with the workbook attached.
+
+```json
+{
+  "month": "2026-12-01",
+  "targets": [
+    { "business": "shops", "code": "KEFSHOP", "label": "Kefalos Factory Shop",
+      "targetExclVat": 108627.02, "targetInclVat": 125464.21, "targetDays": 26, "sortOrder": 1 },
+    { "business": "vending", "code": "COR008", "label": "Cortina Bulawayo Vending",
+      "targetExclVat": 88831.23, "targetInclVat": 102600.07, "targetDays": 31, "sortOrder": 1 }
+  ]
+}
+```
+
+`targetExclVat` is worked out at the VAT rate when left out; `targetDays` defaults to the month's length.
+
+---
+
 ### 24. Statements
 
 **Base route:** `/api/Statement`  

@@ -1,0 +1,377 @@
+@page "/reports/sales-tracker"
+@* Admin: the targets and the email list are management's, and the API's endpoints are Admin only. *@
+@attribute [Authorize(Roles = "Admin")]
+@rendermode InteractiveServer
+@using ShopInventory.Web.Features.SalesTracker
+
+<PageTitle>Sales Tracker - Shop Inventory</PageTitle>
+
+@* The shop and vending sales tracker, in three tabs.
+
+   Tracker: the email exactly as it goes out, for any day (the month to that day) or any month (final),
+   in a sandboxed frame so neither the app's styles nor anything in it can reach across. The Excel it
+   attaches downloads from the same bar.
+   Targets: each shop and vending centre's month, with VAT and before it, and the days it is spread over.
+   Emails: the daily tracker at 07:45 for yesterday, the final month-end report on the 1st, and who gets them.
+
+   Carried by the `str-` block in wwwroot/css/van-sales.css on the shared `vs-` chrome. *@
+
+<div class="vs str">
+
+    <div class="vs-head vsk-head">
+        <div>
+            <div class="vsk-crumb">Reports / Sales tracker</div>
+            <h2 class="vs-title">Sales tracker</h2>
+            <p class="vs-subtitle">
+                Each shop and vending centre against its month's target, day by day and cumulatively, with
+                each vending centre's average per vendor and the Shamiso new flavours. The same tracker goes out
+                by email every morning, and as a final report when the month ends.
+            </p>
+        </div>
+    </div>
+
+    <div class="vsa-seg str-tabs" role="tablist" aria-label="Sales tracker">
+        <button type="button" role="tab" id="str-tab-tracker" class="vsa-seg-btn @(tab == TrackerTab ? "vsa-seg-on" : null)"
+                aria-selected="@(tab == TrackerTab)" @onclick="() => OpenAsync(TrackerTab)">
+            <i class="ph ph-chart-line-up" aria-hidden="true"></i> Tracker
+        </button>
+        <button type="button" role="tab" id="str-tab-targets" class="vsa-seg-btn @(tab == TargetsTab ? "vsa-seg-on" : null)"
+                aria-selected="@(tab == TargetsTab)" @onclick="() => OpenAsync(TargetsTab)">
+            <i class="ph ph-target" aria-hidden="true"></i> Targets
+        </button>
+        <button type="button" role="tab" id="str-tab-emails" class="vsa-seg-btn @(tab == EmailsTab ? "vsa-seg-on" : null)"
+                aria-selected="@(tab == EmailsTab)" @onclick="() => OpenAsync(EmailsTab)">
+            <i class="ph ph-envelope-simple" aria-hidden="true"></i> Emails
+        </button>
+    </div>
+
+    @if (tab == TrackerTab)
+    {
+        <div class="vs-filters str-bar">
+            <div class="vsa-seg" role="group" aria-label="Daily or month end">
+                <button type="button" id="str-daily" class="vsa-seg-btn @(IsMonthly ? null : "vsa-seg-on")"
+                        aria-pressed="@(!IsMonthly)" @onclick="() => SetCadenceAsync(SalesTrackerApi.Daily)" disabled="@previewLoading">Daily</button>
+                <button type="button" id="str-monthly" class="vsa-seg-btn @(IsMonthly ? "vsa-seg-on" : null)"
+                        aria-pressed="@IsMonthly" @onclick="() => SetCadenceAsync(SalesTrackerApi.Monthly)" disabled="@previewLoading">Month end</button>
+            </div>
+            <div class="vtg-month" role="group" aria-label="@(IsMonthly ? "Month" : "Day")">
+                <button type="button" class="vs-btn vtg-step" id="str-prev" @onclick="() => StepAsync(-1)"
+                        disabled="@previewLoading" aria-label="@(IsMonthly ? "Previous month" : "Previous day")">
+                    <i class="ph ph-caret-left" aria-hidden="true"></i>
+                </button>
+                <NocturneDateField Date="day" DateChanged="OnDayChangedAsync" Disabled="previewLoading"
+                                   Id="str-day" AriaLabel="@(IsMonthly ? "Any day in the month" : "Day")" />
+                <button type="button" class="vs-btn vtg-step" id="str-next" @onclick="() => StepAsync(1)"
+                        disabled="@(previewLoading || !CanStepForward)" aria-label="@(IsMonthly ? "Next month" : "Next day")">
+                    <i class="ph ph-caret-right" aria-hidden="true"></i>
+                </button>
+            </div>
+            <div class="str-shown" id="str-shown">@ShownLabel</div>
+            <div class="vs-actions">
+                <button type="button" class="vs-btn" id="str-download" @onclick="DownloadAsync" disabled="@(downloading || previewLoading)">
+                    <i class="ph ph-microsoft-excel-logo" aria-hidden="true"></i>
+                    @(downloading ? "Building…" : "Download Excel")
+                </button>
+            </div>
+        </div>
+
+        @if (previewError is not null)
+        {
+            <div class="vs-notice" role="alert" id="str-preview-error">@previewError</div>
+        }
+
+        @if (previewLoading)
+        {
+            <div class="vs-loading">
+                <MudProgressCircular Indeterminate="true" Size="Size.Small" />
+                <span>Adding up the shops and vending centres…</span>
+            </div>
+        }
+        else if (previewHtml is not null)
+        {
+            <p class="str-note">
+                This is the email as it goes out, to whoever is on the Emails tab. Figures include VAT and are in
+                US dollars; sales in other currencies are noted at its foot.
+            </p>
+            @* sandbox with no allowances: no scripts, no forms, no reaching the app. *@
+            <iframe class="str-preview" id="str-preview" sandbox="" title="Sales tracker email" srcdoc="@PreviewDocument"></iframe>
+        }
+    }
+    else if (tab == TargetsTab)
+    {
+        <div class="vs-filters vtg-bar">
+            <div class="vtg-month" role="group" aria-label="Month">
+                <button type="button" class="vs-btn vtg-step" id="str-month-prev" @onclick="() => MoveMonthAsync(-1)"
+                        disabled="@(targetsLoading || targetsSaving)" aria-label="Previous month">
+                    <i class="ph ph-caret-left" aria-hidden="true"></i>
+                </button>
+                <div class="vtg-month-label" id="str-month">@targetMonth.ToString("MMMM yyyy", Invariant)</div>
+                <button type="button" class="vs-btn vtg-step" id="str-month-next" @onclick="() => MoveMonthAsync(1)"
+                        disabled="@(targetsLoading || targetsSaving)" aria-label="Next month">
+                    <i class="ph ph-caret-right" aria-hidden="true"></i>
+                </button>
+                @if (targetMonth != ThisMonth)
+                {
+                    <button type="button" class="vs-btn" @onclick="() => GoToMonthAsync(ThisMonth)" disabled="@(targetsLoading || targetsSaving)">This month</button>
+                }
+            </div>
+            @if (targets is not null)
+            {
+                <div class="vtg-days">@targets.DaysInMonth days · VAT @((targets.VatRate * 100m).ToString("0.##", Invariant))%</div>
+            }
+        </div>
+
+        @if (targetsError is not null)
+        {
+            <div class="vs-notice" role="alert" id="str-targets-error">@targetsError</div>
+        }
+
+        @if (targetsStatus is not null)
+        {
+            <div class="vtg-ok" role="status" id="str-targets-status">
+                <i class="ph ph-check-circle" aria-hidden="true"></i>
+                @targetsStatus
+            </div>
+        }
+
+        @if (targetsLoading && targets is null)
+        {
+            <div class="vs-loading">
+                <MudProgressCircular Indeterminate="true" Size="Size.Small" />
+                <span>Reading the targets…</span>
+            </div>
+        }
+        else if (targets is not null)
+        {
+            var shops = RowsOf("shops").ToList();
+            var vending = RowsOf("vending").ToList();
+
+            <div class="vs-summary" id="str-kpis">
+                <div class="vs-summary-cell">
+                    <div class="vs-summary-value">@Whole(SumIncl(targetRows))</div>
+                    <div class="vs-summary-label">Month target with VAT · @Whole(SumExcl(targetRows)) before VAT</div>
+                </div>
+                <div class="vs-summary-cell">
+                    <div class="vs-summary-value">@Whole(SumIncl(shops))</div>
+                    <div class="vs-summary-label">Shops · @Money(PerDayOf(shops)) a day</div>
+                </div>
+                <div class="vs-summary-cell">
+                    <div class="vs-summary-value">@Whole(SumIncl(vending))</div>
+                    <div class="vs-summary-label">Vending · @Money(PerDayOf(vending)) a day</div>
+                </div>
+            </div>
+
+            <div class="vs-table-wrap">
+                <table class="vs-table vtg-table str-targets" id="str-targets">
+                    <thead>
+                        <tr>
+                            <th>Outlet</th>
+                            <th class="vs-num">Share</th>
+                            <th class="vs-num">Target with VAT</th>
+                            <th class="vs-num">Before VAT</th>
+                            <th class="vs-num">Days</th>
+                            <th class="vs-num">Daily target</th>
+                            <th>Set by</th>
+                        </tr>
+                    </thead>
+                    @foreach (var (title, rows) in new[] { ("Shops", shops), ("Vending", vending) })
+                    {
+                        <tbody>
+                            <tr class="str-group">
+                                <td colspan="7">@title</td>
+                            </tr>
+                            @if (rows.Count == 0)
+                            {
+                                <tr>
+                                    <td colspan="7" class="vtg-meta">No @title.ToLowerInvariant() to set targets for.</td>
+                                </tr>
+                            }
+                            @foreach (var row in rows)
+                            {
+                                var current = row;
+                                <tr class="@(current.IsChanged ? "vtg-changed" : null)" data-outlet="@current.Code">
+                                    <td>
+                                        <div class="vs-primary">@current.Label</div>
+                                        <div class="vtg-meta">@current.Code@(string.IsNullOrWhiteSpace(current.Hint) ? null : $" · {current.Hint}")</div>
+                                    </td>
+                                    <td class="vs-num">@Percent(Share(current))</td>
+                                    <td class="vs-num">
+                                        <input class="vs-field vtg-input" type="number" min="0" step="0.01" inputmode="decimal"
+                                               aria-label="@current.Label month target with VAT" placeholder="No target"
+                                               value="@(current.Incl?.ToString("0.##", Invariant))"
+                                               @oninput="e => current.ReadIncl(e.Value?.ToString())" disabled="@targetsSaving" />
+                                    </td>
+                                    <td class="vs-num">
+                                        <input class="vs-field vtg-input" type="number" min="0" step="0.01" inputmode="decimal"
+                                               aria-label="@current.Label month target before VAT"
+                                               placeholder="@(ExclOf(current) is { } derived ? derived.ToString("0.00", Invariant) : null)"
+                                               value="@(current.Excl?.ToString("0.##", Invariant))"
+                                               @oninput="e => current.ReadExcl(e.Value?.ToString())" disabled="@(targetsSaving || current.Incl is not > 0)" />
+                                    </td>
+                                    <td class="vs-num">
+                                        <input class="vs-field vtg-input str-days" type="number" min="1" max="@targets.DaysInMonth" step="1" inputmode="numeric"
+                                               aria-label="@current.Label days the target is spread over"
+                                               placeholder="@targets.DaysInMonth"
+                                               value="@current.Days"
+                                               @oninput="e => current.ReadDays(e.Value?.ToString())" disabled="@(targetsSaving || current.Incl is not > 0)" />
+                                    </td>
+                                    <td class="vs-num">@Money(PerDay(current))</td>
+                                    <td class="vtg-meta">
+                                        @if (current.IsChanged)
+                                        {
+                                            <span class="vs-chip vs-chip-warn">Not saved</span>
+                                        }
+                                        else if (current.UpdatedByName is not null)
+                                        {
+                                            @current.UpdatedByName<br />@Stamp(current.UpdatedAtUtc)
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                            <tr class="vtg-total">
+                                <td>Total @title.ToLowerInvariant()</td>
+                                <td class="vs-num">@Percent(SumIncl(rows) is > 0 && SumIncl(targetRows) is > 0 and var all ? SumIncl(rows) / all * 100m : null)</td>
+                                <td class="vs-num">@Money(SumIncl(rows))</td>
+                                <td class="vs-num">@Money(SumExcl(rows))</td>
+                                <td></td>
+                                <td class="vs-num">@Money(PerDayOf(rows))</td>
+                                <td></td>
+                            </tr>
+                        </tbody>
+                    }
+                    <tfoot>
+                        <tr class="vtg-total">
+                            <td>Grand total</td>
+                            <td></td>
+                            <td class="vs-num">@Money(SumIncl(targetRows))</td>
+                            <td class="vs-num">@Money(SumExcl(targetRows))</td>
+                            <td></td>
+                            <td class="vs-num">@Money(PerDayOf(targetRows))</td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <p class="vtg-note">
+                Leave the target with VAT blank for an outlet with no target. Before VAT is worked out at the VAT
+                rate when left blank; enter it where management's figure differs. Days is how many days the target
+                is spread over: all @targets.DaysInMonth when left blank; fewer, such as 26, spreads it over Monday to
+                Saturday, closed on Christmas Day and New Year's Day. The daily target is the month's target over
+                its days.
+            </p>
+
+            <div class="vs-actions vtg-actions">
+                <button type="button" class="vs-btn vs-btn-accent" id="str-save" @onclick="SaveTargetsAsync" disabled="@(targetsSaving || !TargetsDirty)">
+                    <i class="ph ph-floppy-disk" aria-hidden="true"></i>
+                    @(targetsSaving ? "Saving…" : $"Save {targetMonth.ToString("MMMM", Invariant)}")
+                </button>
+                <button type="button" class="vs-btn" id="str-copy" @onclick="CopyPreviousAsync" disabled="@(targetsSaving || targetsLoading)">
+                    <i class="ph ph-copy" aria-hidden="true"></i>
+                    Copy @targetMonth.AddMonths(-1).ToString("MMMM", Invariant)'s targets
+                </button>
+                @if (TargetsDirty)
+                {
+                    <button type="button" class="vs-btn" id="str-undo" @onclick="UndoTargets" disabled="@targetsSaving">Undo changes</button>
+                }
+            </div>
+        }
+    }
+    else
+    {
+        @if (emailError is not null)
+        {
+            <div class="vs-notice" role="alert" id="str-email-error">@emailError</div>
+        }
+
+        @if (emailStatus is not null)
+        {
+            <div class="vtg-ok" role="status" id="str-email-status">
+                <i class="ph ph-check-circle" aria-hidden="true"></i>
+                @emailStatus
+            </div>
+        }
+
+        @if (scheduleLoading && schedule is null)
+        {
+            <div class="vs-loading">
+                <MudProgressCircular Indeterminate="true" Size="Size.Small" />
+                <span>Reading the email settings…</span>
+            </div>
+        }
+        else if (schedule is not null)
+        {
+            <div class="str-emails">
+                <section class="str-card" aria-labelledby="str-when">
+                    <h3 class="str-card-title" id="str-when">What goes out</h3>
+
+                    <label class="str-check">
+                        <input type="checkbox" id="str-daily-on" @bind="dailyOn" disabled="@scheduleSaving" />
+                        <span>
+                            <b>Daily tracker</b>
+                            <span class="str-check-note">Every morning at 07:45: the month to yesterday, each shop and vending centre against its target that day and so far.</span>
+                            @if (schedule.LastDailySentFor is { } lastDaily)
+                            {
+                                <span class="str-check-note">Last sent for @lastDaily.ToString("ddd d MMM yyyy", Invariant).</span>
+                            }
+                        </span>
+                    </label>
+
+                    <label class="str-check">
+                        <input type="checkbox" id="str-monthly-on" @bind="monthlyOn" disabled="@scheduleSaving" />
+                        <span>
+                            <b>Month-end report</b>
+                            <span class="str-check-note">On the 1st at 07:45: the month just ended, final. While it is on, the daily tracker skips the month's last day, which would be the same figures.</span>
+                            @if (schedule.LastMonthlySentFor is { } lastMonthly)
+                            {
+                                <span class="str-check-note">Last sent for @lastMonthly.ToString("MMMM yyyy", Invariant).</span>
+                            }
+                        </span>
+                    </label>
+
+                    <label class="vs-filter-label" for="str-recipients">Recipients</label>
+                    <textarea class="vs-field str-recipients" id="str-recipients" rows="5" @bind="recipientsText" @bind:event="oninput"
+                              placeholder="One email address a line" disabled="@scheduleSaving"></textarea>
+                    <div class="str-check-note">
+                        Each recipient gets their own email, with the Excel workbook attached.
+                        @if (schedule.UpdatedBy is not null)
+                        {
+                            <span> Last changed by @schedule.UpdatedBy @Stamp(schedule.UpdatedAtUtc).</span>
+                        }
+                    </div>
+
+                    <div class="vs-actions str-card-actions">
+                        <button type="button" class="vs-btn vs-btn-accent" id="str-save-emails" @onclick="SaveScheduleAsync" disabled="@(scheduleSaving || !ScheduleDirty)">
+                            <i class="ph ph-floppy-disk" aria-hidden="true"></i>
+                            @(scheduleSaving ? "Saving…" : "Save")
+                        </button>
+                    </div>
+                </section>
+
+                <section class="str-card" aria-labelledby="str-now">
+                    <h3 class="str-card-title" id="str-now">Send now</h3>
+                    <p class="str-check-note">
+                        To the saved recipients, whether or not the schedule is on. A send now does not stop the
+                        morning's email.
+                    </p>
+                    <div class="vs-actions str-card-actions">
+                        <button type="button" class="vs-btn" id="str-send-daily" @onclick="() => SendNowAsync(SalesTrackerApi.Daily)"
+                                disabled="@(sending is not null || schedule.Recipients.Count == 0)">
+                            <i class="ph ph-paper-plane-tilt" aria-hidden="true"></i>
+                            @(sending == SalesTrackerApi.Daily ? "Sending…" : $"Send {Yesterday.ToString("ddd d MMM", Invariant)}'s tracker")
+                        </button>
+                        <button type="button" class="vs-btn" id="str-send-monthly" @onclick="() => SendNowAsync(SalesTrackerApi.Monthly)"
+                                disabled="@(sending is not null || schedule.Recipients.Count == 0)">
+                            <i class="ph ph-paper-plane-tilt" aria-hidden="true"></i>
+                            @(sending == SalesTrackerApi.Monthly ? "Sending…" : $"Send {ThisMonth.AddMonths(-1).ToString("MMMM", Invariant)}'s report")
+                        </button>
+                    </div>
+                    @if (schedule.Recipients.Count == 0)
+                    {
+                        <p class="str-check-note">Save at least one recipient first.</p>
+                    }
+                </section>
+            </div>
+        }
+    }
+</div>
