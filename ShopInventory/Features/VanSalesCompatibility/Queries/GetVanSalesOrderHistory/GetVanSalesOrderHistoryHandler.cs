@@ -295,6 +295,7 @@ public sealed class GetVanSalesOrderHistoryHandler(
         var byDocEntry = new Dictionary<int, Invoice>();
         var readInFull = 0;
         var added = 0;
+        var readWholeBehind = 0;
 
         foreach (var cardCode in effectiveCustomerCodes)
         {
@@ -322,6 +323,7 @@ public sealed class GetVanSalesOrderHistoryHandler(
 
             readInFull += window.ReadInFull ? 1 : 0;
             added += window.AddedSinceLastRead;
+            readWholeBehind += window.ReadWholeBehind ? 1 : 0;
 
             foreach (var invoice in window.Invoices)
             {
@@ -343,7 +345,8 @@ public sealed class GetVanSalesOrderHistoryHandler(
             byDocEntry.Values.ToList(),
             effectiveCustomerCodes.Count,
             readInFull,
-            added);
+            added,
+            readWholeBehind);
     }
 
     /// <summary>
@@ -370,7 +373,7 @@ public sealed class GetVanSalesOrderHistoryHandler(
 
         logger.Log(
             level,
-            "Van invoice history for {UserId} from {From:yyyy-MM-dd} to {To:yyyy-MM-dd} listed {InvoiceCount} invoices: SAP {SapMs:F0} ms with {ReadInFull} of {Windows} windows read whole and {Added} invoices topped up, local {LocalMs:F0} ms",
+            "Van invoice history for {UserId} from {From:yyyy-MM-dd} to {To:yyyy-MM-dd} listed {InvoiceCount} invoices: SAP {SapMs:F0} ms with {ReadInFull} of {Windows} windows read whole and {Added} invoices topped up, local {LocalMs:F0} ms; {ReadWholeBehind} read whole behind the call",
             userId,
             sapFromDate,
             sapToDate,
@@ -379,7 +382,8 @@ public sealed class GetVanSalesOrderHistoryHandler(
             read.ReadInFull,
             read.Windows,
             read.AddedSinceLastRead,
-            localElapsed.TotalMilliseconds);
+            localElapsed.TotalMilliseconds,
+            read.ReadWholeBehind);
     }
 
     /// <summary>The SAP half of an invoice history, and how much of it SAP was asked for.</summary>
@@ -387,11 +391,13 @@ public sealed class GetVanSalesOrderHistoryHandler(
     /// <param name="Windows">How many windows were read, one per code in scope.</param>
     /// <param name="ReadInFull">How many of them SAP was asked for whole.</param>
     /// <param name="AddedSinceLastRead">How many invoices the top-ups of the others brought in.</param>
+    /// <param name="ReadWholeBehind">How many of the topped-up ones are being read whole again in the background.</param>
     private sealed record ScopedInvoiceRead(
         List<Invoice> Invoices,
         int Windows,
         int ReadInFull,
-        int AddedSinceLastRead);
+        int AddedSinceLastRead,
+        int ReadWholeBehind);
 
     /// <summary>
     /// The fiscal transaction behind each invoice number, where there is one.

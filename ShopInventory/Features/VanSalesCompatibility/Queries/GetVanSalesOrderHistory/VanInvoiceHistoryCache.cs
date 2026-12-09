@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Globalization;
 using Microsoft.Extensions.Caching.Memory;
 using ShopInventory.Common;
@@ -27,13 +29,23 @@ namespace ShopInventory.Features.VanSalesCompatibility.Queries.GetVanSalesOrderH
 /// </para>
 /// <para>
 /// <b>What <see cref="FullReadLifetime"/> bounds.</b> Two things a top-up cannot see. A header edited
-/// by hand in SAP after posting (customer reference, due date) shows its old value until the next full
-/// read. And the top-up assumes invoices become visible in DocEntry order. SAP takes the number inside
-/// the transaction that adds the document, so that should hold; if it ever did not, an invoice could be
-/// skipped until the next full read brings it back.
+/// by hand in SAP after posting (customer reference, due date) shows its old value until the window is
+/// next read whole. And the top-up assumes invoices become visible in DocEntry order. SAP takes the
+/// number inside the transaction that adds the document, so that should hold; if it ever did not, an
+/// invoice could be skipped until the next full read brings it back.
 /// </para>
 /// <para>
-/// <b>Joined and detached.</b> Reads of one window run one at a time, and a call that arrives while
+/// <b>Read whole behind the call, not in front of it.</b> Once its full read is
+/// <see cref="FullReadLifetime"/> old, a window is still answered from memory and a top-up, and is read
+/// whole again in the background for the calls after it. Reps open their history every 45 to 100
+/// minutes, so most calls used to arrive after the hour and wait for the whole window: on 9 Dec 2026,
+/// 42 of the 62 calls slower than a second re-read a window this process already held, 9 to 30 s each
+/// at about 60 ms an invoice. Now the rep waits for the top-up. A hand edit in SAP reaches the handset
+/// one call later than it did. Past <see cref="StaleServeLimit"/> the call reads the window whole
+/// itself, as every call past the hour used to.
+/// </para>
+/// <para>
+/// <b>Joined and detached.</b> Calls for one window run one at a time, and a call that arrives while
 /// one is running waits for it instead of starting another. The read runs on its own time budget
 /// rather than the caller's token, as <see cref="SingleFlight"/> does everywhere. In the two weeks of
 /// API logs read, 114 of these calls were given up by the caller, and the full read each walked away
@@ -41,8 +53,17 @@ namespace ShopInventory.Features.VanSalesCompatibility.Queries.GetVanSalesOrderH
 /// the retry is a top-up.
 /// </para>
 /// <para>
-/// A window that reaches the ceiling is never kept. Its oldest invoices were never read, and a
-/// top-up cannot fill them in, so it is read whole every time, as before.
+/// The read behind runs apart from the calls, at most one per window, so a top-up can overlap it. That
+/// is safe for the same reason a top-up is enough. The re-read window's watermark is the highest
+/// DocEntry the re-read saw, so an invoice that arrived after it started is above it and the next
+/// top-up brings it in. A window is never replaced by one whose full read is older, so a top-up that
+/// finishes after the re-read does not put the old window back.
+/// </para>
+/// <para>
+/// A window that reaches the ceiling on a call's full read is never kept. Its oldest invoices were never
+/// read, and a top-up cannot fill them in, so it is read whole every time, as before. A read behind
+/// that reaches the ceiling leaves the held window alone: that window was read whole under the ceiling
+/// and has been topped up since, so it is complete, and the re-read is not.
 /// </para>
 /// <para>
 /// Held invoices are shared by every call that reads them. They are never changed after SAP returns
@@ -54,13 +75,24 @@ public sealed class VanInvoiceHistoryCache(
     TimeProvider timeProvider,
     ILogger<VanInvoiceHistoryCache> logger)
 {
-    /// <summary>How long a full read is topped up before the window is read whole again.</summary>
+    /// <summary>How old a window's full read may be before it is read whole again, behind the call.</summary>
     /// <remarks>
     /// The route took about 500 calls a working day across the fleet, so a van's window is usually
-    /// asked for again well inside the hour. An hour is also short enough that a hand edit in SAP
-    /// reaches the handset the same hour.
+    /// asked for again within an hour or two. An hour keeps a hand edit in SAP within about one call of
+    /// the hour that follows it.
     /// </remarks>
     internal static readonly TimeSpan FullReadLifetime = TimeSpan.FromMinutes(60);
+
+    /// <summary>
+    /// How old a window's full read may be and still answer a call from memory while it is read whole
+    /// again behind the call.
+    /// </summary>
+    /// <remarks>
+    /// A read behind takes seconds, so a window normally outlives the hour by a single call. This bounds
+    /// the rest: a read behind that SAP keeps refusing, or a van nobody asked about all afternoon. Past
+    /// it the caller waits for the full read.
+    /// </remarks>
+    internal static readonly TimeSpan StaleServeLimit = TimeSpan.FromHours(4);
 
     /// <summary>The most invoices one top-up asks for.</summary>
     /// <remarks>
@@ -76,6 +108,8 @@ public sealed class VanInvoiceHistoryCache(
     internal static readonly TimeSpan TopUpBudget = TimeSpan.FromSeconds(60);
 
     private readonly SingleFlight _reads = new();
+    private readonly ConcurrentDictionary<string, Lazy<Task>> _readsBehind = new(StringComparer.Ordinal);
+    private readonly Lock _keepGate = new();
 
     /// <summary>
     /// The invoices <paramref name="cardCode"/> holds between <paramref name="fromDate"/> and
@@ -85,7 +119,10 @@ public sealed class VanInvoiceHistoryCache(
     /// <param name="fromDate">The window's first document date.</param>
     /// <param name="toDate">The window's last document date.</param>
     /// <param name="ceiling">The most invoices a window may list.</param>
-    /// <param name="read">How to ask SAP for the window, or for what it gained after a DocEntry.</param>
+    /// <param name="read">
+    /// How to ask SAP for the window, or for what it gained after a DocEntry. It may be called after the
+    /// call that gave it has ended, by the read behind.
+    /// </param>
     /// <param name="cancellationToken">Stops this caller waiting. The read itself carries on.</param>
     public Task<VanInvoiceWindow> ReadAsync(
         string cardCode,
@@ -104,13 +141,17 @@ public sealed class VanInvoiceHistoryCache(
             CultureInfo.InvariantCulture,
             $"van-invoice-history|{cardCode}|{fromDate:yyyy-MM-dd}|{toDate:yyyy-MM-dd}");
 
+    /// <summary>The read behind running for <paramref name="key"/>, or a finished task when none is. For tests.</summary>
+    internal Task ReadBehindOf(string key) =>
+        _readsBehind.TryGetValue(key, out var flight) ? flight.Value : Task.CompletedTask;
+
     private async Task<VanInvoiceWindow> RefreshAsync(string key, int ceiling, VanInvoiceWindowRead read)
     {
         var now = timeProvider.GetUtcNow().UtcDateTime;
 
         if (memoryCache.TryGetValue(key, out HeldWindow? held)
             && held is not null
-            && now - held.ReadInFullAtUtc < FullReadLifetime)
+            && now - held.ReadInFullAtUtc < StaleServeLimit)
         {
             using var topUpBudget = new CancellationTokenSource(TopUpBudget);
             var added = await read(held.Watermark, TopUpCeiling, topUpBudget.Token);
@@ -118,8 +159,16 @@ public sealed class VanInvoiceHistoryCache(
             if (added.Count < TopUpCeiling)
             {
                 var toppedUp = held.With(added);
-                Keep(key, toppedUp, now);
-                return toppedUp.Answer(ceiling, readInFull: false, added.Count);
+
+                // What is held now: this window, or a newer full read that landed while the top-up was out.
+                var kept = Keep(key, toppedUp, now);
+                var readWholeBehind = now - kept.ReadInFullAtUtc >= FullReadLifetime;
+                if (readWholeBehind)
+                {
+                    ReadWholeBehind(key, ceiling, read);
+                }
+
+                return toppedUp.Answer(ceiling, readInFull: false, added.Count, readWholeBehind);
             }
 
             logger.LogInformation(
@@ -138,24 +187,101 @@ public sealed class VanInvoiceHistoryCache(
         }
         else
         {
-            memoryCache.Remove(key);
+            lock (_keepGate)
+            {
+                memoryCache.Remove(key);
+            }
         }
 
-        return window.Answer(ceiling, readInFull: true, addedSinceLastRead: 0);
+        return window.Answer(ceiling, readInFull: true, addedSinceLastRead: 0, readWholeBehind: false);
     }
 
-    private void Keep(string key, HeldWindow window, DateTime now)
+    /// <summary>Starts reading <paramref name="key"/> whole in the background, unless that is already running.</summary>
+    private void ReadWholeBehind(string key, int ceiling, VanInvoiceWindowRead read)
     {
-        // Relative to the cache's own clock: the age check above uses this class's clock, and the
-        // expiry here only has to let go of the memory around the time that check would refuse it.
-        var remaining = window.ReadInFullAtUtc + FullReadLifetime - now;
-        if (remaining <= TimeSpan.Zero)
+        Lazy<Task> flight = null!;
+        flight = new Lazy<Task>(() => Task.Run(async () =>
         {
-            memoryCache.Remove(key);
-            return;
-        }
+            try
+            {
+                await ReadWholeAsync(key, ceiling, read);
+            }
+            finally
+            {
+                // Only this flight: a later one under the same key must not be dropped by this one ending.
+                _readsBehind.TryRemove(new KeyValuePair<string, Lazy<Task>>(key, flight));
+            }
+        }));
 
-        memoryCache.Set(key, window, remaining);
+        _ = _readsBehind.GetOrAdd(key, flight).Value;
+    }
+
+    /// <summary>The read behind itself. It never throws: a failure leaves the held window to be topped up.</summary>
+    private async Task ReadWholeAsync(string key, int ceiling, VanInvoiceWindowRead read)
+    {
+        // Stamped with when the read began, so whatever arrived while it ran counts as after it.
+        var startedAtUtc = timeProvider.GetUtcNow().UtcDateTime;
+        var started = Stopwatch.GetTimestamp();
+
+        try
+        {
+            using var budget = new CancellationTokenSource(FullReadBudget);
+            var invoices = await read(null, ceiling, budget.Token);
+
+            if (invoices.Count >= ceiling)
+            {
+                logger.LogWarning(
+                    "Reading {HistoryKey} whole behind the call reached the {Ceiling} invoice ceiling, so the held window, topped up since its last full read, is kept instead",
+                    key,
+                    ceiling);
+                return;
+            }
+
+            Keep(key, HeldWindow.From(invoices, startedAtUtc), timeProvider.GetUtcNow().UtcDateTime);
+
+            logger.LogInformation(
+                "Read {HistoryKey} whole behind the call: {InvoiceCount} invoices in {ElapsedMs:F0} ms",
+                key,
+                invoices.Count,
+                Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(
+                exception,
+                "Could not read {HistoryKey} whole behind the call after {ElapsedMs:F0} ms; the held window stays and the next call tries again",
+                key,
+                Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+        }
+    }
+
+    /// <summary>
+    /// Holds <paramref name="window"/> unless a newer full read of the same window is already held, and
+    /// returns whichever is held afterwards.
+    /// </summary>
+    private HeldWindow Keep(string key, HeldWindow window, DateTime now)
+    {
+        lock (_keepGate)
+        {
+            if (memoryCache.TryGetValue(key, out HeldWindow? current)
+                && current is not null
+                && current.ReadInFullAtUtc > window.ReadInFullAtUtc)
+            {
+                return current;
+            }
+
+            // Relative to the cache's own clock: the age check above uses this class's clock, and the
+            // expiry here only has to let go of the memory around the time that check would refuse it.
+            var remaining = window.ReadInFullAtUtc + StaleServeLimit - now;
+            if (remaining <= TimeSpan.Zero)
+            {
+                memoryCache.Remove(key);
+                return window;
+            }
+
+            memoryCache.Set(key, window, remaining);
+            return window;
+        }
     }
 
     /// <summary>
@@ -188,14 +314,15 @@ public sealed class VanInvoiceHistoryCache(
             };
         }
 
-        public VanInvoiceWindow Answer(int ceiling, bool readInFull, int addedSinceLastRead) =>
+        public VanInvoiceWindow Answer(int ceiling, bool readInFull, int addedSinceLastRead, bool readWholeBehind) =>
             new(
                 Invoices.Take(ceiling).ToList(),
                 readInFull,
                 addedSinceLastRead,
                 // A full read that fills the ceiling may have left invoices behind it. A topped-up one
                 // is only held when its full read did not, so it is short only once it outgrows it.
-                HitCeiling: readInFull ? Invoices.Count >= ceiling : Invoices.Count > ceiling);
+                HitCeiling: readInFull ? Invoices.Count >= ceiling : Invoices.Count > ceiling,
+                readWholeBehind);
 
         private static IReadOnlyList<Invoice> NewestFirst(IEnumerable<Invoice> invoices) =>
             invoices

@@ -14,8 +14,13 @@ namespace ShopInventory.Features.VanSalesCompatibility.Queries.GetVanSalesOrderH
 /// <param name="HitCeiling">
 /// True when the window holds more invoices than the ceiling, so the oldest are not listed.
 /// </param>
+/// <param name="ReadWholeBehind">
+/// True when the held window's full read had passed the hour, so it is being read whole again in the
+/// background for the calls after this one. Always false on a full read.
+/// </param>
 public sealed record VanInvoiceWindow(
     IReadOnlyList<Invoice> Invoices,
     bool ReadInFull,
     int AddedSinceLastRead,
-    bool HitCeiling);
+    bool HitCeiling,
+    bool ReadWholeBehind = false);
