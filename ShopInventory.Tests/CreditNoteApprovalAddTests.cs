@@ -151,9 +151,12 @@ public sealed class CreditNoteApprovalAddTests : IDisposable
         Assert.False(Assert.Single(audit.Entries).Success);
     }
 
-    /// <summary>A new credit note can be the one that already credits another held draft.</summary>
+    /// <summary>
+    /// The added draft leaves the held drafts, and the index is told which credit note it became: that
+    /// credit note can be the one that already credits another held draft.
+    /// </summary>
     [Fact]
-    public async Task A_completed_add_clears_the_already_credited_index()
+    public async Task A_completed_add_tells_the_already_credited_index_which_draft_it_added()
     {
         var sap = new RecordingSap(Approved(3110), OpenDraft(88123)) { SaveReturns = 9001, DraftAfterSave = ClosedDraft(88123) };
         var index = new FakeAlreadyCreditedIndex();
@@ -161,7 +164,8 @@ public sealed class CreditNoteApprovalAddTests : IDisposable
         var result = await Handler(sap, new RecordingFiscalisation(), new RecordingAuditService(), index: index).Handle(Command(3110), CancellationToken.None);
 
         Assert.False(result.IsError, string.Join("; ", result.Errors.Select(error => error.Description)));
-        Assert.Equal(1, index.Invalidations);
+        Assert.Equal(88123, Assert.Single(index.Adds).DraftEntry);
+        Assert.Equal(0, index.Invalidations);
     }
 
     [Fact]

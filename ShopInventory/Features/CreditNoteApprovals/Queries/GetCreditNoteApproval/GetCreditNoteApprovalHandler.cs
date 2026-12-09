@@ -56,8 +56,11 @@ public sealed class GetCreditNoteApprovalHandler(
         }
 
         // Started before the labels, which need nothing from them, so the checks cost no wait of their own.
+        // The attachment list needs only the draft too. It used to be read last, after the invoice room,
+        // which made it one more SAP round trip in a row on every drawer with files.
         var alreadyCreditedTask = TryFindAlreadyCreditedAsync(request, draft, cancellationToken);
         var invoiceRoomTask = TryReadInvoiceRoomAsync(request, draft, cancellationToken);
+        var attachmentsTask = TryReadAttachmentsAsync(request.Code, draft, cancellationToken);
 
         var serviceApprover = await TryLookupAsync(() => lookups.GetServiceApproverAsync(cancellationToken), "the service approver");
         var originator = request.OriginatorID is int originatorId
@@ -97,26 +100,42 @@ public sealed class GetCreditNoteApprovalHandler(
 
         (detail.InvoiceRoom, detail.InvoiceRoomMessage) = await invoiceRoomTask;
 
-        if (draft?.AttachmentEntry is int attachmentEntry && attachmentEntry > 0)
+        if (await attachmentsTask is { } attachments)
         {
-            try
-            {
-                var attachment = await sap.GetAttachmentAsync(attachmentEntry, cancellationToken);
-                detail.Attachments = attachment?.Attachments2_Lines?
-                    .OrderBy(line => line.LineNum)
-                    .Select(line => CreditNoteDraftAttachments.ToDto(request.Code, line))
-                    .ToList() ?? [];
-            }
-            catch (Exception exception) when (exception is not OperationCanceledException)
-            {
-                // The rest of the detail is still good; the page says the files could not be listed.
-                logger.LogWarning(exception, "Could not read attachment {AttachmentEntry} for approval request {Code}", attachmentEntry, request.Code);
-                detail.AttachmentsUnavailable = true;
-                detail.AttachmentsMessage = exception is SapRequestRejectedException rejected ? rejected.SapMessage : exception.Message;
-            }
+            (detail.Attachments, detail.AttachmentsUnavailable, detail.AttachmentsMessage) = attachments;
         }
 
         return detail;
+    }
+
+    /// <summary>
+    /// The files on the draft, or null when it has none. A failed read leaves the rest of the detail good:
+    /// the page says the files could not be listed.
+    /// </summary>
+    private async Task<(List<CreditNoteDraftAttachmentDto> Files, bool Unavailable, string? Message)?> TryReadAttachmentsAsync(
+        int code,
+        SAPCreditNote? draft,
+        CancellationToken cancellationToken)
+    {
+        if (draft?.AttachmentEntry is not int attachmentEntry || attachmentEntry <= 0)
+        {
+            return null;
+        }
+
+        try
+        {
+            var attachment = await sap.GetAttachmentAsync(attachmentEntry, cancellationToken);
+            var files = attachment?.Attachments2_Lines?
+                .OrderBy(line => line.LineNum)
+                .Select(line => CreditNoteDraftAttachments.ToDto(code, line))
+                .ToList() ?? [];
+            return (files, false, null);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.LogWarning(exception, "Could not read attachment {AttachmentEntry} for approval request {Code}", attachmentEntry, code);
+            return ([], true, exception is SapRequestRejectedException rejected ? rejected.SapMessage : exception.Message);
+        }
     }
 
     private async Task<List<CreditNoteApprovalDecisionLineDto>> BuildDecisionsAsync(

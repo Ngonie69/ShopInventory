@@ -48,7 +48,22 @@ public interface ICreditNoteAlreadyCreditedIndex
     /// </summary>
     Task<IReadOnlySet<int>> GetHeldDraftEntriesAsync(CancellationToken cancellationToken);
 
-    /// <summary>Forgets the index, so the next read rebuilds it. Called after a decision or an add.</summary>
+    /// <summary>
+    /// SAP recorded a decision on <paramref name="requestCode"/>, a request over <paramref name="draftEntry"/>.
+    /// The index is forgotten only when the decision changes something it holds: the request is one it
+    /// hides, whose status has now moved, or its draft is not among the held drafts, so the Approved queue
+    /// would leave the request out. Any other decision leaves every entry as true as it was.
+    /// </summary>
+    void Decided(int requestCode, int? draftEntry);
+
+    /// <summary>
+    /// <paramref name="draftEntry"/> was added as <paramref name="creditNote"/>, null when the credit note
+    /// could not be read back. The draft leaves the held drafts at once. The index is forgotten only when
+    /// the new credit note also credits another held draft, or cannot be checked for that.
+    /// </summary>
+    void Added(int draftEntry, SAPCreditNote? creditNote);
+
+    /// <summary>Forgets the index, so the next read rebuilds it.</summary>
     void Invalidate();
 }
 
@@ -70,6 +85,14 @@ public interface ICreditNoteAlreadyCreditedIndex
 /// window leaves its draft visible a little longer. The approve and add handlers check afresh every
 /// time, so a stale index never lets a second credit through.
 /// </para>
+/// <para>
+/// A decision or an add made here used to forget the whole index. The Web reloads the list right after
+/// each one, so that reload always paid for a rebuild: about 60 a day on production in December 2026,
+/// each several seconds of held drafts, credit notes and requests read from SAP. Now
+/// <see cref="Decided"/> and <see cref="Added"/> forget it only when the change touches what it holds,
+/// and an add takes its draft out of the held drafts in place. Neither extends the build's
+/// <see cref="Lifetime"/>.
+/// </para>
 /// </remarks>
 public sealed class CreditNoteAlreadyCreditedIndex(
     ISAPServiceLayerClient sap,
@@ -83,6 +106,9 @@ public sealed class CreditNoteAlreadyCreditedIndex(
 
     // Process-wide, because the index is: scoped instances share the one cache entry and so one build.
     private static readonly SemaphoreSlim BuildGate = new(1, 1);
+
+    // Two adds landing together each take out their own draft; one must not undo the other's.
+    private static readonly Lock PatchGate = new();
 
     private static readonly string[] OpenStatuses = [SapApprovalRequestStatuses.Pending, SapApprovalRequestStatuses.Approved];
 
@@ -108,7 +134,7 @@ public sealed class CreditNoteAlreadyCreditedIndex(
             }
 
             var built = await BuildAsync(cancellationToken);
-            cache.Set(CacheKey, built, Lifetime);
+            cache.Set(CacheKey, built, built.ExpiresAt);
             return built;
         }
         finally
@@ -117,7 +143,68 @@ public sealed class CreditNoteAlreadyCreditedIndex(
         }
     }
 
+    public void Decided(int requestCode, int? draftEntry)
+    {
+        if (!TryPeek(out var snapshot))
+        {
+            return;
+        }
+
+        if (snapshot.AlreadyCredited.ContainsKey(requestCode)
+            || draftEntry is not int entry
+            || !snapshot.HeldDraftEntries.Contains(entry))
+        {
+            Invalidate();
+        }
+    }
+
+    public void Added(int draftEntry, SAPCreditNote? creditNote)
+    {
+        lock (PatchGate)
+        {
+            if (!TryPeek(out var snapshot))
+            {
+                return;
+            }
+
+            // Another draft raised twice for the same credit is now already credited by this one. Only a
+            // build can say which request it belongs to, so that case still rebuilds.
+            if (creditNote is null
+                || snapshot.HeldDrafts.Any(draft => draft.DocEntry != draftEntry
+                                                    && CreditNoteAlreadyCredited.Match(draft, [creditNote]) is not null))
+            {
+                Invalidate();
+                return;
+            }
+
+            if (!snapshot.HeldDraftEntries.Contains(draftEntry))
+            {
+                return;
+            }
+
+            var held = snapshot.HeldDrafts.Where(draft => draft.DocEntry != draftEntry).ToList();
+            var patched = snapshot with
+            {
+                HeldDrafts = held,
+                HeldDraftEntries = snapshot.HeldDraftEntries.Where(entry => entry != draftEntry).ToHashSet()
+            };
+            cache.Set(CacheKey, patched, snapshot.ExpiresAt);
+        }
+    }
+
     public void Invalidate() => cache.Remove(CacheKey);
+
+    private bool TryPeek(out Snapshot snapshot)
+    {
+        if (cache.TryGetValue(CacheKey, out Snapshot? cached) && cached is not null)
+        {
+            snapshot = cached;
+            return true;
+        }
+
+        snapshot = null!;
+        return false;
+    }
 
     /// <remarks>
     /// Built from the drafts, not the requests. Production's Approved queue holds over 6,700 requests,
@@ -154,9 +241,17 @@ public sealed class CreditNoteAlreadyCreditedIndex(
         logger.LogInformation(
             "Indexed {Requests} open credit note approval request(s) over {Credited} of {Drafts} held draft(s) as already credited",
             index.Count, credited.Count, drafts.Count);
-        return new Snapshot(index, held);
+        return new Snapshot(index, held, drafts, DateTimeOffset.UtcNow + Lifetime);
     }
 
-    /// <summary>One build: the already-credited requests and the drafts SAP still holds, cached together.</summary>
-    private sealed record Snapshot(IReadOnlyDictionary<int, AlreadyCreditedRequest> AlreadyCredited, IReadOnlySet<int> HeldDraftEntries);
+    /// <summary>
+    /// One build: the already-credited requests and the drafts SAP still holds, cached together until
+    /// <paramref name="ExpiresAt"/>. The drafts themselves are kept so an add can tell whether its credit
+    /// note credits another of them.
+    /// </summary>
+    private sealed record Snapshot(
+        IReadOnlyDictionary<int, AlreadyCreditedRequest> AlreadyCredited,
+        IReadOnlySet<int> HeldDraftEntries,
+        IReadOnlyList<SAPCreditNote> HeldDrafts,
+        DateTimeOffset ExpiresAt);
 }

@@ -220,8 +220,8 @@ public sealed class DecideCreditNoteApprovalHandler(
 
             var final = after ?? request;
 
-            // The request has moved queue, or left them: the hidden set is rebuilt on the next read.
-            alreadyCreditedIndex.Invalidate();
+            // The request has moved queue, or left them. The index is rebuilt only if that touches what it holds.
+            alreadyCreditedIndex.Decided(command.Code, final.DraftEntry ?? request.DraftEntry);
 
             // The request is not the whole answer. A draft held by a second template's request stays
             // Pending until that one is approved too, and the draft is what the B1 client and the add both
