@@ -481,6 +481,11 @@ public static class QuartzConfiguration
             // half an hour after the review so the two never read SAP's margins at once.
             AddCronJob<SalesPerformanceEmailJob>(q, SalesPerformanceEmailJob.JobName, "0 30 7 * * ?");
 
+            // The shop and vending sales tracker against the month's targets: daily and the final monthly
+            // report. Always declared, switched in its page and read on every run; a quarter of an hour
+            // after the management email so the two never read the month's sales at once.
+            AddCronJob<SalesTrackerEmailJob>(q, SalesTrackerEmailJob.JobName, SalesTrackerEmailJob.Schedule);
+
             // Yesterday's van and shop sales on WhatsApp. Declared on every node for the same reason as the
             // emails, and off until an admin saves it on. A pass on a node without the gateway sends nothing
             // and leaves the numbers for the next quarter hour.

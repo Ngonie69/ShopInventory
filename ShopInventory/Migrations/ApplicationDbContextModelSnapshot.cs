@@ -850,6 +850,72 @@ namespace ShopInventory.Migrations
                     b.ToTable("ClusterNodes");
                 });
 
+            modelBuilder.Entity("ShopInventory.Models.Entities.CounterMonthTargetEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Business")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("Month")
+                        .HasColumnType("date");
+
+                    b.Property<string>("OutletCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TargetDays")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("TargetExclVat")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("TargetInclVat")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedByName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Month", "Business", "OutletCode")
+                        .IsUnique();
+
+                    b.ToTable("CounterMonthTargets", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CounterMonthTargets_TargetDays_Range", "\"TargetDays\" BETWEEN 1 AND 31");
+
+                            t.HasCheckConstraint("CK_CounterMonthTargets_TargetExclVat_NotNegative", "\"TargetExclVat\" >= 0");
+
+                            t.HasCheckConstraint("CK_CounterMonthTargets_TargetInclVat_Positive", "\"TargetInclVat\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("ShopInventory.Models.Entities.CrateGrvEntity", b =>
                 {
                     b.Property<int>("Id")

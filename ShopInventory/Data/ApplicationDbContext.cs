@@ -145,6 +145,9 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
   public DbSet<VanTruckDayEntryEntity> VanTruckDayEntries { get; set; }
   public DbSet<VanRouteMonthTargetEntity> VanRouteMonthTargets { get; set; }
 
+  // What each shop and vending centre is expected to sell in a month, for the daily sales tracker
+  public DbSet<CounterMonthTargetEntity> CounterMonthTargets { get; set; }
+
   // The fleet as the telematics provider knows it, and what each tracker can measure
   public DbSet<TelematicsVehicleEntity> TelematicsVehicles { get; set; }
 
@@ -2187,6 +2190,25 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
             .WithMany()
             .HasForeignKey(e => e.RouteId)
             .OnDelete(DeleteBehavior.Cascade);
+    });
+
+    modelBuilder.Entity<CounterMonthTargetEntity>(entity =>
+    {
+      entity.ToTable("CounterMonthTargets", table =>
+      {
+        table.HasCheckConstraint("CK_CounterMonthTargets_TargetInclVat_Positive", "\"TargetInclVat\" > 0");
+        table.HasCheckConstraint("CK_CounterMonthTargets_TargetExclVat_NotNegative", "\"TargetExclVat\" >= 0");
+        table.HasCheckConstraint("CK_CounterMonthTargets_TargetDays_Range", "\"TargetDays\" BETWEEN 1 AND 31");
+      });
+      entity.HasKey(e => e.Id);
+
+      // One figure per outlet per month, corrected in place.
+      entity.HasIndex(e => new { e.Month, e.Business, e.OutletCode }).IsUnique();
+
+      entity.Property(e => e.Business).HasMaxLength(16).IsRequired();
+      entity.Property(e => e.OutletCode).HasMaxLength(50).IsRequired();
+      entity.Property(e => e.Label).HasMaxLength(100).IsRequired();
+      entity.Property(e => e.UpdatedByName).HasMaxLength(100);
     });
 
     modelBuilder.Entity<VanRouteDayEntity>(entity =>
