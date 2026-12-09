@@ -53,6 +53,14 @@ public interface IReportExportService
     /// (the latest reported when null), the route ranking, the product group, breakages and raw data.
     /// </summary>
     byte[] ExportVanManagementReportToExcel(VanManagementReport report, DateTime day, DateTime? weekStart);
+
+    /// <summary>
+    /// The van sales daily report as the workbook its email carries: the email's figures, each truck's sales
+    /// day by day from the first of the month, and every truck-day to the day reported. <paramref name="truck"/>
+    /// is the month's truck report <paramref name="report"/> was built from.
+    /// </summary>
+    byte[] ExportVanDailyReportToExcel(VanDailyTargetsReport report, VanDailyTruckReportResponse truck);
+
     /// <summary>The Departure Compliance rows on screen, as the page shows them.</summary>
     byte[] ExportDepartureComplianceToExcel(IReadOnlyList<DepartureComplianceExportRow> rows, DateTime? fromDate, DateTime? toDate);
 

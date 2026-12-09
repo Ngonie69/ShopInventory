@@ -46,6 +46,7 @@ public static class VanDailyTargetsBuilder
                     summary.PeriodTarget,
                     SumOrNull(today.Select(row => row.Kilometres)))
                 {
+                    RouteId = summary.RouteId,
                     CheckOut = today.Select(row => row.TimeOut).Where(time => time.HasValue).Min(),
                     // As the workbook does: a day closed on a later date has no time back to show.
                     CheckIn = closedLate ? null : today.Select(row => row.TimeIn).Where(time => time.HasValue).Max(),
