@@ -6,7 +6,6 @@ using ShopInventory.Data;
 using ShopInventory.DTOs;
 using ShopInventory.Models;
 using ShopInventory.Models.Entities;
-using ShopInventory.Models.Revmax;
 using ShopInventory.Features.DesktopCreditNotes;
 using ShopInventory.Services;
 using ShopInventory.Services.Fiscalisation;

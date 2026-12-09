@@ -32,7 +32,6 @@ public sealed class GetVanSalesFiscalLeaseHandler(
     IFiscalisationApiClient fiscalisationClient,
     ISAPServiceLayerClient sapClient,
     IOptions<FiscalisationSettings> fiscalisationOptions,
-    IOptions<RevmaxSettings> revmaxOptions,
     IOptions<TaxSettings> taxOptions,
     ILogger<GetVanSalesFiscalLeaseHandler> logger
 ) : IRequestHandler<GetVanSalesFiscalLeaseQuery, ErrorOr<VanSalesFiscalLeaseDto>>
@@ -64,22 +63,11 @@ public sealed class GetVanSalesFiscalLeaseHandler(
             return Error.Unauthorized("VanSalesCompatibility.Unauthenticated", "User is not authenticated.");
         }
 
-        // Under REVMax there is no signing authority to lease out. The card is on the office network,
-        // the handset cannot reach it, and everything below this point — the nomination, the device
-        // configuration, the fiscal day status — is the in-house platform's, which is dormant while it
-        // waits on ZIMRA. Asking it anyway is how this route came to fail for the whole fleet.
-        //
-        // The tax table is issued regardless, and that is the point of answering rather than refusing:
-        // it is not the signing half. SalesTaxContext on the handset reads these rates, and they are
-        // bound into every money figure on every screen, so a handset with no table prices the whole
+        // The tax table is issued whatever happens below, and that is the point of answering rather than
+        // refusing: it is not the signing half. SalesTaxContext on the handset reads these rates, and they
+        // are bound into every money figure on every screen, so a handset with no table prices the whole
         // catalogue at one standard percentage — including the zero-rated part of it.
-        if (!settings.UsesPlatform)
-        {
-            var revmax = revmaxOptions.Value;
-            return await BuildOfficeFiscalisedLeaseAsync(
-                settings, revmax.TaxIdMappings, revmax.DefaultTaxId, "REVMax", cancellationToken);
-        }
-
+        //
         // The same test the van endpoints use to decide what an unstamped sale means, so a handset handed
         // an office-fiscalised lease here is never then flagged for failing to sign.
         var deviceId = user.FiscalDeviceId ?? 0;
@@ -88,9 +76,9 @@ public sealed class GetVanSalesFiscalLeaseHandler(
             // This handset has no ZIMRA device of its own, so there is no chain for it to sign into. That
             // is the fleet as it stands: ZIMRA registers the platform's devices in Online mode, which
             // signs on the server, and a handset needs an Offline-mode device to sign for itself. So the
-            // office fiscalises this van's sales exactly as it did under REVMax, and the handset gets the
-            // same answer it got then. That is the tax table, with the platform's tax ids, and no signing
-            // authority. Refusing here instead would take the rates away from the whole fleet.
+            // office fiscalises this van's sales, and the handset gets the tax table, with the platform's
+            // tax ids (Fiscalisation:TaxIdMappings), and no signing authority. Refusing here instead would
+            // take the rates away from the whole fleet.
             return await BuildOfficeFiscalisedLeaseAsync(
                 settings, settings.TaxIdMappings, settings.DefaultTaxId, "platform", cancellationToken);
         }

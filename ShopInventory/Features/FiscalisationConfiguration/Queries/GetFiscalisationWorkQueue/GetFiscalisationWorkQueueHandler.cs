@@ -95,7 +95,7 @@ public sealed class GetFiscalisationWorkQueueHandler(
                 transaction.Message))
             .ToListAsync(cancellationToken);
 
-        var sweep = SweepReach.From(sweepSettings.Value, fiscalisationSettings.Value);
+        var sweep = SweepReach.From(sweepSettings.Value);
 
         var items = saleRows.Select(sale => MapSale(sale, sweep))
             .Concat(documentRows.Select(MapDocument))
@@ -324,17 +324,6 @@ public sealed class GetFiscalisationWorkQueueHandler(
                 sale.ReceiptIngestError,
                 sale.ReceiptIngestAttempts),
 
-            // Under REVMax the sweep takes these again, asking the device first; see
-            // DesktopSaleFiscalisationRetry.MayRetryReconciliation. Still Unresolved, and still under the
-            // reconciliation filter, because that is what the row is until the device answers.
-            { FiscalizationRequiresReconciliation: true }
-                when DesktopSaleFiscalisationRetry.MayRetryReconciliation(sweep.UsesPlatform) => Fiscalisation(
-                sale,
-                sweep,
-                "Unresolved",
-                FiscalWorkQueueFilters.NeedsReconciliation,
-                "The device did not answer when this was sent. The background sweep asks it what it holds "
-                    + "before sending again, so a receipt it already signed is adopted, not signed twice."),
 
             { FiscalizationRequiresReconciliation: true } => (
                 "Fiscalisation",
@@ -631,19 +620,18 @@ public sealed class GetFiscalisationWorkQueueHandler(
     /// settings come from the same <see cref="DesktopSalePostingSettings"/> the sweep is configured by, so
     /// the numbers at least can never drift.
     /// </remarks>
-    private sealed record SweepReach(DateTime Cutoff, int LookbackDays, int MaxAttempts, bool UsesPlatform)
+    private sealed record SweepReach(DateTime Cutoff, int LookbackDays, int MaxAttempts)
     {
-        public static SweepReach From(DesktopSalePostingSettings settings, FiscalisationSettings fiscalisation) => new(
+        public static SweepReach From(DesktopSalePostingSettings settings) => new(
             DateTime.UtcNow.Date.AddDays(-settings.LookbackDays),
             settings.LookbackDays,
-            settings.MaxFiscalisationAttempts,
-            fiscalisation.UsesPlatform);
+            settings.MaxFiscalisationAttempts);
 
         /// <summary>Whether the sweep will pick this sale up, and if not, what to tell the operator.</summary>
         public bool Owns(SaleRow sale, out string reason)
         {
             if (sale.SourceSystem is null ||
-                !DesktopSaleFiscalisationRetry.RetriedSources(UsesPlatform).Contains(sale.SourceSystem))
+                !DesktopSaleFiscalisationRetry.RetriedSources().Contains(sale.SourceSystem))
             {
                 reason = $"Nothing will pick this up on its own. The fiscalisation sweep does not read "
                     + $"{DescribeSource(sale.SourceSystem).ToLowerInvariant()} sales, so this row stays here "

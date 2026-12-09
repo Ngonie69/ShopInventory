@@ -30,7 +30,6 @@ public sealed class LiveTransactionFeedTests : IDisposable
     private readonly FakeFiscalActivityFeed _fiscal = new();
     private readonly FiscalisationSettings _settings = new()
     {
-        Provider = FiscalisationProvider.Platform,
         Enabled = true,
         ApiKey = "fsk_test"
     };
@@ -182,17 +181,6 @@ public sealed class LiveTransactionFeedTests : IDisposable
 
         Assert.False(feed.FiscalFeedAvailable);
         Assert.Single(feed.Events);
-    }
-
-    [Fact]
-    public async Task Handle_RevmaxInstallation_DoesNotAskThePlatform()
-    {
-        _settings.Provider = FiscalisationProvider.Revmax;
-
-        var feed = await HandleAsync(new GetLiveTransactionFeedQuery(StartOfTodayCat));
-
-        Assert.False(feed.FiscalFeedAvailable);
-        Assert.Equal(0, _fiscal.Calls);
     }
 
     [Fact]

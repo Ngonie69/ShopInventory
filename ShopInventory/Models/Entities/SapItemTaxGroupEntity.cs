@@ -29,8 +29,7 @@ public class SapItemTaxGroupEntity
     /// </summary>
     /// <remarks>
     /// Called a VAT group and not a tax code because that is the field it comes from. SAP returns
-    /// <c>TaxCode</c> null on a marketing document line and puts the code here, which is the same
-    /// trap <c>RevmaxFiscalizationService.NormalizeTaxCode</c> exists to handle.
+    /// <c>TaxCode</c> null on a marketing document line and puts the code here.
     /// </remarks>
     public string VatGroup { get; set; } = string.Empty;
 

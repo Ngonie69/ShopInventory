@@ -106,8 +106,7 @@ public sealed class DesktopSalePostEligibilityTests
             SaleSourceSystems.ShopTill,
             DesktopSaleFiscalizationStatus.Skipped,
             createdAtUtc: DateTime.UtcNow.AddDays(-1),
-            nowUtc: DateTime.UtcNow,
-            usesPlatform: false));
+            nowUtc: DateTime.UtcNow));
     }
 
     [Fact]

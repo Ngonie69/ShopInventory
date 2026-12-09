@@ -166,16 +166,16 @@ so its refusal points at the Exception Center's Retry. A sale the handset stampe
 Other integrations:
 
 - Keep fiscalisation behind `IFiscalizationService` (writes) and `IFiscalReceiptReader` (read-back);
-  never call a fiscal device directly from a controller or page. Both resolve by
-  `Fiscalisation:Provider`. **The in-house platform (`IFiscalisationApiClient`) is live**, on three
-  Online ZIMRA devices issued in September 2026. REVMax is retired (`Revmax:Enabled` false since
-  December 2026; its device is being deregistered), so it is never called and credits nothing. Never
-  file a document dated on or before `Revmax:LastFilingDate` on the platform: REVMax may hold it, the
-  platform has never seen REVMax's receipts, and it would sign a second one.
-  `RevmaxHistoryFiscalizationService` holds such documents back.
-  Code that must talk to the platform specifically — the fiscalisation console, handset
-  registration, signed-receipt ingest — may take `IFiscalisationApiClient` directly, but must guard
-  on `FiscalisationSettings.UsesPlatform`.
+  never call a fiscal device directly from a controller or page. **The in-house platform
+  (`IFiscalisationApiClient`) is the only fiscal device**, on three Online ZIMRA devices issued in
+  September 2026. REVMax (device 22862) filed before it; its client and every path that called it were
+  removed on 2026-12-08, and `NoRevmaxCallsTests` fails on any line that names its address, API, client
+  or routes again. Never file a document dated on or before `Revmax:LastFilingDate` on the platform:
+  REVMax may hold it, the platform has never seen REVMax's receipts, and it would sign a second one.
+  `RevmaxCutoverFiscalizationService` (over `FiscalizationService`, settings `RevmaxCutoverSettings`)
+  holds such documents back with `REVMAX_HISTORY_UNAVAILABLE`; it never asks REVMax. Other `Revmax:`
+  keys are ignored. Code that must talk to the platform specifically — the fiscalisation console,
+  handset registration, signed-receipt ingest — may take `IFiscalisationApiClient` directly.
 - **An invoice or credit note raised here names its user to the platform** (`FiscalReceiptOperator`, the
   `raisedBy` argument of `FiscalizeInvoiceAsync` and `FiscalizeCreditNoteAsync`, resolved by
   `FiscalReceiptOperatorLookup`). Every SAP document posted from here carries ShopInventory's own SAP account, so
@@ -190,14 +190,14 @@ Other integrations:
   Show that to a user; keep `Message` (the detail) for logs, incidents and the Exception Center. A credit note refused
   for a ZIMRA rule no retry can satisfy (`FiscalDocumentRefusal`: RCPT035 over-credit, RCPT036 taxes, ...) raises its
   incident on that first refusal and is marked so the credit memo sweep never sends it again.
-- The van sales fiscal lease (`GetVanSalesFiscalLeaseHandler`) guards on that too, but **answers rather
-  than refusing**, and the distinction is load-bearing. A lease is two halves: the signing half (device,
-  QR url, day, counters), which only the platform can issue, and only to a handset with its own
-  Offline-mode device. It is omitted entirely under REVMax, and for a handset with no device. A lease
-  naming no device is refused as a signing credential by the handset's own `OfflineSalePolicy`. The
-  other half is the tax table, which is *not* a fiscal-device fact. The handset's `SalesTaxContext`
-  binds those rates into every money figure on every screen, so the table is always sent, built from
-  the provider's `TaxIdMappings` + `Tax:RatesByTaxCode`. Refusing outright drops the fleet
+- The van sales fiscal lease (`GetVanSalesFiscalLeaseHandler`) **answers rather than refusing**, and the
+  distinction is load-bearing. A lease is two halves: the signing half (device, QR url, day, counters),
+  which only the platform can issue, and only to a handset with its own Offline-mode device. It is
+  omitted for a handset with no device. A lease naming no device is refused as a signing credential by
+  the handset's own `OfflineSalePolicy`. The other half is the tax table, which is *not* a fiscal-device
+  fact. The handset's `SalesTaxContext` binds those rates into every money figure on every screen, so
+  the table is always sent, built from `Fiscalisation:TaxIdMappings` + `Tax:RatesByTaxCode`. Refusing
+  outright drops the fleet
   onto a single hardcoded percentage and prices zero-rated (`O0`) stock at 15.5%, which looks entirely
   normal on a handset.
 - Keep PayNow, Innbucks, and Ecocash behind payment gateway abstractions.

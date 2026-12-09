@@ -84,7 +84,7 @@ public sealed class GetVanSalesInvoiceHandler(
                 .ToListAsync(cancellationToken);
 
         var (postRefusal, fiscaliseRefusal) = Refusals(
-            record, fiscalisationSettings.Value.UsesPlatform, DateTime.UtcNow);
+            record, DateTime.UtcNow);
 
         return new VanSalesInvoiceDetail(
             record.Row,
@@ -122,8 +122,7 @@ public sealed class GetVanSalesInvoiceHandler(
         var settings = fiscalisationSettings.Value;
         var receiptNumber = record.Row.FiscalReceiptNumber?.Trim();
 
-        if (!settings.UsesPlatform
-            || !settings.Enabled
+        if (!settings.Enabled
             || string.IsNullOrEmpty(receiptNumber)
             || !string.IsNullOrWhiteSpace(record.FiscalQrCode))
         {
@@ -197,7 +196,6 @@ public sealed class GetVanSalesInvoiceHandler(
     /// </remarks>
     internal static (string? Post, string? Fiscalise) Refusals(
         VanSalesInvoiceRecord record,
-        bool usesPlatform,
         DateTime nowUtc)
     {
         if (record.Sale is { } sale)
@@ -209,8 +207,7 @@ public sealed class GetVanSalesInvoiceHandler(
                     sale.SourceSystem,
                     sale.FiscalizationStatus,
                     sale.CreatedAtUtc,
-                    nowUtc,
-                    usesPlatform));
+                    nowUtc));
         }
 
         var parked = string.Equals(

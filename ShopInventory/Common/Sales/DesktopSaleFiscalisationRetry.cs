@@ -36,16 +36,12 @@ public static class DesktopSaleFiscalisationRetry
     /// The sources whose sales are fiscalised on this side and may therefore be retried here.
     /// </summary>
     /// <remarks>
-    /// Van sales depend on who signs. Under the in-house platform the handset signs for itself and its
-    /// receipts are handed on by <c>VanSalesSignedReceiptIngestService</c>, so fiscalising one here would
-    /// file a second receipt for a sale that already has one. Under REVMax nothing in the van can sign, so
-    /// an offline van sale arrives unstamped and is fiscalised here or not at all.
-    /// <see cref="SaleSourceSystems.VanSalesOnline"/> is never here: those rows carry a receipt for an
+    /// Van sales are never here. The handset signs for itself and its receipts are handed on by
+    /// <c>VanSalesSignedReceiptIngestService</c>, so fiscalising one here would file a second receipt for a
+    /// sale that already has one. <see cref="SaleSourceSystems.VanSalesOnline"/> rows carry a receipt for an
     /// invoice already fiscalised in the request that made it.
     /// </remarks>
-    public static string[] RetriedSources(bool usesPlatform) => usesPlatform
-        ? [SaleSourceSystems.Vending, SaleSourceSystems.ShopTill]
-        : [SaleSourceSystems.Vending, SaleSourceSystems.ShopTill, SaleSourceSystems.VanSales];
+    public static string[] RetriedSources() => [SaleSourceSystems.Vending, SaleSourceSystems.ShopTill];
 
     /// <summary>
     /// Whether an earlier attempt may already have reached the device, so it must be asked before sending.
@@ -59,31 +55,6 @@ public static class DesktopSaleFiscalisationRetry
         sale.FiscalizationRequiresReconciliation ||
         string.Equals(sale.SourceSystem, SaleSourceSystems.ShopTill, StringComparison.Ordinal);
 
-    /// <summary>
-    /// Whether the sweep may offer a sale marked for reconciliation again on its own.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Under REVMax, yes. The mark means an attempt ended with no answer from the device, and the device
-    /// is the thing that can answer: <c>GetInvoice</c> reads the device itself, so asking it first is
-    /// exactly the look-up reconciliation calls for. If it cannot be asked, or does not say plainly that
-    /// it holds nothing, nothing is sent.
-    /// </para>
-    /// <para>
-    /// The sweep used to leave every marked sale for a person, and an outage marks every sale it
-    /// touches, including ones refused at the connection, which never reached the device. When the device
-    /// came back, nothing fiscalised them, and every sale made during the outage sat unfiscalised and
-    /// uninvoiced until someone pressed Retry on each one.
-    /// </para>
-    /// <para>
-    /// Under the platform, no. An unresolved submission there is held by the platform's own reservation
-    /// for the invoice number, which refuses every resubmission (409 <c>IDEMPOTENCY_RECONCILIATION_REQUIRED</c>)
-    /// until someone resolves it on the console. Until then the sweep would only be refused, every pass,
-    /// with a failure notification each time. A person retries it once the console says it is resolved;
-    /// see <see cref="ManualRefusal"/>.
-    /// </para>
-    /// </remarks>
-    public static bool MayRetryReconciliation(bool usesPlatform) => !usesPlatform;
 
     /// <summary>
     /// Whether a shop till's own request may still be fiscalising this sale.
@@ -107,10 +78,12 @@ public static class DesktopSaleFiscalisationRetry
     /// refusing.
     /// </para>
     /// <para>
-    /// A sale marked for reconciliation may be retried under either provider. Under REVMax,
-    /// <c>GetInvoice</c> reads the device itself, so asking it first is the reconciliation. Under the
-    /// platform this used to be refused, on the grounds that its receipt check reads an archive that can
-    /// miss a receipt FDMS holds. That much is true, but the platform does not rely on the archive: its
+    /// A sale marked for reconciliation may be retried on request, though the sweep never takes one: an
+    /// unresolved submission is held by the platform's own reservation for the invoice number, which refuses
+    /// every resubmission (409 <c>IDEMPOTENCY_RECONCILIATION_REQUIRED</c>) until someone resolves it on the
+    /// console. A person retries it once the console says it is resolved. This used to be refused too, on the
+    /// grounds that the platform's receipt check reads an archive that can miss a receipt FDMS holds. That
+    /// much is true, but the platform does not rely on the archive: its
     /// reservation for the invoice number, taken across every device before FDMS is called, refuses a
     /// resubmission while an earlier one is unresolved. So the refusal here guarded nothing the platform
     /// did not, and it left the sale with no way forward once the reservation was resolved on the console.
@@ -121,8 +94,7 @@ public static class DesktopSaleFiscalisationRetry
         string? sourceSystem,
         DesktopSaleFiscalizationStatus status,
         DateTime createdAtUtc,
-        DateTime nowUtc,
-        bool usesPlatform)
+        DateTime nowUtc)
     {
         if (status == DesktopSaleFiscalizationStatus.Success)
         {
@@ -140,7 +112,7 @@ public static class DesktopSaleFiscalisationRetry
         // be asked, nothing is sent. Whether fiscalisation was originally asked for changes nothing
         // about that question.
 
-        if (sourceSystem is null || !RetriedSources(usesPlatform).Contains(sourceSystem))
+        if (sourceSystem is null || !RetriedSources().Contains(sourceSystem))
         {
             return string.Equals(sourceSystem, SaleSourceSystems.VanSales, StringComparison.Ordinal)
                 ? "This van sale is signed on its handset, not here."

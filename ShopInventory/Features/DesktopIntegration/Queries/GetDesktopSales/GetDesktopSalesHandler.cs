@@ -15,7 +15,6 @@ namespace ShopInventory.Features.DesktopIntegration.Queries.GetDesktopSales;
 public sealed class GetDesktopSalesHandler(
     ApplicationDbContext db,
     IAuditService auditService,
-    IOptions<FiscalisationSettings> fiscalisationSettings,
     IOptions<DesktopSalePostingSettings> tillPostingSettings,
     IOptions<VanSalesPostingSettings> vanPostingSettings)
     : IRequestHandler<GetDesktopSalesQuery, ErrorOr<DesktopSalesListResult>>
@@ -336,7 +335,6 @@ public sealed class GetDesktopSalesHandler(
             db, rows.Select(row => (row.Sale.Id, row.Sale.SapDocEntry)), cancellationToken);
 
         var nowUtc = DateTime.UtcNow;
-        var usesPlatform = fiscalisationSettings.Value.UsesPlatform;
 
         var sales = rows
             .Select(row => WithCreditedLines(row.Sale, creditBySale.GetValueOrDefault(row.Sale.Id)) with
@@ -352,8 +350,7 @@ public sealed class GetDesktopSalesHandler(
                     row.Sale.SourceSystem,
                     row.FiscalizationStatus,
                     row.Sale.CreatedAt,
-                    nowUtc,
-                    usesPlatform),
+                    nowUtc),
                 PostHeldUntilUtc = PostHeldUntil(row.Sale, row.PostIssuedAtUtc, nowUtc),
                 CreditedAmount = creditBySale.GetValueOrDefault(row.Sale.Id)?.Amount ?? 0m,
                 CreditNoteNumbers = creditBySale.GetValueOrDefault(row.Sale.Id)?.Numbers ?? []

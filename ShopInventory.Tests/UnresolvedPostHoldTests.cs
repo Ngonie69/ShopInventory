@@ -390,7 +390,6 @@ public sealed class UnresolvedPostHoldTests : IDisposable
         var result = await new GetDesktopSalesHandler(
                 _context,
                 new RecordingAuditService(),
-                Options.Create(new FiscalisationSettings()),
                 Options.Create(new DesktopSalePostingSettings { UnresolvedPostGraceMinutes = tillGraceMinutes }),
                 Options.Create(new VanSalesPostingSettings { UnresolvedPostGraceMinutes = vanGraceMinutes }))
             .Handle(new GetDesktopSalesQuery(caller, SourceSystem: sourceSystem), CancellationToken.None);

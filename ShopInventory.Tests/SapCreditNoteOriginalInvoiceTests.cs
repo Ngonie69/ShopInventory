@@ -282,7 +282,7 @@ public sealed class SapCreditNoteOriginalInvoiceTests : IDisposable
         sap.AsClient(),
         fiscal.AsService(),
         fiscal.AsSender(),
-        Options.Create(new FiscalisationSettings { Provider = FiscalisationProvider.Platform }),
+        Options.Create(new FiscalisationSettings()),
         NullLogger<SapCreditNoteFiscaliser>.Instance);
 
     private static SAPCreditNote Memo(string? numAtCard, params SAPCreditNoteLine[] lines) => new()

@@ -27,8 +27,6 @@ flowchart LR
     Api --> SAP[SAP Business One\nService Layer]
     Api --> FDMS[ZIMRA FDMS Platform
 live fiscal path]
-    Api -.-> REV[REVMax Device
-history and its own credits]
     Api --> Pay[Payment Gateways\nPayNow / Innbucks / Ecocash]
     Api --> Push[Push / Notification Providers]
     Api --> OpenWA[OpenWA WhatsApp Gateway]
@@ -220,37 +218,19 @@ Architecturally, SAP sits behind client abstractions and queue-based workflows s
 
 ### Fiscalisation
 
-There are **two fiscal providers, and the platform is the live one**. `Fiscalisation:Provider` selects between them. `Platform` is the in-house ZIMRA FDMS platform at https://fiscal.kefaloscheese.com/, which appsettings.json selects. ZIMRA issued it three live Online devices (46668-46670) in September 2026. `Revmax` is the vendor device that filed everything before that, and it is the rollback. An unset or unparseable value also lands on REVMax.
+**The in-house platform is the only fiscal device.** It is the ZIMRA FDMS platform at https://fiscal.kefaloscheese.com/, on three live Online devices (46668-46670) ZIMRA issued in September 2026. REVMax, the vendor device (22862) that filed everything before the switch on 2026-09-30, stopped answering on 2026-11-30 and is being deregistered. Its client and every path that called it were removed on 2026-12-08; `NoRevmaxCallsTests` fails on any line under `ShopInventory/` or `ShopInventory.Web/` that names its address, API, client or routes. The cut-over and retirement steps are in `docs/operations/revmax-to-platform-cutover.md`.
 
-The switch is not a clean break, because REVMax still holds everything it filed. Under `Platform`, while `Revmax:Enabled` stays on, `IFiscalizationService` resolves to `RevmaxHistoryFiscalizationService` and `IFiscalReceiptReader` to `RevmaxHistoryFiscalReceiptReader`:
+What is left of REVMax is the hold-back. The platform has never seen REVMax's receipts, so filing a document REVMax may hold would sign a second receipt. While `Revmax:LastFilingDate` is set (2026-09-30, `RevmaxCutoverSettings`), `IFiscalizationService` is `RevmaxCutoverFiscalizationService` over `FiscalizationService`:
 
 - New documents are filed on the platform.
-- A SAP document dated on or before `Revmax:LastFilingDate` is checked against REVMax first. If REVMax holds it, that receipt is adopted. If REVMax cannot answer, the filing is held back with `REVMAX_HISTORY_UNAVAILABLE` rather than risk a second receipt.
-- A pre-SAP retry asks the platform, then REVMax.
-- A status read passes on a platform "not fiscalised" only once REVMax agrees. The platform has never seen REVMax's receipts, so on its own it would record them as "Not Fiscalised" and offer to file them again.
-- A credit note goes to wherever its original lives. The platform refuses an original it has not archived (RCPT032), so a REVMax original is credited on REVMax. Till credit notes follow the same rule: `DesktopCreditFiscalRouter` asks the platform for the sale's receipt first and credits it there (`PlatformDesktopCreditGateway`), and asks REVMax (`RevmaxDesktopCreditGateway`) only when the platform holds nothing. The platform's lookup carries no lines, so a platform credit rebuilds them from the sale through the mapping that filed them and refuses unless they come to the archived total to the cent.
+- A SAP invoice, or a credit note, dated on or before that day is held back with `REVMAX_HISTORY_UNAVAILABLE` without asking anyone. Nothing is recorded against it: the credit memo sweep passes it over to the next pass, and the invoice retry stops there.
+- A pre-SAP sale created on or before that day that the platform does not hold is left unsigned.
+- A status read is the platform's alone.
+- A credit note dated after that day goes to the platform even when its original is REVMax's, which refuses it (RCPT032). Till credit notes: `DesktopCreditFiscalRouter` credits a sale the platform holds (`PlatformDesktopCreditGateway`) and refuses one it does not, saying to raise the credit note in SAP. The platform's lookup carries no lines, so a platform credit rebuilds them from the sale through the mapping that filed them and refuses unless they come to the archived total to the cent.
 
-`Revmax:Enabled` false retires REVMax, and the shipped appsettings.json has done so since December 2026: REVMax stopped answering on 2026-11-30, and its device, 22862, is being deregistered. REVMax is then never called, and `IFiscalReceiptReader` is the platform's. While `Revmax:LastFilingDate` stays set, `IFiscalizationService` is still `RevmaxHistoryFiscalizationService`: a document dated on or before that day is held back (`REVMAX_HISTORY_UNAVAILABLE`) without asking, a pre-SAP sale from then is left unsigned, and a credit against a REVMax original goes to the platform, which refuses it (RCPT032). There is no rollback to REVMax any more. The cut-over and retirement steps are in `docs/operations/revmax-to-platform-cutover.md`.
+Two seams, and callers touch only these: `IFiscalizationService` for writes and `IFiscalReceiptReader` for read-back — status syncs, invoice reads, PDFs. Never call a fiscal device directly from a controller or page. Code that must administer the platform specifically — the fiscalisation console, handset registration, signed-receipt ingest — may take `IFiscalisationApiClient` directly.
 
-Two seams follow the provider, and callers touch only these: `IFiscalizationService` for writes and `IFiscalReceiptReader` for read-back — status syncs, invoice reads, PDFs. Never call a fiscal device directly from a controller or page. Code that must administer the platform specifically — the fiscalisation console, handset registration, signed-receipt ingest — may take `IFiscalisationApiClient` directly, but must guard on `FiscalisationSettings.UsesPlatform`.
-
-Common to both providers: invoice and credit-note workflows may continue beyond initial document creation into fiscal processing handled by background services, and fiscal status is read back into a local projection so pages never block on a live lookup. Neither provider discovers SAP documents on its own, so anything this application posts through the Service Layer must be fiscalised by this application.
-
-### REVMax
-
-The fiscal path until the platform took over, and now the holder of everything filed before it: a vendor-supplied device on the LAN at `Revmax:BaseUrl` (`http://172.16.16.201:8001`), reached through `IRevmaxClient` and driven by `RevmaxFiscalizationService`. There is no authentication on any of its routes and no fiscal proxy in this API — nothing under `/api/revmax/*` is exposed.
-
-Documents are filed with `TransactM` or `TransactMExt`, and the choice is the routing decision that matters. `TransactM` files what the apps on this API raise: invoices, and credit notes reversing a receipt this device filed. `TransactMExt` is for a credit note whose original was filed on **another** device. Both accept the back-reference fields, so only the endpoint distinguishes the two cases and picking the wrong one fails silently — route on the original receipt's `DeviceID` against `Revmax:DefaultRefDeviceId`.
-
-**The device, not our log, is the authority on whether a document is fiscalised.** `GET /api/RevmaxAPI/GetInvoice/{n}` is the only thing that can answer it, because the device vendor's own SAP B1 add-on files invoices to this same box and writes nothing to our database. That lookup is not scoped to our device and both invoices and credit notes share one number namespace, so `DeviceID` and `receiptType` must both be checked before adopting anything.
-
-Two behaviours differ from the platform and shape the code around them. Every refusal arrives as **HTTP 200 carrying `Code: "0"`**, never a 4xx. And the QR payload and verification code are **composed by the device** and returned on the response, where the platform returns neither and they are built here instead.
-
-Because the device sits on the LAN rather than in a van, no handset can sign for it. Online van sales are fiscalised server-side as they arrive. `VanSalesSignedReceiptIngestService` no-ops under this provider, and the unstamped-sale requirement is read through `RefusesUnstampedVanSales`, which is false here. Enforcing it would refuse every van sale for want of a signature that cannot exist.
-
-`Revmax:TaxIdMappings` are REVMax's own tax ids and are **not** the FDMS ids in `Fiscalisation:TaxIdMappings`; the device maps its own on the way through to FDMS. The rate that accompanies an id comes from `Tax:RatesByTaxCode`, so the rate charged and the rate declared cannot drift apart, and `VerifyDeclaredTaxAsync` reads the filed receipt back to confirm it.
-
-`scripts/RevmaxProbe` drives the real service read-only against the live device and prints the payload it would send without sending it. Use it rather than posting: a filed receipt cannot be withdrawn, and a duplicate is undone only by a manual credit note.
+Invoice and credit-note workflows may continue beyond initial document creation into fiscal processing handled by background services, and fiscal status is read back into a local projection so pages never block on a live lookup. The platform does not discover SAP documents on its own, so anything this application posts through the Service Layer must be fiscalised by this application.
 
 ### Fiscalisation platform
 

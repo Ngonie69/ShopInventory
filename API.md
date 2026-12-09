@@ -74,7 +74,6 @@ Examples:
   - [Trading Cut-off](#30a-trading-cut-off)
   - [Customer Portal](#31-customer-portal)
   - [Fiscalisation](#32-fiscalisation)
-  - [REVMax](#32a-revmax)
   - [Health](#33-health)
   - [Van Sales](#34-van-sales)
   - [Timesheets](#35-timesheets)
@@ -3294,8 +3293,8 @@ transfers is `transfer-queue`, separate from the invoice `queue`.
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | GET | `/api/DesktopIntegration/sales/{reference}/credit-notes` | Saved fiscal credit notes for this sale, scoped to the caller's warehouse |
-| GET | `/api/DesktopIntegration/sales/{reference}/credit-notes/prepare` | Read the original REVMax receipt and remaining creditable quantities; no SAP document required |
-| POST | `/api/DesktopIntegration/sales/{reference}/credit-notes` | Persist and fiscalise a credit through REVMax using a permanent request key, reason and selected line quantities |
+| GET | `/api/DesktopIntegration/sales/{reference}/credit-notes/prepare` | Read the original platform receipt and remaining creditable quantities; no SAP document required |
+| POST | `/api/DesktopIntegration/sales/{reference}/credit-notes` | Persist and fiscalise a credit on the fiscalisation platform using a permanent request key, reason and selected line quantities |
 | POST | `/api/DesktopIntegration/sales/{reference}/credit-notes/{id}/continue` | Continue a saved credit only if submission has not started |
 | POST | `/api/DesktopIntegration/sales/{reference}/credit-notes/{id}/reconcile` | Read back the saved credit's fiscal status without resubmitting |
 | GET | `/api/DesktopIntegration/credit-notes` | Every credit against a shop or vending sale, filtered by date, warehouse, source, fiscal and SAP status, with SAP-status counts and per-currency totals; scoped to the caller's warehouse. Credits against van sales are left out unless `sourceSystem` names a van source, which reads both van sources as one; they are listed at `GET /api/van-sales/credit-notes` |
@@ -3376,7 +3375,7 @@ the daily incoming payment: a failed login before either is sent leaves no post 
 payment is not held as unresolved and is retried on the next run.
 
 **A credit is two documents, and ZIMRA comes first.** `POST .../credit-notes` files the fiscal credit
-against the original REVMax receipt and answers as soon as that is settled; the SAP credit memo
+against the original platform receipt and answers as soon as that is settled; the SAP credit memo
 follows on its own. That ordering is the opposite of every other document in this API, and it is
 inherited from the sale: a till sale is fiscalised the moment it is rung up and posts to SAP hours
 later, so between those two moments the receipt in the customer's hand is the only document that
@@ -3512,21 +3511,21 @@ by hand.
 ### 32. Fiscalisation
 
 **There is no fiscal proxy in this API.** Nothing under `/api/revmax/*` is exposed — those routes were
-removed on 2026-08-10 and were not restored when REVMax itself was. Device status, licences, Z-reports,
-fiscal-day open/close and the receipt archive are functions of the provider's own console or device,
-not of this API.
+removed on 2026-08-10, and the temporary `GetInvoice`/`TransactMExt` routes added on 2026-10-31 went on
+2026-12-08 with the rest of REVMax's code. Device status, licences, Z-reports, fiscal-day open/close and
+the receipt archive are functions of the platform's own console, not of this API.
 
-**There are two providers, and the platform is the live one.** `Fiscalisation:Provider` selects between them:
+**The in-house platform is the only fiscal device.** It is the ZIMRA FDMS platform at
+<https://fiscal.kefaloscheese.com/>, and everything new is filed there. REVMax (device 22862, a vendor
+device on the LAN) filed everything before the switch on 2026-09-30. Its code was removed on 2026-12-08
+and this API never calls it.
 
-| Provider | What it is | State |
-|----------|------------|-------|
-| `Platform` (appsettings.json) | The in-house ZIMRA FDMS platform at <https://fiscal.kefaloscheese.com/> | **Live.** Everything new is filed here |
-| `Revmax` (fallback) | The vendor device on the LAN at `Revmax:BaseUrl` | Holds everything filed before the switch. Rollback |
-
-While `Revmax:Enabled` is on, REVMax is still asked about documents it may have filed and still credits
-its own receipts. A SAP document dated on or before `Revmax:LastFilingDate` is checked against REVMax
-before the platform files it. If REVMax cannot answer, the filing fails with `REVMAX_HISTORY_UNAVAILABLE`
-and is retried later, rather than risk a second receipt. See [32a. REVMax](#32a-revmax).
+A document dated on or before `Revmax:LastFilingDate` (2026-09-30) is **not** filed on the platform:
+REVMax may already hold it, the platform has never seen REVMax's receipts, and filing it would sign a
+second receipt that cannot be withdrawn. The filing fails with `REVMAX_HISTORY_UNAVAILABLE` on every pass
+(`RevmaxCutoverFiscalizationService`); check REVMax's records for such a document before fiscalising it
+any other way. Credit notes against invoices REVMax filed are raised in SAP, where the console's legacy
+originals register finds the original.
 
 What follows describes the **platform**: how this API calls it, its `X-API-Key` and the settings
 endpoints that manage it. The fiscal fields on an invoice and the fiscalise endpoint at the end are
@@ -3631,11 +3630,11 @@ These come from the local projection in `DesktopFiscalTransactions`, not from a 
 PDF prints the verification code, fiscal day and device id beside the QR; when the projection has no QR,
 the PDF download asks the fiscal device and fills all of them from its answer.
 
-**Who composes the QR code differs by provider.** Under the platform it is composed by this API, which
+**This API composes the QR code.** The platform
 returns neither the payload nor the verification code: the verification segment is the first 16 hex
 characters of `MD5(deviceSignatureValue)`, appended to the device's `qrUrl` along with the device id,
-receipt date and receipt global number. See `FiscalReceiptQrComposer`. Under REVMax the **device**
-composes both and returns them on the transaction response, so the composer is not used.
+receipt date and receipt global number. See `FiscalReceiptQrComposer`. (REVMax's device composed both itself for the receipts it filed before
+the switch.)
 
 **Triggering fiscalisation**
 
@@ -3645,118 +3644,6 @@ composes both and returns them on the transaction response, so the composer is n
 
 Fiscal status is also reconciled in the background by `InvoiceFiscalStatusBackfillService`; there is
 no longer an on-demand backfill endpoint.
-
----
-
-### 32a. REVMax
-
-**The fiscal path before the platform, and the holder of everything filed on it.** Under
-`Fiscalisation:Provider=Platform` it files nothing new, but while `Revmax:Enabled` is on it answers
-"did REVMax already file this?" and credits its own receipts. A vendor device on the LAN at `Revmax:BaseUrl` (`http://172.16.16.201:8001`),
-reached through `IRevmaxClient` and driven by `RevmaxFiscalizationService`. **No route on it carries any
-authentication.** Two of its routes are exposed here **temporarily** (added 2026-10-31, to be removed
-once the manual work they serve is done); nothing else on the device is.
-
-**Temporary direct routes** (`RevmaxController`, `AdminOnly`; Swagger only, not in the Web's API Explorer):
-
-| Method | Path | What it does |
-|--------|------|--------------|
-| GET | `/api/revmax/invoices/{invoiceNumber}` | The device's `GetInvoice`. 200 with the receipt (check `DeviceID`: the box answers for several devices), 404 `Revmax.InvoiceNotFound`, 400 `Revmax.DeviceUnavailable` when it gives no clear answer |
-| POST | `/api/revmax/transact-m-ext` | The device's `TransactMExt`: **files a credit note with ZIMRA, irreversibly**, against a receipt **another** device filed. Sent once, never retried |
-
-`transact-m-ext` refuses before sending when `Revmax:Enabled` is off, when `refDeviceId` is REVMax's own
-device (400 `Revmax.OwnDeviceReference`: that credit belongs on `TransactM`), when the device already holds
-`InvoiceNumber` (409 `Revmax.AlreadyFiled`), or when `GetInvoice` cannot say either way. The device's own
-`Code: "0"` refusal comes back as 400 `Revmax.Refused`, and a timeout or empty answer as 400
-`Revmax.OutcomeUnknown`: look the number up before sending it again.
-
-Apart from those, callers never touch it directly. Writes go through `IFiscalizationService` and read-back through
-`IFiscalReceiptReader`; both resolve by provider, so an invoice handler is identical under either.
-
-**Device operations this API calls.** These are the **device's** routes, not this service's — they are
-served by the REVMax box, and every one of them sits under `http://172.16.16.201:8001/api/RevmaxAPI/`.
-Only `TransactMExt` and `GetInvoice` are reachable on this API, through the temporary routes above.
-
-| Purpose | Method | Operation |
-|---------|--------|-----------|
-| File an invoice, or a credit note against a receipt **this** device filed | POST | `TransactM` |
-| File a credit note whose original was filed on **another** device | POST | `TransactMExt` |
-| Ask whether a document is already fiscalised, and read its receipt back | GET | `GetInvoice/{invoiceNumber}` |
-| Device identity, licence and fiscal-day status | GET | `GetCardDetails`, `GetLicense`, `GetDayStatus` |
-
-`ZReport` **closes the fiscal day** and is never called from this API — a separate Windows service owns
-the daily close. Do not call it to read anything.
-
-**Crediting a REVMax invoice on the platform: `GET /api/Invoice/by-docnum/{docNum}/revmax-credit-reference`**
-(Admin, Manager or ApiUser). A read, not a proxy — it answers one question about an invoice and passes
-nothing through. A credit note filed on the platform against an invoice REVMax filed (the 15% invoices
-credited after VAT moved to 15.5%) must cite the original's device, receipt global number and fiscal day,
-and the platform validates it against the original's currency, total and taxes. This reads all of them off
-`GetInvoice`, applying the same `DeviceID`/`receiptType` checks as the read-back, plus an `invoiceNo` match.
-
-| Field | Meaning |
-|-------|---------|
-| `deviceId`, `receiptGlobalNo`, `receiptCounter` | The original receipt |
-| `fiscalDayNo` | The day it went into, **proved** from a sale of ours the device confirms shares its `global - counter` (`DesktopCreditFiscalDays`). `null` when nothing proves it, with `fiscalDayUnresolvedReason` — never the envelope's `FiscalDay`, which is the device's day now |
-| `receiptDate`, `receiptCurrency`, `receiptTotal`, `taxes[]` | As filed; `taxes` carries each tax's `taxId`, `taxPercent` and `taxCode` |
-
-`404 RevmaxCredit.NotFiscalised` means REVMax answered that it holds no receipt; `409
-RevmaxCredit.NotOurReceipt` that the number belongs to another device, type or invoice; a device that is
-busy or unreachable is `400 RevmaxCredit.DeviceUnavailable` and must not be read as "not fiscalised". The
-consumer is the ZIG credit notes WinForms app.
-
-**Picking the endpoint is the routing decision that matters.** The request type is shared and both
-endpoints accept the `refDeviceId` / `refReceiptGlobalNo` / `refFiscalDayNo` back-reference, so only the
-endpoint distinguishes the two cases and choosing wrong is silent — it files the credit note as though it
-reversed some other device's receipt. Route on the original receipt's `DeviceID` against
-`Revmax:DefaultRefDeviceId`.
-
-**Every refusal is `HTTP 200` carrying `Code: "0"`.** There is no 4xx on this device, and a duplicate is
-refused only by the wording of the message. Treating the status code as the outcome reads every refusal
-as a success.
-
-**The device is the authority on whether a document is fiscalised — our log is not.** The device vendor's
-own SAP B1 add-on files invoices to this same box and writes nothing to our database, so a document ZIMRA
-already holds a receipt for can read as un-fiscalised here. `GetInvoice` is the only thing that can
-answer the question. It is **not scoped to our device**: the box serves several, every one of them reports
-the same `DeviceSerialNumber`, and invoices and credit notes share one number namespace with our SAP
-DocNums. Check `DeviceID` **and** `receiptType` before adopting any receipt as ours.
-
-**Reads, writes and what may be retried**
-
-A `TransactM` POST is attempted **once**. An indeterminate outcome — a timeout above all — is resolved by
-asking `GetInvoice`, never by resubmitting: the receipt may already exist, and a duplicate fiscal receipt
-can only be undone with a manual credit note. Only reads are retried.
-
-**Tax ids are REVMax's own, not FDMS's**
-
-`Revmax:TaxIdMappings` maps a SAP VAT group (`OVTG.Code`) to the id declared on the line, and those are
-**not** the FDMS ids in `Fiscalisation:TaxIdMappings` — REVMax sits in front of FDMS and maps its own on
-the way through. Do not copy one section into the other. The rate that accompanies an id comes from
-`Tax:RatesByTaxCode`, so the rate charged on the invoice and the rate declared on the receipt cannot
-drift apart, and `VerifyDeclaredTaxAsync` reads the filed receipt back and raises
-`TaxDeclarationMismatch` if they did. That never flips `Success` and never asks for a retry — the receipt
-exists, and resubmitting would only add a second.
-
-**Van sales are fiscalised server-side under this provider.** The device is on the LAN, not in the van,
-so no handset can sign for it: online sales are fiscalised as they arrive.
-`VanSalesSignedReceiptIngestService` no-ops, and `RefusesUnstampedVanSales` is false. Enforcing a
-signature requirement here would refuse every van sale in the fleet for want of a signature that cannot
-exist. The same holds under the platform while its devices are all Online.
-
-**Fields the device ignores.** `AMT` and `InvoiceAmount` are recomputed — each line as `QTY × PRICE` and
-the document as the sum of those — so `PRICE` is the only lever and cent-level drift against SAP is
-normal. `InvoiceComment` must be non-empty, and the customer fields must be present even when blank, or
-the device dereferences a null and answers with what looks like a fault on its side.
-
-**Verifying a change**
-
-`scripts/RevmaxProbe` drives the real service against the live device read-only and prints the exact
-payload it would send without sending it. `scripts/FiscaliseInvoice`, which filed one invoice on REVMax by
-hand, was removed on 2026-10-06: REVMax files nothing new since the cut-over, and the tool checked only
-REVMax before filing, so it could sign a second receipt for an invoice the platform already holds.
-Unit-level equivalents are in `ShopInventory.Tests/RevmaxFiscalPayloadTests.cs`. Dry-run every new
-document shape before posting: a filed receipt cannot be withdrawn.
 
 ---
 
@@ -5746,7 +5633,6 @@ reading three pages and a log. Backs `/fiscalisation` in the web app.
 | GET | `/api/fiscalisation-console/devices` | Per device: operating mode, certificate expiry, fiscal day and hours elapsed against the taxpayer's limit, last receipt numbers, offline-signing holder, receipts not yet handed to the platform |
 | GET | `/api/fiscalisation-console/work-queue` | Documents and van sales eligible for or failed at fiscalisation, filtered server-side |
 | GET | `/api/fiscalisation-console/fiscal-days` | Per device per day: how far the close-package-submit sequence got, and where it stopped |
-| GET | `/api/fiscalisation-console/revmax` | The REVMax device and what this system has filed on it over a window: device identity and fiscal day, receipts and documents filed, documents still unfiled, value and VAT per currency, recent transactions |
 
 The work queue is filtered in the query rather than after the fetch, unlike the fiscal-status filter
 on `/api/invoices` — a queue that only sees one page of results cannot tell an operator whether

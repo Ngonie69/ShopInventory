@@ -313,18 +313,6 @@ public sealed class FiscalReceiptPickupTests : IDisposable
     }
 
     [Fact]
-    public async Task The_device_is_told_the_earliest_receipt_date_the_pass_would_take()
-    {
-        await AddRow(Invoice, 790061, "Failed", minutesAgo: 40);
-
-        await Pass();
-
-        var settings = new FiscalReceiptPickupSettings();
-        var firstRecordedUtc = _start.UtcDateTime.AddMinutes(-40);
-        Assert.Equal(firstRecordedUtc.AddHours(-settings.ReceiptDateSlackHours), Assert.Single(_device.NotFiledBefore));
-    }
-
-    [Fact]
     public async Task Documents_that_hold_a_receipt_or_were_filed_under_another_number_are_never_asked_about()
     {
         // A receipt already recorded.
@@ -361,7 +349,6 @@ public sealed class FiscalReceiptPickupTests : IDisposable
             .Handle(new PickUpFailedFiscalReceiptsCommand(), CancellationToken.None);
         var providerOff = await Handler(fiscalisation: new FiscalisationSettings
             {
-                Provider = FiscalisationProvider.Platform,
                 Enabled = false
             })
             .Handle(new PickUpFailedFiscalReceiptsCommand(), CancellationToken.None);
@@ -390,8 +377,7 @@ public sealed class FiscalReceiptPickupTests : IDisposable
             _clock,
             _schedule,
             Options.Create(settings ?? new FiscalReceiptPickupSettings()),
-            Options.Create(fiscalisation ?? new FiscalisationSettings { Provider = FiscalisationProvider.Platform }),
-            Options.Create(new RevmaxSettings()),
+            Options.Create(fiscalisation ?? new FiscalisationSettings()),
             NullLogger<PickUpFailedFiscalReceiptsHandler>.Instance);
 
     private Task<List<InvoiceFiscalisationRetryCandidate>> RetryCandidates()
@@ -400,9 +386,8 @@ public sealed class FiscalReceiptPickupTests : IDisposable
                 Sender(),
                 new InvoiceFiscalisationRetryHolds(),
                 Options.Create(new InvoiceFiscalisationRetrySettings()),
-                Options.Create(new FiscalisationSettings { Provider = FiscalisationProvider.Platform }),
-                Options.Create(new RevmaxSettings()),
-                NullLogger<RetryFailedInvoiceFiscalisationsHandler>.Instance)
+                Options.Create(new FiscalisationSettings()),
+                    NullLogger<RetryFailedInvoiceFiscalisationsHandler>.Instance)
             .FindCandidatesAsync(DateTime.UtcNow.AddHours(2), CancellationToken.None);
 
     /// <summary>The transaction log real, in a context of its own, as the real sender's scope would give it.</summary>
@@ -545,21 +530,7 @@ public sealed class FiscalReceiptPickupTests : IDisposable
 
         public List<(ReceiptType Type, int DocNum)> Asked { get; } = [];
 
-        /// <summary>The earliest receipt date each dated look-up said it would take.</summary>
-        public List<DateTime?> NotFiledBefore { get; } = [];
-
         public bool Unreachable { get; set; }
-
-        public Task<FiscalReceiptSnapshot?> TryLookupAsync(
-            int docNum,
-            ReceiptType receiptType,
-            DateTime? notFiledBefore,
-            ILogger logger,
-            CancellationToken cancellationToken)
-        {
-            NotFiledBefore.Add(notFiledBefore);
-            return TryLookupAsync(docNum, receiptType, logger, cancellationToken);
-        }
 
         public void Holds(ReceiptType type, int docNum, int receiptGlobalNo, DateTime? signedAt = null)
             => _receipts[(type, docNum)] = (receiptGlobalNo, signedAt ?? DateTime.UtcNow.AddMinutes(-20));

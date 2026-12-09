@@ -1,54 +1,17 @@
 namespace ShopInventory.Configuration;
 
 /// <summary>
-/// Which fiscal device invoices and credit notes are actually filed with.
-/// </summary>
-public enum FiscalisationProvider
-{
-    /// <summary>
-    /// The REVMax device at <c>Revmax:BaseUrl</c>, which filed everything before the platform took over.
-    /// </summary>
-    /// <remarks>
-    /// Kept as the rollback, and as the fallback for an unset value, while REVMax's licence runs.
-    /// </remarks>
-    Revmax = 0,
-
-    /// <summary>
-    /// The in-house Fiscalisation platform at <c>Fiscalisation:BaseUrl</c>.
-    /// </summary>
-    /// <remarks>
-    /// The live path since ZIMRA issued it three Online devices in September 2026, and REVMax's
-    /// replacement. While <c>Revmax:Enabled</c> stays on, REVMax is still asked about what it filed and
-    /// still credits it. See <see cref="Services.RevmaxHistoryFiscalizationService"/>.
-    /// </remarks>
-    Platform = 1
-}
-
-/// <summary>
 /// Configuration for the ZIMRA FDMS Fiscalisation platform.
 /// </summary>
 /// <remarks>
-/// <see cref="Provider"/> decides which implementation <see cref="Services.IFiscalizationService"/>
-/// resolves to. appsettings.json selects the platform. Everything below it configures the platform and
-/// has no effect while the provider is REVMax.
+/// The platform is the only fiscal device this application files with. REVMax, which filed everything before
+/// the platform took over in September 2026, was removed on 2026-12-08; only its cut-over date is still read,
+/// from <see cref="RevmaxCutoverSettings"/>. A <c>Provider</c> key left in this section by an older deployment
+/// is ignored.
 /// </remarks>
 public class FiscalisationSettings
 {
     public const string SectionName = "Fiscalisation";
-
-    /// <summary>
-    /// Which device fiscalisation actually goes to.
-    /// </summary>
-    /// <remarks>
-    /// Defaults to <see cref="FiscalisationProvider.Platform"/> when unset. It defaulted to REVMax, the
-    /// rollback, until REVMax was retired. With <c>Revmax:Enabled</c> off, the REVMax provider answers
-    /// every document "skipped" with success, so a default left there would file nothing and record each
-    /// document as handled.
-    /// </remarks>
-    public FiscalisationProvider Provider { get; set; } = FiscalisationProvider.Platform;
-
-    /// <summary>Whether the in-house platform is the selected provider.</summary>
-    public bool UsesPlatform => Provider == FiscalisationProvider.Platform;
 
     /// <summary>
     /// Whether fiscalisation is enabled. When false, fiscalisation is skipped and reported as such
@@ -155,7 +118,7 @@ public class FiscalisationSettings
     /// The invoice number a sale fiscalised before SAP was filed under.
     /// </summary>
     /// <remarks>
-    /// One implementation, because two readers must agree with the writer: the providers file a pre-SAP
+    /// One implementation, because two readers must agree with the writer: the platform files a pre-SAP
     /// receipt under it, and a credit note against that sale's SAP invoice has to ask the device for the
     /// receipt under exactly the same string. Non-numeric references pass through unchanged.
     /// </remarks>
@@ -173,8 +136,7 @@ public class FiscalisationSettings
     /// SAP Business One update. Such an invoice is never fiscalised.
     /// </summary>
     /// <remarks>
-    /// Applies under either <see cref="Provider"/>, unlike most of this section. The reposted invoices
-    /// were fiscalised under their old numbers before the update; see
+    /// The reposted invoices were fiscalised under their old numbers before the update; see
     /// <see cref="Common.Fiscalization.RepostedInvoiceMarker"/>. Blank switches the guard off.
     /// </remarks>
     public string RepostedInvoiceCommentsPrefix { get; set; } = "Invoice posted from SAP update.";
@@ -224,12 +186,11 @@ public class FiscalisationSettings
     /// </summary>
     /// <remarks>
     /// <para>
-    /// Only under the platform, and only for a handset that holds a device of its own. A handset signs
-    /// with a device key the platform holds; under <see cref="FiscalisationProvider.Revmax"/> no handset
-    /// can sign at all. Under the platform it takes an Offline-mode device, and ZIMRA registered the
-    /// platform's live devices (46668-46670) in Online mode, which sign on the server. So a user with no
-    /// <c>FiscalDeviceId</c> gets an office-fiscalised lease (see <c>GetVanSalesFiscalLeaseHandler</c>) and
-    /// the server fiscalises its sales, exactly as under REVMax. That is the whole fleet today.
+    /// Only for a handset that holds a device of its own. A handset signs with a device key the platform
+    /// holds, and it takes an Offline-mode device to do so; ZIMRA registered the platform's live devices
+    /// (46668-46670) in Online mode, which sign on the server. So a user with no <c>FiscalDeviceId</c> gets
+    /// an office-fiscalised lease (see <c>GetVanSalesFiscalLeaseHandler</c>) and the server fiscalises its
+    /// sales. That is the whole fleet today.
     /// </para>
     /// <para>
     /// This decides what an unstamped van sale means. Where the handset should have signed, it is a
@@ -239,7 +200,7 @@ public class FiscalisationSettings
     /// console as "Never stamped — do not retry", though the server had fiscalised each one.
     /// </para>
     /// </remarks>
-    public bool HandsetSigns(int? userFiscalDeviceId) => UsesPlatform && userFiscalDeviceId is > 0;
+    public bool HandsetSigns(int? userFiscalDeviceId) => userFiscalDeviceId is > 0;
 
     /// <summary>
     /// Whether an unstamped van sale from this user's handset is actually refused.

@@ -19,7 +19,7 @@ namespace ShopInventory.Services.Telematics;
 /// and the header is never logged, by this class or anything it calls.
 /// </para>
 /// <para>
-/// Retry follows <c>RevmaxClient</c>, with one addition: a 429 is answered by waiting whatever
+/// Retry is a backoff ladder, with one addition: a 429 is answered by waiting whatever
 /// Cartrack's own headers ask for rather than by the backoff ladder, and by telling the limiter
 /// to hold the budget shut so sibling calls do not walk into the same wall.
 /// </para>

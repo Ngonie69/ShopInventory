@@ -3,26 +3,13 @@ using ShopInventory.Web.Services;
 
 namespace ShopInventory.Web.Components;
 
-/// <summary>Where the fiscalisation console's band takes its figures from.</summary>
-public enum FiscalBandSource
-{
-    /// <summary>The provider could not be read, so neither system's figures are shown as current.</summary>
-    Unknown,
-
-    /// <summary>REVMax is the live provider: its device and this system's filing log on it.</summary>
-    Revmax,
-
-    /// <summary>The in-house platform is the live provider: its devices, as they answer now.</summary>
-    Platform
-}
-
 /// <summary>One figure in the band: a label, the figure, and the line under it.</summary>
 public sealed record FiscalBandFact(string Label, string Value, string Note);
 
 /// <summary>The device line under the band's figures.</summary>
 /// <param name="Name">The device, or the platform's devices, by id.</param>
 /// <param name="Serial">A serial, where one device is named; null otherwise.</param>
-/// <param name="Detail">The taxpayer under REVMax, the branches under the platform.</param>
+/// <param name="Detail">The branches the platform's devices serve.</param>
 /// <param name="Status">The chip's text: the fiscal day, or the worst thing about the devices.</param>
 /// <param name="Family">A Nocturne family for the status chip: <c>good</c>, <c>warn</c> or <c>bad</c>.</param>
 /// <param name="LinksToDevices">True to link to the Devices panel, false to link to Fiscal days.</param>
@@ -36,7 +23,6 @@ public sealed record FiscalBandDevice(
 
 /// <summary>Everything the band's right-hand pane draws.</summary>
 public sealed record FiscalConsoleBandView(
-    FiscalBandSource Source,
     IReadOnlyList<FiscalBandFact> Facts,
     FiscalBandDevice? Device);
 
@@ -45,18 +31,16 @@ public sealed record FiscalConsoleBandView(
 /// </summary>
 /// <remarks>
 /// The band sits above every tab, so whatever it names reads as where receipts are going now. Since the
-/// cut-over on 2026-09-30 that is the platform, and a band still naming REVMax device 22862 and its last
-/// filing date read as though REVMax were the live path. So the band follows the configured provider:
-/// under REVMax it shows REVMax, under the platform it shows the platform's own devices, and REVMax's
-/// figures stay in Compliance evidence as history.
+/// cut-over on 2026-09-30 that is the platform, so the band shows the platform's own devices. It used to
+/// follow the configured provider and could name REVMax device 22862; REVMax's code was removed on
+/// 2026-12-08 and it is never read.
 ///
 /// The platform has no totals route. What it does answer, per device, is its fiscal day, the counter of
-/// receipts on that day and the date of its last receipt — so under the platform the band reports those,
-/// read from the same device list the Devices panel draws, rather than a 30-day count from this system's
-/// own log that would be a different measurement under a similar label.
+/// receipts on that day and the date of its last receipt — so the band reports those, read from the same
+/// device list the Devices panel draws, rather than a 30-day count from this system's own log that would
+/// be a different measurement under a similar label.
 ///
-/// Out of the page so it can be tested. It decides which system the page says is live, which is the one
-/// thing on the band that must not be wrong.
+/// Out of the page so it can be tested.
 /// </remarks>
 public static class FiscalConsoleBand
 {
@@ -66,111 +50,16 @@ public static class FiscalConsoleBand
     /// <summary>Device ids named one by one before the line switches to a count.</summary>
     private const int NamedDeviceLimit = 4;
 
-    /// <summary>Which system is live, as the API reported it with the REVMax read.</summary>
-    /// <remarks>
-    /// Null is unknown rather than either provider. Guessing REVMax is the mistake this class exists to
-    /// stop, and guessing the platform would be the same mistake the other way round.
-    /// </remarks>
-    public static FiscalBandSource SourceOf(RevmaxActivityResponse? revmax) => revmax switch
-    {
-        null => FiscalBandSource.Unknown,
-        { IsLiveProvider: true } => FiscalBandSource.Revmax,
-        _ => FiscalBandSource.Platform
-    };
-
-    /// <param name="revmax">The REVMax read, which also carries the configured provider. Null when unread.</param>
-    /// <param name="revmaxPending">Whether that read is still under way, so null means "reading", not "failed".</param>
     /// <param name="devices">The platform devices. Null when unread — never an empty list standing in for one.</param>
     /// <param name="devicesPending">Whether a device read is under way, so null means "reading", not "failed".</param>
     /// <param name="days">The fiscal day lifecycle, or null when it could not be read.</param>
     /// <param name="nowLocal">The reader's clock, for "today".</param>
     public static FiscalConsoleBandView Build(
-        RevmaxActivityResponse? revmax,
-        bool revmaxPending,
         IReadOnlyList<FiscalConsoleDeviceResponse>? devices,
         bool devicesPending,
         FiscalDayStateListResponse? days,
         DateTime nowLocal)
-    {
-        var source = SourceOf(revmax);
-
-        return source switch
-        {
-            FiscalBandSource.Revmax => BuildRevmax(revmax!, days, nowLocal),
-            FiscalBandSource.Platform => BuildPlatform(devices, devicesPending, days, nowLocal),
-            _ => Unknown(revmaxPending ? "reading the provider…" : "provider not read", days)
-        };
-    }
-
-    private static FiscalConsoleBandView Unknown(string note, FiscalDayStateListResponse? days) =>
-        new(
-            FiscalBandSource.Unknown,
-            [
-                new FiscalBandFact("Receipts filed", "—", note),
-                FiscalDays(days),
-                new FiscalBandFact("Last filed", "—", note)
-            ],
-            null);
-
-    private static FiscalConsoleBandView BuildRevmax(
-        RevmaxActivityResponse revmax,
-        FiscalDayStateListResponse? days,
-        DateTime nowLocal)
-    {
-        var totals = revmax.Totals;
-
-        var facts = new[]
-        {
-            new FiscalBandFact(
-                "Receipts filed",
-                totals.ReceiptsFiled.ToString("N0", CultureInfo.CurrentCulture),
-                totals.FirstReceiptGlobalNo is null
-                    ? "no receipt numbers in this window"
-                    : $"no. {totals.FirstReceiptGlobalNo} to {totals.LastReceiptGlobalNo}"),
-            new FiscalBandFact(
-                "Documents filed",
-                totals.DocumentsFiled.ToString("N0", CultureInfo.CurrentCulture),
-                "counted once each"),
-            FiscalDays(days),
-            new FiscalBandFact(
-                "Last filed",
-                totals.LastAtUtc is null ? "—" : totals.LastAtUtc.Value.ToLocalTime().ToString("HH:mm", CultureInfo.CurrentCulture),
-                totals.LastAtUtc is null ? "nothing filed in this window" : Day(totals.LastAtUtc.Value.ToLocalTime(), nowLocal))
-        };
-
-        FiscalBandDevice? device = null;
-
-        if (revmax.Device is { } card)
-        {
-            var status = string.IsNullOrWhiteSpace(card.FiscalDayStatus) ? "Day unknown" : card.FiscalDayStatus;
-
-            if (card.LastFiscalDayNo is { } dayNo)
-            {
-                status = $"{status} {dayNo}";
-            }
-
-            var detail = string.IsNullOrWhiteSpace(card.CompanyName) ? "taxpayer unstated" : card.CompanyName;
-
-            if (!string.IsNullOrWhiteSpace(card.Tin))
-            {
-                detail = $"{detail} · TIN {card.Tin}";
-            }
-
-            // Matched on the device's own text: anything not recognisably open is drawn as not open, and
-            // the amber that results is a prompt to look — the right outcome for a status nobody expected.
-            var open = card.FiscalDayStatus?.Contains("Open", StringComparison.OrdinalIgnoreCase) == true;
-
-            device = new FiscalBandDevice(
-                $"Device {card.DeviceId ?? "—"}",
-                string.IsNullOrWhiteSpace(card.SerialNumber) ? null : card.SerialNumber,
-                detail,
-                status,
-                open ? "good" : "warn",
-                LinksToDevices: false);
-        }
-
-        return new FiscalConsoleBandView(FiscalBandSource.Revmax, facts, device);
-    }
+        => BuildPlatform(devices, devicesPending, days, nowLocal);
 
     private static FiscalConsoleBandView BuildPlatform(
         IReadOnlyList<FiscalConsoleDeviceResponse>? devices,
@@ -182,11 +71,10 @@ public static class FiscalConsoleBand
         {
             // Not read yet, or the read failed. Either way nothing is known about the devices, and an
             // empty list drawn as "no platform device known" would be a confident wrong answer. A list
-            // read earlier is still drawn while a refresh runs, as the REVMax figures always were.
+            // read earlier is still drawn while a refresh runs.
             var note = pending ? "reading the platform…" : "device list not read";
 
             return new FiscalConsoleBandView(
-                FiscalBandSource.Platform,
                 [
                     new FiscalBandFact("Receipts this fiscal day", "—", note),
                     new FiscalBandFact("Devices answering", "—", note),
@@ -236,7 +124,6 @@ public static class FiscalConsoleBand
         FiscalBandFact[] facts = [receipts, answeringFact, FiscalDays(days), lastReceipt];
 
         return new FiscalConsoleBandView(
-            FiscalBandSource.Platform,
             facts,
             devices.Count == 0 ? null : PlatformDevice(devices, answering, openDays));
     }
@@ -283,7 +170,7 @@ public static class FiscalConsoleBand
             LinksToDevices: true);
     }
 
-    /// <summary>The fiscal day lifecycle, which is this system's own table under either provider.</summary>
+    /// <summary>The fiscal day lifecycle, which is this system's own table.</summary>
     /// <remarks>
     /// The table holds only handset-signed days; the platform runs its Online devices' days itself. So an
     /// empty table is "none signed by a handset", never "all submitted" — that read as a clean bill for days

@@ -245,7 +245,6 @@ public sealed class InvoiceFiscalisationRetryTests : IDisposable
             .Handle(new RetryFailedInvoiceFiscalisationsCommand(), CancellationToken.None);
         var providerOff = await Handler(fiscalisation: new FiscalisationSettings
             {
-                Provider = FiscalisationProvider.Platform,
                 Enabled = false
             })
             .Handle(new RetryFailedInvoiceFiscalisationsCommand(), CancellationToken.None);
@@ -273,8 +272,7 @@ public sealed class InvoiceFiscalisationRetryTests : IDisposable
             Sender(),
             _holds,
             Options.Create(settings ?? new InvoiceFiscalisationRetrySettings()),
-            Options.Create(fiscalisation ?? new FiscalisationSettings { Provider = FiscalisationProvider.Platform }),
-            Options.Create(new RevmaxSettings()),
+            Options.Create(fiscalisation ?? new FiscalisationSettings()),
             NullLogger<RetryFailedInvoiceFiscalisationsHandler>.Instance);
 
     /// <summary>

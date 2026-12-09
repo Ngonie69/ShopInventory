@@ -23,11 +23,14 @@ public sealed record DesktopCreditLine(int LineNo, string Name, decimal Quantity
     int TaxId, decimal? TaxPercent, string? TaxCode, string? HsCode);
 /// <remarks>
 /// <c>ExternalCreditedAmount</c> and <c>ExternalCredits</c> are the credits ZIMRA already holds against the
-/// receipt that this dialog did not file; see <see cref="DesktopCreditExternalCredits"/>.
+/// receipt that this dialog did not file. Only REVMax's credit gateway filled them, and it was removed on
+/// 2026-12-08; they stay because saved plans and the web app carry them, and the platform's own
+/// preflight counts every credit against a receipt it holds.
 ///
 /// <c>OnPlatform</c> is where the original was filed, and so where its credit is filed: the fiscalisation
 /// platform when true, REVMax when false. A plan saved before the platform could credit has no such
-/// field, reads false, and stays with REVMax, which is where every one of those was filed.
+/// field, reads false, and stays with REVMax, which is retired: such a plan is refused
+/// (<see cref="DesktopCreditFiscalRouter"/>).
 /// </remarks>
 public sealed record DesktopCreditSource(string OriginalFiscalNumber, string Currency, decimal OriginalTotal,
     int DeviceId, int FiscalDayNo, int ReceiptGlobalNo, long? ReceiptId, List<DesktopCreditLine> Lines,

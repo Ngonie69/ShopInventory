@@ -39,7 +39,7 @@ The script's day labels ("Thu 12 Nov", "Fri 13 Nov") and cashier names are that
 seed's; reseed, or edit them, for another day.
 
 Before starting the scratch API, point its outbound integrations at a closed port
-(`SAP__ServiceLayerUrl`, `Revmax__BaseUrl`, `Cartrack__BaseUrl`,
+(`SAP__ServiceLayerUrl`, `Cartrack__BaseUrl`,
 `Fiscalisation__BaseUrl`, `TransferEventListener__BaseUrl`). `SAP__Enabled=false`
 alone does **not** stop the startup daily-stock fetch from reading the Service
 Layer, which is shared with production.

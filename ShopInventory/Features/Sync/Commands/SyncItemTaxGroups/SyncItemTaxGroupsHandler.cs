@@ -16,7 +16,7 @@ public sealed class SyncItemTaxGroupsHandler(
     ISAPServiceLayerClient sapClient,
     ApplicationDbContext context,
     IOptions<TaxSettings> taxSettings,
-    IOptions<RevmaxSettings> revmaxSettings,
+    IOptions<FiscalisationSettings> fiscalisationSettings,
     BackgroundWorkerLeaderElector leaderElector,
     ILogger<SyncItemTaxGroupsHandler> logger
 ) : IRequestHandler<SyncItemTaxGroupsCommand, ErrorOr<ItemTaxGroupSyncResult>>
@@ -96,7 +96,7 @@ public sealed class SyncItemTaxGroupsHandler(
     /// <remarks>
     /// Both fallbacks are silent and both are the standard rate: an unlisted group is charged
     /// <see cref="TaxSettings.VatRate"/>, and an unmapped one is declared under
-    /// <see cref="RevmaxSettings.DefaultTaxId"/>. That was harmless while every line was
+    /// <see cref="FiscalisationSettings.DefaultTaxId"/>. That was harmless while every line was
     /// standard-rated anyway. Now that a line is taxed at its item's own group, a group nobody
     /// configured is a group being charged and declared as something it is not — and the only way
     /// to find out used to be a customer noticing.
@@ -114,13 +114,13 @@ public sealed class SyncItemTaxGroupsHandler(
             .ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
 
         var tax = taxSettings.Value;
-        var revmax = revmaxSettings.Value;
+        var fiscalisation = fiscalisationSettings.Value;
         var unconfigured = new List<string>();
 
         foreach (var (group, itemCount) in itemsPerGroup.OrderByDescending(g => g.Value))
         {
             var hasRate = tax.RatesByTaxCode.ContainsKey(group);
-            var hasTaxId = revmax.TaxIdMappings.ContainsKey(group);
+            var hasTaxId = fiscalisation.TaxIdMappings.ContainsKey(group);
 
             if (hasRate && hasTaxId)
             {
@@ -144,8 +144,8 @@ public sealed class SyncItemTaxGroupsHandler(
                 // ZIMRA the standard rate was applied.
                 logger.LogError(
                     "VAT group {Group} is on {Count} sellable item(s) but has no FDMS tax id in "
-                    + "Revmax:TaxIdMappings, so those lines are declared as tax id {DefaultTaxId}.",
-                    group, itemCount, revmax.DefaultTaxId);
+                    + "Fiscalisation:TaxIdMappings, so those lines are declared as tax id {DefaultTaxId}.",
+                    group, itemCount, fiscalisation.DefaultTaxId);
             }
         }
 

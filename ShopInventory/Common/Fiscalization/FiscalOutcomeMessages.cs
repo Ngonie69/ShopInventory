@@ -13,7 +13,7 @@ internal static class FiscalOutcomeMessages
 {
     /// <summary>
     /// Prefixed to a message that says the outcome is unknown in words <see cref="IsUnresolved"/> would
-    /// not otherwise recognise — REVMax's "returned an empty body", for one.
+    /// not otherwise recognise.
     /// </summary>
     public const string UnresolvedPrefix = "Unresolved: ";
 

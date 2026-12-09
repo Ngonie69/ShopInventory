@@ -925,18 +925,11 @@ try
     builder.Services.AddScoped<ExchangeRateMonitor>();
     builder.Services.AddScoped<ExchangeRateMonitorStatusReader>();
 
-    // Register the REVMax fiscal device client. REVMax filed everything until ZIMRA issued the in-house
-    // platform its production devices. Under Fiscalisation:Provider=Platform it files nothing new, but it
-    // is still asked about what it filed before, and it still credits those receipts, until
-    // Revmax:Enabled is turned off. See RevmaxHistoryFiscalizationService.
-    builder.Services.Configure<RevmaxSettings>(
-        builder.Configuration.GetSection(RevmaxSettings.SectionName));
-
-    // Shared by every RevmaxClient, so the next caller knows the device just failed to answer.
-    builder.Services.AddSingleton<RevmaxReachability>();
-    builder.Services.AddHttpClient<IRevmaxClient, RevmaxClient>()
-        .ConfigurePrimaryHttpMessageHandler(serviceProvider => RevmaxClient.CreatePrimaryHandler(
-            TimeSpan.FromSeconds(serviceProvider.GetRequiredService<IOptions<RevmaxSettings>>().Value.ConnectTimeoutSeconds)));
+    // REVMax filed everything until ZIMRA issued the in-house platform its production devices. Its code was
+    // removed on 2026-12-08 and it is never called; only its last filing day is still read, from the Revmax
+    // section, to hold back what it may already have filed. See RevmaxCutoverFiscalizationService.
+    builder.Services.Configure<RevmaxCutoverSettings>(
+        builder.Configuration.GetSection(RevmaxCutoverSettings.SectionName));
 
     // Register the Cartrack fleet telematics client — the vehicle half of the van sales departure
     // compliance report. Off unless a deployment turns it on: it is an external system with
@@ -1003,7 +996,6 @@ try
         .Get<FiscalisationSettings>();
 
     if (fiscalisationStartupSettings?.Enabled == true
-        && fiscalisationStartupSettings.UsesPlatform
         && string.IsNullOrWhiteSpace(fiscalisationStartupSettings.ApiKey))
     {
         Log.Warning(
@@ -1015,7 +1007,6 @@ try
     // for a different route group: the automatic close is scheduled hourly, so a missing service account
     // would otherwise be reported twenty-four times a day.
     if (fiscalisationStartupSettings?.Enabled == true
-        && fiscalisationStartupSettings.UsesPlatform
         && fiscalisationStartupSettings.FiscalDay.AutoCloseEnabled
         && !fiscalisationStartupSettings.FiscalDay.HasAnyServiceAccount)
     {
@@ -1026,40 +1017,26 @@ try
             + "closed and no offline file reaches ZIMRA, however many receipts are stamped.");
     }
 
-    var revmaxStartupSettings = builder.Configuration
-        .GetSection(RevmaxSettings.SectionName)
-        .Get<RevmaxSettings>() ?? new RevmaxSettings();
+    var revmaxCutoverStartupSettings = builder.Configuration
+        .GetSection(RevmaxCutoverSettings.SectionName)
+        .Get<RevmaxCutoverSettings>() ?? new RevmaxCutoverSettings();
 
-    if (fiscalisationStartupSettings?.UsesPlatform == true && revmaxStartupSettings.Enabled)
-    {
-        Log.Information(
-            "Fiscalisation provider: the platform at {BaseUrl}. REVMax at {RevmaxBaseUrl} files nothing "
-            + "new. It is still asked about documents dated up to {LastFilingDate}, and it still credits "
-            + "the receipts it filed.",
-            fiscalisationStartupSettings.BaseUrl,
-            revmaxStartupSettings.BaseUrl,
-            revmaxStartupSettings.LastFilingDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
-                ?? "any date (Revmax:LastFilingDate is not set)");
-    }
-    else if (fiscalisationStartupSettings?.UsesPlatform == true && revmaxStartupSettings.LastFilingDate is { } lastFilingDate)
+    // The platform's base URL comes from the bound section, or its default when the section is missing.
+    var fiscalisationStartupBaseUrl = (fiscalisationStartupSettings ?? new FiscalisationSettings()).BaseUrl;
+
+    if (revmaxCutoverStartupSettings.LastFilingDate is { } lastFilingDate)
     {
         Log.Information(
             "Fiscalisation provider: the platform at {BaseUrl}. REVMax is retired. Documents dated up to "
             + "{LastFilingDate} are held back, not filed: REVMax may hold them and is not asked.",
-            fiscalisationStartupSettings.BaseUrl,
+            fiscalisationStartupBaseUrl,
             lastFilingDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
-    }
-    else if (fiscalisationStartupSettings?.UsesPlatform == true)
-    {
-        Log.Information(
-            "Fiscalisation provider: the platform at {BaseUrl}. REVMax is retired.",
-            fiscalisationStartupSettings.BaseUrl);
     }
     else
     {
         Log.Information(
-            "Fiscalisation provider: REVMax at {BaseUrl}. The platform is registered but files nothing.",
-            revmaxStartupSettings.BaseUrl);
+            "Fiscalisation provider: the platform at {BaseUrl}. REVMax is retired.",
+            fiscalisationStartupBaseUrl);
     }
 
     builder.Services.AddHttpClient<IFiscalisationApiClient, FiscalisationApiClient>((serviceProvider, client) =>
@@ -1122,50 +1099,16 @@ try
     builder.Services.AddScoped<FiscalDayLifecycleService>();
 
     // Register fiscalization service - fiscalizes invoices after SAP posting
-    // The read-back side of the same switch. Status syncs, invoice reads and PDFs must ask whichever
-    // device actually filed the receipt; asking the dormant one reports every invoice un-fiscalised.
-    builder.Services.AddScoped<PlatformFiscalReceiptReader>();
-    builder.Services.AddScoped<IFiscalReceiptReader>(serviceProvider =>
-    {
-        var fiscalisation = serviceProvider
-            .GetRequiredService<IOptions<FiscalisationSettings>>().Value;
+    // The read-back side: status syncs, invoice reads and PDFs ask the platform what it holds.
+    builder.Services.AddScoped<IFiscalReceiptReader, PlatformFiscalReceiptReader>();
 
-        var revmax = serviceProvider.GetRequiredService<IOptions<RevmaxSettings>>().Value;
-
-        if (fiscalisation.Provider != FiscalisationProvider.Platform)
-        {
-            return new RevmaxFiscalReceiptReader(
-                serviceProvider.GetRequiredService<IRevmaxClient>(), revmax);
-        }
-
-        var platform = serviceProvider.GetRequiredService<PlatformFiscalReceiptReader>();
-
-        // While REVMax is still in use, a platform "not fiscalised" is only half an answer. See
-        // RevmaxHistoryFiscalReceiptReader.
-        return revmax.Enabled
-            ? new RevmaxHistoryFiscalReceiptReader(
-                platform,
-                new RevmaxFiscalReceiptReader(serviceProvider.GetRequiredService<IRevmaxClient>(), revmax),
-                revmax.LastFilingDate)
-            : platform;
-    });
-
-    // Both implementations stay registered by concrete type. Fiscalisation:Provider picks the one that
-    // files, below. The other stays reachable because the platform-plus-REVMax service and the desktop
-    // credit gateway still need REVMax after the switch.
     builder.Services.AddScoped<IItemHsCodes, ItemHsCodes>();
     builder.Services.AddScoped<FiscalizationService>();
-    builder.Services.AddScoped<RevmaxFiscalizationService>();
-    builder.Services.AddScoped<RevmaxHistoryFiscalizationService>();
-    // A till credit is filed where its original was: the router asks the platform, then REVMax.
-    builder.Services.AddScoped<ShopInventory.Features.DesktopCreditNotes.RevmaxDesktopCreditGateway>();
+    builder.Services.AddScoped<RevmaxCutoverFiscalizationService>();
+    // A till credit is filed on the platform, which filed its original.
     builder.Services.AddScoped<ShopInventory.Features.DesktopCreditNotes.PlatformDesktopCreditGateway>();
     builder.Services.AddScoped<ShopInventory.Features.DesktopCreditNotes.IDesktopCreditFiscalGateway,
         ShopInventory.Features.DesktopCreditNotes.DesktopCreditFiscalRouter>();
-    builder.Services.AddScoped<ShopInventory.Features.DesktopCreditNotes.IDesktopCreditExternalCredits,
-        ShopInventory.Features.DesktopCreditNotes.DesktopCreditExternalCredits>();
-    builder.Services.AddScoped<ShopInventory.Features.DesktopCreditNotes.IDesktopCreditFiscalDays,
-        ShopInventory.Features.DesktopCreditNotes.DesktopCreditFiscalDays>();
     builder.Services.AddScoped<ShopInventory.Features.DesktopCreditNotes.DesktopCreditNoteService>();
     builder.Services.AddScoped<ShopInventory.Features.DesktopCreditNotes.IDesktopCreditTillNotifier,
         ShopInventory.Features.DesktopCreditNotes.HubDesktopCreditTillNotifier>();
@@ -1178,23 +1121,12 @@ try
     builder.Services.AddScoped<ShopInventory.Features.DesktopCreditNotes.DesktopCreditNoteListService>();
     builder.Services.AddScoped<ShopInventory.Features.DesktopCreditNotes.DesktopCreditSapSweep>();
     builder.Services.AddScoped<IFiscalizationService>(serviceProvider =>
-    {
-        var provider = serviceProvider
-            .GetRequiredService<IOptions<FiscalisationSettings>>().Value.Provider;
-
-        if (provider != FiscalisationProvider.Platform)
-        {
-            return serviceProvider.GetRequiredService<RevmaxFiscalizationService>();
-        }
-
-        // New documents go to the platform either way. While REVMax is still in use, anything it may
-        // already hold is checked there first, and credits against its receipts are filed there. Once it
-        // is retired, anything dated up to its last filing day is still held back, since nothing can ask.
-        return RevmaxHistoryFiscalizationService.IsNeeded(
-                serviceProvider.GetRequiredService<IOptions<RevmaxSettings>>().Value)
-            ? serviceProvider.GetRequiredService<RevmaxHistoryFiscalizationService>()
-            : serviceProvider.GetRequiredService<FiscalizationService>();
-    });
+        // Everything goes to the platform. While REVMax's last filing day is set, anything dated up to it
+        // is held back, since REVMax may already hold it and nothing can ask.
+        RevmaxCutoverFiscalizationService.IsNeeded(
+                serviceProvider.GetRequiredService<IOptions<RevmaxCutoverSettings>>().Value)
+            ? serviceProvider.GetRequiredService<RevmaxCutoverFiscalizationService>()
+            : serviceProvider.GetRequiredService<FiscalizationService>());
 
     builder.Services.Configure<OpenWASettings>(builder.Configuration.GetSection(OpenWASettings.SectionName));
     builder.Services.AddHttpClient<IOpenWAClient, OpenWAClient>((serviceProvider, client) =>

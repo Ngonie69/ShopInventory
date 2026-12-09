@@ -101,7 +101,7 @@ public sealed class VanSalesEndOfDayPostingService(
                         s.ConsolidationStatus == DesktopSaleConsolidationStatus.Pending &&
                         // Fiscalised, and nothing else. This route had no fiscal test at all: it
                         // selected on the consolidation status alone, so a van sale that the handset
-                        // never stamped and the REVMax sweep could not sign — a blocked item, six
+                        // never stamped and the office could not sign — a blocked item, six
                         // failed attempts, fiscalisation switched off for the day — still reached SAP
                         // as an ordinary A/R invoice. The till route has always required this; the
                         // difference was an oversight rather than a decision, and it is the more

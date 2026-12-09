@@ -183,7 +183,6 @@ public sealed class SaleCreditsTests : IDisposable
         var result = await new GetDesktopSalesHandler(
                 _context,
                 new RecordingAuditService(),
-                Options.Create(new FiscalisationSettings()),
                 Options.Create(new DesktopSalePostingSettings()),
                 Options.Create(new VanSalesPostingSettings()))
             .Handle(new GetDesktopSalesQuery(console), CancellationToken.None);
@@ -443,7 +442,6 @@ public sealed class SaleCreditsTests : IDisposable
         var result = await new GetDesktopSalesHandler(
                 _context,
                 new RecordingAuditService(),
-                Options.Create(new FiscalisationSettings()),
                 Options.Create(new DesktopSalePostingSettings()),
                 Options.Create(new VanSalesPostingSettings()))
             .Handle(new GetDesktopSalesQuery(console), CancellationToken.None);

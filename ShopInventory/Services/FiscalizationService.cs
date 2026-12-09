@@ -25,7 +25,7 @@ public interface IFiscalizationService
     /// number. Use <see cref="FiscalizePreSapInvoiceAsync"/> instead.
     ///
     /// The platform implementation does not send <paramref name="customerDetails"/>: a buyer on the request
-    /// would replace the one the platform reads from SAP. REVMax still uses them.
+    /// would replace the one the platform reads from SAP.
     ///
     /// <paramref name="raisedBy"/> is the ShopInventory user who raised the invoice, which the platform shows as
     /// who raised it in place of ShopInventory's SAP account. Pass it only for an invoice raised here; for one keyed
@@ -106,8 +106,8 @@ public interface IFiscalizationService
     /// is why it is not used here.
     ///
     /// <paramref name="createdAtUtc"/> is when the sale reached us, so before any attempt to sign it.
-    /// While REVMax is kept for its history, it is asked only about sales created on or before its last
-    /// filing day: a later sale was never offered to it, and asking anyway lets a REVMax outage block it.
+    /// While a REVMax last filing day is configured, a sale created on or before it that the platform does
+    /// not hold throws: REVMax may have signed it and cannot be asked (<see cref="RevmaxCutoverFiscalizationService"/>).
     /// </remarks>
     Task<FiscalizationResult?> FindPreSapReceiptAsync(
         string externalReference,
@@ -119,8 +119,8 @@ public interface IFiscalizationService
     /// </summary>
     /// <remarks>
     /// A read, for comparing what ZIMRA holds with what SAP charged (<c>FiscalReceiptAmountCheck</c>).
-    /// Not a guard against signing twice — that is <see cref="FindPreSapReceiptAsync"/>, which also asks
-    /// REVMax. Null from a provider with no archive to read. Throws when the platform cannot be asked.
+    /// Not a guard against signing twice — that is <see cref="FindPreSapReceiptAsync"/>. Null when there is
+    /// no archive to read. Throws when the platform cannot be asked.
     /// </remarks>
     Task<FiscalisedReceiptRecordDto?> GetArchivedPreSapReceiptAsync(
         string externalReference,

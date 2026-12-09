@@ -56,7 +56,7 @@ internal sealed class PlatformCreditStandingReader(
     public async Task<PlatformCreditStanding?> ReadAsync(string invoiceNo, CancellationToken cancellationToken)
     {
         var current = settings.Value;
-        if (!current.Enabled || !current.UsesPlatform || string.IsNullOrWhiteSpace(invoiceNo))
+        if (!current.Enabled || string.IsNullOrWhiteSpace(invoiceNo))
         {
             return null;
         }

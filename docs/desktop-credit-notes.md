@@ -18,16 +18,17 @@ Posting and fiscalising those sales stay with the cashier.
 The form has two actions:
 
 - **Fiscalise only** — always offered, and what it means depends on the sale:
-  - *Not in SAP yet:* the credit is filed with REVMax and the SAP credit memo follows on its own once
+  - *Not in SAP yet:* the credit is filed on the platform and the SAP credit memo follows on its own once
     the sale posts (see below).
-  - *Already in SAP:* the credit is filed with REVMax and **nothing else happens** — no credit memo,
+  - *Already in SAP:* the credit is filed on the platform and **nothing else happens** — no credit memo,
     no units back on the stock ledger, ever. It is for fiscal corrections, where ZIMRA holds a receipt
     it should not and SAP is already right: a sale fiscalised twice, whose second receipt needs
     reversing, is the case it was added for. The credit shows *SAP: not raised — fiscalised only*.
-- **Fiscalise and post to SAP** — once the sale is in SAP. The credit is filed with REVMax and the
+- **Fiscalise and post to SAP** — once the sale is in SAP. The credit is filed on the platform and the
   credit memo is raised against the invoice in the same request.
 
-Wherever this page says REVMax below, read "the device that filed the sale": see the next section.
+REVMax filed till sales before the switch on 2026-09-30. Its code was removed on 2026-12-08 and this API
+never asks it anything, so a sale only REVMax filed cannot be credited here: see the next section.
 
 ## Which device files the credit
 
@@ -37,9 +38,9 @@ where the sale was filed (`DesktopCreditFiscalRouter`):
 - **The fiscalisation platform**, for every sale filed since the switch on 2026-09-30. The platform is
   asked first, under the sale's pre-SAP invoice number (`SI-` prefix for a numeric reference). If it
   cannot be asked, the form says so and nothing else is tried.
-- **REVMax**, only when the platform says plainly that it holds nothing, and only while
-  `Revmax:Enabled` is on. Once REVMax is retired, such a sale is refused with "raise the credit note in
-  SAP".
+- **Nowhere else.** When the platform says plainly that it holds nothing, the sale was filed by REVMax
+  (retired) or not at all, and it is refused with "raise the credit note in SAP". A plan saved before
+  2026-12-08 for a credit on REVMax is refused with "REVMax must be enabled for desktop credit notes."
 
 The platform's lookup returns a receipt's header (device, fiscal day, global number, FDMS receipt id,
 currency, total) but not its lines. `PlatformDesktopCreditGateway` rebuilds the lines from the sale
@@ -48,7 +49,7 @@ if their rounded line totals add up to the archived receipt total to the cent, w
 computes it. If they do not (a tax rate or mapping changed since the sale was filed, say), the form is
 refused and the credit has to be raised in SAP. A line sold at no charge is listed as not offered.
 
-Differences from REVMax on the platform:
+On the platform:
 
 - The credit is filed with `/api/receipts/submit` under its `DCN-` number, with `creditDebitNote`
   naming the original's FDMS receipt id, device, day and global number. The platform assigns the date.
@@ -69,26 +70,17 @@ before submitting it, and a later SAP invoice number does not replace the origin
 
 ZIMRA refuses credits that take a receipt past its total, and it counts every credit — not only the
 ones this dialog saved. So before offering and again before filing, the API works out what the
-receipt can still take: its total, less every credit saved here that the device did not refuse, less
-every credit **filed elsewhere**. The form shows *Receipt total* and *Still creditable*, lists the
-credits found elsewhere, and refuses a credit worth more than what is left; a receipt with nothing
-left offers no quantities at all.
+receipt can still take: its total, less every credit saved here that the device did not refuse. The
+form shows *Receipt total* and *Still creditable*, and refuses a credit worth more than what is left; a
+receipt with nothing left offers no quantities at all.
 
-"Elsewhere" is the SAP credit-note screen, the InvoiceFiscalisation tool and the vendor's SAP add-on,
-which all file a credit under its SAP credit memo's number. REVMax cannot list the credits that
-reference a receipt, so the API reads the customer's SAP credit memos dated from the sale onwards
-(from its SAP posting date, when the till set one earlier than the day it sold),
-asks the device for each memo number, and counts a receipt only when it is a credit note on our device
-whose `creditDebitNote` names this receipt's device and global number.
-
-If the sale is in SAP (its own invoice or a consolidated one) and SAP or the device cannot answer, the
-credit is **refused** rather than filed unchecked; Refresh tries again. A sale with no SAP invoice
-cannot have a memo against it, so it is not checked, and a till still credits while SAP is down. A
-credit filed under a number that is not a SAP credit memo cannot be found this way.
+Credits filed elsewhere (the SAP credit-note screen, the vendor's SAP add-on) are not read here: the
+platform counts them, SAP credit memos included, and refuses a credit that would overrun (RCPT035) with
+nothing filed, which releases the credit to be created again. Until 2026-12-08 a credit on REVMax read the
+customer's SAP credit memos and asked REVMax about each, because REVMax could not list them itself.
 
 The form uses the original receipt's prices, discounts and tax IDs/rates. The original device, global
-receipt number and the fiscal day recorded when the sale was filed are retained. The REVMax lookup
-envelope's FiscalDay is deliberately not substituted for a missing recorded day. A missing or
+receipt number and the fiscal day recorded when the sale was filed are retained. A missing or
 mismatched original reference stops preparation and requires reconciliation of that original receipt.
 
 A receipt line is offered for credit when it carries a quantity, a positive value and a tax id. The
@@ -106,7 +98,7 @@ only when no line can be credited, and the refusal names every line and its reas
 
 Each credit has a permanent `DCN-` number, an immutable payload and a unique request key. A retry with
 different quantities under the same key is refused. Submitted or uncertain credits reserve their
-quantities and amount. **Check fiscal status** only reads REVMax; it never resubmits. A note saved before
+quantities and amount. **Check fiscal status** only reads the platform; it never resubmits. A note saved before
 submission can be continued with **Continue fiscalisation**. An uncertain submission that is not found
 remains reserved for investigation rather than being treated as permission to file again.
 
@@ -165,14 +157,13 @@ and `20260912020300_AddDesktopCreditNoteSapPosting`. The second adds the back-of
 backfills every existing credit as `Deferred`, so credits saved before it are picked up and posted
 rather than stranded.
 The migration creates a separate durable credit table and prevents deletion of a referenced sale.
-Under `Fiscalisation:Provider=Platform` the API key needs `receipt.submit` (it already does, for till
-sales). REVMax is needed only for crediting sales it filed. The new endpoints use the existing authenticated API access and
+The platform API key needs `receipt.submit` (it already does, for till sales). The new endpoints use the existing authenticated API access and
 warehouse scope checks.
 
 Migration metadata can be generated or checked without loading operational credentials by passing
 `-- --metadata-only` to the EF tool. This mode is for metadata commands, not database updates.
 
-Tests use SQLite and stubbed REVMax and platform responses. No live fiscal receipt is issued during verification.
+Tests use SQLite and stubbed platform responses. No live fiscal receipt is issued during verification.
 
 ## Finding and chasing credits: `/desktop-credit-notes`
 

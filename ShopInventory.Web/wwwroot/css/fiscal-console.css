@@ -98,7 +98,6 @@
        page. */
     --fcx-queue-min: 1180px;
     --fcx-days-min: 1040px;
-    --fcx-revmax-min: 1080px;
 
     color-scheme: var(--fcx-scheme);
     color: var(--fcx-ink);
@@ -395,23 +394,6 @@
 
 /* ── Devices ──────────────────────────────────────────────────────────────── */
 
-.fcx-devices {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-    gap: var(--noct-s4);
-    /* Each card is as tall as its own contents. Stretched to the row's height, a
-       healthy device becomes a card of empty space next to a stopped one, which
-       reads as the healthy device being the thing with something missing. */
-    align-items: start;
-}
-
-.fcx-device {
-    padding: var(--noct-s4) var(--noct-s6) var(--noct-s4);
-    border-radius: var(--fcx-radius);
-    background: var(--fcx-surface);
-    box-shadow: var(--fcx-ring);
-}
-
 /* The one card on the page that is allowed to shout. A broken chain is a van
    that has stopped, not a queue that is long. */
 .fcx-device-stopped {
@@ -422,34 +404,11 @@
     box-shadow: 0 0 0 1px rgba(var(--fcx-fam-warn-rgb), .55);
 }
 
-.fcx-device-head {
-    display: flex;
-    align-items: center;
-    gap: var(--noct-s3);
-    flex-wrap: wrap;
-    padding-bottom: var(--noct-s3);
-    border-bottom: 1px solid var(--fcx-rule);
-}
-
-.fcx-device-id {
-    font-size: 15px;
-    font-weight: 500;
-    white-space: nowrap;
-}
-
 .fcx-device-serial {
     font-size: 11.5px;
     color: var(--fcx-mute-3);
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
-}
-
-.fcx-device-head-end {
-    margin-left: auto;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
 }
 
 .fcx-stopped {
@@ -518,10 +477,6 @@
 
 .fcx-fact-bad .fcx-fact-value {
     color: var(--fcx-fam-bad);
-}
-
-.fcx-fact-good .fcx-fact-value {
-    color: var(--fcx-fam-good);
 }
 
 /* The fiscal day against the taxpayer's limit. A bar rather than a number
@@ -995,23 +950,6 @@
     min-width: var(--fcx-days-min);
 }
 
-.fcx-table-revmax {
-    min-width: var(--fcx-revmax-min);
-}
-
-/* The device strip carries one card, not a fleet: REVMax is a single box on the
-   LAN. Held to a readable measure rather than stretched across the section, so it
-   does not read as the first of several. */
-.fcx-revmax-device {
-    max-width: 640px;
-}
-
-/* A money column reads as a column only when its digits line up, and these are
-   totals a person compares down the page rather than across it. */
-.fcx-revmax-money {
-    font-variant-numeric: tabular-nums;
-}
-
 /* Sticky against the wrapper, which is its own scrollport — so `top: 0` here is
    right, and the page header's offset is not this element's business. */
 .fcx-table thead th {
@@ -1205,10 +1143,6 @@
 
     .fcx-head-actions {
         margin-left: auto;
-    }
-
-    .fcx-devices {
-        grid-template-columns: 1fr;
     }
 
     /* The ledger folds to two cells a row with the device across the top, and
@@ -1648,15 +1582,6 @@
 
 .fcx-pager-select {
     width: 76px;
-}
-
-/* ── A heading inside a panel ─────────────────────────────────────────────── */
-
-.fcx .fcx-subhead {
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--fcx-mute-2);
-    margin: var(--noct-s6) 0 var(--noct-s3);
 }
 
 /* ── The fiscal day lifecycle ─────────────────────────────────────────────── */

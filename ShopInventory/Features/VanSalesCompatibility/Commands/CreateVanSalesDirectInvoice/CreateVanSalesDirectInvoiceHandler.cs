@@ -340,8 +340,8 @@ public sealed class CreateVanSalesDirectInvoiceHandler(
         if (outcome.Sale is not null && handsetSigns && outcome.IsFiscalised)
         {
             // Where the handset is meant to stamp for itself, a sale that arrives unstamped is still the
-            // rollout signal the fiscalisation console counts. Where it is not — under REVMax, and under the
-            // platform for every handset on an office-fiscalised lease — there is no chain for it to be
+            // rollout signal the fiscalisation console counts. Where it is not — every handset on an
+            // office-fiscalised lease — there is no chain for it to be
             // missing from, so the row says there is nothing to ingest. Marking those Unstamped listed every
             // online van sale after the cut-over as "Never stamped — do not retry", fiscalised or not.
             outcome.Sale.ReceiptIngestStatus = DesktopSaleReceiptIngestStatus.Unstamped;

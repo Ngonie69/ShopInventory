@@ -60,10 +60,10 @@ public static class FiscalQrCode
     /// </summary>
     /// <remarks>
     /// Hand-mirrors <c>FiscalReceiptQrComposer.FormatVerificationCode</c> on the API side, and like
-    /// it strips the separators a device already supplied before regrouping. REVMax returns the code
-    /// grouped; counting its dashes as characters renders "60A7--4CD-9-61-20-2-377", which reads as
-    /// a different code from the one on the customer's receipt. Display only — ZIMRA is sent the
-    /// code unbroken.
+    /// it strips the separators a device already supplied before regrouping. REVMax returned the code
+    /// grouped, and documents it filed still carry it so; counting its dashes as characters renders
+    /// "60A7--4CD-9-61-20-2-377", which reads as a different code from the one on the customer's
+    /// receipt. Display only — ZIMRA is sent the code unbroken.
     /// </remarks>
     public static string FormatVerificationCode(string? verificationCode)
     {

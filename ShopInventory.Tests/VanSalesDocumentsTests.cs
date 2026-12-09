@@ -938,7 +938,7 @@ public sealed class VanSalesDocumentsTests : IDisposable
         return result.Value;
     }
 
-    private static FiscalisationSettings PlatformSettings => new() { Provider = FiscalisationProvider.Platform };
+    private static FiscalisationSettings PlatformSettings => new();
 
     /// <summary>MD5 of the bytes 1..32, first 16 hex characters: the code ZIMRA's QR carries.</summary>
     private static readonly string VerificationCode = FiscalReceiptQrComposer.TryCreateVerificationCode(

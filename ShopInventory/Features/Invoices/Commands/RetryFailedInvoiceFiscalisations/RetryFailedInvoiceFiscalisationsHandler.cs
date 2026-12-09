@@ -53,7 +53,6 @@ public sealed class RetryFailedInvoiceFiscalisationsHandler(
     InvoiceFiscalisationRetryHolds holds,
     IOptions<InvoiceFiscalisationRetrySettings> settings,
     IOptions<FiscalisationSettings> fiscalisationSettings,
-    IOptions<RevmaxSettings> revmaxSettings,
     ILogger<RetryFailedInvoiceFiscalisationsHandler> logger)
     : IRequestHandler<RetryFailedInvoiceFiscalisationsCommand, ErrorOr<RetryFailedInvoiceFiscalisationsResult>>
 {
@@ -79,12 +78,8 @@ public sealed class RetryFailedInvoiceFiscalisationsHandler(
     {
         var result = new RetryFailedInvoiceFiscalisationsResult();
 
-        // Under a switched-off provider every "result" is a skip that would be recorded as fiscalised.
-        var providerEnabled = fiscalisationSettings.Value.UsesPlatform
-            ? fiscalisationSettings.Value.Enabled
-            : revmaxSettings.Value.Enabled;
-
-        if (!settings.Value.Enabled || !providerEnabled)
+        // With fiscalisation switched off every "result" is a skip that would be recorded as fiscalised.
+        if (!settings.Value.Enabled || !fiscalisationSettings.Value.Enabled)
         {
             return result;
         }
@@ -158,7 +153,8 @@ public sealed class RetryFailedInvoiceFiscalisationsHandler(
             {
                 { RequiresReconciliation: true } =>
                     $"Invoice {candidate.DocNum} needs reconciling before anything else is filed.",
-                { ErrorCode: RevmaxHistoryFiscalizationService.HistoryUnavailableErrorCode } =>
+                // Dated on or before REVMax's last filing day and held back (RevmaxCutoverFiscalizationService).
+                { ErrorCode: RevmaxCutoverFiscalizationService.HistoryUnavailableErrorCode } =>
                     "REVMax could not be asked what it already holds.",
                 { Skipped: true } =>
                     filed.Message ?? "The fiscal service skipped the submission.",
