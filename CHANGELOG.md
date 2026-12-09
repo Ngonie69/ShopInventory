@@ -89,6 +89,17 @@ otherwise be surprised.
 
 ### Changed
 
+- **The van handset's invoice history is read whole behind the call, not in front of it.** When a van's
+  window of invoices was last read whole from SAP over an hour ago, `POST /api/vansales/order/history`
+  now answers from the held window topped up with new invoices, and reads the whole window again in
+  the background for the next call. The rep waited for that full read before: 9–30 s at about 60 ms an
+  invoice, and on 9 Dec 2026 it was 42 of the route's 62 calls slower than a second. A header field
+  edited by hand in SAP after posting (customer reference, due date) now reaches the handset one call
+  after the hourly re-read, not on it. New invoices still appear on every call. A window not read whole
+  for 4 hours, or not held at all (the first call of the day, or after a restart or slot switch), is
+  still read whole in front of the call. The slow-call log line ends `; N read whole behind the call`,
+  and each background read logs `Read <window> whole behind the call` with its time.
+
 - **The van handset's sign-in, refresh, customer list, check-in and start of day reuse the van
   account's SAP business partner for 30 minutes.** Each of them read it from SAP, and a sign-in or a
   refresh read it twice. A change to a van account's currency, price list or branch in SAP, or to the
