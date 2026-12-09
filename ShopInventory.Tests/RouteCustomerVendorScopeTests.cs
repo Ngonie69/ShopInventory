@@ -202,10 +202,12 @@ public sealed class RouteCustomerVendorScopeTests : IDisposable
         Sell(_vendorId, "VMP001", Depot, 250m, item: "FRZ004");
         await _context.SaveChangesAsync();
 
+        // The window is the sale's own: left out, it is the last 90 days from the real today, which stopped
+        // reaching the sale's fixed day on 9 December 2026.
         foreach (var scope in new[] { RouteCustomerScope.Route, RouteCustomerScope.Vending })
         {
             var result = await new GetRouteCustomerProductMixHandler(_context).Handle(
-                new GetRouteCustomerProductMixQuery(null, _vendorId, null, null, 0, scope),
+                new GetRouteCustomerProductMixQuery(null, _vendorId, Day.AddDays(-30), Day, 0, scope),
                 CancellationToken.None);
 
             Assert.False(result.IsError);
