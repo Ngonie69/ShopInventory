@@ -39,8 +39,7 @@ namespace ShopInventory.Features.FiscalReceipts.Commands.PickUpFailedFiscalRecei
 /// Only a receipt dated no earlier than the document's first row, less
 /// <see cref="FiscalReceiptPickupSettings.ReceiptDateSlackHours"/>, is taken. SAP reissued document numbers after its
 /// September 2026 update, and a look-up is by number alone, so an older receipt under the same number is an earlier
-/// document's — for a credit note, possibly another customer's. A REVMax receipt whose date cannot be read is dated
-/// now by its reader, and so passes; the platform always dates its receipts.
+/// document's — for a credit note, possibly another customer's. The platform always dates its receipts.
 /// </para>
 /// <para>
 /// Never asked about: a document with any evidence of a receipt already; one whose latest row is not a failed attempt;
@@ -60,7 +59,6 @@ public sealed class PickUpFailedFiscalReceiptsHandler(
     FiscalReceiptPickupSchedule schedule,
     IOptions<FiscalReceiptPickupSettings> settings,
     IOptions<FiscalisationSettings> fiscalisationSettings,
-    IOptions<RevmaxSettings> revmaxSettings,
     ILogger<PickUpFailedFiscalReceiptsHandler> logger)
     : IRequestHandler<PickUpFailedFiscalReceiptsCommand, ErrorOr<PickUpFailedFiscalReceiptsResult>>
 {
@@ -75,12 +73,8 @@ public sealed class PickUpFailedFiscalReceiptsHandler(
     {
         var result = new PickUpFailedFiscalReceiptsResult();
 
-        // Under a switched-off provider there is no device to ask.
-        var providerEnabled = fiscalisationSettings.Value.UsesPlatform
-            ? fiscalisationSettings.Value.Enabled
-            : revmaxSettings.Value.Enabled;
-
-        if (!settings.Value.Enabled || !providerEnabled)
+        // With fiscalisation switched off there is no device to ask.
+        if (!settings.Value.Enabled || !fiscalisationSettings.Value.Enabled)
         {
             return result;
         }
@@ -141,10 +135,8 @@ public sealed class PickUpFailedFiscalReceiptsHandler(
 
         try
         {
-            // A receipt dated before earliestOwnReceiptUtc is not taken (below), so a device that stopped filing
-            // before then need not be asked.
             snapshot = await reader.TryLookupAsync(
-                candidate.DocNum, document.ReceiptType, earliestOwnReceiptUtc, logger, cancellationToken);
+                candidate.DocNum, document.ReceiptType, logger, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

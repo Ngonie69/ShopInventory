@@ -9,8 +9,9 @@
                        -Green, the rollback in docs/operations/revmax-to-platform-cutover.md. REVMax is
                        retired (Revmax:Enabled is false) and its device, 22862, is being deregistered, so
                        there is nothing to roll back to.
-    -Provider Platform removes that override, so appsettings.json (Provider=Platform) applies again. Do
-                       this once Fiscalisation__ApiKey is set.
+    -Provider Platform removes that override. Since 2026-12-08 (REVMax's code removed) the API ignores
+                       Fiscalisation__Provider and always files on the platform, so this only tidies
+                       web.config.
 
     Both slots are edited because a deploy seeds the new slot from the live slot's web.config, and the
     idle slot's app pool keeps running. Each web.config is backed up next to itself first. The live

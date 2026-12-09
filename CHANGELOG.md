@@ -709,6 +709,19 @@ otherwise be surprised.
 
 ### Removed
 
+- **REVMax's code is gone, and with it four routes and two settings.** REVMax (device 22862) has been
+  retired since December 2026 (`Revmax:Enabled` false), so none of this was reachable except as a refusal.
+  `GET /api/revmax/invoices/{invoiceNumber}`, `POST /api/revmax/transact-m-ext` (both answered
+  `Revmax.Disabled`) and `GET /api/Invoice/by-docnum/{docNum}/revmax-credit-reference` (answered
+  `RevmaxCredit.RevmaxDisabled`) now answer 404, as does `GET /api/fiscalisation-console/revmax`, which
+  read this system's own history of REVMax filings and said the device was not asked. The Web's
+  fiscalisation console loses its Compliance evidence tab, which showed that history. `Fiscalisation:Provider` and every `Revmax:` key but
+  `LastFilingDate` are ignored; the platform is the only fiscal device. Documents dated on or before
+  `Revmax:LastFilingDate` are still held back with `REVMAX_HISTORY_UNAVAILABLE`, as before. Item tax group
+  sync now reads `Fiscalisation:TaxIdMappings`/`DefaultTaxId` instead of REVMax's. `scripts/RevmaxProbe`,
+  `scripts/Test-RevmaxReachable.ps1`, `scripts/correct_till_fiscal_fields.py` and `scripts/vat_master_audit.py`,
+  which called REVMax, are removed.
+
 - **`SAP:SwipeTransferAccount` and `SAP:SwipeCreditCardCode` are gone, and so is the deploy's warning
   about them.** Nothing had read either setting since the daily payment moved to a G/L mapping per
   business partner (2026-09-19). A swipe reaches SAP as transfer money in the partner's

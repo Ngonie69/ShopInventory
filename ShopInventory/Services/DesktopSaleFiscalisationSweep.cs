@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using ShopInventory.Common.Fiscalization;
 using ShopInventory.Common.Sales;
 using ShopInventory.Configuration;
 using ShopInventory.Data;
@@ -23,7 +24,6 @@ public sealed class DesktopSaleFiscalisationSweep(
     ApplicationDbContext context,
     DesktopSaleFiscaliser fiscaliser,
     IOptions<DesktopSalePostingSettings> settings,
-    IOptions<FiscalisationSettings> fiscalisationSettings,
     ILogger<DesktopSaleFiscalisationSweep> logger)
 {
     public async Task<DesktopSaleFiscalisationRunResult> FiscalisePendingSalesAsync(
@@ -33,15 +33,9 @@ public sealed class DesktopSaleFiscalisationSweep(
         var result = new DesktopSaleFiscalisationRunResult();
         var cutoff = DateTime.UtcNow.Date.AddDays(-options.LookbackDays);
 
-        // Which sources this sweep owns depends on who signs a van's receipts — see
-        // DesktopSaleFiscalisationRetry.RetriedSources, which the retry command and the console read too.
-        var usesPlatform = fiscalisationSettings.Value.UsesPlatform;
-        var sweptSources = DesktopSaleFiscalisationRetry.RetriedSources(usesPlatform);
-
-        // A sale marked for reconciliation is retried where the device can be asked what it holds, and
-        // left for a person where it cannot. See MayRetryReconciliation: an outage marks every sale it
-        // touches, and before this none of them fiscalised once the device was back.
-        var retriesReconciliation = DesktopSaleFiscalisationRetry.MayRetryReconciliation(usesPlatform);
+        // The sources this sweep owns — see DesktopSaleFiscalisationRetry.RetriedSources, which the retry
+        // command and the console read too.
+        var sweptSources = DesktopSaleFiscalisationRetry.RetriedSources();
 
         // A shop till sale fiscalises inline and was once excluded outright, so one failed attempt at the
         // counter — the device busy, the network down for a moment — left it Failed for good: never
@@ -61,8 +55,10 @@ public sealed class DesktopSaleFiscalisationSweep(
                          (s.FiscalizationStatus == DesktopSaleFiscalizationStatus.Pending &&
                           (s.SourceSystem != SaleSourceSystems.ShopTill || s.CreatedAt < inlineCutoff))) &&
                         // The receipt may already exist, and a second submission cannot be withdrawn.
-                        // Where the device can be asked, MayAlreadyBeFiled makes it be asked first.
-                        (retriesReconciliation || !s.FiscalizationRequiresReconciliation) &&
+                        // A sale marked for reconciliation is left for a person: the platform's reservation
+                        // for its number refuses every resubmission until the console resolves it, so a
+                        // retry here would only be refused, every pass. See ManualRefusal.
+                        !s.FiscalizationRequiresReconciliation &&
                         s.FiscalizationAttempts < options.MaxFiscalisationAttempts)
             .OrderBy(s => s.Id)
             .Take(options.BatchSize)
@@ -111,7 +107,7 @@ public sealed class DesktopSaleFiscalisationSweep(
                 // device. Moving on used to ask it again for each of them, each lookup waiting out the
                 // full timeout, so one hung device held this job for hours. A device that answered
                 // (busy, say) only stops this sale.
-                if (RevmaxReachability.IsNoAnswer(ex))
+                if (FiscalNoAnswer.IsNoAnswer(ex))
                 {
                     logger.LogWarning(
                         "The fiscal device is not answering; leaving the other {Remaining} sales for the next pass.",

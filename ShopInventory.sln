@@ -13,8 +13,6 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "scripts", "scripts", "{C4AD
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ShopInventory.IntegrationTests", "ShopInventory.IntegrationTests\ShopInventory.IntegrationTests.csproj", "{5B33A7A4-9049-4B19-B558-5649346731AA}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RevmaxProbe", "scripts\RevmaxProbe\RevmaxProbe.csproj", "{333F5F4D-606C-43E4-A4AF-9C69173219D6}"
-EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CartrackProbe", "scripts\CartrackProbe\CartrackProbe.csproj", "{370ABC80-CE0D-4471-B1B0-3FEDAFB791C8}"
 EndProject
 Global
@@ -75,18 +73,6 @@ Global
 		{5B33A7A4-9049-4B19-B558-5649346731AA}.Release|x64.Build.0 = Release|Any CPU
 		{5B33A7A4-9049-4B19-B558-5649346731AA}.Release|x86.ActiveCfg = Release|Any CPU
 		{5B33A7A4-9049-4B19-B558-5649346731AA}.Release|x86.Build.0 = Release|Any CPU
-		{333F5F4D-606C-43E4-A4AF-9C69173219D6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{333F5F4D-606C-43E4-A4AF-9C69173219D6}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{333F5F4D-606C-43E4-A4AF-9C69173219D6}.Debug|x64.ActiveCfg = Debug|Any CPU
-		{333F5F4D-606C-43E4-A4AF-9C69173219D6}.Debug|x64.Build.0 = Debug|Any CPU
-		{333F5F4D-606C-43E4-A4AF-9C69173219D6}.Debug|x86.ActiveCfg = Debug|Any CPU
-		{333F5F4D-606C-43E4-A4AF-9C69173219D6}.Debug|x86.Build.0 = Debug|Any CPU
-		{333F5F4D-606C-43E4-A4AF-9C69173219D6}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{333F5F4D-606C-43E4-A4AF-9C69173219D6}.Release|Any CPU.Build.0 = Release|Any CPU
-		{333F5F4D-606C-43E4-A4AF-9C69173219D6}.Release|x64.ActiveCfg = Release|Any CPU
-		{333F5F4D-606C-43E4-A4AF-9C69173219D6}.Release|x64.Build.0 = Release|Any CPU
-		{333F5F4D-606C-43E4-A4AF-9C69173219D6}.Release|x86.ActiveCfg = Release|Any CPU
-		{333F5F4D-606C-43E4-A4AF-9C69173219D6}.Release|x86.Build.0 = Release|Any CPU
 		{370ABC80-CE0D-4471-B1B0-3FEDAFB791C8}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{370ABC80-CE0D-4471-B1B0-3FEDAFB791C8}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{370ABC80-CE0D-4471-B1B0-3FEDAFB791C8}.Debug|x64.ActiveCfg = Debug|Any CPU
@@ -104,7 +90,6 @@ Global
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
-		{333F5F4D-606C-43E4-A4AF-9C69173219D6} = {C4AD9936-F0DF-1090-6077-3D4A6324E662}
 		{370ABC80-CE0D-4471-B1B0-3FEDAFB791C8} = {C4AD9936-F0DF-1090-6077-3D4A6324E662}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution

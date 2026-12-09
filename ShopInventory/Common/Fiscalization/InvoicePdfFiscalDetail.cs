@@ -92,7 +92,6 @@ internal static class InvoicePdfFiscalDetail
                 return await fiscalReceiptReader.TryLookupAsync(
                     invoice.DocNum,
                     ReceiptType.FiscalInvoice,
-                    FiscalReceiptDocumentDate.From(invoice.DocDate),
                     logger,
                     cancellationToken);
             }

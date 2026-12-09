@@ -9,8 +9,8 @@ namespace ShopInventory.Services;
 /// </summary>
 /// <remarks>
 /// <see cref="DisallowConcurrentExecutionAttribute"/> because two passes over one invoice would race to file it.
-/// The platform would answer the second with the first receipt, but REVMax is asked before it files, and two
-/// passes could both be told "nothing here" a moment apart.
+/// The platform would answer the second with the first receipt, but two passes could both be told "nothing
+/// here" a moment apart.
 /// </remarks>
 [DisallowConcurrentExecution]
 public sealed class InvoiceFiscalisationRetryJob(

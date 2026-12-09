@@ -47,15 +47,15 @@ public static class VanSalesFiscalLeaseMapper
     /// a fiscal device.
     /// </summary>
     /// <remarks>
-    /// Under REVMax there is no device the handset can be told about: the card sits on the office
-    /// network and signs there. But the handset still has to <em>price</em> a basket, and every money
+    /// A handset with no ZIMRA device of its own has no device it can be told about: the platform signs
+    /// its sales on the server. But the handset still has to <em>price</em> a basket, and every money
     /// figure on every screen is quoted through the rates in this table — so it is issued even though
     /// nothing about signing is.
     ///
     /// <para>Both halves are keyed by the same SAP VAT group, which is what keeps them honest: the id
-    /// comes from <c>Revmax:TaxIdMappings</c> and the rate that accompanies it from
+    /// comes from <c>Fiscalisation:TaxIdMappings</c> and the rate that accompanies it from
     /// <c>Tax:RatesByTaxCode</c>, exactly the pair the online path declares the invoice with. A handset
-    /// pricing a line and the receipt REVMax files for it therefore read the same two numbers.</para>
+    /// pricing a line and the receipt the platform files for it therefore read the same two numbers.</para>
     ///
     /// <para>Zero-rated is the case that makes this worth doing at all. With no lease the handset falls
     /// back to a single standard percentage, so an <c>O0</c> item is shown to the rep, and charged to the
@@ -169,8 +169,8 @@ public static class VanSalesFiscalLeaseMapper
     }
 
     /// <summary>
-    /// The same mapping against whichever provider's tax ids apply, since REVMax and the in-house
-    /// platform key the identical SAP VAT groups to ids of their own that must never be interchanged.
+    /// The same mapping against the tax ids passed in: the platform's (<c>Fiscalisation:TaxIdMappings</c>).
+    /// REVMax keyed the same SAP VAT groups to ids of its own, which must never be used here.
     /// </summary>
     /// <remarks>
     /// <paramref name="hsCodesByItem"/> is each item's own HS code from <c>OITM.FrgnName</c>;

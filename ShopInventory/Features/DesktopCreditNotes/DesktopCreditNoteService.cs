@@ -107,8 +107,7 @@ public sealed class DesktopCreditNoteService(ApplicationDbContext db, IDesktopCr
         // The credit follows the original sale's partner: a partner whose till, vending or van sales are
         // 48 mm receipts gets its credits as 48 mm receipts too. Read before the serializable
         // reservation below so it adds nothing to that transaction's read set. It is saved in the plan,
-        // so a retry files the same form. The platform prints it; the REVMax gateway has no field for it
-        // and lays out its own document.
+        // so a retry files the same form. The platform prints it.
         var printForm = printForms is null
             ? ReceiptPrintForm.InvoiceA4
             : await printForms.ResolveAsync(sale.SourceSystem, sale.CardCode, ct);
@@ -191,15 +190,22 @@ public sealed class DesktopCreditNoteService(ApplicationDbContext db, IDesktopCr
 
     /// <summary>The device answered, and its answer was no. Nothing was filed under this number.</summary>
     /// <remarks>
-    /// Not the same thing as a call that failed. <see cref="RevmaxFiscalizationService.UnavailableErrorCode"/>
-    /// is the outcome where the POST never came back and a lookup then found nothing: REVMax's own
-    /// code calls that safe to retry, but a receipt filed a moment earlier that the lookup cannot yet
-    /// see would make it a lie, and the retry files its credit under a fresh number no duplicate
-    /// guard would catch. A refusal has no such window - the device read the request and declined it.
+    /// Not the same thing as a call that failed. <see cref="RevmaxUnavailableErrorCode"/> is the outcome
+    /// where REVMax's POST never came back and a lookup then found nothing: REVMax's own code called that
+    /// safe to retry, but a receipt filed a moment earlier that the lookup cannot yet see would make it a
+    /// lie, and the retry files its credit under a fresh number no duplicate guard would catch. A refusal
+    /// has no such window - the device read the request and declined it.
     /// </remarks>
     private static bool DeviceRefused(FiscalizationResult outcome) =>
         !outcome.Success && !outcome.Skipped && !outcome.RequiresReconciliation
-        && outcome.ErrorCode != RevmaxFiscalizationService.UnavailableErrorCode;
+        && outcome.ErrorCode != RevmaxUnavailableErrorCode;
+
+    /// <summary>
+    /// The code REVMax's credit gateway stored on an outcome it could not establish. REVMax's code was
+    /// removed on 2026-12-08, but credit notes saved before then still carry it in <c>FiscalResultJson</c>,
+    /// and such a note must never be released as refused.
+    /// </summary>
+    private const string RevmaxUnavailableErrorCode = "REVMAX_UNAVAILABLE";
 
     public async Task<DesktopCreditNoteResult> ReconcileAsync(Guid caller, string reference, Guid id, CancellationToken ct)
     {

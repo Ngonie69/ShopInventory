@@ -215,7 +215,8 @@ public class FiscalizationResult
 
     /// <summary>
     /// The document was already fiscalised, so this attempt filed nothing: either we knew before
-    /// asking, or REVMax refused it as a duplicate and the receipt it already holds was adopted.
+    /// asking, or the fiscalisation platform refused it as already fiscalised and the receipt it
+    /// already holds was adopted.
     /// </summary>
     /// <remarks>
     /// Not the same as <see cref="Skipped"/>, which is also true when fiscalisation is switched off.

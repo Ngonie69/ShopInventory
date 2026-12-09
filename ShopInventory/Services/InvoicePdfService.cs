@@ -131,7 +131,7 @@ public class InvoicePdfService : IInvoicePdfService
                 return
                 [
                     ("DOC NUMBER", docNumber),
-                    // REVMax files an SAP invoice under its DocNum, so the fiscal invoice number is the same figure.
+                    // A SAP invoice is filed under its DocNum, so the fiscal invoice number is the same figure.
                     ("INVOICE NUMBER", docNumber),
                     ("REF :", invoice.CardName ?? "-"),
                     ("DATE", InvoiceSheet.FormatDate(invoice.DocDate)),
@@ -703,7 +703,7 @@ public class InvoicePdfService : IInvoicePdfService
             public bool IsSplitCharacter(GlyphLine text, int glyphPos) => false;
         }
 
-        /// <summary>REVMax may hand back the code raw or already grouped; print it grouped in fours either way.</summary>
+        /// <summary>The code may come raw or already grouped; print it grouped in fours either way.</summary>
         private static string? DisplayVerificationCode(string? code)
         {
             if (string.IsNullOrWhiteSpace(code))

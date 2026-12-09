@@ -244,52 +244,11 @@ public sealed class FiscalisationConsoleTests : IDisposable
             requiresReconciliation: true,
             sourceSystem: SaleSourceSystems.ShopTill);
 
-        var result = await RunQueueAsync(new GetFiscalisationWorkQueueQuery(), FiscalisationProvider.Platform);
+        var result = await RunQueueAsync(new GetFiscalisationWorkQueueQuery());
 
         var item = Assert.Single(result.Items);
         Assert.Equal(FiscalWorkQueueDispositions.Reconcile, item.Disposition);
         Assert.Equal("bad", item.Severity);
-    }
-
-    /// <summary>
-    /// Under REVMax the sweep takes an unresolved sale again, asking the device first, so the console must
-    /// say the sweep owns it rather than send someone to look it up by hand. It stays Unresolved and red
-    /// until the device answers.
-    /// </summary>
-    [Fact]
-    public async Task An_unresolved_sale_is_left_to_the_sweep_under_revmax()
-    {
-        await SeedSaleAsync(
-            "UNRESOLVED-2",
-            fiscal: DesktopSaleFiscalizationStatus.Failed,
-            requiresReconciliation: true,
-            sourceSystem: SaleSourceSystems.ShopTill,
-            fiscalAttempts: 1);
-
-        var result = await RunQueueAsync(
-            new GetFiscalisationWorkQueueQuery(Status: FiscalWorkQueueFilters.NeedsReconciliation));
-
-        var item = Assert.Single(result.Items);
-        Assert.Equal("Unresolved", item.Status);
-        Assert.Equal(FiscalWorkQueueDispositions.Automatic, item.Disposition);
-        Assert.Equal("bad", item.Severity);
-        Assert.Contains("asks it what it holds", item.DispositionNote);
-    }
-
-    /// <summary>Out of budget, the sweep no longer owns it, and the console says so.</summary>
-    [Fact]
-    public async Task An_unresolved_sale_out_of_attempts_is_stalled_under_revmax()
-    {
-        await SeedSaleAsync(
-            "UNRESOLVED-3",
-            fiscal: DesktopSaleFiscalizationStatus.Failed,
-            requiresReconciliation: true,
-            sourceSystem: SaleSourceSystems.ShopTill,
-            fiscalAttempts: SweepSettings.MaxFiscalisationAttempts);
-
-        var item = Assert.Single((await RunQueueAsync(new GetFiscalisationWorkQueueQuery())).Items);
-
-        Assert.Equal(FiscalWorkQueueDispositions.Stalled, item.Disposition);
     }
 
     [Fact]
@@ -606,11 +565,10 @@ public sealed class FiscalisationConsoleTests : IDisposable
 
     [Theory]
     [InlineData(SaleSourceSystems.ShopTill)]
-    [InlineData(SaleSourceSystems.VanSales)]
-    public async Task A_failed_till_or_van_sale_is_handled_automatically_under_revmax(string sourceSystem)
+    public async Task A_failed_till_sale_is_handled_automatically(string sourceSystem)
     {
-        // A shop-till sale that failed at the counter used to be terminal. The sweep now retries it, and
-        // under REVMax it fiscalises offline van sales too, so the queue must say so.
+        // A shop-till sale that failed at the counter used to be terminal. The sweep now retries it, so
+        // the queue must say so.
         await SeedSaleAsync(
             "RETRIED-1",
             fiscal: DesktopSaleFiscalizationStatus.Failed,
@@ -622,10 +580,9 @@ public sealed class FiscalisationConsoleTests : IDisposable
     }
 
     [Theory]
-    [InlineData(SaleSourceSystems.VanSales, FiscalisationProvider.Platform)]
-    [InlineData(SaleSourceSystems.VanSalesOnline, FiscalisationProvider.Revmax)]
-    public async Task A_failed_sale_the_sweep_does_not_read_is_not_called_automatic(
-        string sourceSystem, FiscalisationProvider provider)
+    [InlineData(SaleSourceSystems.VanSales)]
+    [InlineData(SaleSourceSystems.VanSalesOnline)]
+    public async Task A_failed_sale_the_sweep_does_not_read_is_not_called_automatic(string sourceSystem)
     {
         // Telling a sale it is "handled automatically" when the sweep does not read its source names an
         // owner that does not exist, and the row then sits in the queue being ignored by the operator as
@@ -635,7 +592,7 @@ public sealed class FiscalisationConsoleTests : IDisposable
             fiscal: DesktopSaleFiscalizationStatus.Failed,
             sourceSystem: sourceSystem);
 
-        var item = Assert.Single((await RunQueueAsync(new GetFiscalisationWorkQueueQuery(), provider)).Items);
+        var item = Assert.Single((await RunQueueAsync(new GetFiscalisationWorkQueueQuery())).Items);
 
         Assert.Equal(FiscalWorkQueueDispositions.Stalled, item.Disposition);
         Assert.Contains("does not read", item.DispositionNote, StringComparison.OrdinalIgnoreCase);
@@ -948,7 +905,6 @@ public sealed class FiscalisationConsoleTests : IDisposable
     /// </param>
     private async Task<FiscalWorkQueueResult> RunQueueAsync(
         GetFiscalisationWorkQueueQuery query,
-        FiscalisationProvider provider = FiscalisationProvider.Revmax,
         Func<IReadOnlyList<int>, List<ShopInventory.Models.Invoice>>? sapInvoices = null,
         FiscalisationSettings? fiscalisation = null)
     {
@@ -964,7 +920,7 @@ public sealed class FiscalisationConsoleTests : IDisposable
             sapClient,
             Options.Create(new SAPSettings { Enabled = true }),
             Options.Create(SweepSettings),
-            Options.Create(fiscalisation ?? new FiscalisationSettings { Provider = provider }),
+            Options.Create(fiscalisation ?? new FiscalisationSettings()),
             NullLogger<GetFiscalisationWorkQueueHandler>.Instance);
 
         var result = await handler.Handle(query, CancellationToken.None);

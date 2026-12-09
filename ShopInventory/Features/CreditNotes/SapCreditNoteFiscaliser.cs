@@ -91,7 +91,7 @@ public sealed class SapCreditNoteFiscaliser(
             logger.LogError(
                 exception, "Error fiscalising credit note {DocNum} ({Caller})", creditNote.DocNum, caller.Description);
 
-            if (!RevmaxReachability.IsNoAnswer(exception))
+            if (!FiscalNoAnswer.IsNoAnswer(exception))
             {
                 await TryRecordFiscalTransactionAsync(
                     creditNote,
@@ -106,10 +106,10 @@ public sealed class SapCreditNoteFiscaliser(
             return SapCreditNoteFiscalisationOutcome.Threw(exception);
         }
 
-        // Nothing was sent: REVMax could not be asked whether it already holds a receipt, or the platform
-        // is in a dry run. There is nothing to record — a "Failed" row would read as an attempt — and the
-        // next pass asks again.
-        if (result.ErrorCode == RevmaxHistoryFiscalizationService.HistoryUnavailableErrorCode
+        // Nothing was sent: the memo is dated on or before REVMax's last filing day and was held back, or
+        // the platform is in a dry run. There is nothing to record — a "Failed" row would read as an
+        // attempt — and the next pass asks again.
+        if (result.ErrorCode == RevmaxCutoverFiscalizationService.HistoryUnavailableErrorCode
             || (result.Skipped && !result.Success))
         {
             await CaptureIncidentAsync(creditNote, caller.CaptureIncidents, result.Message);

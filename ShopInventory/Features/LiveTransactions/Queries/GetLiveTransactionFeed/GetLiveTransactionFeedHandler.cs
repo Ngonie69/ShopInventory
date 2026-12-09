@@ -203,10 +203,6 @@ public sealed class GetLiveTransactionFeedHandler(
             return (null, false, "Fiscalisation is turned off in this installation's settings.");
         }
 
-        if (!settings.UsesPlatform)
-        {
-            return (null, false, "Fiscal activity is only available from the Fiscalisation platform; this installation fiscalises through REVMax.");
-        }
 
         try
         {

@@ -232,7 +232,7 @@ public sealed class SapCreditNoteFiscalisationSweepTests : IDisposable
     private static FiscalizationResult HeldForRevmax => new()
     {
         Success = false,
-        ErrorCode = RevmaxHistoryFiscalizationService.HistoryUnavailableErrorCode,
+        ErrorCode = RevmaxCutoverFiscalizationService.HistoryUnavailableErrorCode,
         Message = "REVMax could not be asked."
     };
 
@@ -274,7 +274,7 @@ public sealed class SapCreditNoteFiscalisationSweepTests : IDisposable
         await AddMemo(60103);
         var fiscal = new RecordingFiscalisation();
 
-        await Sweep(fiscal, fiscalisation: new FiscalisationSettings { Provider = FiscalisationProvider.Platform, Enabled = false })
+        await Sweep(fiscal, fiscalisation: new FiscalisationSettings { Enabled = false })
             .FiscaliseOutstandingAsync(CancellationToken.None);
 
         Assert.Empty(fiscal.Calls);
@@ -291,7 +291,7 @@ public sealed class SapCreditNoteFiscalisationSweepTests : IDisposable
         int batchSize = 25)
     {
         var client = (sap ?? new FakeSap()).AsClient();
-        var fiscalisationOptions = Options.Create(fiscalisation ?? new FiscalisationSettings { Provider = FiscalisationProvider.Platform });
+        var fiscalisationOptions = Options.Create(fiscalisation ?? new FiscalisationSettings());
 
         return new SapCreditNoteFiscalisationSweep(
             _context,
@@ -305,7 +305,6 @@ public sealed class SapCreditNoteFiscalisationSweepTests : IDisposable
                 NullLogger<SapCreditNoteFiscaliser>.Instance),
             Options.Create(new CreditNoteFiscalisationSettings { MaxAttempts = maxAttempts, NotBefore = notBefore, BatchSize = batchSize }),
             fiscalisationOptions,
-            Options.Create(new RevmaxSettings()),
             NullLogger<SapCreditNoteFiscalisationSweep>.Instance);
     }
 

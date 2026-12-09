@@ -93,12 +93,9 @@ public static class DesktopSalePostEligibility
         // <b>A van sale used to post unfiscalised.</b> The reasoning was that the handset stamped it
         // hours ago or never will, the money is real, and the fiscal side is chased separately through
         // ReceiptIngestStatus. The half of that which does not hold is "stamped hours ago": a stamped
-        // sale is written Success, so Failed here means the handset stamped <i>nothing</i> — and under
-        // REVMax, which is the live provider, no handset can stamp at all (GetVanSalesFiscalLeaseHandler
-        // hands out an office-fiscalised lease), so every van sale is fiscalised on this side by
-        // DesktopSaleFiscalisationSweep exactly as a till sale is. Failed is therefore the same thing it
-        // is on a till: a sale whose receipt has not been signed yet, which the sweep will normally sign
-        // within the minute, and posting it meanwhile invoices a sale ZIMRA has no receipt for. It
+        // sale is written Success, so Failed here means the handset stamped <i>nothing</i>. Failed is
+        // therefore the same thing it is on a till: a sale whose receipt has not been signed yet, and
+        // posting it meanwhile invoices a sale ZIMRA has no receipt for. It
         // matters more here than on a till, not less: a van sale posts one-to-one, and its invoice is
         // precisely what the SAP-to-FDMS reconciliation goes looking for a receipt against.
         if (fiscalizationStatus != DesktopSaleFiscalizationStatus.Success)

@@ -32,7 +32,7 @@ public sealed class PlatformDesktopCreditGatewayTests : IDisposable
     private readonly ApplicationDbContext db;
     private readonly FiscalisationSettings fiscal = new()
     {
-        Provider = FiscalisationProvider.Platform, Enabled = true, DefaultTaxId = 515,
+        Enabled = true, DefaultTaxId = 515,
         TaxIdMappings = new(StringComparer.OrdinalIgnoreCase) { ["O01"] = 515, ["O0"] = 2 },
         DefaultHsCode = "04031000"
     };
@@ -240,9 +240,8 @@ public sealed class PlatformDesktopCreditGatewayTests : IDisposable
     [Fact]
     public async Task With_REVMax_retired_a_sale_the_platform_never_filed_is_refused_without_asking_REVMax()
     {
-        // A null REVMax gateway throws if it is asked at all.
-        var router = new DesktopCreditFiscalRouter(Gateway(), null!, Options.Create(fiscal),
-            Options.Create(new RevmaxSettings { Enabled = false }));
+        // The router has no REVMax gateway to ask: REVMax is retired.
+        var router = new DesktopCreditFiscalRouter(Gateway());
 
         var refusal = await Assert.ThrowsAsync<InvalidOperationException>(
             async () => await router.ReadOriginalAsync(await SaleAsync(), default));
@@ -252,11 +251,10 @@ public sealed class PlatformDesktopCreditGatewayTests : IDisposable
     }
 
     [Fact]
-    public async Task A_sale_the_platform_filed_never_reaches_REVMax()
+    public async Task A_sale_the_platform_filed_is_read_from_the_platform()
     {
         await FileSaleAsync();
-        var router = new DesktopCreditFiscalRouter(Gateway(), null!, Options.Create(fiscal),
-            Options.Create(new RevmaxSettings { Enabled = true }));
+        var router = new DesktopCreditFiscalRouter(Gateway());
 
         var source = await router.ReadOriginalAsync(await SaleAsync(), default);
 

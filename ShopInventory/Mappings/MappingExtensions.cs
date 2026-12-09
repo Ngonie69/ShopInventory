@@ -86,17 +86,15 @@ public static class MappingExtensions
     ///
     /// <para>
     /// The gross price and the VAT group are the point of it. A receipt declares what the customer
-    /// paid, and REVMax prices every line from it; without them each line fell back to SAP's NET unit
+    /// paid, and the device prices every line from it; without them each line fell back to SAP's NET unit
     /// price, so the lines summed short of the credited total by the VAT and the credit note was refused
     /// as unreconciled — 356.25 of lines against 411.47 on till invoice 772109. The tax code likewise
     /// lives in <c>VatGroup</c>; <c>TaxCode</c> comes back null.
     /// </para>
     /// <para>
-    /// The date tells <see cref="Services.RevmaxHistoryFiscalizationService"/> whether REVMax could
-    /// already hold the credit note. Without it every credit note looked as if it might, so each one
-    /// waited on a REVMax lookup first. Once REVMax stopped answering, from 2026-11-30, that lookup
-    /// timed out after 5 s and held every credit note back unfiled. Credit notes against REVMax
-    /// invoices are still asked there: REVMax's own filing path checks what it holds first.
+    /// The date tells <see cref="Services.RevmaxCutoverFiscalizationService"/> whether REVMax could
+    /// already hold the credit note: one dated on or before REVMax's last filing day is held back. Without
+    /// it every credit note would look as if it might, and every one would be held back.
     /// </para>
     /// </remarks>
     public static InvoiceDto ToFiscalDocument(this SAPCreditNote creditNote, string? comments)

@@ -443,7 +443,7 @@ public sealed class DesktopCreditSapPoster(
             var saleLine = invoiceLines[index];
 
             // The receipt line the operator actually chose, checked against the sale line it is being
-            // tied to. The two are matched by position — REVMax is sent the line's position as its HH —
+            // tied to. The two are matched by position — a receipt line's number is its position —
             // but this document credits real stock, so the match is verified rather than assumed.
             var source = plan.Source.Lines.SingleOrDefault(line => line.LineNo == credited.LineNo);
 

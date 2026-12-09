@@ -32,7 +32,14 @@ public sealed class RouteCustomerVendorScopeTests : IDisposable
     private const string VanRoute = "VAN010";
     private const string Depot = "COR006";
 
-    private static readonly DateTime Day = new(2026, 9, 10);
+    /// <summary>The trading day every sale here is made on: yesterday, in CAT.</summary>
+    /// <remarks>
+    /// Relative, not a fixed date, because a read that names no dates gets the default window ending today
+    /// (<c>RouteCustomerSalesReporting.DefaultWindowDays</c>). A fixed day fell out of that window 90
+    /// days on and failed the vendor's own product-mix read on 2026-12-09. Yesterday stays inside it even if
+    /// midnight passes during the run, and the other reads pass their own window around it.
+    /// </remarks>
+    private static readonly DateTime Day = ShopInventory.Services.AuditService.ToCAT(DateTime.UtcNow).Date.AddDays(-1);
 
     private readonly SqliteConnection _connection;
     private readonly ApplicationDbContext _context;

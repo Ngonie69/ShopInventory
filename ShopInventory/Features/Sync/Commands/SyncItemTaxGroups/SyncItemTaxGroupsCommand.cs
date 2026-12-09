@@ -18,7 +18,7 @@ public sealed record SyncItemTaxGroupsCommand() : IRequest<ErrorOr<ItemTaxGroupS
 /// <param name="Changed">Items whose VAT group moved, with what it was and what it is now.</param>
 /// <param name="UnconfiguredGroups">
 /// VAT groups real items are on that have no rate in <c>Tax:RatesByTaxCode</c> or no tax id in
-/// <c>Revmax:TaxIdMappings</c>, so those items are charged or declared at the standard rate.
+/// <c>Fiscalisation:TaxIdMappings</c>, so those items are charged or declared at the standard rate.
 /// </param>
 /// <param name="CompletedAtUtc">When the table was written.</param>
 public sealed record ItemTaxGroupSyncResult(

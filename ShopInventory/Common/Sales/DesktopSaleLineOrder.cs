@@ -16,7 +16,7 @@ namespace ShopInventory.Common.Sales;
 /// </para>
 /// <para>
 /// What is stable is position. The receipt is filed in <see cref="Receipt"/> order with <c>HH</c> =
-/// position + 1 (see <c>RevmaxFiscalizationService.BuildItems</c>), which is also what a credit plan's
+/// position + 1, which is also what a credit plan's
 /// <c>LineNo</c> reads back as; the SAP invoice is built in <see cref="Invoice"/> order, and a memo's
 /// <c>BaseLine</c> is the index in that. Both orders break ties by <c>Id</c>, which is the order EF
 /// already loaded them in, so neither changes for a sale that was filed or posted before this.

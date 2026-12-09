@@ -28,8 +28,8 @@ namespace ShopInventory.Features.DesktopIntegration.Commands.RetryDesktopSaleFis
 /// </para>
 /// <para>
 /// It can overlap a sweep pass on the same sale. Both ask first, and both submit under the sale's one
-/// invoice number, which the device will not accept twice — REVMax refuses the second as a duplicate and
-/// the fiscaliser adopts the receipt the first filed.
+/// invoice number, which the platform will not accept twice: its reservation for the number refuses the
+/// second.
 /// </para>
 /// </remarks>
 public sealed class RetryDesktopSaleFiscalisationHandler(
@@ -76,8 +76,7 @@ public sealed class RetryDesktopSaleFiscalisationHandler(
             sale.SourceSystem,
             sale.FiscalizationStatus,
             sale.CreatedAt,
-            DateTime.UtcNow,
-            fiscalisationSettings.Value.UsesPlatform);
+            DateTime.UtcNow);
 
         if (refusal is not null)
         {
@@ -134,15 +133,13 @@ public sealed class RetryDesktopSaleFiscalisationHandler(
             {
                 var detail = !sale.FiscalizationRequiresReconciliation
                     ? sale.FiscalError ?? "The fiscal device did not sign the receipt."
-                    : fiscalisationSettings.Value.UsesPlatform
-                        // Usually the platform's own reservation refusing (409): an earlier submission of
-                        // this invoice number is unresolved there, and it sends nothing until a person
-                        // settles it. Name the number they will look it up by.
-                        ? $"The fiscalisation platform still holds invoice "
-                          + $"{fiscalisationSettings.Value.BuildPreSapInvoiceNo(reference)} as unresolved, so nothing "
-                          + "was signed. Resolve it on the fiscalisation console, then retry here. "
-                          + $"{sale.FiscalError}"
-                        : $"The device could not say whether it signed this receipt. Check the device before retrying. {sale.FiscalError}";
+                    // Usually the platform's own reservation refusing (409): an earlier submission of this
+                    // invoice number is unresolved there, and it sends nothing until a person settles it.
+                    // Name the number they will look it up by.
+                    : $"The fiscalisation platform still holds invoice "
+                      + $"{fiscalisationSettings.Value.BuildPreSapInvoiceNo(reference)} as unresolved, so nothing "
+                      + "was signed. Resolve it on the fiscalisation console, then retry here. "
+                      + $"{sale.FiscalError}";
 
                 await AuditAsync(reference, succeeded: false, detail);
                 return Errors.DesktopSales.SaleFiscalisationFailed(reference, detail);

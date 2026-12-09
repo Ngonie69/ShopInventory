@@ -23,9 +23,10 @@ namespace ShopInventory.Services;
 /// So this reads the credit memo projection, keeps the memos the fiscal transaction log holds no evidence
 /// for, and files each through <see cref="SapCreditNoteFiscaliser"/> — the same routine the approval add
 /// uses, so the receipt a credit reverses is chosen in one place. Filing is safe against every other
-/// route: the platform refuses a second receipt for one number (and this adopts the first), and REVMax is
-/// asked what it holds before anything is filed there. A memo already filed that way therefore costs one
-/// lookup, and leaves a fiscal transaction row that makes the lists show its receipt.
+/// route: the platform refuses a second receipt for one number, and this adopts the first. A memo already
+/// filed that way therefore costs one lookup, and leaves a fiscal transaction row that makes the lists show
+/// its receipt. A memo dated on or before REVMax's last filing day is held back
+/// (<see cref="RevmaxCutoverFiscalizationService"/>): REVMax may have filed it, and REVMax is never asked.
 /// </para>
 /// <para>
 /// Never taken: a cancelled memo; one a till credit filed before SAP (<see cref="PerSaleCreditNoteRegistry"/>
@@ -42,7 +43,6 @@ public sealed class SapCreditNoteFiscalisationSweep(
     SapCreditNoteFiscaliser fiscaliser,
     IOptions<CreditNoteFiscalisationSettings> settings,
     IOptions<FiscalisationSettings> fiscalisationSettings,
-    IOptions<RevmaxSettings> revmaxSettings,
     ILogger<SapCreditNoteFiscalisationSweep> logger)
 {
     /// <summary>The fiscal transaction rows this pass writes, which is also how it counts its attempts.</summary>
@@ -50,19 +50,15 @@ public sealed class SapCreditNoteFiscalisationSweep(
 
     private const string CreditNoteDocumentType = "CreditNote";
 
-    /// <summary>How many batches' worth of memos a pass reads, so that memos held for REVMax cannot fill it.</summary>
+    /// <summary>How many batches' worth of memos a pass reads, so that memos held back for REVMax cannot fill it.</summary>
     private const int HeldBackHeadroom = 4;
 
     public async Task<SapCreditNoteFiscalisationRunResult> FiscaliseOutstandingAsync(CancellationToken cancellationToken)
     {
         var result = new SapCreditNoteFiscalisationRunResult();
 
-        // Under a switched-off provider every "result" is a skip that would be recorded as fiscalised.
-        var providerEnabled = fiscalisationSettings.Value.UsesPlatform
-            ? fiscalisationSettings.Value.Enabled
-            : revmaxSettings.Value.Enabled;
-
-        if (!providerEnabled)
+        // With fiscalisation switched off every "result" is a skip that would be recorded as fiscalised.
+        if (!fiscalisationSettings.Value.Enabled)
         {
             return result;
         }
@@ -136,7 +132,7 @@ public sealed class SapCreditNoteFiscalisationSweep(
             {
                 result.Failed++;
 
-                if (RevmaxReachability.IsNoAnswer(exception))
+                if (FiscalNoAnswer.IsNoAnswer(exception))
                 {
                     result.StoppedBecause = "The fiscal device did not answer.";
                     break;
@@ -161,12 +157,10 @@ public sealed class SapCreditNoteFiscalisationSweep(
                 continue;
             }
 
-            // REVMax could not be asked whether it filed this memo's original invoice. That says nothing
-            // about the memos after it: a memo whose original is on the platform never asks REVMax. So
-            // this one is passed over and the pass goes on. Nothing was recorded, so the next pass asks
-            // again. Each ask costs little while REVMax is down: RevmaxReachability refuses reads for a
-            // minute after one goes unanswered.
-            if (filed.ErrorCode == RevmaxHistoryFiscalizationService.HistoryUnavailableErrorCode)
+            // Held back: the memo is dated on or before REVMax's last filing day, so REVMax may have filed
+            // it. That says nothing about the memos after it, so this one is passed over and the pass goes
+            // on. Nothing was recorded, so the next pass takes it again. Holding back costs no request.
+            if (filed.ErrorCode == RevmaxCutoverFiscalizationService.HistoryUnavailableErrorCode)
             {
                 answered--;
                 result.HeldForRevmax.Add(candidate.DocNum);
@@ -194,8 +188,8 @@ public sealed class SapCreditNoteFiscalisationSweep(
         if (result.HeldForRevmax.Count > 0)
         {
             logger.LogWarning(
-                "Credit memos held back because REVMax could not be asked whether it filed their original invoice: {DocNums}. "
-                + "Only REVMax can credit its own receipts; they are tried again next pass.",
+                "Credit memos held back because they are dated on or before REVMax's last filing day, so REVMax may "
+                + "have filed them, and REVMax is never asked: {DocNums}. They are tried again next pass.",
                 string.Join(", ", result.HeldForRevmax));
         }
 
@@ -300,7 +294,7 @@ public sealed class SapCreditNoteFiscalisationRunResult
 {
     public int Fiscalised { get; set; }
 
-    /// <summary>A device already held the receipt — printed in B1, or filed by REVMax — and it was adopted.</summary>
+    /// <summary>The platform already held the receipt — printed in B1, say — and it was adopted.</summary>
     public int AlreadyHeld { get; set; }
 
     /// <summary>No receipt to reverse could be named, so nothing was sent.</summary>
@@ -309,8 +303,8 @@ public sealed class SapCreditNoteFiscalisationRunResult
     public int Failed { get; set; }
 
     /// <summary>
-    /// Memos passed over because REVMax could not be asked whether it filed their original invoice.
-    /// Nothing was recorded for them, so the next pass takes them again.
+    /// Memos held back because they are dated on or before REVMax's last filing day, so REVMax may have
+    /// filed them. Nothing was recorded for them, so the next pass takes them again.
     /// </summary>
     public List<int> HeldForRevmax { get; } = [];
 

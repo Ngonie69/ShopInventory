@@ -1,5 +1,13 @@
 # REVMax to fiscalisation platform cut-over
 
+> **REVMax's code was removed on 2026-12-08.** ShopInventory never calls REVMax now: the client, the
+> `Fiscalisation:Provider` switch, `Revmax:Enabled` and every path that only ran with REVMax on are gone, and
+> `NoRevmaxCallsTests` fails on any line that names REVMax's address, API, client or routes. What is left is
+> the hold-back: `Revmax:LastFilingDate` (2026-09-30) is read by `RevmaxCutoverSettings`, and
+> `RevmaxCutoverFiscalizationService` refuses to file on the platform anything dated on or before it
+> (`REVMAX_HISTORY_UNAVAILABLE`), as `RevmaxHistoryFiscalizationService` did with REVMax retired. The rest of
+> this page is the history of the cut-over, kept as it was; the settings and code it names may no longer exist.
+
 ZIMRA issued the in-house platform (<https://fiscal.kefaloscheese.com/>) three live **Online**
 devices in September 2026: 46668, 46669 and 46670, all "Virtual Server v1". This page is the order of
 work for moving ShopInventory's filing from REVMax (device 22862) to the platform. The design is in

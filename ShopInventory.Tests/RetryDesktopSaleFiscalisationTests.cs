@@ -175,9 +175,10 @@ public sealed class RetryDesktopSaleFiscalisationTests : IDisposable
     }
 
     [Fact]
-    public async Task An_unresolved_sale_is_retried_under_revmax()
+    public async Task An_unresolved_sale_is_retried_on_request()
     {
-        // REVMax's look-up reads the device itself, so asking it is the reconciliation.
+        // A person may retry a sale marked for reconciliation once the console has resolved it: the
+        // look-up comes first, and the platform's reservation refuses a resubmission it has not resolved.
         await SeedAsync("KEF-FAC-8", DesktopSaleFiscalizationStatus.Failed, attempts: 1, requiresReconciliation: true);
 
         var retried = await Retry("KEF-FAC-8", respond: Signed);
@@ -197,8 +198,7 @@ public sealed class RetryDesktopSaleFiscalisationTests : IDisposable
         var result = await Retry(
             "KEF-FAC-8b",
             respond: Signed,
-            existing: () => new FiscalizationResult { Success = true, ReceiptGlobalNo = "216400" },
-            provider: FiscalisationProvider.Platform);
+            existing: () => new FiscalizationResult { Success = true, ReceiptGlobalNo = "216400" });
 
         Assert.False(result.IsError);
         Assert.Equal(DesktopSaleFiscalisationRetryOutcomes.AlreadyFiscalised, result.Value.Outcome);
@@ -226,8 +226,7 @@ public sealed class RetryDesktopSaleFiscalisationTests : IDisposable
                 Success = false,
                 RequiresReconciliation = true,
                 Message = "The fiscal outcome is unresolved.",
-            },
-            provider: FiscalisationProvider.Platform);
+            });
 
         Assert.True(result.IsError);
         Assert.Contains("KEF-FAC-8c", result.FirstError.Description);
@@ -292,8 +291,7 @@ public sealed class RetryDesktopSaleFiscalisationTests : IDisposable
     private Task<ErrorOr.ErrorOr<DesktopSaleFiscalisationRetryResult>> Retry(
         string reference,
         Func<FiscalizationResult> respond,
-        Func<FiscalizationResult?>? existing = null,
-        FiscalisationProvider provider = FiscalisationProvider.Revmax)
+        Func<FiscalizationResult?>? existing = null)
     {
         var fiscalisation = StubProxy.For<IFiscalizationService>((method, _) => method.Name switch
         {
@@ -315,7 +313,7 @@ public sealed class RetryDesktopSaleFiscalisationTests : IDisposable
         return new RetryDesktopSaleFiscalisationHandler(
                 _context,
                 fiscaliser,
-                Options.Create(new FiscalisationSettings { Provider = provider }),
+                Options.Create(new FiscalisationSettings()),
                 new RecordingAuditService(),
                 NullLogger<RetryDesktopSaleFiscalisationHandler>.Instance)
             .Handle(new RetryDesktopSaleFiscalisationCommand(_adminId, reference), CancellationToken.None);

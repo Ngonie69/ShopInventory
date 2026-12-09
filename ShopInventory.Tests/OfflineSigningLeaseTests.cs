@@ -415,62 +415,15 @@ public sealed class OfflineSigningLeaseTests : IDisposable
     }
 
     [Fact]
-    public async Task Under_revmax_a_handset_is_answered_with_rates_and_no_signing_authority()
-    {
-        // Deliberately the worst case for the platform path: no device registered against the user and
-        // so no nomination either. Under REVMax neither is a reason to refuse, because neither is what
-        // the handset is being sent.
-        var van = await SeedVanAsync("VAN010", deviceId: null);
-
-        var result = await RequestOfficeFiscalisedLeaseAsync(van.Id);
-
-        Assert.False(result.IsError);
-        var lease = result.Value;
-
-        // The signing half, absent. A lease naming no device is refused as a signing credential by the
-        // handset's own OfflineSalePolicy, which is what stops this becoming a licence to sign offline.
-        Assert.Equal(0, lease.DeviceId);
-        Assert.Empty(lease.QrUrl);
-        Assert.Equal(0, lease.FiscalDayNo);
-        Assert.False(lease.FiscalDayOpen);
-        Assert.Null(lease.CertificateValidTill);
-        Assert.Equal(0, lease.NextGlobalNo);
-        Assert.Equal(0, lease.NextCounter);
-
-        // The tax half, present — which is the whole reason this answers rather than refusing.
-        Assert.Equal(0m, Assert.Single(lease.Taxes, tax => tax.TaxId == 2).Percent);
-        Assert.Equal(15.5m, Assert.Single(lease.Taxes, tax => tax.TaxId == 1).Percent);
-
-        // And the item map that makes those rates reachable per line. The zero-rated one is the case
-        // the handset gets wrong on its own.
-        Assert.Equal(2, Assert.Single(lease.ItemTaxes, item => item.ItemCode == "BREAD01").TaxId);
-        Assert.Equal(1, Assert.Single(lease.ItemTaxes, item => item.ItemCode == "CHEESE01").TaxId);
-    }
-
-    [Fact]
-    public async Task Under_revmax_the_dormant_platform_is_never_asked()
-    {
-        var van = await SeedVanAsync("VAN011", deviceId: 36189);
-
-        // Both platform clients are null. Reaching either throws rather than failing an assertion, so
-        // this proves the branch returns before the config cache and the fiscal status call that made
-        // this route fail for the whole fleet.
-        var result = await RequestOfficeFiscalisedLeaseAsync(van.Id, configCache: null!);
-
-        Assert.False(result.IsError);
-        Assert.Equal(0, result.Value.DeviceId);
-    }
-
-    [Fact]
     public async Task Under_the_platform_a_handset_with_no_device_gets_the_platform_rates()
     {
-        // The platform's devices are Online, so no handset signs. The office fiscalises its sales, as it
-        // did under REVMax, and the handset still needs the rates. It is answered with the platform's
-        // tax ids, never REVMax's, and with no signing authority.
+        // The platform's devices are Online, so no handset signs. The office fiscalises its sales, and the
+        // handset still needs the rates. It is answered with the platform's tax ids, never REVMax's (1 for
+        // standard-rated), and with no signing authority.
         var van = await SeedVanAsync("VAN012", deviceId: null);
 
         var result = await RequestOfficeFiscalisedLeaseAsync(
-            van.Id, configCache: null!, provider: FiscalisationProvider.Platform);
+            van.Id, configCache: null!);
 
         Assert.False(result.IsError);
         var lease = result.Value;
@@ -486,8 +439,7 @@ public sealed class OfflineSigningLeaseTests : IDisposable
     private Task<ErrorOr.ErrorOr<ShopInventory.DTOs.VanSalesFiscalLeaseDto>>
         RequestOfficeFiscalisedLeaseAsync(
             Guid userId,
-            IFiscalDeviceConfigCache? configCache = null,
-            FiscalisationProvider provider = FiscalisationProvider.Revmax)
+            IFiscalDeviceConfigCache? configCache = null)
     {
         var handler = new GetVanSalesFiscalLeaseHandler(
             _context,
@@ -511,22 +463,11 @@ public sealed class OfflineSigningLeaseTests : IDisposable
             Options.Create(new FiscalisationSettings
             {
                 Enabled = true,
-                Provider = provider,
                 DefaultTaxId = 515,
                 TaxIdMappings = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
                 {
                     ["O01"] = 515,
                     ["O8"] = 515,
-                    ["O0"] = 2
-                }
-            }),
-            Options.Create(new RevmaxSettings
-            {
-                DefaultTaxId = 1,
-                TaxIdMappings = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
-                {
-                    ["O01"] = 1,
-                    ["O8"] = 1,
                     ["O0"] = 2
                 }
             }),
@@ -555,16 +496,10 @@ public sealed class OfflineSigningLeaseTests : IDisposable
             new NoDeviceConfig(),
             fiscalisationClient: null!,
             sapClient: null!,
-            // Every case in this suite is about the offline signing nomination, which only the in-house
-            // platform issues. Said explicitly because the setting defaults the other way: under REVMax
-            // the handler answers with a tax table before it reaches any of this, and these tests would
-            // quietly stop asserting what they are named for.
             Options.Create(new FiscalisationSettings
             {
-                Enabled = true,
-                Provider = FiscalisationProvider.Platform
+                Enabled = true
             }),
-            Options.Create(new RevmaxSettings()),
             Options.Create(new TaxSettings()),
             NullLogger<GetVanSalesFiscalLeaseHandler>.Instance);
 

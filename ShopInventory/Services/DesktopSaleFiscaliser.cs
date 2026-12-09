@@ -60,9 +60,9 @@ public sealed class DesktopSaleFiscaliser(
                 sale.FiscalisedAtUtc = DateTime.UtcNow;
                 sale.FiscalReceiptNumber = existing.ReceiptGlobalNo;
                 sale.FiscalDayNo = existing.FiscalDayNo;
-                // REVMax's lookup carries the device's QR and verification code, and a recovered till
-                // sale needs them: they are what a reprint puts on the customer's copy. The platform's
-                // lookup does not, so a value already on the row is never blanked by one that is absent.
+                // A recovered till sale needs the device's QR and verification code: they are what a
+                // reprint puts on the customer's copy. The platform's lookup may not carry them, so a
+                // value already on the row is never blanked by one that is absent.
                 sale.FiscalQRCode = existing.QRCode ?? sale.FiscalQRCode;
                 sale.FiscalVerificationCode = existing.VerificationCode ?? sale.FiscalVerificationCode;
                 sale.FiscalDeviceNumber = existing.DeviceSerial ?? sale.FiscalDeviceNumber;
@@ -120,8 +120,8 @@ public sealed class DesktopSaleFiscaliser(
 
                 // The device could not tell us whether the receipt was signed. Submitting blind could
                 // sign it a second time, and a duplicate fiscal receipt cannot be withdrawn. So the sale
-                // is marked, and nothing sends it again without first asking what the device holds.
-                // Where the device can answer that (REVMax), the sweep asks; where it cannot, a person does.
+                // is marked, and nothing sends it again without first asking what the device holds. The
+                // sweep leaves it for a person, who retries once the console has resolved it.
                 if (result.RequiresReconciliation)
                 {
                     sale.FiscalizationRequiresReconciliation = true;

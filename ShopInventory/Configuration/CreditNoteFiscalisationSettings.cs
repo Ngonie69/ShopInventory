@@ -38,7 +38,7 @@ public sealed class CreditNoteFiscalisationSettings
     /// <remarks>
     /// Room for whoever raised it to fiscalise it first — the approval add files its own memo in the same
     /// request, and a clerk may print one in B1. Both would be safe to race (the platform refuses a second
-    /// receipt for one number, and REVMax is asked before it is filed), but not racing is cheaper.
+    /// receipt for one number, and this pass adopts the first), but not racing is cheaper.
     /// </remarks>
     public int GraceMinutes { get; set; } = 15;
 

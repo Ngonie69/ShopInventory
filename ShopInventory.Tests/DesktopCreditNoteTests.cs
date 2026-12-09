@@ -13,7 +13,6 @@ using ShopInventory.DTOs;
 using ShopInventory.Features.DesktopCreditNotes;
 using ShopInventory.Models;
 using ShopInventory.Models.Entities;
-using ShopInventory.Models.Revmax;
 using ShopInventory.Services;
 using Xunit;
 
@@ -601,8 +600,6 @@ public sealed class DesktopCreditNoteTests : IDisposable
             new Dictionary<int, decimal>(), 0m, DateTime.UtcNow);
 
         Assert.Equal("Customer return — Claim 4471", plan.Receipt.ReceiptNotes);
-        Assert.Equal("Customer return — Claim 4471",
-            RevmaxDesktopCreditGateway.BuildRequest(plan, new RevmaxSettings()).InvoiceComment);
         Assert.Throws<InvalidOperationException>(() => DesktopCreditPlanner.Build(Source(),
             Request() with { Note = new string('x', 490) }, new Dictionary<int, decimal>(), 0m, DateTime.UtcNow));
     }
@@ -795,13 +792,14 @@ public sealed class DesktopCreditNoteTests : IDisposable
     [Fact]
     public async Task A_call_that_never_reached_the_device_is_not_treated_as_a_refusal()
     {
-        // REVMax's own code calls this one safe to retry: the POST failed and the lookup afterwards
+        // REVMax's own code called this one safe to retry: the POST failed and the lookup afterwards
         // found nothing. But "nothing" a moment after a POST that may have been processed is not the
         // proof a refusal is, and the retry would file its credit under a fresh number that no
-        // duplicate guard catches. The reservation stands until a person has looked.
+        // duplicate guard catches. The reservation stands until a person has looked. REVMax is gone,
+        // but notes saved before then still carry this outcome.
         gateway.SubmitResult = new FiscalizationResult
         {
-            Success = false, ErrorCode = RevmaxFiscalizationService.UnavailableErrorCode,
+            Success = false, ErrorCode = "REVMAX_UNAVAILABLE",
             Message = "REVMax did not accept the credit and holds no receipt for it."
         };
 
@@ -854,59 +852,6 @@ public sealed class DesktopCreditNoteTests : IDisposable
         Assert.Equal(0, gateway.Submissions);
     }
 
-    [Fact]
-    public void The_REVMax_payload_uses_original_fiscal_references_and_historical_taxes()
-    {
-        var plan = DesktopCreditPlanner.Build(Source(), Request(), new Dictionary<int, decimal>(), 0m, DateTime.UtcNow);
-        var payload = RevmaxDesktopCreditGateway.BuildRequest(plan, new RevmaxSettings { DefaultRefDeviceId = 22862 });
-        Assert.StartsWith("DCN-", payload.InvoiceNumber);
-        Assert.Equal("TILL-123", payload.OriginalInvoiceNumber);
-        Assert.Equal("02", payload.Istatus);
-        Assert.Equal(22862, payload.refDeviceId);
-        Assert.Equal(525, payload.refFiscalDayNo);
-        Assert.Equal(456, payload.refReceiptGlobalNo);
-        Assert.Equal(20m, payload.InvoiceAmount);
-        var line = Assert.Single(Assert.IsType<List<RevmaxRequestItem>>(payload.ItemsXml));
-        Assert.Equal("7", line.Tax);
-        Assert.Equal("15.5", line.TaxR);
-        Assert.Equal("10", line.Price);
-        Assert.Equal("2", line.Qty);
-    }
-
-    [Fact]
-    public void Repeated_line_names_do_not_replace_the_original_line_tax_ids()
-    {
-        var source = Source() with { OriginalTotal = 200m, Lines = [
-            new(1, "Same name", 10m, 10m, 7, 15.5m, "O01", null),
-            new(2, "Same name", 10m, 10m, 2, 0m, "O0", null)] };
-        var request = Request() with { Lines = [new(1, 1), new(2, 1)] };
-        var plan = DesktopCreditPlanner.Build(source, request, new Dictionary<int, decimal>(), 0m, DateTime.UtcNow);
-        var lines = Assert.IsType<List<RevmaxRequestItem>>(RevmaxDesktopCreditGateway.BuildRequest(plan, new()).ItemsXml);
-        Assert.Equal(new[] { "7", "2" }, lines.Select(l => l.Tax));
-    }
-
-    [Fact]
-    public void Every_credited_line_carries_both_item_names()
-    {
-        // The device refuses the whole credit when either name is blank: DCN-4c96c570 came back as
-        // "Invalid ITEMNAME2.. Item Name cannot be empty" with nothing filed, because ITEMNAME2 was
-        // sent as "". A line the receipt named only by position keeps that name on the wire.
-        var source = Source() with { OriginalTotal = 200m, Lines = [
-            new(1, "Original product", 10m, 10m, 7, 15.5m, "O01", null),
-            new(2, "   ", 10m, 10m, 7, 15.5m, "O01", null)] };
-        var request = Request() with { Lines = [new(1, 1), new(2, 1)] };
-        var plan = DesktopCreditPlanner.Build(source, request, new Dictionary<int, decimal>(), 0m, DateTime.UtcNow);
-
-        var items = Assert.IsType<List<RevmaxRequestItem>>(RevmaxDesktopCreditGateway.BuildRequest(plan, new()).ItemsXml);
-
-        Assert.All(items, item =>
-        {
-            Assert.False(string.IsNullOrWhiteSpace(item.ItemName1));
-            Assert.Equal(item.ItemName1, item.ItemName2);
-        });
-        Assert.Equal(["Original product", "Line 2"], items.Select(item => item.ItemName1));
-    }
-
     [Theory]
     [InlineData(0)] [InlineData(-1)] [InlineData(11)]
     public void Invalid_quantities_are_rejected(decimal quantity) => Assert.Throws<InvalidOperationException>(() =>
@@ -918,299 +863,10 @@ public sealed class DesktopCreditNoteTests : IDisposable
             new Dictionary<int, decimal>(), 0m, DateTime.UtcNow));
 
     [Fact]
-    public void Price_precision_must_not_change_the_credited_amount_on_the_wire()
-    {
-        var source = Source() with { OriginalTotal = 100.45m,
-            Lines = [new(1, "Fractional price", 999999999999m, 100.45m / 999999999999m, 7, 15.5m, "O01", null)] };
-        var plan = DesktopCreditPlanner.Build(source, Request(999999999999m), new Dictionary<int, decimal>(), 0, DateTime.UtcNow);
-        Assert.Throws<InvalidOperationException>(() => RevmaxDesktopCreditGateway.BuildRequest(plan, new RevmaxSettings()));
-    }
-
-    [Theory]
-    [InlineData(null)] [InlineData("0")] [InlineData("unknown")]
-    public async Task An_unverified_original_fiscal_day_is_not_guessed_from_the_REVMax_envelope(string? day)
-    {
-        var sale = db.DesktopSales.Single();
-        sale.FiscalDayNo = day;
-        var device = RealGateway(OriginalReceipt());
-        await Assert.ThrowsAsync<InvalidOperationException>(() => device.ReadOriginalAsync(sale, default));
-    }
-
-    [Fact]
-    public async Task The_original_day_and_discounted_line_values_come_from_the_filed_sale_and_receipt()
-    {
-        var original = OriginalReceipt();
-        original.FiscalDay = "524"; // REVMax's envelope is deliberately not the true recorded day.
-        original.Data!.ReceiptLines![0].ReceiptLinePrice = 99m; // The line total is after discount.
-        var source = await RealGateway(original).ReadOriginalAsync(db.DesktopSales.Single(), default);
-        Assert.Equal(525, source.FiscalDayNo);
-        Assert.Equal(10m, Assert.Single(source.Lines).UnitPrice);
-        Assert.Equal("TILL-123", source.OriginalFiscalNumber);
-    }
-
-    [Fact]
-    public async Task A_receipt_from_a_different_device_is_never_used_as_the_credit_base()
-    {
-        var original = OriginalReceipt();
-        original.DeviceID = "999";
-        await Assert.ThrowsAsync<InvalidOperationException>(() => RealGateway(original).ReadOriginalAsync(db.DesktopSales.Single(), default));
-    }
-
-    [Fact]
-    public async Task A_legacy_missing_global_number_is_recovered_from_the_exact_REVMax_receipt()
-    {
-        var sale = db.DesktopSales.Single();
-        sale.FiscalReceiptNumber = null;
-        var source = await RealGateway(OriginalReceipt()).ReadOriginalAsync(sale, default);
-        Assert.Equal(456, source.ReceiptGlobalNo);
-        Assert.Equal(525, source.FiscalDayNo);
-    }
-
-    [Fact]
-    public async Task An_unknown_REVMax_lookup_cannot_authorise_a_new_submission()
-    {
-        var device = RealGateway(new InvoiceResponse { Code = "0", Message = "Device unavailable" });
-        var plan = DesktopCreditPlanner.Build(Source(), Request(), new Dictionary<int, decimal>(), 0, DateTime.UtcNow);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => device.FindAsync(plan, default));
-    }
-
-    [Fact]
-    public async Task Lines_the_device_numbered_neither_uniquely_nor_at_all_keep_their_order_as_their_identity()
-    {
-        // receiptLineNo and receiptLineType are the device's own bookkeeping, and a receipt that carries
-        // the fiscal content without them is still a receipt we can reverse.
-        var original = OriginalReceipt();
-        original.Data!.ReceiptLines =
-        [
-            Line(0, "First product", type: null), Line(0, "Second product", type: null)
-        ];
-
-        var source = await RealGateway(original).ReadOriginalAsync(db.DesktopSales.Single(), default);
-
-        Assert.Equal([1, 2], source.Lines.Select(l => l.LineNo));
-        Assert.Equal(["First product", "Second product"], source.Lines.Select(l => l.Name));
-        Assert.Null(source.ExcludedLines);
-    }
-
-    [Fact]
-    public async Task A_line_that_is_not_goods_is_left_off_the_form_with_its_reason_rather_than_stopping_the_credit()
-    {
-        var original = OriginalReceipt();
-        original.Data!.ReceiptLines =
-        [
-            Line(1, "Original product"),
-            Line(2, "Loyalty discount", total: -10m, type: "Discount"),
-            Line(3, "Untaxed line", taxId: 0)
-        ];
-
-        var source = await RealGateway(original).ReadOriginalAsync(db.DesktopSales.Single(), default);
-
-        Assert.Equal([1], source.Lines.Select(l => l.LineNo));
-        Assert.Equal(
-            ["line 2 (Loyalty discount) is recorded as Discount, not a sale", "line 3 (Untaxed line) has no tax id on the receipt"],
-            source.ExcludedLines);
-    }
-
-    [Fact]
-    public async Task A_receipt_with_nothing_to_credit_says_which_line_stopped_it_and_why()
-    {
-        var original = OriginalReceipt();
-        original.Data!.ReceiptLines = [Line(1, "Free sample", total: 0m)];
-
-        var refusal = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => RealGateway(original).ReadOriginalAsync(db.DesktopSales.Single(), default));
-
-        Assert.Equal("None of the original receipt's 1 lines can be credited: line 1 (Free sample) carries no value.",
-            refusal.Message);
-    }
-
-    private static ReceiptLine Line(int no, string name, decimal quantity = 10m, decimal total = 100m,
-        int taxId = 7, string? type = "Sale") => new()
-        {
-            ReceiptLineNo = no, ReceiptLineName = name, ReceiptLineType = type, ReceiptLineQuantity = quantity,
-            ReceiptLinePrice = total / quantity, ReceiptLineTotal = total, TaxID = taxId, TaxPercent = 15.5m
-        };
-
-    /// <summary>
-    /// GET /api/RevmaxAPI/GetInvoice/GRC-FAC-20260911-286EEC7389FD as device 22862 answered it,
-    /// verbatim. Its three lines are numbered 1, 1 and 2: the receipt was filed with HH 0, 1, 2 and
-    /// the device stores anything below 1 as 1, so the first two share a number.
-    /// </summary>
-    private const string TillReceiptJson =
-        """
-        {
-          "Code": "1",
-          "Message": "Success",
-          "QRcode": "https://fdms.zimra.co.zw/000002286211092026000021687760A74CD961202377",
-          "VerificationCode": "60A7-4CD9-6120-2377",
-          "VerificationLink": "https://fdms.zimra.co.zw",
-          "DeviceID": "22862",
-          "DeviceSerialNumber": "8DE6996C0188",
-          "FiscalDay": "524",
-          "Data": {
-            "receiptType": "FiscalInvoice",
-            "receiptCurrency": "USD",
-            "receiptCounter": 985,
-            "receiptGlobalNo": 216877,
-            "invoiceNo": "22862-GRC-FAC-20260911-286EEC7389FD",
-            "buyerData": null,
-            "receiptNotes": "22862- Invoice GRC-FAC-20260911-286EEC7389FD",
-            "receiptDate": "2026-09-11T09:00:08",
-            "creditDebitNote": null,
-            "receiptLinesTaxInclusive": true,
-            "receiptLines": [
-              {
-                "receiptLineName": "5 Litre Shamiso Blueberry",
-                "receiptLineNo": 1,
-                "receiptLineQuantity": 17,
-                "receiptLineType": "Sale",
-                "receiptLineTotal": 122.74,
-                "taxID": 515,
-                "receiptLineHSCode": "99001000",
-                "receiptLinePrice": 7.22,
-                "taxCode": "A",
-                "taxPercent": 15.5
-              },
-              {
-                "receiptLineName": "5 Litre Shamiso Bubblegum",
-                "receiptLineNo": 1,
-                "receiptLineQuantity": 20,
-                "receiptLineType": "Sale",
-                "receiptLineTotal": 144.34,
-                "taxID": 515,
-                "receiptLineHSCode": "99001000",
-                "receiptLinePrice": 7.217,
-                "taxCode": "A",
-                "taxPercent": 15.5
-              },
-              {
-                "receiptLineName": "5 Litre Shamiso Banana",
-                "receiptLineNo": 2,
-                "receiptLineQuantity": 20,
-                "receiptLineType": "Sale",
-                "receiptLineTotal": 144.4,
-                "taxID": 515,
-                "receiptLineHSCode": "99001000",
-                "receiptLinePrice": 7.22,
-                "taxCode": "A",
-                "taxPercent": 15.5
-              }
-            ],
-            "receiptTaxes": [
-              { "salesAmountWithTax": 411.48, "taxAmount": 55.22, "taxID": 515, "taxCode": "A", "taxPercent": 15.5 }
-            ],
-            "receiptPayments": [ { "moneyTypeCode": "Cash", "paymentAmount": 411.48 } ],
-            "receiptTotal": 411.48,
-            "receiptPrintForm": "Receipt48",
-            "receiptDeviceSignature": {
-              "hash": "Fu4bWmQPKzhREZzKn3HrLJtMIrqjnWPqEbR/q1bNJGI=",
-              "signature": "FEp9Ss4FqlkhRoUVG+huRCPATv1DAu5aiGCn/9/zDyD77z+ebuqfc97fyOMkojpl30tYZYSX/wuZDgTVRMxXNRM/1as/8Xxd2lvzS9NhC9nv0Zkjgvz+0WOZT5b08IteqgjpwS+48TtdN0gfBgB4oxUs82TvXdBNB+FRKb5dEaSci5surcW/4dSeNxyVH57PKZiz2Z4SksewVSVzbMi3BWHD7C5LBKrYA/CmV4UmycvJsSNV9nWgc8ewH6tq0zjTBzcNDL6erDGWyHNszSHPTxdIGYDdbsu4hzEHv4innZnNmJIpLC7/zBY78PYkdjhI/nAsnw/9TaOEhIRq6I1/Xw=="
-            }
-          }
-        }
-        """;
-
-    [Fact]
-    public async Task The_real_till_receipt_whose_device_numbered_two_lines_alike_credits_every_line()
-    {
-        db.DesktopSales.Add(new DesktopSaleEntity
-        {
-            ExternalReferenceId = "GRC-FAC-20260911-286EEC7389FD", CardCode = "COR007", WarehouseCode = "KEFGRS",
-            Currency = "USD", FiscalizationStatus = DesktopSaleFiscalizationStatus.Success, TotalAmount = 411.48m,
-            FiscalDayNo = "525", FiscalReceiptNumber = "216877", SourceSystem = "KefalosShopTill"
-        });
-        db.SaveChanges();
-        var sale = db.DesktopSales.Single(s => s.ExternalReferenceId == "GRC-FAC-20260911-286EEC7389FD");
-        var settings = new RevmaxSettings { Enabled = true, BaseUrl = "https://revmax.invalid", DefaultRefDeviceId = 22862 };
-        var options = Options.Create(settings);
-        var selection = Options.Create(new FiscalisationSettings { Provider = FiscalisationProvider.Revmax });
-        using var http = new HttpClient(new BodyHandler(TillReceiptJson));
-        var client = new RevmaxClient(http, options, NullLogger<RevmaxClient>.Instance);
-        var gateway = new RevmaxDesktopCreditGateway(client, new RevmaxFiscalizationService(client, options,
-            Options.Create(new TaxSettings()), selection, NullLogger<RevmaxFiscalizationService>.Instance), options, selection, NoExternalCredits, NoFiscalDays);
-
-        var source = await gateway.ReadOriginalAsync(sale, default);
-
-        Assert.Equal([1, 2, 3], source.Lines.Select(l => l.LineNo));
-        Assert.Equal(["5 Litre Shamiso Blueberry", "5 Litre Shamiso Bubblegum", "5 Litre Shamiso Banana"],
-            source.Lines.Select(l => l.Name));
-        Assert.Equal([7.22m, 7.217m, 7.22m], source.Lines.Select(l => l.UnitPrice));
-        Assert.All(source.Lines, l => Assert.Equal(515, l.TaxId));
-        Assert.Null(source.ExcludedLines);
-        Assert.Equal(411.48m, source.OriginalTotal);
-        Assert.Equal(525, source.FiscalDayNo); // The recorded day, never the envelope's 524.
-        Assert.Equal(216877, source.ReceiptGlobalNo);
-
-        // The whole receipt credits to the cent, and each line keeps its own number on the wire.
-        var plan = DesktopCreditPlanner.Build(source,
-            new(Guid.NewGuid().ToString("N"), "Customer return", [new(1, 17m), new(2, 20m), new(3, 20m)]),
-            new Dictionary<int, decimal>(), 0m, DateTime.UtcNow);
-        var items = (List<RevmaxRequestItem>)RevmaxDesktopCreditGateway.BuildRequest(plan, settings).ItemsXml!;
-
-        Assert.Equal(411.48m, plan.Amount);
-        Assert.Equal(["1", "2", "3"], items.Select(i => i.HH));
-        Assert.Equal(["1", "2", "3"], items.Select(i => i.ItemCode));
-    }
-
-    private sealed class BodyHandler(string body) : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent(body, Encoding.UTF8, "application/json")
-            });
-    }
-
-    private static InvoiceResponse OriginalReceipt() => new()
-    {
-        Code = "1", DeviceID = "22862", FiscalDay = "524", Data = new InvoiceData
-        {
-            InvoiceNo = "TILL-123", ReceiptType = "FiscalInvoice", ReceiptGlobalNo = 456,
-            ReceiptCurrency = "USD", ReceiptTotal = 100m, ReceiptLinesTaxInclusive = true,
-            ReceiptLines = [new ReceiptLine { ReceiptLineNo = 1, ReceiptLineType = "Sale", ReceiptLineName = "Original product",
-                ReceiptLineQuantity = 10, ReceiptLinePrice = 10, ReceiptLineTotal = 100, TaxID = 7, TaxPercent = 15.5m }]
-        }
-    };
-
-    [Fact]
-    public async Task The_gateway_carries_credits_filed_elsewhere_into_the_balance_the_planner_checks()
-    {
-        var history = new DesktopCreditExternalHistory(100m, ["SAP credit memo 91001 (receipt 217001, USD 100.00)"]);
-        var gateway = RealGateway(OriginalReceipt(),
-            StubProxy.For<IDesktopCreditExternalCredits>((_, args) => (int)args![1]! == 22862 && (int)args[2]! == 456
-                ? Task.FromResult(history) : throw new InvalidOperationException("Asked about the wrong receipt")));
-
-        var source = await gateway.ReadOriginalAsync(db.DesktopSales.Single(), default);
-
-        Assert.Equal(100m, source.ExternalCreditedAmount);
-        Assert.Equal(history.Credits, source.ExternalCredits);
-        Assert.Throws<InvalidOperationException>(() => DesktopCreditPlanner.Build(source, Request(1m),
-            new Dictionary<int, decimal>(), 0m, DateTime.UtcNow));
-    }
-
-    private static RevmaxDesktopCreditGateway RealGateway(InvoiceResponse original,
-        IDesktopCreditExternalCredits? externalCredits = null, IDesktopCreditFiscalDays? fiscalDays = null)
-    {
-        var client = StubProxy.For<IRevmaxClient>((m, _) => m.Name == "GetInvoiceAsync"
-            ? Task.FromResult<InvoiceResponse?>(original) : throw new InvalidOperationException("Unexpected device write"));
-        var settings = Options.Create(new RevmaxSettings { Enabled = true, DefaultRefDeviceId = 22862 });
-        var selection = Options.Create(new FiscalisationSettings { Provider = FiscalisationProvider.Revmax });
-        var device = new RevmaxFiscalizationService(client, settings, Options.Create(new TaxSettings()), selection,
-            NullLogger<RevmaxFiscalizationService>.Instance);
-        return new RevmaxDesktopCreditGateway(client, device, settings, selection, externalCredits ?? NoExternalCredits,
-            fiscalDays ?? NoFiscalDays);
-    }
-
-    private static readonly IDesktopCreditFiscalDays NoFiscalDays =
-        StubProxy.For<IDesktopCreditFiscalDays>((_, _) => Task.FromResult<int?>(null));
-
-    private static readonly IDesktopCreditExternalCredits NoExternalCredits =
-        StubProxy.For<IDesktopCreditExternalCredits>((_, _) => Task.FromResult(DesktopCreditExternalHistory.None));
-
-    [Fact]
     public async Task A_receipt_already_fully_credited_elsewhere_is_refused_before_anything_is_filed()
     {
-        gateway.External = new DesktopCreditExternalHistory(100m, ["SAP credit memo 91001 (receipt 217001, USD 100.00)"]);
+        gateway.ExternalAmount = 100m;
+        gateway.ExternalCredits = ["SAP credit memo 91001 (receipt 217001, USD 100.00)"];
 
         var form = await service.PrepareAsync(caller, "TILL-123", default);
         var refusal = await Assert.ThrowsAsync<InvalidOperationException>(() =>
@@ -1226,7 +882,8 @@ public sealed class DesktopCreditNoteTests : IDisposable
     [Fact]
     public async Task A_credit_elsewhere_and_one_saved_here_both_count_against_the_balance()
     {
-        gateway.External = new DesktopCreditExternalHistory(50m, ["SAP credit memo 91001 (receipt 217001, USD 50.00)"]);
+        gateway.ExternalAmount = 50m;
+        gateway.ExternalCredits = ["SAP credit memo 91001 (receipt 217001, USD 50.00)"];
         Assert.Equal("Fiscalised", (await service.CreateAsync(caller, "TILL-123", Request(3m), default)).Status);
 
         Assert.Equal(20m, (await service.PrepareAsync(caller, "TILL-123", default)).RemainingAmount);
@@ -1234,41 +891,6 @@ public sealed class DesktopCreditNoteTests : IDisposable
             service.CreateAsync(caller, "TILL-123", Request(3m), default));
         Assert.Contains("remaining balance of USD 20.00", refusal.Message);
         Assert.Equal("Fiscalised", (await service.CreateAsync(caller, "TILL-123", Request(2m), default)).Status);
-    }
-
-    [Theory]
-    [InlineData(HttpStatusCode.OK)]
-    [InlineData(HttpStatusCode.InternalServerError)]
-    public async Task The_actual_TransactM_request_preserves_fiscal_references_and_is_sent_once(HttpStatusCode status)
-    {
-        var handler = new CaptureHandler(status);
-        using var http = new HttpClient(handler);
-        var settings = new RevmaxSettings { BaseUrl = "https://revmax.invalid", DefaultRefDeviceId = 22862 };
-        var client = new RevmaxClient(http, Options.Create(settings), NullLogger<RevmaxClient>.Instance);
-        var plan = DesktopCreditPlanner.Build(Source(), Request(), new Dictionary<int, decimal>(), 0, DateTime.UtcNow);
-        var payload = RevmaxDesktopCreditGateway.BuildRequest(plan, settings);
-        if (status == HttpStatusCode.OK) await client.TransactMAsync(payload);
-        else await Assert.ThrowsAsync<HttpRequestException>(() => client.TransactMAsync(payload));
-        Assert.Equal(1, handler.Count);
-        Assert.EndsWith("/TransactM", handler.Path);
-        using var document = JsonDocument.Parse(handler.Body!);
-        Assert.Equal("22862", document.RootElement.GetProperty("refDeviceId").GetString());
-        Assert.Equal("525", document.RootElement.GetProperty("refFiscalDayNo").GetString());
-        Assert.Equal("456", document.RootElement.GetProperty("refReceiptGlobalNo").GetString());
-    }
-
-    private sealed class CaptureHandler(HttpStatusCode status) : HttpMessageHandler
-    {
-        public int Count;
-        public string? Body;
-        public string? Path;
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
-        {
-            Count++;
-            Path = request.RequestUri!.AbsolutePath;
-            Body = await request.Content!.ReadAsStringAsync(ct);
-            return new HttpResponseMessage(status) { Content = new StringContent("{\"Code\":\"1\"}", Encoding.UTF8, "application/json") };
-        }
     }
 
     private sealed class Gateway : IDesktopCreditFiscalGateway
@@ -1284,14 +906,15 @@ public sealed class DesktopCreditNoteTests : IDisposable
         public Action? BeforeSubmit;
         public FiscalizationResult? Existing;
         public FiscalizationResult? SubmitResult;
-        public DesktopCreditExternalHistory External = DesktopCreditExternalHistory.None;
+        public decimal ExternalAmount;
+        public List<string> ExternalCredits = [];
         public Task<DesktopCreditSource> ReadOriginalAsync(DesktopSaleEntity sale, CancellationToken ct)
         {
             Reads++;
             return Task.FromResult(Source() with
             {
-                ExternalCreditedAmount = External.Amount,
-                ExternalCredits = External.Credits.Count == 0 ? null : External.Credits
+                ExternalCreditedAmount = ExternalAmount,
+                ExternalCredits = ExternalCredits.Count == 0 ? null : ExternalCredits
             });
         }
         public Task<FiscalizationResult?> FindAsync(DesktopCreditPlan plan, CancellationToken ct) => Task.FromResult(Existing);
