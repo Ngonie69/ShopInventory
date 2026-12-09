@@ -6947,9 +6947,18 @@
     cursor: pointer;
 }
 
-.vs .str-check input {
-    margin-top: 3px;
+/* Restated as .vsr-check does: app.css's dark-theme block sets `appearance: none` on bare
+   `input`, which leaves these boxes invisible there and nothing to tick. */
+.vs .str-check input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    flex: none;
+    margin: 3px 0 0;
+    appearance: auto;
+    -webkit-appearance: checkbox;
+    background-color: initial;
     accent-color: var(--vs-accent);
+    cursor: pointer;
 }
 
 .vs .str-check > span {
