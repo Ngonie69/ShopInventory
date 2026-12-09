@@ -2,9 +2,11 @@ using ErrorOr;
 using MediatR;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using ShopInventory.Data;
 using ShopInventory.DTOs;
 using ShopInventory.Features.DesktopIntegration.Commands.CreateTransferRequest;
+using ShopInventory.Features.VanSalesCompatibility;
 using ShopInventory.Features.VanSalesCompatibility.Commands.CreateVanSalesTransferRequest;
 using ShopInventory.Models;
 
@@ -81,7 +83,8 @@ public sealed class VanSalesSupplyingWarehouseTests : IDisposable
         VanSalesTransferRequest request)
     {
         var mediator = new RecordingMediator();
-        var handler = new CreateVanSalesTransferRequestHandler(_context, mediator);
+        var handler = new CreateVanSalesTransferRequestHandler(
+            _context, mediator, new VanSalesTransferRequestLists(new MemoryCache(new MemoryCacheOptions()), TimeProvider.System));
 
         var result = await handler.Handle(
             new CreateVanSalesTransferRequestCommand(request, BulawayoVan),

@@ -273,8 +273,10 @@ public partial class StockDashboard
             // endpoint, and the unpaged by-warehouse one silently returns SAP's
             // default 20 rows. The card says so rather than implying a scope it
             // does not have.
+            // Open ones, which is what the card counts: with no status this counted the newest hundred
+            // of every status, always a full page. Header only, as the card shows nothing from inside them.
             var (response, error) = await TransferService.GetTransferRequestsAsync(
-                page: 1, pageSize: RequestFetchSize);
+                page: 1, pageSize: RequestFetchSize, status: "open", includeLines: false);
 
             if (error is not null)
             {

@@ -83,11 +83,12 @@ public interface IInventoryTransferService
     /// <summary>
     /// A page of transfer requests, newest first. <paramref name="fromWarehouse"/> and
     /// <paramref name="toWarehouse"/> ask SAP for the requests naming that warehouse at that end,
-    /// rather than sifting the page after it arrives.
+    /// rather than sifting the page after it arrives. <paramref name="includeLines"/> false asks for
+    /// each request's header only, for a list that shows no lines: SAP answers it far sooner.
     /// </summary>
     Task<(TransferRequestListResponse? Response, string? Error)> GetTransferRequestsAsync(
         int page = 1, int pageSize = 20, string? status = null,
-        string? fromWarehouse = null, string? toWarehouse = null);
+        string? fromWarehouse = null, string? toWarehouse = null, bool includeLines = true);
     Task<TransferRequestListResponse?> GetTransferRequestsByWarehouseAsync(string warehouseCode);
     Task<InventoryTransferRequestDto?> GetTransferRequestByDocEntryAsync(int docEntry);
 
@@ -762,7 +763,7 @@ public class InventoryTransferService : IInventoryTransferService
 
     public async Task<(TransferRequestListResponse? Response, string? Error)> GetTransferRequestsAsync(
         int page = 1, int pageSize = 20, string? status = null,
-        string? fromWarehouse = null, string? toWarehouse = null)
+        string? fromWarehouse = null, string? toWarehouse = null, bool includeLines = true)
     {
         const string fallback = "We couldn't load transfer requests from the API.";
         try
@@ -774,6 +775,8 @@ public class InventoryTransferService : IInventoryTransferService
                 url += $"&fromWarehouse={Uri.EscapeDataString(fromWarehouse)}";
             if (!string.IsNullOrWhiteSpace(toWarehouse))
                 url += $"&toWarehouse={Uri.EscapeDataString(toWarehouse)}";
+            if (!includeLines)
+                url += "&includeLines=false";
 
             var response = await _httpClient.GetAsync(url);
             if (!response.IsSuccessStatusCode)
