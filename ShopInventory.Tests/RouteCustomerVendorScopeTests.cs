@@ -205,7 +205,8 @@ public sealed class RouteCustomerVendorScopeTests : IDisposable
         foreach (var scope in new[] { RouteCustomerScope.Route, RouteCustomerScope.Vending })
         {
             var result = await new GetRouteCustomerProductMixHandler(_context).Handle(
-                new GetRouteCustomerProductMixQuery(null, _vendorId, null, null, 0, scope),
+                // The sale's own window: the default is the 90 days to today, which this date left on 9 Dec 2026.
+                new GetRouteCustomerProductMixQuery(null, _vendorId, Day.AddDays(-30), Day, 0, scope),
                 CancellationToken.None);
 
             Assert.False(result.IsError);

@@ -38,7 +38,7 @@ public sealed class GetPagedTransferRequestsHandler(
             var toWarehouse = NullIfBlank(request.ToWarehouse);
 
             var transferRequests = await sapClient.GetPagedInventoryTransferRequestsAsync(
-                page, pageSize, documentStatus, fromWarehouse, toWarehouse, cancellationToken);
+                page, pageSize, documentStatus, fromWarehouse, toWarehouse, request.IncludeLines, cancellationToken);
 
             logger.LogInformation(
                 "Retrieved {Count} transfer requests (page {Page}, status {Status}, from {FromWarehouse}, to {ToWarehouse})",
@@ -46,7 +46,13 @@ public sealed class GetPagedTransferRequestsHandler(
 
             var transferRequestDtos = transferRequests.ToDto();
             await approvalService.EnrichAsync(transferRequestDtos, cancellationToken);
-            await sapRoutes.AnnotateAsync(transferRequestDtos, cancellationToken);
+            // The transfer type and the route SAP's approval covers are the lines' warehouses as much as
+            // the header's, so a header-only page leaves both unset rather than guess from half the
+            // document.
+            if (request.IncludeLines)
+            {
+                await sapRoutes.AnnotateAsync(transferRequestDtos, cancellationToken);
+            }
 
             return new TransferRequestListResponseDto
             {

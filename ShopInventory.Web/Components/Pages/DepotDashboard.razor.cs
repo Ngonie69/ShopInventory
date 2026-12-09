@@ -578,8 +578,9 @@ public partial class DepotDashboard
 
         try
         {
+            // Header only: a row is the request's number, the other warehouse and its age.
             var (response, error) = await TransferService.GetTransferRequestsAsync(
-                page: 1, pageSize: RequestFetchSize, status: "open");
+                page: 1, pageSize: RequestFetchSize, status: "open", includeLines: false);
 
             if (version != dataVersion) return;
 

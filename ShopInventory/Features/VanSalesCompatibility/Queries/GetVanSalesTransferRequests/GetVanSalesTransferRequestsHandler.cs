@@ -10,7 +10,8 @@ namespace ShopInventory.Features.VanSalesCompatibility.Queries.GetVanSalesTransf
 
 public sealed class GetVanSalesTransferRequestsHandler(
     ApplicationDbContext db,
-    IMediator mediator
+    IMediator mediator,
+    IVanSalesTransferRequestLists lists
 ) : IRequestHandler<GetVanSalesTransferRequestsQuery, ErrorOr<List<VanSalesLegacyInventoryOrderDto>>>
 {
     public async Task<ErrorOr<List<VanSalesLegacyInventoryOrderDto>>> Handle(
@@ -34,7 +35,12 @@ public sealed class GetVanSalesTransferRequestsHandler(
                 "An assigned warehouse is required to load inventory requests.");
         }
 
-        var requestsResult = await mediator.Send(new GetTransferRequestsByWarehouseQuery(warehouseCode), cancellationToken);
+        // SAP's list is reused for a minute: handsets open this screen again within seconds as often as
+        // not, and SAP takes about 36 ms a request to build it. The statuses below are still read fresh.
+        var requestsResult = await lists.GetAsync(
+            warehouseCode,
+            token => mediator.Send(new GetTransferRequestsByWarehouseQuery(warehouseCode), token),
+            cancellationToken);
         if (requestsResult.IsError)
         {
             return requestsResult.Errors;

@@ -91,6 +91,66 @@ public class TransferRequestWarehouseFilterTests
         Assert.Null(seen[4]);
     }
 
+    // ── Header only ──────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// The depot and stock dashboards show a request's number, warehouses and age, or only count them.
+    /// SAP builds each request's lines one at a time, so a list that shows none should not ask for them.
+    /// </summary>
+    [Fact]
+    public async Task A_header_only_page_does_not_ask_SAP_for_the_lines()
+    {
+        var sap = new RecordingSap();
+
+        await CreateClient(sap).GetPagedInventoryTransferRequestsAsync(1, 100, "bost_Open", includeLines: false);
+
+        var select = SelectOf(sap.Requests.Single());
+        Assert.DoesNotContain("StockTransferLines", select, StringComparison.Ordinal);
+        Assert.Contains("FromWarehouse", select, StringComparison.Ordinal);
+        Assert.Contains("DocDate", select, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_page_still_has_its_lines_unless_told_otherwise()
+    {
+        var sap = new RecordingSap();
+
+        await CreateClient(sap).GetPagedInventoryTransferRequestsAsync(1, 100, "bost_Open");
+
+        Assert.Contains("StockTransferLines", SelectOf(sap.Requests.Single()), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_handler_asks_SAP_for_lines_only_when_the_caller_does(bool includeLines)
+    {
+        object?[]? seen = null;
+        var handler = PagedHandler(args => seen = args, OpenRequestBetween("DISPCH", "VAN010"));
+
+        await handler.Handle(
+            new GetPagedTransferRequestsQuery(1, 100, "open", IncludeLines: includeLines), CancellationToken.None);
+
+        Assert.Equal(includeLines, seen![5]);
+    }
+
+    /// <summary>
+    /// SAP's approval route is worked out from the lines' warehouses as well as the header's. Without the
+    /// lines it is left unknown, not decided from half the document.
+    /// </summary>
+    [Fact]
+    public async Task A_header_only_page_leaves_SAP_s_approval_route_unknown()
+    {
+        var withLines = await PagedHandler(_ => { }, OpenRequestBetween("DISPCH", "VAN010"))
+            .Handle(new GetPagedTransferRequestsQuery(1, 100, "open"), CancellationToken.None);
+        var headerOnly = await PagedHandler(_ => { }, OpenRequestBetween("DISPCH", "VAN010"))
+            .Handle(new GetPagedTransferRequestsQuery(1, 100, "open", IncludeLines: false), CancellationToken.None);
+
+        Assert.True(withLines.Value.TransferRequests!.Single().SapApprovalKnown);
+        Assert.False(headerOnly.Value.TransferRequests!.Single().SapApprovalKnown);
+        Assert.Equal(1, headerOnly.Value.Count);
+    }
+
     [Theory]
     [InlineData("DISPCH' or 1 eq 1")]
     [InlineData("DISPCH;")]
@@ -190,6 +250,41 @@ public class TransferRequestWarehouseFilterTests
     }
 
     // ── Plumbing ─────────────────────────────────────────────────────────────
+
+    private static string SelectOf(string url)
+    {
+        var query = new Uri("https://sap.invalid" + url).Query.TrimStart('?');
+        var select = query.Split('&').Single(part => part.StartsWith("$select=", StringComparison.Ordinal));
+        return Uri.UnescapeDataString(select["$select=".Length..]);
+    }
+
+    private static InventoryTransferRequest OpenRequestBetween(string from, string to) => new()
+    {
+        DocEntry = 7,
+        DocNum = 1007,
+        DocDate = "2026-12-08",
+        FromWarehouse = from,
+        ToWarehouse = to,
+        DocumentStatus = "bost_Open"
+    };
+
+    /// <summary>A paged-list handler whose SAP answers with <paramref name="requests"/>, and hands <paramref name="seen"/> its arguments.</summary>
+    private static GetPagedTransferRequestsHandler PagedHandler(Action<object?[]?> seen, params InventoryTransferRequest[] requests)
+    {
+        var sapClient = StubProxy.For<ISAPServiceLayerClient>((method, args) =>
+        {
+            if (method.Name != nameof(ISAPServiceLayerClient.GetPagedInventoryTransferRequestsAsync))
+                return null;
+            seen(args);
+            return Task.FromResult(requests.ToList());
+        });
+        var approvals = StubProxy.For<IInventoryTransferApprovalService>((method, _) =>
+            method.Name == nameof(IInventoryTransferApprovalService.EnrichAsync) ? Task.CompletedTask : null);
+
+        return new GetPagedTransferRequestsHandler(
+            sapClient, approvals, SapApprovalStandIns.NoTemplateCovers(), Options.Create(new SAPSettings { Enabled = true }),
+            NullLogger<GetPagedTransferRequestsHandler>.Instance);
+    }
 
     private static string FilterOf(string url)
     {

@@ -393,6 +393,10 @@ public partial class SAPServiceLayerClient : ISAPServiceLayerClient
     private const string QuotationListSelect = "$select=DocEntry,DocNum,DocDate,DocDueDate,CardCode,CardName,NumAtCard,ContactPersonCode,Comments,DocTotal,DocTotalFc,VatSum,DocCurrency,U_OrderNumber,SalesPersonCode,DocumentStatus,Cancelled,DiscountPercent,TotalDiscount,Address,Address2,ShipToCode,PayToCode";
     private const string StockTransferSelect = "$select=DocEntry,DocNum,DocDate,DueDate,FromWarehouse,ToWarehouse,Comments,JournalMemo,StockTransferLines";
     private const string InventoryTransferRequestSelect = "$select=DocEntry,DocNum,DocDate,DueDate,FromWarehouse,ToWarehouse,Comments,JournalMemo,DocumentStatus,StockTransferLines";
+    // For lists that show only the header, as QuotationListSelect does: the depot and stock dashboards
+    // read a hundred open requests to show their numbers, warehouses and ages, or just to count them,
+    // and SAP built every one with its lines first, about 3.4 s a page in December 2026.
+    private const string InventoryTransferRequestHeaderSelect = "$select=DocEntry,DocNum,DocDate,DueDate,FromWarehouse,ToWarehouse,Comments,JournalMemo,DocumentStatus";
     // PaymentChecks and PaymentCreditCards are not optional detail here: SAP keeps no header total
     // on a payment, so those rows are the only record of what was paid by cheque or card, and
     // IncomingPayment.DocTotal is computed from them. Dropping them to save payload would silently
@@ -13607,6 +13611,7 @@ ORDER BY T0.""ItemCode"", T0.""DistNumber""";
         string? documentStatus = null,
         string? fromWarehouse = null,
         string? toWarehouse = null,
+        bool includeLines = true,
         CancellationToken cancellationToken = default)
     {
         await EnsureAuthenticatedAsync(cancellationToken);
@@ -13624,7 +13629,8 @@ ORDER BY T0.""ItemCode"", T0.""DistNumber""";
         var filter = conditions.Count == 0
             ? string.Empty
             : $"$filter={Uri.EscapeDataString(string.Join(" and ", conditions))}&";
-        var url = $"InventoryTransferRequests?{filter}{InventoryTransferRequestSelect}&$orderby=DocEntry desc&$skip={skip}&$top={pageSize}";
+        var select = includeLines ? InventoryTransferRequestSelect : InventoryTransferRequestHeaderSelect;
+        var url = $"InventoryTransferRequests?{filter}{select}&$orderby=DocEntry desc&$skip={skip}&$top={pageSize}";
 
         var httpRequest = new HttpRequestMessage(HttpMethod.Get, url);
         httpRequest.Headers.Add("Cookie", $"B1SESSION={_sessionId}");

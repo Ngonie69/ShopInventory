@@ -9,7 +9,8 @@ namespace ShopInventory.Features.VanSalesCompatibility.Commands.CreateVanSalesTr
 
 public sealed class CreateVanSalesTransferRequestHandler(
     ApplicationDbContext db,
-    IMediator mediator
+    IMediator mediator,
+    IVanSalesTransferRequestLists lists
 ) : IRequestHandler<CreateVanSalesTransferRequestCommand, ErrorOr<VanSalesTransferRequestResponse>>
 {
     public async Task<ErrorOr<VanSalesTransferRequestResponse>> Handle(
@@ -60,6 +61,10 @@ public sealed class CreateVanSalesTransferRequestHandler(
         var result = await mediator.Send(
             new CreateTransferRequestCommand(transferRequest, command.UserId.ToString()),
             cancellationToken);
+
+        // The van's list must show the new request on its next open. Forgotten whatever the answer: a
+        // request SAP was slow to confirm may still have been added.
+        lists.Forget(destinationWarehouseCode);
 
         if (result.IsError)
         {

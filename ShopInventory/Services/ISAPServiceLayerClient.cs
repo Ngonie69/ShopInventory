@@ -72,7 +72,8 @@ public interface ISAPServiceLayerClient
     /// Gets inventory transfer requests with pagination, newest first. <paramref name="documentStatus"/>
     /// is a SAP status literal such as <c>bost_Open</c>; null returns every status.
     /// <paramref name="fromWarehouse"/> and <paramref name="toWarehouse"/> keep only requests whose
-    /// header names that warehouse at that end; null leaves the end unfiltered.
+    /// header names that warehouse at that end; null leaves the end unfiltered. With
+    /// <paramref name="includeLines"/> false only the header is read, and the requests have no lines.
     /// </summary>
     Task<List<InventoryTransferRequest>> GetPagedInventoryTransferRequestsAsync(
         int page,
@@ -80,6 +81,7 @@ public interface ISAPServiceLayerClient
         string? documentStatus = null,
         string? fromWarehouse = null,
         string? toWarehouse = null,
+        bool includeLines = true,
         CancellationToken cancellationToken = default);
 
     /// <summary>

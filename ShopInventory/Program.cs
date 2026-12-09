@@ -640,6 +640,7 @@ try
     builder.Services.AddScoped<IPaymentService, PaymentService>();
     builder.Services.AddScoped<IBusinessPartnerService, BusinessPartnerService>();
     builder.Services.AddScoped<IVanSalesPartners, VanSalesPartners>();
+    builder.Services.AddSingleton<IVanSalesTransferRequestLists, VanSalesTransferRequestLists>();
     builder.Services.AddScoped<ILocalPriceCatalogService, LocalPriceCatalogService>();
     // Register email queue service for password reset
     builder.Services.AddScoped<IEmailQueueService, EmailQueueService>();

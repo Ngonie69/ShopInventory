@@ -572,6 +572,9 @@ public class InventoryTransferController(IMediator mediator, ICallerAccountReade
     /// SAP are closed, so a screen that actions requests should ask for open ones.
     /// <paramref name="fromWarehouse"/> and <paramref name="toWarehouse"/> keep only requests whose
     /// header names that warehouse at that end.
+    /// <paramref name="includeLines"/> false reads each request's header only: no lines, and neither
+    /// <c>transferType</c> nor <c>sapApprovalTemplates</c>, which are worked out from them, so both
+    /// keep their defaults. For lists that show only numbers, warehouses and dates, or a count.
     /// </summary>
     [HttpGet("requests")]
     [ProducesResponseType(typeof(TransferRequestListResponseDto), StatusCodes.Status200OK)]
@@ -582,10 +585,11 @@ public class InventoryTransferController(IMediator mediator, ICallerAccountReade
         [FromQuery] string? status = null,
         [FromQuery] string? fromWarehouse = null,
         [FromQuery] string? toWarehouse = null,
+        [FromQuery] bool includeLines = true,
         CancellationToken cancellationToken = default)
     {
         var result = await mediator.Send(
-            new GetPagedTransferRequestsQuery(page, pageSize, status, fromWarehouse, toWarehouse),
+            new GetPagedTransferRequestsQuery(page, pageSize, status, fromWarehouse, toWarehouse, includeLines),
             cancellationToken);
         return result.Match(value => Ok(value), errors => Problem(errors));
     }

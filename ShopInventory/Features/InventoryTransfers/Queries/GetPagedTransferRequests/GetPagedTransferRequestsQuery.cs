@@ -10,11 +10,14 @@ namespace ShopInventory.Features.InventoryTransfers.Queries.GetPagedTransferRequ
 /// <paramref name="FromWarehouse"/> and <paramref name="ToWarehouse"/> keep only requests whose
 /// header names that warehouse at that end, so a warehouse's requests are found in SAP rather
 /// than only among the newest page.
+/// With <paramref name="IncludeLines"/> false only each request's header is read: no lines, and
+/// neither the transfer type nor the SAP approval route, which are worked out from the lines.
 /// </summary>
 public sealed record GetPagedTransferRequestsQuery(
     int Page,
     int PageSize,
     string? Status = null,
     string? FromWarehouse = null,
-    string? ToWarehouse = null)
+    string? ToWarehouse = null,
+    bool IncludeLines = true)
     : IRequest<ErrorOr<TransferRequestListResponseDto>>;
