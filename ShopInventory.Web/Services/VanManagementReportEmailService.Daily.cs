@@ -9,7 +9,8 @@ namespace ShopInventory.Web.Services;
 /// <summary>
 /// The daily report email: one day's check-out and check-in times, CCR, PCR, sales against the daily target,
 /// sales to date against the target to date, and kilometres, truck by truck. Kept short on purpose; the
-/// detailed management report is the month-end email.
+/// detailed management report is the month-end email. The same figures go with it as a workbook, with each
+/// truck day by day this month and every truck-day behind them.
 /// </summary>
 public sealed partial class VanManagementReportEmailService
 {
@@ -60,10 +61,30 @@ public sealed partial class VanManagementReportEmailService
             await NameTrucksAsync(truck, notes, cancellationToken);
 
             var report = VanDailyTargetsBuilder.Build(truck, day);
-            var subject = DailySubject(report);
-            var body = DailyBody(report, schedule, notes, DayLink(fromDate, toDate, day));
+            var fileName = DailyWorkbookName(report);
+            byte[]? workbook = null;
 
-            var sent = await emailService.SendEmailWithDiagnosticsAsync(to, cc, subject, body, cancellationToken: cancellationToken);
+            // The email is the report; the workbook goes with it. One that cannot be made does not hold the email back.
+            try
+            {
+                workbook = exportService.ExportVanDailyReportToExcel(report, truck);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Van daily report workbook for {Day:yyyy-MM-dd} could not be made; the email goes without it. Schedule={ScheduleName} (#{ScheduleId})", day, schedule.Name, schedule.Id);
+                notes.Add($"The workbook could not be made, so none is attached: {ex.Message}");
+            }
+
+            var subject = DailySubject(report);
+            var body = DailyBody(report, schedule, notes, DayLink(fromDate, toDate, day), workbook is null ? null : fileName);
+
+            var sent = await emailService.SendEmailWithDiagnosticsAsync(
+                to,
+                cc,
+                subject,
+                body,
+                attachments: workbook is null ? null : [new EmailAttachmentContent(fileName, ExcelContentType, workbook)],
+                cancellationToken: cancellationToken);
             if (!sent.Success)
             {
                 var stage = string.IsNullOrWhiteSpace(sent.FailureStage) ? string.Empty : $" ({sent.FailureStage})";
@@ -71,9 +92,9 @@ public sealed partial class VanManagementReportEmailService
             }
 
             logger.LogInformation(
-                "Van daily report for {Day:yyyy-MM-dd} emailed to {Recipients} (cc {CcCount}). Schedule={ScheduleName} (#{ScheduleId}), TriggeredBy={TriggeredBy}, TrucksReporting={TrucksReporting}/{Trucks}, Sales={Sales}, ElapsedMs={ElapsedMs}",
+                "Van daily report for {Day:yyyy-MM-dd} emailed to {Recipients} (cc {CcCount}). Schedule={ScheduleName} (#{ScheduleId}), TriggeredBy={TriggeredBy}, TrucksReporting={TrucksReporting}/{Trucks}, Sales={Sales}, WorkbookBytes={WorkbookBytes}, ElapsedMs={ElapsedMs}",
                 day, string.Join(", ", to), cc.Count, schedule.Name, schedule.Id, triggeredBy,
-                report.TrucksReporting, report.Trucks.Count, report.Fleet.Sales, elapsed.ElapsedMilliseconds);
+                report.TrucksReporting, report.Trucks.Count, report.Fleet.Sales, workbook?.LongLength ?? 0, elapsed.ElapsedMilliseconds);
 
             var people = to.Count + cc.Count;
             return new VanManagementReportEmailResult(
@@ -108,15 +129,21 @@ public sealed partial class VanManagementReportEmailService
         $"Van sales daily report – {report.Day.ToString("ddd d MMM yyyy", Us)}" +
         (report.TrucksReporting == 0 ? ", no truck reported" : string.Empty);
 
+    /// <summary>"VanSalesDailyReport_20261208.xlsx": the day carried, as the month-end workbook names its period.</summary>
+    internal static string DailyWorkbookName(VanDailyTargetsReport report) =>
+        $"VanSalesDailyReport_{report.Day.ToString("yyyyMMdd", CultureInfo.InvariantCulture)}.xlsx";
+
     /// <summary>
     /// The day as management asked for it, in their order — out, CCR, PCR, in, sales against the daily target,
     /// sales to date against the target to date, kilometres — in the inline styles mail clients keep.
+    /// <paramref name="workbook"/> names the workbook attached, if one is.
     /// </summary>
     internal static string DailyBody(
         VanDailyTargetsReport report,
         VanManagementReportEmailSchedule schedule,
         IReadOnlyList<string> notes,
-        string link)
+        string link,
+        string? workbook = null)
     {
         var fleet = report.Fleet;
         var dayLong = report.Day.ToString("dddd d MMMM yyyy", Us);
@@ -248,6 +275,15 @@ public sealed partial class VanManagementReportEmailService
                 </tbody>
             </table>
             """);
+
+        if (!string.IsNullOrEmpty(workbook))
+        {
+            html.Append($"""
+                <p style="margin: 14px 0 0; color: #52606d; font-size: 13px;">
+                    The same figures are in the attached workbook, {E(workbook)}, with each truck day by day this month and every truck-day behind them.
+                </p>
+                """);
+        }
 
         if (!string.IsNullOrEmpty(link))
         {

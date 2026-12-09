@@ -53,6 +53,9 @@ public sealed record VanDailyTargetsLine(
     decimal? MonthTarget,
     int? Kilometres)
 {
+    /// <summary>The truck's route, which its day rows carry; null for the fleet.</summary>
+    public int? RouteId { get; init; }
+
     /// <summary>When the truck left the DC: the first Start Day, CAT. Null for the fleet and with none.</summary>
     public DateTime? CheckOut { get; init; }
 

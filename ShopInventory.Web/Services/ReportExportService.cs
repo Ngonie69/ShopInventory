@@ -53,6 +53,14 @@ public interface IReportExportService
     /// (the latest reported when null), the route ranking, the product group, breakages and raw data.
     /// </summary>
     byte[] ExportVanManagementReportToExcel(VanManagementReport report, DateTime day, DateTime? weekStart);
+
+    /// <summary>
+    /// The van sales daily report as the workbook its email carries: the email's figures, each truck's sales
+    /// day by day from the first of the month, and every truck-day to the day reported. <paramref name="truck"/>
+    /// is the month's truck report <paramref name="report"/> was built from.
+    /// </summary>
+    byte[] ExportVanDailyReportToExcel(VanDailyTargetsReport report, VanDailyTruckReportResponse truck);
+
     /// <summary>The Departure Compliance rows on screen, as the page shows them.</summary>
     byte[] ExportDepartureComplianceToExcel(IReadOnlyList<DepartureComplianceExportRow> rows, DateTime? fromDate, DateTime? toDate);
 
@@ -807,7 +815,9 @@ public partial class ReportExportService : IReportExportService
     private static void ApplyPrintHeaderFooter(IXLWorksheet ws)
     {
         ws.PageSetup.Header.Left.AddText(CompanyName);
-        ws.PageSetup.Header.Right.AddText(ws.Name);
+        // Excel's own sheet-name field, not the name now: a sheet renamed after this (the management
+        // workbook's "Days" becomes "Raw Data") would otherwise print its old name.
+        ws.PageSetup.Header.Right.AddText(XLHFPredefinedText.SheetName);
         ws.PageSetup.Footer.Left.AddText($"CONFIDENTIAL \u2022 {SystemName}");
         ws.PageSetup.Footer.Right.AddText("Page ");
         ws.PageSetup.Footer.Right.AddText(XLHFPredefinedText.PageNumber);
@@ -4856,11 +4866,22 @@ public partial class ReportExportService : IReportExportService
         ws.PageSetup.PageOrientation = XLPageOrientation.Landscape;
         ws.PageSetup.PaperSize = XLPaperSize.A4Paper;
         ws.PageSetup.FitToPages(1, 0);
+        TsPrintMargins(ws);
+        ApplyPrintHeaderFooter(ws);
+    }
+
+    /// <summary>
+    /// Narrow sides, and room above and below the sheet for the company and page lines. Excel prints those
+    /// 0.3" from the edge, so a 0.4" top margin put the company name and sheet name over the navy title bar.
+    /// </summary>
+    private static void TsPrintMargins(IXLWorksheet ws)
+    {
         ws.PageSetup.Margins.SetLeft(0.4);
         ws.PageSetup.Margins.SetRight(0.4);
-        ws.PageSetup.Margins.SetTop(0.4);
-        ws.PageSetup.Margins.SetBottom(0.4);
-        ApplyPrintHeaderFooter(ws);
+        ws.PageSetup.Margins.SetTop(0.7);
+        ws.PageSetup.Margins.SetBottom(0.7);
+        ws.PageSetup.Margins.SetHeader(0.3);
+        ws.PageSetup.Margins.SetFooter(0.3);
     }
 
     private static void TsSectionTitle(IXLWorksheet ws, int row, int lastCol, string title)

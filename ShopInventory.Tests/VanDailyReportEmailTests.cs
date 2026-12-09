@@ -1,6 +1,11 @@
+using ClosedXML.Excel;
+using DocumentFormat.OpenXml;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Validation;
 using ShopInventory.Web.Data;
 using ShopInventory.Web.Models;
 using ShopInventory.Web.Services;
+using S = DocumentFormat.OpenXml.Spreadsheet;
 
 namespace ShopInventory.Tests;
 
@@ -163,6 +168,170 @@ public sealed class VanDailyReportEmailTests
         var report = VanDailyTargetsBuilder.Build(December(), Monday7Dec);
 
         Assert.Equal("Van sales daily report – Mon 7 Dec 2026", VanManagementReportEmailService.DailySubject(report));
+    }
+
+    // ── The workbook ───────────────────────────────────────────────────────
+
+    [Fact]
+    public void The_workbook_is_valid_and_is_named_for_the_day()
+    {
+        var truck = December();
+        var report = VanDailyTargetsBuilder.Build(truck, Monday7Dec);
+        var bytes = new ReportExportService().ExportVanDailyReportToExcel(report, truck);
+
+        Assert.Equal("VanSalesDailyReport_20261207.xlsx", VanManagementReportEmailService.DailyWorkbookName(report));
+
+        using var document = SpreadsheetDocument.Open(new MemoryStream(bytes), false);
+        var errors = new OpenXmlValidator(FileFormatVersions.Microsoft365).Validate(document).ToList();
+        Assert.True(errors.Count == 0, string.Join("\n", errors.Select(error => $"{error.Path?.XPath}: {error.Description}")));
+
+        var sheets = document.WorkbookPart!.Workbook.Descendants<S.Sheet>().ToList();
+        Assert.Equal(["Daily Report", "Month to Date", "Raw Data", "Chart Data"], sheets.Select(sheet => sheet.Name!.Value));
+        Assert.Equal(S.SheetStateValues.Hidden, sheets[^1].State!.Value);
+
+        // The fleet chart is a native chart on Month to Date.
+        var month = (WorksheetPart)document.WorkbookPart.GetPartById(sheets[1].Id!.Value!);
+        Assert.Single(month.DrawingsPart!.ChartParts);
+
+        // Met's colours are rules Excel reads, written without a leading "=".
+        var daily = (WorksheetPart)document.WorkbookPart.GetPartById(sheets[0].Id!.Value!);
+        var rules = daily.Worksheet.Descendants<S.ConditionalFormattingRule>().ToList();
+        Assert.Equal(16, rules.Count);
+        Assert.All(rules, rule => Assert.StartsWith("AND(ISNUMBER(", rule.GetFirstChild<S.Formula>()!.Text));
+    }
+
+    [Fact]
+    public void The_daily_sheet_has_the_emails_figures_with_Met_and_the_fleet_as_formulas_already_worked_out()
+    {
+        var truck = December();
+        var report = VanDailyTargetsBuilder.Build(truck, Monday7Dec);
+        using var workbook = new XLWorkbook(new MemoryStream(new ReportExportService().ExportVanDailyReportToExcel(report, truck)));
+        var ws = workbook.Worksheet("Daily Report");
+
+        // Group headings over the columns, as in the email, and the columns under them with the filter.
+        Assert.Equal("Mon 7 Dec", ws.Cell("B12").GetString());
+        Assert.Equal("Sales vs daily target", ws.Cell("F12").GetString());
+        Assert.Equal("Cumulative sales vs target", ws.Cell("I12").GetString());
+        Assert.Equal(
+            ["Truck", "Out", "CCR", "PCR", "In", "Sales", "Target", "Met", "Sales", "Target", "Met", "Km", "Check"],
+            Enumerable.Range(1, 13).Select(col => ws.Cell(13, col).GetString()));
+        Assert.Equal("A13:M16", ws.AutoFilter.Range.RangeAddress.ToString());
+
+        // East: the email's figures, as numbers; Met is a formula with its answer saved for previews.
+        Assert.Equal("East", ws.Cell("A14").GetString());
+        Assert.Equal("06:40", ws.Cell("B14").GetFormattedString());
+        Assert.Equal(0.75, ws.Cell("C14").GetDouble(), 6);
+        Assert.Equal(1200d, ws.Cell("F14").GetDouble());
+        Assert.Equal(1000d, ws.Cell("G14").GetDouble());
+        Assert.Equal("IF(ISNUMBER(G14),IF(G14<>0,F14/G14,\"—\"),\"—\")", ws.Cell("H14").FormulaA1);
+        Assert.Equal(1.2, ws.Cell("H14").CachedValue.GetNumber(), 6);
+        Assert.Equal(5100d, ws.Cell("I14").GetDouble());
+        Assert.Equal(5000d, ws.Cell("J14").GetDouble());
+        Assert.Equal(1.02, ws.Cell("K14").CachedValue.GetNumber(), 6);
+        Assert.Equal(142d, ws.Cell("L14").GetDouble());
+
+        // North closed the day late, has no target and an odometer to check; West did not report.
+        Assert.Equal("closed late", ws.Cell("E15").GetString());
+        Assert.True(ws.Cell("G15").IsEmpty());
+        Assert.Equal("—", ws.Cell("H15").CachedValue.GetText());
+        Assert.Equal("check odometer", ws.Cell("M15").GetString());
+        Assert.Equal("West <&>", ws.Cell("A16").GetString());
+        Assert.Equal("not reported", ws.Cell("B16").GetString());
+        Assert.Equal(0d, ws.Cell("H16").CachedValue.GetNumber());
+
+        // All trucks: sums down the table, the fleet's own rates.
+        Assert.Equal("All trucks", ws.Cell("A17").GetString());
+        Assert.Equal(1800d, ws.Cell("F17").CachedValue.GetNumber());
+        Assert.Equal(1800d, ws.Cell("G17").CachedValue.GetNumber());
+        Assert.Equal(1d, ws.Cell("H17").CachedValue.GetNumber(), 6);
+        Assert.Equal(8500d, ws.Cell("I17").CachedValue.GetNumber());
+        Assert.Equal(9000d, ws.Cell("J17").CachedValue.GetNumber());
+        Assert.Equal(142d, ws.Cell("L17").CachedValue.GetNumber());
+        Assert.Equal(20d / 30, ws.Cell("C17").GetDouble(), 6);
+
+        // The tiles read that row; the month's target is the report's own.
+        Assert.Equal(1800d, ws.Cell("A5").CachedValue.GetNumber());
+        Assert.Equal("DAILY TARGET MET", ws.Cell("E6").GetString());
+        Assert.Equal(1d, ws.Cell("E5").CachedValue.GetNumber(), 6);
+        Assert.Equal("BEHIND TARGET TO DATE", ws.Cell("H10").GetString());
+        Assert.Equal(500d, ws.Cell("H9").CachedValue.GetNumber());
+        Assert.Equal(41400d, ws.Cell("K9").GetDouble());
+        Assert.Contains(ws.Range("A20:A25").Cells(), cell => cell.GetString().Contains("over the 5 working days from 1 to 7 December"));
+    }
+
+    [Fact]
+    public void Month_to_date_has_each_truck_day_by_day_and_nothing_after_the_day_carried()
+    {
+        var truck = December();
+        var report = VanDailyTargetsBuilder.Build(truck, Monday7Dec);
+        using var workbook = new XLWorkbook(new MemoryStream(new ReportExportService().ExportVanDailyReportToExcel(report, truck)));
+        var ws = workbook.Worksheet("Month to Date");
+
+        // Tuesday the 8th's early sales are in neither sheet.
+        Assert.Equal(
+            ["Truck", "Daily target", "Tue 1", "Wed 2", "Thu 3", "Fri 4", "Sat 5", "Mon 7", "Sales", "Target", "Met", "Behind"],
+            Enumerable.Range(1, 12).Select(col => ws.Cell(5, col).GetString()));
+
+        Assert.Equal("East", ws.Cell("A6").GetString());
+        Assert.Equal(1000d, ws.Cell("B6").GetDouble());
+        Assert.Equal(900d, ws.Cell("C6").GetDouble());
+        Assert.Equal(300d, ws.Cell("G6").GetDouble());
+        Assert.Equal(1200d, ws.Cell("H6").GetDouble());
+        Assert.Equal(5100d, ws.Cell("I6").CachedValue.GetNumber());
+        Assert.Equal(-100d, ws.Cell("L6").CachedValue.GetNumber());
+
+        // West stayed in on Saturday (no target, a dash) and did not report on Monday (a working day).
+        Assert.Equal("West <&>", ws.Cell("A8").GetString());
+        Assert.Equal("—", ws.Cell("G8").GetString());
+        Assert.Equal("no report", ws.Cell("H8").GetString());
+
+        Assert.Equal("All trucks", ws.Cell("A9").GetString());
+        Assert.Equal(8500d, ws.Cell("I9").CachedValue.GetNumber());
+        Assert.Equal(1800d, ws.Cell("H9").CachedValue.GetNumber());
+        Assert.Equal("Fleet daily target", ws.Cell("A10").GetString());
+        Assert.Equal(1800d, ws.Cell("H10").GetDouble());
+        Assert.Equal("—", ws.Cell("G10").GetString());
+        Assert.Equal(1d, ws.Cell("H11").CachedValue.GetNumber(), 6);
+
+        var raw = workbook.Worksheet("Raw Data");
+        var dates = raw.Column(1).CellsUsed().Where(cell => cell.DataType == XLDataType.DateTime).Select(cell => cell.GetDateTime().Date).ToList();
+        Assert.NotEmpty(dates);
+        Assert.All(dates, date => Assert.True(date <= Monday7Dec, $"{date:d MMM} is after the day carried"));
+    }
+
+    [Fact]
+    public void The_printed_company_and_page_lines_clear_the_title_bar_and_name_the_sheet_as_it_is_called_now()
+    {
+        var truck = December();
+        var report = VanDailyTargetsBuilder.Build(truck, Monday7Dec);
+        var export = new ReportExportService();
+        using var daily = new XLWorkbook(new MemoryStream(export.ExportVanDailyReportToExcel(report, truck)));
+        using var truckReport = new XLWorkbook(new MemoryStream(export.ExportVanDailyTruckReportToExcel(truck)));
+
+        // Raw Data and both Daily Truck Report sheets are laid out by TsFinalize, the rest by the daily report's own.
+        var sheets = new[] { daily.Worksheet("Daily Report"), daily.Worksheet("Month to Date"), daily.Worksheet("Raw Data") }
+            .Concat(truckReport.Worksheets);
+
+        Assert.All(sheets, sheet =>
+        {
+            var margins = sheet.PageSetup.Margins;
+            Assert.True(margins.Top - margins.Header >= 0.35, $"{sheet.Name}: the header line ends past a {margins.Top}\" top margin");
+            Assert.True(margins.Bottom - margins.Footer >= 0.35, $"{sheet.Name}: the footer line starts above a {margins.Bottom}\" bottom margin");
+            // Excel's sheet-name field: Raw Data was "Days" when its header was written.
+            Assert.Equal("&A", sheet.PageSetup.Header.Right.GetText(XLHFOccurrence.OddPages));
+        });
+    }
+
+    [Fact]
+    public void The_email_says_a_workbook_is_attached_only_when_one_is()
+    {
+        var report = VanDailyTargetsBuilder.Build(December(), Monday7Dec);
+
+        var with = VanManagementReportEmailService.DailyBody(report, DailySchedule(), [], link: string.Empty, workbook: "VanSalesDailyReport_20261207.xlsx");
+        var without = VanManagementReportEmailService.DailyBody(report, DailySchedule(), [], link: string.Empty);
+
+        Assert.Contains("The same figures are in the attached workbook, VanSalesDailyReport_20261207.xlsx", with);
+        Assert.DoesNotContain("workbook", without, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
