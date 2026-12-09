@@ -4864,11 +4864,22 @@ public partial class ReportExportService : IReportExportService
         ws.PageSetup.PageOrientation = XLPageOrientation.Landscape;
         ws.PageSetup.PaperSize = XLPaperSize.A4Paper;
         ws.PageSetup.FitToPages(1, 0);
+        TsPrintMargins(ws);
+        ApplyPrintHeaderFooter(ws);
+    }
+
+    /// <summary>
+    /// Narrow sides, and room above and below the sheet for the company and page lines. Excel prints those
+    /// 0.3" from the edge, so a 0.4" top margin put the company name and sheet name over the navy title bar.
+    /// </summary>
+    private static void TsPrintMargins(IXLWorksheet ws)
+    {
         ws.PageSetup.Margins.SetLeft(0.4);
         ws.PageSetup.Margins.SetRight(0.4);
-        ws.PageSetup.Margins.SetTop(0.4);
-        ws.PageSetup.Margins.SetBottom(0.4);
-        ApplyPrintHeaderFooter(ws);
+        ws.PageSetup.Margins.SetTop(0.7);
+        ws.PageSetup.Margins.SetBottom(0.7);
+        ws.PageSetup.Margins.SetHeader(0.3);
+        ws.PageSetup.Margins.SetFooter(0.3);
     }
 
     private static void TsSectionTitle(IXLWorksheet ws, int row, int lastCol, string title)

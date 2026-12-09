@@ -300,6 +300,27 @@ public sealed class VanDailyReportEmailTests
     }
 
     [Fact]
+    public void The_printed_company_and_page_lines_clear_the_title_bar()
+    {
+        var truck = December();
+        var report = VanDailyTargetsBuilder.Build(truck, Monday7Dec);
+        var export = new ReportExportService();
+        using var daily = new XLWorkbook(new MemoryStream(export.ExportVanDailyReportToExcel(report, truck)));
+        using var truckReport = new XLWorkbook(new MemoryStream(export.ExportVanDailyTruckReportToExcel(truck)));
+
+        // Raw Data and both Daily Truck Report sheets are laid out by TsFinalize, the rest by the daily report's own.
+        var sheets = new[] { daily.Worksheet("Daily Report"), daily.Worksheet("Month to Date"), daily.Worksheet("Raw Data") }
+            .Concat(truckReport.Worksheets);
+
+        Assert.All(sheets, sheet =>
+        {
+            var margins = sheet.PageSetup.Margins;
+            Assert.True(margins.Top - margins.Header >= 0.35, $"{sheet.Name}: the header line ends past a {margins.Top}\" top margin");
+            Assert.True(margins.Bottom - margins.Footer >= 0.35, $"{sheet.Name}: the footer line starts above a {margins.Bottom}\" bottom margin");
+        });
+    }
+
+    [Fact]
     public void The_email_says_a_workbook_is_attached_only_when_one_is()
     {
         var report = VanDailyTargetsBuilder.Build(December(), Monday7Dec);

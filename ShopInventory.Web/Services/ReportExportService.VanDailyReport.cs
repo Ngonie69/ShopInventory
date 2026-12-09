@@ -825,13 +825,7 @@ public partial class ReportExportService
         ws.PageSetup.PageOrientation = XLPageOrientation.Landscape;
         ws.PageSetup.PaperSize = XLPaperSize.A4Paper;
         ws.PageSetup.FitToPages(1, 0);
-        ws.PageSetup.Margins.SetLeft(0.4);
-        ws.PageSetup.Margins.SetRight(0.4);
-        // Room above and below the sheet for the company and page lines, which a 0.4" margin prints over the title bar.
-        ws.PageSetup.Margins.SetTop(0.7);
-        ws.PageSetup.Margins.SetBottom(0.7);
-        ws.PageSetup.Margins.SetHeader(0.3);
-        ws.PageSetup.Margins.SetFooter(0.3);
+        TsPrintMargins(ws);
         ApplyPrintHeaderFooter(ws);
     }
 }
