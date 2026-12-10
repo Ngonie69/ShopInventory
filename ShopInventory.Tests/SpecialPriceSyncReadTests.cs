@@ -95,6 +95,118 @@ public class SpecialPriceSyncReadTests
         Assert.Equal(["$skip=0", "$skip=5"], sap.Queries.Where(query => query.Kind == "header").Select(query => SkipOf(query.Url)));
     }
 
+    /// <summary>
+    /// On 9 December 2026 the header read was 8,624 rows, 87 pages read one after another at about 0.6 s
+    /// each: nearly all of the 50 s the Sync special prices button took.
+    /// </summary>
+    [Fact]
+    public async Task The_header_pages_are_read_four_at_a_time_and_handed_over_in_order()
+    {
+        var rows = Rows(950);
+        var sap = new FakeSpecialPrices(headerRows: rows, periodKeys: [], all: rows) { HeaderPageTime = TimeSpan.FromMilliseconds(40) };
+
+        var prices = await CreateClient(sap).GetAllSpecialPricesAsync();
+
+        Assert.Equal(Enumerable.Range(1, 950).Select(CardOf), prices.Select(price => price.CardCode));
+        Assert.Equal(SAPServiceLayerClient.SpecialPricePagesInFlight, sap.MostHeaderPagesInFlight);
+        Assert.Equal(
+            Enumerable.Range(0, 10).Select(window => $"$top=100&$skip={window * 100}"),
+            HeaderPages(sap).Order(StringComparer.Ordinal).OrderBy(page => page.Length));
+        Assert.Single(sap.Queries, query => query.Kind == "count");
+    }
+
+    /// <summary>
+    /// The same rows reach the parser in the same order, so the same prices are kept: an expired one
+    /// dropped, and of a key SAP sent twice the later row's price.
+    /// </summary>
+    [Fact]
+    public async Task Pages_read_at_once_keep_what_pages_read_one_after_another_keep()
+    {
+        var random = new Random(11);
+        var rows = Enumerable.Range(1, 1234)
+            .Select(index => random.Next(10) switch
+            {
+                0 => Record(CardOf(index), "YOG001", 3.0, validFrom: "2020-01-01T00:00:00Z", validTo: "2021-12-31T00:00:00Z"),
+                1 => Record(CardOf(index - 1), "YOG001", 7.0 + index, validFrom: null, validTo: null),
+                _ => Record(CardOf(index), $"YOG{index % 7:000}", 1.0 + index, validFrom: null, validTo: null)
+            })
+            .ToArray();
+        var atOnce = new FakeSpecialPrices(headerRows: rows, periodKeys: [], all: rows);
+        var oneAfterAnother = new FakeSpecialPrices(headerRows: rows, periodKeys: [], all: rows) { RefuseCount = true };
+
+        var read = await CreateClient(atOnce).GetAllSpecialPricesAsync();
+        var readInTurn = await CreateClient(oneAfterAnother).GetAllSpecialPricesAsync();
+
+        Assert.Equal(
+            readInTurn.Select(price => (price.CardCode, price.ItemCode, price.Price, price.ValidFrom, price.ValidTo)),
+            read.Select(price => (price.CardCode, price.ItemCode, price.Price, price.ValidFrom, price.ValidTo)));
+        Assert.True(read.Count > 900, $"Only {read.Count} prices were kept.");
+        Assert.Contains(HeaderPages(atOnce), page => page.EndsWith("$skip=1200", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_page_cut_short_inside_a_window_is_finished_at_the_rows_received()
+    {
+        var rows = Rows(350);
+        var sap = new FakeSpecialPrices(headerRows: rows, periodKeys: [], all: rows) { ShortHeaderPages = { [100] = 40 } };
+
+        var prices = await CreateClient(sap).GetAllSpecialPricesAsync();
+
+        Assert.Equal(Enumerable.Range(1, 350).Select(CardOf), prices.Select(price => price.CardCode));
+        Assert.Contains("$top=100&$skip=100", HeaderPages(sap));
+        Assert.Contains("$top=60&$skip=140", HeaderPages(sap));
+    }
+
+    [Fact]
+    public async Task Rows_added_after_the_count_are_read_on_from_the_last_window()
+    {
+        var rows = Rows(230);
+        var sap = new FakeSpecialPrices(headerRows: rows, periodKeys: [], all: rows) { HeaderCount = 200 };
+
+        var prices = await CreateClient(sap).GetAllSpecialPricesAsync();
+
+        Assert.Equal(230, prices.Count);
+        Assert.Equal(["$top=100&$skip=0", "$top=100&$skip=100", "$top=100&$skip=200"], HeaderPages(sap).Order(StringComparer.Ordinal).OrderBy(page => page.Length));
+    }
+
+    [Fact]
+    public async Task A_count_above_the_rows_leaves_the_windows_past_them_empty()
+    {
+        var rows = Rows(230);
+        var sap = new FakeSpecialPrices(headerRows: rows, periodKeys: [], all: rows) { HeaderCount = 500 };
+
+        var prices = await CreateClient(sap).GetAllSpecialPricesAsync();
+
+        Assert.Equal(230, prices.Count);
+        Assert.Equal(5, HeaderPages(sap).Count);
+    }
+
+    [Fact]
+    public async Task Rows_SAP_will_not_count_are_read_one_page_after_another()
+    {
+        var rows = Rows(250);
+        var sap = new FakeSpecialPrices(headerRows: rows, periodKeys: [], all: rows)
+        {
+            RefuseCount = true,
+            HeaderPageTime = TimeSpan.FromMilliseconds(20)
+        };
+
+        var prices = await CreateClient(sap).GetAllSpecialPricesAsync();
+
+        Assert.Equal(250, prices.Count);
+        Assert.Equal(["$top=100&$skip=0", "$top=100&$skip=100", "$top=100&$skip=200"], HeaderPages(sap));
+        Assert.Equal(1, sap.MostHeaderPagesInFlight);
+    }
+
+    [Fact]
+    public async Task A_refused_header_page_fails_the_read()
+    {
+        var rows = Rows(450);
+        var sap = new RefusingPage(new FakeSpecialPrices(headerRows: rows, periodKeys: [], all: rows), refusedSkip: 300);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => CreateClient(sap).GetAllSpecialPricesAsync());
+    }
+
     [Fact]
     public void The_header_filter_reaches_a_day_either_side_of_today()
     {
@@ -157,10 +269,24 @@ public class SpecialPriceSyncReadTests
             SpecialPriceDataAreas = areas ?? []
         };
 
+    private static string CardOf(int index) => $"C{index:0000}";
+
+    private static object[] Rows(int count) =>
+        Enumerable.Range(1, count)
+            .Select(index => Record(CardOf(index), "YOG001", 1.0 + index, validFrom: null, validTo: null))
+            .ToArray();
+
+    /// <summary>The <c>$top</c> and <c>$skip</c> of every header page asked for, in the order asked.</summary>
+    private static List<string> HeaderPages(FakeSpecialPrices sap) =>
+        sap.Queries
+            .Where(query => query.Kind == "header")
+            .Select(query => query.Url[query.Url.IndexOf("$top=", StringComparison.Ordinal)..])
+            .ToList();
+
     private static string SkipOf(string url) =>
         url[url.IndexOf("$skip=", StringComparison.Ordinal)..];
 
-    private static SAPServiceLayerClient CreateClient(FakeSpecialPrices sap)
+    private static SAPServiceLayerClient CreateClient(HttpMessageHandler sap)
     {
         var httpClient = new HttpClient(sap)
         {
@@ -194,26 +320,53 @@ public class SpecialPriceSyncReadTests
 
         public int? FirstHeaderPageRows { get; init; }
 
+        /// <summary>Header pages SAP cuts short, by the offset asked for, with a continuation link.</summary>
+        public Dictionary<int, int> ShortHeaderPages { get; init; } = [];
+
+        /// <summary>What SAP answers the header count with; the header rows held, when not set.</summary>
+        public int? HeaderCount { get; init; }
+
+        public bool RefuseCount { get; init; }
+
+        /// <summary>How long each header page takes, so pages read at once overlap.</summary>
+        public TimeSpan HeaderPageTime { get; init; }
+
+        public int MostHeaderPagesInFlight { get; private set; }
+
+        private int _headerPagesInFlight;
+
         public List<(string Kind, string Url)> Queries { get; } = [];
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var target = Uri.UnescapeDataString(request.RequestUri!.PathAndQuery);
 
             if (target.EndsWith("/Login", StringComparison.Ordinal))
-                return Task.FromResult(Json("{\"SessionId\":\"test-session\"}"));
+                return Json("{\"SessionId\":\"test-session\"}");
+
+            if (target.Contains("SpecialPrices/$count", StringComparison.Ordinal))
+            {
+                lock (Queries)
+                    Queries.Add(("count", target));
+
+                return RefuseCount
+                    ? new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = new StringContent("{\"error\":{\"code\":-1,\"message\":{\"value\":\"Refused\"}}}") }
+                    : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent((HeaderCount ?? headerRows.Length).ToString()) };
+            }
 
             var skip = int.Parse(Regex.Match(target, @"\$skip=(\d+)").Groups[1].Value);
+            var top = int.Parse(Regex.Match(target, @"\$top=(\d+)").Groups[1].Value);
 
             if (target.Contains("$crossjoin(", StringComparison.Ordinal))
             {
-                Queries.Add(("crossjoin", target));
+                lock (Queries)
+                    Queries.Add(("crossjoin", target));
                 if (RefuseCrossJoin)
                 {
-                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest)
+                    return new HttpResponseMessage(HttpStatusCode.BadRequest)
                     {
                         Content = new StringContent("{\"error\":{\"code\":201,\"message\":{\"value\":\"Query string error\"}}}")
-                    });
+                    };
                 }
 
                 var rows = periodKeys.Skip(skip).Select(key => new
@@ -221,29 +374,49 @@ public class SpecialPriceSyncReadTests
                     SpecialPrices = new { key.CardCode, key.ItemCode },
                     SpecialPricesSpecialPriceDataAreas = new { DateFrom = "2020-01-01", Dateto = (string?)null }
                 });
-                return Task.FromResult(Json(JsonSerializer.Serialize(new { value = rows })));
+                return Json(JsonSerializer.Serialize(new { value = rows }));
             }
 
             if (target.Contains("ValidFrom eq null", StringComparison.Ordinal))
             {
-                Queries.Add(("header", target));
-                var take = skip == 0 && FirstHeaderPageRows is { } first ? first : headerRows.Length;
-                var page = headerRows.Skip(skip).Take(take).ToArray();
-                return Task.FromResult(Json(Page(page, more: skip + page.Length < headerRows.Length)));
+                lock (Queries)
+                {
+                    Queries.Add(("header", target));
+                    MostHeaderPagesInFlight = Math.Max(MostHeaderPagesInFlight, ++_headerPagesInFlight);
+                }
+
+                try
+                {
+                    if (HeaderPageTime > TimeSpan.Zero)
+                        await Task.Delay(HeaderPageTime, cancellationToken);
+
+                    var take = skip == 0 && FirstHeaderPageRows is { } first ? first
+                        : ShortHeaderPages.TryGetValue(skip, out var cut) ? cut
+                        : top;
+                    var page = headerRows.Skip(skip).Take(Math.Min(take, top)).ToArray();
+                    return Json(Page(page, more: skip + page.Length < headerRows.Length));
+                }
+                finally
+                {
+                    lock (Queries)
+                        _headerPagesInFlight--;
+                }
             }
 
             if (target.Contains("$filter=", StringComparison.Ordinal))
             {
-                Queries.Add(("key", target));
+                lock (Queries)
+                    Queries.Add(("key", target));
                 var requested = Regex.Matches(target, @"CardCode eq '((?:[^']|'')*)' and ItemCode eq '((?:[^']|'')*)'")
                     .Select(match => (match.Groups[1].Value.Replace("''", "'"), match.Groups[2].Value.Replace("''", "'")))
                     .ToHashSet();
                 var matches = all.Where(row => requested.Contains(KeyOf(row))).Skip(skip).ToArray();
-                return Task.FromResult(Json(Page(matches, more: false)));
+                return Json(Page(matches, more: false));
             }
 
-            Queries.Add(("all", target));
-            return Task.FromResult(Json(Page(all.Skip(skip).ToArray(), more: false)));
+            lock (Queries)
+                Queries.Add(("all", target));
+            return Json(Page(all.Skip(skip).ToArray(), more: false));
         }
 
         private static (string, string) KeyOf(object row)
@@ -263,6 +436,23 @@ public class SpecialPriceSyncReadTests
             {
                 Content = new StringContent(body, Encoding.UTF8, "application/json")
             };
+    }
+
+    /// <summary>Answers as <paramref name="inner"/> does, but refuses the header page at one offset.</summary>
+    private sealed class RefusingPage(FakeSpecialPrices inner, int refusedSkip) : DelegatingHandler(inner)
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var target = Uri.UnescapeDataString(request.RequestUri!.PathAndQuery);
+            return target.Contains("ValidFrom eq null", StringComparison.Ordinal)
+                   && !target.Contains("$count", StringComparison.Ordinal)
+                   && target.EndsWith($"$skip={refusedSkip}", StringComparison.Ordinal)
+                ? Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    Content = new StringContent("{\"error\":{\"code\":-1,\"message\":{\"value\":\"Refused\"}}}")
+                })
+                : base.SendAsync(request, cancellationToken);
+        }
     }
 
     private sealed class SingleClientFactory(HttpClient client) : IHttpClientFactory

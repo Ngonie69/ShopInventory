@@ -89,6 +89,14 @@ otherwise be surprised.
 
 ### Changed
 
+- **The Sync special prices button on the Settings page reads SAP's special prices four pages at a
+  time.** `POST /api/price/special-prices/sync` (and the desktop integration's
+  `prices/special-prices/sync`) read the 8,600-odd special prices with a current header 100 at a time,
+  one page after another: about 50 s, five times on 9 Dec 2026. SAP now counts them first, and up to four
+  pages are at SAP at once on the sync's own connections, so other SAP calls do not wait behind it. The
+  rows reach the parser in the same order, so the same prices are kept. When SAP cannot count them, the
+  read goes one page at a time as before and logs a warning starting "Could not count special prices".
+
 - **The van handset's invoice history is read whole behind the call, not in front of it.** When a van's
   window of invoices was last read whole from SAP over an hour ago, `POST /api/vansales/order/history`
   now answers from the held window topped up with new invoices, and reads the whole window again in
