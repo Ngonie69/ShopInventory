@@ -72,7 +72,8 @@ internal static class SalesTrackerEmailBody
             + "A day's target is the month's target spread over the days the outlet trades: every day for an outlet on the month's full count, "
             + "and Monday to Saturday without Christmas Day and New Year's Day for one on fewer days (26 in December). "
             + "<b>Needed per day</b> is what is still to sell over the trading days left. "
-            + "The attached workbook has every day's target, sales and variance for each outlet, and every vendor's month.</p>");
+            + "The attached workbook has charts of the month, every day's target, sales and variance for each outlet, every vendor's month, "
+            + "and the top ten products at every outlet.</p>");
         html.Append($"<p style=\"font-size:11px;color:#84919a;margin:0;\">Generated {D(generatedAtCat, "d MMM yyyy, HH:mm")} CAT.</p>");
         html.Append("</div>");
 
