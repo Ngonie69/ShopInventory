@@ -123,6 +123,10 @@ public sealed class SalesTrackerReport
     public List<SalesTrackerVendingProductivity> Productivity { get; set; } = [];
     public SalesTrackerProductLines ProductLines { get; set; } = new();
     public List<SalesTrackerCurrencyAmount> OtherCurrencies { get; set; } = [];
+
+    /// <summary>The best sellers by dollar sales before VAT: all shops, each shop, all vending, each centre.</summary>
+    public SalesTrackerTopProducts TopProducts { get; set; } = new();
+
     public DateTime GeneratedAtUtc { get; set; }
 }
 
@@ -237,6 +241,50 @@ public sealed class SalesTrackerProductCell
     public decimal DayUnits { get; set; }
     public decimal MonthUnits { get; set; }
     public decimal MonthValueExclVat { get; set; }
+}
+
+/// <summary>The month's best sellers: every shop together, each shop, every vending centre together, each centre.</summary>
+public sealed class SalesTrackerTopProducts
+{
+    /// <summary>How many products each ranking keeps.</summary>
+    public int Size { get; set; }
+
+    public List<SalesTrackerProductRanking> Rankings { get; set; } = [];
+}
+
+/// <summary>One outlet's best sellers, or a whole line of business's ("All shops", "All vending").</summary>
+public sealed class SalesTrackerProductRanking
+{
+    public string Business { get; set; } = string.Empty;
+
+    /// <summary>The outlet's code; empty for a whole line of business.</summary>
+    public string Code { get; set; } = string.Empty;
+
+    public string Label { get; set; } = string.Empty;
+    public List<SalesTrackerRankedProduct> Products { get; set; } = [];
+
+    /// <summary>Every product sold, the best sellers among them.</summary>
+    public int ProductCount { get; set; }
+
+    public decimal DayUnits { get; set; }
+    public decimal DayValueExclVat { get; set; }
+    public decimal MonthUnits { get; set; }
+    public decimal MonthValueExclVat { get; set; }
+}
+
+/// <summary>One best seller: units in any currency, dollar sales before VAT.</summary>
+public sealed class SalesTrackerRankedProduct
+{
+    public int Rank { get; set; }
+    public string ItemCode { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public decimal DayUnits { get; set; }
+    public decimal DayValueExclVat { get; set; }
+    public decimal MonthUnits { get; set; }
+    public decimal MonthValueExclVat { get; set; }
+
+    /// <summary>Its part of the ranking's dollar sales over the month; null when there are none.</summary>
+    public decimal? SharePercent { get; set; }
 }
 
 /// <summary>An outlet's takings in a currency other than dollars over the month so far, in none of the figures.</summary>

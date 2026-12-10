@@ -52,6 +52,13 @@ public class SalesTrackerViewTests
         Assert.Equal("ICS024", mirrored.ProductLines.Products[0].ItemCode);
         Assert.Equal(118m, mirrored.ProductLines.Total.Cells[0].MonthUnits);
         Assert.Equal("ZWG", Assert.Single(mirrored.OtherCurrencies).Currency);
+
+        Assert.Equal(10, mirrored.TopProducts.Size);
+        var ranking = Assert.Single(mirrored.TopProducts.Rankings);
+        Assert.Equal("All shops", ranking.Label);
+        Assert.Equal(212, ranking.ProductCount);
+        var best = Assert.Single(ranking.Products);
+        Assert.Equal((1, "CHD-1000", 4210.50m, 31.4m), (best.Rank, best.ItemCode, best.MonthValueExclVat, best.SharePercent));
     }
 
     /// <summary>Every nullable the API sends as null without targets, read as null rather than breaking the page.</summary>
@@ -235,6 +242,12 @@ public class SalesTrackerViewTests
                 new Api.SalesTrackerProductOutlet("total", string.Empty, "All outlets",
                     [new Api.SalesTrackerProductCell("ICS024", 14m, 118m, 3540.00m)], 14m, 118m, 3540.00m)),
             [new Api.SalesTrackerCurrencyAmount("Kefalos Factory Shop", "ZWG", 1250.00m)],
+            new Api.SalesTrackerTopProducts(10,
+            [
+                new Api.SalesTrackerProductRanking("shops", string.Empty, "All shops",
+                    [new Api.SalesTrackerRankedProduct(1, "CHD-1000", "Mature cheddar 1 kg", 12m, 150.00m, 337m, 4210.50m, 31.4m)],
+                    212, 640m, 2137.13m, 9120m, 13409.20m)
+            ]),
             new DateTime(2026, 12, 9, 15, 30, 0, DateTimeKind.Utc));
     }
 }
