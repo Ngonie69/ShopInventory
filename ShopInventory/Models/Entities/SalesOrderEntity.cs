@@ -237,6 +237,29 @@ public class SalesOrderEntity
     public string? SyncError { get; set; }
 
     /// <summary>
+    /// When someone approved the order and it is waiting for the background post to SAP. Null when no
+    /// post is owed.
+    /// </summary>
+    /// <remarks>
+    /// The approve call only records this and returns; <c>SalesOrderApprovalPostJob</c> then posts the
+    /// order through the same path the approve call used to run in front of the approver, and clears
+    /// it under the order's posting lock whether SAP took the order or refused it. On 9 Dec 2026 that
+    /// path kept approvers waiting 4 to 22 s, 71% of it SAP adding the order.
+    /// <para>
+    /// The order keeps its Draft or Pending status until SAP has it, so everything that reads
+    /// "Approved" still means "in SAP". The lock-holding edit, status and delete paths refuse an order
+    /// while this is set.
+    /// </para>
+    /// </remarks>
+    public DateTime? SapPostRequestedAt { get; set; }
+
+    /// <summary>
+    /// Who approved the order that <see cref="SapPostRequestedAt"/> is waiting to post, so the post is
+    /// made, and remarked in SAP, in their name, and they hear if SAP refuses it.
+    /// </summary>
+    public Guid? SapPostRequestedByUserId { get; set; }
+
+    /// <summary>
     /// Where the order originated (Web or Mobile)
     /// </summary>
     public SalesOrderSource Source { get; set; } = SalesOrderSource.Web;

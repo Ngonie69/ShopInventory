@@ -57,6 +57,25 @@ public class SalesOrderService : ISalesOrderService
     private readonly decimal _defaultTaxPercent;
     private readonly string _connectionString;
 
+    /// <summary>
+    /// How long the background post of an approved order waits for the order's posting lock. Longer
+    /// than a user-facing call waits: nobody is on the line, and the usual holder is the
+    /// reconciliation pass, which lets go in moments.
+    /// </summary>
+    internal static readonly TimeSpan ApprovalPostLockWait = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// Tests only: stands in for the Postgres advisory lock, which SQLite cannot give, so the paths
+    /// that run under it can be exercised.
+    /// </summary>
+    internal Func<string, CancellationToken, Task<IAsyncDisposable>>? PostingLockOverride { get; init; }
+
+    /// <summary>
+    /// The first wait before SAP is asked again whether a failed create landed anyway; each wait after
+    /// doubles, to 8 s. Tests shorten it.
+    /// </summary>
+    internal TimeSpan PostFailureRecheckFirstDelay { get; init; } = TimeSpan.FromSeconds(1);
+
     public SalesOrderService(
         ApplicationDbContext context,
         ISAPServiceLayerClient sapClient,
@@ -306,6 +325,7 @@ public class SalesOrderService : ISalesOrderService
                 InvoiceSapDocNum = o.Invoice != null ? o.Invoice.SAPDocNum : null,
                 IsSynced = o.IsSynced,
                 SyncError = o.SyncError,
+                SapPostRequestedAt = o.SapPostRequestedAt,
                 Source = o.Source,
                 MerchandiserNotes = o.MerchandiserNotes,
                 DeviceInfo = o.DeviceInfo,
@@ -420,6 +440,7 @@ public class SalesOrderService : ISalesOrderService
                 InvoiceSapDocNum = o.Invoice != null ? o.Invoice.SAPDocNum : null,
                 IsSynced = o.IsSynced,
                 SyncError = o.SyncError,
+                SapPostRequestedAt = o.SapPostRequestedAt,
                 Source = o.Source,
                 MerchandiserNotes = o.MerchandiserNotes,
                 DeviceInfo = o.DeviceInfo,
@@ -1131,6 +1152,7 @@ public class SalesOrderService : ISalesOrderService
             orderIdentity.OrderNumber,
             cancellationToken);
         var order = await LoadSalesOrderForPostingAsync(orderIdentity.Id, cancellationToken);
+        EnsureNotWaitingForSapPost(order, "edited");
 
         if (order.Status != SalesOrderStatus.Draft && order.Status != SalesOrderStatus.Pending)
             throw new InvalidOperationException("Only draft or pending orders can be edited");
@@ -1224,6 +1246,7 @@ public class SalesOrderService : ISalesOrderService
             orderIdentity.OrderNumber,
             cancellationToken);
         var order = await LoadSalesOrderForPostingAsync(orderIdentity.Id, cancellationToken);
+        EnsureNotWaitingForSapPost(order, "changed");
 
         if (status == SalesOrderStatus.Approved && !HasSapDocNum(order))
             throw new InvalidOperationException("Sales orders can only be marked approved after SAP returns a document number. Use the approve action to post the order to SAP.");
@@ -1273,6 +1296,7 @@ public class SalesOrderService : ISalesOrderService
             orderIdentity.OrderNumber,
             cancellationToken);
         var order = await LoadSalesOrderForPostingAsync(orderIdentity.Id, cancellationToken);
+        EnsureNotWaitingForSapPost(order, "deleted");
 
         if (order.Status != SalesOrderStatus.Draft
             && order.Status != SalesOrderStatus.Pending
@@ -1289,6 +1313,230 @@ public class SalesOrderService : ISalesOrderService
 
     public Task<SalesOrderDto> ApproveAsync(int id, Guid userId, CancellationToken cancellationToken = default) =>
         ApproveCoreAsync(id, userId, automatic: false, cancellationToken);
+
+    /// <summary>
+    /// Records that <paramref name="userId"/> approved the order and queues its post to SAP, without
+    /// waiting for SAP.
+    /// </summary>
+    /// <remarks>
+    /// On 9 Dec 2026 the 25 approvals made in front of the approver took 4 to 22 s each, 220 s in all,
+    /// and 157 s of that was SAP adding the order: about 1.3 s plus 0.09 s a line, more when two adds
+    /// overlap. Nothing in the API can make SAP's add faster, so the approver no longer waits for it.
+    /// <para>
+    /// The post itself is unchanged: <see cref="PostRequestedApprovalAsync"/> runs the same approval
+    /// this call used to, in the approver's name. Until it has, the order keeps its status. A second
+    /// approval of a queued order, and an approval of one already in SAP, return it as it stands.
+    /// </para>
+    /// </remarks>
+    public async Task<SalesOrderDto> RequestApprovalAsync(int id, Guid userId, CancellationToken cancellationToken = default)
+    {
+        var order = await LoadSalesOrderForRequestAsync(id, cancellationToken);
+
+        if (IsInSap(order) || order.SapPostRequestedAt.HasValue)
+        {
+            return MapToDto(order);
+        }
+
+        if (!CanRequestApproval(order))
+        {
+            throw new InvalidOperationException("Only draft or pending orders can be approved");
+        }
+
+        // UpdatedAt is left alone: an order whose last post was uncertain is held from reposting for a
+        // while measured from it, and approving it again must not push that hold back.
+        var requestedAt = TruncateToMilliseconds(DateTime.UtcNow);
+        var queued = await _context.SalesOrders
+            .Where(o => o.Id == id
+                && o.SapPostRequestedAt == null
+                && (o.Status == SalesOrderStatus.Draft
+                    || o.Status == SalesOrderStatus.Pending
+                    || (o.Status == SalesOrderStatus.Approved && (o.SAPDocNum == null || o.SAPDocNum <= 0))))
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(o => o.SapPostRequestedAt, requestedAt)
+                .SetProperty(o => o.SapPostRequestedByUserId, userId),
+                cancellationToken);
+
+        if (queued == 0)
+        {
+            // Changed between the read and the write: another approval queued it, SAP took it, or
+            // someone moved it out of approval. Answer from what it is now.
+            order = await LoadSalesOrderForRequestAsync(id, cancellationToken);
+            if (IsInSap(order) || order.SapPostRequestedAt.HasValue)
+            {
+                return MapToDto(order);
+            }
+
+            throw new InvalidOperationException("Only draft or pending orders can be approved");
+        }
+
+        order.SapPostRequestedAt = requestedAt;
+        order.SapPostRequestedByUserId = userId;
+
+        _logger.LogInformation(
+            "Sales order {OrderId} ({OrderNumber}) approved by user {UserId}; its post to SAP is queued",
+            order.Id,
+            order.OrderNumber,
+            userId);
+
+        return MapToDto(order);
+    }
+
+    /// <summary>Approved orders waiting for their post to SAP, oldest approval first.</summary>
+    public async Task<IReadOnlyList<SalesOrderPostRequest>> GetRequestedSapPostsAsync(
+        int maxOrders,
+        CancellationToken cancellationToken = default)
+    {
+        return await _context.SalesOrders
+            .AsNoTracking()
+            .Where(o => o.SapPostRequestedAt != null)
+            .OrderBy(o => o.SapPostRequestedAt)
+            .ThenBy(o => o.Id)
+            .Take(Math.Max(1, maxOrders))
+            .Select(o => new SalesOrderPostRequest(
+                o.Id,
+                o.OrderNumber,
+                o.SapPostRequestedAt!.Value,
+                o.SapPostRequestedByUserId))
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Posts an order approved through <see cref="RequestApprovalAsync"/> to SAP, as the approval made
+    /// at <paramref name="requestedAt"/>, and clears the request whether SAP takes the order or not.
+    /// </summary>
+    /// <remarks>
+    /// The request is checked and cleared under the order's posting lock, so of two nodes running this
+    /// for one request, the second finds it gone and does nothing (<c>Superseded</c>): one post, one
+    /// set of notifications. A refusal leaves the order as the in-front approval did — back at its
+    /// status, with the reason in <c>SyncError</c>. A cancelled run (the node stopping) leaves the
+    /// request for the next pass; an order whose SAP create was already sent is then found by the
+    /// existing duplicate guards rather than posted again.
+    /// </remarks>
+    public async Task<SalesOrderApprovalPostResult> PostRequestedApprovalAsync(
+        int id,
+        DateTime requestedAt,
+        CancellationToken cancellationToken = default)
+    {
+        // Somebody approved this and is watching for the outcome: it goes to SAP ahead of background
+        // traffic, as the approval did when it ran in their request.
+        using var interactive = SapRequestPriority.BeginInteractive();
+
+        var request = await _context.SalesOrders
+            .AsNoTracking()
+            .Where(o => o.Id == id)
+            .Select(o => new { o.OrderNumber, o.SapPostRequestedAt })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (request == null || request.SapPostRequestedAt != requestedAt)
+        {
+            return SalesOrderApprovalPostResult.Superseded;
+        }
+
+        await using var postingLock = await AcquireSalesOrderPostingLockAsync(
+            request.OrderNumber,
+            cancellationToken,
+            ApprovalPostLockWait);
+
+        _context.ChangeTracker.Clear();
+        var order = await _context.SalesOrders
+            .AsTracking()
+            .Include(o => o.Lines)
+            .Include(o => o.CreatedByUser)
+            .Include(o => o.ApprovedByUser)
+            .FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
+
+        if (order == null || order.SapPostRequestedAt != requestedAt)
+        {
+            return SalesOrderApprovalPostResult.Superseded;
+        }
+
+        if (order.SapPostRequestedByUserId is not { } approverUserId)
+        {
+            await ClearSapPostRequestAsync(id, requestedAt);
+            return new SalesOrderApprovalPostResult(
+                SalesOrderApprovalPostOutcome.Refused,
+                null,
+                await GetByIdFromLocalAsync(id, CancellationToken.None),
+                new InvalidOperationException($"Sales order {order.OrderNumber} was queued for SAP without an approver."));
+        }
+
+        SalesOrderDto posted;
+        try
+        {
+            posted = await ApproveLoadedOrderAsync(order, approverUserId, automatic: false, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            await ClearSapPostRequestAsync(id, requestedAt);
+            return new SalesOrderApprovalPostResult(
+                SalesOrderApprovalPostOutcome.Refused,
+                approverUserId,
+                await GetByIdFromLocalAsync(id, CancellationToken.None),
+                ex);
+        }
+
+        await ClearSapPostRequestAsync(id, requestedAt);
+        posted.SapPostRequestedAt = null;
+
+        return new SalesOrderApprovalPostResult(
+            SalesOrderApprovalPostOutcome.Posted,
+            approverUserId,
+            posted,
+            null);
+    }
+
+    private async Task<SalesOrderEntity> LoadSalesOrderForRequestAsync(int id, CancellationToken cancellationToken) =>
+        await _context.SalesOrders
+            .AsNoTracking()
+            .Include(o => o.Lines)
+            .Include(o => o.CreatedByUser)
+            .Include(o => o.ApprovedByUser)
+            .FirstOrDefaultAsync(o => o.Id == id, cancellationToken)
+        ?? throw new InvalidOperationException($"Sales order with ID {id} not found");
+
+    /// <summary>
+    /// What the approval accepts: Draft or Pending, and an Approved order with no SAP document, which
+    /// the approval repairs back to Pending and posts.
+    /// </summary>
+    private static bool CanRequestApproval(SalesOrderEntity order) =>
+        CanApprove(order.Status)
+        || (order.Status == SalesOrderStatus.Approved && !HasSapDocNum(order));
+
+    private static bool IsInSap(SalesOrderEntity order) =>
+        order.Status == SalesOrderStatus.Approved && HasSapDocNum(order);
+
+    private Task<int> ClearSapPostRequestAsync(int id, DateTime requestedAt) =>
+        _context.SalesOrders
+            .Where(o => o.Id == id && o.SapPostRequestedAt == requestedAt)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(o => o.SapPostRequestedAt, (DateTime?)null)
+                .SetProperty(o => o.SapPostRequestedByUserId, (Guid?)null),
+                CancellationToken.None);
+
+    /// <summary>
+    /// Postgres keeps microseconds and SQLite the full tick, so the request time is cut to whole
+    /// milliseconds before it is written: the value read back is then the value written, on both.
+    /// </summary>
+    private static DateTime TruncateToMilliseconds(DateTime value) =>
+        new(value.Ticks - value.Ticks % TimeSpan.TicksPerMillisecond, DateTimeKind.Utc);
+
+    /// <summary>
+    /// Refuses a change to an order that is approved and waiting for its post to SAP. The post reads
+    /// the order when it runs, so an edit now would send SAP something nobody approved, and a reject
+    /// or delete would undo an approval the approver has already been told about.
+    /// </summary>
+    private static void EnsureNotWaitingForSapPost(SalesOrderEntity order, string change)
+    {
+        if (order.SapPostRequestedAt.HasValue)
+        {
+            throw new InvalidOperationException(
+                $"Sales order {order.OrderNumber} is approved and being posted to SAP, so it cannot be {change} now. Try again once SAP has taken it or refused it.");
+        }
+    }
 
     /// <summary>
     /// Approves an order and posts it to SAP. <c>automatic</c> is true when the post-save queue is
@@ -1321,6 +1569,19 @@ public class SalesOrderService : ISalesOrderService
         await using var postingLock = await AcquireSalesOrderPostingLockAsync(order.OrderNumber, cancellationToken);
         order = await LoadSalesOrderForPostingAsync(id, cancellationToken);
 
+        return await ApproveLoadedOrderAsync(order, userId, automatic, cancellationToken);
+    }
+
+    /// <summary>
+    /// The approval itself — pricing, the remark, the SAP post and the rollback when SAP refuses — on
+    /// an order already loaded under its posting lock.
+    /// </summary>
+    private async Task<SalesOrderDto> ApproveLoadedOrderAsync(
+        SalesOrderEntity order,
+        Guid userId,
+        bool automatic,
+        CancellationToken cancellationToken)
+    {
         if (order.Status == SalesOrderStatus.Approved && HasSapDocNum(order))
         {
             if (!order.IsSynced || !string.IsNullOrWhiteSpace(order.SyncError))
@@ -2072,7 +2333,7 @@ public class SalesOrderService : ISalesOrderService
         // delay. It is deliberately not longer: this runs inside the request while holding the
         // posting lock, and SalesOrderReconciliationJob sweeps anything that takes longer.
         const int maxAttempts = 6;
-        var delay = TimeSpan.FromSeconds(1);
+        var delay = PostFailureRecheckFirstDelay;
         var maxDelay = TimeSpan.FromSeconds(8);
         var startedAt = DateTime.UtcNow;
 
@@ -2346,6 +2607,17 @@ public class SalesOrderService : ISalesOrderService
 
         return false;
     }
+
+    /// <summary>
+    /// Whether an approval failed because SAP could not be asked whether it took the order, rather than
+    /// refusing it: the order may be in SAP, and it is held from reposting until SAP has been checked.
+    /// </summary>
+    internal static bool IsUncertainSapPostingFailure(Exception failure) =>
+        failure is InvalidOperationException
+        && failure.Message.StartsWith(SapPostingUncertainSyncErrorPrefix, StringComparison.Ordinal);
+
+    /// <summary>How long after an uncertain post the order is held from being posted again.</summary>
+    internal static TimeSpan UncertainSapPostingRetryHold => SapPostingUncertainRetryHold;
 
     private static string BuildUncertainSapPostingMessage(string orderNumber)
         => $"{SapPostingUncertainSyncErrorPrefix} for sales order {orderNumber}. The app could not confirm whether SAP accepted the create request, so duplicate prevention has blocked automatic reposting until SAP can be checked by U_OrderNumber.";
@@ -2806,6 +3078,11 @@ public class SalesOrderService : ISalesOrderService
         CancellationToken cancellationToken,
         TimeSpan? maxWait = null)
     {
+        if (PostingLockOverride is { } acquireOverride)
+        {
+            return await acquireOverride(orderNumber, cancellationToken);
+        }
+
         if (string.IsNullOrWhiteSpace(orderNumber))
         {
             throw new InvalidOperationException("Sales order posting requires an order number.");
@@ -3888,6 +4165,7 @@ public class SalesOrderService : ISalesOrderService
             InvoiceSapDocNum = entity.Invoice?.SAPDocNum,
             IsSynced = entity.IsSynced,
             SyncError = entity.SyncError,
+            SapPostRequestedAt = entity.SapPostRequestedAt,
             Source = entity.Source,
             ClientRequestId = entity.ClientRequestId,
             MerchandiserNotes = entity.MerchandiserNotes,

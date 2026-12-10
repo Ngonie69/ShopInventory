@@ -147,5 +147,10 @@ public static class SalesOrderActions
     /// this to every gate, and keeping it in one place is what stops the next one being added
     /// without it.
     /// </summary>
-    private static bool IsOpen(SalesOrderDto order) => !order.IsSynced;
+    /// <remarks>
+    /// An order approved and waiting for its post to SAP is closed too, for the few seconds it
+    /// waits: the API refuses an edit, status change or delete of it (<c>EnsureNotWaitingForSapPost</c>),
+    /// and approving it again would only return it as it stands.
+    /// </remarks>
+    private static bool IsOpen(SalesOrderDto order) => !order.IsSynced && !order.IsPostingToSap;
 }

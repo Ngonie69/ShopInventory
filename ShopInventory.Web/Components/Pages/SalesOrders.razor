@@ -209,6 +209,12 @@
                                                     <i class="ph ph-device-mobile" aria-hidden="true"></i>Mobile
                                                 </span>
                                             }
+                                            @if (order.IsPostingToSap)
+                                            {
+                                                <span class="sox-tag" title="Approved; being posted to SAP">
+                                                    <i class="ph ph-arrows-clockwise" aria-hidden="true"></i>Posting to SAP
+                                                </span>
+                                            }
                                         </span>
                                     </td>
                                     <td class="sox-curr">@order.Currency</td>
@@ -433,6 +439,12 @@
                                 <span class="sox-dot @GetStatusDotClass(selectedOrder.Status)" aria-hidden="true"></span>
                                 <span class="sox-status-text @GetStatusTextClass(selectedOrder.Status)">@selectedOrder.StatusName</span>
                             </span>
+                            @if (selectedOrder.IsPostingToSap)
+                            {
+                                <span class="sox-tag" title="Approved; being posted to SAP">
+                                    <i class="ph ph-arrows-clockwise" aria-hidden="true"></i>Posting to SAP
+                                </span>
+                            }
                         </div>
                     </div>
                     <div>
@@ -575,7 +587,7 @@
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"></path></svg>Review &amp; approve
                         </button>
                     }
-                    @if (selectedOrder.Status == SalesOrderStatus.Approved && !selectedOrder.IsSynced)
+                    @if (selectedOrder.Status == SalesOrderStatus.Approved && !selectedOrder.IsSynced && !selectedOrder.IsPostingToSap)
                     {
                         <button type="button" class="sox-btn sox-btn-primary"
                                 disabled="@IsOrderActionBusy(selectedOrder.Id)"
@@ -1291,20 +1303,32 @@
             {
                 approvalTimer.Stop();
                 selectedOrder = result;
-                var approvalMessage = result.IsSynced
-                    ? result.SAPDocNum.HasValue
-                        ? $"Order {result.OrderNumber} approved and posted to SAP successfully! (Doc #{result.SAPDocNum})"
-                        : $"Order {result.OrderNumber} approved and posted to SAP successfully."
-                    : $"Order {result.OrderNumber} approved successfully.";
-                Snackbar.Add(approvalMessage, Severity.Success);
+                if (result.IsPostingToSap)
+                {
+                    Snackbar.Add($"Order {result.OrderNumber} approved. Posting it to SAP…", Severity.Info);
+                    FollowSapPost(result);
+                }
+                else
+                {
+                    var approvalMessage = result.IsSynced
+                        ? result.SAPDocNum.HasValue
+                            ? $"Order {result.OrderNumber} approved and posted to SAP successfully! (Doc #{result.SAPDocNum})"
+                            : $"Order {result.OrderNumber} approved and posted to SAP successfully."
+                        : $"Order {result.OrderNumber} approved successfully.";
+                    Snackbar.Add(approvalMessage, Severity.Success);
+                }
+
                 Logger.LogInformation(
-                    "Sales order {OrderId} approval completed in {ApprovalDurationMs} ms. SAPDocNum={SAPDocNum}",
+                    "Sales order {OrderId} approval completed in {ApprovalDurationMs} ms. PostingToSap={PostingToSap}, SAPDocNum={SAPDocNum}",
                     id,
                     approvalTimer.ElapsedMilliseconds,
+                    result.IsPostingToSap,
                     result.SAPDocNum);
-                var auditMessage = result.IsSynced && result.SAPDocNum.HasValue
-                    ? $"Approved and posted to SAP as Doc #{result.SAPDocNum}"
-                    : "Approved";
+                var auditMessage = result.IsPostingToSap
+                    ? "Approved; posting to SAP"
+                    : result.IsSynced && result.SAPDocNum.HasValue
+                        ? $"Approved and posted to SAP as Doc #{result.SAPDocNum}"
+                        : "Approved";
                 await AuditService.LogAsync(AuditActions.ApproveSalesOrder, "SalesOrder", id.ToString(), auditMessage, true);
                 await LoadOrders();
                 return true;
@@ -1666,8 +1690,49 @@
     /// that failed — and until now nothing showed it, so a refused approval left no trace once the
     /// snackbar cleared. An order that reached SAP has nothing to explain.
     /// </summary>
+    /// <remarks>
+    /// Nothing while the order is posting: the reason belongs to the last attempt, and a new one is
+    /// under way.
+    /// </remarks>
     private static string? GetPostingBlockReason(SalesOrderDto order)
-        => order.IsSynced || order.SAPDocNum.HasValue ? null : order.SyncError;
+        => order.IsSynced || order.SAPDocNum.HasValue || order.IsPostingToSap ? null : order.SyncError;
+
+    /// <summary>
+    /// Watches an approved order through its post to SAP, which the API makes after the approve call
+    /// has answered, and says how it went. Stops when the user leaves the page; a refusal also reaches
+    /// the approver as a notification.
+    /// </summary>
+    private void FollowSapPost(SalesOrderDto order)
+    {
+        var pageToken = PageLifetime.Token;
+        _ = InvokeAsync(async () =>
+        {
+            var settled = await SalesOrderSapPostWatch.WaitForSapPostAsync(SalesOrderService, order.Id, pageToken);
+            if (pageToken.IsCancellationRequested)
+            {
+                return;
+            }
+
+            if (settled is null)
+            {
+                Snackbar.Add(
+                    $"Order {order.OrderNumber} is still being posted to SAP. The list will show it once SAP has it.",
+                    Severity.Warning);
+                return;
+            }
+
+            var (message, posted) = SalesOrderSapPostWatch.Describe(settled);
+            Snackbar.Add(message, posted ? Severity.Success : Severity.Error);
+
+            if (selectedOrder?.Id == settled.Id)
+            {
+                selectedOrder = settled;
+            }
+
+            await LoadOrders();
+            StateHasChanged();
+        });
+    }
 
     private static string GetStatusChangeVerb(SalesOrderStatus status)
         => status == SalesOrderStatus.Draft ? "restore" : "cancel";

@@ -91,6 +91,9 @@ public static class QuartzConfiguration
 
             // DB-queue pollers and periodic maintenance → interval triggers (cadence preserved).
             AddIntervalJob<MobileOrderPostProcessingJob>(q, "mobile-order-post-processing", TimeSpan.FromSeconds(5));
+            // Approved sales orders, posted to SAP behind the approve call. The call wakes the job at
+            // once; this trigger catches a wake-up that did not arrive and posts a stopping node left.
+            AddIntervalJob<SalesOrderApprovalPostJob>(q, SalesOrderApprovalPostJob.JobName, TimeSpan.FromSeconds(30));
             AddIntervalJob<InvoicePostingJob>(q, "invoice-posting", TimeSpan.FromSeconds(10));
             AddIntervalJob<InventoryTransferPostingJob>(q, "inventory-transfer-posting", TimeSpan.FromSeconds(10));
             AddIntervalJob<IncomingPaymentPostingJob>(q, "incoming-payment-posting", TimeSpan.FromSeconds(10));

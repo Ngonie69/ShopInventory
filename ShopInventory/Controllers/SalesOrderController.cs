@@ -193,7 +193,10 @@ public class SalesOrderController(IMediator mediator) : ApiControllerBase
     }
 
     /// <summary>
-    /// Approve a sales order and post it to SAP Business One
+    /// Approve a sales order. The post to SAP Business One follows in the background: the order comes
+    /// back with <c>sapPostRequestedAt</c> set and its status unchanged, and is Approved with its SAP
+    /// document number once SAP takes it. Should SAP refuse it, the request is cleared, the reason is
+    /// in <c>syncError</c>, and the approver is notified. An order already in SAP comes back as it is.
     /// </summary>
     [HttpPost("{id}/approve")]
     [RequirePermission(Permission.ApproveSalesOrders)]

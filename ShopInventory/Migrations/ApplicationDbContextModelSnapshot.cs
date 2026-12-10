@@ -17,7 +17,7 @@ namespace ShopInventory.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -6685,6 +6685,12 @@ namespace ShopInventory.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<DateTime?>("SapPostRequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("SapPostRequestedByUserId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("ShipToAddress")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
@@ -6733,6 +6739,9 @@ namespace ShopInventory.Migrations
                     b.HasIndex("RouteCustomerCode");
 
                     b.HasIndex("SAPDocEntry");
+
+                    b.HasIndex("SapPostRequestedAt")
+                        .HasFilter("\"SapPostRequestedAt\" IS NOT NULL");
 
                     b.HasIndex("Status");
 

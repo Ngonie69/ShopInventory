@@ -14,6 +14,44 @@ public sealed record SalesOrderTaxRepairSummary(
     int LinesRepaired,
     int OrdersUnresolved);
 
+/// <summary>An approved sales order waiting for its post to SAP.</summary>
+/// <param name="OrderId">The local order.</param>
+/// <param name="OrderNumber">Its order number, which names its posting lock.</param>
+/// <param name="RequestedAt">When it was approved; the post is made for this approval only.</param>
+/// <param name="RequestedByUserId">Who approved it.</param>
+public sealed record SalesOrderPostRequest(
+    int OrderId,
+    string OrderNumber,
+    DateTime RequestedAt,
+    Guid? RequestedByUserId);
+
+public enum SalesOrderApprovalPostOutcome
+{
+    /// <summary>SAP has the order, from this post or an earlier one.</summary>
+    Posted,
+
+    /// <summary>The post failed; the order is back at its status with the reason recorded.</summary>
+    Refused,
+
+    /// <summary>Nothing to do: the request was already served, or the order is gone.</summary>
+    Superseded
+}
+
+/// <summary>What became of one queued approval.</summary>
+/// <param name="Outcome">Posted, refused, or already served.</param>
+/// <param name="ApproverUserId">Who approved it, to hear about a refusal.</param>
+/// <param name="Order">The order as it now stands; null when superseded.</param>
+/// <param name="Failure">Why SAP did not get the order, when refused.</param>
+public sealed record SalesOrderApprovalPostResult(
+    SalesOrderApprovalPostOutcome Outcome,
+    Guid? ApproverUserId,
+    SalesOrderDto? Order,
+    Exception? Failure)
+{
+    public static SalesOrderApprovalPostResult Superseded { get; } =
+        new(SalesOrderApprovalPostOutcome.Superseded, null, null, null);
+}
+
 /// <summary>
 /// Service interface for Sales Order operations
 /// </summary>
@@ -27,6 +65,17 @@ public interface ISalesOrderService
     Task<SalesOrderDto> UpdateStatusAsync(int id, SalesOrderStatus status, Guid userId, string? comments = null, CancellationToken cancellationToken = default);
     Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default);
     Task<SalesOrderDto> ApproveAsync(int id, Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Records the approval and queues the order's post to SAP, returning without waiting for SAP.
+    /// </summary>
+    Task<SalesOrderDto> RequestApprovalAsync(int id, Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>Approved orders waiting for their post to SAP, oldest first.</summary>
+    Task<IReadOnlyList<SalesOrderPostRequest>> GetRequestedSapPostsAsync(int maxOrders, CancellationToken cancellationToken = default);
+
+    /// <summary>Posts one queued approval to SAP and clears it, whatever SAP answers.</summary>
+    Task<SalesOrderApprovalPostResult> PostRequestedApprovalAsync(int id, DateTime requestedAt, CancellationToken cancellationToken = default);
     Task<InvoiceDto?> ConvertToInvoiceAsync(int id, Guid userId, CancellationToken cancellationToken = default);
     Task<SalesOrderDto?> GetByIdFromLocalAsync(int id, CancellationToken cancellationToken = default);
     Task<SalesOrderDto> MarkAsFulfilledAsync(int id, int? invoiceId, CancellationToken cancellationToken = default);

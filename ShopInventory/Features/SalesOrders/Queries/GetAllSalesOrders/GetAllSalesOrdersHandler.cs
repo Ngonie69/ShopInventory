@@ -519,6 +519,7 @@ public sealed class GetAllSalesOrdersHandler(
                 InvoiceSapDocNum = o.Invoice != null ? o.Invoice.SAPDocNum : null,
                 IsSynced = o.IsSynced && o.SAPDocNum.HasValue && o.SAPDocNum > 0,
                 SyncError = o.SyncError,
+                SapPostRequestedAt = o.SapPostRequestedAt,
                 Source = o.Source,
                 ClientRequestId = o.ClientRequestId,
                 MerchandiserNotes = o.MerchandiserNotes,

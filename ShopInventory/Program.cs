@@ -646,6 +646,10 @@ try
     builder.Services.AddScoped<IEmailQueueService, EmailQueueService>();
     // Register sales order, purchase order, credit note, and quotation services
     builder.Services.AddScoped<IMobileOrderPostProcessingQueue, MobileOrderPostProcessingQueue>();
+    // The approve call queues an order's post to SAP; the clustered job posts it (see ApprovedSalesOrderPoster).
+    builder.Services.AddScoped<ShopInventory.Features.SalesOrders.Commands.ApproveSalesOrder.ApprovedSalesOrderPoster>();
+    builder.Services.AddScoped<ShopInventory.Features.SalesOrders.Commands.ApproveSalesOrder.ISalesOrderApprovalPostTrigger,
+        ShopInventory.Features.SalesOrders.Commands.ApproveSalesOrder.SalesOrderApprovalPostTrigger>();
     // Scoped, and it matters: the service memoizes SAP credit reads for the life of the scope so a
     // create-then-post request reads once, while the next request sees the balance as it then is.
     builder.Services.AddScoped<ICreditLimitService, CreditLimitService>();

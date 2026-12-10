@@ -1375,6 +1375,8 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
       entity.HasIndex(e => new { e.CardCode, e.Status, e.OrderDate });
       entity.HasIndex(e => new { e.RouteCustomerId, e.OrderDate });
       entity.HasIndex(e => e.RouteCustomerCode);
+      // Read by the approval post job on every pass; only orders waiting for their post are in it.
+      entity.HasIndex(e => e.SapPostRequestedAt).HasFilter("\"SapPostRequestedAt\" IS NOT NULL");
 
       entity.HasMany(e => e.Lines)
             .WithOne(l => l.SalesOrder)
