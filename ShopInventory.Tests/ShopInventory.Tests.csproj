@@ -12,7 +12,7 @@
       query that cannot be translated to SQL fails the test instead of being silently evaluated
       in memory. Closer to how these queries behave against Postgres.
     -->
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.15" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
     <!--
       SQLitePCLRaw.lib.e_sqlite3 arrives transitively at 2.1.11, which carries a high-severity
       advisory (GHSA-2m69-gcr7-jv3q) and fails the Dependency Audit workflow. 2.1.12 is the
@@ -21,7 +21,9 @@
     <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="3.53.3" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <!-- Fido2 brings System.Formats.Cbor 9.0.0, which has CVE-2026-118747. The API and Web use the copy in the ASP.NET Core shared framework instead; this project does not, so it pins the fix. -->
-    <PackageReference Include="System.Formats.Cbor" Version="10.0.15" />
+    <PackageReference Include="System.Formats.Cbor" Version="10.0.16" />
+    <!-- Microsoft.AspNetCore.Components.Forms 10.0.1 brings Microsoft.Extensions.Validation 10.0.1, which has CVE-2026-136568 (GHSA-rqwp-67g9-2w53). The Web uses the copy in the ASP.NET Core shared framework; this project does not, so it pins the fix. -->
+    <PackageReference Include="Microsoft.Extensions.Validation" Version="10.0.16" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
