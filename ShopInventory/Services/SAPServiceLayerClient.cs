@@ -7967,6 +7967,14 @@ ORDER BY T0.""ItemCode""";
     /// filter narrower than the parser. A row missed here is charged at list price (order 2209,
     /// 2026-07-27).
     /// </para>
+    /// <para>
+    /// Production holds most of its special prices current: on 9 December 2026 the header read was
+    /// 8,624 rows, and reading them 100 at a time, one page after another, was 87 round trips at about
+    /// 0.6 s each and nearly all of the 50 s the Sync special prices button kept someone waiting, five
+    /// times that day. The header read now has <see cref="SpecialPricePagesInFlight"/> pages at SAP at
+    /// once (<see cref="ReadSapRowPagesConcurrentlyAsync"/>) and hands the rows over in the same order.
+    /// OSPP is not on SAP's SQL table allowlist, so one SQL read is not available.
+    /// </para>
     /// </remarks>
     public async Task<List<BusinessPartnerSpecialPriceDto>> GetAllSpecialPricesAsync(CancellationToken cancellationToken = default)
     {
@@ -7993,9 +8001,12 @@ ORDER BY T0.""ItemCode""";
             result[$"{specialPrice.CardCode}::{specialPrice.ItemCode}"] = specialPrice;
         }
 
-        var headerRowCount = await ReadSapRowPagesAsync(
+        var headerFilter = Uri.EscapeDataString(BuildCurrentSpecialPriceHeaderFilter(todayUtc));
+        var headerRowCount = await ReadSapRowPagesConcurrentlyAsync(
             syncHttpClient,
-            $"SpecialPrices?$filter={Uri.EscapeDataString(BuildCurrentSpecialPriceHeaderFilter(todayUtc))}&$orderby=CardCode,ItemCode",
+            $"SpecialPrices?$filter={headerFilter}&$orderby=CardCode,ItemCode",
+            $"SpecialPrices/$count?$filter={headerFilter}",
+            SpecialPricePagesInFlight,
             Evaluate,
             "special prices with a current header",
             cancellationToken);
@@ -8140,78 +8151,195 @@ ORDER BY T0.""ItemCode""";
         return true;
     }
 
+    /// <summary>Rows asked for per page by the paged row reads, and the page size SAP is asked to keep to.</summary>
+    private const int RowPageSize = 100;
+
+    /// <summary>How many pages of the special price header read are at SAP at once.</summary>
+    /// <remarks>
+    /// The read runs on the long-running client, whose connections are its own
+    /// (<see cref="SAPSettings.MaxConcurrentRequests"/> of them), so these never queue other people's
+    /// SAP calls behind them.
+    /// </remarks>
+    internal const int SpecialPricePagesInFlight = 4;
+
     // Pages a read to the end, resuming at the rows actually received: SAP can cut a page short and
-    // still send a continuation link (see CustomerItemPricePagingTests). Returns the rows read.
+    // still send a continuation link (see CustomerItemPricePagingTests). Returns where the read ended,
+    // which from the default start is the rows read.
     private async Task<int> ReadSapRowPagesAsync(
         HttpClient httpClient,
         string query,
         Action<JsonElement> onRow,
         string description,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        int startSkip = 0)
     {
-        const int pageSize = 100;
-        var skip = 0;
+        var skip = startSkip;
 
         while (true)
         {
-            var url = $"{query}&$top={pageSize}&$skip={skip}";
-            var requestSession = _sessionId;
+            var (count, hasNextLink) = await ReadSapRowPageAsync(
+                httpClient, query, skip, RowPageSize, onRow, description, cancellationToken);
+            skip += count;
 
-            HttpRequestMessage CreateRequest()
-            {
-                var httpRequest = new HttpRequestMessage(HttpMethod.Get, url);
-                httpRequest.Headers.Add("Cookie", $"B1SESSION={_sessionId}");
-                httpRequest.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-                httpRequest.Headers.Add("Prefer", $"odata.maxpagesize={pageSize}");
-                return httpRequest;
-            }
+            if (count == 0 || (!hasNextLink && count < RowPageSize))
+                return skip;
+        }
+    }
 
-            var response = await SendSapRequestWithTransientRetryAsync(
+    /// <summary>
+    /// A paged read with up to <paramref name="pagesInFlight"/> pages at SAP at once, handing every row
+    /// to <paramref name="onRow"/> in the order the one-page-at-a-time read would. Returns the rows read.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// SAP counts the rows first, and the read is cut into windows of <see cref="RowPageSize"/> at fixed
+    /// offsets. A page SAP cuts short inside a window, with a continuation link, is resumed at the rows
+    /// received until the window is full, as the one-page-at-a-time read resumes it. Past the last window,
+    /// or from the start when SAP could not count, the read carries on one page at a time until a page says
+    /// there are no more, so rows added after the count are read too.
+    /// </para>
+    /// <para>
+    /// Rows are handed over only once every window is in, so <paramref name="onRow"/> runs on one thread.
+    /// </para>
+    /// </remarks>
+    private async Task<int> ReadSapRowPagesConcurrentlyAsync(
+        HttpClient httpClient,
+        string query,
+        string countUrl,
+        int pagesInFlight,
+        Action<JsonElement> onRow,
+        string description,
+        CancellationToken cancellationToken)
+    {
+        int expected;
+        try
+        {
+            expected = await ReadSapCountAsync(countUrl, $"count {description}", cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning(ex, "Could not count {Description}; reading them one page after another", description);
+            expected = 0;
+        }
+
+        var windowCount = Math.Max(0, (expected + RowPageSize - 1) / RowPageSize);
+        var windows = new (List<JsonElement> Rows, bool Ended)[windowCount];
+
+        await Parallel.ForEachAsync(
+            Enumerable.Range(0, windowCount),
+            new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, pagesInFlight), CancellationToken = cancellationToken },
+            async (window, token) =>
+                windows[window] = await ReadSapRowWindowAsync(httpClient, query, window * RowPageSize, description, token));
+
+        var read = 0;
+        foreach (var (rows, _) in windows)
+        {
+            foreach (var row in rows)
+                onRow(row);
+
+            read += rows.Count;
+        }
+
+        if (windowCount == 0 || !windows[^1].Ended)
+        {
+            var carriedOnFrom = windowCount * RowPageSize;
+            read += await ReadSapRowPagesAsync(
+                httpClient, query, onRow, description, cancellationToken, startSkip: carriedOnFrom) - carriedOnFrom;
+        }
+
+        return read;
+    }
+
+    /// <summary>
+    /// The <see cref="RowPageSize"/> rows from <paramref name="skip"/>, and whether SAP said the read ends
+    /// inside them.
+    /// </summary>
+    private async Task<(List<JsonElement> Rows, bool Ended)> ReadSapRowWindowAsync(
+        HttpClient httpClient,
+        string query,
+        int skip,
+        string description,
+        CancellationToken cancellationToken)
+    {
+        var rows = new List<JsonElement>();
+
+        while (rows.Count < RowPageSize)
+        {
+            var requested = RowPageSize - rows.Count;
+            var (count, hasNextLink) = await ReadSapRowPageAsync(
+                httpClient, query, skip + rows.Count, requested, row => rows.Add(row.Clone()), description, cancellationToken);
+
+            if (count == 0 || (!hasNextLink && count < requested))
+                return (rows, true);
+        }
+
+        return (rows, false);
+    }
+
+    /// <summary>One page: its rows handed to <paramref name="onRow"/>, and whether SAP linked a next one.</summary>
+    private async Task<(int Count, bool HasNextLink)> ReadSapRowPageAsync(
+        HttpClient httpClient,
+        string query,
+        int skip,
+        int top,
+        Action<JsonElement> onRow,
+        string description,
+        CancellationToken cancellationToken)
+    {
+        var url = $"{query}&$top={top}&$skip={skip}";
+        var requestSession = _sessionId;
+
+        HttpRequestMessage CreateRequest()
+        {
+            var httpRequest = new HttpRequestMessage(HttpMethod.Get, url);
+            httpRequest.Headers.Add("Cookie", $"B1SESSION={_sessionId}");
+            httpRequest.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            httpRequest.Headers.Add("Prefer", $"odata.maxpagesize={RowPageSize}");
+            return httpRequest;
+        }
+
+        var response = await SendSapRequestWithTransientRetryAsync(
+            httpClient,
+            CreateRequest,
+            HttpCompletionOption.ResponseHeadersRead,
+            $"{description} at skip {skip}",
+            cancellationToken);
+
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            await HandleAuthFailureAsync(requestSession, cancellationToken);
+            response.Dispose();
+            response = await SendSapRequestWithTransientRetryAsync(
                 httpClient,
                 CreateRequest,
                 HttpCompletionOption.ResponseHeadersRead,
-                $"{description} at skip {skip}",
+                $"{description} at skip {skip} after SAP re-authentication",
                 cancellationToken);
-
-            if (response.StatusCode == HttpStatusCode.Unauthorized)
-            {
-                await HandleAuthFailureAsync(requestSession, cancellationToken);
-                response.Dispose();
-                response = await SendSapRequestWithTransientRetryAsync(
-                    httpClient,
-                    CreateRequest,
-                    HttpCompletionOption.ResponseHeadersRead,
-                    $"{description} at skip {skip} after SAP re-authentication",
-                    cancellationToken);
-            }
-
-            using var responseOwner = response;
-            if (!response.IsSuccessStatusCode)
-            {
-                var errorContent = await response.Content.ReadAsStringAsync(cancellationToken);
-                throw new InvalidOperationException($"Failed to retrieve {description} from SAP: {response.StatusCode} - {errorContent}");
-            }
-
-            var content = await response.Content.ReadAsStringAsync(cancellationToken);
-            using var doc = JsonDocument.Parse(content);
-            var count = 0;
-
-            if (doc.RootElement.TryGetProperty("value", out var valueArray))
-            {
-                foreach (var row in valueArray.EnumerateArray())
-                {
-                    count++;
-                    onRow(row);
-                }
-            }
-
-            skip += count;
-
-            var hasNextLink = doc.RootElement.TryGetProperty("odata.nextLink", out _) ||
-                              doc.RootElement.TryGetProperty("@odata.nextLink", out _);
-            if (count == 0 || (!hasNextLink && count < pageSize))
-                return skip;
         }
+
+        using var responseOwner = response;
+        if (!response.IsSuccessStatusCode)
+        {
+            var errorContent = await response.Content.ReadAsStringAsync(cancellationToken);
+            throw new InvalidOperationException($"Failed to retrieve {description} from SAP: {response.StatusCode} - {errorContent}");
+        }
+
+        var content = await response.Content.ReadAsStringAsync(cancellationToken);
+        using var doc = JsonDocument.Parse(content);
+        var count = 0;
+
+        if (doc.RootElement.TryGetProperty("value", out var valueArray))
+        {
+            foreach (var row in valueArray.EnumerateArray())
+            {
+                count++;
+                onRow(row);
+            }
+        }
+
+        var hasNextLink = doc.RootElement.TryGetProperty("odata.nextLink", out _) ||
+                          doc.RootElement.TryGetProperty("@odata.nextLink", out _);
+        return (count, hasNextLink);
     }
 
     public async Task<Dictionary<string, decimal>> GetSpecialPricesForBPAsync(string cardCode, int? priceListNum, IEnumerable<string>? itemCodes, CancellationToken cancellationToken = default)
