@@ -2,8 +2,9 @@ namespace ShopInventory.Web.Models;
 
 /// <summary>
 /// The daily report email, as management asked for it: for every truck on one day, when it left the DC, its
-/// CCR and PCR, when it got back, its takings against its daily target, its takings from the first of the
-/// month against its target over those days, and the kilometres it drove. Built from the same month's truck
+/// CCR and PCR, when it got back, the customers it saw and the new ones it added, its takings against its
+/// daily target, its takings from the first of the month against its target over those days, and the
+/// kilometres it drove. Built from the same month's truck
 /// report as the management report, so a truck's figures here are the ones the management report's daily
 /// view and truck cards show for the day.
 /// </summary>
@@ -67,6 +68,15 @@ public sealed record VanDailyTargetsLine(
 
     /// <summary>One odometer reading without the other, or a closing reading below the opening one.</summary>
     public bool MileageNeedsReview { get; init; }
+
+    /// <summary>
+    /// Shops checked into on the day, as the management report's Customers counts them. The fleet's is every
+    /// truck's added up, so a shop two trucks called on counts twice.
+    /// </summary>
+    public int CustomersSeen { get; init; }
+
+    /// <summary>Customers a rep on the truck added on the day; for the fleet, every truck's added up.</summary>
+    public int NewCustomers { get; init; }
 
     public double? ProductiveCallRate => Calls.ProductiveCallRate;
 

@@ -76,7 +76,35 @@ public sealed record VanDailyTruckReportResult(
     /// null otherwise. Sales need none: each is less its own VAT.
     /// </summary>
     public decimal? TargetVatRate { get; init; }
+
+    /// <summary>
+    /// Each customer a rep on a truck added in the period: the ones each day's <c>NewCustomers</c> counts,
+    /// on the same truck and day, by day, truck and time.
+    /// </summary>
+    public IReadOnlyList<VanDailyTruckNewCustomerDto> NewCustomers { get; init; } = [];
 }
+
+/// <summary>
+/// A customer a rep added, credited to a truck as its day's <c>NewCustomers</c> credits it: the route the
+/// rep's truck ran that day, else the route the truck is on.
+/// </summary>
+/// <param name="RouteId">The route it is counted on.</param>
+/// <param name="RouteCode">That route's short code.</param>
+/// <param name="RouteName">That route's display name.</param>
+/// <param name="TradingDate">The CAT day it was added on.</param>
+/// <param name="Code">The customer's code.</param>
+/// <param name="Name">The customer's name, and a person's surname after it.</param>
+/// <param name="AddedBy">The rep's full name, else their login; null when the login is gone.</param>
+/// <param name="AddedAt">When it was added, CAT.</param>
+public sealed record VanDailyTruckNewCustomerDto(
+    int RouteId,
+    string RouteCode,
+    string RouteName,
+    DateTime TradingDate,
+    string Code,
+    string Name,
+    string? AddedBy,
+    DateTime AddedAt);
 
 /// <summary>US dollars by tender: the same five columns a day's row carries, with VAT unless the report is before VAT.</summary>
 /// <param name="Cash">Cash takings in US dollars, VAT included.</param>
