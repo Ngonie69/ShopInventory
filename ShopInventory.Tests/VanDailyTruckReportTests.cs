@@ -576,6 +576,53 @@ public sealed class VanDailyTruckReportTests : IDisposable
 
     // --- Helpers ---
 
+    // --- New customers ---
+
+    /// <summary>
+    /// The daily report's Raw Data names the customers each day's count counts, so the list and the count
+    /// must credit a customer to the same truck and day, and leave out the same ones.
+    /// </summary>
+    [Fact]
+    public async Task Each_new_customer_is_named_on_the_truck_and_day_its_count_is_on()
+    {
+        var rep = await _context.Users.SingleAsync(user => user.Id == Rep);
+        rep.FirstName = "Tendai";
+        rep.LastName = "Moyo";
+
+        _context.RouteCustomers.AddRange(
+            NewShop("C-102", "Chipo", Mate, Thursday.AddHours(11), surname: "Dube"),
+            // 07:15 CAT, added before the one above though listed after it in the table.
+            NewShop("C-101", "Mai Rudo Tuck Shop", Rep, Thursday.AddHours(5).AddMinutes(15)),
+            // A login on no route has no truck to count it on, so it is in neither.
+            NewShop("C-900", "Loose Shop", Loose, Friday.AddHours(9)));
+        await _context.SaveChangesAsync();
+
+        var report = await ReportAsync();
+
+        Assert.Equal(2, Day(report, _west1, Thursday).NewCustomers);
+        Assert.Equal(0, Day(report, _west1, Friday).NewCustomers);
+        Assert.Collection(
+            report.NewCustomers,
+            first =>
+            {
+                Assert.Equal((_west1.Id, "WEST1", "West 1 Truck", Thursday), (first.RouteId, first.RouteCode, first.RouteName, first.TradingDate));
+                Assert.Equal(("C-101", "Mai Rudo Tuck Shop", "Tendai Moyo"), (first.Code, first.Name, first.AddedBy));
+                Assert.Equal(Thursday.AddHours(7).AddMinutes(15), first.AddedAt);
+            },
+            // A person's surname follows their name; a rep with no full name is named by their login.
+            second => Assert.Equal(("C-102", "Chipo Dube", "west1.two"), (second.Code, second.Name, second.AddedBy)));
+    }
+
+    private static RouteCustomerEntity NewShop(string code, string name, Guid addedBy, DateTime addedAtUtc, string? surname = null) => new()
+    {
+        AssignedBusinessPartnerCode = VanAccount,
+        Code = code,
+        Name = name,
+        Surname = surname,
+        CreatedByUserId = addedBy,
+        CreatedAt = DateTime.SpecifyKind(addedAtUtc, DateTimeKind.Utc)
+    };
+
     private GetVanDailyTruckReportHandler Handler() => new(_context, Options.Create(new TaxSettings()));
 
     private async Task<VanDailyTruckReportResult> ReportAsync(bool beforeVat = false)

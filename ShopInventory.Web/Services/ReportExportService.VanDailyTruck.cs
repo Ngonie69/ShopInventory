@@ -169,7 +169,15 @@ public partial class ReportExportService
                 TruckRate(cell, day.ProductiveCallRate);
             }
         }),
-        new("New Customers", (cell, day) => TruckCount(cell, Recorded(day, day.NewCustomers)), FormatCount),
+        new("New Customers", (cell, day) =>
+        {
+            // Shown even on a day with nothing else on it: a customer added is a customer added.
+            TruckCount(cell, day.NewCustomers > 0 ? day.NewCustomers : Recorded(day, day.NewCustomers));
+            if (day.NewCustomers > 0)
+            {
+                TruckNewCustomerCell(cell);
+            }
+        }, FormatCount),
         new("Invoices", (cell, day) => TruckCount(cell, Recorded(day, day.SalesCount)), FormatCount),
         new(TruckSalesHeader, (cell, day) => TruckMoney(cell, Recorded(day, day.Sales)), FormatUsd),
         new("Gross Profit (USD)", (cell, day) => TruckMoney(cell, day.GrossProfit, FormatUsdSigned), FormatUsdSigned),
@@ -292,10 +300,16 @@ public partial class ReportExportService
         TsFinalize(ws, lastCol, freezeRow: 1, freezeCol: 1);
     }
 
+    /// <summary>
+    /// Every truck-day. With <c>filter</c>, an AutoFilter on the headings and a total of the rows it leaves;
+    /// the daily report's copy goes without one, and names its new customers under the days.
+    /// </summary>
     private static void BuildVanDailyTruckDaysSheet(
         XLWorkbook workbook,
         VanDailyTruckReportResponse report,
-        DateTime now)
+        DateTime now,
+        bool filter = true,
+        IReadOnlyList<VanDailyTruckNewCustomer>? newCustomers = null)
     {
         var columns = TruckColumnsFor(TruckDayColumns, report);
         int lastCol = columns.Length;
@@ -332,9 +346,13 @@ public partial class ReportExportService
 
         if (lastDataRow >= firstDataRow)
         {
-            ws.Range(headerRow, 1, lastDataRow, lastCol).SetAutoFilter();
+            if (filter)
+            {
+                ws.Range(headerRow, 1, lastDataRow, lastCol).SetAutoFilter();
+            }
 
-            ws.Cell(row, 1).Value = "TOTAL OF THE ROWS SHOWN";
+            // SUBTOTAL either way, so a filter someone turns on themselves still totals what it leaves.
+            ws.Cell(row, 1).Value = filter ? "TOTAL OF THE ROWS SHOWN" : "TOTAL";
 
             for (int col = 1; col <= lastCol; col++)
             {
@@ -347,7 +365,83 @@ public partial class ReportExportService
             TsSummaryRow(ws, row, lastCol);
         }
 
+        // Before the columns are fitted, so a long shop name widens its column instead of being cut off.
+        if (newCustomers is not null)
+        {
+            WriteTruckNewCustomers(ws, row + 2, lastCol, report, newCustomers);
+        }
+
         TsFinalize(ws, lastCol, freezeRow: headerRow, freezeCol: 2);
+    }
+
+    // The daily report's "met" green, for anything new.
+    private static readonly XLColor TruckNewFill = XLColor.FromHtml("#E3F1E4");
+    private static readonly XLColor TruckNewInk = XLColor.FromHtml("#1B5E20");
+
+    /// <summary>A truck-day's count, or a customer's row, marked as new.</summary>
+    private static void TruckNewCustomerCell(IXLCell cell)
+    {
+        cell.Style.Fill.BackgroundColor = TruckNewFill;
+        cell.Style.Font.FontColor = TruckNewInk;
+        cell.Style.Font.Bold = true;
+    }
+
+    /// <summary>
+    /// The customers the New Customers column counts, by name, under the days: each row shaded as its
+    /// day's count is and tagged NEW. Eight columns, under the days' first eight, so the date and the
+    /// truck sit under the date and the truck.
+    /// </summary>
+    private static void WriteTruckNewCustomers(
+        IXLWorksheet ws,
+        int row,
+        int lastCol,
+        VanDailyTruckReportResponse report,
+        IReadOnlyList<VanDailyTruckNewCustomer> customers)
+    {
+        const int width = 8;
+
+        TsSectionTitle(ws, row, lastCol,
+            $"NEW CUSTOMERS ADDED  —  {report.FromDate:dd MMM} to {report.ToDate:dd MMM yyyy}  ·  {customers.Count:N0}");
+        ws.Row(row).Height = 22;
+        row++;
+
+        if (customers.Count == 0)
+        {
+            var none = ws.Cell(row, 1);
+            none.Value = "No rep added a customer in these days.";
+            none.Style.Font.Italic = true;
+            none.Style.Font.FontColor = TsTextMuted;
+            return;
+        }
+
+        row = TsColumnHeaders(ws, row, width, ["Date", "Truck", "Code", "Customer Code", "Customer", "Added By", "Added At", "New"]);
+        ws.Row(row - 1).Height = 22;
+
+        foreach (var customer in customers)
+        {
+            TsDataRow(ws, row, width, isStripe: false);
+
+            ws.Cell(row, 1).Value = customer.TradingDate.Date;
+            ws.Cell(row, 1).Style.NumberFormat.Format = FormatDayDate;
+            ws.Cell(row, 2).Value = customer.RouteName;
+            ws.Cell(row, 3).Value = customer.RouteCode;
+            ws.Cell(row, 4).Value = customer.Code;
+            ws.Cell(row, 5).Value = customer.Name;
+            ws.Cell(row, 6).Value = customer.AddedBy ?? string.Empty;
+            ws.Cell(row, 7).Value = customer.AddedAt.TimeOfDay;
+            ws.Cell(row, 7).Style.NumberFormat.Format = FormatClock;
+            ws.Cell(row, 8).Value = "NEW";
+            ws.Cell(row, 8).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+            for (int col = 1; col <= width; col++)
+            {
+                TruckNewCustomerCell(ws.Cell(row, col));
+            }
+
+            // Bold is for the tag; the rest of the row is only shaded.
+            ws.Range(row, 1, row, width - 1).Style.Font.Bold = false;
+            row++;
+        }
     }
 
     private static void WriteTruckReportRow<TRow>(

@@ -7,7 +7,8 @@ using ShopInventory.Web.Models;
 namespace ShopInventory.Web.Services;
 
 /// <summary>
-/// The daily report email: one day's check-out and check-in times, CCR, PCR, sales against the daily target,
+/// The daily report email: one day's check-out and check-in times, CCR, PCR, customers seen and new customers
+/// added, sales against the daily target,
 /// sales to date against the target to date, and kilometres, truck by truck. Kept short on purpose; the
 /// detailed management report is the month-end email. The same figures go with it as a workbook, with each
 /// truck day by day this month and every truck-day behind them.
@@ -134,8 +135,9 @@ public sealed partial class VanManagementReportEmailService
         $"VanSalesDailyReport_{report.Day.ToString("yyyyMMdd", CultureInfo.InvariantCulture)}.xlsx";
 
     /// <summary>
-    /// The day as management asked for it, in their order — out, CCR, PCR, in, sales against the daily target,
-    /// sales to date against the target to date, kilometres — in the inline styles mail clients keep.
+    /// The day as management asked for it, in their order — out, CCR, PCR, in, customers seen and added, sales
+    /// against the daily target, sales to date against the target to date, kilometres — in the inline styles
+    /// mail clients keep.
     /// <paramref name="workbook"/> names the workbook attached, if one is.
     /// </summary>
     internal static string DailyBody(
@@ -164,6 +166,12 @@ public sealed partial class VanManagementReportEmailService
         if (report.TrucksReporting > 0 && fleet.Kilometres is { } km)
         {
             html.Append($" · {km:N0} km driven");
+        }
+
+        if (report.TrucksReporting > 0)
+        {
+            // Only counts and fixed words, so nothing to encode.
+            html.Append($" · {CustomersLine(fleet)}");
         }
 
         html.Append(report.TrucksReporting > 0 ? " · " : string.Empty);
@@ -202,6 +210,7 @@ public sealed partial class VanManagementReportEmailService
                     <tr style="background: #263b56; color: #fff;">
                         <th rowspan="2" style="padding: 6px; text-align: left; vertical-align: bottom;">Truck</th>
                         <th colspan="4" style="padding: 6px; text-align: center; border-left: 1px solid #3e5675;">{E(dayShort)}</th>
+                        <th colspan="2" style="padding: 6px; text-align: center; border-left: 1px solid #3e5675;">Customers</th>
                         <th colspan="3" style="padding: 6px; text-align: center; border-left: 1px solid #3e5675;">Sales vs daily target</th>
                         <th colspan="3" style="padding: 6px; text-align: center; border-left: 1px solid #3e5675;">Cumulative sales vs target</th>
                         <th rowspan="2" style="{Th} vertical-align: bottom; border-left: 1px solid #3e5675;">Km</th>
@@ -211,6 +220,8 @@ public sealed partial class VanManagementReportEmailService
                         <th style="{Th}">CCR</th>
                         <th style="{Th}">PCR</th>
                         <th style="{Th}">In</th>
+                        <th style="{Th} border-left: 1px solid #3e5675;">Seen</th>
+                        <th style="{Th}">New</th>
                         <th style="{Th} border-left: 1px solid #3e5675;">Sales</th>
                         <th style="{Th}">Target</th>
                         <th style="{Th}">Met</th>
@@ -245,6 +256,8 @@ public sealed partial class VanManagementReportEmailService
             }
 
             html.Append($"""
+                <td style="{Td}">{Seen(truck)}</td>
+                <td style="{Td}">{Added(truck)}</td>
                 <td style="{Td}">{Money(truck.Sales)}</td>
                 <td style="{Td}">{Money(truck.DailyTarget)}</td>
                 <td style="{Td} font-weight: 600; color: {AchievedColour(truck.DailyTargetMet)};">{Percent(truck.DailyTargetMet)}</td>
@@ -264,6 +277,8 @@ public sealed partial class VanManagementReportEmailService
                         <td style="{Tf}">{Percent(fleet.CallComplianceRate)}</td>
                         <td style="{Tf}">{Percent(fleet.ProductiveCallRate)}</td>
                         <td style="{Tf}"></td>
+                        <td style="{Tf}">{Count(fleet.CustomersSeen)}</td>
+                        <td style="{Tf}">{Count(fleet.NewCustomers)}</td>
                         <td style="{Tf}">{Money(fleet.Sales)}</td>
                         <td style="{Tf}">{Money(fleet.DailyTarget)}</td>
                         <td style="{Tf}">{Percent(fleet.DailyTargetMet)}</td>
@@ -302,6 +317,7 @@ public sealed partial class VanManagementReportEmailService
             <p style="margin: 16px 0 4px; color: #52606d; font-size: 12px; line-height: 1.5;">
                 Out is when the truck's first Start Day was tapped and In its last End Day, CAT; a day closed on a later date has no time in.
                 CCR is the planned shops called on over the shops planned; PCR is the calls that ended in a sale over the calls made.
+                Customers seen is the shops the truck checked into on the handset; new is the customers its reps added that day.
                 The daily target is each truck's target for a Monday to Friday, and Saturdays have none; the target to date is those
                 targets added up over the {report.WorkingDaysToDay:N0} working day{(report.WorkingDaysToDay == 1 ? string.Empty : "s")} {E(span)}.
                 Km is the closing odometer less the opening one.
@@ -353,6 +369,21 @@ public sealed partial class VanManagementReportEmailService
 
         return truck.CheckOut is null ? "—" : """<span style="color: #e65100;">not closed</span>""";
     }
+
+    /// <summary>"33 customers seen · 3 new customers added", for the line under the heading.</summary>
+    internal static string CustomersLine(VanDailyTargetsLine fleet) =>
+        $"{fleet.CustomersSeen.ToString("N0", Us)} customer{(fleet.CustomersSeen == 1 ? string.Empty : "s")} seen · " +
+        (fleet.NewCustomers == 0
+            ? "no new customers added"
+            : $"{fleet.NewCustomers.ToString("N0", Us)} new customer{(fleet.NewCustomers == 1 ? string.Empty : "s")} added");
+
+    /// <summary>A dash for a truck that did not go out, as its CCR and PCR are; else the count, nought included.</summary>
+    private static string Seen(VanDailyTargetsLine truck) =>
+        Count(truck.Reported || truck.CustomersSeen > 0 ? truck.CustomersSeen : null);
+
+    /// <summary>A customer can be added on a day the truck has nothing else on, so one is shown even then.</summary>
+    private static string Added(VanDailyTargetsLine truck) =>
+        Count(truck.Reported || truck.NewCustomers > 0 ? truck.NewCustomers : null);
 
     private static string Mileage(VanDailyTargetsLine truck)
     {

@@ -18,6 +18,19 @@ otherwise be surprised.
 
 ### Added
 
+- **`newCustomers` on `GET /api/van-sales/truck-report`, and the van sales daily report shows customers
+  seen and new customers.** The truck report now names the customers each day's `newCustomers` count
+  counts, on the same truck and day: `routeId`, `routeCode`, `routeName`, `tradingDate`, `code`, `name`,
+  `addedBy` and `addedAt` (CAT). The field is additive; an older API leaves it out. The daily report
+  email and its Daily Report sheet gain a Customers group (Seen, the shops checked into, as the
+  management report's Customers counts them; New, the customers added) per truck and for All trucks.
+  Its workbook's Raw Data sheet shades each truck-day that added customers and lists them by name under
+  the days, tagged NEW. **None of the daily workbook's three sheets has an AutoFilter any more**: its
+  arrows sat over the column headings and management asked for them gone. Raw Data's total row reads
+  TOTAL and still sums with SUBTOTAL, so a filter turned on in Excel (Ctrl+Shift+L) totals what it
+  leaves. The Daily Truck Report's own export and the management workbook keep their filters. Deploy
+  the API with the Web: against an older API the Raw Data list says no customer was added.
+
 - **A `whatsapp` check on `/api/health`, and an email when the WhatsApp documents session stays down.**
   The check, under `dependencies`, reads the session customer documents and the morning daily sales
   report go from (`CustomerDocuments.WhatsAppSessionId`, or the one the delivery job would choose). It is
