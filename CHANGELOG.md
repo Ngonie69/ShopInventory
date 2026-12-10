@@ -89,6 +89,15 @@ otherwise be surprised.
 
 ### Changed
 
+- **Opening a credit note approval, and adding one, asks SAP only for the credit notes that may be
+  against the draft's invoice.** To show and check what is left to credit on the invoice, both read
+  every credit note of the customer since the invoice, lines and all, and kept the few that name it in
+  Customer Ref. No. or were copied from it: 12–13 s for the busiest customers. A bound SAP query
+  (`CN_ROOM_CANDIDATES`) now finds those, and only they are read whole. The first use after the deploy
+  creates the query object in SAP, about 50 s once; its timings show under that code on the
+  call-timings page. Should SAP refuse the query or not answer it in 20 s, the API reads every credit
+  note of the customer as before and logs a warning starting "Could not ask SAP which credit notes".
+
 - **The van handset's invoice history is read whole behind the call, not in front of it.** When a van's
   window of invoices was last read whole from SAP over an hour ago, `POST /api/vansales/order/history`
   now answers from the held window topped up with new invoices, and reads the whole window again in

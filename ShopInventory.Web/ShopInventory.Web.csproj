@@ -40,26 +40,28 @@
     <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="12.2.0" />
     <PackageReference Include="MailKit" Version="5.0.0" />
     <PackageReference Include="MediatR" Version="15.0.0" />
-    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
+    <!-- Microsoft.IdentityModel.Tokens 8.19.2, under JwtBearer, brings Microsoft.Bcl.Cryptography 10.0.2, which has CVE-2026-128145 (GHSA-jhxf-6qff-p2jg). Pinned to the fix until IdentityModel asks for it. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageReference
       Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore"
-      Version="10.0.15"
+      Version="10.0.16"
     />
-    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.15" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.16" />
     <PackageReference Include="MudBlazor" Version="9.14.0" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.15" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.16" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.15" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.16" />
     <PackageReference Include="QRCoder" Version="1.9.0" />
     <PackageReference Include="Quartz" Version="3.22.12" />
     <PackageReference Include="Quartz.Extensions.Hosting" Version="3.22.12" />
     <PackageReference Include="Quartz.Serialization.SystemTextJson" Version="3.22.12" />
     <PackageReference Include="Serilog.AspNetCore" Version="10.0.0" />
-    <PackageReference Include="System.Drawing.Common" Version="10.0.15" />
+    <PackageReference Include="System.Drawing.Common" Version="10.0.16" />
   </ItemGroup>
   <!-- The staff page stylesheets, bundled at build time. See the file. -->
   <Import Project="StaffStylesheets.targets" />

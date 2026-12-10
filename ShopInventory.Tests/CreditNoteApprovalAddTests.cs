@@ -735,6 +735,7 @@ public sealed class CreditNoteApprovalAddTests : IDisposable
         Assert.Contains("credit notes 61001, 61002 have already credited USD 900.00", result.FirstError.Description);
         Assert.Contains("Only USD 100.00 is left to credit", result.FirstError.Description);
         Assert.Empty(sap.Saves);
+        Assert.DoesNotContain(nameof(ISAPServiceLayerClient.GetCreditNotesByCustomerAsync), sap.Calls);
 
         // Exactly what is left fits.
         var fits = new RecordingSap(Approved(3111), OverInvoiceDraft(88124, total: 100m))
@@ -1119,6 +1120,7 @@ public sealed class CreditNoteApprovalAddTests : IDisposable
         Assert.Null(detail.Value.InvoiceRoom);
         Assert.Null(detail.Value.InvoiceRoomMessage);
         Assert.DoesNotContain(nameof(ISAPServiceLayerClient.GetCreditNotesByCustomerAsync), sap.Calls);
+        Assert.DoesNotContain(nameof(ISAPServiceLayerClient.ExecuteParameterisedSqlQueryWithBudgetAsync), sap.Calls);
     }
 
     private static GetCreditNoteApprovalHandler Detail(RecordingSap sap, FakePlatform? platform = null) => new(
@@ -1663,6 +1665,17 @@ public sealed class CreditNoteApprovalAddTests : IDisposable
             // The invoices found by the number a memo names in Customer Ref. No.
             nameof(ISAPServiceLayerClient.GetInvoiceHeadersByDocNumAsync)
                 => Task.FromResult(AllInvoices.Where(invoice => invoice.DocNum == (int)args![0]!).ToList()),
+            // Which of them may be against the invoice, and those read whole: how the invoice room reads them.
+            nameof(ISAPServiceLayerClient.ExecuteParameterisedSqlQueryWithBudgetAsync)
+                when (string)args![0]! == CreditNoteInvoiceRoom.CandidateQueryCode
+                => CustomerCreditNotesReadFails
+                    ? throw new HttpRequestException("SAP is not answering")
+                    : Task.FromResult(CreditNoteCandidateQueryModel.Rows(CustomerCreditNotes, (IReadOnlyDictionary<string, string>)args[3]!, customerAndDates: false)),
+            nameof(ISAPServiceLayerClient.GetCreditNotesByDocEntriesAsync)
+                => CustomerCreditNotesReadFails
+                    ? throw new HttpRequestException("SAP is not answering")
+                    : Task.FromResult(CustomerCreditNotes.Where(note => ((IEnumerable<int>)args![0]!).Contains(note.DocEntry)).ToList()),
+            // All of them, which the invoice room falls back to when SAP will not answer the query.
             nameof(ISAPServiceLayerClient.GetCreditNotesByCustomerAsync)
                 => CustomerCreditNotesReadFails
                     ? throw new HttpRequestException("SAP is not answering")
