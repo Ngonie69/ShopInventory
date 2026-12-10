@@ -7,6 +7,7 @@ namespace ShopInventory.Features.SalesOrders;
 internal static class SalesOrderLifecycleNotificationFactory
 {
     private const string MobileSalesActionUrl = "/mobile-drafts";
+    private const string SalesOrdersActionUrl = "/sales-orders";
     private static readonly string[] StaffRoles = ["Admin", "Cashier"];
 
     public static CreateNotificationRequest? CreateCreatorNotification(
@@ -48,6 +49,28 @@ internal static class SalesOrderLifecycleNotificationFactory
             .ToArray();
     }
 
+    /// <summary>
+    /// A notification for whoever approved the order, whatever its source: they approved it and
+    /// moved on, so this is where they hear what SAP made of it. Links to the list the order is on.
+    /// </summary>
+    public static CreateNotificationRequest CreateApproverNotification(
+        SalesOrderDto order,
+        Guid approverUserId,
+        string? approverUsername,
+        string title,
+        string message,
+        string type,
+        IReadOnlyDictionary<string, string>? data = null) =>
+        CreateNotification(
+            order,
+            title,
+            message,
+            type,
+            data,
+            targetUserId: approverUserId,
+            targetUsername: approverUsername,
+            actionUrl: order.Source == SalesOrderSource.Mobile ? MobileSalesActionUrl : SalesOrdersActionUrl);
+
     private static CreateNotificationRequest CreateNotification(
         SalesOrderDto order,
         string title,
@@ -56,7 +79,8 @@ internal static class SalesOrderLifecycleNotificationFactory
         IReadOnlyDictionary<string, string>? data,
         Guid? targetUserId = null,
         string? targetUsername = null,
-        string? targetRole = null)
+        string? targetRole = null,
+        string actionUrl = MobileSalesActionUrl)
     {
         var notificationData = BuildData(order, data);
 
@@ -68,7 +92,7 @@ internal static class SalesOrderLifecycleNotificationFactory
             Category = "SalesOrder",
             EntityType = "SalesOrder",
             EntityId = order.OrderNumber,
-            ActionUrl = MobileSalesActionUrl,
+            ActionUrl = actionUrl,
             TargetUserId = targetUserId,
             TargetUsername = targetUsername,
             TargetRole = targetRole,

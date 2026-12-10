@@ -95,6 +95,7 @@ public sealed class GetMobileOrdersHandler(
                 CreatedAt = o.CreatedAt,
                 UpdatedAt = o.UpdatedAt,
                 IsSynced = o.IsSynced && o.SAPDocNum.HasValue && o.SAPDocNum > 0,
+                SapPostRequestedAt = o.SapPostRequestedAt,
                 Source = o.Source,
                 // Carried so the app can match a local draft to the order it produced without a
                 // per-draft round trip.

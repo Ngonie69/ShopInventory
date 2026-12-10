@@ -136,6 +136,18 @@ public class SalesOrderDto
     [JsonPropertyName("syncError")]
     public string? SyncError { get; set; }
 
+    /// <summary>
+    /// When the order was approved and queued for its post to SAP; null when no post is waiting.
+    /// The API posts it moments after the approve call returns, and the order keeps its status
+    /// until SAP has it.
+    /// </summary>
+    [JsonPropertyName("sapPostRequestedAt")]
+    public DateTime? SapPostRequestedAt { get; set; }
+
+    /// <summary>Whether the order is approved and waiting for, or in, its post to SAP.</summary>
+    [JsonIgnore]
+    public bool IsPostingToSap => SapPostRequestedAt.HasValue;
+
     [JsonPropertyName("source")]
     public SalesOrderSource Source { get; set; }
 

@@ -17,6 +17,7 @@
 @inject IPriceService PriceService
 @inject IReportExportService ExportService
 @inject AuthenticationStateProvider AuthStateProvider
+@inject PageLifetime PageLifetime
 @rendermode InteractiveServer
 @implements IDisposable
 
@@ -339,8 +340,8 @@
                                             @order.OrderNumber
                                         </button>
                                         <span class="mox-sync @(order.IsSynced ? null : "is-queued")"
-                                              title="@(order.IsSynced ? "Posted to SAP" : "Not yet posted to SAP")">
-                                            <span class="mox-sync-dot"></span>@(order.IsSynced ? "Synced" : "Queued")
+                                              title="@(order.IsSynced ? "Posted to SAP" : order.IsPostingToSap ? "Approved; being posted to SAP" : "Not yet posted to SAP")">
+                                            <span class="mox-sync-dot"></span>@(order.IsSynced ? "Synced" : order.IsPostingToSap ? "Posting" : "Queued")
                                         </span>
                                     </td>
                                     <td>
@@ -2307,12 +2308,21 @@
             var result = await SalesOrderService.ApproveAsync(id);
             if (result != null)
             {
-                var approvalMessage = result.IsSynced
-                    ? result.SAPDocNum.HasValue
-                        ? $"Order {result.OrderNumber} approved and posted to SAP successfully! (Doc #{result.SAPDocNum})"
-                        : $"Order {result.OrderNumber} approved and posted to SAP successfully."
-                    : $"Order {result.OrderNumber} approved successfully.";
-                Snackbar.Add(approvalMessage, Severity.Success);
+                if (result.IsPostingToSap)
+                {
+                    Snackbar.Add($"Order {result.OrderNumber} approved. Posting it to SAP…", Severity.Info);
+                    FollowSapPost(result);
+                }
+                else
+                {
+                    var approvalMessage = result.IsSynced
+                        ? result.SAPDocNum.HasValue
+                            ? $"Order {result.OrderNumber} approved and posted to SAP successfully! (Doc #{result.SAPDocNum})"
+                            : $"Order {result.OrderNumber} approved and posted to SAP successfully."
+                        : $"Order {result.OrderNumber} approved successfully.";
+                    Snackbar.Add(approvalMessage, Severity.Success);
+                }
+
                 selectedOrder = result;
                 await LoadOrders();
             }
@@ -2334,6 +2344,43 @@
             EndOrderAction(id);
             StateHasChanged();
         }
+    }
+
+    /// <summary>
+    /// Watches an approved order through its post to SAP, which the API makes after the approve call
+    /// has answered, and says how it went. Stops when the user leaves the page; a refusal also reaches
+    /// the approver as a notification.
+    /// </summary>
+    private void FollowSapPost(SalesOrderDto order)
+    {
+        var pageToken = PageLifetime.Token;
+        _ = InvokeAsync(async () =>
+        {
+            var settled = await SalesOrderSapPostWatch.WaitForSapPostAsync(SalesOrderService, order.Id, pageToken);
+            if (pageToken.IsCancellationRequested)
+            {
+                return;
+            }
+
+            if (settled is null)
+            {
+                Snackbar.Add(
+                    $"Order {order.OrderNumber} is still being posted to SAP. The list will show it once SAP has it.",
+                    Severity.Warning);
+                return;
+            }
+
+            var (message, posted) = SalesOrderSapPostWatch.Describe(settled);
+            Snackbar.Add(message, posted ? Severity.Success : Severity.Error);
+
+            if (selectedOrder?.Id == settled.Id)
+            {
+                selectedOrder = settled;
+            }
+
+            await LoadOrders();
+            StateHasChanged();
+        });
     }
 
     private async Task PostOrderToSAP(int id)
@@ -2662,6 +2709,10 @@
                     {
                         approved++;
                         DeselectOrder(order.Id);
+                        if (result.IsPostingToSap)
+                        {
+                            FollowSapPost(result);
+                        }
                     }
                     else
                     {
@@ -2684,7 +2735,7 @@
 
         if (approved > 0)
         {
-            Snackbar.Add($"{approved} order{(approved == 1 ? string.Empty : "s")} approved.", Severity.Success);
+            Snackbar.Add($"{approved} order{(approved == 1 ? string.Empty : "s")} approved. Posting to SAP…", Severity.Success);
         }
 
         if (failures.Count > 0)

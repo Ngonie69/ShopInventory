@@ -60,6 +60,7 @@ public sealed class GetMobileOrderByClientRequestIdHandler(
                 InvoiceId = o.InvoiceId,
                 IsSynced = o.IsSynced && o.SAPDocNum.HasValue && o.SAPDocNum > 0,
                 SyncError = o.SyncError,
+                SapPostRequestedAt = o.SapPostRequestedAt,
                 Source = o.Source,
                 ClientRequestId = o.ClientRequestId,
                 MerchandiserNotes = o.MerchandiserNotes,

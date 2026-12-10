@@ -106,6 +106,24 @@ otherwise be surprised.
   call-timings page. Should SAP refuse the query or not answer it in 20 s, the API reads every credit
   note of the customer as before and logs a warning starting "Could not ask SAP which credit notes".
 
+- **Approving a sales order no longer waits for SAP.** The approve button records the approval and
+  answers at once; the order is posted to SAP behind it, by a clustered job (`sales-order-approval-post`)
+  that the approval wakes and that also sweeps every 30 s. The post is the same approval the button used
+  to run (live prices, credit check, duplicate guards, the posting lock), one order at a time, in the
+  approver's name. On 9 December the 25 approvals made kept their approvers waiting 4 to 22 s each, 220 s
+  in all, and 157 s of that was SAP adding the document, which nothing on our side can shorten. Until SAP
+  takes the order it keeps its status and shows *Posting to SAP* on Sales Orders and Mobile Drafts, the
+  page says how the post went when it settles (posted as Doc #N, or SAP's reason), and edits, status
+  changes and deletes of it are refused. A refusal returns the order to where it was with the reason in
+  its sync error, as before. The job does not try it again by itself, and the approver now gets a
+  "Sales Order Not Posted" notification with the reason. When SAP could not confirm whether it took the
+  order, the notification says so instead: approving it again after the 5-minute hold looks for it in
+  SAP before posting. The "approved" notifications to a mobile order's rep and the office are sent once
+  SAP has the order rather than when the button is pressed. A node that stops mid-post leaves the request
+  for the next pass, which finds the order in SAP if the create had already gone.
+  `POST /api/SalesOrder/{id}/approve` returns the order with `sapPostRequestedAt` set while the post is
+  owed. Van orders still post themselves straight after they are saved.
+
 - **The van handset's invoice history is read whole behind the call, not in front of it.** When a van's
   window of invoices was last read whole from SAP over an hour ago, `POST /api/vansales/order/history`
   now answers from the held window topped up with new invoices, and reads the whole window again in

@@ -46,6 +46,16 @@ public class SalesOrderDto
     public int? InvoiceSapDocNum { get; set; }
     public bool IsSynced { get; set; }
     public string? SyncError { get; set; }
+
+    /// <summary>
+    /// When the order was approved and queued for its post to SAP; null when no post is waiting.
+    /// The order stays Draft or Pending until SAP has it.
+    /// </summary>
+    public DateTime? SapPostRequestedAt { get; set; }
+
+    /// <summary>Whether the order is approved and waiting for, or in, its post to SAP.</summary>
+    public bool IsPostingToSap => SapPostRequestedAt.HasValue;
+
     public SalesOrderSource Source { get; set; }
     public string? MerchandiserNotes { get; set; }
     public string? DeviceInfo { get; set; }

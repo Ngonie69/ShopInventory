@@ -236,6 +236,30 @@ public class SalesOrderActionsTests
     }
 
     /// <summary>
+    /// An order approved and waiting for its post to SAP offers nothing either: the API refuses an
+    /// edit, status change or delete of it until the post settles, and approving it again only
+    /// returns it as it stands.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(AllStatuses))]
+    public void An_order_posting_to_SAP_offers_nothing(SalesOrderStatus status)
+    {
+        var order = new SalesOrderDto
+        {
+            Status = status,
+            IsSynced = false,
+            SapPostRequestedAt = new DateTime(2026, 12, 10, 6, 0, 0, DateTimeKind.Utc)
+        };
+
+        Assert.False(SalesOrderActions.CanApprove(order));
+        Assert.False(SalesOrderActions.CanEdit(order));
+        Assert.False(SalesOrderActions.CanReject(order));
+        Assert.False(SalesOrderActions.CanCancel(order));
+        Assert.False(SalesOrderActions.CanRestoreToDraft(order));
+        Assert.False(SalesOrderActions.CanDelete(order));
+    }
+
+    /// <summary>
     /// The DTO overloads are what the pages actually call, so each must be its status counterpart
     /// plus the synced guard and nothing else.
     /// </summary>
