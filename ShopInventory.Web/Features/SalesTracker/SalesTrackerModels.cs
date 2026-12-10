@@ -1,4 +1,4 @@
-// Mirrors ShopInventory/Features/SalesTracker: the targets, the email schedule and a send's result.
+// Mirrors ShopInventory/Features/SalesTracker: the tracker report, the targets, the email schedule and a send's result.
 // Nullability matches the API exactly.
 
 using System.Globalization;
@@ -99,4 +99,150 @@ public sealed class SalesTrackerEmailResult
     public List<string> Failed { get; set; } = [];
     public bool Skipped { get; set; }
     public string? SkipReason { get; set; }
+}
+
+/// <summary>
+/// Every shop and vending centre against its month's target: one day, the month to date, and every day of
+/// the month so far. Mirrors the API's <c>SalesTrackerReport</c>; money is US dollars with VAT.
+/// </summary>
+public sealed class SalesTrackerReport
+{
+    public DateTime Month { get; set; }
+    public DateTime AsOf { get; set; }
+    public int DaysInMonth { get; set; }
+
+    /// <summary>True when <see cref="AsOf"/> is the month's last day: the month's final figures.</summary>
+    public bool IsFinal { get; set; }
+
+    public bool HasTargets { get; set; }
+    public List<SalesTrackerOutlet> Shops { get; set; } = [];
+    public List<SalesTrackerOutlet> Vending { get; set; } = [];
+    public SalesTrackerOutlet ShopsTotal { get; set; } = new();
+    public SalesTrackerOutlet VendingTotal { get; set; } = new();
+    public SalesTrackerOutlet GrandTotal { get; set; } = new();
+    public List<SalesTrackerVendingProductivity> Productivity { get; set; } = [];
+    public SalesTrackerProductLines ProductLines { get; set; } = new();
+    public List<SalesTrackerCurrencyAmount> OtherCurrencies { get; set; } = [];
+    public DateTime GeneratedAtUtc { get; set; }
+}
+
+/// <summary>One shop, one vending centre, or a total of them. Target-based figures are null without a target.</summary>
+public sealed class SalesTrackerOutlet
+{
+    /// <summary>"shops", "vending" or "total".</summary>
+    public string Business { get; set; } = string.Empty;
+
+    /// <summary>A shop's warehouse or a vending centre's business partner; empty on a total.</summary>
+    public string Code { get; set; } = string.Empty;
+
+    public string Label { get; set; } = string.Empty;
+    public bool HasTarget { get; set; }
+    public decimal? ContributionPercent { get; set; }
+    public decimal? TargetExclVat { get; set; }
+    public decimal? TargetInclVat { get; set; }
+    public int? TargetDays { get; set; }
+    public decimal? DailyTarget { get; set; }
+    public int TradingDaysInMonth { get; set; }
+    public int TradingDaysElapsed { get; set; }
+    public int TradingDaysRemaining { get; set; }
+    public SalesTrackerFigures Day { get; set; } = new();
+    public SalesTrackerFigures MonthToDate { get; set; } = new();
+    public decimal? MonthAchievedPercent { get; set; }
+    public decimal? RemainingTarget { get; set; }
+    public decimal? RequiredPerTradingDay { get; set; }
+    public decimal? ProjectedMonth { get; set; }
+    public List<SalesTrackerDay> Days { get; set; } = [];
+}
+
+public sealed class SalesTrackerFigures
+{
+    public decimal? Target { get; set; }
+    public decimal Actual { get; set; }
+    public decimal? Variance { get; set; }
+    public decimal? AchievedPercent { get; set; }
+}
+
+/// <summary>One day of the month and the running totals to the end of it.</summary>
+public sealed class SalesTrackerDay
+{
+    public DateTime Date { get; set; }
+    public bool IsTradingDay { get; set; }
+    public decimal? Target { get; set; }
+    public decimal Actual { get; set; }
+    public decimal? CumulativeTarget { get; set; }
+    public decimal CumulativeActual { get; set; }
+    public decimal? CumulativeVariance { get; set; }
+    public decimal? CumulativePercent { get; set; }
+}
+
+/// <summary>One vending centre's vendors, or all of them when <see cref="Code"/> is empty.</summary>
+public sealed class SalesTrackerVendingProductivity
+{
+    public string Code { get; set; } = string.Empty;
+    public string Label { get; set; } = string.Empty;
+    public int ActiveVendors { get; set; }
+    public int VendorsOnDay { get; set; }
+    public decimal DaySales { get; set; }
+    public decimal? AveragePerVendorOnDay { get; set; }
+    public decimal? RequiredPerVendorOnDay { get; set; }
+    public int VendorDaysToDate { get; set; }
+    public int DaysTradedToDate { get; set; }
+    public decimal? AverageVendorsPerDay { get; set; }
+    public decimal MonthToDate { get; set; }
+    public decimal? AveragePerVendorDay { get; set; }
+    public decimal? TargetPerVendorDay { get; set; }
+    public decimal? RequiredPerVendorDay { get; set; }
+    public List<SalesTrackerVendor> Vendors { get; set; } = [];
+}
+
+public sealed class SalesTrackerVendor
+{
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public int DaysTraded { get; set; }
+    public decimal MonthToDate { get; set; }
+    public decimal AveragePerDay { get; set; }
+    public decimal DaySales { get; set; }
+}
+
+/// <summary>A followed set of products — the new Shamiso flavours — sold at each outlet.</summary>
+public sealed class SalesTrackerProductLines
+{
+    public string Name { get; set; } = string.Empty;
+    public List<SalesTrackerProduct> Products { get; set; } = [];
+    public List<SalesTrackerProductOutlet> Outlets { get; set; } = [];
+    public SalesTrackerProductOutlet Total { get; set; } = new();
+}
+
+public sealed class SalesTrackerProduct
+{
+    public string ItemCode { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+}
+
+public sealed class SalesTrackerProductOutlet
+{
+    public string Business { get; set; } = string.Empty;
+    public string Code { get; set; } = string.Empty;
+    public string Label { get; set; } = string.Empty;
+    public List<SalesTrackerProductCell> Cells { get; set; } = [];
+    public decimal DayUnits { get; set; }
+    public decimal MonthUnits { get; set; }
+    public decimal MonthValueExclVat { get; set; }
+}
+
+public sealed class SalesTrackerProductCell
+{
+    public string ItemCode { get; set; } = string.Empty;
+    public decimal DayUnits { get; set; }
+    public decimal MonthUnits { get; set; }
+    public decimal MonthValueExclVat { get; set; }
+}
+
+/// <summary>An outlet's takings in a currency other than dollars over the month so far, in none of the figures.</summary>
+public sealed class SalesTrackerCurrencyAmount
+{
+    public string Label { get; set; } = string.Empty;
+    public string Currency { get; set; } = string.Empty;
+    public decimal Amount { get; set; }
 }
