@@ -105,7 +105,7 @@ public sealed class SalesTrackerController(ISender mediator) : ApiControllerBase
         return result.Match(Ok, Problem);
     }
 
-    /// <summary>Emails the tracker now: daily for a day (yesterday by default), or monthly for a month (last month by default).</summary>
+    /// <summary>Emails the tracker now: daily for a day (today so far by default), or monthly for a month (last month by default).</summary>
     [HttpPost("email")]
     [ProducesResponseType(typeof(SalesTrackerEmailResult), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

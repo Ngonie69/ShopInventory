@@ -19,10 +19,10 @@ namespace ShopInventory.Features.SalesTracker.Commands.SendSalesTrackerEmail;
 /// else their copy and the result says exactly who did not get it.
 /// </para>
 /// <para>
-/// A scheduled send remembers the day it last sent for. The job runs every morning, so a morning the
-/// server was down is caught up the next — for <see cref="CatchUpDays"/> days — and the daily email goes
-/// out for yesterday only, so a missed day is not sent late as if it were news. When the monthly report is
-/// on, the daily email for a month's last day is not sent: the final report on the 1st is those figures.
+/// A scheduled send remembers the day it last sent for. The daily email goes out at 17:30 for today only,
+/// so a missed evening is not sent late as if it were news; the next evening's month to date carries its
+/// sales. The monthly report's trigger fires every morning, so a 1st the server was down is caught up the
+/// next — for <see cref="CatchUpDays"/> days.
 /// </para>
 /// </remarks>
 public sealed class SendSalesTrackerEmailHandler(
@@ -133,14 +133,9 @@ public sealed class SendSalesTrackerEmailHandler(
                 : (today - asOf).Days > CatchUpDays ? $"the month ended more than {CatchUpDays} days ago" : null;
         }
 
-        if (asOf != today.AddDays(-1))
-        {
-            return "a daily email only goes out for yesterday";
-        }
-
-        return schedule.MonthlyEnabled && asOf.AddDays(1).Day == 1
-            ? "the final monthly report covers the month's last day"
-            : null;
+        // The month's last day goes out too, monthly report or not: at 17:30 it is the day so far, and the
+        // final report the next morning has the whole day.
+        return asOf != today ? "a daily email only goes out for today" : null;
     }
 
     private static string Subject(string cadence, SalesTrackerReport tracker)

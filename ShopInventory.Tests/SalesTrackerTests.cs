@@ -352,30 +352,36 @@ public sealed class SalesTrackerTests : IDisposable
     // ── The emails ─────────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public async Task The_daily_email_goes_once_for_yesterday_with_the_workbook()
+    public async Task The_daily_email_goes_once_at_17_30_for_today_so_far_with_the_workbook()
     {
+        var wednesday = Tuesday.AddDays(1);
         SeedTargets();
-        AddSale(Tuesday, SaleSourceSystems.ShopTill, "KEFSHOP", "CIS006", 4000m);
+        AddSale(Tuesday, SaleSourceSystems.ShopTill, "KEFSHOP", "CIS006", 1500m);
+        AddSale(wednesday, SaleSourceSystems.ShopTill, "KEFSHOP", "CIS006", 4000m);
         await _context.SaveChangesAsync();
         await SaveScheduleAsync(daily: true, monthly: true, "md@example.com", "finance@example.com");
 
+        // Wednesday 9 December 2026, 17:30 CAT.
+        _clock.Advance(new DateTimeOffset(2026, 12, 9, 15, 30, 0, TimeSpan.Zero) - _clock.GetUtcNow());
         var first = await SendAsync(SalesTrackerEmailCadence.Daily);
         var second = await SendAsync(SalesTrackerEmailCadence.Daily);
 
-        Assert.Equal(Tuesday, first.Value.AsOf);
+        Assert.Equal(wednesday, first.Value.AsOf);
         Assert.Equal(["md@example.com", "finance@example.com"], first.Value.SentTo);
         Assert.True(second.Value.Skipped);
         Assert.Equal(2, _email.Sent.Count);
 
         var (_, subject, body, attachments) = _email.Sent[0];
-        Assert.StartsWith("Daily sales tracker: Tue 8 Dec 2026", subject);
+        Assert.StartsWith("Daily sales tracker: Wed 9 Dec 2026", subject);
+        Assert.Contains("Wednesday 9 December 2026, to 17:30 · day 9 of 31", body);
         Assert.Contains("Kefalos Factory Shop", body);
         Assert.Contains("$4,000.00", body);
+        Assert.Contains("$5,500.00", body);
         Assert.Contains("Vending productivity per vendor", body);
         Assert.Contains("Shamiso new flavours", body);
 
         var (content, fileName, _) = Assert.Single(attachments);
-        Assert.Equal("sales-tracker-2026-12-08.xlsx", fileName);
+        Assert.Equal("sales-tracker-2026-12-09.xlsx", fileName);
         using var workbook = new XLWorkbook(new MemoryStream(content));
         Assert.Equal(
             ["Summary", "Daily", "Day by day", "Vending productivity", "Vendors", "Shamiso", "Targets"],
@@ -383,17 +389,21 @@ public sealed class SalesTrackerTests : IDisposable
     }
 
     [Fact]
-    public void The_monthly_report_goes_after_the_month_and_replaces_the_daily_for_its_last_day()
+    public void The_monthly_report_goes_after_the_month_and_the_daily_goes_for_today_only()
     {
         var both = new SalesTrackerEmailSchedule(true, true, ["md@example.com"], null, null, null, null);
-        var dailyOnly = both with { MonthlyEnabled = false };
         var firstOfJanuary = new DateTime(2027, 1, 1);
         var newYearsEve = new DateTime(2026, 12, 31);
 
         Assert.Equal(newYearsEve, SalesTrackerEmailCadence.AsOf(SalesTrackerEmailCadence.Monthly, null, firstOfJanuary));
         Assert.Null(SendSalesTrackerEmailHandler.WhyNot(SalesTrackerEmailCadence.Monthly, both, firstOfJanuary, newYearsEve));
-        Assert.NotNull(SendSalesTrackerEmailHandler.WhyNot(SalesTrackerEmailCadence.Daily, both, firstOfJanuary, newYearsEve));
-        Assert.Null(SendSalesTrackerEmailHandler.WhyNot(SalesTrackerEmailCadence.Daily, dailyOnly, firstOfJanuary, newYearsEve));
+
+        // The daily is today's: a day gone is not sent late, and the month's last day still goes out at
+        // 17:30 with the monthly report on, since the final report the next morning has the whole day.
+        Assert.Equal(newYearsEve, SalesTrackerEmailCadence.AsOf(SalesTrackerEmailCadence.Daily, null, newYearsEve));
+        Assert.Null(SendSalesTrackerEmailHandler.WhyNot(SalesTrackerEmailCadence.Daily, both, newYearsEve, newYearsEve));
+        Assert.Equal("a daily email only goes out for today",
+            SendSalesTrackerEmailHandler.WhyNot(SalesTrackerEmailCadence.Daily, both, firstOfJanuary, newYearsEve));
 
         // Mid-month the monthly cadence would be the month so far, which is never sent on schedule.
         var midMonth = SalesTrackerEmailCadence.AsOf(SalesTrackerEmailCadence.Monthly, Tuesday, Tuesday.AddDays(1));
@@ -411,14 +421,27 @@ public sealed class SalesTrackerTests : IDisposable
         await SaveScheduleAsync(daily: true, monthly: true, "md@example.com");
 
         var monthly = await SendAsync(SalesTrackerEmailCadence.Monthly);
-        var daily = await SendAsync(SalesTrackerEmailCadence.Daily);
 
         Assert.False(monthly.Value.Skipped);
-        Assert.True(daily.Value.Skipped);
         var (_, subject, body, attachments) = Assert.Single(_email.Sent);
         Assert.StartsWith("Monthly sales report: December 2026", subject);
         Assert.Contains("final, all 31 days", body);
         Assert.Equal("sales-report-2026-12.xlsx", attachments[0].fileName);
+    }
+
+    [Fact]
+    public void The_daily_tracker_fires_at_17_30_and_the_monthly_report_at_07_45_CAT()
+    {
+        Assert.Equal(SalesTrackerEmailCadence.Daily, SalesTrackerEmailJob.CadenceFor($"{SalesTrackerEmailJob.DailyTriggerName}-trigger"));
+        Assert.Equal(SalesTrackerEmailCadence.Monthly, SalesTrackerEmailJob.CadenceFor($"{SalesTrackerEmailJob.JobName}-trigger"));
+
+        // From Wednesday 9 December 2026, 12:00 CAT.
+        var noon = new DateTimeOffset(2026, 12, 9, 10, 0, 0, TimeSpan.Zero);
+        Assert.Equal(new DateTimeOffset(2026, 12, 9, 15, 30, 0, TimeSpan.Zero), NextFire(SalesTrackerEmailJob.DailySchedule, noon));
+        Assert.Equal(new DateTimeOffset(2026, 12, 10, 5, 45, 0, TimeSpan.Zero), NextFire(SalesTrackerEmailJob.MonthlySchedule, noon));
+
+        static DateTimeOffset? NextFire(string cron, DateTimeOffset after) =>
+            new Quartz.CronExpression(cron) { TimeZone = QuartzConfiguration.CatTimeZone }.GetNextValidTimeAfter(after);
     }
 
     [Fact]

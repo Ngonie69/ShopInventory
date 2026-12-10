@@ -12,7 +12,7 @@
    in a sandboxed frame so neither the app's styles nor anything in it can reach across. The Excel it
    attaches downloads from the same bar.
    Targets: each shop and vending centre's month, with VAT and before it, and the days it is spread over.
-   Emails: the daily tracker at 07:45 for yesterday, the final month-end report on the 1st, and who gets them.
+   Emails: the daily tracker at 17:30 for today so far, the final month-end report on the 1st at 07:45, and who gets them.
 
    Carried by the `str-` block in wwwroot/css/van-sales.css on the shared `vs-` chrome. *@
 
@@ -25,7 +25,7 @@
             <p class="vs-subtitle">
                 Each shop and vending centre against its month's target, day by day and cumulatively, with
                 each vending centre's average per vendor and the Shamiso new flavours. The same tracker goes out
-                by email every morning, and as a final report when the month ends.
+                by email every day at 17:30, and as a final report when the month ends.
             </p>
         </div>
     </div>
@@ -309,7 +309,7 @@
                         <input type="checkbox" id="str-daily-on" @bind="dailyOn" disabled="@scheduleSaving" />
                         <span>
                             <b>Daily tracker</b>
-                            <span class="str-check-note">Every morning at 07:45: the month to yesterday, each shop and vending centre against its target that day and so far.</span>
+                            <span class="str-check-note">Every day at 17:30: the month to today, each shop and vending centre against its target for the day and so far. Sales rung up after 17:30 show in the next day's month to date.</span>
                             @if (schedule.LastDailySentFor is { } lastDaily)
                             {
                                 <span class="str-check-note">Last sent for @lastDaily.ToString("ddd d MMM yyyy", Invariant).</span>
@@ -321,7 +321,7 @@
                         <input type="checkbox" id="str-monthly-on" @bind="monthlyOn" disabled="@scheduleSaving" />
                         <span>
                             <b>Month-end report</b>
-                            <span class="str-check-note">On the 1st at 07:45: the month just ended, final. While it is on, the daily tracker skips the month's last day, which would be the same figures.</span>
+                            <span class="str-check-note">On the 1st at 07:45: the month just ended, final, every sale of its last day included.</span>
                             @if (schedule.LastMonthlySentFor is { } lastMonthly)
                             {
                                 <span class="str-check-note">Last sent for @lastMonthly.ToString("MMMM yyyy", Invariant).</span>
@@ -351,14 +351,14 @@
                 <section class="str-card" aria-labelledby="str-now">
                     <h3 class="str-card-title" id="str-now">Send now</h3>
                     <p class="str-check-note">
-                        To the saved recipients, whether or not the schedule is on. A send now does not stop the
-                        morning's email.
+                        To the saved recipients, whether or not the schedule is on. Today's tracker is the day so
+                        far. A send now does not stop the scheduled email.
                     </p>
                     <div class="vs-actions str-card-actions">
                         <button type="button" class="vs-btn" id="str-send-daily" @onclick="() => SendNowAsync(SalesTrackerApi.Daily)"
                                 disabled="@(sending is not null || schedule.Recipients.Count == 0)">
                             <i class="ph ph-paper-plane-tilt" aria-hidden="true"></i>
-                            @(sending == SalesTrackerApi.Daily ? "Sending…" : $"Send {Yesterday.ToString("ddd d MMM", Invariant)}'s tracker")
+                            @(sending == SalesTrackerApi.Daily ? "Sending…" : "Send today's tracker")
                         </button>
                         <button type="button" class="vs-btn" id="str-send-monthly" @onclick="() => SendNowAsync(SalesTrackerApi.Monthly)"
                                 disabled="@(sending is not null || schedule.Recipients.Count == 0)">

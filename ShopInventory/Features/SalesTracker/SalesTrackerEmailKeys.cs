@@ -8,7 +8,7 @@ namespace ShopInventory.Features.SalesTracker;
 /// <summary>The two sales tracker emails and the days each covers.</summary>
 public static class SalesTrackerEmailCadence
 {
-    /// <summary>Every morning: the month so far, to yesterday.</summary>
+    /// <summary>Every day at 17:30: the month so far, to today.</summary>
     public const string Daily = "daily";
 
     /// <summary>On the 1st: the month just ended, final.</summary>
@@ -20,18 +20,18 @@ public static class SalesTrackerEmailCadence
     public static bool IsKnown(string? cadence) => cadence is Daily or Monthly;
 
     /// <summary>
-    /// The last day an email covers. Daily: <paramref name="asked"/>, else yesterday. Monthly: the last day of
-    /// <paramref name="asked"/>'s month, else of last month — but never past yesterday, so a monthly report
+    /// The last day an email covers. Daily: <paramref name="asked"/>, else today, so far. Monthly: the last day
+    /// of <paramref name="asked"/>'s month, else of last month — but never past yesterday, so a monthly report
     /// asked for the month still running is that month to date.
     /// </summary>
     public static DateTime AsOf(string cadence, DateTime? asked, DateTime todayCat)
     {
-        var yesterday = todayCat.Date.AddDays(-1);
         if (cadence == Daily)
         {
-            return (asked ?? yesterday).Date;
+            return (asked ?? todayCat).Date;
         }
 
+        var yesterday = todayCat.Date.AddDays(-1);
         var month = SalesTrackerCalendar.MonthOf(asked ?? SalesTrackerCalendar.MonthOf(todayCat).AddDays(-1));
         var last = month.AddMonths(1).AddDays(-1);
         return last <= yesterday ? last : yesterday;
