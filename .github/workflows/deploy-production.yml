@@ -26,12 +26,7 @@ on:
         options: [Both, API, Web]
         default: Both
 
-# Queue, never cancel. Two publishes racing for the same IIS slots is the one thing blue-green
-# cannot absorb, and cancelling a run mid-cutover would leave a site half-swapped with no one
-# watching.
-concurrency:
-  group: deploy-production
-  cancel-in-progress: false
+# The one-at-a-time rule is on the deploy job below, not here: see the comment there.
 
 permissions:
   contents: read
@@ -118,6 +113,21 @@ jobs:
       name: production
       url: https://sis.kefaloscheese.com
     timeout-minutes: 60
+    # One deploy at a time, never cancelled once running. Two publishes racing for the same IIS slots
+    # is the one thing blue-green cannot absorb, and cancelling a run mid-cutover would leave a site
+    # half-swapped with no one watching.
+    #
+    # On this job rather than the whole workflow because GitHub keeps only ONE pending run per group:
+    # a newer one cancels whichever is waiting. At workflow level every run joined the queue, including
+    # the ones the decide job holds for the evening. On 10 December 2026 a merge's Tests run queued one
+    # of those behind a running deploy and cancelled a deploy started by hand, which never ran. A job
+    # skipped by its `if` never joins the group, so only runs that will deploy wait here. Two that will
+    # can still meet behind a running one: the newer replaces the older, normally with the same or a
+    # later commit of main, but perhaps another target. If you start one by hand while another runs,
+    # check afterwards that it did not end `cancelled`.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
 
     steps:
       - name: Checkout the commit that passed
