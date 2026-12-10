@@ -97,6 +97,33 @@ public sealed class ManagementSalesReportTests : IDisposable
         Assert.Equal(60m, middle.ComparedTotalAmount);
     }
 
+    /// <summary>
+    /// Keyed in on the 6th with the 4th chosen as its SAP posting day: it is the 4th's takings, as in SAP.
+    /// A sale keyed in after the period for a day inside it counts, and one keyed in inside the period for
+    /// a day before it does not.
+    /// </summary>
+    [Fact]
+    public async Task A_sale_backdated_at_the_till_counts_on_its_posting_day()
+    {
+        var backdated = Vend(100m, To);
+        backdated.PostingDate = From;
+        Add(backdated);
+        var keyedInAfter = Vend(30m, To.AddDays(1));
+        keyedInAfter.PostingDate = To;
+        Add(keyedInAfter);
+        var forTheDayBefore = Vend(60m, From);
+        forTheDayBefore.PostingDate = PreviousDay;
+        Add(forTheDayBefore);
+
+        var usd = Dollars(await RunAsync());
+
+        Assert.Equal(130m, usd.Summary.TotalAmount);
+        Assert.Equal(60m, usd.Summary.PreviousTotalAmount);
+        Assert.Equal(
+            new[] { (From, 100m), (From.AddDays(1), 0m), (To, 30m) },
+            usd.ByDay.Select(day => (day.Date, day.TotalAmount)));
+    }
+
     [Fact]
     public async Task A_change_from_nothing_is_not_a_percentage()
     {

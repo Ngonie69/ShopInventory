@@ -129,7 +129,8 @@ public sealed class GetRouteCustomerSalesHandler(
             // read by ReadOnlineSalesAsync below as the confirmed reservation it posted from. Counting the
             // receipt row as well would show the shop every online sale twice and double its takings.
             .Where(sale => sale.SourceSystem != SaleSourceSystems.VanSalesOnline)
-            .Where(sale => sale.DocDate >= from && sale.DocDate <= to)
+            // On the posting day a till chose, if it chose one: see DesktopSaleEntity.PostingDate.
+            .Where(sale => (sale.PostingDate ?? sale.DocDate) >= from && (sale.PostingDate ?? sale.DocDate) <= to)
             .Where(sale => sale.RouteCustomerId == customer.Id ||
                 (sale.RouteCustomerId == null &&
                  sale.RouteCustomerCode == customer.Code &&
@@ -140,7 +141,7 @@ public sealed class GetRouteCustomerSalesHandler(
         {
             Source = RouteCustomerSaleSource.OfflineVanSale,
             Reference = sale.ExternalReferenceId,
-            SoldAt = sale.DocDate,
+            SoldAt = sale.PostingDate ?? sale.DocDate,
             Currency = RouteCustomerSalesReporting.NormalizeCurrency(sale.Currency),
             Total = sale.TotalAmount,
             VatAmount = sale.VatAmount,

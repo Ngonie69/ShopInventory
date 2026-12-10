@@ -79,7 +79,7 @@ public sealed class GetCounterMonthOnMonthHandler(ApplicationDbContext db, IAudi
         {
             var from = month;
             var to = month.AddMonths(1);
-            var sales = Counters().Where(s => s.DocDate >= from && s.DocDate < to);
+            var sales = Counters().Where(s => (s.PostingDate ?? s.DocDate) >= from && (s.PostingDate ?? s.DocDate) < to);
 
             var credited = await CreditedSales.InAsync(db, sales, cancellationToken);
             var creditedByTender = credited
@@ -158,7 +158,7 @@ public sealed class GetCounterMonthOnMonthHandler(ApplicationDbContext db, IAudi
 
             var dayCells = await sales
                 .GroupBy(s => new { s.SourceSystem, s.WarehouseCode })
-                .Select(g => new { g.Key.SourceSystem, g.Key.WarehouseCode, Days = g.Select(s => s.DocDate).Distinct().Count() })
+                .Select(g => new { g.Key.SourceSystem, g.Key.WarehouseCode, Days = g.Select(s => s.PostingDate ?? s.DocDate).Distinct().Count() })
                 .ToListAsync(cancellationToken);
 
             // A place that sells under two sources (a legacy row, say) traded on the busier source's days at
@@ -172,7 +172,7 @@ public sealed class GetCounterMonthOnMonthHandler(ApplicationDbContext db, IAudi
 
         var firstSales = (await Counters()
                 .GroupBy(s => new { s.SourceSystem, s.WarehouseCode })
-                .Select(g => new { g.Key.SourceSystem, g.Key.WarehouseCode, First = g.Min(s => s.DocDate) })
+                .Select(g => new { g.Key.SourceSystem, g.Key.WarehouseCode, First = g.Min(s => s.PostingDate ?? s.DocDate) })
                 .ToListAsync(cancellationToken))
             .GroupBy(c => (Business: SaleBusinesses.Of(c.SourceSystem), Warehouse: c.WarehouseCode ?? ""))
             .ToDictionary(g => g.Key, g => g.Min(c => c.First));

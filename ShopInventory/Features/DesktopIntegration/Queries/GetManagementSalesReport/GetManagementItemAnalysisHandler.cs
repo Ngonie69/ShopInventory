@@ -141,7 +141,7 @@ public sealed class GetManagementItemAnalysisHandler(
             .SelectMany(s => s.Lines.Where(line => line.ItemCode == itemCode), (s, line) => new
             {
                 s.Currency,
-                s.DocDate,
+                DocDate = s.PostingDate ?? s.DocDate,
                 s.WarehouseCode,
                 s.CardCode,
                 s.SourceSystem,

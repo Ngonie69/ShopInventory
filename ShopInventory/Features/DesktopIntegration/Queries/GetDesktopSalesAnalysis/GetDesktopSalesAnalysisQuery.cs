@@ -12,7 +12,8 @@ namespace ShopInventory.Features.DesktopIntegration.Queries.GetDesktopSalesAnaly
 /// may be read, a caller confined to one shop is narrowed to it when no warehouse is named, and naming
 /// another shop's is refused.
 ///
-/// The dates are the sales' business dates (<c>DocDate</c>), both inclusive. Omitting both analyses today
+/// The dates are the sales' business dates, both inclusive: the SAP posting day a till chose, if it chose
+/// one, else <c>DocDate</c> (see <c>DesktopSaleEntity.PostingDate</c>). Omitting both analyses today
 /// in CAT; omitting only the end runs to today.
 ///
 /// <c>SourceSystem</c> selects one source. Null reads the counters — every source but the two a van

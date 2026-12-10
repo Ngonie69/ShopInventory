@@ -74,7 +74,7 @@ internal static class ManagementSalesRollup
     /// </summary>
     public static IQueryable<DesktopSaleEntity> Sales(ApplicationDbContext db, Window window, DateTime start, DateTime end)
     {
-        var sales = db.DesktopSales.AsNoTracking().Where(s => s.DocDate >= start && s.DocDate <= end);
+        var sales = db.DesktopSales.AsNoTracking().Where(s => (s.PostingDate ?? s.DocDate) >= start && (s.PostingDate ?? s.DocDate) <= end);
         if (window.SourceSystem is not null)
         {
             sales = sales.Where(s => s.SourceSystem == window.SourceSystem);

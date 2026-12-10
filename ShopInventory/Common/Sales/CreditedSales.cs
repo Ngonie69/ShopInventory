@@ -10,7 +10,10 @@ namespace ShopInventory.Common.Sales;
 /// </summary>
 /// <param name="SaleId">The sale's id, which a credit note number is built from (<c>CN1753</c>).</param>
 /// <param name="Currency">The sale's currency code, as it was rung up; null on an older row that recorded none.</param>
-/// <param name="DocDate">The trading day the sale was rung up on, with no time of day.</param>
+/// <param name="DocDate">
+/// The day the sale is reported on, with no time of day: the SAP posting day its till chose, if it chose
+/// one, else the trading day it was rung up on (see <see cref="DesktopSaleEntity.PostingDate"/>).
+/// </param>
 /// <param name="CreatedAt">When the sale was recorded, in UTC.</param>
 /// <param name="WarehouseCode">The warehouse the sale was made from: the shop's, the vending depot's or the van's.</param>
 /// <param name="CardCode">The business partner account the sale posts against; for a van sale, the van's own account rather than the shop that bought.</param>
@@ -93,7 +96,7 @@ public static class CreditedSales
                 s.Id,
                 s.SapDocEntry,
                 s.Currency,
-                s.DocDate,
+                DocDate = s.PostingDate ?? s.DocDate,
                 s.CreatedAt,
                 s.WarehouseCode,
                 s.CardCode,
