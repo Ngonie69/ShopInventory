@@ -338,6 +338,37 @@ public sealed class RouteCustomerSalesReportTests : IDisposable
         Assert.Equal("VAN010-INV-2", detail.Sales.Single().Reference);
     }
 
+    /// <summary>
+    /// A till that keys in yesterday's trading today and chooses yesterday as the SAP posting day has
+    /// put the sale on yesterday in SAP. The vending outlet cards and the vendor's own page read it on
+    /// that day too, and not on the day it was keyed in.
+    /// </summary>
+    [Fact]
+    public async Task A_sale_backdated_at_the_till_is_reported_on_its_posting_day()
+    {
+        var keyedIn = new DateTime(2026, 12, 10);
+        var postedFor = keyedIn.AddDays(-1);
+
+        var sale = BuildUpload("VAN010-INV-1", "TUCK01");
+        sale.SoldAt = keyedIn.AddHours(11);
+        await IngestAsync(sale);
+        await _context.DesktopSales.ExecuteUpdateAsync(set => set.SetProperty(row => row.PostingDate, (DateTime?)postedFor));
+
+        var onPostingDay = (await SummaryAsync(from: postedFor, to: postedFor)).Routes.Single();
+        var onDayKeyedIn = (await SummaryAsync(from: keyedIn, to: keyedIn)).Routes.Single();
+
+        Assert.Equal(1, onPostingDay.SaleCount);
+        Assert.Equal(100m, onPostingDay.TotalsByCurrency.Single().Gross);
+        var tuckShop = onPostingDay.Customers.Single(customer => customer.Code == "TUCK01");
+        Assert.Equal(1, tuckShop.LineCount);
+        Assert.Equal(postedFor, tuckShop.LastSaleAt);
+        Assert.Equal(0, onDayKeyedIn.SaleCount);
+
+        var detail = await DrillDownAsync(_tuckShopId, from: postedFor, to: postedFor);
+        Assert.Equal(postedFor, Assert.Single(detail.Sales).SoldAt);
+        Assert.Equal(0, (await DrillDownAsync(_tuckShopId, from: keyedIn, to: keyedIn)).SaleCount);
+    }
+
     // --- The route summary and dormancy ---
 
     /// <summary>

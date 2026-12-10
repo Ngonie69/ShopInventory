@@ -288,6 +288,33 @@ public sealed class SalesTrackerTests : IDisposable
         Assert.Equal([4m, 1m], shamiso.Cells.Select(cell => cell.MonthUnits));
     }
 
+    /// <summary>
+    /// A vending till keyed in Tuesday's settlement on Wednesday and chose Tuesday as its SAP posting day.
+    /// SAP has it on Tuesday, so the tracker does too, and Wednesday does not count it a second time.
+    /// </summary>
+    [Fact]
+    public async Task A_sale_backdated_at_the_till_counts_on_its_posting_day()
+    {
+        SeedTargets();
+        _context.RouteCustomers.Add(new RouteCustomerEntity { AssignedBusinessPartnerCode = "MAC006", Code = "VMM001", Name = "Farai", IsActive = true });
+        AddSale(Tuesday, SaleSourceSystems.Vending, "CORMACH", "MAC006", 100m, vendor: ("VMM001", "Farai"));
+        AddSale(Tuesday.AddDays(1), SaleSourceSystems.Vending, "CORMACH", "MAC006", 54.24m, vendor: ("VMM001", "Farai"),
+            lines: [("ICS024", 2m, 47.17m)], postingDate: Tuesday);
+        await _context.SaveChangesAsync();
+
+        var handler = new GetSalesTrackerHandler(_context, _clock);
+        var tuesday = (await handler.Handle(new GetSalesTrackerQuery(Tuesday), CancellationToken.None)).Value;
+        var wednesday = (await handler.Handle(new GetSalesTrackerQuery(Tuesday.AddDays(1)), CancellationToken.None)).Value;
+
+        var machipisa = tuesday.Vending.Single(outlet => outlet.Code == "MAC006");
+        Assert.Equal(154.24m, machipisa.Day.Actual);
+        Assert.Equal(2m, tuesday.ProductLines.Outlets.Single(outlet => outlet.Code == "MAC006").Cells[0].DayUnits);
+
+        var nextDay = wednesday.Vending.Single(outlet => outlet.Code == "MAC006");
+        Assert.Equal(0m, nextDay.Day.Actual);
+        Assert.Equal(154.24m, nextDay.MonthToDate.Actual);
+    }
+
     // ── Targets ────────────────────────────────────────────────────────────────────────────
 
     [Fact]
@@ -457,7 +484,8 @@ public sealed class SalesTrackerTests : IDisposable
 
     private void AddSale(
         DateTime day, string source, string warehouse, string cardCode, decimal total, string currency = "USD",
-        (string Code, string Name)? vendor = null, (string ItemCode, decimal Quantity, decimal Net)[]? lines = null) =>
+        (string Code, string Name)? vendor = null, (string ItemCode, decimal Quantity, decimal Net)[]? lines = null,
+        DateTime? postingDate = null) =>
         _context.DesktopSales.Add(new DesktopSaleEntity
         {
             ExternalReferenceId = $"TRK-{++_reference}",
@@ -466,6 +494,7 @@ public sealed class SalesTrackerTests : IDisposable
             CardName = cardCode,
             WarehouseCode = warehouse,
             DocDate = day,
+            PostingDate = postingDate,
             TotalAmount = total,
             VatAmount = 0m,
             AmountPaid = total,

@@ -102,6 +102,18 @@ otherwise be surprised.
 
 ### Changed
 
+- **Sales reports count a backdated till sale on the SAP posting date the till chose, not the day it
+  was keyed in.** A sale keyed in on 10 Dec with 9 Dec as its posting date is in SAP on the 9th, and is
+  now on the 9th in the reports too: the vending outlet cards and vendor pages
+  (`/api/route-customers/sales-summary`, the vendor's sales, product mix and product sales), the sales
+  tracker and its emails, the management sales report and its item drill-down, the sales analysis, the
+  month-on-month report, the desktop sales review and the daily sales WhatsApp report. Its credits move
+  with it. A report already sent for the 9th did not have it, and the 10th's no longer will. On the
+  vendor's sales, the sale's `soldAt` is now the posting date. The till's own records stay on the day it
+  was sold: the fiscal receipt and fiscal day, the end-of-day report, cash-ups, consolidation, posting,
+  and the desktop sales list's date filter. Migration `AddDesktopSaleReportDayIndex` adds an index on
+  `COALESCE("PostingDate", "DocDate")`, built concurrently.
+
 - **The Sync special prices button on the Settings page reads SAP's special prices four pages at a
   time.** `POST /api/price/special-prices/sync` (and the desktop integration's
   `prices/special-prices/sync`) read the 8,600-odd special prices with a current header 100 at a time,

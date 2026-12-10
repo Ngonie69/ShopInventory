@@ -185,7 +185,7 @@ public sealed class GetDailySalesWhatsAppReportHandler(
         var next = day.AddDays(1);
         var sales = db.DesktopSales
             .AsNoTracking()
-            .Where(sale => sale.DocDate >= day && sale.DocDate < next && sale.WarehouseCode == warehouse)
+            .Where(sale => (sale.PostingDate ?? sale.DocDate) >= day && (sale.PostingDate ?? sale.DocDate) < next && sale.WarehouseCode == warehouse)
             .InBusiness(SaleBusinesses.Shops);
 
         var takings = await sales
@@ -223,7 +223,7 @@ public sealed class GetDailySalesWhatsAppReportHandler(
         var next = day.AddDays(1);
         var daySales = db.DesktopSales
             .AsNoTracking()
-            .Where(sale => sale.DocDate >= day && sale.DocDate < next);
+            .Where(sale => (sale.PostingDate ?? sale.DocDate) >= day && (sale.PostingDate ?? sale.DocDate) < next);
 
         var shopTakings = await TakingsAsync(daySales.InBusiness(SaleBusinesses.Shops), cancellationToken);
         var vendingTakings = await TakingsAsync(daySales.InBusiness(SaleBusinesses.Vending), cancellationToken);

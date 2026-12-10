@@ -136,7 +136,7 @@ public sealed class GetRouteCustomerProductSalesHandler(
             // copy of the same cart, kept for the receipt, and reading both would double it.
             .Where(line => line.Sale.SourceSystem != SaleSourceSystems.VanSalesOnline)
             .Where(line => line.Sale.RouteCustomerCode != null)
-            .Where(line => line.Sale.DocDate >= from && line.Sale.DocDate <= to);
+            .Where(line => (line.Sale.PostingDate ?? line.Sale.DocDate) >= from && (line.Sale.PostingDate ?? line.Sale.DocDate) <= to);
 
         if (partner is not null)
         {
@@ -160,7 +160,7 @@ public sealed class GetRouteCustomerProductSalesHandler(
                 Quantity = group.Sum(line => line.Quantity),
                 LineTotal = group.Sum(line => line.LineTotal),
                 LineCount = group.Count(),
-                LastSoldAt = group.Max(line => line.Sale.DocDate)
+                LastSoldAt = group.Max(line => line.Sale.PostingDate ?? line.Sale.DocDate)
             })
             .ToListAsync(cancellationToken);
 

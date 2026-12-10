@@ -178,7 +178,7 @@ public sealed class GetDesktopSalesReviewHandler(ApplicationDbContext db, IMedia
 
     private static async Task<List<Cell>> CellsAsync(IQueryable<DesktopSaleEntity> sales, CancellationToken cancellationToken) =>
         (await sales
-            .GroupBy(s => new { s.Currency, s.WarehouseCode, s.DocDate, s.SourceSystem, s.PaymentMethod, s.CreatedBy })
+            .GroupBy(s => new { s.Currency, s.WarehouseCode, DocDate = s.PostingDate ?? s.DocDate, s.SourceSystem, s.PaymentMethod, s.CreatedBy })
             .Select(g => new
             {
                 g.Key.Currency,
@@ -234,7 +234,7 @@ public sealed class GetDesktopSalesReviewHandler(ApplicationDbContext db, IMedia
     private async Task<Dictionary<string, DateTime>> FirstSalesAsync(Window window, CancellationToken cancellationToken) =>
         (await Sales(db, window, Epoch, window.To)
             .GroupBy(s => s.WarehouseCode)
-            .Select(g => new { WarehouseCode = g.Key, First = g.Min(s => s.DocDate) })
+            .Select(g => new { WarehouseCode = g.Key, First = g.Min(s => s.PostingDate ?? s.DocDate) })
             .ToListAsync(cancellationToken))
         .GroupBy(f => f.WarehouseCode ?? string.Empty, StringComparer.OrdinalIgnoreCase)
         .ToDictionary(g => g.Key, g => g.Min(f => f.First).Date, StringComparer.OrdinalIgnoreCase);
@@ -257,7 +257,7 @@ public sealed class GetDesktopSalesReviewHandler(ApplicationDbContext db, IMedia
             {
                 s.Id,
                 s.Currency,
-                s.DocDate,
+                DocDate = s.PostingDate ?? s.DocDate,
                 s.WarehouseCode,
                 s.PaymentMethod,
                 s.CardCode,

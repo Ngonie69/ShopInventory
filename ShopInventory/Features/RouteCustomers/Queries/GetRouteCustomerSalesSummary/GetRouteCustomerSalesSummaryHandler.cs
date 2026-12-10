@@ -199,7 +199,8 @@ public sealed class GetRouteCustomerSalesSummaryHandler(
             // Their row here exists only to carry the receipt the handset signed.
             .Where(sale => sale.SourceSystem != SaleSourceSystems.VanSalesOnline)
             .Where(sale => sale.RouteCustomerCode != null)
-            .Where(sale => sale.DocDate >= from && sale.DocDate <= to);
+            // On the posting day a till chose, if it chose one: see DesktopSaleEntity.PostingDate.
+            .Where(sale => (sale.PostingDate ?? sale.DocDate) >= from && (sale.PostingDate ?? sale.DocDate) <= to);
 
         if (route is not null)
         {
@@ -407,8 +408,8 @@ public sealed class GetRouteCustomerSalesSummaryHandler(
             .Select(group => new
             {
                 group.Key,
-                First = group.Min(sale => sale.DocDate),
-                Last = group.Max(sale => sale.DocDate)
+                First = group.Min(sale => sale.PostingDate ?? sale.DocDate),
+                Last = group.Max(sale => sale.PostingDate ?? sale.DocDate)
             })
             .ToListAsync(cancellationToken);
 
@@ -440,7 +441,8 @@ public sealed class GetRouteCustomerSalesSummaryHandler(
 
         foreach (var row in offline)
         {
-            // DocDate is already a bare trading day in the van's own clock, so it needs no conversion.
+            // DocDate and PostingDate are already bare trading days in the till's own clock, so they need
+            // no conversion.
             Fold(BuildKey(row.Key.RouteCustomerId, row.Key.RouteCustomerCode, row.Key.CardCode),
                 new SaleSpan(row.First.Date, row.Last.Date));
         }
@@ -480,7 +482,8 @@ public sealed class GetRouteCustomerSalesSummaryHandler(
             // Counted by the online arm below instead — see LoadOfflineAggregatesAsync.
             .Where(line => line.Sale.SourceSystem != SaleSourceSystems.VanSalesOnline)
             .Where(line => line.Sale.RouteCustomerCode != null)
-            .Where(line => line.Sale.DocDate >= from && line.Sale.DocDate <= to);
+            .Where(line => (line.Sale.PostingDate ?? line.Sale.DocDate) >= from
+                && (line.Sale.PostingDate ?? line.Sale.DocDate) <= to);
 
         if (route is not null)
         {
@@ -548,7 +551,7 @@ public sealed class GetRouteCustomerSalesSummaryHandler(
             // Counted by the online arm below instead — see LoadOfflineAggregatesAsync.
             .Where(sale => sale.SourceSystem != SaleSourceSystems.VanSalesOnline)
             .Where(sale => sale.RouteCustomerCode != null)
-            .Where(sale => sale.DocDate >= from && sale.DocDate <= to);
+            .Where(sale => (sale.PostingDate ?? sale.DocDate) >= from && (sale.PostingDate ?? sale.DocDate) <= to);
 
         if (route is not null)
         {

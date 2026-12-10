@@ -134,7 +134,7 @@ public sealed class GetManagementSalesReportHandler(
             .GroupBy(s => new
             {
                 s.Currency,
-                s.DocDate,
+                DocDate = s.PostingDate ?? s.DocDate,
                 s.WarehouseCode,
                 s.CardCode,
                 s.SourceSystem,
