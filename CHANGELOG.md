@@ -89,6 +89,29 @@ otherwise be surprised.
 
 ### Changed
 
+- **Choosing a till sale's posting date can be limited to some business partners, and
+  `GET /api/DesktopIntegration/sales/posting-date-policy` now answers for the caller.** Settings → SAP
+  Connection has a new Posting Date: Business Partners row under the Till Sales: Choose Posting Date
+  switch: every business partner, or only those listed. A till sells as its shop's business partner, so
+  listing a partner covers every till that sells as it. A switch saved before this has no list and still
+  covers every partner until someone narrows it.
+  - `allowCustomPostingDate` in the `GET` is now whether the **caller's own** till may choose: the switch
+    is on and covers the partner the account sells as. An account that sells as no partner, such as an
+    admin, reads `false` while the switch covers only some partners. The switch as saved is in the new
+    `enabled` field, and the partners it covers in `businessPartnerCodes` (empty for every partner). The
+    till reads only `allowCustomPostingDate`, so it needs no release; anything else that read
+    `allowCustomPostingDate` as the switch should read `enabled`.
+  - The `PUT` takes `businessPartnerCodes` (up to 200 SAP card codes, empty for every partner), and
+    `allowCustomPostingDate` may now be left out. Either one omitted is kept as saved, and a body with
+    neither is refused with a 400.
+  - A till sale with an earlier `postingDate` whose partner is not covered is refused with the existing
+    `DesktopSales.PostingDateNotAllowed` code (a 400). The message says the date is not switched on for
+    that partner, rather than that the switch is off.
+  - `PostingDatePolicyChanged` is pushed to each selling account's `user:` group with that account's
+    own answer, instead of the same policy to `all`.
+  - A saved partner list the API cannot read turns the switch off rather than opening it to every
+    partner. Saving the list again from Settings puts it right.
+
 - **The Sync special prices button on the Settings page reads SAP's special prices four pages at a
   time.** `POST /api/price/special-prices/sync` (and the desktop integration's
   `prices/special-prices/sync`) read the 8,600-odd special prices with a current header 100 at a time,
