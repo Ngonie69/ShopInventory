@@ -17,7 +17,7 @@ internal sealed record SalesTrackerTargetFact(
 internal sealed record SalesTrackerTakingsFact(
     DateTime Date, string Business, string Outlet, string? Vendor, string? VendorName, string? Currency, decimal Total);
 
-/// <summary>One outlet's sales of one followed product on one day in one currency, before VAT.</summary>
+/// <summary>One outlet's sales of one product on one day in one currency, before VAT.</summary>
 internal sealed record SalesTrackerLineFact(
     DateTime Date, string Business, string Outlet, string ItemCode, string? Currency, decimal Quantity, decimal NetValue);
 
@@ -28,9 +28,10 @@ internal sealed record SalesTrackerLineFact(
 /// <param name="VendorNames">A vendor's name by code.</param>
 /// <param name="Targets">The month's saved targets.</param>
 /// <param name="Takings">Sales totals by day, outlet, vendor and currency.</param>
-/// <param name="Lines">The tracked products' units and values by day and outlet.</param>
+/// <param name="Lines">Every product's units and values by day and outlet.</param>
 /// <param name="ProductLinesName">The heading for the tracked products.</param>
 /// <param name="Products">The tracked products, in order.</param>
+/// <param name="ItemNames">An item's name by code, for the top products; the code stands in for one missing.</param>
 internal sealed record SalesTrackerFacts(
     IReadOnlyList<SalesTrackerTargetFact> Targets,
     IReadOnlyList<SalesTrackerTakingsFact> Takings,
@@ -40,7 +41,8 @@ internal sealed record SalesTrackerFacts(
     IReadOnlyDictionary<string, string> ShopNames,
     IReadOnlyDictionary<string, string> PartnerNames,
     IReadOnlyDictionary<string, int> ActiveVendors,
-    IReadOnlyDictionary<string, string> VendorNames);
+    IReadOnlyDictionary<string, string> VendorNames,
+    IReadOnlyDictionary<string, string>? ItemNames = null);
 
 /// <summary>
 /// Works the tracker out from its facts. No database: everything it needs is handed in, so every figure
@@ -53,6 +55,10 @@ internal static class SalesTrackerBuilder
     public const string VendingTotalLabel = "Total vending";
     public const string GrandTotalLabel = "Grand total";
     public const string AllVendingLabel = "All vending";
+    public const string AllShopsLabel = "All shops";
+
+    /// <summary>How many best sellers each ranking keeps.</summary>
+    public const int TopProductsSize = 10;
 
     public static SalesTrackerReport Build(DateTime asOf, SalesTrackerFacts facts, DateTime generatedAtUtc)
     {
@@ -80,11 +86,12 @@ internal static class SalesTrackerBuilder
         var productivity = Productivity(day, vending, vendingTotal, facts, dollars);
         var productLines = ProductLines(day, month, [.. shops, .. vending], facts);
         var otherCurrencies = OtherCurrencies(month, day, [.. shops, .. vending], facts);
+        var topProducts = TopProducts(day, month, shops, vending, facts);
 
         return new SalesTrackerReport(
             month, day, daysInMonth, day.Day == daysInMonth, facts.Targets.Count > 0,
             shops, vending, shopsTotal, vendingTotal, grandTotal,
-            productivity, productLines, otherCurrencies, generatedAtUtc);
+            productivity, productLines, otherCurrencies, topProducts, generatedAtUtc);
     }
 
     // ── Outlets ─────────────────────────────────────────────────────────────────────────────
@@ -350,7 +357,8 @@ internal static class SalesTrackerBuilder
 
     private static SalesTrackerProductLines ProductLines(DateTime day, DateTime month, List<SalesTrackerOutlet> outlets, SalesTrackerFacts facts)
     {
-        var lines = facts.Lines.Where(line => line.Date.Date >= month && line.Date.Date <= day).ToList();
+        var followed = facts.Products.Select(product => product.ItemCode).ToHashSet(StringComparer.Ordinal);
+        var lines = facts.Lines.Where(line => line.Date.Date >= month && line.Date.Date <= day && followed.Contains(line.ItemCode)).ToList();
         var places = outlets.Select(outlet => (outlet.Business, outlet.Code, outlet.Label)).ToList();
         foreach (var extra in lines
                      .Select(line => (line.Business, Code: line.Outlet))
@@ -397,6 +405,64 @@ internal static class SalesTrackerBuilder
             business, code, label, cells,
             cells.Sum(cell => cell.DayUnits), cells.Sum(cell => cell.MonthUnits), cells.Sum(cell => cell.MonthValueExclVat));
     }
+
+    // ── Top products ────────────────────────────────────────────────────────────────────────
+
+    /// <summary>Every shop together, each shop, every vending centre together, then each centre.</summary>
+    private static SalesTrackerTopProducts TopProducts(
+        DateTime day, DateTime month, List<SalesTrackerOutlet> shops, List<SalesTrackerOutlet> vending, SalesTrackerFacts facts)
+    {
+        var lines = facts.Lines.Where(line => line.Date.Date >= month && line.Date.Date <= day).ToList();
+        var rankings = new List<SalesTrackerProductRanking>();
+        foreach (var (business, label, outlets) in new[] { (SaleBusinesses.Shops, AllShopsLabel, shops), (SaleBusinesses.Vending, AllVendingLabel, vending) })
+        {
+            var mine = lines.Where(line => line.Business == business).ToList();
+            rankings.Add(Ranking(business, string.Empty, label, mine, day, facts));
+            rankings.AddRange(outlets.Select(outlet =>
+                Ranking(business, outlet.Code, outlet.Label, mine.Where(line => line.Outlet == outlet.Code).ToList(), day, facts)));
+        }
+
+        return new SalesTrackerTopProducts(TopProductsSize, rankings);
+    }
+
+    /// <summary>
+    /// The best sellers by dollar sales before VAT over the month so far, then by units. Units count a sale
+    /// in any currency, as the Shamiso flavours do; the money is dollars only.
+    /// </summary>
+    private static SalesTrackerProductRanking Ranking(
+        string business, string code, string label, List<SalesTrackerLineFact> lines, DateTime day, SalesTrackerFacts facts)
+    {
+        var products = lines
+            .GroupBy(line => line.ItemCode, StringComparer.Ordinal)
+            .Select(group => (
+                ItemCode: group.Key,
+                DayUnits: group.Where(line => line.Date.Date == day).Sum(line => line.Quantity),
+                DayValue: decimal.Round(group.Where(line => line.Date.Date == day && IsDollars(line.Currency)).Sum(line => line.NetValue), 2),
+                MonthUnits: group.Sum(line => line.Quantity),
+                MonthValue: decimal.Round(group.Where(line => IsDollars(line.Currency)).Sum(line => line.NetValue), 2)))
+            .Where(product => product.MonthUnits != 0m || product.MonthValue != 0m)
+            .OrderByDescending(product => product.MonthValue)
+            .ThenByDescending(product => product.MonthUnits)
+            .ThenBy(product => product.ItemCode, StringComparer.Ordinal)
+            .ToList();
+
+        var monthValue = products.Sum(product => product.MonthValue);
+        var best = products
+            .Take(TopProductsSize)
+            .Select((product, index) => new SalesTrackerRankedProduct(
+                index + 1, product.ItemCode, ItemName(product.ItemCode, facts),
+                product.DayUnits, product.DayValue, product.MonthUnits, product.MonthValue,
+                Percent(product.MonthValue, monthValue)))
+            .ToList();
+
+        return new SalesTrackerProductRanking(
+            business, code, label, best, products.Count,
+            products.Sum(product => product.DayUnits), products.Sum(product => product.DayValue),
+            products.Sum(product => product.MonthUnits), monthValue);
+    }
+
+    private static string ItemName(string code, SalesTrackerFacts facts) =>
+        facts.ItemNames is { } names && names.TryGetValue(code, out var name) && !string.IsNullOrWhiteSpace(name) ? name.Trim() : code;
 
     // ── Other currencies ────────────────────────────────────────────────────────────────────
 
