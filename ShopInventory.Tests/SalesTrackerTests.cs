@@ -1,4 +1,6 @@
 using ClosedXML.Excel;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Validation;
 using ErrorOr;
 using MediatR;
 using Microsoft.Data.Sqlite;
@@ -230,6 +232,87 @@ public sealed class SalesTrackerTests : IDisposable
         Assert.Equal(56.25m, shamiso.Total.MonthValueExclVat);
     }
 
+    // ── Top products ───────────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void The_top_products_rank_by_dollar_sales_before_VAT_for_each_business_and_each_outlet()
+    {
+        var lines = new List<SalesTrackerLineFact>();
+        // Twelve products at the factory shop, the twelfth best selling most units but for the least money.
+        for (var item = 1; item <= 12; item++)
+        {
+            lines.Add(new(Tuesday.AddDays(-1), SaleBusinesses.Shops, "KEFSHOP", $"ITM{item:00}", "USD", item == 12 ? 500m : 2m, 130m - item * 10m));
+        }
+
+        lines.Add(new(Tuesday, SaleBusinesses.Shops, "KEFSHOP", "ITM01", "USD", 1m, 15m));
+        lines.Add(new(Tuesday, SaleBusinesses.Shops, "KEFSHOP", "ITM02", "ZWG", 3m, 900m));
+        lines.Add(new(Tuesday, SaleBusinesses.Shops, "KEFGRS", "ITM05", "USD", 10m, 400m));
+        lines.Add(new(Tuesday, SaleBusinesses.Vending, "COR006", "ICS025", "USD", 4m, 25m));
+        var names = new Dictionary<string, string> { ["ITM01"] = "Gouda 1kg", ["ITM05"] = "Feta 400g" };
+
+        var top = SalesTrackerBuilder.Build(Tuesday, Facts(lines: lines) with { ItemNames = names }, DateTime.UtcNow).TopProducts;
+
+        Assert.Equal(SalesTrackerBuilder.TopProductsSize, top.Size);
+        Assert.Equal(
+            ["All shops", "Kefalos Factory Shop", "Cortina Machipisa Shop", "Kefalos Graniteside Shop", "Kefalos Bulawayo Shop",
+                "All vending", "Cortina Bulawayo Vending", "Cortina Graniteside Vending", "Cortina Machipisa Vending"],
+            top.Rankings.Select(ranking => ranking.Label));
+
+        var factory = top.Rankings.Single(ranking => ranking.Code == "KEFSHOP");
+        Assert.Equal(12, factory.ProductCount);
+        Assert.Equal(10, factory.Products.Count);
+        var best = factory.Products[0];
+        Assert.Equal((1, "ITM01", "Gouda 1kg", 1m, 15m, 3m, 135m), (best.Rank, best.ItemCode, best.Name, best.DayUnits, best.DayValueExclVat, best.MonthUnits, best.MonthValueExclVat));
+        // Units in any currency count; the money is dollars only.
+        var second = factory.Products[1];
+        Assert.Equal(("ITM02", "ITM02", 5m, 110m), (second.ItemCode, second.Name, second.MonthUnits, second.MonthValueExclVat));
+        Assert.DoesNotContain(factory.Products, product => product.ItemCode is "ITM11" or "ITM12");
+        Assert.Equal(795m, factory.MonthValueExclVat);
+        Assert.Equal(SalesTrackerBuilder.Percent(135m, 795m), best.SharePercent);
+
+        var shops = top.Rankings[0];
+        Assert.Equal(("ITM05", "Feta 400g", 480m), (shops.Products[0].ItemCode, shops.Products[0].Name, shops.Products[0].MonthValueExclVat));
+        Assert.Equal(1195m, shops.MonthValueExclVat);
+        Assert.Empty(top.Rankings.Single(ranking => ranking.Code == "KEFBYS").Products);
+        Assert.Equal("ICS025", Assert.Single(top.Rankings.Single(ranking => ranking.Label == "All vending").Products).ItemCode);
+    }
+
+    [Fact]
+    public void The_workbook_draws_its_charts_as_Excel_charts_on_the_charts_sheet()
+    {
+        var takings = new List<SalesTrackerTakingsFact>
+        {
+            Shop(Tuesday.AddDays(-1), "KEFSHOP", 3000m),
+            Shop(Tuesday, "KEFSHOP", 4000m),
+            Vending(Tuesday, "COR008", "VMB001", 900m)
+        };
+        var lines = new List<SalesTrackerLineFact>
+        {
+            new(Tuesday, SaleBusinesses.Shops, "KEFSHOP", "CHE011", "USD", 4m, 40m),
+            new(Tuesday, SaleBusinesses.Shops, "KEFSHOP", "ICS024", "USD", 1m, 6.25m),
+            new(Tuesday, SaleBusinesses.Vending, "COR008", "ICS024", "USD", 2m, 12.5m)
+        };
+        var tracker = SalesTrackerBuilder.Build(Tuesday, Facts(takings, lines), DateTime.UtcNow);
+
+        using var document = SpreadsheetDocument.Open(new MemoryStream(SalesTrackerWorkbook.Build(tracker)), false);
+        var workbookPart = document.WorkbookPart!;
+        var sheet = workbookPart.Workbook.Sheets!.Elements<DocumentFormat.OpenXml.Spreadsheet.Sheet>().Single(candidate => candidate.Name == "Charts");
+        var charts = ((WorksheetPart)workbookPart.GetPartById(sheet.Id!)).DrawingsPart!.ChartParts.ToList();
+
+        Assert.Equal(6, charts.Count);
+        Assert.Equal(
+            ["Sales to date against target, every outlet", "Sales each day, shops and vending", "Achieved to date, by outlet",
+                "A vendor's average day against target", "Top 2 products, the shops · before VAT", "Top product, vending · before VAT"],
+            charts.Select(chart => chart.ChartSpace.Descendants<DocumentFormat.OpenXml.Drawing.Text>().First().Text));
+
+        // The charts and their drawing are as the schema has them. (ClosedXML's data bars carry lower-case ids the
+        // validator objects to and Excel does not.)
+        var errors = new OpenXmlValidator().Validate(document)
+            .Where(error => error.Part?.Uri.OriginalString.Contains("/drawings/") == true || error.Node is DocumentFormat.OpenXml.Spreadsheet.Drawing)
+            .Select(error => error.Description);
+        Assert.Empty(errors);
+    }
+
     [Fact]
     public void The_short_flavour_names_drop_the_words_they_share()
     {
@@ -246,6 +329,7 @@ public sealed class SalesTrackerTests : IDisposable
     {
         SeedTargets();
         _context.Shops.Add(new ShopEntity { Code = "KEF", Name = "Factory shop", BusinessPartnerCode = "CIS006", WarehouseCode = "KEFSHOP", IsActive = true });
+        _context.Products.Add(new ProductEntity { ItemCode = "CHE011", ItemName = "Cheddar 1kg" });
         _context.RouteCustomers.AddRange(
             new RouteCustomerEntity { AssignedBusinessPartnerCode = "COR008", Code = "VMB001", Name = "Tendai", Surname = "Moyo", IsActive = true },
             new RouteCustomerEntity { AssignedBusinessPartnerCode = "COR008", Code = "VMB002", Name = "Rudo", IsActive = true },
@@ -286,6 +370,12 @@ public sealed class SalesTrackerTests : IDisposable
         Assert.Equal(["ICS024", "ICS028"], tracker.ProductLines.Products.Select(product => product.ItemCode));
         var shamiso = tracker.ProductLines.Outlets.Single(outlet => outlet.Code == "KEFSHOP");
         Assert.Equal([4m, 1m], shamiso.Cells.Select(cell => cell.MonthUnits));
+
+        // Every product sold, not just the flavours, named from the item master.
+        var shops = tracker.TopProducts.Rankings[0];
+        Assert.Equal(SalesTrackerBuilder.AllShopsLabel, shops.Label);
+        Assert.Equal([("ICS024", 25m), ("CHE011", 10m), ("ICS028", 6.25m)], shops.Products.Select(product => (product.ItemCode, product.MonthValueExclVat)));
+        Assert.Equal("Cheddar 1kg", shops.Products[1].Name);
     }
 
     /// <summary>
@@ -384,8 +474,9 @@ public sealed class SalesTrackerTests : IDisposable
         Assert.Equal("sales-tracker-2026-12-09.xlsx", fileName);
         using var workbook = new XLWorkbook(new MemoryStream(content));
         Assert.Equal(
-            ["Summary", "Daily", "Day by day", "Vending productivity", "Vendors", "Shamiso", "Targets"],
+            ["Summary", "Charts", "Daily", "Day by day", "Vending productivity", "Vendors", "Shamiso", "Top products", "Targets"],
             workbook.Worksheets.Select(sheet => sheet.Name));
+        Assert.Contains("the top ten products at every outlet", body);
     }
 
     [Fact]

@@ -10,6 +10,7 @@ namespace ShopInventory.Features.SalesTracker.Queries.GetSalesTracker;
 /// <item><term>ShopsTotal / VendingTotal / GrandTotal</term><description>Every outlet added up, those without a target included in the sales.</description></item>
 /// <item><term>Productivity</term><description>One row per vending centre, then all vending: the vendors who paid in and what each sold on average.</description></item>
 /// <item><term>ProductLines</term><description>The new Shamiso flavours, units per outlet.</description></item>
+/// <item><term>TopProducts</term><description>The best sellers by dollar sales before VAT: all shops, each shop, all vending, each centre.</description></item>
 /// <item><term>IsFinal</term><description>True when <c>AsOf</c> is the month's last day: the month's final figures.</description></item>
 /// </list></remarks>
 public sealed record SalesTrackerReport(
@@ -26,6 +27,7 @@ public sealed record SalesTrackerReport(
     List<SalesTrackerVendingProductivity> Productivity,
     SalesTrackerProductLines ProductLines,
     List<SalesTrackerCurrencyAmount> OtherCurrencies,
+    SalesTrackerTopProducts TopProducts,
     DateTime GeneratedAtUtc);
 
 /// <summary>One shop, one vending centre, or a total of them.</summary>
@@ -166,6 +168,54 @@ public sealed record SalesTrackerProductCell(
     decimal DayUnits,
     decimal MonthUnits,
     decimal MonthValueExclVat);
+
+/// <summary>
+/// The best-selling products over the month so far, by dollar sales before VAT: every shop together, then
+/// each shop, then every vending centre together and each centre.
+/// </summary>
+/// <param name="Size">How many products each ranking keeps.</param>
+/// <param name="Rankings">All shops, each shop, all vending, then each centre, in the tracker's order.</param>
+public sealed record SalesTrackerTopProducts(int Size, List<SalesTrackerProductRanking> Rankings);
+
+/// <summary>One outlet's best sellers, or a whole line of business's.</summary>
+/// <param name="Business">"shops" or "vending".</param>
+/// <param name="Code">The outlet's code; empty for a whole line of business.</param>
+/// <param name="Label">The outlet's name, or "All shops" and "All vending".</param>
+/// <param name="Products">The best sellers, best first.</param>
+/// <param name="ProductCount">Every product sold, the best sellers among them.</param>
+/// <param name="DayUnits">Units of every product sold on the day, in any currency.</param>
+/// <param name="DayValueExclVat">Dollar sales of every product on the day, before VAT.</param>
+/// <param name="MonthUnits">Units of every product sold from the first of the month, in any currency.</param>
+/// <param name="MonthValueExclVat">Dollar sales of every product from the first of the month, before VAT.</param>
+public sealed record SalesTrackerProductRanking(
+    string Business,
+    string Code,
+    string Label,
+    List<SalesTrackerRankedProduct> Products,
+    int ProductCount,
+    decimal DayUnits,
+    decimal DayValueExclVat,
+    decimal MonthUnits,
+    decimal MonthValueExclVat);
+
+/// <summary>One best seller: its units in any currency and its dollar sales before VAT.</summary>
+/// <param name="Rank">1 for the best seller.</param>
+/// <param name="ItemCode">The SAP item code.</param>
+/// <param name="Name">The item's name, or its code when it has none.</param>
+/// <param name="DayUnits">Units sold on the day.</param>
+/// <param name="DayValueExclVat">Dollar sales on the day.</param>
+/// <param name="MonthUnits">Units sold from the first of the month.</param>
+/// <param name="MonthValueExclVat">Dollar sales from the first of the month; what the ranking is by.</param>
+/// <param name="SharePercent">Its part of the ranking's dollar sales over the month; null when there are none.</param>
+public sealed record SalesTrackerRankedProduct(
+    int Rank,
+    string ItemCode,
+    string Name,
+    decimal DayUnits,
+    decimal DayValueExclVat,
+    decimal MonthUnits,
+    decimal MonthValueExclVat,
+    decimal? SharePercent);
 
 /// <summary>An outlet's takings in a currency other than dollars over the month so far, in none of the figures.</summary>
 public sealed record SalesTrackerCurrencyAmount(string Label, string Currency, decimal Amount);

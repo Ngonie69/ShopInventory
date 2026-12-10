@@ -2650,7 +2650,7 @@ creates the table.
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | GET | `/api/sales-tracker?date=2026-12-08` | The month to `date`; yesterday (CAT) when left out. A day not yet over shows its sales so far against its whole target |
-| GET | `/api/sales-tracker/workbook?date=` | The same as an Excel workbook: Summary, Daily, Day by day, Vending productivity, Vendors, Shamiso and Targets sheets |
+| GET | `/api/sales-tracker/workbook?date=` | The same as an Excel workbook: Summary, Charts (Excel charts of the running total, each day, each outlet's achievement, the vendors' average day and the top products), Daily, Day by day, Vending productivity, Vendors, Shamiso, Top products (the ten best sellers by dollar sales before VAT for all shops, each shop, all vending and each centre) and Targets sheets |
 | GET | `/api/sales-tracker/email-preview?cadence=daily&date=` | The email as it would be sent, as `text/html`. `monthly` runs to `date`'s month end, or yesterday if sooner |
 | GET | `/api/sales-tracker/targets?month=2026-12-01` | The month's targets, with every active shop and vending centre that has none yet |
 | PUT | `/api/sales-tracker/targets` | Replaces the month's whole set: each outlet listed is set, any other the month had is cleared |

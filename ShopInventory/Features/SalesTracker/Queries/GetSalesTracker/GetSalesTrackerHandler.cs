@@ -25,6 +25,10 @@ namespace ShopInventory.Features.SalesTracker.Queries.GetSalesTracker;
 /// flavour added there under Reports joins the tracker without a release. Should the group be gone, the
 /// four flavours it was seeded with stand in.
 /// </para>
+/// <para>
+/// Every product's lines are read, for the top products; an item is named as the item master names it, or
+/// as its sale line described it.
+/// </para>
 /// </remarks>
 public sealed class GetSalesTrackerHandler(ApplicationDbContext db, TimeProvider? clock = null)
     : IRequestHandler<GetSalesTrackerQuery, ErrorOr<SalesTrackerReport>>
@@ -109,15 +113,13 @@ public sealed class GetSalesTrackerHandler(ApplicationDbContext db, TimeProvider
             .ToList();
 
         var (productLinesName, products) = await ProductsAsync(cancellationToken);
-        var codes = products.Select(product => product.ItemCode).ToList();
 
         // From the lines up, a plain join to their sale: the counters only, as AtCounters reads them.
-        var lines = (await db.DesktopSaleLines
+        var lineRows = await db.DesktopSaleLines
                 .AsNoTracking()
                 .Where(line => (line.Sale.PostingDate ?? line.Sale.DocDate) >= month && (line.Sale.PostingDate ?? line.Sale.DocDate) < next)
                 .Where(line => line.Sale.SourceSystem == null
                     || (line.Sale.SourceSystem != SaleSourceSystems.VanSales && line.Sale.SourceSystem != SaleSourceSystems.VanSalesOnline))
-                .Where(line => codes.Contains(line.ItemCode.Trim().ToUpper()))
                 .Select(line => new
                 {
                     Date = (line.Sale.PostingDate ?? line.Sale.DocDate).Date,
@@ -126,6 +128,7 @@ public sealed class GetSalesTrackerHandler(ApplicationDbContext db, TimeProvider
                     line.Sale.CardCode,
                     line.Sale.Currency,
                     ItemCode = line.ItemCode.Trim().ToUpper(),
+                    line.ItemDescription,
                     line.Quantity,
                     line.LineTotal
                 })
@@ -138,10 +141,13 @@ public sealed class GetSalesTrackerHandler(ApplicationDbContext db, TimeProvider
                     group.Key.CardCode,
                     group.Key.Currency,
                     group.Key.ItemCode,
+                    ItemName = group.Max(line => line.ItemDescription),
                     Quantity = group.Sum(line => line.Quantity),
                     NetValue = group.Sum(line => line.LineTotal)
                 })
-                .ToListAsync(cancellationToken))
+                .ToListAsync(cancellationToken);
+
+        var lines = lineRows
             .Select(row =>
             {
                 var business = SaleBusinesses.Of(row.SourceSystem);
@@ -149,6 +155,8 @@ public sealed class GetSalesTrackerHandler(ApplicationDbContext db, TimeProvider
                     row.Date, business, OutletKey(business, row.WarehouseCode, row.CardCode), row.ItemCode, row.Currency, row.Quantity, row.NetValue);
             })
             .ToList();
+
+        var itemNames = await ItemNamesAsync(lineRows.Select(row => (row.ItemCode, row.ItemName)).ToList(), cancellationToken);
 
         // One name per warehouse, an active shop's first, as the daily sales report names them.
         var shopNames = (await db.Shops.AsNoTracking()
@@ -186,7 +194,36 @@ public sealed class GetSalesTrackerHandler(ApplicationDbContext db, TimeProvider
                 StringComparer.Ordinal);
 
         return new SalesTrackerFacts(
-            targets, takings, lines, productLinesName, products, shopNames, partnerNames, activeVendors, vendorNames);
+            targets, takings, lines, productLinesName, products, shopNames, partnerNames, activeVendors, vendorNames, itemNames);
+    }
+
+    /// <summary>Each item sold named as the item master names it, else as a sale line described it.</summary>
+    private async Task<Dictionary<string, string>> ItemNamesAsync(
+        List<(string ItemCode, string? Described)> sold, CancellationToken cancellationToken)
+    {
+        var names = new Dictionary<string, string>(StringComparer.Ordinal);
+        var codes = sold.Select(item => item.ItemCode).Distinct(StringComparer.Ordinal).ToList();
+        if (codes.Count == 0)
+        {
+            return names;
+        }
+
+        var master = await db.Products.AsNoTracking()
+            .Where(product => codes.Contains(product.ItemCode.Trim().ToUpper()))
+            .Select(product => new { product.ItemCode, product.ItemName })
+            .ToListAsync(cancellationToken);
+
+        foreach (var item in master.Where(item => !string.IsNullOrWhiteSpace(item.ItemName)))
+        {
+            names.TryAdd(Key(item.ItemCode), item.ItemName!.Trim());
+        }
+
+        foreach (var item in sold.Where(item => !string.IsNullOrWhiteSpace(item.Described)))
+        {
+            names.TryAdd(item.ItemCode, item.Described!.Trim());
+        }
+
+        return names;
     }
 
     /// <summary>The followed products: the item members of the Shamiso group, in item-code order.</summary>
