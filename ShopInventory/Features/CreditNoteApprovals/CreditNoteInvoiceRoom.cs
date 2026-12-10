@@ -1,6 +1,8 @@
+using System.Diagnostics;
 using System.Globalization;
 using ErrorOr;
 using ShopInventory.Common.Errors;
+using ShopInventory.Common.Sap;
 using ShopInventory.Features.CreditNotes;
 using ShopInventory.Models;
 using ShopInventory.Services;
@@ -117,8 +119,8 @@ internal static class CreditNoteInvoiceRoom
         // bound only has to lie past any memo already entered.
         var from = CreditNoteApprovalProjection.ParseSapDate(invoice.DocDate)?.Date ?? new DateTime(2000, 1, 1);
         var to = DateTime.UtcNow.Date.AddYears(1);
-        var customerCreditNotes = await sap.GetCreditNotesByCustomerAsync(cardCode, from, to, cancellationToken);
-        var earlier = await EarlierCreditsAgainstAsync(sap, invoice, customerCreditNotes, cancellationToken);
+        var candidates = await ReadCandidatesAsync(sap, cardCode, invoice, from, to, logger, cancellationToken);
+        var earlier = await EarlierCreditsAgainstAsync(sap, invoice, candidates, cancellationToken);
         var (standing, note) = await standingTask;
 
         var copiedFrom = SapCreditNoteOriginalInvoice.BaseLinkOf(draft).InvoiceDocEntries;
@@ -135,6 +137,123 @@ internal static class CreditNoteInvoiceRoom
         var notYetFiled = earlier.Where(memo => !filed.Contains(memo.DocNum)).ToList();
 
         return new Room(invoice, notYetFiled, namedOverCopiedLines, standing);
+    }
+
+    /// <summary>The SAP query object <see cref="CandidateSql"/> runs under.</summary>
+    internal const string CandidateQueryCode = "CN_ROOM_CANDIDATES";
+
+    /// <summary>
+    /// How long the candidate query may take before the room reads every credit note of the customer instead.
+    /// It answers in well under a second; creating its query object the first time is not counted.
+    /// </summary>
+    internal static readonly TimeSpan CandidateReadBudget = TimeSpan.FromSeconds(20);
+
+    /// <summary>
+    /// The customer's credit notes since the invoice that could be filed against it: one row per line of
+    /// each whose Customer Ref. No. contains the invoice's number, or that has a line based on the invoice's
+    /// DocEntry.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Wider than the rule on purpose, so it can only let through a credit note the rule then turns away,
+    /// never hold back one the rule would take. A Customer Ref. No. names the invoice when it is the invoice's
+    /// number in digits, padded or not (<see cref="SapCreditNoteOriginalInvoice.CustomerReferenceDocNum"/>),
+    /// and every such text contains the number. A line's base link counts only when it is an invoice's
+    /// (<c>BaseType</c> 13); the query takes any type, which keeps the condition one level deep.
+    /// <see cref="EarlierCreditsAgainstAsync"/> then applies the rule to what is read whole.
+    /// </para>
+    /// <para>
+    /// The customer and dates are those the whole-customer read filtered on, compared the same way. The join
+    /// to the lines loses no credit note, since SAP holds none without a line. Its shape keeps to statements SAP's validator already runs bound: the RIN1/ORIN join of the POD
+    /// credit-note links, a bound <c>LIKE</c> beside an <c>OR</c> as the batch search has, and bound dates
+    /// compared with <c>&gt;=</c> and <c>&lt;=</c>.
+    /// </para>
+    /// </remarks>
+    internal const string CandidateSql = """
+SELECT T1."DocEntry" AS "CreditNoteDocEntry"
+FROM RIN1 T0
+INNER JOIN ORIN T1
+        ON T1."DocEntry" = T0."DocEntry"
+WHERE T1."CardCode" = :cardCode
+  AND T1."DocDate" >= :fromDate
+  AND T1."DocDate" <= :toDate
+  AND (T1."NumAtCard" LIKE :reference OR T0."BaseEntry" = :invoiceEntry)
+ORDER BY T1."DocEntry"
+""";
+
+    /// <summary>The values <see cref="CandidateSql"/> binds for one invoice.</summary>
+    internal static Dictionary<string, string> CandidateParameters(string cardCode, Invoice invoice, DateTime from, DateTime to) =>
+        new()
+        {
+            ["cardCode"] = cardCode,
+            ["fromDate"] = SapSqlRow.FormatDate(from),
+            ["toDate"] = SapSqlRow.FormatDate(to),
+            ["reference"] = $"%{invoice.DocNum.ToString(CultureInfo.InvariantCulture)}%",
+            ["invoiceEntry"] = invoice.DocEntry.ToString(CultureInfo.InvariantCulture)
+        };
+
+    /// <summary>
+    /// The customer's credit notes since <paramref name="from"/> that could be filed against
+    /// <paramref name="invoice"/>, whole: found by <see cref="CandidateSql"/>, then read by DocEntry.
+    /// </summary>
+    /// <remarks>
+    /// This used to read every credit note of the customer since the invoice, lines and all, at about 56 ms
+    /// each, to keep the few that name or were copied from it. On 9 December 2026 that was 223 credit notes
+    /// and 12.5 s for the busiest customers, on every opening of an approval and again on every add, while
+    /// the ones kept were a handful. Should SAP refuse the query or not answer it in
+    /// <see cref="CandidateReadBudget"/>, the room falls back to that whole read rather than go without:
+    /// slower, but it weighs the same credit notes.
+    /// </remarks>
+    private static async Task<IReadOnlyList<SAPCreditNote>> ReadCandidatesAsync(
+        ISAPServiceLayerClient sap,
+        string cardCode,
+        Invoice invoice,
+        DateTime from,
+        DateTime to,
+        ILogger logger,
+        CancellationToken cancellationToken)
+    {
+        var started = Stopwatch.GetTimestamp();
+        List<int> entries;
+        try
+        {
+            var rows = await sap.ExecuteParameterisedSqlQueryWithBudgetAsync(
+                CandidateQueryCode,
+                "Credit notes that may be against an invoice",
+                CandidateSql,
+                CandidateParameters(cardCode, invoice, from, to),
+                CandidateReadBudget,
+                cancellationToken);
+
+            entries = rows.Select(row => SapSqlRow.GetInt32(row, "CreditNoteDocEntry")).Distinct().Order().ToList();
+            if (entries.Any(entry => entry <= 0))
+            {
+                // A row whose credit note cannot be told is one that may be missed.
+                throw new InvalidOperationException($"SQL query '{CandidateQueryCode}' returned a row with no credit note DocEntry.");
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(
+                exception,
+                "Could not ask SAP which credit notes of customer {CardCode} may be against invoice {InvoiceDocNum}; reading all of them since {From:yyyy-MM-dd}",
+                cardCode,
+                invoice.DocNum,
+                from);
+            return await sap.GetCreditNotesByCustomerAsync(cardCode, from, to, cancellationToken);
+        }
+
+        var candidates = entries.Count == 0
+            ? []
+            : await sap.GetCreditNotesByDocEntriesAsync(entries, cancellationToken);
+
+        logger.LogInformation(
+            "Read {CandidateCount} credit notes of customer {CardCode} that may be against invoice {InvoiceDocNum} in {ElapsedMs:F0} ms",
+            candidates.Count,
+            cardCode,
+            invoice.DocNum,
+            Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+        return candidates;
     }
 
     /// <summary>
