@@ -44,6 +44,15 @@ The evening run knows what is live from `production-live-commit.txt` in the runn
 to make the next evening run deploy regardless. A deploy of the API or the Web alone does not write
 it, so the evening run still ships whatever that deploy left behind.
 
+Only one deploy runs at a time, and the others wait. GitHub keeps just one *waiting* run per
+concurrency group, so a newer one cancels whichever is waiting. The group is therefore on the
+`deploy` job, not the whole workflow. A run the window holds for the evening skips that job and
+never joins the queue. Until 10 December 2026 it did: a merge's Tests run during trading hours
+queued its hold behind a running deploy and cancelled a deploy started by hand. Two runs that will
+both deploy can still meet behind a running one, and then the newer replaces the older. If you
+start a deploy by hand while another is running, check afterwards that yours did not end
+`cancelled`.
+
 ### What the cutover cost
 
 Every deployment watches the public port across the switch — several probes a second at
