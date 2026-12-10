@@ -66,6 +66,15 @@ public static partial class Errors
                 $"Choosing the posting date is switched off, so this sale cannot be posted on {requested:dd MMM yyyy}. "
                 + $"Nothing was sold. Post it on today's date ({today:dd MMM yyyy}), or ask an administrator to allow posting dates in Settings.");
 
+        /// <summary>
+        /// The switch is on, but only for other business partners than the one this till sells as. Same code
+        /// as <see cref="PostingDateNotAllowed"/>, so a till treats both alike; the words say which it was.
+        /// </summary>
+        public static Error PostingDateNotAllowedFor(string cardCode, DateTime requested, DateTime today) =>
+            Error.Validation("DesktopSales.PostingDateNotAllowed",
+                $"Choosing the posting date is not switched on for {cardCode}, so this sale cannot be posted on {requested:dd MMM yyyy}. "
+                + $"Nothing was sold. Post it on today's date ({today:dd MMM yyyy}), or ask an administrator to add {cardCode} to posting dates in Settings.");
+
         /// <summary>A posting date after today. SAP would accept it; an invoice for a sale that has not happened yet is wrong.</summary>
         public static Error PostingDateInFuture(DateTime requested, DateTime today) =>
             Error.Validation("DesktopSales.PostingDateInFuture",

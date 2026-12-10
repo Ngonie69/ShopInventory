@@ -855,6 +855,44 @@ public sealed class CounterSapStockCheckTests : IDisposable
         Assert.Equal(30m, await LedgerAsync(Cheese));
     }
 
+    /// <summary>
+    /// The switch narrowed to other business partners: this till sells as CIS006, so it is refused, and told
+    /// it is its partner that is not covered rather than that the switch is off.
+    /// </summary>
+    [Fact]
+    public async Task An_earlier_posting_date_is_refused_for_a_partner_the_switch_does_not_cover()
+    {
+        await SeedLedgerAsync(Cheese, 30m);
+        _sapBatches.Add(("B1", 21m));
+        await AllowCustomPostingDatesAsync(true, "CIS007", "CIS010");
+        _postingDate = AuditService.ToCAT(DateTime.UtcNow).Date.AddDays(-3).ToString("yyyy-MM-dd");
+
+        var result = await SellAsync(fiscalize: true, lines: Line(Cheese, 1m));
+
+        Assert.True(result.IsError);
+        Assert.Equal("DesktopSales.PostingDateNotAllowed", result.FirstError.Code);
+        Assert.Equal(ErrorType.Validation, result.FirstError.Type);
+        Assert.Contains("not switched on for CIS006", result.FirstError.Description);
+        Assert.Equal(0, await _context.DesktopSales.CountAsync());
+        Assert.Equal(30m, await LedgerAsync(Cheese));
+    }
+
+    [Fact]
+    public async Task An_earlier_posting_date_is_used_for_a_partner_the_switch_covers()
+    {
+        await SeedLedgerAsync(Cheese, 30m);
+        _sapBatches.Add(("B1", 21m));
+        // Stored as an admin might have typed it; the account's code is matched trimmed and in any case.
+        await AllowCustomPostingDatesAsync(true, "CIS007", "cis006");
+        var earlier = AuditService.ToCAT(DateTime.UtcNow).Date.AddDays(-3);
+        _postingDate = earlier.ToString("yyyy-MM-dd");
+
+        var result = await SellAsync(fiscalize: true, lines: Line(Cheese, 1m));
+
+        Assert.False(result.IsError);
+        Assert.Equal(earlier, (await _context.DesktopSales.SingleAsync()).PostingDate);
+    }
+
     [Fact]
     public async Task Todays_date_posts_as_an_ordinary_sale_with_the_switch_off()
     {
@@ -868,7 +906,7 @@ public sealed class CounterSapStockCheckTests : IDisposable
         Assert.Null((await _context.DesktopSales.SingleAsync()).PostingDate);
     }
 
-    private async Task AllowCustomPostingDatesAsync(bool allow)
+    private async Task AllowCustomPostingDatesAsync(bool allow, params string[] onlyFor)
     {
         _context.SystemConfigs.Add(new SystemConfigEntity
         {
@@ -878,6 +916,17 @@ public sealed class CounterSapStockCheckTests : IDisposable
             Category = "DesktopSales",
             UpdatedAt = DateTime.UtcNow
         });
+        if (onlyFor.Length > 0)
+        {
+            _context.SystemConfigs.Add(new SystemConfigEntity
+            {
+                Key = "DesktopSales.AllowCustomPostingDate.BusinessPartners",
+                Value = JsonSerializer.Serialize(onlyFor),
+                ValueType = "json",
+                Category = "DesktopSales",
+                UpdatedAt = DateTime.UtcNow
+            });
+        }
         await _context.SaveChangesAsync();
         _context.ChangeTracker.Clear();
     }
