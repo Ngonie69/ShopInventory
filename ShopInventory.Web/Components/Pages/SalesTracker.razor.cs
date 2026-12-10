@@ -7,6 +7,7 @@ using ShopInventory.Web.Features.SalesTracker.Commands.SaveCounterMonthTargets;
 using ShopInventory.Web.Features.SalesTracker.Commands.SendSalesTrackerEmail;
 using ShopInventory.Web.Features.SalesTracker.Commands.UpdateSalesTrackerEmailSchedule;
 using ShopInventory.Web.Features.SalesTracker.Queries.GetCounterMonthTargets;
+using ShopInventory.Web.Features.SalesTracker.Queries.GetSalesTracker;
 using ShopInventory.Web.Features.SalesTracker.Queries.GetSalesTrackerEmailSchedule;
 using ShopInventory.Web.Features.SalesTracker.Queries.GetSalesTrackerPreview;
 using ShopInventory.Web.Features.SalesTracker.Queries.GetSalesTrackerWorkbook;
@@ -16,8 +17,9 @@ using ShopInventory.Web.Services;
 namespace ShopInventory.Web.Components.Pages;
 
 /// <summary>
-/// The shop and vending sales tracker: the email as it goes out, each outlet's monthly target, and who
-/// gets the daily and month-end emails. Three tabs, each read the first time it is opened.
+/// The shop and vending sales tracker: its figures drawn on the page with the email as it goes out a click
+/// away, each outlet's monthly target, and who gets the daily and month-end emails. Three tabs, each read
+/// the first time it is opened.
 /// </summary>
 public partial class SalesTracker
 {
@@ -77,8 +79,8 @@ public partial class SalesTracker
             case EmailsTab when schedule is null && !scheduleLoading:
                 await LoadScheduleAsync();
                 break;
-            case TrackerTab when previewHtml is null && !previewLoading:
-                await LoadPreviewAsync();
+            case TrackerTab when report is null && !reportLoading:
+                await LoadTrackerAsync();
                 break;
         }
     }
@@ -87,10 +89,18 @@ public partial class SalesTracker
 
     private string cadence = SalesTrackerApi.Daily;
     private DateTime? day = Yesterday;
+
+    // The figures, drawn on the page; and the email as it goes out, read only when asked for.
+    private SalesTrackerReport? report;
+    private SalesTrackerChart? chart;
+    private bool reportLoading;
     private string? previewHtml;
-    private string? previewError;
     private bool previewLoading;
+    private bool emailOpen;
+    private string? previewError;
     private bool downloading;
+
+    private bool Busy => reportLoading || previewLoading;
 
     /// <summary>The day the tracker shown runs to; a month-end view of the running month stops at yesterday.</summary>
     private DateTime AsOf => SalesTrackerApi.AsOf(cadence, day ?? Yesterday, TodayCat);
@@ -112,20 +122,27 @@ public partial class SalesTracker
             day = ThisMonth.AddDays(-1);
         }
 
-        await LoadPreviewAsync();
+        await LoadTrackerAsync();
     }
 
     private async Task OnDayChangedAsync(DateTime? next)
     {
         day = next ?? Yesterday;
-        await LoadPreviewAsync();
+        await LoadTrackerAsync();
     }
 
     private async Task StepAsync(int step)
     {
         var shown = day ?? Yesterday;
         day = IsMonthly ? new DateTime(shown.Year, shown.Month, 1).AddMonths(step).AddMonths(1).AddDays(-1) : shown.AddDays(step);
-        await LoadPreviewAsync();
+        await LoadTrackerAsync();
+    }
+
+    /// <summary>Today so far, as the 17:30 email sends it.</summary>
+    private async Task ShowTodayAsync()
+    {
+        day = TodayCat;
+        await LoadTrackerAsync();
     }
 
     /// <summary>A daily view steps as far as today, the day so far, as the 17:30 email sends it.</summary>
@@ -133,17 +150,63 @@ public partial class SalesTracker
         ? new DateTime(AsOf.Year, AsOf.Month, 1) < ThisMonth
         : (day ?? Yesterday) < TodayCat;
 
-    private async Task LoadPreviewAsync()
+    /// <summary>
+    /// Reads the figures for the day or month chosen, and the email too while it is open. The figures already
+    /// shown stay on the page, dimmed, until the new ones arrive, so stepping through days does not blank it.
+    /// </summary>
+    private async Task LoadTrackerAsync()
     {
+        previewHtml = null;
+
         if (day is { } chosen && chosen.Date > TodayCat && !IsMonthly)
         {
-            previewHtml = null;
+            report = null;
+            chart = null;
             previewError = "That day has not started yet. Pick today or earlier.";
             return;
         }
 
-        previewLoading = true;
+        reportLoading = true;
         previewError = null;
+
+        try
+        {
+            var result = await Mediator.Send(new GetSalesTrackerQuery(AsOf));
+            if (result.IsError)
+            {
+                // Never one day's figures under another day's name.
+                report = null;
+                chart = null;
+                previewError = result.FirstError.Description;
+                return;
+            }
+
+            report = result.Value;
+            chart = SalesTrackerView.Chart(report);
+        }
+        finally
+        {
+            reportLoading = false;
+        }
+
+        if (emailOpen)
+        {
+            await LoadPreviewAsync();
+        }
+    }
+
+    private async Task ToggleEmailAsync()
+    {
+        emailOpen = !emailOpen;
+        if (emailOpen && previewHtml is null)
+        {
+            await LoadPreviewAsync();
+        }
+    }
+
+    private async Task LoadPreviewAsync()
+    {
+        previewLoading = true;
 
         try
         {
@@ -151,7 +214,7 @@ public partial class SalesTracker
             if (result.IsError)
             {
                 previewHtml = null;
-                previewError = result.FirstError.Description;
+                previewError = $"The email could not be built: {result.FirstError.Description}";
                 return;
             }
 
@@ -201,6 +264,105 @@ public partial class SalesTracker
             ? $"{AsOf.ToString("MMMM yyyy", Invariant)}, final"
             : $"{AsOf.ToString("MMMM yyyy", Invariant)} to {AsOf.ToString("d MMM", Invariant)}"
         : AsOf.ToString("dddd d MMMM yyyy", Invariant);
+
+    /// <summary>Where the month stands in days: how far in, how many left, or that the figures are final.</summary>
+    private string? ShownDetail => report is null ? null
+        : report.IsFinal ? $"All {report.DaysInMonth} days"
+        : report.AsOf.Date == TodayCat
+            ? $"Day {report.AsOf.Day} of {report.DaysInMonth} · today so far"
+            : $"Day {report.AsOf.Day} of {report.DaysInMonth} · {Count(report.DaysInMonth - report.AsOf.Day, "day")} to go";
+
+    /// <summary>The day the figures run to, as a card or a column heading names it.</summary>
+    private string DayHeading(SalesTrackerReport tracker) =>
+        tracker.AsOf.Date == TodayCat ? "Today so far" : tracker.AsOf.ToString("ddd d MMM", Invariant);
+
+    private string MonthName(SalesTrackerReport tracker) => tracker.Month.ToString("MMMM", Invariant);
+
+    /// <summary>What the group has sold a day on average this month.</summary>
+    private static decimal? AveragePerDay(SalesTrackerOutlet outlet) =>
+        outlet.TradingDaysElapsed > 0 ? decimal.Round(outlet.MonthToDate.Actual / outlet.TradingDaysElapsed, 2) : null;
+
+    /// <summary>How much more (or less) each day from here needs than the days so far have averaged, as a percentage.</summary>
+    private static decimal? Uplift(SalesTrackerOutlet outlet) =>
+        outlet.RequiredPerTradingDay is { } needed && AveragePerDay(outlet) is > 0 and var average
+            ? (needed / average - 1m) * 100m
+            : null;
+
+    /// <summary>Where the outlet should be by now as a share of its month: its target to date over the month's.</summary>
+    private static decimal? Expected(SalesTrackerOutlet outlet) =>
+        outlet.MonthToDate.Target is { } due && outlet.TargetInclVat is > 0 ? due / outlet.TargetInclVat.Value * 100m : null;
+
+    /// <summary>
+    /// The line under an outlet's name: its code and the days its target is spread over; under a business's
+    /// total, the month's target.
+    /// </summary>
+    private static string OutletNote(SalesTrackerOutlet outlet, string? total) =>
+        total is not null
+            ? outlet.TargetInclVat is { } month ? $"{Money(month)} for the month" : "no target"
+            : $"{outlet.Code} · " + (outlet.HasTarget ? $"{outlet.TargetDays} days" : "no target");
+
+    /// <summary>A business's heading: how many outlets, and how far the business has come.</summary>
+    private static string GroupNote(SalesTrackerReport tracker, int count, string noun, SalesTrackerOutlet subtotal)
+    {
+        var counted = Count(count, noun);
+        if (!subtotal.HasTarget)
+        {
+            return counted;
+        }
+
+        return tracker.IsFinal
+            ? $"{counted} · {Pct(subtotal.MonthAchievedPercent)} of target"
+            : $"{counted} · {Pct(subtotal.MonthToDate.AchievedPercent)} of target to date · {Pct(subtotal.MonthAchievedPercent)} of the month";
+    }
+
+    /// <summary>A chart column's tooltip.</summary>
+    private static string ColumnTitle(SalesTrackerChartDay column)
+    {
+        var date = column.Date.ToString("ddd d MMM", Invariant);
+        return column.IsAhead ? $"{date}: still to come"
+            : column.Target is > 0 ? $"{date}: {Money(column.Actual)} of the day's {Money(column.Target)} target"
+            : $"{date}: {Money(column.Actual)}";
+    }
+
+    /// <summary>The day's achievement, "closed" on a day the outlet does not trade.</summary>
+    private static string DayPercent(SalesTrackerOutlet outlet) =>
+        outlet.Day.AchievedPercent is { } value ? Pct(value)
+        : outlet.HasTarget && outlet.Day.Target == 0m ? "closed"
+        : "—";
+
+    /// <summary>Per trading day in the month just ended: its sales over the days it traded.</summary>
+    private static decimal? PerTradingDay(SalesTrackerOutlet outlet) =>
+        outlet.TradingDaysElapsed > 0 ? outlet.MonthToDate.Actual / outlet.TradingDaysElapsed : null;
+
+    /// <summary>The best average days of the month, from vendors who paid in on three days or more, as the email lists them.</summary>
+    private static List<(string Centre, SalesTrackerVendor Vendor)> BestVendors(SalesTrackerReport tracker) =>
+        tracker.Productivity
+            .Where(row => row.Code.Length > 0)
+            .SelectMany(row => row.Vendors.Where(vendor => vendor.DaysTraded >= 3).Select(vendor => (Centre: row.Label, Vendor: vendor)))
+            .OrderByDescending(pair => pair.Vendor.AveragePerDay)
+            .Take(5)
+            .ToList();
+
+    /// <summary>Each followed product, all outlets together, with its bar scaled to the best seller's month.</summary>
+    private static List<(string Name, string Code, decimal Day, decimal Month, string Width)> Flavours(SalesTrackerReport tracker, out string prefix)
+    {
+        var lines = tracker.ProductLines;
+        var (shared, names) = SalesTrackerView.ShortNames(lines.Products.Select(product => product.Name).ToList());
+        prefix = shared;
+
+        var rows = lines.Products
+            .Select((product, index) =>
+            {
+                var cell = lines.Total.Cells.FirstOrDefault(cell => cell.ItemCode == product.ItemCode);
+                return (Name: names[index], Code: product.ItemCode, Day: cell?.DayUnits ?? 0m, Month: cell?.MonthUnits ?? 0m);
+            })
+            .ToList();
+
+        var top = rows.Count == 0 ? 0m : rows.Max(row => row.Month);
+        return rows
+            .Select(row => (row.Name, row.Code, row.Day, row.Month, SalesTrackerView.Width(top > 0m ? row.Month / top * 100m : 0m)))
+            .ToList();
+    }
 
     // — Targets ———————————————————————————————————————————————————————————————————————————————————
 
@@ -386,7 +548,9 @@ public partial class SalesTracker
                 + (cleared > 0 ? $", {cleared} cleared" : string.Empty)
                 + ". The tracker and its emails read the new targets from now on.";
 
-            // The preview was built on the old targets.
+            // The tracker and its email were worked out on the old targets.
+            report = null;
+            chart = null;
             previewHtml = null;
         }
         finally
@@ -581,6 +745,17 @@ public partial class SalesTracker
     private static string Whole(decimal? amount) => amount is { } value ? value.ToString("$#,##0", Us) : "—";
 
     private static string Percent(decimal? value) => value is { } share ? share.ToString("0.00", Invariant) + "%" : "—";
+
+    /// <summary>A percentage to one place, as the email prints it.</summary>
+    private static string Pct(decimal? value) => value is { } share ? share.ToString("0.0", Invariant) + "%" : "—";
+
+    /// <summary>Money with its sign spelt out: a shortfall reads −$1.00, never ($1.00).</summary>
+    private static string Signed(decimal? amount) =>
+        amount is { } value ? (value < 0m ? "−" : "+") + Math.Abs(value).ToString("$#,##0.00", Us) : "—";
+
+    private static string Units(decimal units) => units.ToString("#,##0.##", Invariant);
+
+    private static string Height(decimal? percent) => (percent ?? 0m).ToString("0.##", Invariant) + "%";
 
     private static string Count(int count, string noun) => $"{count} {noun}{(count == 1 ? string.Empty : "s")}";
 

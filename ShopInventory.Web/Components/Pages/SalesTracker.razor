@@ -8,9 +8,10 @@
 
 @* The shop and vending sales tracker, in three tabs.
 
-   Tracker: the email exactly as it goes out, for any day (the month to that day) or any month (final),
-   in a sandboxed frame so neither the app's styles nor anything in it can reach across. The Excel it
-   attaches downloads from the same bar.
+   Tracker: the figures for any day (the month to that day) or any month (final), drawn on the page —
+   where the group stands, each day against its target, every shop and vending centre, the vendors and
+   the Shamiso flavours. The email as it goes out is a button away, in a sandboxed frame so neither the
+   app's styles nor anything in it can reach across; the Excel it attaches downloads from the same bar.
    Targets: each shop and vending centre's month, with VAT and before it, and the days it is spread over.
    Emails: the daily tracker at 17:30 for today so far, the final month-end report on the 1st at 07:45, and who gets them.
 
@@ -18,31 +19,31 @@
 
 <div class="vs str">
 
-    <div class="vs-head vsk-head">
+    <div class="vs-head vsk-head str-head">
         <div>
             <div class="vsk-crumb">Reports / Sales tracker</div>
             <h2 class="vs-title">Sales tracker</h2>
             <p class="vs-subtitle">
-                Each shop and vending centre against its month's target, day by day and cumulatively, with
-                each vending centre's average per vendor and the Shamiso new flavours. The same tracker goes out
-                by email every day at 17:30, and as a final report when the month ends.
+                Every shop and vending centre against its month's target, day by day and to date, with each
+                vending centre's vendors and the Shamiso new flavours. The same tracker is emailed every day at
+                17:30, and as a final report when the month ends.
             </p>
         </div>
-    </div>
 
-    <div class="vsa-seg str-tabs" role="tablist" aria-label="Sales tracker">
-        <button type="button" role="tab" id="str-tab-tracker" class="vsa-seg-btn @(tab == TrackerTab ? "vsa-seg-on" : null)"
-                aria-selected="@(tab == TrackerTab)" @onclick="() => OpenAsync(TrackerTab)">
-            <i class="ph ph-chart-line-up" aria-hidden="true"></i> Tracker
-        </button>
-        <button type="button" role="tab" id="str-tab-targets" class="vsa-seg-btn @(tab == TargetsTab ? "vsa-seg-on" : null)"
-                aria-selected="@(tab == TargetsTab)" @onclick="() => OpenAsync(TargetsTab)">
-            <i class="ph ph-target" aria-hidden="true"></i> Targets
-        </button>
-        <button type="button" role="tab" id="str-tab-emails" class="vsa-seg-btn @(tab == EmailsTab ? "vsa-seg-on" : null)"
-                aria-selected="@(tab == EmailsTab)" @onclick="() => OpenAsync(EmailsTab)">
-            <i class="ph ph-envelope-simple" aria-hidden="true"></i> Emails
-        </button>
+        <div class="vsa-seg str-tabs" role="tablist" aria-label="Sales tracker">
+            <button type="button" role="tab" id="str-tab-tracker" class="vsa-seg-btn @(tab == TrackerTab ? "vsa-seg-on" : null)"
+                    aria-selected="@(tab == TrackerTab)" @onclick="() => OpenAsync(TrackerTab)">
+                <i class="ph ph-chart-line-up" aria-hidden="true"></i> Tracker
+            </button>
+            <button type="button" role="tab" id="str-tab-targets" class="vsa-seg-btn @(tab == TargetsTab ? "vsa-seg-on" : null)"
+                    aria-selected="@(tab == TargetsTab)" @onclick="() => OpenAsync(TargetsTab)">
+                <i class="ph ph-target" aria-hidden="true"></i> Targets
+            </button>
+            <button type="button" role="tab" id="str-tab-emails" class="vsa-seg-btn @(tab == EmailsTab ? "vsa-seg-on" : null)"
+                    aria-selected="@(tab == EmailsTab)" @onclick="() => OpenAsync(EmailsTab)">
+                <i class="ph ph-envelope-simple" aria-hidden="true"></i> Emails
+            </button>
+        </div>
     </div>
 
     @if (tab == TrackerTab)
@@ -50,25 +51,40 @@
         <div class="vs-filters str-bar">
             <div class="vsa-seg" role="group" aria-label="Daily or month end">
                 <button type="button" id="str-daily" class="vsa-seg-btn @(IsMonthly ? null : "vsa-seg-on")"
-                        aria-pressed="@(!IsMonthly)" @onclick="() => SetCadenceAsync(SalesTrackerApi.Daily)" disabled="@previewLoading">Daily</button>
+                        aria-pressed="@(!IsMonthly)" @onclick="() => SetCadenceAsync(SalesTrackerApi.Daily)" disabled="@Busy">Daily</button>
                 <button type="button" id="str-monthly" class="vsa-seg-btn @(IsMonthly ? "vsa-seg-on" : null)"
-                        aria-pressed="@IsMonthly" @onclick="() => SetCadenceAsync(SalesTrackerApi.Monthly)" disabled="@previewLoading">Month end</button>
+                        aria-pressed="@IsMonthly" @onclick="() => SetCadenceAsync(SalesTrackerApi.Monthly)" disabled="@Busy">Month end</button>
             </div>
             <div class="vtg-month" role="group" aria-label="@(IsMonthly ? "Month" : "Day")">
                 <button type="button" class="vs-btn vtg-step" id="str-prev" @onclick="() => StepAsync(-1)"
-                        disabled="@previewLoading" aria-label="@(IsMonthly ? "Previous month" : "Previous day")">
+                        disabled="@Busy" aria-label="@(IsMonthly ? "Previous month" : "Previous day")">
                     <i class="ph ph-caret-left" aria-hidden="true"></i>
                 </button>
-                <NocturneDateField Date="day" DateChanged="OnDayChangedAsync" Disabled="previewLoading"
+                <NocturneDateField Date="day" DateChanged="OnDayChangedAsync" Disabled="Busy"
                                    Id="str-day" AriaLabel="@(IsMonthly ? "Any day in the month" : "Day")" />
                 <button type="button" class="vs-btn vtg-step" id="str-next" @onclick="() => StepAsync(1)"
-                        disabled="@(previewLoading || !CanStepForward)" aria-label="@(IsMonthly ? "Next month" : "Next day")">
+                        disabled="@(Busy || !CanStepForward)" aria-label="@(IsMonthly ? "Next month" : "Next day")">
                     <i class="ph ph-caret-right" aria-hidden="true"></i>
                 </button>
+                @if (!IsMonthly && day?.Date != TodayCat)
+                {
+                    <button type="button" class="vs-btn" id="str-today" @onclick="ShowTodayAsync" disabled="@Busy">Today</button>
+                }
             </div>
-            <div class="str-shown" id="str-shown">@ShownLabel</div>
+            <div class="str-shown" id="str-shown">
+                <span>@ShownLabel</span>
+                @if (ShownDetail is { } detail)
+                {
+                    <span class="str-shown-detail">@detail</span>
+                }
+            </div>
             <div class="vs-actions">
-                <button type="button" class="vs-btn" id="str-download" @onclick="DownloadAsync" disabled="@(downloading || previewLoading)">
+                <button type="button" class="vs-btn @(emailOpen ? "str-btn-on" : null)" id="str-email" aria-pressed="@emailOpen"
+                        @onclick="ToggleEmailAsync" disabled="@(Busy || (report is null && !emailOpen))">
+                    <i class="ph @(emailOpen ? "ph-chart-bar" : "ph-envelope-simple")" aria-hidden="true"></i>
+                    @(emailOpen ? "Back to the figures" : "Preview email")
+                </button>
+                <button type="button" class="vs-btn vs-btn-accent" id="str-download" @onclick="DownloadAsync" disabled="@(downloading || Busy)">
                     <i class="ph ph-microsoft-excel-logo" aria-hidden="true"></i>
                     @(downloading ? "Building…" : "Download Excel")
                 </button>
@@ -80,21 +96,490 @@
             <div class="vs-notice" role="alert" id="str-preview-error">@previewError</div>
         }
 
-        @if (previewLoading)
+        @if (emailOpen)
         {
-            <div class="vs-loading">
-                <MudProgressCircular Indeterminate="true" Size="Size.Small" />
-                <span>Adding up the shops and vending centres…</span>
-            </div>
+            @if (previewLoading)
+            {
+                <div class="vs-loading">
+                    <MudProgressCircular Indeterminate="true" Size="Size.Small" />
+                    <span>Building the email…</span>
+                </div>
+            }
+            else if (previewHtml is not null)
+            {
+                <p class="str-note">
+                    This is the email as it goes out, to whoever is on the Emails tab, with the Excel workbook attached.
+                </p>
+                @* sandbox with no allowances: no scripts, no forms, no reaching the app. *@
+                <iframe class="str-preview" id="str-preview" sandbox="" title="Sales tracker email" srcdoc="@PreviewDocument"></iframe>
+            }
         }
-        else if (previewHtml is not null)
+        else if (report is null || chart is null)
         {
-            <p class="str-note">
-                This is the email as it goes out, to whoever is on the Emails tab. Figures include VAT and are in
-                US dollars; sales in other currencies are noted at its foot.
-            </p>
-            @* sandbox with no allowances: no scripts, no forms, no reaching the app. *@
-            <iframe class="str-preview" id="str-preview" sandbox="" title="Sales tracker email" srcdoc="@PreviewDocument"></iframe>
+            @if (reportLoading)
+            {
+                <div class="vs-loading">
+                    <MudProgressCircular Indeterminate="true" Size="Size.Small" />
+                    <span>Adding up the shops and vending centres…</span>
+                </div>
+            }
+        }
+        else
+        {
+            var tracker = report;
+            var total = tracker.GrandTotal;
+            var month = MonthName(tracker);
+            var story = SalesTrackerView.Story(tracker);
+
+            <div class="str-view @(reportLoading ? "str-stale" : null)" id="str-view" aria-busy="@(reportLoading ? "true" : "false")">
+
+                @if (!tracker.HasTargets)
+                {
+                    <div class="vs-warning str-no-targets" id="str-no-targets">
+                        No targets are set for @tracker.Month.ToString("MMMM yyyy", Invariant), so the sales below stand alone.
+                        <button type="button" class="str-link" @onclick="() => OpenAsync(TargetsTab)">Set them on the Targets tab.</button>
+                    </div>
+                }
+
+                <div class="str-kpis" id="str-kpis">
+                    @if (tracker.IsFinal)
+                    {
+                        <section class="str-kpi str-kpi-main" aria-label="The month">
+                            <div class="str-kpi-label">@tracker.Month.ToString("MMMM yyyy", Invariant), final · all outlets</div>
+                            <div class="str-kpi-row">
+                                <div class="str-figure str-figure-lg">@Money(total.MonthToDate.Actual)</div>
+                                @if (total.MonthAchievedPercent is { } achieved)
+                                {
+                                    <span class="str-chip @SalesTrackerView.Tone(achieved)">@Pct(achieved) of target</span>
+                                }
+                            </div>
+                            @if (total.TargetInclVat is { } monthTarget)
+                            {
+                                <div class="str-kpi-note">
+                                    The target was @Money(monthTarget), so the group finished
+                                    <b>@Money(Math.Abs(total.MonthToDate.Variance ?? 0m)) @(total.MonthToDate.Variance < 0m ? "short" : "over")</b>.
+                                </div>
+                                <div class="str-progress" role="img" aria-label="@Pct(total.MonthAchievedPercent) of the month's target">
+                                    <span class="str-progress-fill" style="width: @SalesTrackerView.Width(total.MonthAchievedPercent)"></span>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="str-kpi-note">No target was set for @month.</div>
+                            }
+                        </section>
+
+                        @foreach (var (title, part) in new[] { ("Shops", tracker.ShopsTotal), ("Vending", tracker.VendingTotal) })
+                        {
+                            <section class="str-kpi">
+                                <div class="str-kpi-label">@title</div>
+                                <div class="str-figure @SalesTrackerView.Tone(part.MonthAchievedPercent)">@(part.MonthAchievedPercent is null ? Money(part.MonthToDate.Actual) : Pct(part.MonthAchievedPercent))</div>
+                                <div class="str-kpi-note">
+                                    @if (part.TargetInclVat is { } partTarget)
+                                    {
+                                        <span>@Money(part.MonthToDate.Actual) of @Money(partTarget)</span>
+                                    }
+                                    else
+                                    {
+                                        <span>Sales, with no target set</span>
+                                    }
+                                </div>
+                            </section>
+                        }
+
+                        <section class="str-kpi">
+                            <div class="str-kpi-label">A day on average</div>
+                            <div class="str-figure">@Money(AveragePerDay(total))</div>
+                            <div class="str-kpi-note">
+                                @if (total.DailyTarget is { } perDay)
+                                {
+                                    <span>Against a daily target of @Money(perDay).</span>
+                                }
+                                else
+                                {
+                                    <span>Over all @tracker.DaysInMonth days.</span>
+                                }
+                            </div>
+                        </section>
+                    }
+                    else
+                    {
+                        <section class="str-kpi str-kpi-main" aria-label="The month to date">
+                            <div class="str-kpi-label">@month to date · all outlets</div>
+                            <div class="str-kpi-row">
+                                <div class="str-figure str-figure-lg">@Money(total.MonthToDate.Actual)</div>
+                                @if (total.MonthToDate.AchievedPercent is { } toDate)
+                                {
+                                    <span class="str-chip @SalesTrackerView.Tone(toDate)">@Pct(toDate) of target to date</span>
+                                }
+                            </div>
+                            @if (total.MonthToDate.Target is { } due && total.MonthToDate.Variance is { } gap)
+                            {
+                                <div class="str-kpi-note">
+                                    @Money(due) was due by @(tracker.AsOf.Date == TodayCat ? "the end of today" : tracker.AsOf.ToString("d MMM", Invariant)),
+                                    so the group is <b>@Money(Math.Abs(gap)) @(gap < 0m ? "behind" : "ahead")</b>.
+                                </div>
+                            }
+                            @if (total.TargetInclVat is { } monthTarget)
+                            {
+                                <div class="str-progress" role="img"
+                                     aria-label="@Pct(total.MonthAchievedPercent) of the month's target, against @Pct(Expected(total)) due by now">
+                                    <span class="str-progress-fill" style="width: @SalesTrackerView.Width(total.MonthAchievedPercent)"></span>
+                                    @if (Expected(total) is { } expected)
+                                    {
+                                        <span class="str-progress-mark" style="left: @SalesTrackerView.Width(expected)"></span>
+                                    }
+                                </div>
+                                <div class="str-progress-legend">
+                                    <span><b>@Pct(total.MonthAchievedPercent)</b> of @month's @Money(monthTarget) · @Money(total.RemainingTarget) to go</span>
+                                    @if (Expected(total) is { } dueShare)
+                                    {
+                                        <span>Mark: @Pct(dueShare), where the month should be by now</span>
+                                    }
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="str-kpi-note">No target is set for @month.</div>
+                            }
+                        </section>
+
+                        <section class="str-kpi" aria-label="The day">
+                            <div class="str-kpi-label">@DayHeading(tracker)</div>
+                            <div class="str-figure">@Money(total.Day.Actual)</div>
+                            @if (total.Day.AchievedPercent is { } dayShare)
+                            {
+                                <span class="str-meter str-meter-thick @SalesTrackerView.Tone(dayShare)"><i style="width: @SalesTrackerView.Width(dayShare)"></i></span>
+                                <div class="str-kpi-note"><b class="@SalesTrackerView.Tone(dayShare)">@Pct(dayShare)</b> of the day's @Money(total.Day.Target) target</div>
+                            }
+                            else
+                            {
+                                <div class="str-kpi-note">No target for the day.</div>
+                            }
+                        </section>
+
+                        <section class="str-kpi" aria-label="Needed per day">
+                            <div class="str-kpi-label">Needed per day</div>
+                            @if (total.RequiredPerTradingDay is { } needed)
+                            {
+                                <div class="str-figure">@Money(needed)</div>
+                                <div class="str-kpi-note">
+                                    Over the @Count(total.TradingDaysRemaining, "day") left.
+                                    @if (AveragePerDay(total) is { } average && Uplift(total) is { } uplift)
+                                    {
+                                        <span>
+                                            @month has averaged @Money(average) a day, so each day from here
+                                            @(uplift >= 0m ? "needs" : "can do with")
+                                            <b>@Math.Abs(uplift).ToString("0", Invariant)% @(uplift >= 0m ? "more" : "less")</b>.
+                                        </span>
+                                    }
+                                </div>
+                            }
+                            else if (total.HasTarget && total.RemainingTarget == 0m)
+                            {
+                                <div class="str-figure str-good">Made</div>
+                                <div class="str-kpi-note">@month's target is already reached.</div>
+                            }
+                            else
+                            {
+                                <div class="str-figure str-none">—</div>
+                                <div class="str-kpi-note">@(total.HasTarget ? "No days are left in the month." : "No target to work towards.")</div>
+                            }
+                        </section>
+
+                        <section class="str-kpi" aria-label="At this pace">
+                            <div class="str-kpi-label">At this pace</div>
+                            <div class="str-figure">@Whole(total.ProjectedMonth)</div>
+                            <div class="str-kpi-note">
+                                @if (total.ProjectedMonth is { } projected && total.TargetInclVat is > 0 and var whole)
+                                {
+                                    var pace = projected / whole * 100m;
+                                    <span>
+                                        @month ends at <b class="@SalesTrackerView.Tone(pace)">@Pct(pace)</b> of its @Money(whole) target,
+                                        @Whole(Math.Abs(whole - projected)) @(projected < whole ? "short" : "over").
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span>Where @month ends if every outlet keeps its pace so far.</span>
+                                }
+                            </div>
+                        </section>
+                    }
+                </div>
+
+                <section class="str-card str-chart" aria-labelledby="str-chart-title">
+                    <div class="str-chart-head">
+                        <div>
+                            <h3 class="str-card-title" id="str-chart-title">Day by day</h3>
+                            <div class="str-legend">
+                                <span><span class="str-key str-key-bar"></span>Sales, all outlets</span>
+                                @if (tracker.HasTargets)
+                                {
+                                    <span><span class="str-key str-key-tick"></span>The day's target</span>
+                                }
+                                <span><span class="str-key str-key-asof"></span>@DayHeading(tracker)</span>
+                            </div>
+                        </div>
+                        @if (story is not null)
+                        {
+                            <p class="str-story" id="str-story">@story</p>
+                        }
+                    </div>
+                    <div class="str-plot">
+                        <div class="str-plot-inner" id="str-days">
+                            <div class="str-axis" aria-hidden="true">
+                                <span class="str-axis-top">@chart.TopLabel</span>
+                                <span class="str-axis-mid">@chart.MiddleLabel</span>
+                                <span class="str-axis-zero">$0</span>
+                            </div>
+                            <div class="str-cols">
+                                <span class="str-grid str-grid-top" aria-hidden="true"></span>
+                                <span class="str-grid str-grid-mid" aria-hidden="true"></span>
+                                @foreach (var column in chart.Days)
+                                {
+                                    <div class="str-col @(column.IsAhead ? "str-col-ahead" : null) @(column.IsAsOf ? "str-col-asof" : null)"
+                                         title="@ColumnTitle(column)">
+                                        <div class="str-col-plot">
+                                            @if (column.BarPercent is { } bar)
+                                            {
+                                                <span class="str-col-bar" style="height: @Height(bar)"></span>
+                                            }
+                                            @if (column.TickPercent is { } tick)
+                                            {
+                                                <span class="str-tick" style="bottom: @Height(tick)"></span>
+                                            }
+                                        </div>
+                                        <div class="str-col-day">@column.Date.Day</div>
+                                        <div class="str-col-dow" aria-hidden="true">@(column.Date.ToString("ddd", Invariant)[..1])</div>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <div class="str-section-head">
+                    <h3 class="str-section-title">Outlets</h3>
+                    @if (tracker.HasTargets)
+                    {
+                        <div class="str-legend">
+                            <span><span class="str-key str-key-line str-good"></span>On target, 100% or more</span>
+                            <span><span class="str-key str-key-line str-warn"></span>Close, 90 to 99%</span>
+                            <span><span class="str-key str-key-line str-bad"></span>Behind, under 90%</span>
+                            @if (!tracker.IsFinal)
+                            {
+                                <span><span class="str-key str-key-mark"></span>Where the month should be by now</span>
+                            }
+                        </div>
+                    }
+                </div>
+
+                @foreach (var (title, noun, outlets, subtotal, id) in new[]
+                {
+                    ("Shops", "shop", tracker.Shops, tracker.ShopsTotal, "str-shops"),
+                    ("Vending", "centre", tracker.Vending, tracker.VendingTotal, "str-vending")
+                })
+                {
+                    <div class="str-group-head">
+                        <h4 class="str-group-title">@title</h4>
+                        <span class="str-group-note">@GroupNote(tracker, outlets.Count, noun, subtotal)</span>
+                    </div>
+
+                    @if (outlets.Count == 0)
+                    {
+                        <div class="vs-empty str-empty">No @noun has a target or sold this month.</div>
+                    }
+                    else
+                    {
+                        <div class="vs-table-wrap str-table-wrap">
+                            <table class="vs-table str-table" id="@id">
+                                <thead>
+                                    @if (tracker.IsFinal)
+                                    {
+                                        <tr>
+                                            <th>@(noun == "shop" ? "Shop" : "Centre")</th>
+                                            <th class="str-r">Share</th>
+                                            <th class="str-r">Target</th>
+                                            <th class="str-r">Sales</th>
+                                            <th class="str-r">Variance</th>
+                                            <th class="str-r">Achieved</th>
+                                            <th class="str-r">Daily target</th>
+                                            <th class="str-r">Per trading day</th>
+                                        </tr>
+                                    }
+                                    else
+                                    {
+                                        <tr>
+                                            <th>@(noun == "shop" ? "Shop" : "Centre")</th>
+                                            <th class="str-r">@DayHeading(tracker)</th>
+                                            <th class="str-r">Of day target</th>
+                                            <th class="str-r">Month to date</th>
+                                            <th class="str-r">Variance</th>
+                                            <th class="str-r">Of target to date</th>
+                                            <th class="str-r">Of month</th>
+                                            <th class="str-r">Needed / day</th>
+                                        </tr>
+                                    }
+                                </thead>
+                                <tbody>
+                                    @foreach (var outlet in outlets)
+                                    {
+                                        @(tracker.IsFinal ? FinalRow(outlet, null) : DailyRow(outlet, null))
+                                    }
+                                    @(tracker.IsFinal ? FinalRow(subtotal, $"All {title.ToLowerInvariant()}") : DailyRow(subtotal, $"All {title.ToLowerInvariant()}"))
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                }
+
+                <div class="str-pair">
+                    @if (tracker.Productivity.Count > 0)
+                    {
+                        var best = BestVendors(tracker);
+
+                        <section class="str-card str-card-flush str-vendors" aria-labelledby="str-vendors-title">
+                            <div class="str-card-pad">
+                                <h3 class="str-card-title" id="str-vendors-title">Vendors</h3>
+                                <p class="str-card-note">
+                                    Who paid in on @tracker.AsOf.ToString("d MMM", Invariant), and what each sold on average against what
+                                    each needs to sell for the centre to make its target. A vendor-day is one vendor paying in on one day.
+                                </p>
+                            </div>
+                            <div class="str-scroll">
+                                <table class="vs-table str-table str-vendor-table" id="str-vendors">
+                                    <thead>
+                                        <tr>
+                                            <th>Centre</th>
+                                            <th class="str-r">Paid in @tracker.AsOf.ToString("d MMM", Invariant)</th>
+                                            <th class="str-r">Each, that day</th>
+                                            <th class="str-r">Needed each</th>
+                                            <th class="str-r">Vendors a day</th>
+                                            <th class="str-r">Each, a vendor-day</th>
+                                            <th class="str-r">Target a vendor-day</th>
+                                            @if (!tracker.IsFinal)
+                                            {
+                                                <th class="str-r">Needed from here</th>
+                                            }
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var row in tracker.Productivity)
+                                        {
+                                            var isTotal = row.Code.Length == 0;
+                                            <tr class="@(isTotal ? "str-total" : null)">
+                                                <td>
+                                                    <div class="vs-primary">@row.Label</div>
+                                                    <div class="str-sub">@(isTotal ? $"{row.ActiveVendors.ToString("N0", Invariant)} vendors on file" : $"{row.Code} · {row.ActiveVendors.ToString("N0", Invariant)} vendors on file")</div>
+                                                </td>
+                                                <td class="str-r">
+                                                    <div>@row.VendorsOnDay.ToString("N0", Invariant) of @row.ActiveVendors.ToString("N0", Invariant)</div>
+                                                    @if (row.ActiveVendors > 0)
+                                                    {
+                                                        <span class="str-meter"><i style="width: @SalesTrackerView.Width(row.VendorsOnDay * 100m / row.ActiveVendors)"></i></span>
+                                                    }
+                                                </td>
+                                                <td class="str-r"><span class="str-pct @SalesTrackerView.ToneAgainst(row.AveragePerVendorOnDay, row.RequiredPerVendorOnDay)">@Money(row.AveragePerVendorOnDay)</span></td>
+                                                <td class="str-r str-quiet">@Money(row.RequiredPerVendorOnDay)</td>
+                                                <td class="str-r">@(row.AverageVendorsPerDay is { } perDay ? perDay.ToString("0.#", Invariant) : "—")</td>
+                                                <td class="str-r"><span class="str-pct @SalesTrackerView.ToneAgainst(row.AveragePerVendorDay, row.TargetPerVendorDay)">@Money(row.AveragePerVendorDay)</span></td>
+                                                <td class="str-r str-quiet">@Money(row.TargetPerVendorDay)</td>
+                                                @if (!tracker.IsFinal)
+                                                {
+                                                    <td class="str-r">@Money(row.RequiredPerVendorDay)</td>
+                                                }
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            @if (best.Count > 0)
+                            {
+                                <div class="str-card-pad str-best-head">
+                                    <h4 class="str-group-title">Best average day this month</h4>
+                                    <span class="str-group-note">Vendors who paid in on three days or more</span>
+                                </div>
+                                <div class="str-scroll">
+                                    <table class="vs-table str-table str-best-table" id="str-best">
+                                        <thead>
+                                            <tr>
+                                                <th>Vendor</th>
+                                                <th>Centre</th>
+                                                <th class="str-r">Days</th>
+                                                <th class="str-r">Month</th>
+                                                <th class="str-r">Average day</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var (centre, vendor) in best)
+                                            {
+                                                <tr>
+                                                    <td><span class="vs-primary">@vendor.Name</span> <span class="str-sub">· @vendor.Code</span></td>
+                                                    <td class="str-quiet">@centre</td>
+                                                    <td class="str-r">@vendor.DaysTraded.ToString("N0", Invariant)</td>
+                                                    <td class="str-r">@Money(vendor.MonthToDate)</td>
+                                                    <td class="str-r">@Money(vendor.AveragePerDay)</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            }
+                        </section>
+                    }
+
+                    @if (tracker.ProductLines.Products.Count > 0)
+                    {
+                        var flavours = Flavours(tracker, out var prefix);
+                        var lines = tracker.ProductLines;
+
+                        <section class="str-card str-flavours" aria-labelledby="str-flavours-title">
+                            <h3 class="str-card-title" id="str-flavours-title">@lines.Name</h3>
+                            <p class="str-card-note">
+                                Units@(prefix.Length > 0 ? $" of {prefix}" : string.Empty) sold at every shop and vending centre, @(tracker.IsFinal ? $"over {month}" : $"{month} to date").
+                            </p>
+                            <ul class="str-flavour-list" id="str-flavours">
+                                @foreach (var flavour in flavours)
+                                {
+                                    <li>
+                                        <div class="str-flavour-row">
+                                            <span class="str-flavour-name">@flavour.Name <span class="str-sub">@flavour.Code</span></span>
+                                            <span class="str-flavour-units">
+                                                <b>@Units(flavour.Month)</b>
+                                                <span class="str-sub">· @Units(flavour.Day) on @tracker.AsOf.ToString("d MMM", Invariant)</span>
+                                            </span>
+                                        </div>
+                                        <span class="str-flavour-bar"><i style="width: @flavour.Width"></i></span>
+                                    </li>
+                                }
+                            </ul>
+                            <div class="str-flavour-total">
+                                <b>@Units(lines.Total.MonthUnits) units</b> @(tracker.IsFinal ? "in the month" : "this month"),
+                                @Units(lines.Total.DayUnits) of them on @tracker.AsOf.ToString("d MMM", Invariant) ·
+                                @Money(lines.Total.MonthValueExclVat) before VAT.
+                            </div>
+                        </section>
+                    }
+                </div>
+
+                @if (tracker.OtherCurrencies.Count > 0)
+                {
+                    <p class="str-foot str-foot-currencies" id="str-currencies">
+                        <b>Not in the dollar figures</b> — takings in other currencies this month:
+                        @(string.Join("; ", tracker.OtherCurrencies.Select(amount => $"{amount.Label} {amount.Currency} {amount.Amount.ToString("N2", Invariant)}"))).
+                    </p>
+                }
+
+                <p class="str-foot">
+                    Figures are US dollars with VAT, as the shop and vending tills rang them up, before any credit note;
+                    van sales are not included. A day's target is the month's target spread over the days the outlet
+                    trades: every day on an outlet on the month's full count, Monday to Saturday without Christmas Day
+                    and New Year's Day on one on fewer days. Needed per day is what is still to sell over the trading
+                    days left. The Excel has charts of the month, every day's figures for each outlet, every vendor's month, and the top ten products at every outlet.
+                </p>
+            </div>
         }
     }
     else if (tab == TargetsTab)
@@ -375,3 +860,95 @@
         }
     }
 </div>
+
+@code {
+    // The table rows and percentage cells the tracker repeats, as templates: kept here rather than in the
+    // code-behind because they are markup.
+
+    /// <summary>One outlet on a day of a running month, or its business's total when <paramref name="total"/> names it.</summary>
+    private RenderFragment DailyRow(SalesTrackerOutlet outlet, string? total) =>
+        @<tr class="@(total is null ? null : "str-total")" data-outlet="@(total is null ? outlet.Code : null)">
+            <td>
+                <div class="vs-primary">@(total ?? outlet.Label)</div>
+                <div class="str-sub">@OutletNote(outlet, total)</div>
+            </td>
+            <td class="str-r">
+                <div>@Money(outlet.Day.Actual)</div>
+                @if (outlet.Day.Target is > 0)
+                {
+                    <div class="str-sub">of @Money(outlet.Day.Target)</div>
+                }
+            </td>
+            <td class="str-r">@Percentage(outlet.Day.AchievedPercent, DayPercent(outlet))</td>
+            <td class="str-r">
+                <div>@Money(outlet.MonthToDate.Actual)</div>
+                @if (outlet.MonthToDate.Target is { } due)
+                {
+                    <div class="str-sub">of @Money(due)</div>
+                }
+            </td>
+            <td class="str-r str-quiet">@Signed(outlet.MonthToDate.Variance)</td>
+            <td class="str-r">@Percentage(outlet.MonthToDate.AchievedPercent)</td>
+            <td class="str-r">
+                @if (outlet.MonthAchievedPercent is { } ofMonth)
+                {
+                    <div>@Pct(ofMonth)</div>
+                    <span class="str-meter str-meter-month">
+                        <i style="width: @SalesTrackerView.Width(ofMonth)"></i>
+                        @if (Expected(outlet) is { } expected)
+                        {
+                            <b style="left: @SalesTrackerView.Width(expected)"></b>
+                        }
+                    </span>
+                }
+                else
+                {
+                    <span class="str-none">—</span>
+                }
+            </td>
+            <td class="str-r">
+                @if (outlet.RequiredPerTradingDay is { } needed)
+                {
+                    @Money(needed)
+                }
+                else if (outlet.HasTarget && outlet.RemainingTarget == 0m)
+                {
+                    <span class="str-pct str-good">made</span>
+                }
+                else
+                {
+                    <span class="str-none">—</span>
+                }
+            </td>
+        </tr>;
+
+    /// <summary>One outlet over a month that has ended, or its business's total when <paramref name="total"/> names it.</summary>
+    private RenderFragment FinalRow(SalesTrackerOutlet outlet, string? total) =>
+        @<tr class="@(total is null ? null : "str-total")" data-outlet="@(total is null ? outlet.Code : null)">
+            <td>
+                <div class="vs-primary">@(total ?? outlet.Label)</div>
+                <div class="str-sub">@OutletNote(outlet, total)</div>
+            </td>
+            <td class="str-r str-quiet">@(outlet.ContributionPercent is { } share ? share.ToString("0.#", Invariant) + "%" : "—")</td>
+            <td class="str-r str-quiet">@Money(outlet.TargetInclVat)</td>
+            <td class="str-r">@Money(outlet.MonthToDate.Actual)</td>
+            <td class="str-r str-quiet">@Signed(outlet.MonthToDate.Variance)</td>
+            <td class="str-r">@Percentage(outlet.MonthAchievedPercent)</td>
+            <td class="str-r str-quiet">@Money(outlet.DailyTarget)</td>
+            <td class="str-r">@Money(PerTradingDay(outlet))</td>
+        </tr>;
+
+    /// <summary>A percentage in its band's colour over a short bar, or <paramref name="none"/> without one.</summary>
+    private RenderFragment Percentage(decimal? value, string none = "—") =>
+        @<text>
+            @if (value is { } shown)
+            {
+                <div class="str-pct @SalesTrackerView.Tone(shown)">@Pct(shown)</div>
+                <span class="str-meter @SalesTrackerView.Tone(shown)"><i style="width: @SalesTrackerView.Width(shown)"></i></span>
+            }
+            else
+            {
+                <span class="str-none">@none</span>
+            }
+        </text>;
+}
