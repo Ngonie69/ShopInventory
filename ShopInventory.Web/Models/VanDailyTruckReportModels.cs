@@ -40,6 +40,34 @@ public class VanDailyTruckReportResponse
 
     /// <summary>The standard rate targets and account sales were taken back at when <see cref="AmountsBeforeVat"/>.</summary>
     public decimal? TargetVatRate { get; set; }
+
+    /// <summary>
+    /// Each customer the days' <see cref="VanDailyTruckDay.NewCustomers"/> count, on the same truck and day,
+    /// by day, truck and time. Empty from an older API.
+    /// </summary>
+    public List<VanDailyTruckNewCustomer> NewCustomers { get; set; } = [];
+}
+
+/// <summary>A customer a rep on a truck added, on the truck and day it is counted on.</summary>
+public class VanDailyTruckNewCustomer
+{
+    public int RouteId { get; set; }
+    public string RouteCode { get; set; } = string.Empty;
+    public string RouteName { get; set; } = string.Empty;
+
+    /// <summary>The CAT day it was added on.</summary>
+    public DateTime TradingDate { get; set; }
+
+    public string Code { get; set; } = string.Empty;
+
+    /// <summary>The customer's name, and a person's surname after it.</summary>
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>The rep's full name, else their login; null when the login is gone.</summary>
+    public string? AddedBy { get; set; }
+
+    /// <summary>When it was added, CAT.</summary>
+    public DateTime AddedAt { get; set; }
 }
 
 /// <summary>

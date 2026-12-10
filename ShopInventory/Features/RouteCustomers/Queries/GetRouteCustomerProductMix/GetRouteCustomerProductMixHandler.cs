@@ -160,7 +160,7 @@ public sealed class GetRouteCustomerProductMixHandler(
             // copy of the same cart — reading both would double every item an online sale moved.
             .Where(line => line.Sale.SourceSystem != SaleSourceSystems.VanSalesOnline)
             .Where(line => line.Sale.RouteCustomerCode != null)
-            .Where(line => line.Sale.DocDate >= from && line.Sale.DocDate <= to);
+            .Where(line => (line.Sale.PostingDate ?? line.Sale.DocDate) >= from && (line.Sale.PostingDate ?? line.Sale.DocDate) <= to);
 
         if (customer is not null)
         {
@@ -203,7 +203,7 @@ public sealed class GetRouteCustomerProductMixHandler(
                 Quantity = group.Sum(line => line.Quantity),
                 Gross = group.Sum(line => line.LineTotal),
                 LineCount = group.Count(),
-                LastSoldAt = group.Max(line => line.Sale.DocDate)
+                LastSoldAt = group.Max(line => line.Sale.PostingDate ?? line.Sale.DocDate)
             })
             .ToListAsync(cancellationToken);
 

@@ -211,6 +211,10 @@ public class DesktopSaleEntity
     /// receipt's date and what every fiscalisation and posting sweep selects on, so backdating it would
     /// backdate the receipt ZIMRA holds and could drop the sale out of the sweeps' windows. Only accepted
     /// while an admin has custom posting dates switched on — see <c>PostingDatePolicyKeys</c>.
+    ///
+    /// Sales reports count the sale on this day, as <c>PostingDate ?? DocDate</c>, so a sale keyed in on
+    /// the 10th for the 9th's trading is in the 9th's takings, as it is in SAP. The till's own records
+    /// stay on DocDate: the fiscal day, the end-of-day report, cash-ups, consolidation and the sweeps.
     /// </remarks>
     [Column(TypeName = "date")]
     public DateTime? PostingDate { get; set; }

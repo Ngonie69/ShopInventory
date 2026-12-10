@@ -9,7 +9,8 @@ namespace ShopInventory.Features.RouteCustomers.Queries;
 /// money is added up.
 ///
 /// A van sale is recorded in one of two tables and they do not keep time the same way. An offline sale
-/// carries <c>DocDate</c>, a bare trading day in the van's own clock. An online sale is a confirmed stock
+/// carries <c>DocDate</c>, a bare trading day in the van's own clock, and is reported on the
+/// <c>PostingDate</c> a till chose instead when it chose one. An online sale is a confirmed stock
 /// reservation stamped <c>CreatedAt</c>, a UTC instant. Reading both against one window means converting
 /// the second, and CAT is two hours ahead of UTC, so a sale made at 09:00 on the 1st is stored at 07:00
 /// on the 1st and one made at 00:30 on the 2nd is stored at 22:30 on the 1st. Filtering the instants on

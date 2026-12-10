@@ -51,7 +51,9 @@ public static class VanDailyTargetsBuilder
                     // As the workbook does: a day closed on a later date has no time back to show.
                     CheckIn = closedLate ? null : today.Select(row => row.TimeIn).Where(time => time.HasValue).Max(),
                     ClosedLate = closedLate,
-                    MileageNeedsReview = today.Any(row => row.MileageNeedsReview)
+                    MileageNeedsReview = today.Any(row => row.MileageNeedsReview),
+                    CustomersSeen = today.Sum(row => row.CustomersVisited),
+                    NewCustomers = today.Sum(row => row.NewCustomers)
                 };
             })
             .OrderByDescending(line => line.Sales)
@@ -68,7 +70,12 @@ public static class VanDailyTargetsBuilder
             SumOrNull(trucks.Select(line => line.TargetToDate)),
             toDay.Sum(row => row.Sales),
             truck.Total.PeriodTarget,
-            SumOrNull(trucks.Select(line => line.Kilometres)));
+            SumOrNull(trucks.Select(line => line.Kilometres)))
+        {
+            // Added up from the trucks, so the All trucks row is the sum of the column above it.
+            CustomersSeen = trucks.Sum(line => line.CustomersSeen),
+            NewCustomers = trucks.Sum(line => line.NewCustomers)
+        };
 
         var workingDays = Enumerable.Range(0, (date - first).Days + 1)
             .Select(offset => first.AddDays(offset))

@@ -18,6 +18,19 @@ otherwise be surprised.
 
 ### Added
 
+- **`newCustomers` on `GET /api/van-sales/truck-report`, and the van sales daily report shows customers
+  seen and new customers.** The truck report now names the customers each day's `newCustomers` count
+  counts, on the same truck and day: `routeId`, `routeCode`, `routeName`, `tradingDate`, `code`, `name`,
+  `addedBy` and `addedAt` (CAT). The field is additive; an older API leaves it out. The daily report
+  email and its Daily Report sheet gain a Customers group (Seen, the shops checked into, as the
+  management report's Customers counts them; New, the customers added) per truck and for All trucks.
+  Its workbook's Raw Data sheet shades each truck-day that added customers and lists them by name under
+  the days, tagged NEW. **None of the daily workbook's three sheets has an AutoFilter any more**: its
+  arrows sat over the column headings and management asked for them gone. Raw Data's total row reads
+  TOTAL and still sums with SUBTOTAL, so a filter turned on in Excel (Ctrl+Shift+L) totals what it
+  leaves. The Daily Truck Report's own export and the management workbook keep their filters. Deploy
+  the API with the Web: against an older API the Raw Data list says no customer was added.
+
 - **A `whatsapp` check on `/api/health`, and an email when the WhatsApp documents session stays down.**
   The check, under `dependencies`, reads the session customer documents and the morning daily sales
   report go from (`CustomerDocuments.WhatsAppSessionId`, or the one the delivery job would choose). It is
@@ -111,6 +124,18 @@ otherwise be surprised.
     own answer, instead of the same policy to `all`.
   - A saved partner list the API cannot read turns the switch off rather than opening it to every
     partner. Saving the list again from Settings puts it right.
+
+- **Sales reports count a backdated till sale on the SAP posting date the till chose, not the day it
+  was keyed in.** A sale keyed in on 10 Dec with 9 Dec as its posting date is in SAP on the 9th, and is
+  now on the 9th in the reports too: the vending outlet cards and vendor pages
+  (`/api/route-customers/sales-summary`, the vendor's sales, product mix and product sales), the sales
+  tracker and its emails, the management sales report and its item drill-down, the sales analysis, the
+  month-on-month report, the desktop sales review and the daily sales WhatsApp report. Its credits move
+  with it. A report already sent for the 9th did not have it, and the 10th's no longer will. On the
+  vendor's sales, the sale's `soldAt` is now the posting date. The till's own records stay on the day it
+  was sold: the fiscal receipt and fiscal day, the end-of-day report, cash-ups, consolidation, posting,
+  and the desktop sales list's date filter. Migration `AddDesktopSaleReportDayIndex` adds an index on
+  `COALESCE("PostingDate", "DocDate")`, built concurrently.
 
 - **The Sync special prices button on the Settings page reads SAP's special prices four pages at a
   time.** `POST /api/price/special-prices/sync` (and the desktop integration's

@@ -102,6 +102,25 @@ public sealed class VanDailyReportEmailTests
     }
 
     [Fact]
+    public void Customers_seen_and_added_are_the_days_own_per_truck_and_added_up_for_the_fleet()
+    {
+        var report = VanDailyTargetsBuilder.Build(December(), Monday7Dec);
+        var east = report.Trucks.Single(truck => truck.Name == "East");
+        var north = report.Trucks.Single(truck => truck.Name == "North");
+        var west = report.Trucks.Single(truck => truck.Name == "West <&>");
+
+        // Friday's 4 and Tuesday's 5 new customers are not Monday's.
+        Assert.Equal((25, 2), (east.CustomersSeen, east.NewCustomers));
+        Assert.Equal((8, 1), (north.CustomersSeen, north.NewCustomers));
+        Assert.Equal((0, 0), (west.CustomersSeen, west.NewCustomers));
+        Assert.Equal((33, 3), (report.Fleet.CustomersSeen, report.Fleet.NewCustomers));
+
+        Assert.Equal("33 customers seen · 3 new customers added", VanManagementReportEmailService.CustomersLine(report.Fleet));
+        Assert.Equal("1 customer seen · no new customers added",
+            VanManagementReportEmailService.CustomersLine(report.Fleet with { CustomersSeen = 1, NewCustomers = 0 }));
+    }
+
+    [Fact]
     public void The_email_has_managements_columns_in_their_order_and_encodes_what_people_typed()
     {
         var report = VanDailyTargetsBuilder.Build(December(), Monday7Dec);
@@ -113,14 +132,22 @@ public sealed class VanDailyReportEmailTests
             "https://sis.example.com/van-sales/reports/management?from=2026-12-01&to=2026-12-31&view=daily&day=2026-12-07");
 
         Assert.Contains("Van sales daily report · Monday 7 December 2026", body);
-        Assert.Contains("2 of 3 trucks reported · 142 km driven", body);
+        Assert.Contains("2 of 3 trucks reported · 142 km driven · 33 customers seen · 3 new customers added", body);
         Assert.Contains("amounts in US$ before VAT", body);
 
         // Two header rows: the groups over the columns, then the day's columns under the first group.
         var header = body[body.IndexOf("<thead>", StringComparison.Ordinal)..body.IndexOf("</thead>", StringComparison.Ordinal)];
         var rows = header.Split("</tr>");
-        AssertInOrder(rows[0], ">Truck<", ">Mon 7 Dec<", ">Sales vs daily target<", ">Cumulative sales vs target<", ">Km<");
-        AssertInOrder(rows[1], ">Out<", ">CCR<", ">PCR<", ">In<", ">Sales<", ">Target<", ">Met<");
+        AssertInOrder(rows[0], ">Truck<", ">Mon 7 Dec<", ">Customers<", ">Sales vs daily target<", ">Cumulative sales vs target<", ">Km<");
+        AssertInOrder(rows[1], ">Out<", ">CCR<", ">PCR<", ">In<", ">Seen<", ">New<", ">Sales<", ">Target<", ">Met<");
+
+        // Each truck's customers after its In; a truck that did not go out has a dash for each.
+        AssertInOrder(RowOf(body, "East"), ">17:55<", ">25<", ">2<", ">$1,200<");
+        AssertInOrder(RowOf(body, "North"), ">closed late<", ">8<", ">1<", ">$600<");
+        var west = RowOf(body, "West &lt;&amp;&gt;");
+        AssertInOrder(west, ">not reported<", ">—<", ">$0<");
+        Assert.Equal(3, west.Split(">—<").Length - 1); // Seen, New and Km
+        AssertInOrder(RowOf(body, "All trucks"), ">72.7%<", ">33<", ">3<", ">$1,800<");
 
         Assert.Contains("06:40", body);
         Assert.Contains("17:55", body);
@@ -208,55 +235,66 @@ public sealed class VanDailyReportEmailTests
         using var workbook = new XLWorkbook(new MemoryStream(new ReportExportService().ExportVanDailyReportToExcel(report, truck)));
         var ws = workbook.Worksheet("Daily Report");
 
-        // Group headings over the columns, as in the email, and the columns under them with the filter.
+        // Group headings over the columns, as in the email, and the columns under them with no filter over them.
         Assert.Equal("Mon 7 Dec", ws.Cell("B12").GetString());
-        Assert.Equal("Sales vs daily target", ws.Cell("F12").GetString());
-        Assert.Equal("Cumulative sales vs target", ws.Cell("I12").GetString());
+        Assert.Equal("Customers", ws.Cell("F12").GetString());
+        Assert.Equal("Sales vs daily target", ws.Cell("H12").GetString());
+        Assert.Equal("Cumulative sales vs target", ws.Cell("K12").GetString());
         Assert.Equal(
-            ["Truck", "Out", "CCR", "PCR", "In", "Sales", "Target", "Met", "Sales", "Target", "Met", "Km", "Check"],
-            Enumerable.Range(1, 13).Select(col => ws.Cell(13, col).GetString()));
-        Assert.Equal("A13:M16", ws.AutoFilter.Range.RangeAddress.ToString());
+            ["Truck", "Out", "CCR", "PCR", "In", "Seen", "New", "Sales", "Target", "Met", "Sales", "Target", "Met", "Km", "Check"],
+            Enumerable.Range(1, 15).Select(col => ws.Cell(13, col).GetString()));
+        Assert.False(ws.AutoFilter.IsEnabled, "the filter arrows are back over the column headings");
+        Assert.Contains("142 km driven · 33 customers seen · 3 new customers added", ws.Cell("A2").GetString());
 
         // East: the email's figures, as numbers; Met is a formula with its answer saved for previews.
         Assert.Equal("East", ws.Cell("A14").GetString());
         Assert.Equal("06:40", ws.Cell("B14").GetFormattedString());
         Assert.Equal(0.75, ws.Cell("C14").GetDouble(), 6);
-        Assert.Equal(1200d, ws.Cell("F14").GetDouble());
-        Assert.Equal(1000d, ws.Cell("G14").GetDouble());
-        Assert.Equal("IF(ISNUMBER(G14),IF(G14<>0,F14/G14,\"—\"),\"—\")", ws.Cell("H14").FormulaA1);
-        Assert.Equal(1.2, ws.Cell("H14").CachedValue.GetNumber(), 6);
-        Assert.Equal(5100d, ws.Cell("I14").GetDouble());
-        Assert.Equal(5000d, ws.Cell("J14").GetDouble());
-        Assert.Equal(1.02, ws.Cell("K14").CachedValue.GetNumber(), 6);
-        Assert.Equal(142d, ws.Cell("L14").GetDouble());
+        Assert.Equal(25d, ws.Cell("F14").GetDouble());
+        Assert.Equal(2d, ws.Cell("G14").GetDouble());
+        Assert.Equal(1200d, ws.Cell("H14").GetDouble());
+        Assert.Equal(1000d, ws.Cell("I14").GetDouble());
+        Assert.Equal("IF(ISNUMBER(I14),IF(I14<>0,H14/I14,\"—\"),\"—\")", ws.Cell("J14").FormulaA1);
+        Assert.Equal(1.2, ws.Cell("J14").CachedValue.GetNumber(), 6);
+        Assert.Equal(5100d, ws.Cell("K14").GetDouble());
+        Assert.Equal(5000d, ws.Cell("L14").GetDouble());
+        Assert.Equal(1.02, ws.Cell("M14").CachedValue.GetNumber(), 6);
+        Assert.Equal(142d, ws.Cell("N14").GetDouble());
 
         // North closed the day late, has no target and an odometer to check; West did not report.
         Assert.Equal("closed late", ws.Cell("E15").GetString());
-        Assert.True(ws.Cell("G15").IsEmpty());
-        Assert.Equal("—", ws.Cell("H15").CachedValue.GetText());
-        Assert.Equal("check odometer", ws.Cell("M15").GetString());
+        Assert.Equal(8d, ws.Cell("F15").GetDouble());
+        Assert.Equal(1d, ws.Cell("G15").GetDouble());
+        Assert.True(ws.Cell("I15").IsEmpty());
+        Assert.Equal("—", ws.Cell("J15").CachedValue.GetText());
+        Assert.Equal("check odometer", ws.Cell("O15").GetString());
         Assert.Equal("West <&>", ws.Cell("A16").GetString());
         Assert.Equal("not reported", ws.Cell("B16").GetString());
-        Assert.Equal(0d, ws.Cell("H16").CachedValue.GetNumber());
+        Assert.Equal("—", ws.Cell("F16").GetString());
+        Assert.Equal("—", ws.Cell("G16").GetString());
+        Assert.Equal(0d, ws.Cell("J16").CachedValue.GetNumber());
 
         // All trucks: sums down the table, the fleet's own rates.
         Assert.Equal("All trucks", ws.Cell("A17").GetString());
-        Assert.Equal(1800d, ws.Cell("F17").CachedValue.GetNumber());
-        Assert.Equal(1800d, ws.Cell("G17").CachedValue.GetNumber());
-        Assert.Equal(1d, ws.Cell("H17").CachedValue.GetNumber(), 6);
-        Assert.Equal(8500d, ws.Cell("I17").CachedValue.GetNumber());
-        Assert.Equal(9000d, ws.Cell("J17").CachedValue.GetNumber());
-        Assert.Equal(142d, ws.Cell("L17").CachedValue.GetNumber());
+        Assert.Equal(33d, ws.Cell("F17").CachedValue.GetNumber());
+        Assert.Equal(3d, ws.Cell("G17").CachedValue.GetNumber());
+        Assert.Equal(1800d, ws.Cell("H17").CachedValue.GetNumber());
+        Assert.Equal(1800d, ws.Cell("I17").CachedValue.GetNumber());
+        Assert.Equal(1d, ws.Cell("J17").CachedValue.GetNumber(), 6);
+        Assert.Equal(8500d, ws.Cell("K17").CachedValue.GetNumber());
+        Assert.Equal(9000d, ws.Cell("L17").CachedValue.GetNumber());
+        Assert.Equal(142d, ws.Cell("N17").CachedValue.GetNumber());
         Assert.Equal(20d / 30, ws.Cell("C17").GetDouble(), 6);
 
         // The tiles read that row; the month's target is the report's own.
         Assert.Equal(1800d, ws.Cell("A5").CachedValue.GetNumber());
-        Assert.Equal("DAILY TARGET MET", ws.Cell("E6").GetString());
-        Assert.Equal(1d, ws.Cell("E5").CachedValue.GetNumber(), 6);
-        Assert.Equal("BEHIND TARGET TO DATE", ws.Cell("H10").GetString());
-        Assert.Equal(500d, ws.Cell("H9").CachedValue.GetNumber());
-        Assert.Equal(41400d, ws.Cell("K9").GetDouble());
-        Assert.Contains(ws.Range("A20:A25").Cells(), cell => cell.GetString().Contains("over the 5 working days from 1 to 7 December"));
+        Assert.Equal("DAILY TARGET MET", ws.Cell("F6").GetString());
+        Assert.Equal(1d, ws.Cell("F5").CachedValue.GetNumber(), 6);
+        Assert.Equal("BEHIND TARGET TO DATE", ws.Cell("J10").GetString());
+        Assert.Equal(500d, ws.Cell("J9").CachedValue.GetNumber());
+        Assert.Equal(41400d, ws.Cell("M9").GetDouble());
+        Assert.Contains(ws.Range("A20:A26").Cells(), cell => cell.GetString().Contains("over the 5 working days from 1 to 7 December"));
+        Assert.Contains(ws.Range("A20:A26").Cells(), cell => cell.GetString().StartsWith("Customers Seen is the shops the truck checked into"));
     }
 
     [Fact]
@@ -297,6 +335,83 @@ public sealed class VanDailyReportEmailTests
         var dates = raw.Column(1).CellsUsed().Where(cell => cell.DataType == XLDataType.DateTime).Select(cell => cell.GetDateTime().Date).ToList();
         Assert.NotEmpty(dates);
         Assert.All(dates, date => Assert.True(date <= Monday7Dec, $"{date:d MMM} is after the day carried"));
+    }
+
+    [Fact]
+    public void Raw_data_shades_the_days_that_added_customers_and_names_each_one_as_new()
+    {
+        var truck = December();
+        var report = VanDailyTargetsBuilder.Build(truck, Monday7Dec);
+        using var workbook = new XLWorkbook(new MemoryStream(new ReportExportService().ExportVanDailyReportToExcel(report, truck)));
+        var raw = workbook.Worksheet("Raw Data");
+        var green = XLColor.FromHtml("#E3F1E4").Color.ToArgb();
+        static int Fill(IXLCell cell) => cell.Style.Fill.BackgroundColor.Color.ToArgb();
+
+        var title = raw.RowsUsed().Single(row => row.Cell(1).GetString().StartsWith("NEW CUSTOMERS ADDED", StringComparison.Ordinal));
+        var headings = raw.RowsUsed().First(row => row.Cell(1).GetString() == "Date");
+        var newColumn = headings.CellsUsed().Single(cell => cell.GetString() == "New Customers").Address.ColumnNumber;
+
+        IXLCell NewOn(string truckName, int date) => raw.RowsUsed()
+            .Where(row => row.RowNumber() < title.RowNumber() && row.Cell(1).DataType == XLDataType.DateTime)
+            .Single(row => row.Cell(1).GetDateTime().Date == new DateTime(2026, 12, date) && row.Cell(2).GetString() == truckName)
+            .Cell(newColumn);
+
+        // East's Friday and Monday added customers and are shaded; its Thursday added none and is not.
+        Assert.Equal(4d, NewOn("East", 4).GetDouble());
+        Assert.Equal(green, Fill(NewOn("East", 4)));
+        Assert.Equal(2d, NewOn("East", 7).GetDouble());
+        Assert.Equal(green, Fill(NewOn("East", 7)));
+        Assert.NotEqual(green, Fill(NewOn("East", 3)));
+
+        // Under the days, each customer by name, shaded and tagged NEW; Tuesday's is after the day carried.
+        Assert.EndsWith("01 Dec to 07 Dec 2026  ·  4", title.Cell(1).GetString());
+        Assert.Equal(
+            ["Date", "Truck", "Code", "Customer Code", "Customer", "Added By", "Added At", "New"],
+            Enumerable.Range(1, 8).Select(col => raw.Cell(title.RowNumber() + 1, col).GetString()));
+
+        var listed = Enumerable.Range(title.RowNumber() + 2, 4).Select(row => raw.Row(row)).ToList();
+        Assert.Equal(["Early Shop", "Tuck <Shop>", "Corner Store", "Mai Rudo"], listed.Select(row => row.Cell(5).GetString()));
+        Assert.Equal(["East", "East", "East", "North"], listed.Select(row => row.Cell(2).GetString()));
+        Assert.Equal("10:05", listed[1].Cell(7).GetFormattedString());
+        Assert.Equal("Tendai Moyo", listed[1].Cell(6).GetString());
+        Assert.All(listed, row =>
+        {
+            Assert.Equal("NEW", row.Cell(8).GetString());
+            Assert.True(row.Cell(8).Style.Font.Bold);
+            Assert.All(Enumerable.Range(1, 8), col => Assert.Equal(green, Fill(row.Cell(col))));
+        });
+        Assert.True(raw.Row(title.RowNumber() + 6).IsEmpty());
+        Assert.DoesNotContain(raw.CellsUsed(), cell => cell.GetString() == "Too Late Shop");
+    }
+
+    [Fact]
+    public void Raw_data_says_so_when_no_customer_was_added()
+    {
+        var truck = December();
+        truck.NewCustomers = [];
+        var report = VanDailyTargetsBuilder.Build(truck, Monday7Dec);
+        using var workbook = new XLWorkbook(new MemoryStream(new ReportExportService().ExportVanDailyReportToExcel(report, truck)));
+        var raw = workbook.Worksheet("Raw Data");
+
+        var title = raw.RowsUsed().Single(row => row.Cell(1).GetString().StartsWith("NEW CUSTOMERS ADDED", StringComparison.Ordinal));
+        Assert.EndsWith("·  0", title.Cell(1).GetString());
+        Assert.Equal("No rep added a customer in these days.", raw.Cell(title.RowNumber() + 1, 1).GetString());
+    }
+
+    [Fact]
+    public void No_sheet_of_the_daily_workbook_has_a_filter_but_the_truck_reports_own_days_still_do()
+    {
+        var truck = December();
+        var report = VanDailyTargetsBuilder.Build(truck, Monday7Dec);
+        var export = new ReportExportService();
+        using var daily = new XLWorkbook(new MemoryStream(export.ExportVanDailyReportToExcel(report, truck)));
+        using var truckReport = new XLWorkbook(new MemoryStream(export.ExportVanDailyTruckReportToExcel(truck)));
+
+        Assert.All(daily.Worksheets, sheet => Assert.False(sheet.AutoFilter.IsEnabled, $"{sheet.Name} has a filter over its headings"));
+
+        // Raw Data totals every row; the Daily Truck Report's Days sheet, built by the same code, keeps its filter.
+        Assert.Contains(daily.Worksheet("Raw Data").Column(1).CellsUsed(), cell => cell.GetString() == "TOTAL");
+        Assert.True(truckReport.Worksheet("Days").AutoFilter.IsEnabled);
     }
 
     [Fact]
@@ -378,6 +493,14 @@ public sealed class VanDailyReportEmailTests
         Assert.Equal(nameof(VanManagementReportEmailReport.Management), VanManagementReportEmailForm.From(monthly).Report);
     }
 
+    /// <summary>The table row whose first cell is <paramref name="name"/>, as the email writes it.</summary>
+    private static string RowOf(string body, string name)
+    {
+        var start = body.IndexOf($">{name}</td>", StringComparison.Ordinal);
+        Assert.True(start >= 0, $"no row for {name}");
+        return body[start..body.IndexOf("</tr>", start, StringComparison.Ordinal)];
+    }
+
     private static void AssertInOrder(string html, params string[] parts)
     {
         var positions = parts.Select(part => html.IndexOf(part, StringComparison.Ordinal)).ToList();
@@ -402,6 +525,7 @@ public sealed class VanDailyReportEmailTests
     /// <item>East ($1,000 a day) sold $900 each day of the 1st–4th, $300 on Saturday, $1,200 on Monday and $500 so far on Tuesday.</item>
     /// <item>West ($800 a day) sold $700 each day of the 1st–4th and stayed in on Saturday and Monday.</item>
     /// <item>North (no target) went out on Monday only, sold $600, closed the day on Tuesday and has no closing odometer.</item>
+    /// <item>On Monday East checked into 25 shops and added 2 customers, North 8 and 1. East also added 4 on Friday the 4th and 5 so far on Tuesday.</item>
     /// </list>
     /// </summary>
     private static VanDailyTruckReportResponse December()
@@ -432,7 +556,7 @@ public sealed class VanDailyReportEmailTests
 
         foreach (var date in new[] { 1, 2, 3, 4 })
         {
-            Day(1, "East", date, 900m, 1000m);
+            Day(1, "East", date, 900m, 1000m).NewCustomers = date == 4 ? 4 : 0;
             Day(2, "West <&>", date, 700m, 800m);
         }
 
@@ -449,6 +573,7 @@ public sealed class VanDailyReportEmailTests
         eastMonday.CustomersVisited = 25;
         eastMonday.CallsMade = 25;
         eastMonday.ProductiveCalls = 20;
+        eastMonday.NewCustomers = 2;
 
         Day(2, "West <&>", 7, 0m, 800m, activity: false);
 
@@ -462,9 +587,24 @@ public sealed class VanDailyReportEmailTests
         northMonday.CustomersVisited = 8;
         northMonday.CallsMade = 8;
         northMonday.ProductiveCalls = 4;
+        northMonday.NewCustomers = 1;
 
-        Day(1, "East", 8, 500m, 1000m);
+        var eastTuesday = Day(1, "East", 8, 500m, 1000m);
+        eastTuesday.CustomersVisited = 9;
+        eastTuesday.NewCustomers = 5;
         Day(2, "West <&>", 8, 0m, 800m, activity: false);
+
+        VanDailyTruckNewCustomer Added(int routeId, string truckName, int date, string code, string name, int hour, int minute) => new()
+        {
+            RouteId = routeId,
+            RouteCode = $"R{routeId}",
+            RouteName = truckName,
+            TradingDate = new DateTime(2026, 12, date),
+            Code = code,
+            Name = name,
+            AddedBy = "Tendai Moyo",
+            AddedAt = new DateTime(2026, 12, date, hour, minute, 0)
+        };
 
         VanDailyTruckSummary Summary(int? id, string name, decimal? daily, decimal? month) => new()
         {
@@ -486,7 +626,16 @@ public sealed class VanDailyReportEmailTests
             Days = days,
             Total = Summary(null, "All trucks", 1800m, 41400m),
             AmountsBeforeVat = true,
-            TargetVatRate = 0.155m
+            TargetVatRate = 0.155m,
+            // As the API orders them: by day, truck and time. Not every one the counts count, which no test needs.
+            NewCustomers =
+            [
+                Added(1, "East", 4, "C-1", "Early Shop", 9, 0),
+                Added(1, "East", 7, "C-2", "Tuck <Shop>", 10, 5),
+                Added(1, "East", 7, "C-3", "Corner Store", 14, 30),
+                Added(3, "North", 7, "C-4", "Mai Rudo", 9, 0),
+                Added(1, "East", 8, "C-5", "Too Late Shop", 8, 0)
+            ]
         };
     }
 }

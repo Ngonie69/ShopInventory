@@ -128,7 +128,7 @@ public sealed class GetDesktopSalesAnalysisHandler(
         {
             var scoped = db.DesktopSales
                 .AsNoTracking()
-                .Where(s => s.DocDate >= windowFrom && s.DocDate <= windowTo);
+                .Where(s => (s.PostingDate ?? s.DocDate) >= windowFrom && (s.PostingDate ?? s.DocDate) <= windowTo);
 
             // The counters by default: tills and vending, and nothing off a van. The vans have their own
             // analysis (GetVanSalesAnalysisHandler), which reads the reservations too and so sees the online
@@ -175,7 +175,7 @@ public sealed class GetDesktopSalesAnalysisHandler(
         // once. Its rows number days × shops × partners × sources × operators × tenders at most, which
         // stays small: a counter sells as a handful of partners.
         var cells = (await sales
-                .GroupBy(s => new { s.Currency, s.DocDate, s.WarehouseCode, s.SourceSystem, s.CreatedBy, s.PaymentMethod, s.CardCode })
+                .GroupBy(s => new { s.Currency, DocDate = s.PostingDate ?? s.DocDate, s.WarehouseCode, s.SourceSystem, s.CreatedBy, s.PaymentMethod, s.CardCode })
                 .Select(g => new
                 {
                     g.Key.Currency,
@@ -327,7 +327,7 @@ public sealed class GetDesktopSalesAnalysisHandler(
             // invoices themselves. Only a sale posted as its own invoice has one.
             invoices = (await sales
                     .Where(s => s.SapDocEntry != null)
-                    .Select(s => new { DocEntry = s.SapDocEntry!.Value, s.Currency, s.DocDate, s.CreatedAt.Hour })
+                    .Select(s => new { DocEntry = s.SapDocEntry!.Value, s.Currency, DocDate = s.PostingDate ?? s.DocDate, s.CreatedAt.Hour })
                     .ToListAsync(cancellationToken))
                 .Select(s => new PostedInvoice(CurrencyKey(s.Currency), s.DocDate.Date, CatHour(s.Hour), s.DocEntry))
                 .ToList();

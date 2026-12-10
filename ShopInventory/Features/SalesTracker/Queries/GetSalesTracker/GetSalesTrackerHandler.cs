@@ -17,7 +17,8 @@ namespace ShopInventory.Features.SalesTracker.Queries.GetSalesTracker;
 /// <para>
 /// The sales are the tills' own, scoped as the daily sales report scopes them: a shop by the warehouse it
 /// rang the sale up at, a vending centre by the depot's business partner the settlement was billed to,
-/// van sales by neither. Dollars, VAT included, before credit notes.
+/// van sales by neither. Dollars, VAT included, before credit notes. A sale counts on the SAP posting
+/// day its till chose, if it chose one, as every sales report does (DesktopSaleEntity.PostingDate).
 /// </para>
 /// <para>
 /// The followed products are the members of the "Shamiso new flavours" report product group, so a new
@@ -68,13 +69,13 @@ public sealed class GetSalesTrackerHandler(ApplicationDbContext db, TimeProvider
 
         var sales = db.DesktopSales
             .AsNoTracking()
-            .Where(sale => sale.DocDate >= month && sale.DocDate < next)
+            .Where(sale => (sale.PostingDate ?? sale.DocDate) >= month && (sale.PostingDate ?? sale.DocDate) < next)
             .AtCounters();
 
         var takings = (await sales
                 .GroupBy(sale => new
                 {
-                    Date = sale.DocDate.Date,
+                    Date = (sale.PostingDate ?? sale.DocDate).Date,
                     sale.SourceSystem,
                     sale.WarehouseCode,
                     sale.CardCode,
@@ -113,13 +114,13 @@ public sealed class GetSalesTrackerHandler(ApplicationDbContext db, TimeProvider
         // From the lines up, a plain join to their sale: the counters only, as AtCounters reads them.
         var lines = (await db.DesktopSaleLines
                 .AsNoTracking()
-                .Where(line => line.Sale.DocDate >= month && line.Sale.DocDate < next)
+                .Where(line => (line.Sale.PostingDate ?? line.Sale.DocDate) >= month && (line.Sale.PostingDate ?? line.Sale.DocDate) < next)
                 .Where(line => line.Sale.SourceSystem == null
                     || (line.Sale.SourceSystem != SaleSourceSystems.VanSales && line.Sale.SourceSystem != SaleSourceSystems.VanSalesOnline))
                 .Where(line => codes.Contains(line.ItemCode.Trim().ToUpper()))
                 .Select(line => new
                 {
-                    Date = line.Sale.DocDate.Date,
+                    Date = (line.Sale.PostingDate ?? line.Sale.DocDate).Date,
                     line.Sale.SourceSystem,
                     line.Sale.WarehouseCode,
                     line.Sale.CardCode,

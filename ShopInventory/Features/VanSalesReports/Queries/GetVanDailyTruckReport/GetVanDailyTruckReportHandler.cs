@@ -89,7 +89,7 @@ public sealed class GetVanDailyTruckReportHandler(
             RowFor(route, key.TradingDate).Add(truckDay);
         }
 
-        await AddNewCustomersAsync(from, to, truckRoutes, trucks, RowFor, cancellationToken);
+        var newCustomers = await AddNewCustomersAsync(from, to, truckRoutes, trucks, RowFor, cancellationToken);
 
         var entries = await db.VanTruckDayEntries
             .AsNoTracking()
@@ -207,7 +207,8 @@ public sealed class GetVanDailyTruckReportHandler(
                 OutsidePaid(VanSalesTender.Other),
                 OutsidePaid(VanSalesTender.Untendered)),
             AmountsBeforeVat = amounts.BeforeVat,
-            TargetVatRate = amounts.BeforeVat ? amounts.VatRate : null
+            TargetVatRate = amounts.BeforeVat ? amounts.VatRate : null,
+            NewCustomers = NewCustomersOn(newCustomers, routes)
         };
 
         decimal OutsidePaid(VanSalesTender tender) =>
@@ -260,8 +261,9 @@ public sealed class GetVanDailyTruckReportHandler(
 
     /// <summary>
     /// Route customers first recorded on each day, credited to the truck of the rep who recorded them.
+    /// Returns the ones counted, each with the route and day it was counted on, so they can be named.
     /// </summary>
-    private async Task AddNewCustomersAsync(
+    private async Task<List<NewCustomer>> AddNewCustomersAsync(
         DateTime from,
         DateTime to,
         VanTruckRoutes truckRoutes,
@@ -276,8 +278,20 @@ public sealed class GetVanDailyTruckReportHandler(
             .Where(customer => customer.CreatedByUserId != null
                                && customer.CreatedAt >= windowStartUtc
                                && customer.CreatedAt < windowEndUtc)
-            .Select(customer => new { customer.CreatedByUserId, customer.CreatedAt })
+            .Select(customer => new
+            {
+                customer.CreatedByUserId,
+                customer.CreatedAt,
+                customer.Code,
+                customer.Name,
+                customer.Surname,
+                Username = customer.CreatedByUser == null ? null : customer.CreatedByUser.Username,
+                FirstName = customer.CreatedByUser == null ? null : customer.CreatedByUser.FirstName,
+                LastName = customer.CreatedByUser == null ? null : customer.CreatedByUser.LastName
+            })
             .ToListAsync(cancellationToken);
+
+        var counted = new List<NewCustomer>();
 
         foreach (var customer in created)
         {
@@ -292,9 +306,44 @@ public sealed class GetVanDailyTruckReportHandler(
             if (routeId is { } route)
             {
                 rowFor(route, day).NewCustomers++;
+
+                var fullName = $"{customer.FirstName} {customer.LastName}".Trim();
+                counted.Add(new NewCustomer(
+                    route,
+                    day,
+                    customer.Code,
+                    string.IsNullOrWhiteSpace(customer.Surname) ? customer.Name : $"{customer.Name} {customer.Surname.Trim()}",
+                    fullName.Length > 0 ? fullName : customer.Username,
+                    AuditService.ToCAT(customer.CreatedAt)));
             }
         }
+
+        return counted;
     }
+
+    /// <summary>
+    /// The customers counted, on the routes the report lists, by day, truck and time. A route the report
+    /// does not list has no day row to count them on either.
+    /// </summary>
+    private static List<VanDailyTruckNewCustomerDto> NewCustomersOn(List<NewCustomer> customers, List<RouteFacts> routes)
+    {
+        var byId = routes.ToDictionary(route => route.Id);
+
+        return customers
+            .Where(customer => byId.ContainsKey(customer.RouteId))
+            .Select(customer =>
+            {
+                var route = byId[customer.RouteId];
+                return new VanDailyTruckNewCustomerDto(
+                    route.Id, route.Code, route.Name, customer.Day, customer.Code, customer.Name, customer.AddedBy, customer.AddedAt);
+            })
+            .OrderBy(customer => customer.TradingDate)
+            .ThenBy(customer => customer.RouteName, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(customer => customer.AddedAt)
+            .ToList();
+    }
+
+    private sealed record NewCustomer(int RouteId, DateTime Day, string Code, string Name, string? AddedBy, DateTime AddedAt);
 
     private static VanDailyTruckDayDto Build(
         RouteFacts route,

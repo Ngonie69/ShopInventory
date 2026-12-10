@@ -4281,9 +4281,14 @@ day, and a period summary against target.
 
 **Response:** `VanDailyTruckReportResult` — `fromDate`, `toDate`, `generatedAtUtc`, `workingDays`,
 `workingDaysElapsed`, `trucks`, `days`, `total`, `exceptions`, `salesOutsideRoutes`,
-`amountsBeforeVat` and `targetVatRate`. Each truck carries
+`amountsBeforeVat`, `targetVatRate` and `newCustomers`. Each truck carries
 `businessPartnerCode`: the van account most of the route's active reps are assigned to (null when none
 is), so a client can name the truck by its SAP business partner.
+
+`newCustomers` names the customers each day's `newCustomers` count counts, on the same truck and day:
+`routeId`, `routeCode`, `routeName`, `tradingDate`, `code`, `name` (a person's surname after it),
+`addedBy` (the rep's full name, else their login; null when the login is gone) and `addedAt` (CAT),
+ordered by day, truck and time. An older API leaves it out, which reads as none.
 
 The grain is the truck, which is the route. Two reps share a truck, so calls and takings are
 pooled across them. Money is US dollars and **includes VAT**: an online van sale is stored before
