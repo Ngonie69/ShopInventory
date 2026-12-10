@@ -266,12 +266,18 @@ public sealed class CreateDesktopSaleHandler(
             // The day SAP is to record the sale under, when the operator chose one. Checked before any
             // stock is taken or receipt signed, so a refusal leaves nothing to undo. The switch is read
             // only when a different day was actually asked for; an ordinary sale costs no extra query.
+            // It covers this sale when it is on for the business partner the account sells as.
             var todayCat = AuditService.ToCAT(DateTime.UtcNow).Date;
+            var postingSwitch = RequestsCustomPostingDate(req.PostingDate, todayCat)
+                ? await PostingDatePolicyKeys.ReadAsync(context, cancellationToken)
+                : null;
             var postingDate = ResolvePostingDate(
                 req.PostingDate,
                 todayCat,
-                RequestsCustomPostingDate(req.PostingDate, todayCat)
-                    && await PostingDatePolicyKeys.IsAllowedAsync(context, cancellationToken));
+                postingSwitch?.Allows(account.CardCode) == true,
+                notCoveredCardCode: postingSwitch is { On: true } && !postingSwitch.Allows(account.CardCode)
+                    ? account.CardCode
+                    : null);
             if (postingDate.IsError)
             {
                 logger.LogWarning(
@@ -442,7 +448,12 @@ public sealed class CreateDesktopSaleHandler(
     /// earlier one needs the switch on, and is refused rather than replaced when it is off: the operator
     /// chose that day, and posting on another without saying so would be a surprise in the ledger.
     /// </remarks>
-    internal static ErrorOr<DateTime?> ResolvePostingDate(string? requested, DateTime todayCat, bool customDatesAllowed)
+    /// <param name="notCoveredCardCode">
+    /// The till's business partner when the switch is on but not for it, so the refusal can say so rather
+    /// than claim the switch is off.
+    /// </param>
+    internal static ErrorOr<DateTime?> ResolvePostingDate(
+        string? requested, DateTime todayCat, bool customDatesAllowed, string? notCoveredCardCode = null)
     {
         if (!TryParsePostingDate(requested, out var day) || day == todayCat.Date)
         {
@@ -454,9 +465,14 @@ public sealed class CreateDesktopSaleHandler(
             return Errors.DesktopSales.PostingDateInFuture(day, todayCat.Date);
         }
 
-        return customDatesAllowed
-            ? day
-            : Errors.DesktopSales.PostingDateNotAllowed(day, todayCat.Date);
+        if (customDatesAllowed)
+        {
+            return day;
+        }
+
+        return string.IsNullOrWhiteSpace(notCoveredCardCode)
+            ? Errors.DesktopSales.PostingDateNotAllowed(day, todayCat.Date)
+            : Errors.DesktopSales.PostingDateNotAllowedFor(notCoveredCardCode, day, todayCat.Date);
     }
 
     private static bool TryParsePostingDate(string? value, out DateTime day) =>

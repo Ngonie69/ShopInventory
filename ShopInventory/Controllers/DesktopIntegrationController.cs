@@ -1486,18 +1486,20 @@ public class DesktopIntegrationController(
 
     /// <summary>
     /// Whether a till may choose the date its sale is posted to SAP under. Read by every till, so any
-    /// signed-in account may ask; only an admin may change it.
+    /// signed-in account may ask; only an admin may change it. <c>allowCustomPostingDate</c> answers for the
+    /// caller's own business partner; <c>enabled</c> and <c>businessPartnerCodes</c> are the setting as saved.
     /// </summary>
     [HttpGet("sales/posting-date-policy")]
     public async Task<IActionResult> GetPostingDatePolicy(CancellationToken cancellationToken)
     {
-        var result = await mediator.Send(new GetPostingDatePolicyQuery(), cancellationToken);
+        var result = await mediator.Send(new GetPostingDatePolicyQuery(UserClaimReader.GetUserId(User)), cancellationToken);
         return result.Match(value => Ok(value), errors => Problem(errors));
     }
 
     /// <summary>
     /// Lets tills choose a sale's SAP posting date (posting, due and document date), or stops them. Off,
-    /// a sale posts on the day it was rung up and a till asking for another day is refused.
+    /// a sale posts on the day it was rung up and a till asking for another day is refused. On, it covers
+    /// the tills of the business partners listed, or of every partner when the list is empty.
     /// </summary>
     [Authorize(Roles = "Admin")]
     [HttpPut("sales/posting-date-policy")]
@@ -1510,7 +1512,7 @@ public class DesktopIntegrationController(
             return Unauthorized();
 
         var result = await mediator.Send(
-            new UpdatePostingDatePolicyCommand(userId.Value, await CallerAuditName.ResolveAsync(callerAccounts, User, cancellationToken), request.AllowCustomPostingDate),
+            new UpdatePostingDatePolicyCommand(userId.Value, await CallerAuditName.ResolveAsync(callerAccounts, User, cancellationToken), request.AllowCustomPostingDate, request.BusinessPartnerCodes),
             cancellationToken);
 
         return result.Match(value => Ok(value), errors => Problem(errors));

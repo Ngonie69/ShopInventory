@@ -971,10 +971,10 @@
                                 <div class="stg-row-info">
                                     <div class="stg-row-label"><span>Till Sales: Choose Posting Date</span></div>
                                     <span class="stg-row-desc">
-                                        On: the till shows a <strong>Posting date</strong> picker, and a sale posts to SAP with the chosen
-                                        day as its <strong>posting, due and document date</strong>. Off: every till sale posts on the day it
-                                        was sold, and the picker is locked on the till. The fiscal receipt always keeps the real sale date.
-                                        For special occasions: turn it off again once the sales are in.
+                                        On: the tills of the business partners chosen below show a <strong>Posting date</strong> picker, and
+                                        a sale posts to SAP with the chosen day as its <strong>posting, due and document date</strong>. Off:
+                                        every till sale posts on the day it was sold, and the picker is locked on the till. The fiscal receipt
+                                        always keeps the real sale date. For special occasions: turn it off again once the sales are in.
                                     </span>
                                     @if (postingDatePolicy is null)
                                     {
@@ -992,7 +992,7 @@
                                 <div class="stg-row-control">
                                     @if (confirmingPostingDateOn)
                                     {
-                                        <span class="stg-sched-confirm">Let tills post sales on an earlier date?</span>
+                                        <span class="stg-sched-confirm">@PostingDateOnQuestion</span>
                                         <button type="button" class="stg-btn stg-btn-primary stg-btn-sm" disabled="@savingPostingDate"
                                                 @onclick="() => SetPostingDatePolicyAsync(true)">Turn on</button>
                                         <button type="button" class="stg-btn stg-btn-secondary stg-btn-sm" disabled="@savingPostingDate"
@@ -1001,15 +1001,104 @@
                                     else
                                     {
                                         <label class="stg-switch" @key="postingDateToggleKey">
-                                            <input type="checkbox" checked="@(postingDatePolicy?.AllowCustomPostingDate == true)"
+                                            <input type="checkbox" checked="@(postingDatePolicy?.Enabled == true)"
                                                    disabled="@(postingDatePolicy is null || savingPostingDate)"
                                                    @onchange="OnPostingDateToggled" />
                                             <span class="stg-switch-track"></span>
-                                            <span class="stg-switch-text">@(postingDatePolicy?.AllowCustomPostingDate == true ? "On" : "Off")</span>
+                                            <span class="stg-switch-text">@(postingDatePolicy?.Enabled == true ? "On" : "Off")</span>
                                         </label>
                                     }
                                 </div>
                             </div>
+
+                            @* Which business partners' tills the switch above covers. A till sells as its shop's partner,
+                               so a partner here stands for every till of that shop. Each change saves at once, as the
+                               Fiscalisation card's partner rows do. *@
+                            <div class="stg-row stg-row-top">
+                                <div class="stg-row-info">
+                                    <div class="stg-row-label"><span>Posting Date: Business Partners</span></div>
+                                    <span class="stg-row-desc">
+                                        Which tills get the picker while the switch above is on. A till sells as its shop's business
+                                        partner, so choosing a partner covers every till that sells as it. Tills of partners not listed
+                                        post on the day of sale.
+                                    </span>
+                                </div>
+                                <div class="stg-row-control stg-row-control-stack">
+                                    @if (confirmingPostingDateEvery)
+                                    {
+                                        <span class="stg-sched-confirm">Let every business partner's tills choose the posting date?</span>
+                                        <button type="button" class="stg-btn stg-btn-primary stg-btn-sm" disabled="@savingPostingDate"
+                                                @onclick="() => SavePostingDatePartnersAsync([], null)">Allow every partner</button>
+                                        <button type="button" class="stg-btn stg-btn-secondary stg-btn-sm" disabled="@savingPostingDate"
+                                                @onclick="CancelPostingDateEvery">Cancel</button>
+                                    }
+                                    else
+                                    {
+                                        <NocturneSelect Class="nsel-block nsel-end" TValue="string" @key="postingDateScopeKey"
+                                                        Options="PostingDateScopeOptions" Value="postingDateScope"
+                                                        ValueChanged="@(scope => OnPostingDateScopeChangedAsync(scope))"
+                                                        Disabled="@(postingDatePolicy is null || savingPostingDate)"
+                                                        AriaLabel="Which business partners can choose the posting date" />
+                                        @if (postingDateScope == PostingDateScopeSelected)
+                                        {
+                                            <NocturnePicker Class="npick-block npick-end" Id="stg-posting-date-partner"
+                                                            Options="postingDatePartnerChoices" @bind-Value="postingDatePartnerToAdd"
+                                                            OnChanged="AddPostingDatePartnerAsync"
+                                                            Loading="isLoadingPostingDatePartners" LoadingText="Loading partners…"
+                                                            Placeholder="Add business partner"
+                                                            EmptyText="No partners cached — sync them from Data Sync first."
+                                                            Disabled="@(postingDatePolicy is null || savingPostingDate)"
+                                                            AllowClear="false"
+                                                            AriaLabel="Add a business partner" />
+                                        }
+                                    }
+                                </div>
+                            </div>
+
+                            @if (postingDatePolicy is not null && postingDateScope == PostingDateScopeSelected)
+                            {
+                                @if (postingDatePolicy.CoversEveryBusinessPartner)
+                                {
+                                    <div class="stg-row">
+                                        <div class="stg-row-info">
+                                            <span class="stg-row-desc">
+                                                Add the first business partner above. Until one is added, the switch covers every
+                                                business partner's tills.
+                                            </span>
+                                        </div>
+                                    </div>
+                                }
+                                else
+                                {
+                                    var onlyOne = postingDatePolicy.Partners.Count == 1;
+                                    @foreach (var cardCode in postingDatePolicy.Partners)
+                                    {
+                                        var partnerCode = cardCode;
+                                        var name = PostingDatePartnerName(partnerCode);
+                                        <div class="stg-row" @key="partnerCode">
+                                            <div class="stg-row-info">
+                                                <div class="stg-row-label">
+                                                    <span>@(name ?? partnerCode)</span>
+                                                    <span class="stg-tag stg-tag-neutral">@partnerCode</span>
+                                                </div>
+                                                @if (name is null && !isLoadingPostingDatePartners)
+                                                {
+                                                    <span class="stg-row-meta"><i class="ph ph-warning"></i>Not in the cached business partners</span>
+                                                }
+                                            </div>
+                                            <div class="stg-row-control">
+                                                <button type="button" class="stg-btn stg-btn-ghost stg-btn-icon"
+                                                        title="@(onlyOne ? "Add another partner first, or choose Every business partner" : "Remove")"
+                                                        aria-label="@($"Stop {partnerCode}'s tills choosing the posting date")"
+                                                        disabled="@(onlyOne || savingPostingDate)"
+                                                        @onclick="() => RemovePostingDatePartnerAsync(partnerCode)">
+                                                    <i class="ph ph-trash"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    }
+                                }
+                            }
 
                             @if (sapConnectionTested)
                             {
@@ -2455,6 +2544,26 @@
     private bool savingPostingDate;
     // Rebuilds the checkbox from postingDatePolicy after a refused or cancelled change; see sapConnectionToggleKey.
     private int postingDateToggleKey;
+
+    // Which business partners' tills the switch covers. "Only these" can be chosen before any partner is
+    // saved, so the scope is held here rather than read off the policy; a save puts it back in step.
+    private const string PostingDateScopeEvery = "every";
+    private const string PostingDateScopeSelected = "selected";
+    private static readonly NocturneSelectOption<string>[] PostingDateScopeOptions =
+    [
+        new(PostingDateScopeEvery, "Every business partner"),
+        new(PostingDateScopeSelected, "Only these business partners")
+    ];
+    private string postingDateScope = PostingDateScopeEvery;
+    // Rebuilds the scope dropdown from postingDateScope after a refused or cancelled change.
+    private int postingDateScopeKey;
+    private bool confirmingPostingDateEvery;
+    private List<NocturnePickerOption> postingDatePartnerOptions = [];
+    // The partners not listed yet: what the picker offers. Rebuilt when the list or the cache changes,
+    // not per render, because the cache runs to thousands of rows.
+    private List<NocturnePickerOption> postingDatePartnerChoices = [];
+    private bool isLoadingPostingDatePartners = true;
+    private string? postingDatePartnerToAdd;
     private bool isLoadingSAPSettings = false;
     private bool isSAPSaving = false;
     private bool isSAPTesting = false;
@@ -3917,6 +4026,9 @@
 
             var policy = await Mediator.Send(new GetPostingDatePolicyQuery());
             postingDatePolicy = policy.IsError ? null : policy.Value;
+            SyncPostingDateScope();
+
+            await LoadPostingDatePartnersAsync();
         }
         catch (Exception ex)
         {
@@ -3975,14 +4087,19 @@
     {
         if (e.Value is true)
         {
-            // Turning on lets every till backdate SAP invoices, so it takes a second click. The checkbox
-            // is re-rendered from postingDatePolicy, which has not changed, so it springs back to off.
+            // Turning on lets tills backdate SAP invoices, so it takes a second click. The checkbox is
+            // re-rendered from postingDatePolicy, which has not changed, so it springs back to off.
             confirmingPostingDateOn = true;
             return;
         }
 
         await SetPostingDatePolicyAsync(false);
     }
+
+    private string PostingDateOnQuestion =>
+        postingDatePolicy is { CoversEveryBusinessPartner: false } policy
+            ? $"Let the tills of {DescribePostingDatePartners(policy.Partners)} post sales on an earlier date?"
+            : "Let every till post sales on an earlier date?";
 
     private async Task SetPostingDatePolicyAsync(bool allow)
     {
@@ -3992,7 +4109,8 @@
 
         try
         {
-            var result = await Mediator.Send(new UpdatePostingDatePolicyCommand(allow));
+            // The partners are left out, so the switch never puts back a list another admin has changed.
+            var result = await Mediator.Send(new UpdatePostingDatePolicyCommand(allow, null));
             if (result.IsError)
             {
                 errorMessage = result.FirstError.Description;
@@ -4000,8 +4118,12 @@
             }
 
             postingDatePolicy = result.Value;
+            SyncPostingDateScope(keepChosen: true);
+            var whose = postingDatePolicy.CoversEveryBusinessPartner
+                ? "Tills"
+                : $"The tills of {DescribePostingDatePartners(postingDatePolicy.Partners)}";
             successMessage = allow
-                ? "Tills can now choose the posting date. Turn it off again once the backdated sales are in."
+                ? $"{whose} can now choose the posting date. Turn it off again once the backdated sales are in."
                 : "Tills now post every sale on the day it was sold.";
             await LogAudit(AuditActions.UpdateSettings, $"Switched custom posting dates for till sales {(allow ? "on" : "off")}");
         }
@@ -4010,6 +4132,170 @@
             confirmingPostingDateOn = false;
             savingPostingDate = false;
             postingDateToggleKey++;
+        }
+    }
+
+    /// <summary>
+    /// Puts the scope dropdown in step with the saved partners. <paramref name="keepChosen"/> keeps "Only
+    /// these" chosen while no partner has been added yet, so flipping the switch does not throw it away.
+    /// </summary>
+    private void SyncPostingDateScope(bool keepChosen = false)
+    {
+        if (postingDatePolicy is { CoversEveryBusinessPartner: false })
+        {
+            postingDateScope = PostingDateScopeSelected;
+        }
+        else if (!keepChosen)
+        {
+            postingDateScope = PostingDateScopeEvery;
+        }
+
+        RefreshPostingDatePartnerChoices();
+    }
+
+    private void RefreshPostingDatePartnerChoices()
+    {
+        var listed = new HashSet<string>(postingDatePolicy?.Partners ?? [], StringComparer.OrdinalIgnoreCase);
+        postingDatePartnerChoices = postingDatePartnerOptions.Where(option => !listed.Contains(option.Value)).ToList();
+    }
+
+    private async Task LoadPostingDatePartnersAsync()
+    {
+        isLoadingPostingDatePartners = true;
+        try
+        {
+            postingDatePartnerOptions = BusinessPartnerOptions.From(await CacheService.GetBusinessPartnersAsync());
+        }
+        catch (Exception ex)
+        {
+            // An empty picker says "sync them first", which is the fix; the rest of the card stays usable.
+            Logger.LogWarning(ex, "Could not load business partners for the posting date setting");
+            postingDatePartnerOptions = [];
+        }
+        finally
+        {
+            RefreshPostingDatePartnerChoices();
+            isLoadingPostingDatePartners = false;
+        }
+    }
+
+    private string? PostingDatePartnerName(string cardCode) =>
+        postingDatePartnerOptions
+            .FirstOrDefault(option => string.Equals(option.Value, cardCode, StringComparison.OrdinalIgnoreCase))
+            ?.Label;
+
+    private string PostingDatePartnerLabel(string cardCode) =>
+        PostingDatePartnerName(cardCode) is { } name ? $"{name} ({cardCode})" : cardCode;
+
+    /// <summary>"CIS006", "CIS006 and CIS007", or "4 business partners".</summary>
+    private static string DescribePostingDatePartners(IReadOnlyList<string> partners) => partners.Count switch
+    {
+        1 => partners[0],
+        2 or 3 => $"{string.Join(", ", partners.Take(partners.Count - 1))} and {partners[^1]}",
+        _ => $"{partners.Count} business partners"
+    };
+
+    private async Task OnPostingDateScopeChangedAsync(string? scope)
+    {
+        if (scope == PostingDateScopeSelected)
+        {
+            // Nothing to save until a partner is added; the picker appears for the first one.
+            postingDateScope = PostingDateScopeSelected;
+            return;
+        }
+
+        if (postingDatePolicy is null || postingDatePolicy.CoversEveryBusinessPartner)
+        {
+            // "Only these" was chosen but nobody was added, so every partner is what is saved already.
+            postingDateScope = PostingDateScopeEvery;
+            return;
+        }
+
+        if (postingDatePolicy.Enabled)
+        {
+            // Widening a switch that is on lets more tills backdate at once, so it takes a second click.
+            confirmingPostingDateEvery = true;
+            return;
+        }
+
+        await SavePostingDatePartnersAsync([], "Every business partner's tills are covered once the switch is on.");
+    }
+
+    private void CancelPostingDateEvery()
+    {
+        confirmingPostingDateEvery = false;
+        postingDateScopeKey++;
+    }
+
+    private async Task AddPostingDatePartnerAsync()
+    {
+        var cardCode = postingDatePartnerToAdd?.Trim();
+        postingDatePartnerToAdd = null;
+
+        if (postingDatePolicy is null || string.IsNullOrEmpty(cardCode)
+            || postingDatePolicy.Partners.Contains(cardCode, StringComparer.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        await SavePostingDatePartnersAsync(
+            [.. postingDatePolicy.Partners, cardCode],
+            $"{PostingDatePartnerLabel(cardCode)} added. Its tills can choose the posting date{(postingDatePolicy.Enabled ? " now" : " once the switch is on")}.");
+    }
+
+    private async Task RemovePostingDatePartnerAsync(string cardCode)
+    {
+        if (postingDatePolicy is null)
+        {
+            return;
+        }
+
+        var remaining = postingDatePolicy.Partners
+            .Where(code => !string.Equals(code, cardCode, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        // An empty list means every partner, so taking the last one out would widen the switch, not narrow it.
+        if (remaining.Count == 0)
+        {
+            return;
+        }
+
+        await SavePostingDatePartnersAsync(
+            remaining,
+            $"{PostingDatePartnerLabel(cardCode)} removed. Its tills post every sale on the day it was sold.");
+    }
+
+    private async Task SavePostingDatePartnersAsync(IReadOnlyList<string> partners, string? saved)
+    {
+        savingPostingDate = true;
+        successMessage = null;
+        errorMessage = null;
+
+        try
+        {
+            // The switch is left out, so adding a partner never turns back on a switch another admin turned off.
+            var result = await Mediator.Send(new UpdatePostingDatePolicyCommand(null, partners));
+            if (result.IsError)
+            {
+                errorMessage = result.FirstError.Description;
+                return;
+            }
+
+            postingDatePolicy = result.Value;
+            SyncPostingDateScope();
+            successMessage = saved ?? (postingDatePolicy.CoversEveryBusinessPartner
+                ? "Every business partner's tills can now choose the posting date."
+                : null);
+            var scope = postingDatePolicy.CoversEveryBusinessPartner
+                ? "every business partner"
+                : string.Join(", ", postingDatePolicy.Partners);
+            await LogAudit(AuditActions.UpdateSettings, $"Set custom posting dates for till sales to cover {scope}");
+        }
+        finally
+        {
+            confirmingPostingDateEvery = false;
+            savingPostingDate = false;
+            postingDateScopeKey++;
         }
     }
 

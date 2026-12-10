@@ -8,6 +8,6 @@ public sealed class UpdatePostingDatePolicyHandler(HttpClient httpClient, ILogge
 {
     public Task<ErrorOr<PostingDatePolicySettings>> Handle(UpdatePostingDatePolicyCommand request, CancellationToken cancellationToken) =>
         PostingDatePolicyApi.SendAsync<PostingDatePolicySettings>(
-            httpClient, logger, HttpMethod.Put, new { request.AllowCustomPostingDate },
+            httpClient, logger, HttpMethod.Put, new { request.AllowCustomPostingDate, request.BusinessPartnerCodes },
             "change the posting date setting", cancellationToken);
 }
