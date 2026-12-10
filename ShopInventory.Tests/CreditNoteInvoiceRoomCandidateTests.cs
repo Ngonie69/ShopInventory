@@ -213,7 +213,7 @@ public class CreditNoteInvoiceRoomCandidateTests
               AND T1."DocDate" <= :toDate
               AND (T1."NumAtCard" LIKE :reference OR T0."BaseEntry" = :invoiceEntry)
             ORDER BY T1."DocEntry"
-            """,
+            """.ReplaceLineEndings("\n"),
             where.ReplaceLineEndings("\n").TrimEnd());
         Assert.Contains("FROM RIN1 T0\nINNER JOIN ORIN T1\n        ON T1.\"DocEntry\" = T0.\"DocEntry\"", CreditNoteInvoiceRoom.CandidateSql.ReplaceLineEndings("\n"));
     }
