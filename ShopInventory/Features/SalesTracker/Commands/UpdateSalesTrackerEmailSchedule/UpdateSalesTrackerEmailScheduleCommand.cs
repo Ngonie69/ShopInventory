@@ -47,7 +47,7 @@ public sealed class UpdateSalesTrackerEmailScheduleHandler(
         }
 
         await SalesTrackerEmailKeys.StageAsync(db, SalesTrackerEmailKeys.Enabled(SalesTrackerEmailCadence.Daily), "bool",
-            command.DailyEnabled.ToString(), "Whether the daily sales tracker email goes out each morning.", cancellationToken);
+            command.DailyEnabled.ToString(), "Whether the daily sales tracker email goes out each day at 17:30.", cancellationToken);
         await SalesTrackerEmailKeys.StageAsync(db, SalesTrackerEmailKeys.Enabled(SalesTrackerEmailCadence.Monthly), "bool",
             command.MonthlyEnabled.ToString(), "Whether the final monthly sales report goes out on the 1st.", cancellationToken);
         await SalesTrackerEmailKeys.StageAsync(db, SalesTrackerEmailKeys.Recipients, "string",

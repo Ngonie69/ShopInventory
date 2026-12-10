@@ -10,8 +10,8 @@ public sealed record GetSalesTrackerEmailScheduleQuery : IRequest<ErrorOr<SalesT
 
 /// <summary>The sales tracker emails' schedule, as last saved.</summary>
 /// <remarks><list type="table">
-/// <item><term>DailyEnabled</term><description>Every morning at 07:45 CAT: the month to yesterday.</description></item>
-/// <item><term>MonthlyEnabled</term><description>The 1st at 07:45 CAT: the month just ended, final. When on, the daily email for a month's last day is not sent, because the monthly report is the same figures.</description></item>
+/// <item><term>DailyEnabled</term><description>Every day at 17:30 CAT: the month to today, so far.</description></item>
+/// <item><term>MonthlyEnabled</term><description>The 1st at 07:45 CAT: the month just ended, final.</description></item>
 /// <item><term>LastDailySentFor</term><description>The last day a daily email went out for; a rerun for the same day sends nothing.</description></item>
 /// </list></remarks>
 public sealed record SalesTrackerEmailSchedule(

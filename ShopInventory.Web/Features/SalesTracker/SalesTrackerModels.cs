@@ -10,7 +10,7 @@ public static class SalesTrackerApi
 {
     public const string Base = "api/sales-tracker";
 
-    /// <summary>The month to the day before, sent every morning.</summary>
+    /// <summary>The month to today, so far, sent every day at 17:30.</summary>
     public const string Daily = "daily";
 
     /// <summary>The month just ended, final, sent on the 1st.</summary>

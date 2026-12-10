@@ -2656,12 +2656,13 @@ creates the table.
 | PUT | `/api/sales-tracker/targets` | Replaces the month's whole set: each outlet listed is set, any other the month had is cleared |
 | GET | `/api/sales-tracker/email-schedule` | Whether the daily and monthly emails are on, the recipients, and the last day and month sent |
 | PUT | `/api/sales-tracker/email-schedule` | Switches them and saves the recipients (at most 25; at least one to switch either on) |
-| POST | `/api/sales-tracker/email` | Sends now to the saved recipients, or to `recipients` when given, whether or not the schedule is on. `cadence` is `daily` (default) or `monthly`; `asOf` defaults to yesterday, or last month; a day after today is refused |
+| POST | `/api/sales-tracker/email` | Sends now to the saved recipients, or to `recipients` when given, whether or not the schedule is on. `cadence` is `daily` (default) or `monthly`; `asOf` defaults to today so far, or last month; a day after today is refused |
 
-The `sales-tracker-email` job runs at 07:45 CAT. With `monthly` on it sends the month just ended on
-the 1st (catching up for three days if a run was missed); with `daily` on it sends yesterday, except a
-month's last day while `monthly` is on. Each is sent once per day or month. One email per recipient,
-with the workbook attached.
+The `sales-tracker-email` job has two triggers, both CAT. At 17:30, with `daily` on, it sends the
+month to today: the day's sales so far against its whole target, with the time in the heading. A missed
+17:30 is not sent late; the next day's month to date carries its sales. At 07:45, with `monthly` on, it
+sends the month just ended on the 1st (catching up for three days if a run was missed). Each is sent
+once per day or month. One email per recipient, with the workbook attached.
 
 ```json
 {

@@ -39,7 +39,10 @@ internal static class SalesTrackerEmailBody
         html.Append($"<p style=\"font-size:14px;color:{Muted};margin:0 0 16px;\">"
             + (tracker.IsFinal
                 ? $"{E(monthName)} · final, all {tracker.DaysInMonth} days"
-                : $"{D(tracker.AsOf, "dddd d MMMM yyyy")} · day {tracker.AsOf.Day} of {tracker.DaysInMonth}")
+                : $"{D(tracker.AsOf, "dddd d MMMM yyyy")}"
+                  // A day still trading is its sales so far, as the 17:30 email is.
+                  + (tracker.AsOf.Date == generatedAtCat.Date ? $", to {D(generatedAtCat, "HH:mm")}" : string.Empty)
+                  + $" · day {tracker.AsOf.Day} of {tracker.DaysInMonth}")
             + $" · against {E(monthName)}'s targets, VAT included</p>");
 
         if (!tracker.HasTargets)

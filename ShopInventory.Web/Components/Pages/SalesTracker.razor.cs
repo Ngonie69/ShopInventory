@@ -128,16 +128,17 @@ public partial class SalesTracker
         await LoadPreviewAsync();
     }
 
+    /// <summary>A daily view steps as far as today, the day so far, as the 17:30 email sends it.</summary>
     private bool CanStepForward => IsMonthly
         ? new DateTime(AsOf.Year, AsOf.Month, 1) < ThisMonth
-        : (day ?? Yesterday) < Yesterday;
+        : (day ?? Yesterday) < TodayCat;
 
     private async Task LoadPreviewAsync()
     {
-        if (day is { } chosen && chosen.Date >= TodayCat && !IsMonthly)
+        if (day is { } chosen && chosen.Date > TodayCat && !IsMonthly)
         {
             previewHtml = null;
-            previewError = "Today's sales are still coming in. Pick yesterday or earlier.";
+            previewError = "That day has not started yet. Pick today or earlier.";
             return;
         }
 
