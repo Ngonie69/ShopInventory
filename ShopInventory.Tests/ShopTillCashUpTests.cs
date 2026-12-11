@@ -472,6 +472,64 @@ public sealed class ShopTillCashUpTests : IDisposable
         return user;
     }
 
+    [Fact]
+    public async Task A_split_sale_puts_its_cash_part_in_the_drawer_and_each_other_part_under_its_tender()
+    {
+        await AddSaleAsync(ShopTill, ShopWarehouse, 120m, "USD");
+        // 34.50 paid 20.00 cash (25.00 handed over) and 14.50 EcoCash; a second split with a swipe.
+        await AddSplitSaleAsync(ShopTill, ShopWarehouse, 34.50m,
+            (TenderTypes.Cash, 20.00m, 25.00m), (TenderTypes.Ecocash, 14.50m, null));
+        await AddSplitSaleAsync(ShopTill, ShopWarehouse, 50.00m,
+            (TenderTypes.Swipe, 30.00m, null), (TenderTypes.Ecocash, 20.00m, null));
+
+        var sheet = await TillSheetAsync(ShopTill, Day);
+
+        AssertOk(sheet);
+        var usd = sheet.Value.Currencies.Single(currency => currency.Currency == "USD");
+        Assert.Equal(140.00m, usd.ExpectedCash);
+        Assert.Equal(2, usd.ExpectedCashSales);
+
+        var ecocash = sheet.Value.Tenders.Single(tender => tender.Tender == TenderTypes.Ecocash);
+        Assert.Equal(34.50m, ecocash.Expected);
+        Assert.Equal(2, ecocash.ExpectedSales);
+        Assert.Equal(30.00m, sheet.Value.Tenders.Single(tender => tender.Tender == TenderTypes.Swipe).Expected);
+        Assert.DoesNotContain(sheet.Value.Tenders, tender => tender.Tender == SalePayments.Split);
+    }
+
+    private async Task AddSplitSaleAsync(
+        Guid cashier, string warehouse, decimal total, params (string Tender, decimal Amount, decimal? Tendered)[] parts)
+    {
+        _saleNumber++;
+        _context.DesktopSales.Add(new DesktopSaleEntity
+        {
+            ExternalReferenceId = $"TILL-{_saleNumber}",
+            SourceSystem = SaleSourceSystems.ShopTill,
+            CardCode = "SHOPBP1",
+            CardName = "Test shop",
+            DocDate = Day,
+            TotalAmount = total,
+            VatAmount = 0m,
+            Currency = "USD",
+            WarehouseCode = warehouse,
+            PaymentMethod = SalePayments.Split,
+            AmountPaid = parts.Sum(part => part.Tendered ?? part.Amount),
+            CreatedBy = cashier.ToString(),
+            CreatedAt = Day.AddHours(10),
+            Payments = parts
+                .Select((part, index) => new DesktopSalePaymentEntity
+                {
+                    LineNum = index + 1,
+                    Tender = part.Tender,
+                    Reference = part.Tender == TenderTypes.Cash ? null : $"REF{index}",
+                    Amount = part.Amount,
+                    Tendered = part.Tendered
+                })
+                .ToList()
+        });
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+    }
+
     private static SaveVendingCashUpCurrency Usd(decimal openingFloat = 0m, decimal? counted = null, decimal banked = 0m) =>
         new("USD", openingFloat, counted, banked, null, null);
 
