@@ -6,6 +6,7 @@ using ShopInventory.Authentication;
 using ShopInventory.DTOs;
 using ShopInventory.Features.Quotations.Commands.ApproveQuotation;
 using ShopInventory.Features.Quotations.Commands.ApplyStandardVat;
+using ShopInventory.Features.Quotations.Commands.ConvertSapQuotationToSalesOrder;
 using ShopInventory.Features.Quotations.Commands.ConvertToSalesOrder;
 using ShopInventory.Features.Quotations.Commands.CreateQuotation;
 using ShopInventory.Features.Quotations.Commands.DeleteQuotation;
@@ -229,6 +230,22 @@ public class QuotationController(IMediator mediator) : ApiControllerBase
             return Unauthorized();
 
         var result = await mediator.Send(new ConvertToSalesOrderCommand(id, userId), cancellationToken);
+        return result.Match(value => Ok(value), errors => Problem(errors));
+    }
+
+    /// <summary>
+    /// Convert the quotation posted to SAP as this DocEntry to a sales order. The SAP list keys its
+    /// rows by DocEntry, which is not the local Id the route above expects.
+    /// </summary>
+    [HttpPost("sap/{docEntry:int}/convert-to-sales-order")]
+    [RequirePermission(Permission.CreateQuotations)]
+    public async Task<IActionResult> ConvertSapQuotationToSalesOrder(int docEntry, CancellationToken cancellationToken)
+    {
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (!Guid.TryParse(userIdClaim, out var userId))
+            return Unauthorized();
+
+        var result = await mediator.Send(new ConvertSapQuotationToSalesOrderCommand(docEntry, userId), cancellationToken);
         return result.Match(value => Ok(value), errors => Problem(errors));
     }
 

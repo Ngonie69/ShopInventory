@@ -1603,6 +1603,7 @@ the right to invoice.
 | POST | `/api/Quotation/{id}/apply-standard-vat` | `quotations.edit` | Re-apply the standard VAT rate to every line |
 | PUT | `/api/Quotation/{id}/reprice` | `quotations.edit` | Reprice it against current prices |
 | POST | `/api/Quotation/{id}/convert-to-sales-order` | `quotations.create` | Convert to a sales order |
+| POST | `/api/Quotation/sap/{docEntry}/convert-to-sales-order` | `quotations.create` | Convert the quotation posted to SAP as this DocEntry |
 | DELETE | `/api/Quotation/{id}` | `quotations.delete` | Delete it |
 
 **Query parameters:** `page` (1), `pageSize` (20), `cardCode`, `fromDate`, `toDate`; the local list
@@ -3346,6 +3347,8 @@ transfers is `transfer-queue`, separate from the invoice `queue`.
 | POST | `/api/DesktopIntegration/sales/{reference}/credit-notes` | Persist and fiscalise a credit on the fiscalisation platform using a permanent request key, reason and selected line quantities |
 | POST | `/api/DesktopIntegration/sales/{reference}/credit-notes/{id}/continue` | Continue a saved credit only if submission has not started |
 | POST | `/api/DesktopIntegration/sales/{reference}/credit-notes/{id}/reconcile` | Read back the saved credit's fiscal status without resubmitting |
+| GET | `/api/DesktopIntegration/cash-up` | TillOperator, Cashier, CartVendor. The till's own cash-up sheet for `?date=` (yyyy-MM-dd, default today in CAT). See [Till cash-ups](#till-cash-ups) |
+| PUT | `/api/DesktopIntegration/cash-up` | TillOperator, Cashier, CartVendor. The till keys its own count. See [Till cash-ups](#till-cash-ups) |
 | GET | `/api/DesktopIntegration/credit-notes` | Every credit against a shop or vending sale, filtered by date, warehouse, source, fiscal and SAP status, with SAP-status counts and per-currency totals; scoped to the caller's warehouse. Credits against van sales are left out unless `sourceSystem` names a van source, which reads both van sources as one; they are listed at `GET /api/van-sales/credit-notes` |
 | POST | `/api/DesktopIntegration/credit-notes/{id}/retry-sap` | Send a refused SAP credit memo again now and reset its attempt count (Admin, Manager). By id, so it serves a van sale's credit too |
 | POST | `/api/DesktopIntegration/credit-notes/{id}/mark-raised` | Record the memo a person raised by hand for a `ManualInSap` credit. Body `{ "sapDocNum": 91001 }`. SAP is checked first: the memo must exist, not be cancelled, be for the sale's customer, and not belong to another credit. The credit becomes `Posted`, and the ledger stops holding its returned units (Admin, Manager) |
@@ -5073,8 +5076,11 @@ a row error, not an update.
 **Base route:** `/api/vending/cash-ups`  
 **Auth:** Bearer + `ApiAccess`, roles Admin, Manager, Cashier to read; Admin, Cashier to count; Admin to approve or query
 
-One count per vending cashier (a `CartVendor` account), per depot warehouse, per day, held against that
-cashier's `KefalosVending` sales by `DocDate`, warehouse and `CreatedBy`. Money is per currency (`USD`,
+One count per till cashier, per warehouse, per day. A vending count (`source` `Vending`, a `CartVendor`
+account at its depot warehouse) is held against that cashier's `KefalosVending` sales; a shop till's
+(`source` `Shop`, a `TillOperator` or a `Cashier` pointed at a shop, at the shop's warehouse) against its
+`KefalosShopTill` sales; both by `DocDate`, warehouse and `CreatedBy`. A count keeps the kind it was
+first saved as. Money is per currency (`USD`,
 `ZIG`; a till's `ZWG` is read as `ZIG`) and never added across currencies. Cash variance is
 `countedCash - (openingFloat + cash sales)`; a non-cash tender's is `declared - expected`. A sale with no
 tender recorded is cash. Credit notes are not taken off: they are raised in the portal, not paid out of
@@ -5082,11 +5088,29 @@ the drawer. Who counted and who approves is read from the signed-in user's accou
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/api/vending/cash-ups` | `?from=&to=&warehouseCode=` (at most 92 days, both inclusive). Every cashier-day with sales or a count: per currency `invoiced`, `expectedCash`, `openingFloat`, `countedCash`, `accounted` (counted less float plus non-cash slips), `banked`, `variance`; `status` (`NotCashedUp`, `Submitted`, `Queried`, `Approved`), `needsReason`, `salesChangedSinceCount`. A day with no count has null counted figures and no variance. Also per-currency `totals` (counted figures over counted days only, `openShortfall` on unapproved counts) and `counts` |
-| GET | `/api/vending/cash-ups/sheet` | `?cashierUserId=&warehouseCode=&date=`. One cashier's day for the capture form, counted or not: expected cash and tenders now, the figures the count was made against, denominations, reason, note, query, `savedByCaller` and who captured, edited and approved it |
-| PUT | `/api/vending/cash-ups` | Admin, Cashier. Keys or re-keys a count: `{ cashierUserId, warehouseCode, businessDate, expectedRevision, currencies: [{ currency, openingFloat, countedCash, banked, depositReference, denominations: [{ value, quantity }] }], tenders: [{ currency, tender, declared }], varianceReason, note }`. Denominations, when given, are the count (`countedCash` must then agree). Tenders are Swipe, Ecocash, Innbucks. 409 `VendingCashUp.Stale` when `expectedRevision` is not the row's (0 for a new day), `VendingCashUp.AlreadyApproved` once approved. A queried count goes back to `Submitted` |
+| GET | `/api/vending/cash-ups` | `?from=&to=&warehouseCode=&source=` (at most 92 days, both inclusive). `source` is `vending` (the default: the vending depots, as before), `shop` (the shop tills; `depotName` is the shop's name) or `all`; anything else is 400. Every cashier-day with sales or a count of those kinds, each row with its `source` (`Vending`, `Shop`): per currency `invoiced`, `expectedCash`, `openingFloat`, `countedCash`, `accounted` (counted less float plus non-cash slips), `banked`, `variance`; `status` (`NotCashedUp`, `Submitted`, `Queried`, `Approved`), `needsReason`, `salesChangedSinceCount`. A day with no count has null counted figures and no variance. Also per-currency `totals` (counted figures over counted days only, `openShortfall` on unapproved counts) and `counts` |
+| GET | `/api/vending/cash-ups/sheet` | `?cashierUserId=&warehouseCode=&date=`. One cashier's day (vending or shop till; 404 `VendingCashUp.CashierNotFound` for any other account with no count on file) for the capture form, counted or not, with its `source`: expected cash and tenders now, the figures the count was made against, denominations, reason, note, query, `savedByCaller` and who captured, edited and approved it |
+| PUT | `/api/vending/cash-ups` | Admin, Cashier. Keys or re-keys a count, vending or shop till: `{ cashierUserId, warehouseCode, businessDate, expectedRevision, currencies: [{ currency, openingFloat, countedCash, banked, depositReference, denominations: [{ value, quantity }] }], tenders: [{ currency, tender, declared }], varianceReason, note }`. Denominations, when given, are the count (`countedCash` must then agree). Tenders are Swipe, Ecocash, Innbucks. 409 `VendingCashUp.Stale` when `expectedRevision` is not the row's (0 for a new day), `VendingCashUp.AlreadyApproved` once approved. A queried count goes back to `Submitted` |
 | POST | `/api/vending/cash-ups/{id}/approve` | Admin. `{ expectedRevision }`. 403 `VendingCashUp.CannotApproveOwnCount` for anyone who ever saved the count; 409 `VendingCashUp.SalesChangedSinceCount` when the sales moved since it was saved; 400 `VendingCashUp.ReasonRequired` when any currency or tender is off with no `varianceReason` |
 | POST | `/api/vending/cash-ups/{id}/query` | Admin. `{ expectedRevision, note }` (note required). Sends a submitted count back as `Queried` |
+
+A shop till's count is approved and queried here exactly as a vending one. A till account (anything
+pointed at a shop, or a cart vendor without the Cashier role) keys only its own drawer at its own
+warehouse, whichever endpoint it calls: anything else is 403 `VendingCashUp.NotYourDrawer`. An older
+shop till signed in as `Cashier` can therefore no longer key another till's count on `PUT
+/api/vending/cash-ups`.
+
+##### Till cash-ups
+
+**Base route:** `/api/DesktopIntegration/cash-up`  
+**Auth:** Bearer + `ApiAccess`, roles TillOperator, Cashier, CartVendor. The cashier is always the
+signed-in account and the warehouse always the one it sells from (its shop's; a cart vendor's single
+assigned warehouse). An account with neither, or not a till, is 403 `VendingCashUp.NoTillWarehouse`.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/DesktopIntegration/cash-up` | `?date=` (yyyy-MM-dd; omitted is today in CAT; a future day is 400 `VendingCashUp.DateInFuture`). The till's own sheet, the same shape as `GET /api/vending/cash-ups/sheet`, with `revision` 0 and `status` `NotCashedUp` until it is counted |
+| PUT | `/api/DesktopIntegration/cash-up` | `{ businessDate, expectedRevision, currencies: [{ currency, openingFloat, countedCash, banked, depositReference, denominations: [{ value, quantity }] }], tenders: [{ currency, tender, declared }], varianceReason, note }`, optionally `cashierUserId` and `warehouseCode`, which must then be the till's own (403 `VendingCashUp.NotYourDrawer`). `businessDate` is required. Saved as `PUT /api/vending/cash-ups` saves, with the same validation, 409 `VendingCashUp.Stale` and `VendingCashUp.AlreadyApproved`. Answers the sheet as saved, `savedByCaller` true; the till cannot approve its own count |
 
 ---
 

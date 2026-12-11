@@ -116,8 +116,11 @@ public interface IReportExportService
     /// <summary>The Depots &amp; vendors workbook: depots, vendors and items over a period, against the one before.</summary>
     byte[] ExportVendorPerformanceToExcel(ShopInventory.Web.Features.Vending.VendorPerformanceReport report);
 
-    /// <summary>The vending Reconciliation: every cashier-day's count against its sales, one row per currency.</summary>
-    byte[] ExportVendingReconciliationToExcel(VendingReconciliationModel reconciliation, string scopeLabel);
+    /// <summary>
+    /// The vending Reconciliation, or the shop tills' with <paramref name="shops"/>: every cashier-day's
+    /// count against its sales, one row per currency.
+    /// </summary>
+    byte[] ExportVendingReconciliationToExcel(VendingReconciliationModel reconciliation, string scopeLabel, bool shops = false);
     byte[] ExportMerchandiserPurchaseOrderReportToExcel(GetMerchandiserPurchaseOrderReportResult report);
     /// <param name="orders">The mobile orders to list, one row per order.</param>
     /// <param name="title">The workbook title, shown on the sheet.</param>

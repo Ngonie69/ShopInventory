@@ -17,5 +17,8 @@ public sealed class GetVendingReconciliationValidator : AbstractValidator<GetVen
             .WithName("range")
             .WithMessage($"Choose at most {MaximumDays} days.");
         RuleFor(query => query.WarehouseCode).MaximumLength(50);
+        RuleFor(query => query.Source)
+            .Must(VendingCashUpSourceFilter.IsKnown)
+            .WithMessage("The source is vending, shop or all.");
     }
 }

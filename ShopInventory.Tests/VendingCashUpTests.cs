@@ -621,7 +621,7 @@ public sealed class VendingCashUpTests : IDisposable
     private async Task<VendingCashUpSheetDto> SheetAsync(Guid caller)
     {
         var cashUp = await VendingCashUpSheets.FindAsync(_context, Cashier, Depot, Day, tracking: false, CancellationToken.None);
-        return await VendingCashUpSheets.BuildAsync(_context, Cashier, Depot, Day, cashUp, caller, CancellationToken.None);
+        return await VendingCashUpSheets.BuildAsync(_context, Cashier, Depot, Day, cashUp, VendingCashUpSources.Vending, caller, CancellationToken.None);
     }
 
     private async Task<VendingReconciliationDto> ReconcileAsync(DateTime? from = null)

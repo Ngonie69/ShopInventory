@@ -9100,6 +9100,13 @@ namespace ShopInventory.Migrations
                         .HasMaxLength(800)
                         .HasColumnType("character varying(800)");
 
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Vending");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
