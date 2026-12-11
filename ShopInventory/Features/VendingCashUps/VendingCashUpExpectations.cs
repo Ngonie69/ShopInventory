@@ -38,6 +38,13 @@ public sealed record VendingCashierDaySales(
 /// lines here would make every honest drawer look short by exactly the VAT.
 /// </para>
 /// <para>
+/// A sale paid several ways (<see cref="SalePayments.Split"/>) is read by its payments instead: the
+/// cash part counts toward the drawer and each card or wallet part toward its own tender, each for
+/// what it paid toward the sale with no change in it. The parts add up to <c>TotalAmount</c>, so the
+/// day's total is the same either way; a split sale counts as a sale under each tender it was paid
+/// with, as it does in the sales reports.
+/// </para>
+/// <para>
 /// Credit notes are not taken off. A till credit note is raised against a sale, not paid out of the
 /// drawer, so nothing says the cashier handed cash back.
 /// </para>
@@ -80,6 +87,7 @@ public static class VendingCashUpExpectations
         }
 
         var grouped = await query
+            .WithOneTender()
             .GroupBy(sale => new
             {
                 sale.SourceSystem,
@@ -101,6 +109,44 @@ public static class VendingCashUpExpectations
                 Sales = group.Count()
             })
             .ToListAsync(cancellationToken);
+
+        // A split sale's parts, each under its own tender. One query whatever the number of sales.
+        var parts = await query
+            .WithSeveralTenders()
+            .SelectMany(sale => sale.Payments, (sale, payment) => new
+            {
+                sale.Id,
+                sale.SourceSystem,
+                sale.CreatedBy,
+                sale.WarehouseCode,
+                sale.DocDate,
+                sale.Currency,
+                PaymentMethod = (string?)payment.Tender,
+                payment.Amount
+            })
+            .ToListAsync(cancellationToken);
+
+        grouped.AddRange(parts
+            .GroupBy(part => new
+            {
+                part.SourceSystem,
+                part.CreatedBy,
+                part.WarehouseCode,
+                part.DocDate,
+                part.Currency,
+                part.PaymentMethod
+            })
+            .Select(group => new
+            {
+                group.Key.SourceSystem,
+                group.Key.CreatedBy,
+                group.Key.WarehouseCode,
+                group.Key.DocDate,
+                group.Key.Currency,
+                group.Key.PaymentMethod,
+                Amount = group.Sum(part => part.Amount),
+                Sales = group.Select(part => part.Id).Distinct().Count()
+            }));
 
         // Normalised here rather than in SQL: the casing of a tender and the spelling of ZiG vary by
         // till build, and each variant has to fold onto one line before it is compared with a count.
