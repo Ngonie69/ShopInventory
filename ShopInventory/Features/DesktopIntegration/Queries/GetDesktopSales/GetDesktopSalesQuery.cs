@@ -34,6 +34,13 @@ namespace ShopInventory.Features.DesktopIntegration.Queries.GetDesktopSales;
 /// </para>
 ///
 /// <para>
+/// <b>A tender matches a split sale by any of its payments.</b> <c>PaymentMethods</c> matches a sale paid
+/// one way by its header and a sale paid several ways (header <c>Split</c>) when any of its payments was in
+/// a named tender; the payment-method facets count a split sale once under each tender that paid part of
+/// it, and never under <c>Split</c>.
+/// </para>
+///
+/// <para>
 /// <b>Naming a source turns the default scope off.</b> That is true of <c>SourceSystems</c> exactly as it
 /// was of <c>SourceSystem</c>: an empty list is the default scope, which excludes the van sources, and a
 /// non-empty one is taken literally.
@@ -306,7 +313,26 @@ public sealed record DesktopSaleListItemDto(
 
     /// <summary>The numbers of the credits behind <see cref="CreditedAmount"/>; empty when none.</summary>
     public IReadOnlyList<string> CreditNoteNumbers { get; init; } = [];
+
+    /// <summary>
+    /// How the sale was paid, always at least one payment: each tender of a sale paid several ways
+    /// (<see cref="PaymentMethod"/> <c>Split</c>), with its amount net of change, or for any other sale one
+    /// payment of its tender and reference for its <see cref="TotalAmount"/>.
+    /// </summary>
+    /// <remarks>
+    /// The header fields keep their meaning, so a reader written before split payments still reads a split
+    /// sale's total and what was handed over; it only sees <c>Split</c> as the tender. See
+    /// <see cref="Common.Sales.SalePayments"/>.
+    /// </remarks>
+    public IReadOnlyList<DesktopSalePaymentDto> Payments { get; init; } = [];
 }
+
+/// <summary>One way a sale was paid.</summary>
+/// <param name="PaymentMethod">The tender.</param>
+/// <param name="PaymentReference">The wallet confirmation or slip number, if any.</param>
+/// <param name="Amount">What it paid toward the sale, net of change.</param>
+/// <param name="Tendered">What was handed over in it, when more than the amount; cash on a split sale only.</param>
+public sealed record DesktopSalePaymentDto(string? PaymentMethod, string? PaymentReference, decimal Amount, decimal? Tendered);
 
 public sealed record DesktopSaleLineItemDto(
     int LineNum,

@@ -297,7 +297,8 @@ public static class DesktopSalesReviewFindings
         foreach (var row in section.ByPaymentMethod.Where(row => needsReference.Contains(row.PaymentMethod) && row.WithoutReferenceCount > 0))
         {
             findings.Add(new("missing-reference", DesktopSalesReviewSeverity.Action, DesktopSalesReviewTopic.Payments, section.Currency,
-                $"{Count(row.WithoutReferenceCount, $"{row.PaymentMethod} sale")} without a reference",
+                // Payments rather than sales: a split sale's wallet payment carries its own reference.
+                $"{Count(row.WithoutReferenceCount, $"{row.PaymentMethod} payment")} without a reference",
                 $"Without the transaction reference the money cannot be matched to the {row.PaymentMethod} statement. Find the references and add them to these sales."));
         }
     }

@@ -59,6 +59,7 @@ public sealed class RetryDesktopSaleFiscalisationHandler(
 
         var sale = await db.DesktopSales
             .Include(s => s.Lines)
+            .Include(s => s.Payments)
             .FirstOrDefaultAsync(s => s.ExternalReferenceId == reference, cancellationToken);
 
         if (sale is null)

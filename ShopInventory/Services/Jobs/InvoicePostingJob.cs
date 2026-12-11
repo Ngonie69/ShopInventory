@@ -188,7 +188,7 @@ public sealed class InvoicePostingJob : IJob
                             db, request.Lines.Select(line => line.ItemCode), _logger, stoppingToken)),
                     queueEntry.ExternalReference,
                     customerDetails: null,
-                    paymentType: TenderTypes.ToMoneyType(request.PaymentMethod),
+                    payments: FiscalPayment.OneWay(TenderTypes.ToMoneyType(request.PaymentMethod)),
                     printForm: await printForms.ResolveAsync(
                         queueEntry.SourceSystem, request.CardCode, stoppingToken),
                     source: FiscalReceiptSource.ForSale(queueEntry.SourceSystem, queueEntry.WarehouseCode),

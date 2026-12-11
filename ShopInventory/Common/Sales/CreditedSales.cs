@@ -48,6 +48,31 @@ public sealed record CreditedSale(
 {
     /// <summary>Whether the credits give back the whole sale, to the cent.</summary>
     public bool IsFullyCredited => new SaleCredit(CreditedAmount, CreditNoteNumbers).Covers(TotalAmount);
+
+    /// <summary>
+    /// How the sale was paid (<see cref="SalePayments.Of(DesktopSaleEntity)"/>): its rows for a sale paid
+    /// several ways, else one payment of <see cref="PaymentMethod"/> for its total.
+    /// </summary>
+    public IReadOnlyList<SalePayment> Payments { get; init; } = [];
+
+    /// <summary>
+    /// The credit by reporting tender: on a sale paid one way all of it under that tender, and on a split
+    /// sale shared across its tenders in proportion to what each paid, since a credit records no tender.
+    /// </summary>
+    /// <remarks>
+    /// <c>CountsSale</c> marks the share a report that counts credited sales counts this one on — the
+    /// sale's largest tender, as <see cref="TenderShare.CountsSale"/> does for its takings.
+    /// </remarks>
+    public IReadOnlyList<(string Tender, decimal Amount, bool CountsSale)> CreditByTender()
+    {
+        var shares = SalePayments.ByTender(
+            Payments.Count > 0 ? Payments : [new SalePayment(PaymentMethod, null, TotalAmount)], 0m);
+        var amounts = SalePayments.Apportion(CreditedAmount, shares.Select(share => share.Amount).ToList());
+
+        return shares
+            .Select((share, index) => (share.Tender, amounts[index], share.CountsSale))
+            .ToList();
+    }
 }
 
 /// <summary>What a sale's credits gave back of one of its lines.</summary>
@@ -106,7 +131,8 @@ public static class CreditedSales
                 s.CostCentreCode,
                 s.RouteCustomerId,
                 s.TotalAmount,
-                Lines = s.Lines.Select(line => new { line.Id, line.ItemCode, line.Quantity, line.LineTotal }).ToList()
+                Lines = s.Lines.Select(line => new { line.Id, line.ItemCode, line.Quantity, line.LineTotal }).ToList(),
+                Payments = s.Payments.Select(payment => new { payment.Id, payment.LineNum, payment.Tender, payment.Reference, payment.Amount, payment.Tendered }).ToList()
             })
             .ToListAsync(ct);
 
@@ -153,7 +179,17 @@ public static class CreditedSales
                             Math.Round(line.LineTotal * quantity / line.Quantity, 2, MidpointRounding.AwayFromZero));
                     })
                     .Where(line => line.Quantity > 0m)
-                    .ToList()));
+                    .ToList())
+            {
+                Payments = SalePayments.Of(
+                    sale.PaymentMethod,
+                    null,
+                    sale.TotalAmount,
+                    sale.Payments
+                        .OrderBy(payment => payment.LineNum)
+                        .ThenBy(payment => payment.Id)
+                        .Select(payment => new SalePayment(payment.Tender, payment.Reference, payment.Amount, payment.Tendered)))
+            });
         }
 
         return credited;

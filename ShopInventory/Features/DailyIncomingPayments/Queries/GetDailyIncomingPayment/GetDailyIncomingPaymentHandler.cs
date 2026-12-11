@@ -39,6 +39,10 @@ public sealed class GetDailyIncomingPaymentHandler(ApplicationDbContext db)
             .Select(sale => new { sale.Id, sale.ExternalReferenceId, sale.DocDate, sale.PaymentMethod, sale.SourceSystem })
             .ToDictionaryAsync(sale => sale.Id, cancellationToken);
 
+        // A sale paid several ways is named by its tenders, "Cash + Ecocash": its line holds both sums.
+        var splitPayments = await Common.Sales.SalePayments.ForSalesAsync(
+            db.DesktopSales.AsNoTracking().Where(sale => saleIds.Contains(sale.Id)), cancellationToken);
+
         var consolidations = await db.SaleConsolidations
             .AsNoTracking()
             .Where(consolidation => consolidationIds.Contains(consolidation.Id))
@@ -55,7 +59,10 @@ public sealed class GetDailyIncomingPaymentHandler(ApplicationDbContext db)
         {
             if (line.DesktopSaleId is { } saleId && sales.TryGetValue(saleId, out var sale))
             {
-                return Line(line, Common.Sales.DailyPaymentLineSources.OfSale(sale.SourceSystem), saleId, sale.ExternalReferenceId, sale.DocDate, sale.PaymentMethod);
+                var tender = splitPayments.TryGetValue(saleId, out var paid)
+                    ? Common.Sales.SalePayments.Describe(paid)
+                    : sale.PaymentMethod;
+                return Line(line, Common.Sales.DailyPaymentLineSources.OfSale(sale.SourceSystem), saleId, sale.ExternalReferenceId, sale.DocDate, tender);
             }
 
             if (line.SaleConsolidationId is { } consolidationId && consolidations.TryGetValue(consolidationId, out var consolidation))

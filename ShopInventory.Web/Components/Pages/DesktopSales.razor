@@ -717,10 +717,23 @@
                                    it — the reference is what an EcoCash sale is reconciled by, so it
                                    belongs on the row rather than only in the drawer. *@
                                 <td data-label="Payment">
-                                    @TenderName(sale.PaymentMethod)
-                                    @if (!string.IsNullOrWhiteSpace(sale.PaymentReference))
+                                    @if (sale.IsSplitPayment && sale.Payments.Count > 1)
                                     {
-                                        <div class="ops-sub">@sale.PaymentReference</div>
+                                        @* A split sale names its tenders, each with its amount and
+                                           any reference — the drawer has the full breakdown. *@
+                                        @SplitTenders(sale)
+                                        @foreach (var payment in sale.Payments.Where(p => !string.IsNullOrWhiteSpace(p.PaymentReference)))
+                                        {
+                                            <div class="ops-sub">@payment.PaymentReference</div>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        @TenderName(sale.PaymentMethod)
+                                        @if (!string.IsNullOrWhiteSpace(sale.PaymentReference))
+                                        {
+                                            <div class="ops-sub">@sale.PaymentReference</div>
+                                        }
                                     }
                                 </td>
                                 <td data-label="Fiscal">
@@ -992,10 +1005,37 @@
                             }
                         </div>
                     </div>
-                    <div>
-                        <div class="ops-def-k">Payment method</div>
-                        <div class="ops-def-v">@Blank(selectedSale.PaymentMethod)</div>
-                    </div>
+                    @if (selectedSale.IsSplitPayment && selectedSale.Payments.Count > 1)
+                    {
+                        @* Each tender of a split sale, as it was settled: its amount net of change,
+                           what was handed over where that was more, and its reference. *@
+                        <div>
+                            <div class="ops-def-k">Payments</div>
+                            <div class="ops-def-v">
+                                @foreach (var payment in selectedSale.Payments)
+                                {
+                                    <div>
+                                        @TenderName(payment.PaymentMethod) @Money(payment.Amount, selectedSale.Currency)
+                                        @if (payment.Tendered is { } handed && handed > payment.Amount)
+                                        {
+                                            <span class="ops-sub"> · tendered @Money(handed, selectedSale.Currency)</span>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(payment.PaymentReference))
+                                        {
+                                            <div class="ops-sub">@payment.PaymentReference</div>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div>
+                            <div class="ops-def-k">Payment method</div>
+                            <div class="ops-def-v">@Blank(selectedSale.PaymentMethod)</div>
+                        </div>
+                    }
                     @if (!string.IsNullOrWhiteSpace(selectedSale.PaymentReference))
                     {
                         <div>
@@ -3282,6 +3322,10 @@
         string.IsNullOrWhiteSpace(sale.CreatedByName) && Guid.TryParse(sale.CreatedBy?.Trim(), out var id)
             ? id.ToString()
             : null;
+
+    // A split sale's tenders with their amounts, "Cash 20.00 + EcoCash 14.50".
+    private static string SplitTenders(DesktopSaleDto sale) =>
+        string.Join(" + ", sale.Payments.Select(p => $"{TenderName(p.PaymentMethod)} {p.Amount:N2}"));
 
     // A tender as the counter names it. Older rows carry the till's own casing, so the comparison is
     // case-blind; a sale nobody recorded a tender for says so rather than showing an empty cell.

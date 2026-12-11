@@ -64,12 +64,12 @@ public sealed class RevmaxCutoverFiscalizationService(
         InvoiceDto invoice,
         string externalReference,
         CustomerFiscalDetails? customerDetails = null,
-        MoneyType? paymentType = null,
+        IReadOnlyList<FiscalPayment>? payments = null,
         ReceiptPrintForm printForm = ReceiptPrintForm.InvoiceA4,
         FiscalReceiptSource? source = null,
         CancellationToken cancellationToken = default)
         => platform.FiscalizePreSapInvoiceAsync(
-            invoice, externalReference, customerDetails, paymentType, printForm, source, cancellationToken);
+            invoice, externalReference, customerDetails, payments, printForm, source, cancellationToken);
 
     public async Task<FiscalizationResult> FiscalizeCreditNoteAsync(
         InvoiceDto creditNote,

@@ -31,6 +31,7 @@ public sealed class CreateDesktopSaleHandler(
     IOptions<TaxSettings> taxSettings,
     IAuditService auditService,
     TradingCutoffGate tradingCutoff,
+    IOptions<DesktopSalesSettings> desktopSalesSettings,
     ILogger<CreateDesktopSaleHandler> logger
 ) : IRequestHandler<CreateDesktopSaleCommand, ErrorOr<CreateDesktopSaleResult>>
 {
@@ -81,7 +82,7 @@ public sealed class CreateDesktopSaleHandler(
                 : $"sale {command.Request.ExternalReferenceId}";
 
             return $"Refused {reference} over {command.Request.Lines.Count} line(s), "
-                + $"tendered {command.Request.PaymentMethod}.";
+                + $"tendered {Tendered(command.Request)}.";
         }
 
         var sale = outcome.Value.Sale;
@@ -92,8 +93,14 @@ public sealed class CreateDesktopSaleHandler(
 
         return $"{verb} {sale.ExternalReferenceId} to {sale.CardCode} from {sale.WarehouseCode}: "
             + $"{sale.TotalAmount:0.00} incl. {sale.VatAmount:0.00} VAT, "
-            + $"tendered {command.Request.PaymentMethod}. Fiscalisation {fiscal}.";
+            + $"tendered {Tendered(command.Request)}. Fiscalisation {fiscal}.";
     }
+
+    /// <summary>The tender as the audit row names it: the header's, or each payment of a split sale as sent.</summary>
+    private static string? Tendered(CreateDesktopSaleRequest request) =>
+        request.Payments is { Count: > 0 } payments
+            ? $"{request.PaymentMethod} ({SalePayments.DescribeWithAmounts(payments.Select(p => new SalePayment(p.PaymentMethod, null, p.Amount)).ToList())})"
+            : request.PaymentMethod;
 
     private async Task<ErrorOr<CreateDesktopSaleResult>> SellAsync(
         CreateDesktopSaleCommand command,
@@ -242,6 +249,18 @@ public sealed class CreateDesktopSaleHandler(
                 }
 
                 return new CreateDesktopSaleResult(existingResponse, WasExisting: true);
+            }
+
+            // Split payments are refused while the switch is off. Asked only now, once a resend has been
+            // answered with its sale, so a split sale taken while the switch was on is still handed back
+            // to the till that lost its answer after the switch went off.
+            if (req.Payments is not null && !desktopSalesSettings.Value.SplitPaymentsEnabled)
+            {
+                logger.LogWarning(
+                    "Refused till sale {ExternalReference}: it was paid with {Count} tenders and split payments "
+                    + "are switched off (DesktopSales:SplitPaymentsEnabled)",
+                    externalRef, req.Payments.Count);
+                return Errors.DesktopSales.SplitPaymentsDisabled;
             }
 
             // Today's trading cut-off. Asked only now, once a resend has been answered with its sale: a sale
@@ -566,6 +585,97 @@ public sealed class CreateDesktopSaleHandler(
     /// <summary>The currency a sale is recorded, fiscalised and posted in.</summary>
     internal static string SaleCurrency(CreateDesktopSaleRequest req) => req.DocCurrency ?? "ZWG";
 
+    /// <summary>
+    /// The payment rows of a sale paid several ways, made to add up to <paramref name="totalAmount"/>
+    /// exactly; null for a sale paid one way.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The validator has already held each payment to the rules a till can check for itself. What only the
+    /// server can check is the total: the till prices its basket and the server prices it again, and the
+    /// two can round a cent apart per line. Within <see cref="SalePayments.Tolerance"/> the difference goes
+    /// on the cash payment — the drawer is where a cent is given or taken — or, with no cash, on the
+    /// largest payment; further apart, the sale is refused, because the till and the server disagree about
+    /// what was bought.
+    /// </para>
+    /// <para>
+    /// Exact to the cent because these amounts are declared to ZIMRA as the receipt's payments and settled
+    /// in SAP, and both add them up against the total.
+    /// </para>
+    /// </remarks>
+    internal static ErrorOr<List<DesktopSalePaymentEntity>?> ResolvePayments(
+        IReadOnlyList<CreateDesktopSalePaymentRequest>? requested,
+        decimal totalAmount,
+        string externalRef,
+        ILogger logger)
+    {
+        if (requested is null)
+        {
+            return (List<DesktopSalePaymentEntity>?)null;
+        }
+
+        var rows = requested
+            .Select((payment, index) => new DesktopSalePaymentEntity
+            {
+                LineNum = index + 1,
+                Tender = TenderTypes.TryNormalize(payment.PaymentMethod, out var tender)
+                    ? tender
+                    : payment.PaymentMethod?.Trim() ?? string.Empty,
+                Reference = string.IsNullOrWhiteSpace(payment.PaymentReference) ? null : payment.PaymentReference.Trim(),
+                Amount = payment.Amount,
+                Tendered = payment.Tendered
+            })
+            .ToList();
+
+        var paid = rows.Sum(row => row.Amount);
+        var difference = totalAmount - paid;
+        if (difference == 0m)
+        {
+            return rows;
+        }
+
+        if (Math.Abs(difference) > SalePayments.Tolerance)
+        {
+            logger.LogWarning(
+                "Refused till sale {ExternalReference}: its payments add up to {Paid} and the sale to {Total}",
+                externalRef, paid, totalAmount);
+            return Errors.DesktopSales.PaymentsDoNotAddUp(paid, totalAmount);
+        }
+
+        // The cash payment takes the cent; a payment it would leave at nothing or less cannot, so the
+        // largest payment does instead.
+        var target = Largest(rows.Where(row => row.Tender == TenderTypes.Cash));
+        if (target is null || target.Amount + difference <= 0m)
+        {
+            target = Largest(rows);
+        }
+
+        if (target is null || target.Amount + difference <= 0m)
+        {
+            return Errors.DesktopSales.PaymentsDoNotAddUp(paid, totalAmount);
+        }
+
+        var before = target.Amount;
+        target.Amount += difference;
+
+        // What was handed over in it is never less than what it now pays, and only cash is handed over in
+        // excess, so any other tender keeps the two equal.
+        if (target.Tendered is { } tendered && (tendered < target.Amount || target.Tender != TenderTypes.Cash))
+        {
+            target.Tendered = target.Amount;
+        }
+
+        logger.LogInformation(
+            "Till sale {ExternalReference}: payments added up to {Paid} against a total of {Total}, so "
+            + "payment {LineNum} ({Tender}) was adjusted from {Before} to {After}",
+            externalRef, paid, totalAmount, target.LineNum, target.Tender, before, target.Amount);
+
+        return rows;
+
+        static DesktopSalePaymentEntity? Largest(IEnumerable<DesktopSalePaymentEntity> candidates) =>
+            candidates.OrderByDescending(row => row.Amount).ThenBy(row => row.LineNum).FirstOrDefault();
+    }
+
     private async Task<ErrorOr<DesktopSaleResponseDto>> ValidateDeductAndCreateSaleAsync(
         CreateDesktopSaleRequest req,
         string externalRef,
@@ -585,39 +695,8 @@ public sealed class CreateDesktopSaleHandler(
             return sapCheck.Errors;
         }
 
-        // Check and take in one step, against the ledger the web invoice path now shares. This used
-        // to be a local validate-then-deduct against the snapshot that only till sales ever wrote
-        // to, which is why the same units could be sold here and on the web within the same minute.
-        var claim = req.Lines
-            .Select(line => new StockLedgerLine(line.ItemCode, line.WarehouseCode, line.Quantity))
-            .ToList();
-
-        // The external reference is the sale's identity — the desktop generates it, it is unique,
-        // and it is what a retry of this command arrives carrying. Keying the commit on it is what
-        // makes the retry take the units once rather than once per attempt.
-        var ledgerOutcome = await stockLedger.TryCommitAsync(
-            claim,
-            externalRef,
-            string.IsNullOrWhiteSpace(externalRef) ? null : $"desktop-sale:{externalRef}",
-            ct);
-
-        // A till sells only from warehouses the morning job covers, so no snapshot means the figures
-        // it would sell against do not exist. Refusing is the old behaviour and the right one — an
-        // absent snapshot read as zero gave the same answer, by accident.
-        if (ledgerOutcome.UntrackedWarehouses.Count > 0)
-        {
-            return Errors.DesktopSales.InsufficientStock(
-                req.Lines[0].ItemCode,
-                ledgerOutcome.UntrackedWarehouses[0],
-                req.Lines[0].Quantity,
-                0);
-        }
-
-        if (!ledgerOutcome.Committed)
-        {
-            return Errors.DesktopSales.StockLedgerRefused(string.Join("; ", ledgerOutcome.Shortfalls));
-        }
-
+        // The basket is priced before the stock is taken, so a split sale whose payments do not add up
+        // to it is refused with nothing to give back. Pricing reads and takes nothing.
         var tax = taxSettings.Value;
 
         // What each item is actually taxed at, from the item master's own VAT group.
@@ -679,6 +758,48 @@ public sealed class CreateDesktopSaleHandler(
 
         var totalAmount = subtotal + vatAmount;
 
+        // A sale paid several ways is held to the total just worked out, before anything is taken.
+        var splitPayments = ResolvePayments(req.Payments, totalAmount, externalRef, logger);
+        if (splitPayments.IsError)
+        {
+            return splitPayments.Errors;
+        }
+
+        // Check and take in one step, against the ledger the web invoice path now shares. This used
+        // to be a local validate-then-deduct against the snapshot that only till sales ever wrote
+        // to, which is why the same units could be sold here and on the web within the same minute.
+        var claim = req.Lines
+            .Select(line => new StockLedgerLine(line.ItemCode, line.WarehouseCode, line.Quantity))
+            .ToList();
+
+        // The external reference is the sale's identity — the desktop generates it, it is unique,
+        // and it is what a retry of this command arrives carrying. Keying the commit on it is what
+        // makes the retry take the units once rather than once per attempt.
+        var ledgerOutcome = await stockLedger.TryCommitAsync(
+            claim,
+            externalRef,
+            string.IsNullOrWhiteSpace(externalRef) ? null : $"desktop-sale:{externalRef}",
+            ct);
+
+        // A till sells only from warehouses the morning job covers, so no snapshot means the figures
+        // it would sell against do not exist. Refusing is the old behaviour and the right one — an
+        // absent snapshot read as zero gave the same answer, by accident.
+        if (ledgerOutcome.UntrackedWarehouses.Count > 0)
+        {
+            return Errors.DesktopSales.InsufficientStock(
+                req.Lines[0].ItemCode,
+                ledgerOutcome.UntrackedWarehouses[0],
+                req.Lines[0].Quantity,
+                0);
+        }
+
+        if (!ledgerOutcome.Committed)
+        {
+            return Errors.DesktopSales.StockLedgerRefused(string.Join("; ", ledgerOutcome.Shortfalls));
+        }
+
+        var payments = splitPayments.Value;
+
         // Create the sale entity
         var sale = new DesktopSaleEntity
         {
@@ -712,19 +833,28 @@ public sealed class CreateDesktopSaleHandler(
             WarehouseCode = account.WarehouseCode,
             CostCentreCode = account.CostCentreCode,
             // Stored in its canonical spelling so reporting can group on it and the posting job can
-            // match on it, rather than every till's casing becoming a distinct payment method.
-            PaymentMethod = TenderTypes.TryNormalize(req.PaymentMethod, out var tender)
-                ? tender
-                : req.PaymentMethod,
-            PaymentReference = req.PaymentReference,
-            AmountPaid = req.AmountPaid,
+            // match on it, rather than every till's casing becoming a distinct payment method. A split
+            // sale says "Split" and keeps its tenders, references and amounts in Payments; what it
+            // handed over in all is still the header's AmountPaid, as the drawer reconciles it.
+            PaymentMethod = payments is not null
+                ? SalePayments.Split
+                : TenderTypes.TryNormalize(req.PaymentMethod, out var tender)
+                    ? tender
+                    : req.PaymentMethod,
+            PaymentReference = payments is not null ? null : req.PaymentReference,
+            AmountPaid = payments is not null
+                ? payments.Sum(payment => payment.Tendered ?? payment.Amount)
+                : req.AmountPaid,
             CreatedBy = account.UserId.ToString(),
             CreatedAt = DateTime.UtcNow,
             FiscalizationStatus = DesktopSaleFiscalizationStatus.Pending,
             ConsolidationStatus = DesktopSaleConsolidationStatus.Pending,
-            Lines = lines
+            Lines = lines,
+            Payments = payments ?? new()
         };
 
+        // Saved with the sale, before it is fiscalised: the receipt declares these payments, and a retry
+        // or the background sweep has to declare exactly what this attempt would have.
         context.DesktopSales.Add(sale);
         await context.SaveChangesAsync(ct);
 

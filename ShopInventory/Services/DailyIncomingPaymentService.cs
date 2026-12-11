@@ -337,7 +337,9 @@ public sealed class DailyIncomingPaymentService(
         var sources = PaidSources;
 
         // Loaded for both runs and split in memory: a lookback's worth of rows, and the split is by partner.
+        // With their payments: a split sale is settled from them, and one read without them is left unmapped.
         var sales = await context.DesktopSales
+            .Include(sale => sale.Payments)
             .Where(sale => sale.SourceSystem != null
                            && sources.Contains(sale.SourceSystem)
                            && sale.ConsolidationStatus == DesktopSaleConsolidationStatus.Consolidated
@@ -400,6 +402,7 @@ public sealed class DailyIncomingPaymentService(
         var linkedSales = consolidationIds.Count == 0
             ? []
             : await context.DesktopSales
+                .Include(sale => sale.Payments)
                 .Where(sale => sale.ConsolidationId != null && consolidationIds.Contains(sale.ConsolidationId.Value))
                 .ToListAsync(cancellationToken);
 

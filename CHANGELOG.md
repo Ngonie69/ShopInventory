@@ -18,6 +18,29 @@ otherwise be surprised.
 
 ### Added
 
+- **Split payments at the shop till: `payments` on `POST /api/DesktopIntegration/sales`, `payments` on
+  every sale in `GET /api/DesktopIntegration/sales`, and `GET /api/DesktopIntegration/sales/payment-options`.**
+  A shop till sale may be paid with 2–20 tenders: header `paymentMethod: "Split"`, `paymentReference:
+  null`, `amountPaid` the sum of each payment's `tendered` (or `amount`), and `payments` of `{
+  "paymentMethod": "Cash", "paymentReference": null, "amount": 20.00, "tendered": 25.00 }` — `amount`
+  net of change, a reference on each Ecocash and Innbucks payment, `tendered` above `amount` on Cash
+  only. The amounts must come within 0.05 of the server's total; the Cash payment, else the largest,
+  absorbs the difference. `Split` is refused without `payments`, a single payment is refused (send the
+  tender on the header), and vending cannot split. The payments are stored in the new
+  `DesktopSalePayments` table (migration `AddDesktopSalePayments`), declared to the fiscal platform as
+  the receipt's `payments` (`[{ "paymentType": 0, "amount": 20.00 }, …]`, money types as integers,
+  beside the existing `paymentType` — the largest — and `paymentAmount`), settled in SAP from their
+  amounts (cash to CashSum, card and wallets to TransferSum; one payment that maps to no payment means
+  leaves the sale `Unmapped`, naming it), and described in the invoice Remarks. Every sales report reads
+  a split sale's money from its payments: once in the totals, under each of its tenders in a
+  by-tender breakdown (so those counts can add up to more than the sales), its credit shared across its
+  tenders by what each paid. Sales-list rows carry `payments` always — one synthesized from the header
+  for a sale paid one way — and the tender filter matches a split sale on any payment. Gated by
+  **`DesktopSales:SplitPaymentsEnabled`, default `false`**: while off, a sale with `payments` is refused
+  with `DesktopSales.SplitPaymentsDisabled` and nothing is sold. **Deploy order: the Fiscalisation
+  platform update, then this API, then turn the switch on** (see DEPLOYMENT.md). A request without
+  `payments` serialises and hashes exactly as before, so retries of older sales still replay.
+
 - **A shop till asks the office for a credit, and an administrator approves or declines it.** A till
   signed in as a TillOperator or a Cashier now reads a sale's credits and its credit form
   (`GET /api/DesktopIntegration/sales/{reference}/credit-notes` and `.../prepare`) and can post the same

@@ -326,6 +326,8 @@ try
     builder.Services.AddSingleton<IValidateOptions<DailyStockSettings>, DailyStockSettingsValidation>();
     builder.Services.Configure<DesktopSalePostingSettings>(
         builder.Configuration.GetSection(DesktopSalePostingSettings.SectionName));
+    builder.Services.Configure<DesktopSalesSettings>(
+        builder.Configuration.GetSection(DesktopSalesSettings.SectionName));
     builder.Services.Configure<VanSalesPostingSettings>(
         builder.Configuration.GetSection(VanSalesPostingSettings.SectionName));
     builder.Services.Configure<PodReportCacheSettings>(

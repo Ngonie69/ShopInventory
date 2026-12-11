@@ -29,7 +29,7 @@ namespace ShopInventory.Tests;
 /// request, and only the posting job, afterwards, found SAP short — six times, with the ZIMRA receipt
 /// already printed. The ledger is deliberately generous in these tests: every refusal here is SAP's.
 /// </remarks>
-public sealed class CounterSapStockCheckTests : IDisposable
+public sealed partial class CounterSapStockCheckTests : IDisposable
 {
     private const string Shop = "KEFSHOP";
     private const string Cheese = "ICA004";
@@ -1191,7 +1191,7 @@ public sealed class CounterSapStockCheckTests : IDisposable
             // rather than the device, so it signs whatever it is given. It used to be null!, because
             // every sale here was sent with Fiscalize = false — which the handler now refuses outright
             // for a till sale, so there was no longer any way to reach the end of a successful sell.
-            Fiscaliser(),
+            _fiscaliser ?? Fiscaliser(),
             Locks(),
             Ledger(),
             Check(),
@@ -1200,6 +1200,7 @@ public sealed class CounterSapStockCheckTests : IDisposable
             Options.Create(new TaxSettings()),
             StubProxy.For<IAuditService>((_, _) => Task.CompletedTask),
             new ShopInventory.Features.TradingCutoff.TradingCutoffGate(_context, _clock, NullLogger<ShopInventory.Features.TradingCutoff.TradingCutoffGate>.Instance),
+            Options.Create(_desktopSales),
             NullLogger<CreateDesktopSaleHandler>.Instance);
 
         var request = new CreateDesktopSaleRequest
@@ -1211,6 +1212,7 @@ public sealed class CounterSapStockCheckTests : IDisposable
             PostingDate = _postingDate,
             Lines = lines.ToList()
         };
+        _shape?.Invoke(request);
 
         var result = await handler.Handle(new CreateDesktopSaleCommand(request, TillUserId), CancellationToken.None);
         _context.ChangeTracker.Clear();

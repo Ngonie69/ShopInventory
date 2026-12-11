@@ -55,6 +55,20 @@ public class SubmitReceiptApiRequest
     public bool TaxInclusive { get; set; } = true;
     public MoneyType? PaymentType { get; set; }
     public decimal PaymentAmount { get; set; }
+
+    /// <summary>
+    /// The receipt's payments when it was paid in more than one money type — part cash, part mobile
+    /// wallet — each net of change; null when it was paid one way.
+    /// </summary>
+    /// <remarks>
+    /// Sent alongside <see cref="PaymentType"/> and <see cref="PaymentAmount"/>, which still say the largest
+    /// payment and the receipt's total, so a platform from before this field signs the receipt as it always
+    /// did. Left out of the JSON when null, so every receipt paid one way — and every signed receipt a
+    /// handset hands over through <see cref="IngestSignedReceiptApiRequest"/> — is sent exactly as before.
+    /// </remarks>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<ReceiptPaymentApiRequest>? Payments { get; set; }
+
     public List<LineApiRequest> Lines { get; set; } = [];
     public BuyerApiRequest? Buyer { get; set; }
     public CreditDebitNoteApiRequest? CreditDebitNote { get; set; }
@@ -106,6 +120,13 @@ public sealed class IngestSignedReceiptApiRequest : SubmitReceiptApiRequest
 
     /// <summary>Base64 RSA-PKCS1-SHA256 signature over that same payload.</summary>
     public string? DeviceSignatureValue { get; set; }
+}
+
+/// <summary>One money type a receipt was paid in, and how much, net of change.</summary>
+public sealed class ReceiptPaymentApiRequest
+{
+    public MoneyType PaymentType { get; set; }
+    public decimal Amount { get; set; }
 }
 
 public sealed class LineApiRequest

@@ -69,7 +69,13 @@ public class CreateDesktopSaleRequest
     public string? DocCurrency { get; set; }
     public bool Fiscalize { get; set; } = true;
     public string WarehouseCode { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The tender, or <c>Split</c> when the sale was paid several ways and <see cref="Payments"/> says how.
+    /// </summary>
     public string? PaymentMethod { get; set; }
+
+    /// <summary>The wallet confirmation or slip number of a single-tender sale; null on a split sale.</summary>
     public string? PaymentReference { get; set; }
 
     /// <summary>
@@ -82,8 +88,55 @@ public class CreateDesktopSaleRequest
     /// makes deactivating a vendor code actually stop it trading.
     /// </remarks>
     public string? VendorCode { get; set; }
+
+    /// <summary>
+    /// What the customer handed over, change included. With <see cref="Payments"/>, the sum of each
+    /// payment's tendered amount, or its amount where none was tendered.
+    /// </summary>
     public decimal AmountPaid { get; set; }
+
+    /// <summary>
+    /// The tenders of a sale paid several ways — part cash, part EcoCash — or null for a sale paid one way.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// With payments the header is <c>paymentMethod: "Split"</c>, <c>paymentReference: null</c> and
+    /// <c>amountPaid</c> the sum of each payment's <c>tendered</c>, or its <c>amount</c> where none was
+    /// tendered. Two to twenty payments; one is sent as the header's tender instead. Their amounts, net of
+    /// change, must come within 0.05 of the total the server works out, and the cash payment (else the
+    /// largest) takes up the difference. Shop till only, and only while
+    /// <c>DesktopSales:SplitPaymentsEnabled</c> is on — see <c>GET sales/payment-options</c>.
+    /// </para>
+    /// <para>
+    /// Left out of the JSON when null, like <see cref="PostingDate"/>, so the idempotency hash of a request
+    /// without it is what it was before the field existed and a retry of an older sale still matches.
+    /// </para>
+    /// </remarks>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<CreateDesktopSalePaymentRequest>? Payments { get; set; }
+
     public List<CreateDesktopSaleLineRequest> Lines { get; set; } = new();
+}
+
+/// <summary>
+/// One tender of a sale paid several ways.
+/// </summary>
+public class CreateDesktopSalePaymentRequest
+{
+    /// <summary>One of the till tenders — Cash, Swipe, Ecocash, Innbucks. Never <c>Split</c>.</summary>
+    public string? PaymentMethod { get; set; }
+
+    /// <summary>The wallet confirmation or slip number. Required for Ecocash and Innbucks.</summary>
+    public string? PaymentReference { get; set; }
+
+    /// <summary>What this tender pays toward the sale, net of change. More than zero, in cents.</summary>
+    public decimal Amount { get; set; }
+
+    /// <summary>
+    /// What the customer handed over in this tender, when that was more than <see cref="Amount"/>. Cash only:
+    /// change is given in cash, so any other tender may only repeat its amount here, or leave it out.
+    /// </summary>
+    public decimal? Tendered { get; set; }
 }
 
 public class CreateDesktopSaleLineRequest

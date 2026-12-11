@@ -191,7 +191,7 @@ public class EndOfDayConsolidationService
                     + $"<td>{Credited(sale.CreditedAmount)}</td>"
                     + $"<td>{(sale.CreditNoteNumbers.Count == 0 ? "-" : string.Join(", ", sale.CreditNoteNumbers))}</td>"
                     + $"<td>{sale.FiscalReceiptNumber ?? "-"}</td>"
-                    + $"<td>{sale.PaymentMethod}: {sale.AmountPaid:N2}</td>"
+                    + $"<td>{PaymentText(sale)}</td>"
                     + $"<td>{sale.CreatedAt.AddHours(2):HH:mm}</td></tr>");
             }
             sb.AppendLine("</table>");
@@ -218,6 +218,15 @@ public class EndOfDayConsolidationService
 
     /// <summary>A credited amount, or a dash where nothing was: a column of zeros hides the one that is not.</summary>
     private static string Credited(decimal amount) => amount > 0 ? amount.ToString("N2") : "-";
+
+    /// <summary>
+    /// How a sale was paid: "Cash: 20.00", what was handed over; or each payment of a split sale with its
+    /// amount, "Cash 20.00 + Ecocash 14.50".
+    /// </summary>
+    private static string PaymentText(IndividualSaleDto sale) =>
+        sale.Payments.Count > 1
+            ? string.Join(" + ", sale.Payments.Select(payment => $"{payment.PaymentMethod} {payment.Amount:N2}"))
+            : $"{sale.PaymentMethod}: {sale.AmountPaid:N2}";
 }
 
 /// <summary>

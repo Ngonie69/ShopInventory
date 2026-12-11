@@ -82,7 +82,7 @@ public static class DesktopSaleInvoiceRemarks
         Add(DescribeFiscalReceipt(sale), Keep.FiscalReceipt);
         Add(DescribeCapturedBy(names.CapturedBy), Keep.CapturedBy);
         Add(DescribeSoldAt(sale.ReceiptDate ?? sale.CreatedAt), Keep.SoldAt);
-        Add(DescribePayment(sale.PaymentMethod, sale.PaymentReference), Keep.Payment);
+        Add(DescribePayments(sale), Keep.Payment);
 
         return Assemble(parts);
     }
@@ -374,6 +374,24 @@ public static class DesktopSaleInvoiceRemarks
         }
 
         return details.Count == 0 ? null : "Fiscal " + string.Join(", ", details);
+    }
+
+    /// <summary>
+    /// How the sale was paid: "Paid Cash", or for a sale paid several ways each payment with its amount
+    /// and reference — "Paid Cash 20.00 + Ecocash 14.50 (MP2611…)".
+    /// </summary>
+    /// <remarks>
+    /// A split sale's invoice is settled by one incoming payment that puts part in cash and part by
+    /// transfer, so without the amounts here nothing on the invoice says which part was which.
+    /// </remarks>
+    private static string? DescribePayments(DesktopSaleEntity sale)
+    {
+        if (!SalePayments.IsSplit(sale.PaymentMethod) || sale.Payments.Count == 0)
+        {
+            return DescribePayment(sale.PaymentMethod, sale.PaymentReference);
+        }
+
+        return "Paid " + SalePayments.DescribeWithAmounts(SalePayments.Of(sale));
     }
 
     private static string? DescribePayment(string? paymentMethod, string? paymentReference)

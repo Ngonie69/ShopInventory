@@ -162,6 +162,17 @@ counter. They are returned once, tracked on the credit's own row.
 Once the memo exists it reads as fiscalised wherever credit notes are listed, because the receipt was
 filed under the `DCN-` number rather than the SAP one. Do not fiscalise it again under its SAP number.
 
+### A credit on a sale paid several ways
+
+A split sale (part cash, part EcoCash) is credited exactly as any other: the fiscal credit note carries
+one `Credit` payment, never the sale's payment list, which the platform refuses on a credit or debit
+note. What a credit does not record is which tender the refund left the till as, so wherever a split
+sale's credit is set against its tenders it is shared in proportion to what each paid. The reports
+net it by tender that way, and the 17:00 incoming payment, finding the invoice owes less than the
+sale's payments, reduces the cash and transfer sums of its line in the same proportion
+(`DailyIncomingPaymentBuilder.CapTo`), so SAP and the reports agree. A sale paid one way keeps its old
+rule: its one tender takes the whole reduction.
+
 ## Till requests: waiting for approval
 
 A request is a credit like any other, saved as `PendingApproval` instead of `Prepared`:

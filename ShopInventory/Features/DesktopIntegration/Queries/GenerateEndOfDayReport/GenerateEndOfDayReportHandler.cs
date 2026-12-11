@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using ShopInventory.Common.Errors;
 using ShopInventory.Common.Sales;
 using ShopInventory.Data;
+using ShopInventory.Features.DesktopIntegration.Queries.GetDesktopSales;
 using ShopInventory.Models;
 using ShopInventory.Models.Entities;
 using ShopInventory.Services;
@@ -90,6 +91,7 @@ public sealed class GenerateEndOfDayReportHandler(
 
         var allSales = await daySales
             .Include(s => s.Consolidation)
+            .Include(s => s.Payments)
             .OrderBy(s => s.CardCode)
             .ThenBy(s => s.CreatedAt)
             .ToListAsync(cancellationToken);
@@ -182,6 +184,9 @@ public sealed class GenerateEndOfDayReportHandler(
                     FiscalizationStatus = s.FiscalizationStatus.ToString(),
                     PaymentMethod = s.PaymentMethod,
                     AmountPaid = s.AmountPaid,
+                    Payments = SalePayments.Of(s)
+                        .Select(p => new DesktopSalePaymentDto(p.Tender, p.Reference, p.Amount, p.Tendered))
+                        .ToList(),
                     CreatedAt = s.CreatedAt,
                     CreditedAmount = credits.GetValueOrDefault(s.Id)?.CreditedAmount ?? 0m,
                     CreditNoteNumbers = credits.GetValueOrDefault(s.Id)?.CreditNoteNumbers.ToList() ?? []

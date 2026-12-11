@@ -26,6 +26,16 @@ namespace ShopInventory.Features.DesktopIntegration.Queries.GetDesktopSalesAnaly
 /// was sold is reduced — the credited figure stands beside it.
 /// </para>
 /// <para>
+/// A sale paid several ways is read by the sale too, its money from its payments
+/// (<see cref="SalePayments"/>): a cell per tender it was paid in, each holding that tender's amount and
+/// its share of the VAT, so no money is counted twice. Every total and every breakdown that is not by
+/// tender counts the sale once; the breakdown by tender counts it under each tender that paid part of it,
+/// so the tender counts can add up to more than the sales. Its credit is shared across its tenders in
+/// proportion to what each paid. Filtered to one tender, a split sale is in if any payment was in that
+/// tender, and only that tender's money counts — except in the best-sellers, which are lines and cannot
+/// be divided by tender, so they count the sale's lines whole.
+/// </para>
+/// <para>
 /// Margin, when asked for, is the management report's: SAP's booked gross profit on the invoices the
 /// sales were posted as (<see cref="ManagementSalesRollup.MarginAsync"/>), so an item's GP here is its GP
 /// there. The cost reader is optional so a caller that never asks for margin needs no SAP.
@@ -166,7 +176,32 @@ public sealed class GetDesktopSalesAnalysisHandler(
             }
 
             var (spellings, includesAbsent) = tenderFilter.Value;
-            return scoped.Where(s => spellings.Contains(s.PaymentMethod!) || (includesAbsent && s.PaymentMethod == null));
+            var tender = paymentMethod!;
+
+            // A split sale is in when any of its payments was in the tender. Its rows hold canonical
+            // tenders, which is what the reporting name of a supported tender is.
+            return scoped.Where(s => spellings.Contains(s.PaymentMethod!)
+                                     || (includesAbsent && s.PaymentMethod == null)
+                                     || (s.PaymentMethod == SalePayments.Split && s.Payments.Any(p => p.Tender == tender)));
+        }
+
+        // A split sale's money by tender — only the tender asked for, when the analysis is of one, and then
+        // that share counts the sale.
+        IReadOnlyList<TenderShare> SharesOf(IReadOnlyList<SalePayment> payments, decimal vatAmount)
+        {
+            var shares = SalePayments.ByTender(payments, vatAmount);
+            return paymentMethod is null
+                ? shares
+                : shares.Where(share => share.Tender == paymentMethod).Select(share => share with { CountsSale = true }).ToList();
+        }
+
+        // The same for what was credited back on a sale.
+        IReadOnlyList<(string Tender, decimal Amount, bool CountsSale)> CreditSharesOf(CreditedSale sale)
+        {
+            var shares = sale.CreditByTender();
+            return paymentMethod is null
+                ? shares
+                : shares.Where(share => share.Tender == paymentMethod).Select(share => share with { CountsSale = true }).ToList();
         }
 
         var sales = Filtered(from, to);
@@ -175,6 +210,7 @@ public sealed class GetDesktopSalesAnalysisHandler(
         // once. Its rows number days × shops × partners × sources × operators × tenders at most, which
         // stays small: a counter sells as a handful of partners.
         var cells = (await sales
+                .WithOneTender()
                 .GroupBy(s => new { s.Currency, DocDate = s.PostingDate ?? s.DocDate, s.WarehouseCode, s.SourceSystem, s.CreatedBy, s.PaymentMethod, s.CardCode })
                 .Select(g => new
                 {
@@ -206,21 +242,43 @@ public sealed class GetDesktopSalesAnalysisHandler(
                 c.SalesCount,
                 c.TotalAmount,
                 c.VatAmount,
-                c.WithoutReference))
+                c.WithoutReference)
+            {
+                TenderSales = c.SalesCount
+            })
             .ToList();
+
+        // The sales paid several ways, a cell per tender each, its money and VAT shared by payment.
+        var splitSales = await SplitSalesAsync(sales, cancellationToken);
+        cells.AddRange(splitSales.SelectMany(sale => SharesOf(sale.Payments, sale.VatAmount).Select(share => new Cell(
+            CurrencyKey(sale.Currency),
+            sale.DocDate.Date,
+            sale.WarehouseCode ?? string.Empty,
+            sale.SourceSystem ?? string.Empty,
+            sale.CreatedBy ?? string.Empty,
+            share.Tender,
+            sale.CardCode?.Trim() ?? string.Empty,
+            string.IsNullOrWhiteSpace(sale.CardName) ? null : sale.CardName.Trim(),
+            share.CountsSale ? 1 : 0,
+            share.Amount,
+            share.VatAmount,
+            share.WithoutReference)
+        {
+            TenderSales = 1
+        })));
 
         // The credited sales of the period, each as a cell of its own beside the cell it was sold in:
         // no sale, no takings, only what was credited. Every roll-up below then nets itself, because a
         // credit lands in exactly the groups its sale did.
         var credited = await CreditedSales.InAsync(db, sales, cancellationToken);
 
-        cells.AddRange(credited.Select(sale => new Cell(
+        cells.AddRange(credited.SelectMany(sale => CreditSharesOf(sale).Select(share => new Cell(
             CurrencyKey(sale.Currency),
             sale.DocDate.Date,
             sale.WarehouseCode ?? string.Empty,
             sale.SourceSystem ?? string.Empty,
             sale.CreatedBy ?? string.Empty,
-            TenderTypes.ReportingName(sale.PaymentMethod),
+            share.Tender,
             sale.CardCode?.Trim() ?? string.Empty,
             null,
             0,
@@ -228,14 +286,15 @@ public sealed class GetDesktopSalesAnalysisHandler(
             0m,
             0)
         {
-            CreditedAmount = sale.CreditedAmount,
-            CreditedSales = 1,
-            FullyCredited = sale.IsFullyCredited ? 1 : 0
-        }));
+            CreditedAmount = share.Amount,
+            CreditedSales = share.CountsSale ? 1 : 0,
+            FullyCredited = share.CountsSale && sale.IsFullyCredited ? 1 : 0
+        })));
 
         // Grouped on the UTC hour in the database and moved to the counter's clock here, where the zone is
         // known by name rather than by an offset written into a query.
         var hours = (await sales
+                .WithOneTender()
                 .GroupBy(s => new { s.Currency, s.CreatedAt.Hour })
                 .Select(g => new
                 {
@@ -248,8 +307,21 @@ public sealed class GetDesktopSalesAnalysisHandler(
             .Select(h => new HourCell(CurrencyKey(h.Currency), CatHour(h.Hour), h.SalesCount, h.TotalAmount))
             .ToList();
 
+        hours.AddRange(splitSales.Select(sale =>
+        {
+            var shares = SharesOf(sale.Payments, sale.VatAmount);
+            return new HourCell(
+                CurrencyKey(sale.Currency),
+                CatHour(sale.CreatedAt.Hour),
+                shares.Any(share => share.CountsSale) ? 1 : 0,
+                shares.Sum(share => share.Amount));
+        }));
+
         hours.AddRange(credited.Select(sale => new HourCell(
-            CurrencyKey(sale.Currency), CatHour(sale.CreatedAt.Hour), 0, 0m) { CreditedAmount = sale.CreditedAmount }));
+            CurrencyKey(sale.Currency), CatHour(sale.CreatedAt.Hour), 0, 0m)
+        {
+            CreditedAmount = CreditSharesOf(sale).Sum(share => share.Amount)
+        }));
 
         // By source as well as item, so an item is ranked inside the business that sold it: shops and
         // vending sell different ranges, and one list of both ranks a vendor's bulk line above everything a
@@ -309,10 +381,20 @@ public sealed class GetDesktopSalesAnalysisHandler(
 
         // The same number of days just before, under the same filters, so a period can say whether it was
         // up or down on the one before without the page asking twice.
+        var previousSplit = (await SplitSalesAsync(Filtered(previousFrom, previousTo), cancellationToken))
+            .Select(sale => (Shares: SharesOf(sale.Payments, sale.VatAmount), sale.Currency))
+            .Select(sale => (
+                sale.Currency,
+                SalesCount: sale.Shares.Any(share => share.CountsSale) ? 1 : 0,
+                TotalAmount: sale.Shares.Sum(share => share.Amount)));
+
         var previous = (await Filtered(previousFrom, previousTo)
+                .WithOneTender()
                 .GroupBy(s => s.Currency)
                 .Select(g => new { Currency = g.Key, SalesCount = g.Count(), TotalAmount = g.Sum(s => s.TotalAmount) })
                 .ToListAsync(cancellationToken))
+            .Select(p => (Currency: (string?)p.Currency, p.SalesCount, p.TotalAmount))
+            .Concat(previousSplit)
             .GroupBy(p => CurrencyKey(p.Currency))
             .ToDictionary(g => g.Key, g => (SalesCount: g.Sum(p => p.SalesCount), TotalAmount: g.Sum(p => p.TotalAmount)));
 
@@ -415,8 +497,10 @@ public sealed class GetDesktopSalesAnalysisHandler(
         var byPaymentMethod = paymentMethods
             .Select(method =>
             {
+                // A split sale counts under each tender it was paid in, so these counts can add up to more
+                // than the sales.
                 var paidThisWay = cells.Where(c => c.PaymentMethod == method).ToList();
-                var count = paidThisWay.Sum(c => c.SalesCount);
+                var count = paidThisWay.Sum(c => c.TenderSales);
                 var value = paidThisWay.Sum(c => c.TotalAmount);
 
                 return new DesktopSalesPaymentMethodRow(
@@ -605,7 +689,7 @@ public sealed class GetDesktopSalesAnalysisHandler(
         return paymentMethods
             .Select(method => new DesktopSalesPaymentAmount(
                 method,
-                rows.Where(c => c.PaymentMethod == method).Sum(c => c.SalesCount),
+                rows.Where(c => c.PaymentMethod == method).Sum(c => c.TenderSales),
                 rows.Where(c => c.PaymentMethod == method).Sum(c => c.TotalAmount)))
             .ToList();
     }
@@ -810,6 +894,70 @@ public sealed class GetDesktopSalesAnalysisHandler(
         public int CreditedSales { get; init; }
 
         public int FullyCredited { get; init; }
+
+        /// <summary>
+        /// The sales a breakdown by tender counts here: <see cref="SalesCount"/> for sales paid one way, and
+        /// one on every tender's cell of a split sale, where <see cref="SalesCount"/> is one on its largest only.
+        /// </summary>
+        public int TenderSales { get; init; }
+    }
+
+    /// <summary>A sale paid several ways, with the header fields the analysis groups by and its payments.</summary>
+    private sealed record SplitSale(
+        string? Currency,
+        DateTime DocDate,
+        DateTime CreatedAt,
+        string? WarehouseCode,
+        string? SourceSystem,
+        string? CreatedBy,
+        string? CardCode,
+        string? CardName,
+        decimal VatAmount,
+        IReadOnlyList<SalePayment> Payments);
+
+    /// <summary>The sales among these paid several ways, read one by one with their payments.</summary>
+    private static async Task<List<SplitSale>> SplitSalesAsync(
+        IQueryable<DesktopSaleEntity> sales, CancellationToken cancellationToken)
+    {
+        var headers = await sales
+            .WithSeveralTenders()
+            .Select(s => new
+            {
+                s.Id,
+                s.Currency,
+                DocDate = s.PostingDate ?? s.DocDate,
+                s.CreatedAt,
+                s.WarehouseCode,
+                s.SourceSystem,
+                s.CreatedBy,
+                s.CardCode,
+                s.CardName,
+                s.PaymentMethod,
+                s.TotalAmount,
+                s.VatAmount
+            })
+            .ToListAsync(cancellationToken);
+
+        if (headers.Count == 0)
+        {
+            return [];
+        }
+
+        var payments = await SalePayments.ForSalesAsync(sales, cancellationToken);
+
+        return headers
+            .Select(s => new SplitSale(
+                s.Currency,
+                s.DocDate,
+                s.CreatedAt,
+                s.WarehouseCode,
+                s.SourceSystem,
+                s.CreatedBy,
+                s.CardCode,
+                s.CardName,
+                s.VatAmount,
+                SalePayments.Of(s.PaymentMethod, null, s.TotalAmount, payments.GetValueOrDefault(s.Id))))
+            .ToList();
     }
 
     /// <summary>A sale posted as its own invoice, by the day and counter hour it was rung up in.</summary>

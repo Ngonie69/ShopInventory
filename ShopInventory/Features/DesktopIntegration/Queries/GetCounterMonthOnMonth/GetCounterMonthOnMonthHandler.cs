@@ -82,10 +82,13 @@ public sealed class GetCounterMonthOnMonthHandler(ApplicationDbContext db, IAudi
             var sales = Counters().Where(s => (s.PostingDate ?? s.DocDate) >= from && (s.PostingDate ?? s.DocDate) < to);
 
             var credited = await CreditedSales.InAsync(db, sales, cancellationToken);
+            // A credit on a split sale is shared across its tenders in proportion to what each paid, and the
+            // sale is counted under each of them, as its takings are.
             var creditedByTender = credited
-                .GroupBy(c => (Business: SaleBusinesses.Of(c.SourceSystem), Warehouse: c.WarehouseCode ?? "",
-                    Currency: CurrencyKey(c.Currency), Tender: TenderTypes.ReportingName(c.PaymentMethod)))
-                .ToDictionary(g => g.Key, g => (Sales: g.Count(), Amount: g.Sum(c => c.CreditedAmount)));
+                .SelectMany(c => c.CreditByTender(), (c, share) => (Business: SaleBusinesses.Of(c.SourceSystem), Warehouse: c.WarehouseCode ?? "",
+                    Currency: CurrencyKey(c.Currency), share.Tender, share.Amount))
+                .GroupBy(c => (c.Business, c.Warehouse, c.Currency, c.Tender))
+                .ToDictionary(g => g.Key, g => (Sales: g.Count(), Amount: g.Sum(c => c.Amount)));
             var creditedByItem = credited
                 .SelectMany(c => c.Lines, (c, line) => (Business: SaleBusinesses.Of(c.SourceSystem), Warehouse: c.WarehouseCode ?? "",
                     Currency: CurrencyKey(c.Currency), ItemCode: line.ItemCode.Trim().ToUpperInvariant(), line.Quantity, line.Value))
@@ -93,6 +96,7 @@ public sealed class GetCounterMonthOnMonthHandler(ApplicationDbContext db, IAudi
                 .ToDictionary(g => g.Key, g => (Quantity: g.Sum(x => x.Quantity), Value: g.Sum(x => x.Value)));
 
             var tenderCells = (await sales
+                    .WithOneTender()
                     .GroupBy(s => new { s.SourceSystem, s.WarehouseCode, s.Currency, s.PaymentMethod })
                     .Select(g => new
                     {
@@ -105,9 +109,12 @@ public sealed class GetCounterMonthOnMonthHandler(ApplicationDbContext db, IAudi
                         Vat = g.Sum(s => s.VatAmount)
                     })
                     .ToListAsync(cancellationToken))
+                .Select(c => (SourceSystem: (string?)c.SourceSystem, WarehouseCode: (string?)c.WarehouseCode, Currency: (string?)c.Currency, Tender: TenderTypes.ReportingName(c.PaymentMethod), c.Sales, c.Gross, c.Vat))
+                // A sale paid several ways under each tender it was paid in, with that tender's money.
+                .Concat(await SplitTenderCellsAsync(sales, cancellationToken))
                 // Legacy spellings and sources fold together only after grouping, as the analysis does.
                 .GroupBy(c => (Business: SaleBusinesses.Of(c.SourceSystem), Warehouse: c.WarehouseCode ?? "",
-                    Currency: CurrencyKey(c.Currency), Tender: TenderTypes.ReportingName(c.PaymentMethod)))
+                    Currency: CurrencyKey(c.Currency), c.Tender))
                 .ToList();
 
             foreach (var cell in tenderCells)
@@ -212,6 +219,32 @@ public sealed class GetCounterMonthOnMonthHandler(ApplicationDbContext db, IAudi
     }
 
     private static DateTime FirstOfMonth(DateTime date) => new(date.Year, date.Month, 1, 0, 0, 0, DateTimeKind.Unspecified);
+
+    /// <summary>
+    /// The split sales among <paramref name="sales"/> as one cell per tender each: one sale, that tender's
+    /// amount and its share of the VAT. A split sale is counted under every tender that paid part of it.
+    /// </summary>
+    private static async Task<List<(string? SourceSystem, string? WarehouseCode, string? Currency, string Tender, int Sales, decimal Gross, decimal Vat)>> SplitTenderCellsAsync(
+        IQueryable<DesktopSaleEntity> sales, CancellationToken cancellationToken)
+    {
+        var split = await sales
+            .WithSeveralTenders()
+            .Select(s => new { s.Id, s.SourceSystem, s.WarehouseCode, s.Currency, s.PaymentMethod, s.TotalAmount, s.VatAmount })
+            .ToListAsync(cancellationToken);
+
+        if (split.Count == 0)
+        {
+            return [];
+        }
+
+        var payments = await SalePayments.ForSalesAsync(sales, cancellationToken);
+
+        return split
+            .SelectMany(s => SalePayments
+                .ByTender(SalePayments.Of(s.PaymentMethod, null, s.TotalAmount, payments.GetValueOrDefault(s.Id)), s.VatAmount)
+                .Select(share => ((string?)s.SourceSystem, (string?)s.WarehouseCode, (string?)s.Currency, share.Tender, 1, share.Amount, share.VatAmount)))
+            .ToList();
+    }
 
     private static string CurrencyKey(string? currency) =>
         string.IsNullOrWhiteSpace(currency) ? "Not recorded" : currency.Trim().ToUpperInvariant();

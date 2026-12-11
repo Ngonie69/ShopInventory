@@ -45,10 +45,13 @@ public interface IFiscalizationService
     /// receipt's permanent fiscal identity and part of the platform's idempotency key, so it must be
     /// identical on every retry and must never be regenerated.
     ///
-    /// <paramref name="paymentType"/> is the money type declared to ZIMRA. Pass the sale's own tender,
-    /// mapped through <see cref="ShopInventory.Common.Sales.TenderTypes.ToMoneyType"/>. A caller with
-    /// no tender to declare passes null and the receipt falls back to cash — which is only right for a
-    /// till that takes nothing else, so pass the real tender wherever one was captured.
+    /// <paramref name="payments"/> is how the receipt declares it was paid to ZIMRA. Pass the sale's own
+    /// tender, mapped through <see cref="ShopInventory.Common.Sales.TenderTypes.ToMoneyType"/> —
+    /// <see cref="FiscalPayment.OneWay"/> for a sale paid one way, one entry per payment, with its amount
+    /// net of change, for a sale paid several ways. A caller with no tender to declare passes null and the
+    /// receipt falls back to cash — which is only right for a till that takes nothing else, so pass the
+    /// real tender wherever one was captured. Payments in more than one money type are sent as the
+    /// receipt's <c>Payments</c>, and must add up to its total.
     ///
     /// <paramref name="printForm"/> is the fiscal document the receipt is filed as. Till, vending and van
     /// sales take the partner's choice from <see cref="Features.FiscalPrintForms.IFiscalPrintFormResolver"/>;
@@ -61,7 +64,7 @@ public interface IFiscalizationService
         InvoiceDto invoice,
         string externalReference,
         CustomerFiscalDetails? customerDetails = null,
-        MoneyType? paymentType = null,
+        IReadOnlyList<FiscalPayment>? payments = null,
         ReceiptPrintForm printForm = ReceiptPrintForm.InvoiceA4,
         FiscalReceiptSource? source = null,
         CancellationToken cancellationToken = default);
@@ -416,7 +419,7 @@ public class FiscalizationService : IFiscalizationService
         InvoiceDto invoice,
         string externalReference,
         CustomerFiscalDetails? customerDetails = null,
-        MoneyType? paymentType = null,
+        IReadOnlyList<FiscalPayment>? payments = null,
         ReceiptPrintForm printForm = ReceiptPrintForm.InvoiceA4,
         FiscalReceiptSource? source = null,
         CancellationToken cancellationToken = default)
@@ -472,6 +475,42 @@ public class FiscalizationService : IFiscalizationService
             };
         }
 
+        // The amount actually taken, when the caller knows it. Re-deriving it from the line prices
+        // declares a different number: a line price is per unit and rounded to the cent, while the
+        // sale rounds tax once over the whole line, so multiplying the rounded unit price back out
+        // drifts by up to half a cent per unit — 100 x $1.99 is charged $229.85 and would be
+        // declared $230.00. The customer paid one specific amount and that is what the receipt has
+        // to say; the per-line breakdown stays in cents, as a printed receipt must.
+        var paymentAmount = invoice.DocTotal > 0m
+            ? RoundCurrency(invoice.DocTotal)
+            : lines.Sum(line => RoundCurrency(line.Price * line.Quantity));
+
+        // A sale paid in more than one money type declares each; one paid one way — or with no tender
+        // captured — declares a single payment type as it always has, and sends no list.
+        var declared = FiscalPayment.Declared(payments);
+        var several = declared.Count > 1 ? declared.ToList() : null;
+        if (several is not null && several.Sum(payment => payment.Amount) != paymentAmount)
+        {
+            // The sale's payments are made to add up to its total before it is saved, so this is a caller
+            // passing payments that are not this receipt's. Nothing is signed: a receipt whose payments are
+            // not its total would tell ZIMRA something untrue about how it was paid.
+            var paid = several.Sum(payment => payment.Amount);
+            _logger.LogError(
+                "Not fiscalising {InvoiceNo}: its payments add up to {Paid} and the receipt to {Total}.",
+                invoiceNo,
+                paid,
+                paymentAmount);
+
+            return new FiscalizationResult
+            {
+                Success = false,
+                Message = $"Invalid receipt: its payments add up to {paid:0.00} but it comes to "
+                          + $"{paymentAmount:0.00}. Nothing was signed.",
+                InvoiceNumber = invoiceNo,
+                ErrorCode = PaymentsMismatchErrorCode
+            };
+        }
+
         var request = new SubmitReceiptApiRequest
         {
             DeviceId = _settings.DefaultDeviceId,
@@ -482,19 +521,17 @@ public class FiscalizationService : IFiscalizationService
                 : invoice.DocCurrency,
             ReceiptDate = ParseDocDate(invoice.DocDate),
             TaxInclusive = true,
-            // The receipt declares to ZIMRA how the customer paid, so it follows the sale's tender.
-            // Cash is the fallback for a caller that captured none — historically every caller, which
-            // is why this was a constant.
-            PaymentType = paymentType ?? MoneyType.Cash,
-            // The amount actually taken, when the caller knows it. Re-deriving it from the line prices
-            // declares a different number: a line price is per unit and rounded to the cent, while the
-            // sale rounds tax once over the whole line, so multiplying the rounded unit price back out
-            // drifts by up to half a cent per unit — 100 x $1.99 is charged $229.85 and would be
-            // declared $230.00. The customer paid one specific amount and that is what the receipt has
-            // to say; the per-line breakdown stays in cents, as a printed receipt must.
-            PaymentAmount = invoice.DocTotal > 0m
-                ? RoundCurrency(invoice.DocTotal)
-                : lines.Sum(line => RoundCurrency(line.Price * line.Quantity)),
+            // The receipt declares to ZIMRA how the customer paid, so it follows the sale's tender — on a
+            // sale paid several ways its largest payment, which is what a platform from before Payments
+            // signs on its own. Cash is the fallback for a caller that captured none — historically every
+            // caller, which is why this was a constant.
+            PaymentType = several is not null
+                ? several.OrderByDescending(payment => payment.Amount).First().PaymentType
+                : declared.Count == 1 ? declared[0].PaymentType : MoneyType.Cash,
+            PaymentAmount = paymentAmount,
+            // Only on a fiscal invoice, and only for a sale paid in more than one money type: the platform
+            // takes at most one payment on a credit or debit note.
+            Payments = several,
             Lines = lines,
             Buyer = MapBuyer(customerDetails),
             ReceiptNotes = invoice.Comments,
@@ -1147,6 +1184,9 @@ public class FiscalizationService : IFiscalizationService
 
     /// <summary>The refusal <see cref="FiscalizePreSapInvoiceAsync"/> gives a line it would file at its net price.</summary>
     internal const string GrossPriceMissingErrorCode = "GROSS_PRICE_MISSING";
+
+    /// <summary>The refusal <see cref="FiscalizePreSapInvoiceAsync"/> gives payments that do not add up to the receipt.</summary>
+    internal const string PaymentsMismatchErrorCode = "PAYMENTS_MISMATCH";
 
     /// <summary>
     /// The first priced line a pre-SAP invoice sends without its tax-inclusive price, if any.
