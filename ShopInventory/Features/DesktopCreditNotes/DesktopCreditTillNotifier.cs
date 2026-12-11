@@ -14,6 +14,12 @@ public interface IDesktopCreditTillNotifier
 {
     /// <summary>Never throws: the credit is filed whether or not a till hears about it.</summary>
     Task NotifyIssuedAsync(Guid creditNoteId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Tells the sale's tills the office declined their request. Never throws: the request is declined
+    /// whether or not a till hears about it.
+    /// </summary>
+    Task NotifyDeclinedAsync(Guid creditNoteId, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -98,6 +104,72 @@ public sealed class HubDesktopCreditTillNotifier(
             logger.LogWarning(ex, "Could not tell the tills about credit {CreditNoteId}.", creditNoteId);
         }
     }
+
+    public const string DeclinedMethodName = "DesktopCreditDeclined";
+
+    /// <summary>Pushes <c>DesktopCreditDeclined</c> to the same group, once the office has declined a till's request.</summary>
+    /// <remarks>
+    /// An approved request needs no notice of its own: it is issued, and <see cref="MethodName"/> follows
+    /// once ZIMRA has it, as for any credit. A decline is the one answer that would otherwise never reach
+    /// the counter, and the operator has a customer waiting on it. Sent only for a row that is Declined.
+    /// </remarks>
+    public async Task NotifyDeclinedAsync(Guid creditNoteId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var credit = await db.DesktopCreditNotes.AsNoTracking()
+                .Where(n => n.Id == creditNoteId && n.Status == DesktopCreditStatuses.Declined)
+                .Select(n => new
+                {
+                    n.Id,
+                    n.Number,
+                    n.SaleId,
+                    n.Amount,
+                    n.Currency,
+                    n.Reason,
+                    n.DecisionNote,
+                    n.DecidedByName,
+                    n.DecidedAtUtc,
+                    n.Sale.ExternalReferenceId,
+                    n.Sale.WarehouseCode
+                })
+                .SingleOrDefaultAsync(cancellationToken);
+
+            if (credit is null)
+            {
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(credit.WarehouseCode))
+            {
+                logger.LogWarning(
+                    "Credit request {CreditNote} was declined but its sale names no warehouse; no till was told.",
+                    credit.Number);
+                return;
+            }
+
+            var payload = new DesktopCreditDeclinedNotice(
+                credit.Id,
+                credit.Number,
+                credit.ExternalReferenceId,
+                DesktopSaleNumber.Format(credit.SaleId),
+                credit.WarehouseCode.Trim().ToUpperInvariant(),
+                credit.Amount,
+                credit.Currency,
+                credit.Reason,
+                credit.DecisionNote,
+                credit.DecidedByName,
+                credit.DecidedAtUtc ?? DateTime.UtcNow);
+
+            await hub.Clients
+                .Group(NotificationHub.WarehouseGroup(payload.WarehouseCode))
+                .SendAsync(DeclinedMethodName, payload, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not tell the tills that credit request {CreditNoteId} was declined.", creditNoteId);
+        }
+    }
 }
 
 /// <summary>What the till receives. The till's <c>DesktopCreditIssuedNotice</c> mirrors it by name.</summary>
@@ -112,3 +184,20 @@ public sealed record DesktopCreditIssuedNotice(
     string Reason,
     string? CustomerName,
     DateTime FiscalisedAtUtc);
+
+/// <summary>
+/// What the till receives when the office declines its request. <c>Note</c> is the office's reason for
+/// declining; <c>Reason</c> is the till's own reason for asking.
+/// </summary>
+public sealed record DesktopCreditDeclinedNotice(
+    Guid CreditNoteId,
+    string CreditNoteNumber,
+    string SaleReference,
+    string SaleNumber,
+    string WarehouseCode,
+    decimal Amount,
+    string Currency,
+    string Reason,
+    string? Note,
+    string? DeclinedByName,
+    DateTime DeclinedAtUtc);

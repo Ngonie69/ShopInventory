@@ -28,6 +28,11 @@ public sealed record DesktopCreditNoteListQuery(
     int PageSize = 50);
 
 /// <summary>One credit, with enough of its sale to say where it came from.</summary>
+/// <remarks>
+/// <c>Note</c> is the operator's note printed after the reason, read from the saved plan. The request
+/// and decision fields are set only on a credit a till asked the office for — see
+/// <see cref="DesktopCreditStatuses.PendingApproval"/> — and are null on every other.
+/// </remarks>
 public sealed record DesktopCreditNoteListRow(
     Guid Id,
     string Number,
@@ -54,7 +59,12 @@ public sealed record DesktopCreditNoteListRow(
     string? SaleFiscalReceiptNumber,
     int? SaleSapDocNum,
     string CreditNumber = "",
-    List<DesktopCreditNoteLineRow>? Lines = null);
+    List<DesktopCreditNoteLineRow>? Lines = null,
+    string? Note = null,
+    string? RequestedByName = null,
+    string? DecidedByName = null,
+    DateTime? DecidedAtUtc = null,
+    string? DecisionNote = null);
 
 /// <summary>One line a credit returned, as it was filed with ZIMRA.</summary>
 /// <remarks>
@@ -76,6 +86,11 @@ public sealed record MarkDesktopCreditRaisedRequest(int SapDocNum);
 /// A page of credits, and counts over every credit the filters match regardless of the SAP-status
 /// filter — so the figures still say how many have failed while the table shows only the posted.
 /// </summary>
+/// <remarks>
+/// <c>PendingApprovalCount</c> is every till request still waiting for the office in the caller's scope,
+/// warehouse and source, whatever the period, status, SAP-status and search filters say — so the
+/// "Waiting for approval" view keeps its number while another is shown.
+/// </remarks>
 public sealed record DesktopCreditNoteListResponse(
     List<DesktopCreditNoteListRow> Items,
     int TotalCount,
@@ -84,7 +99,8 @@ public sealed record DesktopCreditNoteListResponse(
     Dictionary<string, int> SapStatusCounts,
     Dictionary<string, int> StatusCounts,
     Dictionary<string, decimal> TotalsByCurrency,
-    List<string> Warehouses);
+    List<string> Warehouses,
+    int PendingApprovalCount = 0);
 
 /// <summary>
 /// Every credit raised against a shop or vending sale in one list, and the one action a list is for:
@@ -120,18 +136,6 @@ public sealed class DesktopCreditNoteListService(
             notes = notes.Where(n => n.Sale.WarehouseCode == warehouse);
         }
 
-        if (query.FromDate is { } from)
-        {
-            var fromUtc = DateTime.SpecifyKind(from.Date - CatOffset, DateTimeKind.Utc);
-            notes = notes.Where(n => n.CreatedAtUtc >= fromUtc);
-        }
-
-        if (query.ToDate is { } to)
-        {
-            var toUtc = DateTime.SpecifyKind(to.Date.AddDays(1) - CatOffset, DateTimeKind.Utc);
-            notes = notes.Where(n => n.CreatedAtUtc < toUtc);
-        }
-
         if (!string.IsNullOrWhiteSpace(query.SourceSystem))
         {
             notes = query.SourceSystem.Trim() switch
@@ -150,6 +154,21 @@ public sealed class DesktopCreditNoteListService(
             notes = notes.Where(n => n.Sale.SourceSystem == null
                 || (n.Sale.SourceSystem != SaleSourceSystems.VanSales
                     && n.Sale.SourceSystem != SaleSourceSystems.VanSalesOnline));
+        }
+
+        // Before the period, status, SAP and search filters, on purpose — see the response's remarks.
+        var pendingApproval = await notes.CountAsync(n => n.Status == DesktopCreditStatuses.PendingApproval, ct);
+
+        if (query.FromDate is { } from)
+        {
+            var fromUtc = DateTime.SpecifyKind(from.Date - CatOffset, DateTimeKind.Utc);
+            notes = notes.Where(n => n.CreatedAtUtc >= fromUtc);
+        }
+
+        if (query.ToDate is { } to)
+        {
+            var toUtc = DateTime.SpecifyKind(to.Date.AddDays(1) - CatOffset, DateTimeKind.Utc);
+            notes = notes.Where(n => n.CreatedAtUtc < toUtc);
         }
 
         if (!string.IsNullOrWhiteSpace(query.Status))
@@ -279,7 +298,12 @@ public sealed class DesktopCreditNoteListService(
                 r.FiscalReceiptNumber,
                 r.SapDocNum,
                 numbers.GetValueOrDefault(r.Note.Id, ""),
-                LinesOf(r.Note.PlanJson, r.SaleLines))).ToList(),
+                LinesOf(r.Note.PlanJson, r.SaleLines),
+                NoteOf(r.Note),
+                r.Note.RequestedByName,
+                r.Note.DecidedByName,
+                r.Note.DecidedAtUtc,
+                r.Note.DecisionNote)).ToList(),
             total,
             page,
             pageSize,
@@ -288,7 +312,8 @@ public sealed class DesktopCreditNoteListService(
             amounts
                 .GroupBy(a => string.IsNullOrWhiteSpace(a.Currency) ? "USD" : a.Currency.Trim().ToUpperInvariant())
                 .ToDictionary(g => g.Key, g => g.Sum(a => a.Amount)),
-            warehouses);
+            warehouses,
+            pendingApproval);
     }
 
     /// <summary>
@@ -480,7 +505,22 @@ public sealed class DesktopCreditNoteListService(
             n.SapError, n.Sale.ExternalReferenceId, DesktopSaleNumber.Format(n.SaleId),
             n.Sale.ConsolidationId != null, n.Sale.SourceSystem, n.Sale.WarehouseCode,
             n.Sale.CardCode, n.Sale.CardName, n.Sale.RouteCustomerName, n.Sale.FiscalReceiptNumber,
-            n.Sale.SapDocNum, numbers.GetValueOrDefault(n.Id, ""), LinesOf(n.PlanJson, n.Sale.Lines));
+            n.Sale.SapDocNum, numbers.GetValueOrDefault(n.Id, ""), LinesOf(n.PlanJson, n.Sale.Lines),
+            NoteOf(n), n.RequestedByName, n.DecidedByName, n.DecidedAtUtc, n.DecisionNote);
+    }
+
+    /// <summary>The operator's note, read back from what the saved plan prints after the reason.</summary>
+    private static string? NoteOf(DesktopCreditNoteEntity note)
+    {
+        try
+        {
+            var plan = JsonSerializer.Deserialize<DesktopCreditPlan>(note.PlanJson, DesktopCreditNoteService.Json);
+            return DesktopCreditPlanner.NoteOf(plan?.Receipt?.ReceiptNotes, note.Reason);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     /// <summary>

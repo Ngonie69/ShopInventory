@@ -18,6 +18,25 @@ otherwise be surprised.
 
 ### Added
 
+- **A shop till asks the office for a credit, and an administrator approves or declines it.** A till
+  signed in as a TillOperator or a Cashier now reads a sale's credits and its credit form
+  (`GET /api/DesktopIntegration/sales/{reference}/credit-notes` and `.../prepare`) and can post the same
+  form to the new `POST .../sales/{reference}/credit-notes/requests`. The request is checked and its
+  lines held exactly as a credit's are, but it is saved as `PendingApproval`: nothing is filed with
+  ZIMRA and nothing counts it as credited. Replaying the same `requestKey` and body answers the saved
+  request and never issues it. Shop & Vending Credits (`/desktop-credit-notes`) gains a **Waiting for
+  approval** tab with its count, showing the sale, shop, lines, amount, reason, note and who asked,
+  where an administrator **approves** it (`POST /api/DesktopIntegration/credit-notes/{id}/approve`,
+  which issues it at once) or **declines** it with a reason
+  (`POST /api/DesktopIntegration/credit-notes/{id}/decline`, which frees the lines and pushes
+  `DesktopCreditDeclined` to the sale's `warehouse:{CODE}` group). Two deciding at once cannot both win;
+  the second gets 409. A credit's answer gains `requestedByName`, `decidedByName`, `decidedAtUtc`,
+  `decisionNote` and its `lines`; the office list gains those and `note` per row, and
+  `pendingApprovalCount`. A till is held to its own shop's sales (403 otherwise), and the credit writes
+  themselves still admit no till role. New statuses `PendingApproval` and `Declined`; migration
+  `20261211064001_AddDesktopCreditNoteTillRequests` adds the request and decision columns. See
+  `docs/desktop-credit-notes.md`.
+
 - **Shop tills report wastage and damage; the office posts it to SAP or rejects it.** Three endpoints
   under `/api/DesktopIntegration/write-offs`, for `TillOperator` and `Cashier` holding the new
   `stock.writeoffs.request` permission (in both roles' defaults, so existing accounts have it):

@@ -660,13 +660,20 @@ public sealed class DesktopCreditNoteTests : IDisposable
             StubProxy.For<IAuditService>((m, _) => m.Name == "LogAsync" ? Task.CompletedTask : throw new NotSupportedException()),
             NullLogger<DesktopCreditNoteService>.Instance, notifier);
 
-    private sealed class RecordingTillNotifier : IDesktopCreditTillNotifier
+    internal sealed class RecordingTillNotifier : IDesktopCreditTillNotifier
     {
         public List<Guid> Issued { get; } = [];
+        public List<Guid> Declined { get; } = [];
 
         public Task NotifyIssuedAsync(Guid creditNoteId, CancellationToken cancellationToken)
         {
             Issued.Add(creditNoteId);
+            return Task.CompletedTask;
+        }
+
+        public Task NotifyDeclinedAsync(Guid creditNoteId, CancellationToken cancellationToken)
+        {
+            Declined.Add(creditNoteId);
             return Task.CompletedTask;
         }
     }

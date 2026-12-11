@@ -5706,6 +5706,49 @@
     color: var(--ops-fam-bad);
 }
 
+/* "All credits | Waiting for approval". A request is the one thing on this page a
+   person has to act on today, so its count sits on the tab, in the warn hue once
+   there is anything waiting. */
+.ops-dcl .ops-dcl-views {
+    align-self: flex-start;
+}
+
+.ops-dcl .ops-dcl-views-count {
+    margin-left: 8px;
+    padding: 0 7px;
+    border-radius: 999px;
+    font-variant-numeric: tabular-nums;
+    font-size: 11.5px;
+    line-height: 18px;
+    color: var(--ops-mute-3);
+    background: var(--ops-hover);
+}
+
+.ops-dcl .ops-dcl-views-count.is-due {
+    color: var(--ops-fam-warn);
+    background: rgba(var(--ops-fam-warn-rgb), .16);
+}
+
+/* The lines a till asked for, one per row, as the drawer lists them. */
+.ops-dcl .ops-dcl-lines {
+    display: grid;
+    gap: 2px;
+    min-width: 180px;
+}
+
+.ops-dcl .ops-dcl-line-qty {
+    font-variant-numeric: tabular-nums;
+    color: var(--ops-mute-2);
+}
+
+.ops-dcl .ops-dcl-decide {
+    white-space: nowrap;
+}
+
+.ops-dcl .ops-dcl-decide .ops-btn + .ops-btn {
+    margin-left: var(--ops-s2);
+}
+
 /* `.ops-ds` zeroes the edge cells because /desktop-sales has a checkbox gutter
    to inset its first column. This list has none, so its edges take back the
    inset every other ops table has. */
