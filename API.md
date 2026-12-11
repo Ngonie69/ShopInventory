@@ -3346,6 +3346,9 @@ transfers is `transfer-queue`, separate from the invoice `queue`.
 | POST | `/api/DesktopIntegration/sales/{reference}/credit-notes` | Persist and fiscalise a credit on the fiscalisation platform using a permanent request key, reason and selected line quantities |
 | POST | `/api/DesktopIntegration/sales/{reference}/credit-notes/{id}/continue` | Continue a saved credit only if submission has not started |
 | POST | `/api/DesktopIntegration/sales/{reference}/credit-notes/{id}/reconcile` | Read back the saved credit's fiscal status without resubmitting |
+| POST | `/api/DesktopIntegration/sales/{reference}/credit-notes/requests` | A shop till asks the office for a credit (TillOperator, Cashier). Same body and checks as `POST .../credit-notes` plus an optional `note`; the lines are held but nothing is filed. Answers the saved credit with `status: "PendingApproval"`. Replaying the same `requestKey` and body answers the saved request and never issues it |
+| POST | `/api/DesktopIntegration/credit-notes/{id}/approve` | Approve a till's request and issue it at once, as `continue` would (Admin). Body `{ "note": "..." }`, optional. A request somebody already decided is 409 |
+| POST | `/api/DesktopIntegration/credit-notes/{id}/decline` | Decline a till's request (Admin). Body `{ "note": "..." }`, required, at most 500 characters. Frees the held lines and sends `DesktopCreditDeclined` to the sale's warehouse group |
 | GET | `/api/DesktopIntegration/credit-notes` | Every credit against a shop or vending sale, filtered by date, warehouse, source, fiscal and SAP status, with SAP-status counts and per-currency totals; scoped to the caller's warehouse. Credits against van sales are left out unless `sourceSystem` names a van source, which reads both van sources as one; they are listed at `GET /api/van-sales/credit-notes` |
 | POST | `/api/DesktopIntegration/credit-notes/{id}/retry-sap` | Send a refused SAP credit memo again now and reset its attempt count (Admin, Manager). By id, so it serves a van sale's credit too |
 | POST | `/api/DesktopIntegration/credit-notes/{id}/mark-raised` | Record the memo a person raised by hand for a `ManualInSap` credit. Body `{ "sapDocNum": 91001 }`. SAP is checked first: the memo must exist, not be cancelled, be for the sale's customer, and not belong to another credit. The credit becomes `Posted`, and the ledger stops holding its returned units (Admin, Manager) |
@@ -3431,7 +3434,9 @@ later, so between those two moments the receipt in the customer's hand is the on
 certainly exists — and that is exactly the window in which somebody walks back in with the goods.
 
 Each saved credit therefore reports both halves, and neither is inferred from the other. `status` is
-the fiscal one — `Prepared`, `Submitting`, `Fiscalised`, `Rejected` or `ReconciliationRequired`.
+the fiscal one — `Prepared`, `Submitting`, `Fiscalised`, `Rejected` or `ReconciliationRequired`, and
+for a till's request `PendingApproval` until the office decides, then `Declined` or the issued credit's
+status.
 `sapStatus` is the back-office one:
 
 | `sapStatus` | Meaning |
@@ -3454,6 +3459,16 @@ the credit receipts found on the device under the customer's SAP credit memo num
 this receipt (listed in `source.externalCredits`). Creating a credit worth more is refused. For a sale
 in SAP, a SAP read or device lookup that cannot answer refuses both calls rather than reporting no
 credits; a sale with no SAP invoice is not checked.
+
+**A shop till asks; the office decides.** A TillOperator, or a Cashier bound to a shop, cannot raise a
+credit. It posts the same form to `.../credit-notes/requests`, and the credit is saved as
+`PendingApproval`: its lines are held against the receipt exactly as a `Prepared` credit's are, but it
+is not filed, not counted as credited anywhere, and `continue` and `reconcile` leave it alone. An
+administrator approves it — it becomes `Prepared` and is issued in the same call — or declines it with a
+reason: `Declined` holds nothing, like `Rejected`, and the till hears of it through `DesktopCreditDeclined`
+on its warehouse group. The answer carries `requestedByName`, `decidedByName`, `decidedAtUtc`,
+`decisionNote` and the credited `lines` (`lineNo`, `name`, `quantity`, `amount`). See
+`docs/desktop-credit-notes.md`.
 
 **Nothing is raised in SAP against a credit that is not `Fiscalised`.** A credit the device refused,
 or one whose outcome nobody has established, never becomes a SAP document — which is why

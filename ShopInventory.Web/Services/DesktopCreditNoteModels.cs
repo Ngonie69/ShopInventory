@@ -21,14 +21,36 @@ public sealed record DesktopCreditSource(string OriginalFiscalNumber, string Cur
 /// Both are plain strings rather than enums, so a value this build has not heard of renders as itself
 /// instead of failing the whole response. <c>SapStatus</c> has a default for the same reason: an API
 /// that predates it must not break the page.
+///
+/// <c>RequestedByName</c> is set only on a credit a shop till asked the office for, and the three
+/// decision fields only once the office approved or declined it. <c>Lines</c> is null from an API that
+/// predates it.
 /// </remarks>
 public sealed record DesktopCreditNoteResult(Guid Id, string Number, string Status, decimal Amount,
     string Currency, string Reason, string OriginalFiscalNumber, DateTime CreatedAtUtc,
     string? Message, string? QrCode, string? ReceiptGlobalNo, int? SapDocNum,
-    string SapStatus = "Deferred", string? SapError = null, string? CreditNumber = null)
+    string SapStatus = "Deferred", string? SapError = null, string? CreditNumber = null,
+    string? RequestedByName = null, string? DecidedByName = null, DateTime? DecidedAtUtc = null,
+    string? DecisionNote = null, List<DesktopCreditNoteResultLine>? Lines = null)
 {
     /// <summary>CN1753 — the short number in the shape of its sale's INV1753 — or the fiscal number from an older API.</summary>
     public string DisplayNumber => string.IsNullOrWhiteSpace(CreditNumber) ? Number : CreditNumber;
+}
+
+/// <summary>One line a credit returns, as the API's <c>DesktopCreditNoteResultLine</c>; the amount is tax-inclusive.</summary>
+public sealed record DesktopCreditNoteResultLine(int LineNo, string Name, decimal Quantity, decimal Amount);
+
+/// <summary>
+/// The two statuses of a shop till's request for a credit, as the API writes them. The rest of
+/// <see cref="DesktopCreditNoteResult.Status"/> is read through <c>DesktopCreditLabels</c>.
+/// </summary>
+public static class DesktopCreditRequestStatuses
+{
+    /// <summary>Waiting for an administrator. Its lines are held; nothing is filed.</summary>
+    public const string PendingApproval = "PendingApproval";
+
+    /// <summary>Turned down by the office. Its lines are free again; nothing was filed.</summary>
+    public const string Declined = "Declined";
 }
 
 /// <summary>The values <see cref="DesktopCreditNoteResult.SapStatus"/> takes, as the API writes them.</summary>
@@ -79,7 +101,12 @@ public sealed record DesktopCreditNoteListRow(
     string? SaleFiscalReceiptNumber,
     int? SaleSapDocNum,
     string CreditNumber = "",
-    List<DesktopCreditNoteLineRow>? Lines = null)
+    List<DesktopCreditNoteLineRow>? Lines = null,
+    string? Note = null,
+    string? RequestedByName = null,
+    string? DecidedByName = null,
+    DateTime? DecidedAtUtc = null,
+    string? DecisionNote = null)
 {
     /// <summary>CN1753 — the short number in the shape of its sale's INV1753 — or the fiscal number from an older API.</summary>
     public string DisplayNumber => string.IsNullOrWhiteSpace(CreditNumber) ? Number : CreditNumber;
@@ -99,7 +126,9 @@ public sealed record DesktopCreditNoteLineRow(
 
 /// <remarks>
 /// The counts cover every credit the other filters match, whatever the SAP-status filter says, so the
-/// figures keep showing how many failed while the table shows only one kind.
+/// figures keep showing how many failed while the table shows only one kind. <c>PendingApprovalCount</c>
+/// is every till request waiting for the office in the caller's scope, warehouse and source, whatever
+/// else is filtered; zero from an API that predates it.
 /// </remarks>
 public sealed record DesktopCreditNoteListResponse(
     List<DesktopCreditNoteListRow> Items,
@@ -109,7 +138,8 @@ public sealed record DesktopCreditNoteListResponse(
     Dictionary<string, int> SapStatusCounts,
     Dictionary<string, int> StatusCounts,
     Dictionary<string, decimal> TotalsByCurrency,
-    List<string> Warehouses);
+    List<string> Warehouses,
+    int PendingApprovalCount = 0);
 
 /// <summary>What <c>/desktop-credit-notes</c> asks for. Dates are CAT calendar days.</summary>
 public sealed record DesktopCreditNoteListQuery(

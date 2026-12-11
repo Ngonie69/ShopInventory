@@ -75,5 +75,19 @@ public static class DesktopCreditPlanner
             ? request.Reason.Trim()
             : $"{request.Reason.Trim()} — {request.Note.Trim()}";
 
+    /// <summary>The operator's note, read back out of what <see cref="ReceiptNotes"/> printed. Null when there was none.</summary>
+    /// <remarks>
+    /// The note is not stored on its own: the plan is what the credit files, and it carries the note
+    /// after the reason. <paramref name="reason"/> is the credit's stored, trimmed reason.
+    /// </remarks>
+    public static string? NoteOf(string? receiptNotes, string reason)
+    {
+        var prefix = $"{reason.Trim()} — ";
+        return receiptNotes is not null && receiptNotes.StartsWith(prefix, StringComparison.Ordinal)
+            && receiptNotes.Length > prefix.Length
+            ? receiptNotes[prefix.Length..]
+            : null;
+    }
+
     public static decimal Round(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
 }

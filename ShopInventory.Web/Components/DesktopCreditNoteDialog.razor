@@ -121,11 +121,37 @@
                                     <div class="ops-ds-state @DesktopCreditLabels.Family(note.Status)">
                                         <span class="ops-dot"></span>@DesktopCreditLabels.Fiscal(note.Status)
                                     </div>
-                                    <div class="ops-sub">SAP: @DesktopCreditLabels.Sap(note) · raised @Full(note.CreatedAtUtc)</div>
+                                    @* A till's request has not been near the device, so it has no SAP half
+                                       to speak of yet, and a declined one never will. Who asked, and what the
+                                       office said, is what matters on those. *@
+                                    @if (DesktopCreditLabels.IsTillRequest(note.Status))
+                                    {
+                                        <div class="ops-sub">Asked for by @(note.RequestedByName ?? "a till") · @Full(note.CreatedAtUtc)</div>
+                                        @if (Is(note.Status, DesktopCreditRequestStatuses.PendingApproval))
+                                        {
+                                            <div class="ops-sub">Its lines are held until an administrator approves or declines it on Shop &amp; Vending Credits.</div>
+                                        }
+                                        else
+                                        {
+                                            <div class="ops-sub">
+                                                Declined by @(note.DecidedByName ?? "the office")@(note.DecidedAtUtc is { } decided ? $" · {Full(decided)}" : "")@(string.IsNullOrWhiteSpace(note.DecisionNote) ? "" : $": {note.DecisionNote}")
+                                            </div>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <div class="ops-sub">SAP: @DesktopCreditLabels.Sap(note) · raised @Full(note.CreatedAtUtc)</div>
+                                        @if (!string.IsNullOrWhiteSpace(note.RequestedByName))
+                                        {
+                                            <div class="ops-sub">Asked for by @note.RequestedByName · approved by @(note.DecidedByName ?? "the office")@(string.IsNullOrWhiteSpace(note.DecisionNote) ? "" : $": {note.DecisionNote}")</div>
+                                        }
+                                    }
                                     @if (!string.IsNullOrWhiteSpace(note.SapError))
                                     {
                                         <div class="ops-sub">@note.SapError</div>
                                     }
+                                    @* Never on a till's request: one waiting for approval is not a saved credit
+                                       to continue, and a declined one was never filed to check. *@
                                     @if (note.Status is "Submitting" or "ReconciliationRequired" or "Prepared")
                                     {
                                         <div class="ops-sub">@note.Message</div>

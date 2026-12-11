@@ -5,6 +5,7 @@ using ShopInventory.Common.Idempotency;
 using ShopInventory.Common.Sales;
 using ShopInventory.Data;
 using ShopInventory.Features.FiscalPrintForms;
+using ShopInventory.Models;
 using ShopInventory.Models.Entities;
 using ShopInventory.Services;
 using ShopInventory.Services.Fiscalisation;
@@ -20,14 +21,25 @@ public sealed class DesktopCreditNoteService(ApplicationDbContext db, IDesktopCr
 
     private async Task<DesktopSaleEntity> ReadSale(Guid callerId, string reference, CancellationToken ct)
     {
+        var scope = await ScopeOf(callerId, ct);
+        var sale = await db.DesktopSales.AsNoTracking().SingleOrDefaultAsync(s => s.ExternalReferenceId == reference, ct)
+            ?? throw new InvalidOperationException("The original sale was not found.");
+        RequireInScope(scope, sale);
+        return sale;
+    }
+
+    private async Task<DesktopSalesReadScope> ScopeOf(Guid callerId, CancellationToken ct)
+    {
         var caller = await db.Users.AsNoTracking().Include(u => u.Shop).SingleOrDefaultAsync(u => u.Id == callerId, ct);
         var scope = DesktopSalesReadScopeResolver.Resolve(caller);
         if (scope.IsError) throw new UnauthorizedAccessException("This account cannot access shop and vending sales.");
-        var sale = await db.DesktopSales.AsNoTracking().SingleOrDefaultAsync(s => s.ExternalReferenceId == reference, ct)
-            ?? throw new InvalidOperationException("The original sale was not found.");
-        if (scope.Value.Narrow(sale.WarehouseCode).IsError)
+        return scope.Value;
+    }
+
+    private static void RequireInScope(DesktopSalesReadScope scope, DesktopSaleEntity sale)
+    {
+        if (scope.Narrow(sale.WarehouseCode).IsError)
             throw new UnauthorizedAccessException("This sale belongs to another warehouse.");
-        return sale;
     }
 
     public async Task<List<DesktopCreditNoteResult>> ListAsync(Guid caller, string reference, CancellationToken ct)
@@ -103,6 +115,19 @@ public sealed class DesktopCreditNoteService(ApplicationDbContext db, IDesktopCr
         // After the replay above, not before: a credit saved by "Fiscalise only" whose sale has since
         // posted is the same credit, and its retry must return it rather than be refused.
         var fiscalOnly = RequireAction(sale, request);
+        var note = await ReserveAsync(caller, sale, request, hash, DesktopCreditStatuses.Prepared,
+            "Saved; fiscalisation has not yet been submitted.",
+            fiscalOnly ? DesktopCreditSapStatuses.FiscalOnly : DesktopCreditSapStatuses.Deferred, null, ct);
+        return await IssueAsync(note, ct);
+    }
+
+    /// <summary>
+    /// Saves and reserves a credit's plan, in the status given, without sending anything to the device.
+    /// </summary>
+    private async Task<DesktopCreditNoteEntity> ReserveAsync(Guid caller, DesktopSaleEntity sale,
+        CreateDesktopCreditRequest request, string hash, string status, string message, string sapStatus,
+        string? requestedByName, CancellationToken ct)
+    {
         var source = await fiscal.ReadOriginalAsync(sale, ct);
         // The credit follows the original sale's partner: a partner whose till, vending or van sales are
         // 48 mm receipts gets its credits as 48 mm receipts too. Read before the serializable
@@ -128,14 +153,171 @@ public sealed class DesktopCreditNoteService(ApplicationDbContext db, IDesktopCr
                 Number = plan.Receipt.InvoiceNo!, OriginalFiscalNumber = source.OriginalFiscalNumber,
                 Reason = request.Reason.Trim(), Currency = source.Currency, Amount = plan.Amount,
                 PlanJson = JsonSerializer.Serialize(plan, Json), CreatedAtUtc = DateTime.UtcNow, CreatedBy = caller,
-                Message = "Saved; fiscalisation has not yet been submitted.",
-                SapStatus = fiscalOnly ? DesktopCreditSapStatuses.FiscalOnly : DesktopCreditSapStatuses.Deferred
+                Status = status, Message = message, SapStatus = sapStatus, RequestedByName = requestedByName
             };
             db.DesktopCreditNotes.Add(note);
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
         }
-        return await IssueAsync(note, ct);
+        return note;
+    }
+
+    // ── A till asks; the office decides ─────────────────────────────────────────────────────────
+
+    /// <remarks>
+    /// A kind of its own in the hash, so a request key can never be replayed as a direct credit or the
+    /// other way round: each is refused as "a different credit note" by the other's path.
+    /// </remarks>
+    private static string RequestHash(int saleId, CreateDesktopCreditRequest request) =>
+        IdempotencyRequestHash.Of(new
+        {
+            SaleId = saleId, Kind = "TillRequest",
+            Request = new
+            {
+                request.RequestKey, request.Reason, request.Lines,
+                Note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim()
+            }
+        });
+
+    /// <summary>
+    /// A till asks the office for a credit against one of its sales. Saved and reserved exactly as a
+    /// credit is, and left <see cref="DesktopCreditStatuses.PendingApproval"/>: nothing goes to the device.
+    /// </summary>
+    /// <remarks>
+    /// The same checks as <see cref="CreateAsync"/> — the sale in the caller's scope, fiscalised, not
+    /// signed on a handset, and the planner's rules on lines, quantities, reason, note and remaining
+    /// balance — under the same serializable reservation, so a request holds its lines against every
+    /// other credit and request until it is decided. A replay with the same key and body answers with
+    /// the request as it stands now, and never issues it: only <see cref="ApproveAsync"/> does.
+    /// </remarks>
+    public async Task<DesktopCreditNoteResult> RequestAsync(Guid caller, string reference,
+        RequestDesktopCreditRequest body, CancellationToken ct)
+    {
+        var sale = await ReadSale(caller, reference, ct);
+        RequireFiscalised(sale);
+        RequireCreditableHere(sale);
+        if (body is null || !Guid.TryParseExact(body.RequestKey, "N", out _) || body.Lines is null)
+            throw new InvalidOperationException("A valid request key and selected lines are required.");
+        var request = new CreateDesktopCreditRequest(body.RequestKey, body.Reason,
+            body.Lines.OrderBy(l => l.LineNo).ToList(), body.Note);
+        var hash = RequestHash(sale.Id, request);
+        var previous = await db.DesktopCreditNotes.AsNoTracking().SingleOrDefaultAsync(n => n.RequestKey == request.RequestKey, ct);
+        if (previous is not null)
+        {
+            if (previous.SaleId != sale.Id || previous.RequestHash != hash)
+                throw new InvalidOperationException("This request key belongs to a different credit note. Reopen the form for a new credit.");
+            return await MapAsync(previous, ct);
+        }
+        var name = await NameOf(caller, ct);
+        var note = await ReserveAsync(caller, sale, request, hash, DesktopCreditStatuses.PendingApproval,
+            "Waiting for the office to approve it. Nothing has been filed with ZIMRA.",
+            DesktopCreditSapStatuses.Deferred, name, ct);
+        await AuditAsync(AuditActions.RequestDesktopCreditNote, note,
+            $"{name} asked for credit {note.Number} of {note.Currency} {note.Amount:0.00} against sale {sale.ExternalReferenceId}");
+        return await MapAsync(note, ct);
+    }
+
+    /// <summary>
+    /// The office approves a till's request: it becomes <see cref="DesktopCreditStatuses.Prepared"/> and
+    /// is issued at once, exactly as <see cref="ContinueAsync"/> issues a saved credit.
+    /// </summary>
+    /// <remarks>
+    /// The decision is taken by a guarded update, so of two people approving or declining the same
+    /// request only one wins and the other is told who did. Once approved the issue is not cancelled by
+    /// a disconnect; a process that dies between the two leaves it Prepared, for Continue fiscalisation.
+    /// </remarks>
+    public async Task<DesktopCreditNoteResult> ApproveAsync(Guid caller, Guid id, string? decisionNote, CancellationToken ct)
+    {
+        var text = DecisionText(decisionNote, required: false);
+        var note = await ReadPendingAsync(caller, id, ct);
+        var name = await NameOf(caller, ct);
+        var now = DateTime.UtcNow;
+        var claimed = await db.DesktopCreditNotes
+            .Where(n => n.Id == id && n.Status == DesktopCreditStatuses.PendingApproval)
+            .ExecuteUpdateAsync(s => s.SetProperty(n => n.Status, DesktopCreditStatuses.Prepared)
+                .SetProperty(n => n.DecidedByUserId, caller)
+                .SetProperty(n => n.DecidedByName, name)
+                .SetProperty(n => n.DecidedAtUtc, now)
+                .SetProperty(n => n.DecisionNote, text)
+                .SetProperty(n => n.Message, $"Approved by {name}; fiscalisation has not yet been submitted."), ct);
+        if (claimed == 0) throw new InvalidOperationException(await AlreadyDecidedAsync(id));
+        await AuditAsync(AuditActions.ApproveDesktopCreditNote, note,
+            $"{name} approved credit {note.Number} requested by {note.RequestedByName}{(text is null ? "" : $": {text}")}");
+        return await IssueAsync(note, CancellationToken.None);
+    }
+
+    /// <summary>
+    /// The office declines a till's request: it becomes <see cref="DesktopCreditStatuses.Declined"/>,
+    /// which releases its reservation like a refusal does, and the till that asked is told why.
+    /// </summary>
+    public async Task<DesktopCreditNoteResult> DeclineAsync(Guid caller, Guid id, string? decisionNote, CancellationToken ct)
+    {
+        var text = DecisionText(decisionNote, required: true)!;
+        var note = await ReadPendingAsync(caller, id, ct);
+        var name = await NameOf(caller, ct);
+        var now = DateTime.UtcNow;
+        var declined = await db.DesktopCreditNotes
+            .Where(n => n.Id == id && n.Status == DesktopCreditStatuses.PendingApproval)
+            .ExecuteUpdateAsync(s => s.SetProperty(n => n.Status, DesktopCreditStatuses.Declined)
+                .SetProperty(n => n.DecidedByUserId, caller)
+                .SetProperty(n => n.DecidedByName, name)
+                .SetProperty(n => n.DecidedAtUtc, now)
+                .SetProperty(n => n.DecisionNote, text)
+                .SetProperty(n => n.Message,
+                    $"Declined by {name}. Nothing was filed with ZIMRA, and the lines can be credited again."), ct);
+        if (declined == 0) throw new InvalidOperationException(await AlreadyDecidedAsync(id));
+        await AuditAsync(AuditActions.DeclineDesktopCreditNote, note,
+            $"{name} declined credit {note.Number} requested by {note.RequestedByName}: {text}");
+        if (tillNotifier is not null) await tillNotifier.NotifyDeclinedAsync(id, CancellationToken.None);
+        return await Reload(id, CancellationToken.None);
+    }
+
+    /// <summary>The request the office is deciding, in the caller's scope and still waiting, or a refusal saying why not.</summary>
+    private async Task<DesktopCreditNoteEntity> ReadPendingAsync(Guid caller, Guid id, CancellationToken ct)
+    {
+        var note = await db.DesktopCreditNotes.AsNoTracking().Include(n => n.Sale).SingleOrDefaultAsync(n => n.Id == id, ct)
+            ?? throw new InvalidOperationException("Credit note not found.");
+        RequireInScope(await ScopeOf(caller, ct), note.Sale);
+        if (note.Status != DesktopCreditStatuses.PendingApproval) throw new InvalidOperationException(NotWaiting(note));
+        return note;
+    }
+
+    private async Task<string> AlreadyDecidedAsync(Guid id) =>
+        NotWaiting(await db.DesktopCreditNotes.AsNoTracking().SingleAsync(n => n.Id == id, CancellationToken.None));
+
+    private static string NotWaiting(DesktopCreditNoteEntity note) =>
+        note.DecidedAtUtc is null
+            ? "This credit is not waiting for approval."
+            : note.Status == DesktopCreditStatuses.Declined
+                ? $"This request was already declined by {note.DecidedByName ?? "the office"}."
+                : $"This request was already approved by {note.DecidedByName ?? "the office"}.";
+
+    /// <summary>The office's note, trimmed: at most 500 characters, and required to decline.</summary>
+    private static string? DecisionText(string? note, bool required)
+    {
+        var text = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+        if (required && text is null)
+            throw new InvalidOperationException("Say why the request is declined. The till shows it to the operator.");
+        if (text is { Length: > 500 })
+            throw new InvalidOperationException("Keep the note to at most 500 characters.");
+        return text;
+    }
+
+    /// <summary>"First Last", else the username, as the person is recorded against a request or decision.</summary>
+    private async Task<string> NameOf(Guid userId, CancellationToken ct)
+    {
+        var user = await db.Users.AsNoTracking().Where(u => u.Id == userId)
+            .Select(u => new { u.FirstName, u.LastName, u.Username }).SingleOrDefaultAsync(ct);
+        if (user is null) return userId.ToString();
+        var full = string.Join(" ", new[] { user.FirstName, user.LastName }.Where(v => !string.IsNullOrWhiteSpace(v))).Trim();
+        var name = string.IsNullOrWhiteSpace(full) ? user.Username : full;
+        return name.Length > 200 ? name[..200] : name;
+    }
+
+    private async Task AuditAsync(string action, DesktopCreditNoteEntity note, string details)
+    {
+        try { await audit.LogAsync(action, nameof(DesktopCreditNoteEntity), note.Number, details, true); }
+        catch (Exception ex) { logger.LogWarning(ex, "Could not audit {Action} of desktop credit {Id}", action, note.Id); }
     }
 
     private async Task<DesktopCreditNoteResult> IssueAsync(DesktopCreditNoteEntity note, CancellationToken ct)
@@ -212,7 +394,9 @@ public sealed class DesktopCreditNoteService(ApplicationDbContext db, IDesktopCr
         var sale = await ReadSale(caller, reference, ct);
         var note = await db.DesktopCreditNotes.AsNoTracking().SingleOrDefaultAsync(n => n.Id == id && n.SaleId == sale.Id, ct)
             ?? throw new InvalidOperationException("Credit note not found for this sale.");
-        if (note.Status is DesktopCreditStatuses.Fiscalised or DesktopCreditStatuses.Rejected) return await MapAsync(note, ct);
+        // A request still waiting for the office, or declined by it, was never sent: there is nothing to find.
+        if (note.Status is DesktopCreditStatuses.Fiscalised or DesktopCreditStatuses.Rejected
+            or DesktopCreditStatuses.PendingApproval or DesktopCreditStatuses.Declined) return await MapAsync(note, ct);
         var plan = JsonSerializer.Deserialize<DesktopCreditPlan>(note.PlanJson, Json)!;
         var result = await fiscal.FindAsync(plan, ct);
         if (result?.Success == true && !result.Skipped)
@@ -314,13 +498,18 @@ public sealed class DesktopCreditNoteService(ApplicationDbContext db, IDesktopCr
         }
     }
 
+    /// <remarks>
+    /// Every credit holds its quantities except one the device refused or the office declined
+    /// (<see cref="DesktopCreditStatuses.Released"/>). A till's request waiting for approval holds them
+    /// too, so two requests, or a request and a credit, cannot both claim the same units.
+    /// </remarks>
     private static Dictionary<int, decimal> Reserved(IEnumerable<DesktopCreditNoteEntity> notes) => notes
-        .Where(n => n.Status != DesktopCreditStatuses.Rejected)
+        .Where(n => !DesktopCreditStatuses.Released(n.Status))
         .SelectMany(n => JsonSerializer.Deserialize<DesktopCreditPlan>(n.PlanJson, Json)!.Quantities)
         .GroupBy(l => l.LineNo).ToDictionary(g => g.Key, g => g.Sum(l => l.Quantity));
 
     private static decimal ReservedAmount(IEnumerable<DesktopCreditNoteEntity> notes) =>
-        notes.Where(n => n.Status != DesktopCreditStatuses.Rejected).Sum(n => n.Amount);
+        notes.Where(n => !DesktopCreditStatuses.Released(n.Status)).Sum(n => n.Amount);
 
     /// <summary>What the device last answered for this credit, as it was recorded.</summary>
     private static FiscalizationResult? Stored(DesktopCreditNoteEntity note) =>
@@ -341,6 +530,28 @@ public sealed class DesktopCreditNoteService(ApplicationDbContext db, IDesktopCr
         var result = Stored(note);
         return new(note.Id, note.Number, note.Status, note.Amount, note.Currency, note.Reason,
             note.OriginalFiscalNumber, note.CreatedAtUtc, note.Message, result?.QRCode, result?.ReceiptGlobalNo,
-            note.SapDocNum, note.SapStatus, note.SapError);
+            note.SapDocNum, note.SapStatus, note.SapError,
+            RequestedByName: note.RequestedByName, DecidedByName: note.DecidedByName,
+            DecidedAtUtc: note.DecidedAtUtc, DecisionNote: note.DecisionNote, Lines: LinesOf(note.PlanJson));
+    }
+
+    /// <summary>The lines a credit returns, read from its saved plan. Empty when the plan cannot be read.</summary>
+    internal static List<DesktopCreditNoteResultLine> LinesOf(string planJson)
+    {
+        DesktopCreditPlan? plan;
+        try { plan = JsonSerializer.Deserialize<DesktopCreditPlan>(planJson, Json); }
+        catch (JsonException) { return []; }
+        if (plan?.Quantities is null) return [];
+        return plan.Quantities
+            .Where(q => q.Quantity > 0)
+            .OrderBy(q => q.LineNo)
+            .Select(q =>
+            {
+                var source = plan.Source?.Lines?.FirstOrDefault(l => l.LineNo == q.LineNo);
+                return new DesktopCreditNoteResultLine(q.LineNo,
+                    string.IsNullOrWhiteSpace(source?.Name) ? $"Line {q.LineNo}" : source.Name,
+                    q.Quantity, DesktopCreditPlanner.Round(q.Quantity * (source?.UnitPrice ?? 0m)));
+            })
+            .ToList();
     }
 }

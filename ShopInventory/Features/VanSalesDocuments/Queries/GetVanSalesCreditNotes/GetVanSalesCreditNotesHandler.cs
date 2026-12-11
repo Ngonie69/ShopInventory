@@ -117,7 +117,8 @@ public sealed class GetVanSalesCreditNotesHandler(
                             || c.Sale.SourceSystem == SaleSourceSystems.VanSalesOnline)
                         && c.CreatedAtUtc >= windowStartUtc
                         && c.CreatedAtUtc < windowEndUtc
-                        && c.Status != DesktopCreditStatuses.Rejected)
+                        && c.Status != DesktopCreditStatuses.Rejected
+                        && c.Status != DesktopCreditStatuses.Declined)
             .Select(c => new
             {
                 c.Id,

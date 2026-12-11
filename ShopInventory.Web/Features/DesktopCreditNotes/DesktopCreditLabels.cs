@@ -26,6 +26,9 @@ public static class DesktopCreditLabels
         "submitting" => "Submission in progress",
         "rejected" => "Refused by the device",
         "reconciliationrequired" => "Outcome unknown — check it",
+        // A shop till's request. Neither has been near the device.
+        "pendingapproval" => "Waiting for approval",
+        "declined" => "Declined by the office",
         _ => string.IsNullOrWhiteSpace(status) ? "—" : status
     };
 
@@ -35,9 +38,18 @@ public static class DesktopCreditLabels
         "fiscalised" => "ops-fam-good",
         "rejected" => "ops-fam-bad",
         "reconciliationrequired" => "ops-fam-warn",
+        // Waiting on a person, not on the device. A decline is a decision, not a fault.
+        "pendingapproval" => "ops-fam-warn",
+        "declined" => "ops-fam-neutral",
         // Saved and submitting are both on their way; neither is a fault.
         _ => "ops-fam-accent"
     };
+
+    /// <summary>
+    /// Whether this credit was a shop till's request still waiting for the office, or one it turned down.
+    /// Neither has been sent to the device, so neither can be continued or checked with it.
+    /// </summary>
+    public static bool IsTillRequest(string? status) => status?.Trim().ToLowerInvariant() is "pendingapproval" or "declined";
 
     /// <summary>
     /// Where the back-office half of a credit stands, said in words rather than by status name.
@@ -91,6 +103,8 @@ public static class DesktopCreditLabels
     {
         "fiscalised" => "Fiscal credit note issued",
         "rejected" => "The device refused this credit",
+        "pendingapproval" => "Waiting for the office to approve this request",
+        "declined" => "The office declined this request",
         _ => "The fiscal outcome needs checking"
     };
 }
