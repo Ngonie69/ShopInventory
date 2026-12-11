@@ -60,6 +60,10 @@ public static class Permissions
     public const string AdjustInventory = "inventory.adjust";
     public const string ViewStockWriteOffs = "stock.writeoffs.view";
     public const string PostStockWriteOffs = "stock.writeoffs.post";
+    // Reporting wasted or damaged stock from a shop till. Moves nothing: the request waits for the
+    // office, which posts it (stock.writeoffs.post) or rejects it. Narrowed again to the till's own
+    // shop warehouse, so it is not stock.writeoffs.view and reads no other write-off.
+    public const string RequestStockWriteOffs = "stock.writeoffs.request";
 
     // Reports
     public const string ViewReports = "reports.view";
@@ -247,7 +251,8 @@ public static class Permissions
                 new(AdjustStock, "Adjust Stock", "Make stock adjustments"),
                 new(AdjustInventory, "Adjust Inventory", "Make inventory corrections"),
                 new(ViewStockWriteOffs, "View Stock Write-offs", "See stock written off a warehouse and why"),
-                new(PostStockWriteOffs, "Post Stock Write-offs", "Write counted stock off a warehouse, issuing it out of SAP")
+                new(PostStockWriteOffs, "Post Stock Write-offs", "Write counted stock off a warehouse, issuing it out of SAP"),
+                new(RequestStockWriteOffs, "Request Stock Write-offs", "Report wasted or damaged stock from a shop till, for the office to post or reject")
             },
             ["Reports"] = new()
             {
@@ -412,7 +417,10 @@ public static class Permissions
                 ViewSalesOrders, CreateSalesOrders, EditSalesOrders, ApproveSalesOrders, PostSalesOrdersToSAP,
                 ViewQuotations, CreateQuotations, EditQuotations,
                 ViewReports,
-                FulfilVanSalesCustomerOrders
+                FulfilVanSalesCustomerOrders,
+                // The legacy till accounts are cashiers bound to a shop, so they report wastage from the
+                // till too. Only for their own shop's warehouse, and only as a request the office decides.
+                RequestStockWriteOffs
             },
             // Narrower than Cashier on purpose. A cart vendor invoices vendors from a list somebody
             // else maintains, takes cash only, and prints nothing — so it needs no rights over
@@ -432,7 +440,10 @@ public static class Permissions
             {
                 ViewDashboard, ViewProducts,
                 ViewInvoices, CreateInvoices,
-                ViewStock, ViewInventory, TransferStock, TransferInventory
+                ViewStock, ViewInventory, TransferStock, TransferInventory,
+                // Wastage and damage seen at the counter, reported for the office to write off. Not
+                // stock.writeoffs.view or .post: a till reads its own shop's requests and posts nothing.
+                RequestStockWriteOffs
             },
             ApplicationRoles.StockController => new List<string>
             {
@@ -634,6 +645,7 @@ public static class Permission
     public const string AdjustStock = Permissions.AdjustStock;
     public const string ViewStockWriteOffs = Permissions.ViewStockWriteOffs;
     public const string PostStockWriteOffs = Permissions.PostStockWriteOffs;
+    public const string RequestStockWriteOffs = Permissions.RequestStockWriteOffs;
     public const string AdjustInventory = Permissions.AdjustInventory;
 
     // Reports

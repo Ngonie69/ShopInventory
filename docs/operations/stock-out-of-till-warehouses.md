@@ -34,7 +34,9 @@ van.
 - Van loads: raise the stock request wherever you like, but **convert it on `/inventory-transfers`**.
   ShopInventory leaves behind whatever the tills have sold and SAP has not invoiced yet. If a request
   would take those units, it is refused and says how many; nothing moves.
-- Other transfers and write-offs: use the ShopInventory pages, which run the same check.
+- Other transfers and write-offs: use the ShopInventory pages, which run the same check. Wastage a
+  shop's till reports waits under **From tills** on `/stock-write-offs`; it is checked when the office
+  posts it, not when the till reports it.
 - When a conversion is refused for sold units, wait a minute and try again. Sales normally reach SAP
   within the minute. If it is still refused, reduce the line to the figure the message gives.
 
@@ -78,7 +80,7 @@ Do not credit or delete the sale. It has a fiscal receipt, so the invoice has to
 |---|---|---|
 | Sale at the till | `CounterSapStockCheck` | 2026-09-16 |
 | Transfer request converted in ShopInventory (van loads) | `ConvertTransferRequestHandler` → `IUnpostedTillClaims` | #617 |
-| Approved transfer, desktop transfer, transfer queue, write-off, breakage | `StockValidationService.ValidateInventoryTransferStockAsync` | #617 |
+| Approved transfer, desktop transfer, transfer queue, write-off (the Web's, and a till's when the office posts it), breakage | `StockValidationService.ValidateInventoryTransferStockAsync` | #617 |
 | Anything keyed in the SAP client | **This rule only** | — |
 
 ### When SAP is slow, the till sells unchecked

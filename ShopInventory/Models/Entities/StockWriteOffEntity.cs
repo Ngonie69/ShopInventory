@@ -79,7 +79,45 @@ public sealed class StockWriteOffEntity
     [MaxLength(2000)]
     public string? LastError { get; set; }
 
+    /// <summary>
+    /// The goods issue's date in SAP. For a till request, the day the stock spoiled or was damaged,
+    /// which is the date the office posts it on. Null on write-offs raised before it was stored; those
+    /// were posted on the date their request named, or SAP's business day when it named none.
+    /// </summary>
+    public DateOnly? DocDate { get; set; }
+
+    /// <summary>
+    /// Where the write-off was raised: <see cref="StockWriteOffSources.Web"/> (counted and posted in
+    /// one go on /stock-write-offs) or <see cref="StockWriteOffSources.Till"/> (reported at a shop
+    /// counter, waiting for the office).
+    /// </summary>
+    [Required]
+    [MaxLength(20)]
+    public string Source { get; set; } = StockWriteOffSources.Web;
+
+    /// <summary>The office account that last posted or rejected a till request.</summary>
+    public Guid? DecidedByUserId { get; set; }
+
+    [MaxLength(150)]
+    public string? DecidedByName { get; set; }
+
+    public DateTime? DecidedAtUtc { get; set; }
+
+    /// <summary>What the office said when it posted or rejected the request. Required to reject.</summary>
+    [MaxLength(500)]
+    public string? DecisionRemarks { get; set; }
+
     public List<StockWriteOffLineEntity> Lines { get; set; } = [];
+}
+
+/// <summary>Where a write-off was raised.</summary>
+public static class StockWriteOffSources
+{
+    /// <summary>Counted and posted on the Web's /stock-write-offs, in one step.</summary>
+    public const string Web = "Web";
+
+    /// <summary>Reported from a shop till. Saved as <see cref="StockWriteOffStatuses.Requested"/>.</summary>
+    public const string Till = "Till";
 }
 
 /// <summary>
@@ -87,6 +125,12 @@ public sealed class StockWriteOffEntity
 /// </summary>
 public static class StockWriteOffStatuses
 {
+    /// <summary>
+    /// Reported from a shop till and waiting for the office, which posts it or rejects it. Nothing has
+    /// moved in SAP and nothing will until somebody holding <c>stock.writeoffs.post</c> decides.
+    /// </summary>
+    public const string Requested = "Requested";
+
     /// <summary>Raised and nothing has moved in SAP.</summary>
     public const string Pending = "Pending";
 
@@ -105,13 +149,44 @@ public static class StockWriteOffStatuses
     /// </summary>
     public const string PostFailed = "PostFailed";
 
+    /// <summary>
+    /// The office turned a till request (or a failed post of one) down. Nothing moved and nothing will;
+    /// <see cref="StockWriteOffEntity.DecisionRemarks"/> says why.
+    /// </summary>
+    public const string Rejected = "Rejected";
+
     /// <summary>Abandoned before anything moved. Nothing moved and nothing will.</summary>
     public const string Cancelled = "Cancelled";
 
-    public static readonly IReadOnlyList<string> All = [Pending, Posting, Posted, PostFailed, Cancelled];
+    public static readonly IReadOnlyList<string> All =
+        [Requested, Pending, Posting, Posted, PostFailed, Rejected, Cancelled];
 
-    /// <summary>The states a post may start from, including a post that was stranded.</summary>
+    /// <summary>
+    /// The states the Web's one-step create may post from, including a post that was stranded. Not
+    /// <see cref="Requested"/>: a till request is posted by id, by the office, so that the decision is
+    /// recorded — see <see cref="MayPostById"/>.
+    /// </summary>
     public static bool MayPost(string status) => status is Pending or PostFailed or Posting;
+
+    /// <summary>
+    /// The states the office may post a write-off from by id: a till request, a failed post, and a post
+    /// stranded mid-way (the post lock refuses that while a post is genuinely still running).
+    /// </summary>
+    public static bool MayPostById(string status) => status is Requested or PostFailed or Posting;
+
+    /// <summary>
+    /// The states a post claims from, whichever way it came in. The claim is one conditional update,
+    /// and this is the set its WHERE clause names. Nothing ever moves a write-off back into
+    /// <see cref="Requested"/> or <see cref="Pending"/>, so naming both here cannot let one path post
+    /// what the other one should.
+    /// </summary>
+    public static readonly IReadOnlyList<string> Claimable = [Requested, Pending, PostFailed, Posting];
+
+    /// <summary>
+    /// The states a reject may start from. Not <see cref="Posting"/>: that goods issue may already be in
+    /// SAP, and a rejected write-off whose stock left is a record that lies.
+    /// </summary>
+    public static bool MayReject(string status) => status is Requested or PostFailed;
 
     /// <summary>
     /// The states a cancel may start from. Not <see cref="Posting"/>: that goods issue may already be

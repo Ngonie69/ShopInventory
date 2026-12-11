@@ -31,26 +31,8 @@ public sealed class CreateStockWriteOffValidator : AbstractValidator<CreateStock
         RuleFor(command => command.Request.Lines)
             .NotEmpty().WithMessage("Add at least one line before writing anything off.");
 
-        RuleForEach(command => command.Request.Lines).ChildRules(line =>
-        {
-            line.RuleFor(item => item.ItemCode)
-                .NotEmpty().WithMessage("Every line needs an item code.")
-                .MaximumLength(50);
-
-            line.RuleFor(item => item.Quantity)
-                .GreaterThan(0).WithMessage("Every line needs a quantity greater than zero.");
-
-            line.RuleFor(item => item.ItemDescription).MaximumLength(200);
-            line.RuleFor(item => item.UoMCode).MaximumLength(20);
-            line.RuleFor(item => item.BatchNumber).MaximumLength(50);
-            line.RuleFor(item => item.SerialNumber).MaximumLength(50);
-
-            // SAP counts a serial number as exactly one unit, so a line naming one cannot be worth
-            // more than one. Checked here because it needs nothing but the line itself.
-            line.RuleFor(item => item)
-                .Must(item => string.IsNullOrWhiteSpace(item.SerialNumber) || item.Quantity == 1)
-                .WithMessage("A line naming a serial number is one unit, so its quantity must be 1.");
-        });
+        // The same line rules a till request is held to.
+        RuleForEach(command => command.Request.Lines).SetValidator(new StockWriteOffLineValidator());
     }
 
     private static bool BeEmptyOrIsoDate(string? value)

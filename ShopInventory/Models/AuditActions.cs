@@ -154,6 +154,8 @@ public static class AuditActions
 
     // Stock write-off actions
     public const string CreateStockWriteOff = "CreateStockWriteOff";
+    public const string RequestStockWriteOff = "RequestStockWriteOff";
+    public const string RejectStockWriteOff = "RejectStockWriteOff";
 
     // Inventory Transfer actions
     public const string CreateTransfer = "CreateTransfer";

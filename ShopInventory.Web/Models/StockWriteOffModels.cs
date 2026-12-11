@@ -40,6 +40,10 @@ public class StockWriteOffSummary
     [JsonPropertyName("lineCount")] public int LineCount { get; set; }
     [JsonPropertyName("totalQuantity")] public decimal TotalQuantity { get; set; }
     [JsonPropertyName("sapDocNum")] public int? SapDocNum { get; set; }
+
+    /// <summary><c>Web</c> or <c>Till</c>. Empty from an API older than till requests.</summary>
+    [JsonPropertyName("source")] public string? Source { get; set; }
+    [JsonPropertyName("docDate")] public DateOnly? DocDate { get; set; }
 }
 
 public class StockWriteOffListResponse
@@ -67,7 +71,23 @@ public class StockWriteOffDetail
     [JsonPropertyName("postedAtUtc")] public DateTime? PostedAtUtc { get; set; }
     [JsonPropertyName("lastAttemptedAtUtc")] public DateTime? LastAttemptedAtUtc { get; set; }
     [JsonPropertyName("lastError")] public string? LastError { get; set; }
+
+    /// <summary>
+    /// The goods issue's date; for a till request, the day the stock spoiled or was damaged. Null on
+    /// write-offs raised before the API kept it.
+    /// </summary>
+    [JsonPropertyName("docDate")] public DateOnly? DocDate { get; set; }
+
+    /// <summary><c>Web</c> or <c>Till</c>. Empty from an API older than till requests.</summary>
+    [JsonPropertyName("source")] public string? Source { get; set; }
+
+    [JsonPropertyName("decidedByName")] public string? DecidedByName { get; set; }
+    [JsonPropertyName("decidedAtUtc")] public DateTime? DecidedAtUtc { get; set; }
+    [JsonPropertyName("decisionRemarks")] public string? DecisionRemarks { get; set; }
     [JsonPropertyName("lines")] public List<StockWriteOffLine> Lines { get; set; } = new();
+
+    /// <summary>Reported from a shop till rather than counted on this page.</summary>
+    [JsonIgnore] public bool IsFromTill => string.Equals(Source, "Till", StringComparison.OrdinalIgnoreCase);
 }
 
 public class StockWriteOffLine
@@ -87,6 +107,12 @@ public class StockWriteOffResult
     [JsonPropertyName("message")] public string Message { get; set; } = string.Empty;
     [JsonPropertyName("alreadyPosted")] public bool AlreadyPosted { get; set; }
     [JsonPropertyName("writeOff")] public StockWriteOffDetail WriteOff { get; set; } = new();
+}
+
+/// <summary>The office's note when it posts a till request, or why it rejects one.</summary>
+public class StockWriteOffDecisionRequest
+{
+    [JsonPropertyName("remarks")] public string? Remarks { get; set; }
 }
 
 public class StockWriteOffReason

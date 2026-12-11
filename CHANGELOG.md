@@ -18,6 +18,28 @@ otherwise be surprised.
 
 ### Added
 
+- **Shop tills report wastage and damage; the office posts it to SAP or rejects it.** Three endpoints
+  under `/api/DesktopIntegration/write-offs`, for `TillOperator` and `Cashier` holding the new
+  `stock.writeoffs.request` permission (in both roles' defaults, so existing accounts have it):
+  `GET /reasons`; `POST` with `clientRequestId` (required), `reason`, `remarks`, `docDate`
+  (`yyyy-MM-dd`, the day the stock spoiled, not in the future, at most 31 days back), an optional
+  `warehouseCode` and 1–100 `lines`, answered `201` with `{ message, alreadyRequested: false, writeOff }`
+  or `200` with `alreadyRequested: true` on a resend; and `GET ?days=30` (1–90) listing the shop's own
+  till reports as `{ items }`. A report is for the caller's shop warehouse only — another is a `403
+  StockWriteOff.WarehouseOutsideShop`, and an account with no shop a `403 StockWriteOff.NoShop` — and
+  is saved as the new status **`Requested`** without touching SAP. The office posts it with
+  `POST /api/stock-write-offs/{id}/post` (`{ remarks? }`; raises the goods issue on the report's
+  `docDate`, with the usual stock check and lock; also retries a `PostFailed` write-off) or rejects it
+  with `POST /api/stock-write-offs/{id}/reject` (`{ remarks }` required), to the new status
+  **`Rejected`**; both need `stock.writeoffs.post` and the second of two people deciding gets a `409`.
+  Write-off responses gain `docDate`, `source` (`Web` or `Till`), `decidedByName`, `decidedAtUtc` and
+  `decisionRemarks`; list items gain `source` and `docDate`; `statusCounts` now names every status,
+  `0` included. A client that switches on `status` must expect `Requested` and `Rejected`. The Web's
+  `/stock-write-offs` gains a **From tills** tab where the office reads each report and posts or
+  rejects it. Migration `AddTillStockWriteOffRequests` adds six columns to `StockWriteOffs`; existing
+  rows become `source: "Web"` with no `docDate`. Deploy the API before the Web and before any till
+  build that reports wastage.
+
 - **`newCustomers` on `GET /api/van-sales/truck-report`, and the van sales daily report shows customers
   seen and new customers.** The truck report now names the customers each day's `newCustomers` count
   counts, on the same truck and day: `routeId`, `routeCode`, `routeName`, `tradingDate`, `code`, `name`,

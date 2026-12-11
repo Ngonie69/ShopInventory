@@ -3,6 +3,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using ShopInventory.Data;
 using ShopInventory.DTOs;
+using ShopInventory.Models.Entities;
 
 namespace ShopInventory.Features.StockWriteOffs.Queries.GetStockWriteOffs;
 
@@ -47,13 +48,19 @@ public sealed class GetStockWriteOffsHandler(ApplicationDbContext context)
             .Select(group => new { Status = group.Key, Count = group.Count() })
             .ToListAsync(cancellationToken);
 
+        // Every status named, at zero where nothing sits in it, so a tab — the till requests waiting
+        // for the office above all — reads 0 rather than going missing.
+        var counts = StockWriteOffStatuses.All.ToDictionary(status => status, _ => 0);
+        foreach (var row in statusCounts)
+            counts[row.Status] = row.Count;
+
         return new StockWriteOffListResponseDto
         {
             Items = items,
             TotalCount = totalCount,
             Page = page,
             PageSize = pageSize,
-            StatusCounts = statusCounts.ToDictionary(row => row.Status, row => row.Count)
+            StatusCounts = counts
         };
     }
 }

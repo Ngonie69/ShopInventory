@@ -20,7 +20,9 @@ public static class StockWriteOffProjections
             CreatedAtUtc = writeOff.CreatedAtUtc,
             LineCount = writeOff.Lines.Count,
             TotalQuantity = writeOff.Lines.Sum(line => line.Quantity),
-            SapDocNum = writeOff.SapDocNum
+            SapDocNum = writeOff.SapDocNum,
+            Source = writeOff.Source,
+            DocDate = writeOff.DocDate
         };
 
     public static readonly Expression<Func<StockWriteOffEntity, StockWriteOffDetailDto>> Detail =
@@ -40,6 +42,11 @@ public static class StockWriteOffProjections
             PostedAtUtc = writeOff.PostedAtUtc,
             LastAttemptedAtUtc = writeOff.LastAttemptedAtUtc,
             LastError = writeOff.LastError,
+            DocDate = writeOff.DocDate,
+            Source = writeOff.Source,
+            DecidedByName = writeOff.DecidedByName,
+            DecidedAtUtc = writeOff.DecidedAtUtc,
+            DecisionRemarks = writeOff.DecisionRemarks,
             Lines = writeOff.Lines
                 .OrderBy(line => line.LineNum)
                 .Select(line => new StockWriteOffLineDto
