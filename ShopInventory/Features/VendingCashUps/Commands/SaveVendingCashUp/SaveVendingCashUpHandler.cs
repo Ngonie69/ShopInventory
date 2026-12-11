@@ -13,8 +13,16 @@ namespace ShopInventory.Features.VendingCashUps.Commands.SaveVendingCashUp;
 /// Saves a count and copies the sales it was made against onto it.
 /// </summary>
 /// <remarks>
+/// <para>
 /// Every currency and tender the cashier sold in that day gets a line, whether or not the form sent
 /// one: a ZiG sale with no ZiG counted is a ZiG shortfall, and leaving the line off would hide it.
+/// </para>
+/// <para>
+/// The cashier is a vending till (a CartVendor) or a shop till (a TillOperator, or a Cashier pointed at
+/// a shop); <see cref="VendingCashUpSources.ForAccount"/> decides which, and so whose sales the count is
+/// held against. An Admin or office Cashier keys any till's count. A till keys its own and nobody
+/// else's, at its own warehouse only — however it reaches this handler.
+/// </para>
 /// </remarks>
 public sealed class SaveVendingCashUpHandler(
     ApplicationDbContext db,
@@ -34,9 +42,18 @@ public sealed class SaveVendingCashUpHandler(
             return Errors.VendingCashUp.SignedInUserRequired;
         }
 
-        if (!mayCount)
+        var ownDrawer = actor.Id == command.CashierUserId;
+        if (!mayCount && !ownDrawer)
         {
             return Errors.VendingCashUp.NotAllowedToCount;
+        }
+
+        // A shop till signs in with the Cashier role on older accounts, which on its own would let it
+        // key any till's count.
+        var ownDrawerOnly = TillCashUpAccounts.CountsOwnDrawerOnly(actor, mayCount);
+        if (ownDrawerOnly && !ownDrawer)
+        {
+            return Errors.VendingCashUp.NotYourDrawer("this is another cashier's day.");
         }
 
         var businessDate = command.BusinessDate.Date;
@@ -49,16 +66,40 @@ public sealed class SaveVendingCashUpHandler(
 
         var cashier = await db.Users
             .AsNoTracking()
-            .FirstOrDefaultAsync(user => user.Id == command.CashierUserId && user.Role == ApplicationRoles.CartVendor, cancellationToken);
-        if (cashier is null)
+            .Include(user => user.Shop)
+            .FirstOrDefaultAsync(user => user.Id == command.CashierUserId, cancellationToken);
+        var accountSource = cashier is null ? null : VendingCashUpSources.ForAccount(cashier);
+        if (cashier is null || accountSource is null)
         {
             return Errors.VendingCashUp.CashierNotFound;
         }
 
-        var sales = await VendingCashUpExpectations.LoadAsync(
-            db, businessDate, businessDate, cashier.Id, warehouse, cancellationToken);
+        if (ownDrawerOnly)
+        {
+            var own = TillCashUpAccounts.Resolve(cashier);
+            if (own.IsError)
+            {
+                return own.Errors;
+            }
 
-        var assigned = cashier.GetWarehouseCodes().Any(code => string.Equals(code?.Trim(), warehouse, StringComparison.OrdinalIgnoreCase));
+            if (!string.Equals(own.Value.WarehouseCode, warehouse, StringComparison.OrdinalIgnoreCase))
+            {
+                return Errors.VendingCashUp.NotYourDrawer($"{warehouse} is not this till's warehouse ({own.Value.WarehouseCode}).");
+            }
+        }
+
+        var cashUp = await VendingCashUpSheets.FindAsync(db, cashier.Id, warehouse, businessDate, tracking: true, cancellationToken);
+
+        // A count keeps the kind it was first saved as, so an account that changed role since is still
+        // held against the sales it was counted against.
+        var source = cashUp?.Source ?? accountSource;
+
+        var sales = await VendingCashUpExpectations.LoadAsync(
+            db, businessDate, businessDate, cashier.Id, warehouse, [source], cancellationToken);
+
+        var shopWarehouse = cashier.Shop?.WarehouseCode?.Trim();
+        var assigned = cashier.GetWarehouseCodes().Any(code => string.Equals(code?.Trim(), warehouse, StringComparison.OrdinalIgnoreCase))
+            || string.Equals(shopWarehouse, warehouse, StringComparison.OrdinalIgnoreCase);
         if (!assigned && sales.Count == 0)
         {
             return Errors.VendingCashUp.WarehouseNotTheCashiers(warehouse);
@@ -101,7 +142,6 @@ public sealed class SaveVendingCashUpHandler(
                 string.IsNullOrWhiteSpace(line.DepositReference) ? null : line.DepositReference.Trim(), notes));
         }
 
-        var cashUp = await VendingCashUpSheets.FindAsync(db, cashier.Id, warehouse, businessDate, tracking: true, cancellationToken);
         if (cashUp is null ? command.ExpectedRevision != 0 : cashUp.Revision != command.ExpectedRevision)
         {
             return Errors.VendingCashUp.Stale;
@@ -119,6 +159,7 @@ public sealed class SaveVendingCashUpHandler(
             cashUp = new VendingCashUpEntity
             {
                 CashierUserId = cashier.Id,
+                Source = source,
                 WarehouseCode = warehouse,
                 BusinessDate = businessDate,
                 CapturedByUserId = actor.Id,
@@ -143,7 +184,12 @@ public sealed class SaveVendingCashUpHandler(
         savedBy.Add(actor.Id);
 
         cashUp.CashierUsername = cashier.Username;
-        cashUp.BusinessPartnerCode = cashier.AssignedBusinessPartnerCode?.Trim();
+        // A shop till sells on its shop's business partner, not one on the account.
+        cashUp.BusinessPartnerCode = source == VendingCashUpSources.Shop
+            && string.Equals(shopWarehouse, warehouse, StringComparison.OrdinalIgnoreCase)
+            && !string.IsNullOrWhiteSpace(cashier.Shop?.BusinessPartnerCode)
+                ? cashier.Shop!.BusinessPartnerCode.Trim()
+                : cashier.AssignedBusinessPartnerCode?.Trim();
         cashUp.Status = VendingCashUpStatuses.Submitted;
         cashUp.VarianceReason = string.IsNullOrWhiteSpace(command.VarianceReason) ? null : command.VarianceReason.Trim();
         cashUp.Note = string.IsNullOrWhiteSpace(command.Note) ? null : command.Note.Trim();
@@ -231,13 +277,13 @@ public sealed class SaveVendingCashUpHandler(
         }
 
         logger.LogInformation(
-            "Vending cash-up {CashUpId} for {Cashier} at {Warehouse} on {Date:yyyy-MM-dd} saved by {Actor} (revision {Revision}, balanced {Balanced})",
-            cashUp.Id, cashier.Username, warehouse, businessDate, actor.Username, cashUp.Revision, reading.Balanced);
+            "{Source} cash-up {CashUpId} for {Cashier} at {Warehouse} on {Date:yyyy-MM-dd} saved by {Actor} (revision {Revision}, balanced {Balanced})",
+            cashUp.Source, cashUp.Id, cashier.Username, warehouse, businessDate, actor.Username, cashUp.Revision, reading.Balanced);
 
         await LogAsync(cashUp, isNew, reading.Balanced);
 
         var directory = await VendingCashUpDirectory.LoadAsync(db, [cashier.Id], cancellationToken);
-        return VendingCashUpSheets.Build(cashier.Id, warehouse, businessDate, cashUp, sales, directory, actor.Id);
+        return VendingCashUpSheets.Build(cashier.Id, warehouse, businessDate, cashUp, source, sales, directory, actor.Id);
     }
 
     private async Task LogAsync(VendingCashUpEntity cashUp, bool isNew, bool balanced)
@@ -248,7 +294,7 @@ public sealed class SaveVendingCashUpHandler(
                 isNew ? "VendingCashUpCaptured" : "VendingCashUpRecounted",
                 "VendingCashUp",
                 cashUp.Id.ToString(),
-                $"{(isNew ? "Counted" : "Recounted")} {cashUp.CashierUsername} at {cashUp.WarehouseCode} for {cashUp.BusinessDate:dd MMM yyyy}: " +
+                $"{(isNew ? "Counted" : "Recounted")} {cashUp.CashierUsername} ({cashUp.Source.ToLowerInvariant()} till) at {cashUp.WarehouseCode} for {cashUp.BusinessDate:dd MMM yyyy}: " +
                 string.Join("; ", cashUp.Currencies.Select(line =>
                     $"{line.Currency} counted {line.CountedCash:N2} (float {line.OpeningFloat:N2}, cash sales {line.ExpectedCash:N2}, banked {line.Banked:N2})")) +
                 (balanced ? ". Balanced." : $". Variance. Reason: {cashUp.VarianceReason ?? "none given"}"),

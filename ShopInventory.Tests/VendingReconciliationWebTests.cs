@@ -182,4 +182,40 @@ public sealed class VendingReconciliationWebTests
         Assert.Equal(-5m, usdTotal.Cell(15).GetValue<decimal>());
         Assert.Equal(300m, totals.Single(row => row.Cell(7).GetString() == "ZiG").Cell(9).GetValue<decimal>());
     }
+
+    [Fact]
+    public void The_shop_till_workbook_says_shop_where_the_vending_one_says_depot()
+    {
+        var model = new VendingReconciliationModel
+        {
+            FromDate = new DateTime(2026, 12, 8),
+            ToDate = new DateTime(2026, 12, 8),
+            Rows =
+            [
+                new()
+                {
+                    CashUpId = 4, Revision = 1, Status = VendingCashUpStatus.Submitted, Source = VendingCashUpSource.Shop,
+                    BusinessDate = new DateTime(2026, 12, 8), CashierName = "Factory till", CashierUsername = "factory.till",
+                    WarehouseCode = "SHOP1WH", DepotName = "Kefalos Factory Shop", CapturedByName = "factory.till",
+                    Currencies = [new() { Currency = "USD", Invoiced = 120m, Sales = 2, ExpectedCash = 120m, OpeningFloat = 0m, CountedCash = 120m, Accounted = 120m, Banked = 0m, Variance = 0m }]
+                }
+            ],
+            Counts = new() { CashierDays = 1, AwaitingApproval = 1 }
+        };
+
+        var bytes = new ReportExportService().ExportVendingReconciliationToExcel(model, "all shops", shops: true);
+
+        using var workbook = new XLWorkbook(new MemoryStream(bytes));
+        var ws = workbook.Worksheet("Cash-ups");
+        Assert.Contains(ws.CellsUsed(), cell => cell.GetString().StartsWith("Shop till reconciliation"));
+        var header = ws.CellsUsed(cell => cell.GetString() == "Variance").First().Address.RowNumber;
+        Assert.Equal("Shop", ws.Row(header).Cell(2).GetString());
+        Assert.Equal("Kefalos Factory Shop", ws.Row(header + 1).Cell(2).GetString());
+
+        var vending = new ReportExportService().ExportVendingReconciliationToExcel(model, "all depots");
+        using var vendingBook = new XLWorkbook(new MemoryStream(vending));
+        var vendingSheet = vendingBook.Worksheet("Cash-ups");
+        var vendingHeader = vendingSheet.CellsUsed(cell => cell.GetString() == "Variance").First().Address.RowNumber;
+        Assert.Equal("Depot", vendingSheet.Row(vendingHeader).Cell(2).GetString());
+    }
 }

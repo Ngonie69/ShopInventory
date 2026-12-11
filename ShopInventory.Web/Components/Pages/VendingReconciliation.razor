@@ -15,6 +15,11 @@
    variance against nothing counted is the number this view was held back to avoid. Money is per
    currency and never added across currencies.
 
+   The Vending / Shop tills switch reads the same rows for the shop tills, which count their own drawer
+   on the till (PUT api/DesktopIntegration/cash-up): "Shop" where vending says "Depot", the shop's name
+   where the depot's goes. An Admin or Cashier can still open a shop row and save a count or recount
+   here; "Open cash-up" stays vending-only, because its cashier picker is the vending overview's.
+
    From the design and not built: the "Accuracy %" figure (counted over invoiced across currencies is
    not a percentage of anything), replaced by how many counts balanced first time; and inline Approve /
    Query on the review list, which open the count instead, because the approval rules (who keyed it,
@@ -31,7 +36,9 @@
                 </div>
                 <h2 class="shop-title">Reconciliation</h2>
                 <p class="shop-subtitle">
-                    Cash-up per cashier day: what the invoices say, what was counted and banked, and what is missing.
+                    @(Shops
+                        ? "Shop till cash-ups per cashier day: what the till counted against its sales, what was banked, and what is missing."
+                        : "Cash-up per cashier day: what the invoices say, what was counted and banked, and what is missing.")
                 </p>
             </div>
         </div>
@@ -42,7 +49,7 @@
             <button type="button" class="shop-btn shop-btn-ghost" @onclick="ExportAsync" disabled="@(exporting || reconciliation is null)">
                 <i class="bi bi-file-earmark-spreadsheet"></i>@(exporting ? "Exporting…" : "Variance report")
             </button>
-            @if (canCount)
+            @if (canCount && !Shops)
             {
                 <button type="button" class="shop-btn shop-btn-primary" @onclick="OpenNewCashUp">
                     <i class="bi bi-cash-coin"></i>Open cash-up
@@ -96,6 +103,17 @@
     </div>
 
     <div class="shop-filter-bar">
+        <div class="shop-seg" role="group" aria-label="Tills">
+            <button type="button" class="shop-seg-btn @(!Shops ? "is-on" : null)" aria-pressed="@(!Shops)"
+                    @onclick="() => SetSourceAsync(VendingCashUpSource.FilterVending)">
+                Vending
+            </button>
+            <button type="button" class="shop-seg-btn @(Shops ? "is-on" : null)" aria-pressed="@Shops"
+                    @onclick="() => SetSourceAsync(VendingCashUpSource.FilterShop)">
+                Shop tills
+            </button>
+        </div>
+
         <div class="shop-seg" role="group" aria-label="Period">
             @foreach (var option in Ranges)
             {
@@ -108,7 +126,7 @@
 
         <NocturneSelect Class="nsel-auto" TValue="string" Options="DepotFilterOptions"
                         @bind-Value="warehouseFilter" @bind-Value:after="ReloadAsync"
-                        Caption="Depot" AriaLabel="Filter by depot" Placeholder="All depots" />
+                        Caption="@PlaceWord" AriaLabel="@($"Filter by {PlaceWord.ToLowerInvariant()}")" Placeholder="@(Shops ? "All shops" : "All depots")" />
 
         <NocturneSelect Class="nsel-auto" TValue="string" Options="StatusFilterOptions"
                         @bind-Value="statusFilter"
@@ -141,8 +159,10 @@
                         <i class="bi bi-cash-stack"></i>
                         @if (reconciliation.Rows.Count == 0)
                         {
-                            <h3>No vending sales @RangeWords</h3>
-                            <p>A cashier's day appears here once their till has uploaded a sale, or once their drawer is counted.</p>
+                            <h3>@(Shops ? "No shop till sales" : "No vending sales") @RangeWords</h3>
+                            <p>@(Shops
+                                ? "A shop till's day appears here once it has rung up a sale, or once it has cashed up."
+                                : "A cashier's day appears here once their till has uploaded a sale, or once their drawer is counted.")</p>
                         }
                         else
                         {
@@ -159,7 +179,7 @@
                         <thead>
                             <tr>
                                 <th>Day</th>
-                                <th>Depot · cashier</th>
+                                <th>@PlaceWord · cashier</th>
                                 <th class="vend-num">Invoiced</th>
                                 <th class="vend-num">Counted</th>
                                 <th class="vend-num">Variance · status</th>
@@ -180,7 +200,7 @@
                                     <td>
                                         <span class="vend-person-text">
                                             <span class="vend-person-name">@row.CashierName</span>
-                                            <span class="vend-person-sub">@(row.DepotName ?? row.BusinessPartnerCode ?? "No depot") · @row.WarehouseCode</span>
+                                            <span class="vend-person-sub">@(row.DepotName ?? row.BusinessPartnerCode ?? NoPlace) · @row.WarehouseCode</span>
                                         </span>
                                     </td>
                                     <td class="vend-num">

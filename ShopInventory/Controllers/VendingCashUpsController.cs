@@ -13,11 +13,14 @@ using ShopInventory.Models;
 namespace ShopInventory.Controllers;
 
 /// <summary>
-/// Vending cash-ups: a cashier's count at the end of a day held against their sales, and its approval.
+/// Till cash-ups, vending and shop: a cashier's count at the end of a day held against their sales, and
+/// its approval.
 /// </summary>
 /// <remarks>
-/// A portal Cashier or Admin keys a count; an Admin who did not key or edit it approves or queries it.
+/// A portal Cashier or Admin keys a count (a shop till also keys its own, through
+/// <see cref="TillCashUpController"/>); an Admin who did not key or edit it approves or queries it.
 /// Managers read only. Who did what is judged from the signed-in user's account, never the API key.
+/// Every till role is kept off this controller: the reconciliation reads every till's money.
 /// </remarks>
 [Route("api/vending/cash-ups")]
 [Authorize(Policy = "ApiAccess")]
@@ -25,9 +28,10 @@ namespace ShopInventory.Controllers;
 public class VendingCashUpsController(ISender mediator) : ApiControllerBase
 {
     /// <summary>
-    /// Every cashier-day in a range (at most 92 days, both ends inclusive) that had vending sales or a
+    /// Every cashier-day in a range (at most 92 days, both ends inclusive) that had till sales or a
     /// count: expected, counted, banked, variance and status. A day with sales and no count has status
-    /// <c>NotCashedUp</c> and no counted figures.
+    /// <c>NotCashedUp</c> and no counted figures. <c>source</c> is <c>vending</c> (the default), <c>shop</c>
+    /// or <c>all</c>.
     /// </summary>
     [HttpGet]
     [ProducesResponseType(typeof(VendingReconciliationDto), StatusCodes.Status200OK)]
@@ -36,9 +40,10 @@ public class VendingCashUpsController(ISender mediator) : ApiControllerBase
         [FromQuery] DateTime from,
         [FromQuery] DateTime to,
         [FromQuery] string? warehouseCode,
+        [FromQuery] string? source,
         CancellationToken cancellationToken)
     {
-        var result = await mediator.Send(new GetVendingReconciliationQuery(from, to, warehouseCode), cancellationToken);
+        var result = await mediator.Send(new GetVendingReconciliationQuery(from, to, warehouseCode, source), cancellationToken);
         return result.Match(Ok, Problem);
     }
 

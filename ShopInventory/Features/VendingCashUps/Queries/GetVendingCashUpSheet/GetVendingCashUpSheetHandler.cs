@@ -3,10 +3,13 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using ShopInventory.Common.Errors;
 using ShopInventory.Data;
-using ShopInventory.Models;
 
 namespace ShopInventory.Features.VendingCashUps.Queries.GetVendingCashUpSheet;
 
+/// <summary>
+/// One cashier's day for the office's capture and review form. The cashier is a vending till or a shop
+/// till; with no count yet, the account says which, and so whose sales are expected.
+/// </summary>
 public sealed class GetVendingCashUpSheetHandler(ApplicationDbContext db)
     : IRequestHandler<GetVendingCashUpSheetQuery, ErrorOr<VendingCashUpSheetDto>>
 {
@@ -14,9 +17,10 @@ public sealed class GetVendingCashUpSheetHandler(ApplicationDbContext db)
         GetVendingCashUpSheetQuery query,
         CancellationToken cancellationToken)
     {
-        var isCashier = await db.Users
+        var account = await db.Users
             .AsNoTracking()
-            .AnyAsync(user => user.Id == query.CashierUserId && user.Role == ApplicationRoles.CartVendor, cancellationToken);
+            .FirstOrDefaultAsync(user => user.Id == query.CashierUserId, cancellationToken);
+        var accountSource = account is null ? null : VendingCashUpSources.ForAccount(account);
         var businessDate = query.BusinessDate.Date;
         var warehouse = VendingCashUpSheets.NormalizeWarehouse(query.WarehouseCode);
 
@@ -24,12 +28,13 @@ public sealed class GetVendingCashUpSheetHandler(ApplicationDbContext db)
             db, query.CashierUserId, warehouse, businessDate, tracking: false, cancellationToken);
 
         // A cash-up outlives its cashier's account, so one on file is shown even when the account is gone.
-        if (!isCashier && cashUp is null)
+        if (accountSource is null && cashUp is null)
         {
             return Errors.VendingCashUp.CashierNotFound;
         }
 
         return await VendingCashUpSheets.BuildAsync(
-            db, query.CashierUserId, warehouse, businessDate, cashUp, query.CallerUserId, cancellationToken);
+            db, query.CashierUserId, warehouse, businessDate, cashUp,
+            cashUp?.Source ?? accountSource!, query.CallerUserId, cancellationToken);
     }
 }
