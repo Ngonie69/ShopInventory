@@ -27,9 +27,12 @@ public partial class ReportExportService
         "Reason", "Query", "Counted by", "Approved by", "Approved at"
     ];
 
-    public byte[] ExportVendingReconciliationToExcel(VendingReconciliationModel reconciliation, string scopeLabel)
+    /// <param name="reconciliation">The range as the API answered it.</param>
+    /// <param name="scopeLabel">What the title calls the warehouse choice.</param>
+    /// <param name="shops">Shop tills rather than vending: the title, and "Shop" where a vending sheet says "Depot".</param>
+    public byte[] ExportVendingReconciliationToExcel(VendingReconciliationModel reconciliation, string scopeLabel, bool shops = false)
     {
-        const string title = "Vending reconciliation";
+        var title = shops ? "Shop till reconciliation" : "Vending reconciliation";
         using var workbook = NewWorkbook(title);
         var ws = AddSheet(workbook, "Cash-ups");
         var lastCol = VendingReconciliationHeaders.Length;
@@ -49,7 +52,7 @@ public partial class ReportExportService
         var headerRow = row;
         for (var col = 0; col < lastCol; col++)
         {
-            ws.Cell(row, col + 1).Value = VendingReconciliationHeaders[col];
+            ws.Cell(row, col + 1).Value = shops && VendingReconciliationHeaders[col] == "Depot" ? "Shop" : VendingReconciliationHeaders[col];
         }
 
         StyleTableHeader(ws, row, lastCol);
@@ -104,7 +107,7 @@ public partial class ReportExportService
         }
 
         row = FinishTable(ws, headerRow, firstDataRow, row, lastCol,
-            "No vending cashier sold or was counted in these dates.");
+            shops ? "No shop till sold or was counted in these dates." : "No vending cashier sold or was counted in these dates.");
 
         // Applied after FinishTable, whose stripes would paint over a fill set during the loop.
         foreach (var shortRow in shortRows)

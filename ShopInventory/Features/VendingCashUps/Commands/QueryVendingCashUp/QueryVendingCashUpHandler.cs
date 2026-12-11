@@ -85,6 +85,6 @@ public sealed class QueryVendingCashUpHandler(
         }
 
         return await VendingCashUpSheets.BuildAsync(
-            db, cashUp.CashierUserId, cashUp.WarehouseCode, cashUp.BusinessDate, cashUp, actor.Id, cancellationToken);
+            db, cashUp.CashierUserId, cashUp.WarehouseCode, cashUp.BusinessDate, cashUp, cashUp.Source, actor.Id, cancellationToken);
     }
 }

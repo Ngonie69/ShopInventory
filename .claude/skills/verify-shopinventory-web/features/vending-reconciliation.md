@@ -1,11 +1,20 @@
 # Vending reconciliation (cash-ups)
 
-A vending cashier's end-of-day count held against their sales, and its approval.
-One cash-up per cashier (a `CartVendor` account), per depot warehouse, per day.
-Money is per currency (USD, ZiG) and never added across currencies.
+A till cashier's end-of-day count held against their sales, and its approval.
+One cash-up per cashier, per warehouse, per day: a vending cashier (a `CartVendor`
+account) at its depot warehouse, or a shop till (a `TillOperator`, or a `Cashier`
+pointed at a shop) at its shop's warehouse. Money is per currency (USD, ZiG) and
+never added across currencies.
 
 ## Sub-features
 
+- **Vending / Shop tills** switch in the filter bar. Vending is the default;
+  `?source=shop` opens on the shop tills. Under Shop tills the column, filter and
+  sheet say "Shop" where vending says "Depot", the shop's name stands where the
+  depot's does, Open cash-up is hidden (its cashier picker is vending accounts),
+  and the export is a "Shop till reconciliation" workbook. A shop till keys its
+  own count on the till (`PUT api/DesktopIntegration/cash-up`); an Admin or
+  Cashier can still open a shop row here and save a count or recount.
 - The week, month or today as rows of cashier-days: invoiced, counted (less the
   float, plus non-cash slips), banked, variance and status.
 - **Not cashed up**: a day with sales and no count shows "Not counted" and a dash,
@@ -35,6 +44,11 @@ and seed it — users by copying the `admin` row, sales by SQL, and the history 
 counts **through the API** (`PUT api/vending/cash-ups`, then `/approve` and
 `/query` as Admins) so the history went through the real handlers.
 
+For the Shop tills view, add a shop (`Shops`), a `TillOperator` with `ShopId` on
+it, a day of `KefalosShopTill` sales under its id, and a count keyed **as the
+till** (`PUT api/DesktopIntegration/cash-up` with its own token) so it shows
+"counted by" the till and an Admin can approve it.
+
 The script's day labels ("Thu 12 Nov", "Fri 13 Nov") and cashier names are that
 seed's; reseed, or edit them, for another day.
 
@@ -59,4 +73,7 @@ To prove the export, set `Browser.setDownloadBehavior` on the CDP session, click
   is disabled.
 - An Admin who saved a count sees Approve disabled with "another Admin has to
   approve it".
+- Under Shop tills, a shop row shows the shop's name, the till's own count is
+  "Awaiting approval", and an Admin approves it; switching back to Vending shows
+  the vending rows unchanged.
 - No console errors in any of the three sessions.

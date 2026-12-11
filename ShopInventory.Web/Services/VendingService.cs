@@ -35,14 +35,16 @@ public interface IVendingService
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Every vending cashier-day in a range with its count, or the reason the read failed. A day with no
-    /// count comes back as "not cashed up", with no counted figure and no variance.
+    /// Every till cashier-day in a range with its count, or the reason the read failed. A day with no
+    /// count comes back as "not cashed up", with no counted figure and no variance. <paramref name="source"/>
+    /// is <c>vending</c> (the default) or <c>shop</c>.
     /// </summary>
     Task<(VendingReconciliationModel? Reconciliation, string? Error)> GetReconciliationAsync(
         DateTime from,
         DateTime to,
         string? warehouseCode,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        string? source = null);
 
     /// <summary>One cashier's day for the capture form, counted or not.</summary>
     Task<(VendingCashUpSheetModel? Sheet, string? Error)> GetCashUpSheetAsync(
@@ -212,10 +214,15 @@ public class VendingService(
         DateTime from,
         DateTime to,
         string? warehouseCode,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? source = null)
     {
+        // Vending is left unnamed, so the page still reads an API deployed before shop tills counted.
         var url = $"api/vending/cash-ups?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}" +
-            (string.IsNullOrWhiteSpace(warehouseCode) ? string.Empty : $"&warehouseCode={Uri.EscapeDataString(warehouseCode)}");
+            (string.IsNullOrWhiteSpace(warehouseCode) ? string.Empty : $"&warehouseCode={Uri.EscapeDataString(warehouseCode)}") +
+            (string.IsNullOrWhiteSpace(source) || string.Equals(source, VendingCashUpSource.FilterVending, StringComparison.OrdinalIgnoreCase)
+                ? string.Empty
+                : $"&source={Uri.EscapeDataString(source.Trim().ToLowerInvariant())}");
         return SendCashUpAsync<VendingReconciliationModel>(
             () => httpClient.GetAsync(url, cancellationToken),
             "GET api/vending/cash-ups", "The reconciliation could not be loaded", cancellationToken);

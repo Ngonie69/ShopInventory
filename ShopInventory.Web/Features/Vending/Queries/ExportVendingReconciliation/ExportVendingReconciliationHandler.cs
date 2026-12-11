@@ -1,6 +1,7 @@
 using ErrorOr;
 using MediatR;
 using ShopInventory.Web.Common.Errors;
+using ShopInventory.Web.Models;
 using ShopInventory.Web.Services;
 
 namespace ShopInventory.Web.Features.Vending.Queries.ExportVendingReconciliation;
@@ -22,7 +23,9 @@ public sealed class ExportVendingReconciliationHandler(
         var from = request.From.Date;
         var to = request.To.Date < from ? from : request.To.Date;
 
-        var (reconciliation, error) = await vendingService.GetReconciliationAsync(from, to, request.WarehouseCode, cancellationToken);
+        var shops = string.Equals(request.Source, VendingCashUpSource.FilterShop, StringComparison.OrdinalIgnoreCase);
+        var (reconciliation, error) = await vendingService.GetReconciliationAsync(
+            from, to, request.WarehouseCode, cancellationToken, shops ? VendingCashUpSource.FilterShop : null);
         if (reconciliation is null)
         {
             return Errors.Vending.ReportFailed($"The reconciliation could not be read: {error}");
@@ -31,7 +34,7 @@ public sealed class ExportVendingReconciliationHandler(
         byte[] content;
         try
         {
-            content = await Task.Run(() => reportExport.ExportVendingReconciliationToExcel(reconciliation, request.ScopeLabel), cancellationToken);
+            content = await Task.Run(() => reportExport.ExportVendingReconciliationToExcel(reconciliation, request.ScopeLabel, shops), cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -39,9 +42,9 @@ public sealed class ExportVendingReconciliationHandler(
             return Errors.Vending.ReportFailed("The reconciliation workbook could not be written.");
         }
 
-        var scope = string.IsNullOrWhiteSpace(request.WarehouseCode) ? "All_depots" : request.WarehouseCode.Trim();
+        var scope = string.IsNullOrWhiteSpace(request.WarehouseCode) ? (shops ? "All_shops" : "All_depots") : request.WarehouseCode.Trim();
         return new ExportVendingReconciliationResult(
-            $"Vending_Reconciliation_{scope}_{from:yyyyMMdd}-{to:yyyyMMdd}.xlsx",
+            $"{(shops ? "Shop_Till" : "Vending")}_Reconciliation_{scope}_{from:yyyyMMdd}-{to:yyyyMMdd}.xlsx",
             content);
     }
 }

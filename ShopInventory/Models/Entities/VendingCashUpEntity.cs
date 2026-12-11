@@ -4,18 +4,20 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace ShopInventory.Models.Entities;
 
 /// <summary>
-/// One vending cashier's cash-up for one business day at one depot warehouse: the float they started
-/// with, the cash counted at the end, what the slips say for each non-cash tender, and what was banked.
+/// One till cashier's cash-up for one business day at one warehouse: the float they started with, the
+/// cash counted at the end, what the slips say for each non-cash tender, and what was banked. A vending
+/// depot's cart vendor and a shop till are counted alike; <see cref="Source"/> says which.
 /// </summary>
 /// <remarks>
 /// <para>
-/// A supervisor (a portal Cashier) keys it from the cashier's count and an Admin approves or queries it.
-/// Nobody approves a cash-up they keyed or edited. A variance in any currency or tender has to carry a
-/// written reason before it can be approved.
+/// A supervisor (a portal Cashier) keys a vending count from the cashier's count; a shop till keys its
+/// own. An Admin approves or queries either. Nobody approves a cash-up they keyed or edited. A variance
+/// in any currency or tender has to carry a written reason before it can be approved.
 /// </para>
 /// <para>
-/// The expected figures are the cashier's vending sales that day (<see cref="DesktopSaleEntity"/> rows
-/// under <c>KefalosVending</c>, by <see cref="DesktopSaleEntity.CreatedBy"/>, warehouse and
+/// The expected figures are the cashier's till sales that day (<see cref="DesktopSaleEntity"/> rows
+/// under <c>KefalosVending</c> or <c>KefalosShopTill</c> as <see cref="Source"/> says, by
+/// <see cref="DesktopSaleEntity.CreatedBy"/>, warehouse and
 /// <see cref="DesktopSaleEntity.DocDate"/>). They are copied onto the lines whenever the count is saved,
 /// so an approval is of the figures the counter saw; a sale that lands afterwards makes the approval
 /// refuse until the count is saved again against it.
@@ -30,18 +32,34 @@ public class VendingCashUpEntity
     [Key]
     public int Id { get; set; }
 
-    /// <summary>The vending account whose sales are being reconciled (a CartVendor user).</summary>
+    /// <summary>
+    /// The account whose sales are being reconciled: a CartVendor user, or a shop till's account (a
+    /// TillOperator, or a Cashier pointed at a shop).
+    /// </summary>
     public Guid CashierUserId { get; set; }
+
+    /// <summary>
+    /// The kind of till counted, one of <c>VendingCashUpSources</c>: "Vending" for a cart vendor's day
+    /// (<c>KefalosVending</c> sales), "Shop" for a shop till's (<c>KefalosShopTill</c> sales). Set when
+    /// the count is first saved, from the account, and never changed afterwards: the expected figures
+    /// are always read from the sales of this kind, so an account that later changes role keeps its
+    /// old counts as they were.
+    /// </summary>
+    [MaxLength(20)]
+    public string Source { get; set; } = "Vending";
 
     /// <summary>The cashier's username as it stood when the cash-up was keyed.</summary>
     [MaxLength(100)]
     public string CashierUsername { get; set; } = string.Empty;
 
-    /// <summary>The depot: the business partner the cashier sells on, as it stood when keyed.</summary>
+    /// <summary>
+    /// The depot, or the shop: the business partner the cashier sells on (a shop till's is its shop's),
+    /// as it stood when keyed.
+    /// </summary>
     [MaxLength(50)]
     public string? BusinessPartnerCode { get; set; }
 
-    /// <summary>The depot warehouse the cashier's sales drew on.</summary>
+    /// <summary>The depot or shop warehouse the cashier's sales drew on.</summary>
     [MaxLength(50)]
     public string WarehouseCode { get; set; } = string.Empty;
 
