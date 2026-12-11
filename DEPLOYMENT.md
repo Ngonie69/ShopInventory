@@ -340,6 +340,26 @@ services:
 
 **Note:** For multiple API instances, replace `InMemoryInventoryLockService` with Redis-based locking.
 
+## Split payments at the shop till
+
+A shop till sale may be paid with several tenders — part cash, part EcoCash — once
+`DesktopSales:SplitPaymentsEnabled` is turned on. It ships `false`, and the order matters, because three
+systems must be ready in turn:
+
+1. **Deploy the Fiscalisation platform** that accepts a receipt's `payments` list. A split sale's receipt
+   declares each money type with its amount; a platform from before it would sign the receipt as paid
+   one way.
+2. **Deploy this API.** Its migration `AddDesktopSalePayments` adds the `DesktopSalePayments` table;
+   nothing is backfilled, and every existing sale keeps reading as paid with its one tender. With the
+   switch still off, a sale sent with `payments` is refused (`DesktopSales.SplitPaymentsDisabled`, a 400
+   the till shows) and nothing is sold.
+3. **Turn it on**: `DesktopSales__SplitPaymentsEnabled=true` in the environment (or web.config), then
+   restart the API — the value is read at start-up. Tills read it from
+   `GET api/DesktopIntegration/sales/payment-options` and only then offer the choice.
+
+Turning it off again stops new split sales only; those already taken stay split and keep being
+fiscalised, settled and reported from their payments.
+
 ## Support
 
 - Documentation: See `/docs` folder

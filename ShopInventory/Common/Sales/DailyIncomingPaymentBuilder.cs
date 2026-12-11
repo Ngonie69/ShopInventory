@@ -79,9 +79,55 @@ public static class DailyIncomingPaymentBuilder
     /// <summary>
     /// What a till or vending sale paid, by tender.
     /// </summary>
-    /// <param name="sale">The sale, whose <c>PaymentMethod</c> decides the payment sum.</param>
-    public static TenderSplitResult SplitSale(DesktopSaleEntity sale) =>
-        SplitAmount(sale.PaymentMethod, sale.AmountPaid);
+    /// <param name="sale">
+    /// The sale, whose <c>PaymentMethod</c> decides the payment sum — or, for a sale paid several ways,
+    /// whose <see cref="DesktopSaleEntity.Payments"/> do, which must have been read with it.
+    /// </param>
+    /// <remarks>
+    /// A sale paid several ways is settled from its payments' amounts, which are net of change and add up
+    /// to its total: cash to CashSum, card and wallets to TransferSum, as a single-tender sale's would be.
+    /// One payment that maps to no SAP payment means leaves the whole sale unmapped, named in the reason —
+    /// settling the rest would book a sale as part paid when it was paid in full. A sale paid one way keeps
+    /// its <c>AmountPaid</c>, as it always has.
+    /// </remarks>
+    public static TenderSplitResult SplitSale(DesktopSaleEntity sale)
+    {
+        if (!SalePayments.IsSplit(sale.PaymentMethod))
+        {
+            return SplitAmount(sale.PaymentMethod, sale.AmountPaid);
+        }
+
+        if (sale.Payments.Count == 0)
+        {
+            return TenderSplitResult.NotMapped(
+                "The sale was paid several ways but its payments were not read, so it cannot be settled automatically.");
+        }
+
+        var split = new TenderSplit(0m, 0m, 0m);
+        foreach (var (payment, index) in SalePayments.Of(sale).Select((payment, index) => (payment, index)))
+        {
+            var part = SplitAmount(payment.Tender, payment.Amount);
+            if (!part.IsMapped)
+            {
+                return TenderSplitResult.NotMapped(
+                    $"Payment {index + 1} of {sale.Payments.Count} ({DescribeTender(payment)} {payment.Amount:0.00}): {part.Reason}");
+            }
+
+            split = split.Add(part.Split!.Value);
+        }
+
+        return TenderSplitResult.Mapped(split);
+    }
+
+    /// <summary>
+    /// Whether a sale's settlement lands in more than one payment sum — cash and transfer — so that
+    /// reducing it to what an invoice still owes would mean choosing which tender gave the refund.
+    /// </summary>
+    public static bool SpansSums(TenderSplit split) =>
+        (split.Cash != 0m ? 1 : 0) + (split.Transfer != 0m ? 1 : 0) + (split.Credit != 0m ? 1 : 0) > 1;
+
+    private static string DescribeTender(SalePayment payment) =>
+        string.IsNullOrWhiteSpace(payment.Tender) ? "no tender" : payment.Tender.Trim();
 
     /// <summary>
     /// Which tender an online van sale was paid in. The amount is decided later, from the SAP invoice.
@@ -139,12 +185,21 @@ public static class DailyIncomingPaymentBuilder
     }
 
     /// <summary>
-    /// Reduces a single-tender split so it applies no more than the invoice still owes.
+    /// Reduces a till or vending sale's split so it applies no more than the invoice still owes.
     /// </summary>
     /// <remarks>
-    /// Only used for a till or vending sale, which has one tender, so there is no choice about which
-    /// tender to reduce. The usual reason an invoice owes less than was paid is a credit memo raised
-    /// against it for a return, and the refund left the till as the same tender.
+    /// <para>
+    /// The usual reason an invoice owes less than was paid is a credit memo raised against it for a
+    /// return, or a single-tender sale's change: its <c>AmountPaid</c> is what was handed over.
+    /// </para>
+    /// <para>
+    /// A sale paid into one payment sum has no choice about which to reduce: the refund left the till as
+    /// the same tender. A split sale whose payments land in more than one (<see cref="SpansSums"/>) does
+    /// not record which tender a refund left as, so each sum is reduced in proportion to what it paid —
+    /// the same rule the reports use to net a credit on a split sale by tender, so SAP and the reports
+    /// agree. Its amounts are already net of change, so a split sale only reaches this when it was
+    /// credited or partly settled by hand.
+    /// </para>
     /// </remarks>
     public static TenderSplit CapTo(TenderSplit split, decimal openBalance)
     {
@@ -157,6 +212,12 @@ public static class DailyIncomingPaymentBuilder
         if (excess <= 0m)
         {
             return split;
+        }
+
+        if (SpansSums(split))
+        {
+            var shares = SalePayments.Apportion(openBalance, [split.Cash, split.Transfer, split.Credit]);
+            return new TenderSplit(shares[0], shares[1], shares[2]);
         }
 
         var credit = Math.Max(0m, split.Credit - excess);

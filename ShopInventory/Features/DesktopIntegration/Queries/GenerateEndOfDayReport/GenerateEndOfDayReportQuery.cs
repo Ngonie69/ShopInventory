@@ -1,5 +1,6 @@
 using ErrorOr;
 using MediatR;
+using ShopInventory.Features.DesktopIntegration.Queries.GetDesktopSales;
 
 namespace ShopInventory.Features.DesktopIntegration.Queries.GenerateEndOfDayReport;
 
@@ -127,6 +128,13 @@ public class IndividualSaleDto
     public string FiscalizationStatus { get; set; } = string.Empty;
     public string? PaymentMethod { get; set; }
     public decimal AmountPaid { get; set; }
+
+    /// <summary>
+    /// How the sale was paid: each tender of a split sale (<see cref="PaymentMethod"/> <c>Split</c>) with its
+    /// amount net of change, or one payment of its tender for <see cref="Amount"/>.
+    /// </summary>
+    public List<DesktopSalePaymentDto> Payments { get; set; } = new();
+
     public DateTime CreatedAt { get; set; }
 
     /// <summary>How much of <see cref="Amount"/> has been credited back, tax-inclusive; 0 when none has.</summary>

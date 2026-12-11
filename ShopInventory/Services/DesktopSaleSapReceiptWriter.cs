@@ -59,7 +59,9 @@ public sealed class DesktopSaleSapReceiptWriter(
 
         // No date window. These are rare, and a sale that was signed days after it was posted is exactly
         // the one this exists for.
+        // With its payments, which a rebuilt remark describes on a sale paid several ways.
         var owed = await context.DesktopSales
+            .Include(s => s.Payments)
             .Where(s => s.PostedBeforeReceiptAt != null &&
                         s.FiscalizationStatus == DesktopSaleFiscalizationStatus.Success &&
                         s.SapDocEntry != null &&

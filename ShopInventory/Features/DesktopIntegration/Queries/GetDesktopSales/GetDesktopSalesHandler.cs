@@ -173,13 +173,18 @@ public sealed class GetDesktopSalesHandler(
             // without recording what was handed over. It cannot ride in the IN list, so it is split
             // out — and when it is the only thing picked, the empty list makes the IN false and the
             // predicate reduces to the blanks alone.
+            //
+            // A split sale matches when any of its payments was in a tender picked.
             if (lift != FilterGroup.PaymentMethod && paymentMethods.Count > 0)
             {
                 var (named, blank) = SplitBlank(paymentMethods);
 
                 q = blank
-                    ? q.Where(s => s.PaymentMethod == null || s.PaymentMethod.Trim() == "" || named.Contains(s.PaymentMethod))
-                    : q.Where(s => s.PaymentMethod != null && named.Contains(s.PaymentMethod));
+                    ? q.Where(s => s.PaymentMethod == null || s.PaymentMethod.Trim() == "" || named.Contains(s.PaymentMethod)
+                                   || (s.PaymentMethod == SalePayments.Split && s.Payments.Any(p => named.Contains(p.Tender))))
+                    : q.Where(s => s.PaymentMethod != null
+                                   && (named.Contains(s.PaymentMethod)
+                                       || (s.PaymentMethod == SalePayments.Split && s.Payments.Any(p => named.Contains(p.Tender)))));
             }
 
             if (!string.IsNullOrEmpty(request.CardCode))
@@ -266,6 +271,9 @@ public sealed class GetDesktopSalesHandler(
                 s.FiscalizationRequiresReconciliation,
                 s.PostIssuedAtUtc,
                 s.PostedBeforeReceiptAt,
+                Payments = s.Payments
+                    .Select(p => new { p.Id, p.LineNum, p.Tender, p.Reference, p.Amount, p.Tendered })
+                    .ToList(),
                 Sale = new DesktopSaleListItemDto(
                 s.Id,
                 // Filled below, with the rest of what a method has to compute. The formatter cannot be
@@ -353,7 +361,17 @@ public sealed class GetDesktopSalesHandler(
                     nowUtc),
                 PostHeldUntilUtc = PostHeldUntil(row.Sale, row.PostIssuedAtUtc, nowUtc),
                 CreditedAmount = creditBySale.GetValueOrDefault(row.Sale.Id)?.Amount ?? 0m,
-                CreditNoteNumbers = creditBySale.GetValueOrDefault(row.Sale.Id)?.Numbers ?? []
+                CreditNoteNumbers = creditBySale.GetValueOrDefault(row.Sale.Id)?.Numbers ?? [],
+                Payments = SalePayments.Of(
+                        row.Sale.PaymentMethod,
+                        row.Sale.PaymentReference,
+                        row.Sale.TotalAmount,
+                        row.Payments
+                            .OrderBy(p => p.LineNum)
+                            .ThenBy(p => p.Id)
+                            .Select(p => new SalePayment(p.Tender, p.Reference, p.Amount, p.Tendered)))
+                    .Select(p => new DesktopSalePaymentDto(p.Tender, p.Reference, p.Amount, p.Tendered))
+                    .ToList()
             })
             .ToList();
 
@@ -522,10 +540,22 @@ public sealed class GetDesktopSalesHandler(
             .Select(g => new TextFacetRow(g.Key, g.Count()))
             .ToListAsync(cancellationToken);
 
+        // A sale paid one way under its tender; a split sale once under each tender it was paid in, and
+        // never under "Split", which is not a way of paying.
         var payment = await filtered(FilterGroup.PaymentMethod)
+            .WithOneTender()
             .GroupBy(s => s.PaymentMethod)
             .Select(g => new TextFacetRow(g.Key, g.Count()))
             .ToListAsync(cancellationToken);
+
+        payment.AddRange(await filtered(FilterGroup.PaymentMethod)
+            .WithSeveralTenders()
+            .SelectMany(s => s.Payments)
+            .Select(p => new { p.DesktopSaleId, p.Tender })
+            .Distinct()
+            .GroupBy(p => p.Tender)
+            .Select(g => new TextFacetRow(g.Key, g.Count()))
+            .ToListAsync(cancellationToken));
 
         var source = await filtered(FilterGroup.Source)
             .GroupBy(s => s.SourceSystem)

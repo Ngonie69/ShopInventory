@@ -76,6 +76,7 @@ using ShopInventory.Features.DesktopIntegration.Commands.UpdateDesktopSalesRevie
 using ShopInventory.Features.DesktopIntegration.Queries.GetDesktopSalesReviewSchedule;
 using ShopInventory.Features.DesktopIntegration.Commands.UpdatePostingDatePolicy;
 using ShopInventory.Features.DesktopIntegration.Queries.GetPostingDatePolicy;
+using ShopInventory.Features.DesktopIntegration.Queries.GetSalePaymentOptions;
 using ShopInventory.Features.DesktopIntegration.Queries.GetDesktopSalesReviewPdf;
 using ShopInventory.Features.DesktopIntegration.Queries.GetManagementSalesReport;
 using ShopInventory.Middleware;
@@ -1481,6 +1482,22 @@ public class DesktopIntegrationController(
                 userId.Value, await CallerAuditName.ResolveAsync(callerAccounts, User, cancellationToken), request.WeeklyEnabled, request.MonthlyEnabled, request.Recipients ?? []),
             cancellationToken);
 
+        return result.Match(value => Ok(value), errors => Problem(errors));
+    }
+
+    /// <summary>
+    /// How a till may take payment: whether a sale may be split across several tenders
+    /// (<c>DesktopSales:SplitPaymentsEnabled</c>), the most payments one sale may carry, and the tenders.
+    /// </summary>
+    /// <remarks>
+    /// The roles that may post a sale, since only a till that sells needs to know. A till asks before it
+    /// offers a split payment: while the answer is false, a sale sent with <c>payments</c> is refused.
+    /// </remarks>
+    [HttpGet("sales/payment-options")]
+    [Authorize(Roles = "Admin,ApiUser,TillOperator,CartVendor,Cashier,ADR,Sales")]
+    public async Task<IActionResult> GetSalePaymentOptions(CancellationToken cancellationToken)
+    {
+        var result = await mediator.Send(new GetSalePaymentOptionsQuery(), cancellationToken);
         return result.Match(value => Ok(value), errors => Problem(errors));
     }
 

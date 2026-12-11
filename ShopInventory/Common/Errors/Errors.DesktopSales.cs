@@ -108,6 +108,33 @@ public static partial class Errors
             var other => other
         };
 
+        /// <summary>
+        /// A till sent a sale paid several ways while <c>DesktopSales:SplitPaymentsEnabled</c> is off.
+        /// </summary>
+        /// <remarks>
+        /// A Validation error, so a 400 the till shows, for the reason <see cref="FiscalisationRequired"/>
+        /// gives. The switch is off until the fiscalisation platform can declare several payments on one
+        /// receipt; a split sale signed before then would tell ZIMRA it was paid one way.
+        /// </remarks>
+        public static Error SplitPaymentsDisabled =>
+            Error.Validation("DesktopSales.SplitPaymentsDisabled",
+                "This sale was sent paid with several tenders, but split payments are switched off on the "
+                + "server. Nothing was sold. Take the sale with one tender, or ask an administrator to turn "
+                + "split payments on.");
+
+        /// <summary>
+        /// A split sale's payments are further from the sale's total than the till and the server can
+        /// round apart.
+        /// </summary>
+        /// <remarks>
+        /// Refused before any stock is taken or receipt signed, so the cashier can correct the amounts and
+        /// send the sale again under the same reference.
+        /// </remarks>
+        public static Error PaymentsDoNotAddUp(decimal paid, decimal total) =>
+            Error.Validation("DesktopSales.PaymentsDoNotAddUp",
+                $"The payments add up to {paid:0.00} but the sale comes to {total:0.00}. Split payments must "
+                + $"add up to the sale's total within {Sales.SalePayments.Tolerance:0.00}. Nothing was sold.");
+
         public static Error ConsolidationFailed(string cardCode, string message) =>
             Error.Failure("DesktopSales.ConsolidationFailed",
                 $"Consolidation failed for {cardCode}: {message}");

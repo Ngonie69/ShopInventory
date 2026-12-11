@@ -46,6 +46,7 @@ public sealed class DesktopSaleFiscalisationSweep(
 
         var pending = await context.DesktopSales
             .Include(s => s.Lines)
+            .Include(s => s.Payments)
             .Where(s => s.DocDate >= cutoff &&
                         sweptSources.Contains(s.SourceSystem) &&
                         // Failed as well as Pending. A failure sets Failed, so selecting on Pending

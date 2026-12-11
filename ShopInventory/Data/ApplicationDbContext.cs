@@ -259,6 +259,7 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
   public DbSet<DesktopSaleEntity> DesktopSales { get; set; }
   public DbSet<DesktopCreditNoteEntity> DesktopCreditNotes { get; set; }
   public DbSet<DesktopSaleLineEntity> DesktopSaleLines { get; set; }
+  public DbSet<DesktopSalePaymentEntity> DesktopSalePayments { get; set; }
   public DbSet<SaleConsolidationEntity> SaleConsolidations { get; set; }
   public DbSet<SaleInvoiceCostEntity> SaleInvoiceCosts { get; set; }
   public DbSet<SaleInvoiceCostLineEntity> SaleInvoiceCostLines { get; set; }
@@ -2519,6 +2520,24 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
         t.HasCheckConstraint("CK_DesktopSales_TotalAmount_NonNegative", "\"TotalAmount\" >= 0");
         t.HasCheckConstraint("CK_DesktopSales_VatAmount_NonNegative", "\"VatAmount\" >= 0");
         t.HasCheckConstraint("CK_DesktopSales_AmountPaid_NonNegative", "\"AmountPaid\" >= 0");
+      });
+
+      // A split sale's tenders go with it. Only ever deleted alongside the sale; nothing edits them.
+      entity.HasMany(s => s.Payments)
+            .WithOne(p => p.Sale)
+            .HasForeignKey(p => p.DesktopSaleId)
+            .OnDelete(DeleteBehavior.Cascade);
+    });
+
+    // Desktop Sale Payment — one tender of a sale paid several ways.
+    modelBuilder.Entity<DesktopSalePaymentEntity>(entity =>
+    {
+      entity.ToTable("DesktopSalePayments");
+      entity.HasKey(e => e.Id);
+
+      entity.ToTable(t =>
+      {
+        t.HasCheckConstraint("CK_DesktopSalePayments_Amount_Positive", "\"Amount\" > 0");
       });
     });
 

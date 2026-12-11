@@ -129,8 +129,14 @@ public sealed class GetManagementSalesReportHandler(
 
     // ── Reading ────────────────────────────────────────────────────────────────────────────────────
 
+    /// <remarks>
+    /// A sale paid several ways is a cell per tender, each with that tender's amount and share of the VAT
+    /// (<see cref="SalePayments.ByTender"/>). It counts once in every roll-up but the one by tender, which
+    /// counts it under each tender that paid part of it (<see cref="Cell.TenderSales"/>).
+    /// </remarks>
     private static async Task<List<Cell>> CellsAsync(IQueryable<DesktopSaleEntity> sales, CancellationToken cancellationToken) =>
         (await sales
+            .WithOneTender()
             .GroupBy(s => new
             {
                 s.Currency,
@@ -171,36 +177,91 @@ public sealed class GetManagementSalesReportHandler(
             c.RouteCustomerId,
             c.SalesCount,
             c.TotalAmount,
-            c.VatAmount))
+            c.VatAmount)
+        {
+            TenderSales = c.SalesCount
+        })
+        .Concat(await SplitCellsAsync(sales, cancellationToken))
         .ToList();
+
+    private static async Task<List<Cell>> SplitCellsAsync(IQueryable<DesktopSaleEntity> sales, CancellationToken cancellationToken)
+    {
+        var split = await sales
+            .WithSeveralTenders()
+            .Select(s => new
+            {
+                s.Id,
+                s.Currency,
+                DocDate = s.PostingDate ?? s.DocDate,
+                s.WarehouseCode,
+                s.CardCode,
+                s.SourceSystem,
+                s.CreatedBy,
+                s.PaymentMethod,
+                s.CostCentreCode,
+                s.RouteCustomerId,
+                s.TotalAmount,
+                s.VatAmount
+            })
+            .ToListAsync(cancellationToken);
+
+        if (split.Count == 0)
+        {
+            return [];
+        }
+
+        var payments = await SalePayments.ForSalesAsync(sales, cancellationToken);
+
+        return split
+            .SelectMany(s => SalePayments
+                .ByTender(SalePayments.Of(s.PaymentMethod, null, s.TotalAmount, payments.GetValueOrDefault(s.Id)), s.VatAmount)
+                .Select(share => new Cell(
+                    CurrencyKey(s.Currency),
+                    s.DocDate.Date,
+                    s.WarehouseCode ?? string.Empty,
+                    s.CardCode?.Trim() ?? string.Empty,
+                    s.SourceSystem ?? string.Empty,
+                    s.CreatedBy ?? string.Empty,
+                    share.Tender,
+                    s.CostCentreCode?.Trim() ?? string.Empty,
+                    s.RouteCustomerId,
+                    share.CountsSale ? 1 : 0,
+                    share.Amount,
+                    share.VatAmount)
+                {
+                    TenderSales = 1
+                }))
+            .ToList();
+    }
 
     // ── Credits ────────────────────────────────────────────────────────────────────────────────────
 
     /// <summary>
     /// The period's cells with each credited sale beside the cell it was counted in: a cell of no sales
     /// and no takings, only what was credited. Every roll-up then states its credits by summing, because
-    /// a credit lands in exactly the groups its sale did.
+    /// a credit lands in exactly the groups its sale did. A credit on a split sale is shared across its
+    /// tenders in proportion to what each paid, and counted once.
     /// </summary>
     private static List<Cell> WithCredits(List<Cell> cells, List<CreditedSale> credited)
     {
-        cells.AddRange(credited.Select(sale => new Cell(
+        cells.AddRange(credited.SelectMany(sale => sale.CreditByTender().Select(share => new Cell(
             CurrencyKey(sale.Currency),
             sale.DocDate.Date,
             sale.WarehouseCode ?? string.Empty,
             sale.CardCode?.Trim() ?? string.Empty,
             sale.SourceSystem ?? string.Empty,
             sale.CreatedBy ?? string.Empty,
-            TenderTypes.ReportingName(sale.PaymentMethod),
+            share.Tender,
             sale.CostCentreCode?.Trim() ?? string.Empty,
             sale.RouteCustomerId,
             0,
             0m,
             0m)
         {
-            CreditedAmount = sale.CreditedAmount,
-            CreditedSales = 1,
-            FullyCredited = sale.IsFullyCredited ? 1 : 0
-        }));
+            CreditedAmount = share.Amount,
+            CreditedSales = share.CountsSale ? 1 : 0,
+            FullyCredited = share.CountsSale && sale.IsFullyCredited ? 1 : 0
+        })));
 
         return cells;
     }
@@ -556,7 +617,8 @@ public sealed class GetManagementSalesReportHandler(
                 key => margin.For(currency, Dimension.CostCentre, key)),
             Breakdown(current, previous, total, c => c.CreatedBy, key => (OperatorLabel(key, labels), null),
                 key => margin.For(currency, Dimension.Operator, key)),
-            Breakdown(current, previous, total, c => c.PaymentMethod, key => (key, null), _ => null),
+            // By tender a split sale counts under each tender that paid part of it.
+            Breakdown(current, previous, total, c => c.PaymentMethod, key => (key, null), _ => null, c => c.TenderSales),
             byVendor,
             lapsed,
             byItem,
@@ -688,11 +750,14 @@ public sealed class GetManagementSalesReportHandler(
         decimal total,
         Func<Cell, string> key,
         Func<string, (string Label, string? Hint)> label,
-        Func<string, MarginFigure?> marginFor)
+        Func<string, MarginFigure?> marginFor,
+        Func<Cell, int>? count = null)
     {
+        count ??= c => c.SalesCount;
+
         var before = previous
             .GroupBy(key, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => (Count: g.Sum(c => c.SalesCount), Total: g.Sum(c => c.TotalAmount)), StringComparer.OrdinalIgnoreCase);
+            .ToDictionary(g => g.Key, g => (Count: g.Sum(count), Total: g.Sum(c => c.TotalAmount)), StringComparer.OrdinalIgnoreCase);
 
         var now = current
             .GroupBy(key, StringComparer.OrdinalIgnoreCase)
@@ -713,7 +778,7 @@ public sealed class GetManagementSalesReportHandler(
                     rowKey,
                     rowLabel,
                     hint,
-                    cells.Sum(c => c.SalesCount),
+                    cells.Sum(count),
                     rowTotal,
                     rowTotal - cells.Sum(c => c.VatAmount),
                     Share(rowTotal, total),
@@ -754,6 +819,12 @@ public sealed class GetManagementSalesReportHandler(
         public int CreditedSales { get; init; }
 
         public int FullyCredited { get; init; }
+
+        /// <summary>
+        /// The sales the breakdown by tender counts here: <see cref="SalesCount"/> for sales paid one way, one
+        /// on every tender's cell of a split sale.
+        /// </summary>
+        public int TenderSales { get; init; }
     }
 
     private sealed record ItemCell(

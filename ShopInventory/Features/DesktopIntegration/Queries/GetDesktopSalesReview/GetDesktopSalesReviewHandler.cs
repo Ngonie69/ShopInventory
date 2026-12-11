@@ -176,8 +176,14 @@ public sealed class GetDesktopSalesReviewHandler(ApplicationDbContext db, IMedia
         return SaleBusinesses.Counters.Where(present.Contains).ToList();
     }
 
+    /// <remarks>
+    /// A sale paid several ways is a cell per tender, each with that tender's amount and share of the VAT,
+    /// and counted once, on its largest: a shop's cash is then the cash it took, and its sales the sales it
+    /// made. Its payments add up to its total, so it is never short.
+    /// </remarks>
     private static async Task<List<Cell>> CellsAsync(IQueryable<DesktopSaleEntity> sales, CancellationToken cancellationToken) =>
         (await sales
+            .WithOneTender()
             .GroupBy(s => new { s.Currency, s.WarehouseCode, DocDate = s.PostingDate ?? s.DocDate, s.SourceSystem, s.PaymentMethod, s.CreatedBy })
             .Select(g => new
             {
@@ -205,7 +211,50 @@ public sealed class GetDesktopSalesReviewHandler(ApplicationDbContext db, IMedia
             c.TotalAmount,
             c.VatAmount,
             c.ShortTendered))
+        .Concat(await SplitCellsAsync(sales, cancellationToken))
         .ToList();
+
+    private static async Task<List<Cell>> SplitCellsAsync(IQueryable<DesktopSaleEntity> sales, CancellationToken cancellationToken)
+    {
+        var split = await sales
+            .WithSeveralTenders()
+            .Select(s => new
+            {
+                s.Id,
+                s.Currency,
+                s.WarehouseCode,
+                DocDate = s.PostingDate ?? s.DocDate,
+                s.SourceSystem,
+                s.CreatedBy,
+                s.PaymentMethod,
+                s.TotalAmount,
+                s.VatAmount
+            })
+            .ToListAsync(cancellationToken);
+
+        if (split.Count == 0)
+        {
+            return [];
+        }
+
+        var payments = await SalePayments.ForSalesAsync(sales, cancellationToken);
+
+        return split
+            .SelectMany(s => SalePayments
+                .ByTender(SalePayments.Of(s.PaymentMethod, null, s.TotalAmount, payments.GetValueOrDefault(s.Id)), s.VatAmount)
+                .Select(share => new Cell(
+                    CurrencyKey(s.Currency),
+                    s.WarehouseCode ?? string.Empty,
+                    s.DocDate.Date,
+                    s.SourceSystem ?? string.Empty,
+                    share.Tender,
+                    s.CreatedBy ?? string.Empty,
+                    share.CountsSale ? 1 : 0,
+                    share.Amount,
+                    share.VatAmount,
+                    0m)))
+            .ToList();
+    }
 
     private static async Task<List<HourCell>> ShopHoursAsync(IQueryable<DesktopSaleEntity> sales, CancellationToken cancellationToken) =>
         (await sales
@@ -248,6 +297,24 @@ public sealed class GetDesktopSalesReviewHandler(ApplicationDbContext db, IMedia
     /// outlier off the list before the comparison is made.
     /// </remarks>
     private static async Task<List<LargeCandidate>> LargestSalesAsync(
+        IQueryable<DesktopSaleEntity> sales, CancellationToken cancellationToken)
+    {
+        var candidates = await LargestCandidatesAsync(sales, cancellationToken);
+
+        // A sale paid several ways is labelled with its tenders, "Cash + Ecocash".
+        var splitIds = candidates.Where(c => SalePayments.IsSplit(c.PaymentMethod)).Select(c => c.Id).ToList();
+        if (splitIds.Count == 0)
+        {
+            return candidates;
+        }
+
+        var payments = await SalePayments.ForSalesAsync(sales.Where(s => splitIds.Contains(s.Id)), cancellationToken);
+        return candidates
+            .Select(c => payments.TryGetValue(c.Id, out var paid) ? c with { PaymentMethod = SalePayments.Describe(paid) } : c)
+            .ToList();
+    }
+
+    private static async Task<List<LargeCandidate>> LargestCandidatesAsync(
         IQueryable<DesktopSaleEntity> sales, CancellationToken cancellationToken) =>
         (await sales
             .OrderByDescending(s => s.TotalAmount)

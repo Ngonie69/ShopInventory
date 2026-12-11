@@ -1298,7 +1298,31 @@ public class DesktopSaleDto
     /// <summary>Whether the credits give back the whole sale, to the cent — the API's own rule.</summary>
     public bool IsFullyCredited => CreditedAmount > 0m && CreditedAmount >= Math.Abs(TotalAmount) - 0.01m;
 
+    /// <summary>
+    /// How the sale was paid: each tender of a sale paid several ways (<see cref="PaymentMethod"/>
+    /// <c>Split</c>) with its amount net of change, or one payment of its tender for its total. Empty only
+    /// from an API older than split payments.
+    /// </summary>
+    public List<DesktopSalePaymentDto> Payments { get; set; } = new();
+
+    /// <summary>Whether the sale was paid with several tenders.</summary>
+    public bool IsSplitPayment => Payments.Count > 1
+        || string.Equals(PaymentMethod?.Trim(), "Split", StringComparison.OrdinalIgnoreCase);
+
     public List<DesktopSaleLineDto> Lines { get; set; } = new();
+}
+
+/// <summary>One way a sale was paid. Mirrors the API's <c>DesktopSalePaymentDto</c>.</summary>
+public class DesktopSalePaymentDto
+{
+    public string? PaymentMethod { get; set; }
+    public string? PaymentReference { get; set; }
+
+    /// <summary>What this tender paid toward the sale, net of change.</summary>
+    public decimal Amount { get; set; }
+
+    /// <summary>What was handed over in it, when more than the amount; cash on a split sale only.</summary>
+    public decimal? Tendered { get; set; }
 }
 
 /// <summary>

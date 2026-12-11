@@ -534,12 +534,22 @@ public class DesktopSaleEntity
     [MaxLength(50)]
     public string? CostCentreCode { get; set; }
 
+    /// <summary>
+    /// The tender, in its canonical spelling, or <c>Split</c> for a sale paid several ways — whose tenders
+    /// are then in <see cref="Payments"/>. Read through <see cref="Common.Sales.SalePayments.Of(DesktopSaleEntity)"/>
+    /// wherever money is grouped by tender.
+    /// </summary>
     [MaxLength(50)]
     public string? PaymentMethod { get; set; }
 
+    /// <summary>The wallet or slip reference of a single-tender sale; null on a split sale, whose payments carry their own.</summary>
     [MaxLength(100)]
     public string? PaymentReference { get; set; }
 
+    /// <summary>
+    /// What the customer handed over, change included. On a split sale, the sum of each payment's
+    /// tendered amount, or its amount where none was tendered.
+    /// </summary>
     [Column(TypeName = "decimal(18,2)")]
     public decimal AmountPaid { get; set; }
 
@@ -551,4 +561,11 @@ public class DesktopSaleEntity
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public List<DesktopSaleLineEntity> Lines { get; set; } = new();
+
+    /// <summary>
+    /// The tenders of a split sale, in the order the till sent them; empty for a sale paid one way. Not
+    /// loaded unless asked for — include it wherever <see cref="Common.Sales.SalePayments.Of(DesktopSaleEntity)"/>
+    /// is read from an entity.
+    /// </summary>
+    public List<DesktopSalePaymentEntity> Payments { get; set; } = new();
 }

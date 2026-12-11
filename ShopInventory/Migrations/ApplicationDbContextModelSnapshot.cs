@@ -2442,6 +2442,46 @@ namespace ShopInventory.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ShopInventory.Models.Entities.DesktopSalePaymentEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("DesktopSaleId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("LineNum")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Tender")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<decimal?>("Tendered")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DesktopSaleId", "LineNum")
+                        .IsUnique();
+
+                    b.ToTable("DesktopSalePayments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DesktopSalePayments_Amount_Positive", "\"Amount\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("ShopInventory.Models.Entities.DocumentAttachmentEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -10275,6 +10315,17 @@ namespace ShopInventory.Migrations
                     b.Navigation("Sale");
                 });
 
+            modelBuilder.Entity("ShopInventory.Models.Entities.DesktopSalePaymentEntity", b =>
+                {
+                    b.HasOne("ShopInventory.Models.Entities.DesktopSaleEntity", "Sale")
+                        .WithMany("Payments")
+                        .HasForeignKey("DesktopSaleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Sale");
+                });
+
             modelBuilder.Entity("ShopInventory.Models.Entities.DocumentAttachmentEntity", b =>
                 {
                     b.HasOne("ShopInventory.Models.User", "UploadedByUser")
@@ -11084,6 +11135,8 @@ namespace ShopInventory.Migrations
             modelBuilder.Entity("ShopInventory.Models.Entities.DesktopSaleEntity", b =>
                 {
                     b.Navigation("Lines");
+
+                    b.Navigation("Payments");
                 });
 
             modelBuilder.Entity("ShopInventory.Models.Entities.FactoryTransferEntity", b =>

@@ -383,8 +383,11 @@ public partial class ShopSales
         _ => ("Waiting to post", "ssl-tag-warn")
     };
 
+    // A split sale names its tenders, "Cash + Ecocash", rather than the header's "Split".
     private static string Payment(DesktopSaleDto sale) =>
-        string.IsNullOrWhiteSpace(sale.PaymentMethod) ? "—" : sale.PaymentMethod!;
+        sale.IsSplitPayment && sale.Payments.Count > 1
+            ? string.Join(" + ", sale.Payments.Select(p => p.PaymentMethod).Distinct(StringComparer.OrdinalIgnoreCase))
+            : string.IsNullOrWhiteSpace(sale.PaymentMethod) ? "—" : sale.PaymentMethod!;
 
     private string ListSummary
     {

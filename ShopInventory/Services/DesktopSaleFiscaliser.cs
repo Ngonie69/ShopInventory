@@ -92,7 +92,7 @@ public sealed class DesktopSaleFiscaliser(
             var result = await fiscalizationService.FiscalizePreSapInvoiceAsync(
                 invoiceDto,
                 sale.ExternalReferenceId!,
-                paymentType: TenderTypes.ToMoneyType(sale.PaymentMethod),
+                payments: Payments(sale),
                 printForm: printForm,
                 source: FiscalReceiptSource.ForSale(sale.SourceSystem, sale.WarehouseCode),
                 cancellationToken: cancellationToken);
@@ -145,6 +145,39 @@ public sealed class DesktopSaleFiscaliser(
         {
             await NotifyFailedAsync(sale, cancellationToken);
         }
+    }
+
+    /// <summary>
+    /// How the receipt declares the sale was paid: its tender, or each payment of a split sale with its
+    /// amount net of change.
+    /// </summary>
+    /// <remarks>
+    /// A split sale is only declared from its stored payments. One read without them — a caller that left
+    /// out <c>Include(s =&gt; s.Payments)</c> — would otherwise be declared as one payment, so it throws, and
+    /// the sale is marked Failed for the sweep or a person to send again with its payments read.
+    /// </remarks>
+    internal static IReadOnlyList<FiscalPayment>? Payments(DesktopSaleEntity sale)
+    {
+        if (!SalePayments.IsSplit(sale.PaymentMethod))
+        {
+            return FiscalPayment.OneWay(TenderTypes.ToMoneyType(sale.PaymentMethod));
+        }
+
+        if (sale.Payments.Count == 0)
+        {
+            throw new InvalidOperationException(
+                $"Sale {sale.ExternalReferenceId} was paid several ways but its payments were not read, so it "
+                + "cannot be declared. Nothing was signed.");
+        }
+
+        return SalePayments.Of(sale)
+            .Select(payment => new FiscalPayment(
+                TenderTypes.ToMoneyType(payment.Tender)
+                    ?? throw new InvalidOperationException(
+                        $"Sale {sale.ExternalReferenceId} has a payment in '{payment.Tender}', which has no ZIMRA "
+                        + "money type. Nothing was signed."),
+                payment.Amount))
+            .ToList();
     }
 
     /// <summary>The document a sale's receipt is filed from. The receipt's lines are derived from it.</summary>

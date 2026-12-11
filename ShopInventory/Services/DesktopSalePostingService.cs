@@ -92,6 +92,7 @@ public sealed class DesktopSalePostingService(
 
         var pending = await context.DesktopSales
             .Include(s => s.Lines)
+            .Include(s => s.Payments)
             .Where(inReach)
             .Where(s => s.SourceSystem != null &&
                         SaleSourceSystems.PostedByDesktopSaleJob.Contains(s.SourceSystem) &&
@@ -238,6 +239,7 @@ public sealed class DesktopSalePostingService(
     {
         var sale = await context.DesktopSales
             .Include(s => s.Lines)
+            .Include(s => s.Payments)
             .FirstOrDefaultAsync(s => s.Id == saleId, cancellationToken);
 
         if (sale is null ||

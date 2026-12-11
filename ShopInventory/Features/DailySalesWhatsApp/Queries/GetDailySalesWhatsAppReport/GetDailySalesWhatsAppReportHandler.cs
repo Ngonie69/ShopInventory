@@ -374,22 +374,45 @@ public sealed class GetDailySalesWhatsAppReportHandler(
     /// <summary>One warehouse, business partner, currency and tender's sales for the day.</summary>
     internal sealed record Takings(string Warehouse, string Partner, string? Currency, string? PaymentMethod, int SalesCount, decimal Total);
 
+    /// <remarks>
+    /// A sale paid several ways is a row per tender, each with that tender's money, and counted once — on
+    /// its largest tender — so the counter's sale count is still the sales it made.
+    /// </remarks>
     private static async Task<List<Takings>> TakingsAsync(
-        IQueryable<DesktopSaleEntity> sales, CancellationToken cancellationToken) =>
-        (await sales
-            .GroupBy(sale => new { sale.WarehouseCode, sale.CardCode, sale.Currency, sale.PaymentMethod })
-            .Select(group => new
-            {
-                group.Key.WarehouseCode,
-                group.Key.CardCode,
-                group.Key.Currency,
-                group.Key.PaymentMethod,
-                Count = group.Count(),
-                Total = group.Sum(sale => sale.TotalAmount)
-            })
-            .ToListAsync(cancellationToken))
-        .Select(group => new Takings(WarehouseKey(group.WarehouseCode), PartnerKey(group.CardCode), group.Currency, group.PaymentMethod, group.Count, group.Total))
-        .ToList();
+        IQueryable<DesktopSaleEntity> sales, CancellationToken cancellationToken)
+    {
+        var takings = (await sales
+                .WithOneTender()
+                .GroupBy(sale => new { sale.WarehouseCode, sale.CardCode, sale.Currency, sale.PaymentMethod })
+                .Select(group => new
+                {
+                    group.Key.WarehouseCode,
+                    group.Key.CardCode,
+                    group.Key.Currency,
+                    group.Key.PaymentMethod,
+                    Count = group.Count(),
+                    Total = group.Sum(sale => sale.TotalAmount)
+                })
+                .ToListAsync(cancellationToken))
+            .Select(group => new Takings(WarehouseKey(group.WarehouseCode), PartnerKey(group.CardCode), group.Currency, group.PaymentMethod, group.Count, group.Total))
+            .ToList();
+
+        var split = await sales
+            .WithSeveralTenders()
+            .Select(sale => new { sale.Id, sale.WarehouseCode, sale.CardCode, sale.Currency, sale.PaymentMethod, sale.TotalAmount })
+            .ToListAsync(cancellationToken);
+
+        if (split.Count > 0)
+        {
+            var payments = await SalePayments.ForSalesAsync(sales, cancellationToken);
+            takings.AddRange(split.SelectMany(sale => SalePayments
+                .ByTender(SalePayments.Of(sale.PaymentMethod, null, sale.TotalAmount, payments.GetValueOrDefault(sale.Id)), 0m)
+                .Select(share => new Takings(
+                    WarehouseKey(sale.WarehouseCode), PartnerKey(sale.CardCode), sale.Currency, share.Tender, share.CountsSale ? 1 : 0, share.Amount))));
+        }
+
+        return takings;
+    }
 
     /// <summary>
     /// One block of the counter section. The four till tenders are always listed, a zero included, so the
