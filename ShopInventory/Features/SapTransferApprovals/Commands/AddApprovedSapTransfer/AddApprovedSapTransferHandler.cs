@@ -133,6 +133,9 @@ public sealed class AddApprovedSapTransferHandler(
             }
 
             var linked = new List<(int DocEntry, InventoryTransferRequest? Request)>();
+            // Set when the add found every pick complete and every picked batch in stock: SAP's refusal
+            // of the picks after that is not about a missing pick, and is not described as one.
+            string? picksConfirmedIn = null;
             if (!isRequest)
             {
                 // SAP refuses the whole transfer for one batch-managed line without a complete pick, so
@@ -155,9 +158,15 @@ public sealed class AddApprovedSapTransferHandler(
                     linked.Add((requestDocEntry, held.Value));
                 }
 
-                if (await RefuseIfTillSalesWouldBeTakenAsync(draft, cancellationToken) is { } refusal)
+                var stock = await CheckSourceStockAsync(draft, cancellationToken);
+                if (stock.Refusal is { } refusal)
                 {
                     return refusal;
+                }
+
+                if (management is not null && stock.BatchesConfirmed)
+                {
+                    picksConfirmedIn = draft.FromWarehouse;
                 }
             }
 
@@ -178,7 +187,7 @@ public sealed class AddApprovedSapTransferHandler(
                 logger.LogWarning(rejected, "SAP refused to add {Kind} draft {DraftEntry}", kind, draft.DocEntry);
                 await TryAuditAsync(command, draft, false, $"SAP refused: {rejected.SapMessage}");
                 return !isRequest && SapTransferApprovalProjection.IsSelectionRefusal(rejected.SapMessage)
-                    ? Errors.SapTransferApproval.SelectionRefusedBySap(rejected.SapMessage)
+                    ? Errors.SapTransferApproval.SelectionRefusedBySap(rejected.SapMessage, picksConfirmedIn)
                     : Errors.SapTransferApproval.SapRejected(rejected.SapMessage, kind);
             }
             catch (Exception exception)
@@ -427,18 +436,34 @@ public sealed class AddApprovedSapTransferHandler(
     }
 
     /// <summary>
-    /// Refuses the add when the transfer would take units a till has sold out of the source warehouse
-    /// and SAP has not yet invoiced — the check a transfer request conversion makes, for the same reason.
+    /// Measures the draft against the source warehouse before SAP does: every picked batch must still
+    /// hold what the draft takes from it, and a transfer out of a till's warehouse must not take units a
+    /// till sold that SAP has not invoiced yet — the check a transfer request conversion makes.
     /// </summary>
+    /// <returns>
+    /// The refusal, if any; and whether the draft's batch picks were read against the warehouse and all
+    /// found in stock, so a refusal SAP still makes is known not to be about them.
+    /// </returns>
     /// <remarks>
-    /// The till claims are a local read and are asked first, so a draft out of a warehouse no till sells
-    /// from costs nothing more. A stock read that fails refuses rather than adds.
+    /// <para>A pick on a draft reserves nothing. The batch can go out on another document between the
+    /// B1 user picking it and the add, and SAP's refusal then names neither the batch nor the line. On
+    /// 2026-12-11 SAP refused draft 98860 (DISPYOG → KEFSHOP) with -4014, "Cannot add row without
+    /// complete selection of batch/serial numbers", although every line was fully picked, and the add
+    /// told the user to pick batches the drawer showed picked. The batches are read live, never from a
+    /// snapshot, and a short one is named with what the warehouse holds.</para>
+    ///
+    /// <para>The stock is read only when the draft carries a pick or a till sells one of its items from
+    /// the source warehouse; the till claims are a local read and are asked first. A short batch always
+    /// refuses: SAP will not take a batch below zero. An item short with no batch named refuses only
+    /// out of a till's warehouse, as before — otherwise SAP decides, in its own words. A read that fails
+    /// refuses only where tills are involved; elsewhere SAP decides.</para>
     /// </remarks>
-    private async Task<Error?> RefuseIfTillSalesWouldBeTakenAsync(
+    private async Task<(Error? Refusal, bool BatchesConfirmed)> CheckSourceStockAsync(
         SAPStockTransferDraft draft,
         CancellationToken cancellationToken)
     {
-        // In the inventory unit, which is what the till claims and SAP's stock count in.
+        // In the inventory unit, which is what the till claims, SAP's stock and a draft's batch picks
+        // count in.
         var transfer = new CreateInventoryTransferRequest
         {
             FromWarehouse = draft.FromWarehouse,
@@ -449,10 +474,18 @@ public sealed class AddApprovedSapTransferHandler(
                     ItemCode = line.ItemCode,
                     Quantity = line.InventoryQuantity is > 0 ? line.InventoryQuantity.Value : line.Quantity,
                     FromWarehouseCode = line.FromWarehouseCode ?? draft.FromWarehouse,
-                    ToWarehouseCode = line.WarehouseCode ?? draft.ToWarehouse
+                    ToWarehouseCode = line.WarehouseCode ?? draft.ToWarehouse,
+                    BatchNumbers = line.BatchNumbers is { Count: > 0 } batches
+                        ? batches
+                            .Where(batch => !string.IsNullOrWhiteSpace(batch.BatchNumber))
+                            .Select(batch => new TransferBatchRequest { BatchNumber = batch.BatchNumber, Quantity = batch.Quantity })
+                            .ToList()
+                        : null
                 })
                 .ToList()
         };
+
+        var picked = transfer.Lines.Any(line => line.BatchNumbers is { Count: > 0 });
 
         var anyHeld = false;
         foreach (var source in transfer.Lines
@@ -467,28 +500,70 @@ public sealed class AddApprovedSapTransferHandler(
             }
         }
 
-        if (!anyHeld)
+        if (!picked && !anyHeld)
         {
-            return null;
+            return (null, false);
         }
 
         var validation = await stockValidation.ValidateInventoryTransferStockAsync(transfer, cancellationToken);
-        if (!validation.StockWasFullyRead)
+
+        var shortBatches = validation.Errors
+            .Where(error => !string.IsNullOrWhiteSpace(error.BatchNumber) && !error.StockReadFailed)
+            .ToList();
+        if (shortBatches.Count > 0)
         {
-            return Errors.SapTransferApproval.StockUnreadable(string.Join(", ", validation.UnreadableWarehouses));
+            logger.LogWarning(
+                "Refused to add stock transfer draft {DraftEntry} from {Warehouse}: picked batches are short: {Shortages}",
+                draft.DocEntry, draft.FromWarehouse, string.Join("; ", shortBatches.Select(error => error.Message)));
+
+            return (Errors.SapTransferApproval.BatchesShort(shortBatches.Select(DescribeShortBatch).ToList()), false);
         }
 
-        if (validation.IsValid)
+        if (anyHeld)
         {
-            return null;
+            if (!validation.StockWasFullyRead)
+            {
+                return (Errors.SapTransferApproval.StockUnreadable(string.Join(", ", validation.UnreadableWarehouses)), false);
+            }
+
+            if (!validation.IsValid)
+            {
+                logger.LogWarning(
+                    "Refused to add stock transfer draft {DraftEntry} from {Warehouse}: {Shortages}",
+                    draft.DocEntry, draft.FromWarehouse, string.Join("; ", validation.Errors.Select(error => error.Message)));
+
+                return (Errors.SapTransferApproval.TillSalesWouldBeTaken(
+                    string.Join("; ", validation.Errors.Select(error => error.Message))), false);
+            }
+        }
+        else if (!validation.StockWasFullyRead)
+        {
+            logger.LogWarning(
+                "Could not read the batches of {Warehouses} for stock transfer draft {DraftEntry}; SAP will decide at the add",
+                string.Join(", ", validation.UnreadableWarehouses), draft.DocEntry);
         }
 
-        logger.LogWarning(
-            "Refused to add stock transfer draft {DraftEntry} from {Warehouse}: {Shortages}",
-            draft.DocEntry, draft.FromWarehouse, string.Join("; ", validation.Errors.Select(error => error.Message)));
+        // Confirmed only when the batches of every source a pick comes from were actually read, and none
+        // was short. The check returns early, reading nothing, on a line it cannot measure.
+        var batchesRead = validation.PreFetchedData?.WarehouseBatches;
+        var confirmed = picked
+            && batchesRead is not null
+            && transfer.Lines
+                .Where(line => line.BatchNumbers is { Count: > 0 })
+                .All(line => batchesRead.TryGetValue(line.FromWarehouseCode ?? string.Empty, out var batches) && batches is not null);
+        return (null, confirmed);
+    }
 
-        return Errors.SapTransferApproval.TillSalesWouldBeTaken(
-            string.Join("; ", validation.Errors.Select(error => error.Message)));
+    /// <summary>
+    /// One short batch, as the B1 user will look for it: the batch, its item, what the draft takes from
+    /// it and what the warehouse holds.
+    /// </summary>
+    private static string DescribeShortBatch(StockValidationError error)
+    {
+        var holds = error.AvailableQuantity <= 0
+            ? $"{error.WarehouseCode} holds none of it"
+            : $"{error.WarehouseCode} holds only {error.AvailableQuantity:0.######}";
+        return $"batch {error.BatchNumber} of {error.ItemCode} is picked for {error.RequestedQuantity:0.######}, but {holds}";
     }
 
     /// <summary>

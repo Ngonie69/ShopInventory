@@ -84,9 +84,20 @@ A depot controller's queue is filtered — and counted — in SAP on the draft h
    `AlreadyAdded`, naming the transfer when a request's `ObjectEntry` does, and any copied-from request
    still open. Not `sasApproved`, or a request on it still pending: refused.
 3. **Batch picks.** SAP refuses the whole transfer for one batch- or serial-managed line whose picks do
-   not cover it (`Cannot add row without complete selection of batch/serial numbers`, as it did for a
-   credit memo draft). The add checks first and says which lines; when the item flags cannot be read,
-   SAP's own refusal is turned into the same instruction: pick the batches on the draft in the B1 client.
+   not equal it, short or over (`Cannot add row without complete selection of batch/serial numbers`,
+   -4014, as it did for a credit memo draft). The add checks first and says which lines; when the item
+   flags cannot be read, SAP's own refusal is turned into the same instruction: pick the batches on the
+   draft in the B1 client.
+   **And the batches are still there.** A pick on a draft reserves nothing, so a batch can go out on
+   another document before the add. Before SAP is asked, the draft's picks are read against the source
+   warehouse's live batches (the stock check transfers use, in the inventory unit), and a short batch
+   refuses the add as `BatchesShort`, naming the batch, its item, what the draft takes and what the
+   warehouse holds. A read that fails leaves the decision to SAP. If SAP still refuses the picks after
+   every line was found fully picked from batches in stock, the answer says so rather than claiming a
+   missing pick, and sends the user to re-pick and add the draft in the B1 client. **Why:** on 2026-12-11
+   SAP refused draft 98860 (DISPYOG → KEFSHOP) with -4014 while the drawer showed every line picked, and
+   the add told the user to pick batches that were already picked. Which of those two refusals it was is
+   not yet known: the draft was not read back.
 4. **Copied from a transfer request.** The request is held under the conversion lock
    (`transfer-request-conversion-post`, the one `ConvertTransferRequestHandler` uses), and the add is
    refused when this app already converted it — its transfer carries `ITR-{DocEntry}` — because that

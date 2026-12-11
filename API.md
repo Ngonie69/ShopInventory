@@ -6238,8 +6238,10 @@ withholds `canAdd` when a batch- or serial-managed line's pick does not cover it
 
 **The add.** Refused before anything reaches SAP, in these words, when: the draft is not approved
 (`SapTransferApproval.NotApproved`), an approval request on it is still pending
-(`ApprovalNotSettled`), a batch-managed line has no complete pick (`SelectionMissing`, naming the lines —
-also what SAP's own refusal for a missing pick maps to), the transfer request it was copied from was
+(`ApprovalNotSettled`), a batch-managed line's picks fall short of it or go over it (`SelectionMissing`,
+naming the lines — also what SAP's own refusal for a missing pick maps to, said differently when every
+pick was found complete and in stock first), a picked batch holds less in the source warehouse than the
+draft takes from it (`BatchesShort`, naming the batch and what the warehouse holds, read live), the transfer request it was copied from was
 already converted here (`409 AlreadyTransferredByApp`), or a till has sold units out of the source
 warehouse that SAP has not invoiced yet (`TillSalesWouldBeTaken`, the conversion's check). A closed draft
 answers `409 SapTransferApproval.AlreadyAdded`, naming the transfer when SAP's request does and any
