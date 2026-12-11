@@ -11,13 +11,18 @@ namespace ShopInventory.Controllers;
 // to admit because every method here goes through DesktopCreditNoteService.ReadSale, and
 // DesktopSalesReadScope already confines a cart vendor to the one warehouse it sells out of — a code
 // naming another depot's sale is refused there, not here.
-[Authorize(Policy = "ApiAccess", Roles = "Admin,Cashier,Manager,ApiUser,CartVendor")]
+[Authorize(Policy = "ApiAccess", Roles = "Admin,Cashier,Manager,ApiUser,CartVendor,TillOperator")]
 // A manager and a cashier read a sale's credits and raise none, so each write repeats the list without
 // them: an action's Roles gate ANDs with the class's. The cashier reads the till, vending and van sales
 // and credits none of them (2026-11-30). The Web's UserRoles.DesktopSaleCreditRoles is the write list
 // without the integration key; CashierDesktopSaleCreditAccessTests pins the two. A literal rather than a
 // constant here, because scripts/inventory_role_gates.py reads these gates as text. Retrying or marking
 // a stalled credit is DesktopCreditNoteListController's; that is chasing one, not raising one.
+//
+// A shop till (TillOperator, or a Cashier bound to a shop) reads a sale's credits and its form here,
+// confined to its shop's warehouse by DesktopSalesReadScope, and raises none: it asks the office
+// instead, through DesktopCreditRequestsController, and an administrator approves or declines.
+// TillCreditRequestAccessTests pins that it reaches none of the writes below.
 public sealed class DesktopCreditNotesController(DesktopCreditNoteService service,
     ILogger<DesktopCreditNotesController> logger) : ControllerBase
 {

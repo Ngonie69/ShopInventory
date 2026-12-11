@@ -284,7 +284,8 @@ public sealed class GetVanSalesInvoiceHandler(
             .AsNoTracking()
             .Where(c => SaleSourceSystems.VanSaleSources.Contains(c.Sale.SourceSystem!)
                         && c.Sale.ExternalReferenceId == reference
-                        && c.Status != DesktopCreditStatuses.Rejected)
+                        && c.Status != DesktopCreditStatuses.Rejected
+                        && c.Status != DesktopCreditStatuses.Declined)
             .Select(c => new { c.Id, c.Number, c.CreatedAtUtc, c.Amount, c.Currency, c.Reason, c.Status, c.SapDocEntry })
             .ToListAsync(cancellationToken);
 

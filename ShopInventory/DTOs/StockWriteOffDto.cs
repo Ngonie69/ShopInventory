@@ -57,6 +57,12 @@ public sealed class StockWriteOffSummaryDto
     public int LineCount { get; set; }
     public decimal TotalQuantity { get; set; }
     public int? SapDocNum { get; set; }
+
+    /// <summary><c>Web</c> or <c>Till</c>.</summary>
+    public string Source { get; set; } = string.Empty;
+
+    /// <summary>The goods issue's date, <c>yyyy-MM-dd</c>; null on write-offs raised before it was kept.</summary>
+    public DateOnly? DocDate { get; set; }
 }
 
 /// <summary>A page of write-offs, with how many sit in each status.</summary>
@@ -88,6 +94,24 @@ public sealed class StockWriteOffDetailDto
     public DateTime? PostedAtUtc { get; set; }
     public DateTime? LastAttemptedAtUtc { get; set; }
     public string? LastError { get; set; }
+
+    /// <summary>
+    /// The goods issue's date, serialised <c>yyyy-MM-dd</c>. For a till request, the day the stock
+    /// spoiled or was damaged. Null on write-offs raised before it was kept.
+    /// </summary>
+    public DateOnly? DocDate { get; set; }
+
+    /// <summary><c>Web</c> (counted and posted on /stock-write-offs) or <c>Till</c> (a till request).</summary>
+    public string Source { get; set; } = string.Empty;
+
+    /// <summary>Who in the office last posted or rejected a till request; null until somebody has.</summary>
+    public string? DecidedByName { get; set; }
+
+    public DateTime? DecidedAtUtc { get; set; }
+
+    /// <summary>What the office said when it decided. Always set on a rejection.</summary>
+    public string? DecisionRemarks { get; set; }
+
     public List<StockWriteOffLineDto> Lines { get; set; } = [];
 }
 
@@ -112,6 +136,69 @@ public sealed class StockWriteOffResultDto
     public bool AlreadyPosted { get; set; }
 
     public StockWriteOffDetailDto WriteOff { get; set; } = new();
+}
+
+/// <summary>
+/// Wasted or damaged stock reported from a shop till. Recorded as <c>Requested</c>; nothing moves in
+/// SAP until the office posts it.
+/// </summary>
+public sealed class RequestStockWriteOffDto
+{
+    /// <summary>
+    /// Required, made by the till once per report. A resend with the same id is answered with the
+    /// request already recorded rather than recording a second one.
+    /// </summary>
+    public string? ClientRequestId { get; set; }
+
+    /// <summary>One of the values <c>GET .../write-offs/reasons</c> offers.</summary>
+    public string Reason { get; set; } = string.Empty;
+
+    public string? Remarks { get; set; }
+
+    /// <summary>
+    /// The day the stock spoiled or was damaged, <c>yyyy-MM-dd</c>: not in the future, at most 31 days
+    /// back. The office posts the goods issue on this date.
+    /// </summary>
+    public string? DocDate { get; set; }
+
+    /// <summary>
+    /// Optional. The till's shop warehouse is used whatever is sent; naming a different one is refused
+    /// rather than rewritten.
+    /// </summary>
+    public string? WarehouseCode { get; set; }
+
+    public List<CreateStockWriteOffLineDto> Lines { get; set; } = [];
+}
+
+/// <summary>What reporting a write-off from a till did, with the record as it stands.</summary>
+public sealed class StockWriteOffRequestResultDto
+{
+    public string Message { get; set; } = string.Empty;
+
+    /// <summary>True when this was a resend of a request already recorded under the same id.</summary>
+    public bool AlreadyRequested { get; set; }
+
+    public StockWriteOffDetailDto WriteOff { get; set; } = new();
+}
+
+/// <summary>The write-offs a till's shop has reported, newest first.</summary>
+public sealed class TillStockWriteOffListDto
+{
+    public List<StockWriteOffDetailDto> Items { get; set; } = [];
+}
+
+/// <summary>The office posting a till request to SAP.</summary>
+public sealed class PostStockWriteOffRequestDto
+{
+    /// <summary>Optional note kept with the decision.</summary>
+    public string? Remarks { get; set; }
+}
+
+/// <summary>The office turning a till request down.</summary>
+public sealed class RejectStockWriteOffRequestDto
+{
+    /// <summary>Required: the only thing that tells the shop why.</summary>
+    public string? Remarks { get; set; }
 }
 
 /// <summary>One reason a write-off may be given.</summary>

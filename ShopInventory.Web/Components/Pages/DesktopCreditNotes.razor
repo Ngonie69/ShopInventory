@@ -25,8 +25,9 @@
             <h1>Shop &amp; Vending Credit Notes</h1>
             <p>
                 Every credit raised against a till or vending sale, with where it stands at ZIMRA and in
-                SAP. The SAP credit memo follows once the sale has posted. A van sale's credits are under
-                Van Sales → Credit Notes.
+                SAP. The SAP credit memo follows once the sale has posted. A shop till cannot credit a sale
+                itself: it asks, and its request waits under <b>Waiting for approval</b> until an
+                administrator approves or declines it. A van sale's credits are under Van Sales → Credit Notes.
             </p>
         </div>
 
@@ -59,7 +60,7 @@
 
     <div class="ops-rule-fade"></div>
 
-    @if (response is not null)
+    @if (response is not null && !approvalView)
     {
         @* Counted over every credit the other filters match, whatever the SAP filter says — so
            "Refused by SAP" keeps its number while the table shows only the posted ones. *@
@@ -152,6 +153,18 @@
         </div>
     }
 
+    @* Two views of one list. The requests a shop till is waiting on are what somebody has to act on
+       today, so they get their own tab, and its count ignores the period, ZIMRA and SAP filters. *@
+    <div class="ops-ds-seg ops-dcl-views" role="tablist" aria-label="Which credits">
+        <button type="button" role="tab" class="ops-ds-seg-opt @(approvalView ? "" : "is-on")"
+                aria-selected="@(!approvalView)" @onclick="() => SetView(false)">All credits</button>
+        <button type="button" role="tab" class="ops-ds-seg-opt @(approvalView ? "is-on" : "")"
+                aria-selected="@approvalView" @onclick="() => SetView(true)">
+            Waiting for approval
+            <span class="ops-dcl-views-count @(PendingCount > 0 ? "is-due" : "")">@PendingCount</span>
+        </button>
+    </div>
+
     <section class="ops-panel ops-ds-fbar">
         <div class="ops-ds-fbar-row">
             <div class="ops-search ops-ds-search">
@@ -161,16 +174,20 @@
                        @bind="search" @bind:after="ApplyFilters" />
             </div>
 
-            <div class="ops-ds-seg" role="group" aria-label="Period">
-                @foreach (var option in PeriodOptions)
-                {
-                    <button type="button" class="ops-ds-seg-opt @(period == option.Value ? "is-on" : "")"
-                            aria-pressed="@(period == option.Value)"
-                            @onclick="() => SetPeriod(option.Value)">@option.Label</button>
-                }
-            </div>
+            @* A request waits however old it is, so the approval view lists every one. *@
+            @if (!approvalView)
+            {
+                <div class="ops-ds-seg" role="group" aria-label="Period">
+                    @foreach (var option in PeriodOptions)
+                    {
+                        <button type="button" class="ops-ds-seg-opt @(period == option.Value ? "is-on" : "")"
+                                aria-pressed="@(period == option.Value)"
+                                @onclick="() => SetPeriod(option.Value)">@option.Label</button>
+                    }
+                </div>
+            }
 
-            @if (period == PeriodCustom)
+            @if (period == PeriodCustom && !approvalView)
             {
                 <div class="ops-ds-dates">
                     <NocturneDateField Id="dcl-f-from" Date="fromDate" DateChanged="@(value => OnDateChanged(value, isFrom: true))"
@@ -295,8 +312,13 @@
     {
         <div class="ops-panel ops-ds-list">
             <div class="ops-empty">
-                <i class="ph ph-receipt-x" aria-hidden="true"></i>
-                @if (filterCount > 0)
+                <i class="ph @(approvalView ? "ph-check-circle" : "ph-receipt-x")" aria-hidden="true"></i>
+                @if (approvalView && filterCount == 0)
+                {
+                    <h3>Nothing is waiting for approval</h3>
+                    <p>When a shop till asks for a credit against one of its sales, the request waits here for an administrator.</p>
+                }
+                else if (filterCount > 0)
                 {
                     <h3>Nothing matches these filters</h3>
                     <p>Widen the period or drop a filter to see the rest.</p>
@@ -318,6 +340,88 @@
     {
         <div class="ops-panel ops-ds-list">
             <div class="ops-scroll">
+                @if (approvalView)
+                {
+                    <table class="ops-table mobile-card-table">
+                        <thead>
+                            <tr>
+                                <th>Request</th>
+                                <th>Sale</th>
+                                <th>Customer</th>
+                                <th>Lines asked for</th>
+                                <th class="ops-num">Amount</th>
+                                <th>Asked for by</th>
+                                <th><span class="visually-hidden">Decide</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in response.Items)
+                            {
+                                <tr @onclick="() => OpenDetail(row)"
+                                    class="@(selected?.Id == row.Id ? "is-open" : null)">
+                                    <td data-label="Request">
+                                        <span class="ops-ds-saleno">@row.DisplayNumber</span>
+                                        <div class="ops-sub ops-ds-when">@Stamp(row.CreatedAtUtc)</div>
+                                    </td>
+                                    <td data-label="Sale">
+                                        <button type="button" class="ops-dcl-open ops-ds-saleno"
+                                                @onclick="() => Open(row)" @onclick:stopPropagation="true"
+                                                title="Open @row.SaleNumber's credit notes">@row.SaleNumber</button>
+                                        <div class="ops-sub ops-dcl-nowrap">
+                                            @DesktopCreditLabels.Source(row.SaleSourceSystem) · @row.SaleWarehouseCode
+                                        </div>
+                                    </td>
+                                    <td data-label="Customer" class="ops-name">
+                                        <span class="ops-dcl-customer" title="@Customer(row)">@Customer(row)</span>
+                                    </td>
+                                    <td data-label="Lines asked for">
+                                        <div class="ops-dcl-lines">
+                                            @foreach (var line in row.Lines ?? [])
+                                            {
+                                                <div>
+                                                    <span class="ops-dcl-line-qty">@QuantityDisplay.Format(line.Quantity) ×</span>
+                                                    <span title="@line.ItemCode">@line.Name</span>
+                                                    <span class="ops-sub"> · @line.LineTotal.ToString("N2", CultureInfo.InvariantCulture)</span>
+                                                </div>
+                                            }
+                                        </div>
+                                    </td>
+                                    <td data-label="Amount" class="ops-num">
+                                        <span class="ops-dcl-amount">@Money(row.Amount, row.Currency)</span>
+                                        <div class="ops-sub ops-dcl-reason" title="@row.Reason">@row.Reason</div>
+                                        @if (!string.IsNullOrWhiteSpace(row.Note))
+                                        {
+                                            <div class="ops-sub ops-dcl-reason" title="@row.Note">@row.Note</div>
+                                        }
+                                    </td>
+                                    <td data-label="Asked for by">
+                                        @(row.RequestedByName ?? "—")
+                                        <div class="ops-sub">@Stamp(row.CreatedAtUtc)</div>
+                                    </td>
+                                    <td class="ops-dcl-decide">
+                                        <AuthorizeView Roles="Admin" Context="decideCtx">
+                                            <Authorized>
+                                                <button type="button" class="ops-btn ops-btn-primary ops-btn-sm"
+                                                        @onclick="() => OpenDecision(row, approve: true)" @onclick:stopPropagation="true">
+                                                    <i class="ph ph-check" aria-hidden="true"></i>Approve
+                                                </button>
+                                                <button type="button" class="ops-btn ops-btn-ghost ops-btn-sm"
+                                                        @onclick="() => OpenDecision(row, approve: false)" @onclick:stopPropagation="true">
+                                                    <i class="ph ph-x" aria-hidden="true"></i>Decline
+                                                </button>
+                                            </Authorized>
+                                            <NotAuthorized>
+                                                <span class="ops-sub">An administrator decides</span>
+                                            </NotAuthorized>
+                                        </AuthorizeView>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+                else
+                {
                 <table class="ops-table mobile-card-table">
                     <thead>
                         <tr>
@@ -376,6 +480,10 @@
                                     {
                                         <div class="ops-sub">receipt @row.ReceiptGlobalNo</div>
                                     }
+                                    @if (!string.IsNullOrWhiteSpace(row.RequestedByName))
+                                    {
+                                        <div class="ops-sub">asked for by @row.RequestedByName</div>
+                                    }
                                 </td>
                                 @* The memo number has a column of its own, so the SAP column is left to
                                    say how it went — and, when SAP refused it, why and the retry. *@
@@ -428,6 +536,14 @@
                                             </AuthorizeView>
                                         }
                                     }
+                                    else if (row.Status == DesktopCreditRequestStatuses.PendingApproval)
+                                    {
+                                        <span class="ops-sub">not until it is approved</span>
+                                    }
+                                    else if (row.Status == DesktopCreditRequestStatuses.Declined)
+                                    {
+                                        <span class="ops-sub">never — declined</span>
+                                    }
                                     else
                                     {
                                         @* ZIMRA has not accepted it, so SAP is owed nothing yet and may never be. *@
@@ -441,6 +557,7 @@
                         }
                     </tbody>
                 </table>
+                }
             </div>
 
             <div class="ops-ds-foot">
@@ -514,6 +631,36 @@
                     <b>@credit.Currency @credit.Amount.ToString("N2", CultureInfo.InvariantCulture)</b>
                     <span>@credit.Reason</span>
                 </div>
+
+                @if (!string.IsNullOrWhiteSpace(credit.Note))
+                {
+                    <p class="ops-sub">Note: @credit.Note</p>
+                }
+
+                @if (credit.Status == DesktopCreditRequestStatuses.PendingApproval)
+                {
+                    <div class="ops-msg ops-fam-warn" role="status">
+                        <i class="ph ph-hourglass-medium" aria-hidden="true"></i>
+                        <div class="ops-msg-body">
+                            <strong>@(credit.RequestedByName ?? "A till") asked for this credit.</strong>
+                            Nothing has been filed with ZIMRA. Its lines are held until an administrator
+                            approves it, which files it at once, or declines it, which frees them and tells the till.
+                        </div>
+                    </div>
+                }
+                else if (credit.Status == DesktopCreditRequestStatuses.Declined)
+                {
+                    <div class="ops-msg ops-fam-neutral" role="status">
+                        <i class="ph ph-prohibit" aria-hidden="true"></i>
+                        <div class="ops-msg-body">
+                            <strong>Declined by @(credit.DecidedByName ?? "the office")@(credit.DecidedAtUtc is { } declinedAt ? $" on {Stamp(declinedAt)}" : "").</strong>
+                            @if (!string.IsNullOrWhiteSpace(credit.DecisionNote))
+                            {
+                                <div>@credit.DecisionNote</div>
+                            }
+                        </div>
+                    </div>
+                }
 
                 @if (credit.Status == "Fiscalised" && !string.IsNullOrWhiteSpace(credit.SapError)
                      && credit.SapStatus is DesktopCreditSapStatuses.Failed or DesktopCreditSapStatuses.ManualInSap)
@@ -609,6 +756,26 @@
                             <div class="ops-def-v">@Stamp(fiscalisedAt)</div>
                         </div>
                     }
+                    @if (!string.IsNullOrWhiteSpace(credit.RequestedByName))
+                    {
+                        <div>
+                            <div class="ops-def-k">Asked for by</div>
+                            <div class="ops-def-v">
+                                @credit.RequestedByName
+                                <div class="ops-sub">@Stamp(credit.CreatedAtUtc)</div>
+                            </div>
+                        </div>
+                    }
+                    @if (credit.DecidedAtUtc is { } decidedAt && credit.Status != DesktopCreditRequestStatuses.Declined)
+                    {
+                        <div>
+                            <div class="ops-def-k">Approved by</div>
+                            <div class="ops-def-v">
+                                @(credit.DecidedByName ?? "—")
+                                <div class="ops-sub">@Stamp(decidedAt)@(string.IsNullOrWhiteSpace(credit.DecisionNote) ? "" : $" · {credit.DecisionNote}")</div>
+                            </div>
+                        </div>
+                    }
                 </div>
 
                 <div class="ops-ds-block">
@@ -657,6 +824,19 @@
             </div>
 
             <div class="ops-drawer-foot">
+                @if (credit.Status == DesktopCreditRequestStatuses.PendingApproval)
+                {
+                    <AuthorizeView Roles="Admin" Context="drawerDecideCtx">
+                        <Authorized>
+                            <button type="button" class="ops-btn ops-btn-ghost" @onclick="() => OpenDecision(credit, approve: false)">
+                                <i class="ph ph-x" aria-hidden="true"></i>Decline
+                            </button>
+                            <button type="button" class="ops-btn ops-btn-primary" @onclick="() => OpenDecision(credit, approve: true)">
+                                <i class="ph ph-check" aria-hidden="true"></i>Approve
+                            </button>
+                        </Authorized>
+                    </AuthorizeView>
+                }
                 <button type="button" class="ops-btn ops-btn-ghost" @onclick="CloseDetail">Close</button>
                 <button type="button" class="ops-btn ops-btn-primary" @onclick="() => OpenFromDetail(credit)">
                     <i class="ph ph-arrow-u-up-left" aria-hidden="true"></i>
@@ -664,6 +844,103 @@
                 </button>
             </div>
         </aside>
+    </div>
+}
+
+@* Approving files a fiscal credit at once, so it is confirmed here first; declining needs a reason,
+   because the till shows it to the operator who asked. *@
+@if (deciding is { } request)
+{
+    <div class="ops-overlay ops-overlay-center" @onclick="CloseDecision">
+        <div class="ops-dialog" role="dialog" aria-modal="true"
+             aria-label="@(decidingApprove ? "Approve" : "Decline") the request for @request.DisplayNumber"
+             @onclick:stopPropagation="true">
+            <div class="ops-dialog-head">
+                <h2>@(decidingApprove ? "Approve" : "Decline") @request.DisplayNumber</h2>
+                <button type="button" class="ops-x" aria-label="Close" disabled="@decisionBusy" @onclick="CloseDecision">
+                    <i class="ph ph-x" aria-hidden="true"></i>
+                </button>
+            </div>
+
+            <div class="ops-dialog-body">
+                <p class="ops-ds-lede">
+                    @(request.RequestedByName ?? "A till") asked for @Money(request.Amount, request.Currency) back on
+                    @request.SaleNumber (@request.SaleWarehouseCode) because <b>@request.Reason</b>@(string.IsNullOrWhiteSpace(request.Note) ? "." : $" — {request.Note}.")
+                </p>
+
+                @if ((request.Lines ?? []).Count > 0)
+                {
+                    <table class="ops-table">
+                        <thead>
+                            <tr>
+                                <th>Item</th>
+                                <th class="ops-num">Qty</th>
+                                <th class="ops-num">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var line in request.Lines!)
+                            {
+                                <tr>
+                                    <td>@line.Name</td>
+                                    <td class="ops-num">@QuantityDisplay.Format(line.Quantity)</td>
+                                    <td class="ops-num">@line.LineTotal.ToString("N2", CultureInfo.InvariantCulture)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+
+                <div class="ops-msg @(decidingApprove ? "ops-fam-info" : "ops-fam-neutral")">
+                    <i class="ph @(decidingApprove ? "ph-receipt" : "ph-arrow-u-up-left")" aria-hidden="true"></i>
+                    <div class="ops-msg-body">
+                        @if (decidingApprove)
+                        {
+                            <text>The credit is filed with ZIMRA as soon as you approve it, and its SAP credit memo
+                            follows as for any other credit. The till is told once ZIMRA has it.</text>
+                        }
+                        else
+                        {
+                            <text>Nothing is filed. The lines are freed, and the till is told, with your reason.</text>
+                        }
+                    </div>
+                </div>
+
+                <div class="ops-field">
+                    <label class="ops-label" for="dcl-decision-note">
+                        @(decidingApprove ? "Note (optional)" : "Why is it declined?")
+                    </label>
+                    <textarea id="dcl-decision-note" class="ops-input" rows="3" maxlength="500"
+                              @bind="decisionNote" @bind:event="oninput" disabled="@decisionBusy"
+                              placeholder="@(decidingApprove ? "Anything the record should say" : "The till shows this to the operator")"></textarea>
+                </div>
+
+                @if (decisionError is not null)
+                {
+                    <div class="ops-msg ops-fam-bad" role="alert">
+                        <i class="ph ph-warning-octagon" aria-hidden="true"></i>
+                        <div class="ops-msg-body">@decisionError</div>
+                    </div>
+                }
+            </div>
+
+            <div class="ops-dialog-foot">
+                <button type="button" class="ops-btn ops-btn-ghost" disabled="@decisionBusy" @onclick="CloseDecision">Cancel</button>
+                <button type="button" class="ops-btn @(decidingApprove ? "ops-btn-primary" : "ops-btn-danger")"
+                        disabled="@(decisionBusy || (!decidingApprove && string.IsNullOrWhiteSpace(decisionNote)))"
+                        @onclick="DecideAsync">
+                    @if (decisionBusy)
+                    {
+                        <span class="ops-spin"></span>
+                        <span>@(decidingApprove ? "Filing…" : "Declining…")</span>
+                    }
+                    else
+                    {
+                        <span>@(decidingApprove ? "Approve and file" : "Decline")</span>
+                    }
+                </button>
+            </div>
+        </div>
     </div>
 }
 
@@ -688,6 +965,14 @@
     private DesktopCreditNoteListRow? openRow;
     private DesktopCreditNoteListRow? selected;
     private DateTime? loadedAt;
+
+    /// <summary>The "Waiting for approval" tab: only till requests the office has not decided.</summary>
+    private bool approvalView;
+    private DesktopCreditNoteListRow? deciding;
+    private bool decidingApprove;
+    private bool decisionBusy;
+    private string decisionNote = "";
+    private string? decisionError;
 
     private string search = "";
     private DateTime? fromDate;
@@ -741,7 +1026,8 @@
     ];
 
     private static readonly string[] FiscalChoices =
-        ["Fiscalised", "ReconciliationRequired", "Rejected", "Prepared", "Submitting"];
+        ["Fiscalised", "ReconciliationRequired", "Rejected", "Prepared", "Submitting",
+         DesktopCreditRequestStatuses.PendingApproval, DesktopCreditRequestStatuses.Declined];
 
     private static readonly (string Value, string Label)[] SourceChoices =
     [
@@ -757,12 +1043,19 @@
 
     private sealed record ActiveFilter(string Group, string Label, Func<Task> Remove);
 
+    // Every request waiting is one status with no SAP half yet, so the approval view keeps only
+    // where it came from.
     private List<ChipGroup> ChipGroups =>
     [
-        new(ChipGroupKey.Sap, "SAP",
-            SapChoices.Select(c => new Chip(c.Value, c.Label, SapCount(c.Value), c.Family, sapStatus == c.Value)).ToList()),
-        new(ChipGroupKey.Fiscal, "ZIMRA",
-            FiscalChoices.Select(v => new Chip(v, DesktopCreditLabels.Fiscal(v), null, DesktopCreditLabels.Family(v), fiscalStatus == v)).ToList()),
+        .. (approvalView
+            ? []
+            : new List<ChipGroup>
+            {
+                new(ChipGroupKey.Sap, "SAP",
+                    SapChoices.Select(c => new Chip(c.Value, c.Label, SapCount(c.Value), c.Family, sapStatus == c.Value)).ToList()),
+                new(ChipGroupKey.Fiscal, "ZIMRA",
+                    FiscalChoices.Select(v => new Chip(v, DesktopCreditLabels.Fiscal(v), null, DesktopCreditLabels.Family(v), fiscalStatus == v)).ToList())
+            }),
         new(ChipGroupKey.Source, "Sold by",
             SourceChoices.Select(c => new Chip(c.Value, c.Label, null, null, source == c.Value)).ToList()),
         new(ChipGroupKey.Warehouse, "Warehouse",
@@ -787,12 +1080,13 @@
             var list = new List<ActiveFilter>();
             if (!string.IsNullOrWhiteSpace(search))
                 list.Add(new("Search", search.Trim(), async () => { search = ""; await ApplyFilters(); }));
-            if (period != PeriodAll)
+            // The approval view does not read these three, so it does not claim to be filtered by them.
+            if (period != PeriodAll && !approvalView)
                 list.Add(new("Period", periodLabel, () => SetPeriod(PeriodAll)));
-            if (sapStatus != "")
+            if (sapStatus != "" && !approvalView)
                 list.Add(new("SAP", SapChoices.FirstOrDefault(c => c.Value == sapStatus).Label ?? sapStatus,
                     () => ToggleChip(ChipGroupKey.Sap, sapStatus)));
-            if (fiscalStatus != "")
+            if (fiscalStatus != "" && !approvalView)
                 list.Add(new("ZIMRA", DesktopCreditLabels.Fiscal(fiscalStatus), () => ToggleChip(ChipGroupKey.Fiscal, fiscalStatus)));
             if (source != "")
                 list.Add(new("Sold by", DesktopCreditLabels.Source(source), () => ToggleChip(ChipGroupKey.Source, source)));
@@ -817,15 +1111,17 @@
     {
         get
         {
-            if (response is null || response.TotalCount == 0) return "No credit notes";
+            if (response is null || response.TotalCount == 0) return approvalView ? "No requests waiting" : "No credit notes";
             var first = ((currentPage - 1) * pageSize) + 1;
-            return $"Showing {first}–{first + response.Items.Count - 1} of {response.TotalCount:N0} credit notes";
+            return $"Showing {first}–{first + response.Items.Count - 1} of {response.TotalCount:N0} {(approvalView ? "requests waiting" : "credit notes")}";
         }
     }
 
     private int TotalPages => response is null ? 0 : (int)Math.Ceiling(response.TotalCount / (double)pageSize);
 
     private int SapCount(string status) => response?.SapStatusCounts.GetValueOrDefault(status) ?? 0;
+
+    private int PendingCount => response?.PendingApprovalCount ?? 0;
 
     private int Fiscalised => response?.SapStatusCounts.Values.Sum() ?? 0;
 
@@ -859,9 +1155,14 @@
 
         try
         {
-            response = await DesktopIntegrationService.ListCreditNotesAsync(new DesktopCreditNoteListQuery(
-                fromDate, toDate, NullIfEmpty(warehouse), NullIfEmpty(source), NullIfEmpty(fiscalStatus),
-                NullIfEmpty(sapStatus), NullIfEmpty(search), currentPage, pageSize));
+            // The approval view is every request still waiting, however old, in the warehouse and
+            // source picked; the period, ZIMRA and SAP picks are the other view's and are kept for it.
+            response = await DesktopIntegrationService.ListCreditNotesAsync(approvalView
+                ? new DesktopCreditNoteListQuery(null, null, NullIfEmpty(warehouse), NullIfEmpty(source),
+                    DesktopCreditRequestStatuses.PendingApproval, null, NullIfEmpty(search), currentPage, pageSize)
+                : new DesktopCreditNoteListQuery(
+                    fromDate, toDate, NullIfEmpty(warehouse), NullIfEmpty(source), NullIfEmpty(fiscalStatus),
+                    NullIfEmpty(sapStatus), NullIfEmpty(search), currentPage, pageSize));
             loadedAt = IAuditService.ToCAT(DateTime.UtcNow);
 
             // An open drawer follows its credit across a reload (a retry changes the row), and closes
@@ -996,6 +1297,69 @@
         finally
         {
             marking = false;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task SetView(bool approval)
+    {
+        if (approvalView == approval) return;
+        approvalView = approval;
+        SelectDetail(null);
+        await ApplyFilters();
+    }
+
+    private void OpenDecision(DesktopCreditNoteListRow row, bool approve)
+    {
+        deciding = row;
+        decidingApprove = approve;
+        decisionNote = "";
+        decisionError = null;
+    }
+
+    private void CloseDecision()
+    {
+        if (decisionBusy) return;
+        deciding = null;
+    }
+
+    private async Task DecideAsync()
+    {
+        if (deciding is not { } row || decisionBusy) return;
+        if (!decidingApprove && string.IsNullOrWhiteSpace(decisionNote)) return;
+
+        decisionBusy = true;
+        decisionError = null;
+
+        try
+        {
+            var note = string.IsNullOrWhiteSpace(decisionNote) ? null : decisionNote.Trim();
+            if (decidingApprove)
+            {
+                var result = await DesktopIntegrationService.ApproveCreditRequestAsync(row.Id, note);
+                noticeGood = string.Equals(result.Status, "Fiscalised", StringComparison.OrdinalIgnoreCase);
+                notice = noticeGood
+                    ? $"{row.SaleNumber}: {row.DisplayNumber} approved and filed with ZIMRA. The till has been told."
+                    : $"{row.SaleNumber}: {row.DisplayNumber} approved. {DesktopCreditLabels.Outcome(result.Status)}: {result.Message}";
+            }
+            else
+            {
+                await DesktopIntegrationService.DeclineCreditRequestAsync(row.Id, note!);
+                noticeGood = true;
+                notice = $"{row.SaleNumber}: {row.DisplayNumber} declined. Its lines are free again and the till has been told.";
+            }
+
+            deciding = null;
+        }
+        catch (Exception ex)
+        {
+            // Kept open beside what was refused, which is usually that somebody else decided it first.
+            decisionError = ex.Message;
+        }
+        finally
+        {
+            decisionBusy = false;
         }
 
         await LoadAsync();

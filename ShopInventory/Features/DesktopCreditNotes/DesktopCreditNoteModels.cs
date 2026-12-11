@@ -38,16 +38,39 @@ public sealed record DesktopCreditSource(string OriginalFiscalNumber, string Cur
     List<string>? ExternalCredits = null, bool OnPlatform = false);
 public sealed record DesktopCreditPlan(DesktopCreditSource Source, List<DesktopCreditQuantity> Quantities,
     SubmitReceiptApiRequest Receipt, decimal Amount);
+/// <summary>A till asking the office for a credit against one of its sales.</summary>
+/// <remarks>
+/// The same quantities, reason and note a credit takes, and nothing about SAP: a till does not choose
+/// how the memo is raised. An approved request is issued as an ordinary credit, and its memo follows
+/// the sale into SAP as any other does. <c>RequestKey</c> is a GUID in "N" form, made once per request
+/// and sent again unchanged on every retry.
+/// </remarks>
+public sealed record RequestDesktopCreditRequest(string RequestKey, string Reason, List<DesktopCreditQuantity> Lines,
+    string? Note = null);
+
+/// <summary>The office's answer to a till's request. The note is optional to approve and required to decline.</summary>
+public sealed record DesktopCreditDecisionRequest(string? Note = null);
+
+/// <summary>One line a credit returns: its receipt line, the receipt's name for it, how many, and their value.</summary>
+/// <remarks><c>Amount</c> is tax-inclusive, the receipt's own price times the quantity, rounded to the cent.</remarks>
+public sealed record DesktopCreditNoteResultLine(int LineNo, string Name, decimal Quantity, decimal Amount);
+
 /// <remarks>
 /// <paramref name="Status"/> is the fiscal half and <paramref name="SapStatus"/> the back-office half,
 /// reported separately because the ordinary outcome is that they differ: a credit taken before its
 /// sale posts is with ZIMRA at once and owes SAP a document until that evening. One verdict could not
 /// say that, and could not tell it from a fiscal filing that failed.
+///
+/// <paramref name="RequestedByName"/> is set only on a credit a till asked for, and the three decision
+/// fields only once the office has approved or declined it. All four are null otherwise.
+/// <paramref name="Lines"/> is read from the saved plan; empty when it cannot be.
 /// </remarks>
 public sealed record DesktopCreditNoteResult(Guid Id, string Number, string Status, decimal Amount,
     string Currency, string Reason, string OriginalFiscalNumber, DateTime CreatedAtUtc,
     string? Message, string? QrCode, string? ReceiptGlobalNo, int? SapDocNum,
-    string SapStatus = DesktopCreditSapStatuses.Deferred, string? SapError = null, string? CreditNumber = null);
+    string SapStatus = DesktopCreditSapStatuses.Deferred, string? SapError = null, string? CreditNumber = null,
+    string? RequestedByName = null, string? DecidedByName = null, DateTime? DecidedAtUtc = null,
+    string? DecisionNote = null, List<DesktopCreditNoteResultLine>? Lines = null);
 /// <remarks>
 /// <c>SaleInSap</c>: the sale has its own SAP invoice, which decides the action the form offers.
 /// <c>RemainingAmount</c>: what ZIMRA will still accept against the receipt — its total, less every credit

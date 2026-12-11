@@ -23,10 +23,31 @@ public sealed class DesktopCreditNoteEntity
     public string PlanJson { get; set; } = "";
     public string? FiscalResultJson { get; set; }
     public string? Message { get; set; }
+
+    /// <summary>Who saved the credit. On a till's request, the till account that asked for it.</summary>
     public Guid CreatedBy { get; set; }
     public DateTime CreatedAtUtc { get; set; }
     public DateTime? SubmitStartedAtUtc { get; set; }
     public DateTime? FiscalisedAtUtc { get; set; }
+
+    // --- A till's request, and the office's decision on it ---
+    //
+    // Null on a credit raised directly, from the web or by a cart vendor: nobody was asked. A till
+    // cannot credit a sale itself; it asks, the credit waits as PendingApproval, and an administrator
+    // approves it (it is then issued like any other) or declines it (its reservation is released).
+    // The requester's id is CreatedBy above; only the name is kept here, as it was when they asked.
+
+    /// <summary>The till account's name when it asked for this credit. Null on a credit nobody asked for.</summary>
+    [MaxLength(200)] public string? RequestedByName { get; set; }
+
+    /// <summary>The administrator who approved or declined the request.</summary>
+    public Guid? DecidedByUserId { get; set; }
+
+    [MaxLength(200)] public string? DecidedByName { get; set; }
+    public DateTime? DecidedAtUtc { get; set; }
+
+    /// <summary>What the office said with its decision. Required when it declines; the till shows it.</summary>
+    [MaxLength(500)] public string? DecisionNote { get; set; }
 
     // --- The back-office half ---
     //
@@ -101,6 +122,28 @@ public static class DesktopCreditStatuses
     /// The outcome is unknown and must be established by looking it up, never by submitting again.
     /// </summary>
     public const string ReconciliationRequired = "ReconciliationRequired";
+
+    /// <summary>
+    /// A till asked for this credit and the office has not answered. Its plan is saved and its
+    /// quantities and amount are reserved, so nothing else can take them, but nothing has been sent to
+    /// the device. Approval makes it <see cref="Prepared"/> and issues it; nothing else ever submits it.
+    /// </summary>
+    public const string PendingApproval = "PendingApproval";
+
+    /// <summary>
+    /// The office turned the till's request down. Nothing was filed, and like <see cref="Rejected"/> its
+    /// reservation is released, so the same lines can be asked for or credited again.
+    /// </summary>
+    public const string Declined = "Declined";
+
+    /// <summary>
+    /// Whether a credit in this status has given its quantities and amount back: refused by the device,
+    /// or declined by the office. Every other status holds them, whether or not ZIMRA has the credit.
+    /// </summary>
+    /// <remarks>
+    /// A query EF translates cannot call this; those spell the two out, and must name both.
+    /// </remarks>
+    public static bool Released(string? status) => status is Rejected or Declined;
 }
 
 /// <summary>

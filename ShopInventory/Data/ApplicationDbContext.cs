@@ -2281,6 +2281,9 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
       entity.Property(e => e.WarehouseCode).IsRequired().HasMaxLength(50);
       entity.Property(e => e.Status).IsRequired().HasMaxLength(20);
 
+      // Every count saved before shop tills counted their own was a vending count.
+      entity.Property(e => e.Source).IsRequired().HasMaxLength(20).HasDefaultValue("Vending");
+
       // No foreign key to the cashier, the capturer or the approver: a cash-up is a money record and
       // outlives the accounts on it, so their names are snapshotted instead.
 

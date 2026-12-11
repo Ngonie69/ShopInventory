@@ -7,9 +7,16 @@ using ShopInventory.Data;
 namespace ShopInventory.Features.VendingCashUps.Queries.GetVendingReconciliation;
 
 /// <summary>
-/// Lays every vending cashier-day in the range against its count.
+/// Lays every till cashier-day in the range against its count: the vending depots by default, the shop
+/// tills, or both.
 /// </summary>
 /// <remarks>
+/// <para>
+/// A row is one cashier's day at one warehouse on one kind of till. A vending row comes from
+/// <c>KefalosVending</c> sales and vending counts; a shop row from <c>KefalosShopTill</c> sales and shop
+/// counts, with the shop's name where a vending row has the depot's. With <c>source</c> left out the
+/// rows, totals and counts are exactly the vending ones this always answered.
+/// </para>
 /// <para>
 /// A day with sales and no count is a row of its own, "not cashed up", with no counted figure and no
 /// variance — a missing count must never read as a shortfall of the whole day's takings.
@@ -33,13 +40,15 @@ public sealed class GetVendingReconciliationHandler(ApplicationDbContext db)
             ? null
             : VendingCashUpSheets.NormalizeWarehouse(query.WarehouseCode);
 
-        var sales = await VendingCashUpExpectations.LoadAsync(db, from, to, null, warehouse, cancellationToken);
+        var sources = VendingCashUpSourceFilter.Sources(query.Source).ToList();
+
+        var sales = await VendingCashUpExpectations.LoadAsync(db, from, to, null, warehouse, sources, cancellationToken);
 
         var cashUpQuery = db.VendingCashUps
             .AsNoTracking()
             .Include(cashUp => cashUp.Currencies)
             .Include(cashUp => cashUp.Tenders)
-            .Where(cashUp => cashUp.BusinessDate >= from && cashUp.BusinessDate <= to);
+            .Where(cashUp => cashUp.BusinessDate >= from && cashUp.BusinessDate <= to && sources.Contains(cashUp.Source));
         if (warehouse is not null)
         {
             cashUpQuery = cashUpQuery.Where(cashUp => cashUp.WarehouseCode == warehouse);
@@ -48,9 +57,9 @@ public sealed class GetVendingReconciliationHandler(ApplicationDbContext db)
         var cashUps = await cashUpQuery.AsSplitQuery().ToListAsync(cancellationToken);
 
         var salesByDay = sales
-            .GroupBy(row => (row.CashierUserId, row.WarehouseCode, row.BusinessDate))
+            .GroupBy(row => (row.CashierUserId, row.WarehouseCode, row.BusinessDate, row.Source))
             .ToDictionary(group => group.Key, group => group.ToList());
-        var cashUpByDay = cashUps.ToDictionary(cashUp => (cashUp.CashierUserId, cashUp.WarehouseCode, cashUp.BusinessDate));
+        var cashUpByDay = cashUps.ToDictionary(cashUp => (cashUp.CashierUserId, cashUp.WarehouseCode, cashUp.BusinessDate, cashUp.Source));
 
         var days = salesByDay.Keys.Union(cashUpByDay.Keys).ToList();
         var directory = await VendingCashUpDirectory.LoadAsync(
@@ -61,7 +70,7 @@ public sealed class GetVendingReconciliationHandler(ApplicationDbContext db)
         {
             var daySales = salesByDay.TryGetValue(day, out var found) ? found : [];
             cashUpByDay.TryGetValue(day, out var cashUp);
-            rows.Add(Row(day.CashierUserId, day.WarehouseCode, day.BusinessDate, cashUp, daySales, directory));
+            rows.Add(Row(day.CashierUserId, day.WarehouseCode, day.BusinessDate, cashUp, daySales, directory, day.Source));
         }
 
         rows = rows
@@ -79,8 +88,10 @@ public sealed class GetVendingReconciliationHandler(ApplicationDbContext db)
         DateTime businessDate,
         Models.Entities.VendingCashUpEntity? cashUp,
         IReadOnlyCollection<VendingCashierDaySales> sales,
-        VendingCashUpDirectory directory)
+        VendingCashUpDirectory directory,
+        string source = VendingCashUpSources.Vending)
     {
+        var kind = cashUp?.Source ?? source;
         var reading = VendingCashUpReading.Read(cashUp, sales, []);
 
         var currencies = reading.Currencies
@@ -115,18 +126,19 @@ public sealed class GetVendingReconciliationHandler(ApplicationDbContext db)
                 || (currency.OpeningFloat ?? 0m) != 0m || (currency.Accounted ?? 0m) != 0m)
             .ToList();
 
-        var partner = cashUp?.BusinessPartnerCode ?? directory.PartnerCode(warehouseCode, cashierUserId);
+        var partner = cashUp?.BusinessPartnerCode ?? directory.PartnerCode(kind, warehouseCode, cashierUserId);
 
         return new VendingReconciliationRowDto(
             cashUp?.Id,
             cashUp?.Revision ?? 0,
             cashUp?.Status ?? VendingCashUpReconciliationStatus.NotCashedUp,
+            kind,
             businessDate,
             cashierUserId,
             directory.Username(cashierUserId, cashUp?.CashierUsername),
             directory.Name(cashierUserId, cashUp?.CashierUsername),
             partner,
-            directory.PartnerName(partner),
+            directory.PlaceName(kind, partner, warehouseCode, cashierUserId),
             warehouseCode,
             currencies,
             reading.Balanced,

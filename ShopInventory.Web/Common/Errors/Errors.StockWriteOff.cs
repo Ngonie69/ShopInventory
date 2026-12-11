@@ -11,5 +11,8 @@ public static partial class Errors
 
         public static Error PostFailed(string message) =>
             Error.Failure("StockWriteOff.PostFailed", message);
+
+        public static Error RejectFailed(string message) =>
+            Error.Failure("StockWriteOff.RejectFailed", message);
     }
 }

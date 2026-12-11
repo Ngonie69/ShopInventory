@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using MudBlazor;
 using ShopInventory.Web.Features.StockWriteOffs.Commands.CreateStockWriteOff;
+using ShopInventory.Web.Features.StockWriteOffs.Commands.PostStockWriteOff;
+using ShopInventory.Web.Features.StockWriteOffs.Commands.RejectStockWriteOff;
 using ShopInventory.Web.Features.StockWriteOffs.Queries.GetStockWriteOff;
 using ShopInventory.Web.Features.StockWriteOffs.Queries.GetStockWriteOffItems;
 using ShopInventory.Web.Features.StockWriteOffs.Queries.GetStockWriteOffReasons;
@@ -43,6 +45,13 @@ namespace ShopInventory.Web.Components.Pages;
 /// be, and posting happens only from a review dialog that restates it, because what leaves SAP here
 /// cannot be taken back from this page.
 /// </para>
+/// <para>
+/// Shop tills report wastage too, as requests that wait under "From tills". Those were counted at the
+/// counter, not here, so the office does not recount them: it reads the request — the shop's
+/// warehouse, the day the stock spoiled, the lines and batches — and posts it to SAP on that day, or
+/// rejects it with a reason the till is shown. The API records who decided, and refuses the second of
+/// two people deciding at once.
+/// </para>
 /// </remarks>
 public partial class StockWriteOffs
 {
@@ -80,6 +89,12 @@ public partial class StockWriteOffs
     private bool isLoadingBatches;
     private bool isPosting;
     private bool isReviewing;
+
+    // The office deciding a till request: null, "post" or "reject" while the confirm is open.
+    private string? decisionMode;
+    private string? decisionRemarks;
+    private string? decisionError;
+    private bool isDeciding;
     private bool focusReview;
     private ElementReference reviewDialog;
 
@@ -113,11 +128,17 @@ public partial class StockWriteOffs
     private static readonly (string Value, string Label)[] StatusTabs =
     [
         (string.Empty, "All"),
+        (Requested, "From tills"),
         ("Pending", "To post"),
         ("Posting", "Posting"),
         ("Posted", "Written off"),
-        ("PostFailed", "Failed")
+        ("PostFailed", "Failed"),
+        (Rejected, "Rejected")
     ];
+
+    // The API's statuses for a till request waiting for the office, and one it turned down.
+    private const string Requested = "Requested";
+    private const string Rejected = "Rejected";
 
     // Before the first render, so the page opens on the right half: the count for whoever posts, the
     // read-only placeholder for a manager. Set after the loads it would show the wrong one until they end.
@@ -615,6 +636,11 @@ public partial class StockWriteOffs
             return;
         }
 
+        if (selected?.Id != id)
+        {
+            ResetDecision();
+        }
+
         selected = result.Value;
     }
 
@@ -622,6 +648,117 @@ public partial class StockWriteOffs
     {
         selected = null;
         errorMessage = null;
+        ResetDecision();
+    }
+
+    // ── The office deciding a till request ────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Whether this person may post or reject the open write-off: a till request waiting for the
+    /// office, or a till request whose post failed. A failed post counted here is copied into a new
+    /// draft instead, as it always was.
+    /// </summary>
+    private bool CanDecide(StockWriteOffDetail writeOff) =>
+        canPostWriteOffs
+        && (writeOff.Status == Requested || (writeOff.Status == "PostFailed" && writeOff.IsFromTill));
+
+    private void StartDecision(string mode)
+    {
+        decisionMode = mode;
+        decisionError = null;
+    }
+
+    private void CancelDecision()
+    {
+        if (isDeciding)
+        {
+            return;
+        }
+
+        decisionMode = null;
+        decisionError = null;
+    }
+
+    private void ResetDecision()
+    {
+        decisionMode = null;
+        decisionRemarks = null;
+        decisionError = null;
+    }
+
+    private async Task PostRequestAsync()
+    {
+        if (selected is null || isDeciding || !CanDecide(selected))
+        {
+            return;
+        }
+
+        var id = selected.Id;
+        var remarks = decisionRemarks;
+        await DecideAsync(id, () => Mediator.Send(new PostStockWriteOffCommand(id, remarks)));
+    }
+
+    private async Task RejectRequestAsync()
+    {
+        if (selected is null || isDeciding || !CanDecide(selected))
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(decisionRemarks))
+        {
+            // The till is told nothing else, so the reason is not optional.
+            decisionError = "Say why the write-off is rejected. The shop is shown this.";
+            return;
+        }
+
+        var id = selected.Id;
+        var reason = decisionRemarks.Trim();
+        await DecideAsync(id, () => Mediator.Send(new RejectStockWriteOffCommand(id, reason)));
+    }
+
+    private async Task DecideAsync(int id, Func<Task<ErrorOr.ErrorOr<StockWriteOffResult>>> send)
+    {
+        isDeciding = true;
+        decisionError = null;
+        try
+        {
+            ErrorOr.ErrorOr<StockWriteOffResult> result;
+            try
+            {
+                result = await send();
+            }
+            catch (FluentValidation.ValidationException exception)
+            {
+                decisionError = exception.Errors.FirstOrDefault()?.ErrorMessage ?? "The decision could not be sent.";
+                return;
+            }
+
+            await LoadListAsync();
+
+            if (result.IsError)
+            {
+                // Somebody else may have decided, or the post may have failed and left the record
+                // PostFailed; either way the page shows the record as it now stands, with the reason.
+                decisionError = result.FirstError.Description;
+                var current = await Mediator.Send(new GetStockWriteOffQuery(id));
+                if (!current.IsError)
+                {
+                    selected = current.Value;
+                }
+
+                decisionMode = selected is not null && CanDecide(selected) ? decisionMode : null;
+                return;
+            }
+
+            Snackbar.Add(result.Value.Message, Severity.Success);
+            ResetDecision();
+            selected = result.Value.WriteOff;
+        }
+        finally
+        {
+            isDeciding = false;
+        }
     }
 
     /// <summary>
@@ -667,6 +804,16 @@ public partial class StockWriteOffs
 
     private IEnumerable<TimelineStep> Timeline(StockWriteOffDetail writeOff)
     {
+        if (writeOff.IsFromTill)
+        {
+            foreach (var step in TillTimeline(writeOff))
+            {
+                yield return step;
+            }
+
+            yield break;
+        }
+
         yield return new TimelineStep("Raised", $"{ToCatDay(writeOff.CreatedAtUtc)} · {writeOff.RaisedByName}", "done");
 
         var attempted = writeOff.LastAttemptedAtUtc is DateTime at ? ToCatDay(at) : null;
@@ -692,6 +839,47 @@ public partial class StockWriteOffs
             default:
                 yield return new TimelineStep("Sent to SAP", "Not yet", "wait");
                 yield return new TimelineStep("Written off", "—", "wait");
+                break;
+        }
+    }
+
+    /// <summary>A till request's life: reported at the counter, decided in the office, and what SAP did.</summary>
+    private IEnumerable<TimelineStep> TillTimeline(StockWriteOffDetail writeOff)
+    {
+        yield return new TimelineStep("Reported at the till", $"{ToCatDay(writeOff.CreatedAtUtc)} · {writeOff.RaisedByName}", "done");
+
+        var decided = writeOff.DecidedAtUtc is DateTime at
+            ? $"{ToCatDay(at)}{(string.IsNullOrWhiteSpace(writeOff.DecidedByName) ? "" : $" · {writeOff.DecidedByName}")}"
+            : writeOff.DecidedByName ?? "—";
+        var attempted = writeOff.LastAttemptedAtUtc is DateTime tried ? ToCatDay(tried) : "—";
+
+        switch (writeOff.Status)
+        {
+            case Requested:
+                yield return new TimelineStep("Office decision", "Waiting for the office", "live");
+                yield return new TimelineStep("Written off", "—", "wait");
+                break;
+            case Rejected:
+                yield return new TimelineStep("Rejected", decided, "bad");
+                break;
+            case "Posting":
+                yield return new TimelineStep("Sent to SAP", decided, "live");
+                yield return new TimelineStep("Written off", "Waiting for SAP", "wait");
+                break;
+            case "Posted":
+                yield return new TimelineStep("Posted to SAP", decided, "done");
+                yield return new TimelineStep(
+                    "Written off",
+                    $"{(writeOff.PostedAtUtc is DateTime posted ? ToCatDay(posted) : "—")}"
+                        + (writeOff.SapDocNum is int doc ? $" · goods issue #{doc}" : string.Empty),
+                    "good");
+                break;
+            case "PostFailed":
+                yield return new TimelineStep("Sent to SAP", decided, "done");
+                yield return new TimelineStep("Did not post", attempted, "bad");
+                break;
+            default:
+                yield return new TimelineStep("Office decision", "—", "wait");
                 break;
         }
     }
@@ -761,6 +949,7 @@ public partial class StockWriteOffs
     /// </summary>
     private static string FamilyFor(string status) => status switch
     {
+        Requested => "warn",
         "Pending" => "accent",
         "Posting" => "info",
         "Posted" => "good",
@@ -774,9 +963,29 @@ public partial class StockWriteOffs
         "Posting" => "Posting",
         "Posted" => "Written off",
         "PostFailed" => "Failed",
+        Requested => "Till request",
+        Rejected => "Rejected",
         "Cancelled" => "Cancelled",
         _ => status
     };
+
+    /// <summary>What the office did, as the decision block words it. A failed post was still sent.</summary>
+    private static string DecisionLabel(string status) => status switch
+    {
+        Rejected => "Rejected",
+        "Posted" => "Posted to SAP",
+        _ => "Sent to SAP"
+    };
+
+    private static string ToDay(DateOnly date) => date.ToString("dd MMM yyyy", CultureInfo.InvariantCulture);
+
+    /// <summary>The right-hand detail on a history row: the goods issue, the wastage date, or the time.</summary>
+    private static string RowAside(StockWriteOffSummary row) =>
+        row.SapDocNum is int docNum
+            ? $"GI #{docNum}"
+            : string.Equals(row.Source, "Till", StringComparison.OrdinalIgnoreCase) && row.DocDate is DateOnly wasted
+            ? $"Wasted {wasted.ToString("dd MMM", CultureInfo.InvariantCulture)}"
+            : ToCatTime(row.CreatedAtUtc);
 
     private static DateTime ToCat(DateTime utc) => IAuditService
         .ToCAT(utc.Kind == DateTimeKind.Utc ? utc : DateTime.SpecifyKind(utc, DateTimeKind.Utc));

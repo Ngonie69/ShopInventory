@@ -43,20 +43,26 @@ public static class VendingCashUpSheets
             .FirstOrDefaultAsync(cashUp => cashUp.Id == cashUpId, cancellationToken);
     }
 
+    /// <summary>
+    /// The sheet for a cashier-day. <paramref name="source"/> is the kind of till when there is no count
+    /// yet; a saved count's own kind always wins.
+    /// </summary>
     public static async Task<VendingCashUpSheetDto> BuildAsync(
         ApplicationDbContext context,
         Guid cashierUserId,
         string warehouseCode,
         DateTime businessDate,
         VendingCashUpEntity? cashUp,
+        string source,
         Guid? callerUserId,
         CancellationToken cancellationToken)
     {
+        var kind = cashUp?.Source ?? source;
         var sales = await VendingCashUpExpectations.LoadAsync(
-            context, businessDate, businessDate, cashierUserId, warehouseCode, cancellationToken);
+            context, businessDate, businessDate, cashierUserId, warehouseCode, [kind], cancellationToken);
         var directory = await VendingCashUpDirectory.LoadAsync(context, [cashierUserId], cancellationToken);
 
-        return Build(cashierUserId, warehouseCode, businessDate, cashUp, sales, directory, callerUserId);
+        return Build(cashierUserId, warehouseCode, businessDate, cashUp, kind, sales, directory, callerUserId);
     }
 
     public static VendingCashUpSheetDto Build(
@@ -64,22 +70,25 @@ public static class VendingCashUpSheets
         string warehouseCode,
         DateTime businessDate,
         VendingCashUpEntity? cashUp,
+        string source,
         IReadOnlyCollection<VendingCashierDaySales> sales,
         VendingCashUpDirectory directory,
         Guid? callerUserId)
     {
+        var kind = cashUp?.Source ?? source;
         var reading = VendingCashUpReading.Read(cashUp, sales, VendingCashUpReading.DepotCurrencies);
-        var partner = cashUp?.BusinessPartnerCode ?? directory.PartnerCode(warehouseCode, cashierUserId);
+        var partner = cashUp?.BusinessPartnerCode ?? directory.PartnerCode(kind, warehouseCode, cashierUserId);
 
         return new VendingCashUpSheetDto(
             cashUp?.Id,
             cashUp?.Revision ?? 0,
             cashUp?.Status ?? VendingCashUpReconciliationStatus.NotCashedUp,
+            kind,
             cashierUserId,
             directory.Username(cashierUserId, cashUp?.CashierUsername),
             directory.Name(cashierUserId, cashUp?.CashierUsername),
             partner,
-            directory.PartnerName(partner),
+            directory.PlaceName(kind, partner, warehouseCode, cashierUserId),
             warehouseCode,
             businessDate,
             reading.Currencies,

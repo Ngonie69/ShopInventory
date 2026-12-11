@@ -21,6 +21,8 @@ public interface IDesktopIntegrationService
     Task<DesktopCreditNoteListResponse> ListCreditNotesAsync(DesktopCreditNoteListQuery query) => throw new NotSupportedException();
     Task<DesktopCreditNoteListRow> RetryCreditNoteSapAsync(Guid id) => throw new NotSupportedException();
     Task<DesktopCreditNoteListRow> MarkCreditNoteRaisedAsync(Guid id, int sapDocNum) => throw new NotSupportedException();
+    Task<DesktopCreditNoteResult> ApproveCreditRequestAsync(Guid id, string? note) => throw new NotSupportedException();
+    Task<DesktopCreditNoteResult> DeclineCreditRequestAsync(Guid id, string note) => throw new NotSupportedException();
     // Invoice Queue
     Task<(List<InvoiceQueueStatusDto>? Result, string? Error)> GetPendingQueueAsync(string? sourceSystem = null, int limit = 100);
     Task<(List<InvoiceQueueStatusDto>? Result, string? Error)> GetInvoicesRequiringReviewAsync(int limit = 50);
@@ -155,6 +157,20 @@ public class DesktopIntegrationService : IDesktopIntegrationService
     public Task<DesktopCreditNoteListRow> MarkCreditNoteRaisedAsync(Guid id, int sapDocNum) =>
         CreditRequestAsync<DesktopCreditNoteListRow>(HttpMethod.Post,
             $"api/DesktopIntegration/credit-notes/{id}/mark-raised", new { sapDocNum });
+
+    /// <summary>
+    /// Approves a shop till's request for a credit, which issues it at once. Answers with the credit as it
+    /// stands afterwards — usually with ZIMRA. Throws with the API's own words when it is refused,
+    /// including when somebody else decided it first.
+    /// </summary>
+    public Task<DesktopCreditNoteResult> ApproveCreditRequestAsync(Guid id, string? note) =>
+        CreditRequestAsync<DesktopCreditNoteResult>(HttpMethod.Post,
+            $"api/DesktopIntegration/credit-notes/{id}/approve", new { note });
+
+    /// <summary>Declines a shop till's request. The note is required: the till shows it to the operator.</summary>
+    public Task<DesktopCreditNoteResult> DeclineCreditRequestAsync(Guid id, string note) =>
+        CreditRequestAsync<DesktopCreditNoteResult>(HttpMethod.Post,
+            $"api/DesktopIntegration/credit-notes/{id}/decline", new { note });
 
     private async Task<T> CreditRequestAsync<T>(HttpMethod method, string url, object? body = null)
     {

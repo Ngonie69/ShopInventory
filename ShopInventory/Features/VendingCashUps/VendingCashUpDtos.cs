@@ -4,14 +4,21 @@ namespace ShopInventory.Features.VendingCashUps;
 /// One cashier's day laid out for counting: what the sales say, and what has been counted so far.
 /// </summary>
 /// <remarks>
+/// <para>
 /// Answered for a day that has no cash-up yet too, with <see cref="CashUpId"/> null and every counted
 /// figure null, so the capture form opens on the expected figures. A null counted figure is "not
 /// counted", never zero, and has no variance.
+/// </para>
+/// <para>
+/// <c>Source</c>: "Vending" or "Shop" (<see cref="VendingCashUpSources"/>), the kind of till counted.
+/// For a shop till <c>DepotName</c> is the shop's name and <c>BusinessPartnerCode</c> the shop's.
+/// </para>
 /// </remarks>
 public sealed record VendingCashUpSheetDto(
     int? CashUpId,
     int Revision,
     string Status,
+    string Source,
     Guid CashierUserId,
     string CashierUsername,
     string CashierName,
@@ -67,7 +74,10 @@ public sealed record VendingCashUpTenderDto(
 
 public sealed record VendingCashUpDenominationDto(decimal Value, int Quantity);
 
-/// <summary>Every cashier-day in a range that had vending sales or a cash-up, and the totals over them.</summary>
+/// <summary>
+/// Every cashier-day in a range that had till sales of the kinds asked for, or a cash-up of those kinds,
+/// and the totals over them.
+/// </summary>
 public sealed record VendingReconciliationDto(
     DateTime FromDate,
     DateTime ToDate,
@@ -75,14 +85,16 @@ public sealed record VendingReconciliationDto(
     IReadOnlyList<VendingReconciliationCurrencyTotalDto> Totals,
     VendingReconciliationCountsDto Counts);
 
-/// <summary>One cashier's day at one depot warehouse.</summary>
+/// <summary>One cashier's day at one depot or shop warehouse.</summary>
 /// <remarks>
 /// <para><c>Status</c>: "NotCashedUp", or one of <see cref="VendingCashUpStatuses"/>.</para>
+/// <para><c>Source</c>: "Vending" or "Shop". For a shop till <c>DepotName</c> is the shop's name.</para>
 /// </remarks>
 public sealed record VendingReconciliationRowDto(
     int? CashUpId,
     int Revision,
     string Status,
+    string Source,
     DateTime BusinessDate,
     Guid CashierUserId,
     string CashierUsername,

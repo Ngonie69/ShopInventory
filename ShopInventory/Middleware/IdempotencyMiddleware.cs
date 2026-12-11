@@ -110,6 +110,11 @@ public class IdempotencyMiddleware
             // status here instead would hide exactly the per-sale outcomes the resend was asking
             // for.
             "POST /api/desktopintegration/sales/post-batch",
+            // A till reporting wastage. RequestStockWriteOffHandler keys the report on its
+            // clientRequestId against a unique index and answers a resend with the request it already
+            // recorded (alreadyRequested). A remembered status here would answer it with a bare message
+            // instead, and the till would never learn the id of the request it is showing.
+            "POST /api/desktopintegration/write-offs",
     };
 
     // The same, for routes whose path carries a variable segment. Matched on both ends because that
@@ -148,6 +153,10 @@ public class IdempotencyMiddleware
             // before submitting under the sale's one invoice number, so a repeat adopts the receipt
             // that exists; a remembered status would hide which of the two happened.
             ("POST /api/desktopintegration/sales/", "/fiscalise"),
+            // The office posting a write-off by id. StockWriteOffPoster holds one key per write-off
+            // (scope stock-write-off-post), so it excludes a second post even from a different person,
+            // which a per-client header could not do. Its sibling /reject ends otherwise.
+            ("POST /api/stock-write-offs/", "/post"),
     };
 
     // And for routes whose variable segment is the last one, where there is no suffix to match

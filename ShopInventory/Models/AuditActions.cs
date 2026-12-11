@@ -88,6 +88,15 @@ public static class AuditActions
     /// </summary>
     public const string PostDesktopCreditNoteToSAP = "PostDesktopCreditNoteToSAP";
 
+    /// <summary>A shop till asked the office for a credit against one of its sales. Nothing is filed yet.</summary>
+    public const string RequestDesktopCreditNote = "RequestDesktopCreditNote";
+
+    /// <summary>The office approved a till's credit request, which issues it.</summary>
+    public const string ApproveDesktopCreditNote = "ApproveDesktopCreditNote";
+
+    /// <summary>The office declined a till's credit request, which releases what it held.</summary>
+    public const string DeclineDesktopCreditNote = "DeclineDesktopCreditNote";
+
     // The desktop till and vending surface.
     //
     // These sit alongside the blanket row DesktopIntegrationAuditFilter writes for every desktop
@@ -154,6 +163,8 @@ public static class AuditActions
 
     // Stock write-off actions
     public const string CreateStockWriteOff = "CreateStockWriteOff";
+    public const string RequestStockWriteOff = "RequestStockWriteOff";
+    public const string RejectStockWriteOff = "RejectStockWriteOff";
 
     // Inventory Transfer actions
     public const string CreateTransfer = "CreateTransfer";

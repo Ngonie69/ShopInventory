@@ -12,11 +12,25 @@ public static class VendingCashUpStatus
     public const string Approved = "Approved";
 }
 
+/// <summary>
+/// The kinds of till a cash-up counts, as the API names them on a sheet or row (<c>Source</c>), and the
+/// reconciliation's <c>?source=</c> filter values.
+/// </summary>
+public static class VendingCashUpSource
+{
+    public const string Vending = "Vending";
+    public const string Shop = "Shop";
+
+    public const string FilterVending = "vending";
+    public const string FilterShop = "shop";
+}
+
 public sealed class VendingCashUpSheetModel
 {
     public int? CashUpId { get; set; }
     public int Revision { get; set; }
     public string Status { get; set; } = VendingCashUpStatus.NotCashedUp;
+    public string Source { get; set; } = VendingCashUpSource.Vending;
     public Guid CashierUserId { get; set; }
     public string CashierUsername { get; set; } = string.Empty;
     public string CashierName { get; set; } = string.Empty;
@@ -89,6 +103,7 @@ public sealed class VendingReconciliationRowModel
     public int? CashUpId { get; set; }
     public int Revision { get; set; }
     public string Status { get; set; } = VendingCashUpStatus.NotCashedUp;
+    public string Source { get; set; } = VendingCashUpSource.Vending;
     public DateTime BusinessDate { get; set; }
     public Guid CashierUserId { get; set; }
     public string CashierUsername { get; set; } = string.Empty;

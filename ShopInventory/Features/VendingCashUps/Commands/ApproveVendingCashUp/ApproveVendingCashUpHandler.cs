@@ -66,7 +66,7 @@ public sealed class ApproveVendingCashUpHandler(
         }
 
         var sales = await VendingCashUpExpectations.LoadAsync(
-            db, cashUp.BusinessDate, cashUp.BusinessDate, cashUp.CashierUserId, cashUp.WarehouseCode, cancellationToken);
+            db, cashUp.BusinessDate, cashUp.BusinessDate, cashUp.CashierUserId, cashUp.WarehouseCode, [cashUp.Source], cancellationToken);
         var reading = VendingCashUpReading.Read(cashUp, sales, VendingCashUpReading.DepotCurrencies);
 
         if (reading.SalesChangedSinceCount)
@@ -88,14 +88,14 @@ public sealed class ApproveVendingCashUpHandler(
         await db.SaveChangesAsync(cancellationToken);
 
         logger.LogInformation(
-            "Vending cash-up {CashUpId} for {Cashier} on {Date:yyyy-MM-dd} approved by {Actor} (balanced {Balanced})",
-            cashUp.Id, cashUp.CashierUsername, cashUp.BusinessDate, actor.Username, reading.Balanced);
+            "{Source} cash-up {CashUpId} for {Cashier} on {Date:yyyy-MM-dd} approved by {Actor} (balanced {Balanced})",
+            cashUp.Source, cashUp.Id, cashUp.CashierUsername, cashUp.BusinessDate, actor.Username, reading.Balanced);
 
         await LogAsync(cashUp, reading.Balanced);
 
         var directory = await VendingCashUpDirectory.LoadAsync(db, [cashUp.CashierUserId], cancellationToken);
         return VendingCashUpSheets.Build(
-            cashUp.CashierUserId, cashUp.WarehouseCode, cashUp.BusinessDate, cashUp, sales, directory, actor.Id);
+            cashUp.CashierUserId, cashUp.WarehouseCode, cashUp.BusinessDate, cashUp, cashUp.Source, sales, directory, actor.Id);
     }
 
     private async Task LogAsync(VendingCashUpEntity cashUp, bool balanced)

@@ -15,6 +15,18 @@ The API refuses both on every credit write. `DesktopCreditNotesController`'s wri
 `CashierDesktopSaleCreditAccessTests` pins the two.
 Posting and fiscalising those sales stay with the cashier.
 
+**A shop till asks instead (2026-12-11).** A till signed in as a TillOperator, or as a Cashier, reads a
+sale's credits and its form (`GET .../credit-notes` and `.../prepare`) and may **ask** for a credit, but
+not raise one. The request is the same form — lines, reason, note — sent to
+`POST .../credit-notes/requests`, and an administrator approves or declines it on Shop & Vending
+Credits (see [Till requests](#till-requests-waiting-for-approval)). The till can only ask about its own
+shop's sales: a TillOperator or Cashier bound to a shop is held to that shop's warehouse and is refused
+anything else with 403, and a TillOperator bound to no shop is refused outright. A Cashier bound to no
+shop reads every warehouse, as it always has, so it can ask about any sale; the request still waits for
+an administrator. The asking and the deciding are on `DesktopCreditRequestsController`, so the credit
+writes on `DesktopCreditNotesController` still admit no till role, and `TillCreditRequestAccessTests`
+pins that beside `CashierDesktopSaleCreditAccessTests`.
+
 The form has two actions:
 
 - **Fiscalise only** — always offered, and what it means depends on the sale:
@@ -161,6 +173,45 @@ sale's payments, reduces the cash and transfer sums of its line in the same prop
 (`DailyIncomingPaymentBuilder.CapTo`), so SAP and the reports agree. A sale paid one way keeps its old
 rule: its one tender takes the whole reduction.
 
+## Till requests: waiting for approval
+
+A request is a credit like any other, saved as `PendingApproval` instead of `Prepared`:
+
+- **It holds its lines.** It is planned, checked and reserved exactly as a credit is, inside the same
+  serializable transaction, so the form offers only what is left and nobody can credit the held units
+  twice. The receipt total less every saved credit still caps it.
+- **It is not a credit yet.** Nothing is filed with ZIMRA, `continue` and `reconcile` leave it alone,
+  and nothing that counts credits counts it — the sales lists, the SAP poster and sweep, the van
+  credit lists, and the stock ledger all read `Fiscalised` only. Its `sapStatus` is `Deferred` and
+  means nothing until it is approved.
+- **It replays.** The till sends a permanent `requestKey` (a Guid in `N` form). The same key with the
+  same body answers the saved request, as it stands, and never issues it — even after approval, when
+  it answers the issued credit. The same key with a different body is 409. A request's key cannot be
+  replayed through `POST .../credit-notes`, which would issue it, nor a credit's through the request
+  route.
+
+The office sees each one on Shop & Vending Credits under **Waiting for approval**, which counts the
+requests in the shop and source picked, whatever the period, ZIMRA and SAP filters say. An
+administrator:
+
+- **Approves** it, with an optional note. It becomes `Prepared` and is issued in the same request, as
+  **Continue** would issue it, so it is then `Fiscalised` (or, if the device refuses or does not answer,
+  `Rejected` or `ReconciliationRequired`, handled as any other credit). The SAP memo follows as for any
+  credit, and the till hears `DesktopCreditIssued` once ZIMRA has it.
+- **Declines** it, with a reason (required, at most 500 characters). It becomes `Declined`, which holds
+  nothing, like `Rejected`: the lines are creditable again. The till hears `DesktopCreditDeclined`.
+
+The decision is a single guarded write from `PendingApproval`, so two administrators deciding at once
+cannot both win: the second is told who decided it first (409). The credit keeps who asked
+(`CreatedBy`, `RequestedByName`) and who decided, when and why (`DecidedByUserId`, `DecidedByName`,
+`DecidedAtUtc`, `DecisionNote`), and the audit log records the request, the approval and the decline.
+Only an administrator decides; a manager does not, as with every other credit write.
+
+API: `POST /api/DesktopIntegration/sales/{reference}/credit-notes/requests` (TillOperator, Cashier),
+`POST /api/DesktopIntegration/credit-notes/{id}/approve` and `.../decline` (Admin), and
+`GET /api/DesktopIntegration/credit-notes?status=PendingApproval`, whose answer carries
+`pendingApprovalCount`.
+
 ## Deployment
 
 Deploy ShopInventory API and Web together, including migrations `20260911132801_AddDesktopCreditNotes`
@@ -170,6 +221,9 @@ rather than stranded.
 The migration creates a separate durable credit table and prevents deletion of a referenced sale.
 The platform API key needs `receipt.submit` (it already does, for till sales). The new endpoints use the existing authenticated API access and
 warehouse scope checks.
+
+Migration `20261211064001_AddDesktopCreditNoteTillRequests` adds the request and decision columns,
+all nullable; existing credits are left as they are.
 
 Migration metadata can be generated or checked without loading operational credentials by passing
 `-- --metadata-only` to the EF tool. This mode is for metadata commands, not database updates.
@@ -213,3 +267,10 @@ till already uses for `InvoiceCancelled`. The KefShop till shows it as a modal "
 alert. Sent once: a reconcile or replay of a credit already filed does not alert again, and a refused
 or unconfirmed credit never does. A till that is closed or offline at that moment misses it; SignalR
 keeps no backlog.
+
+When the office declines a till's request, the same notifier pushes `DesktopCreditDeclined` to the
+same group, once, with `creditNoteId`, `creditNoteNumber`, `saleReference`, `saleNumber`,
+`warehouseCode`, `amount`, `currency`, `reason`, `note` (the office's reason for declining),
+`declinedByName` and `declinedAtUtc`. An approved request is announced by `DesktopCreditIssued`, like
+any credit. A till that missed either finds the outcome on `GET .../credit-notes`, whose rows carry
+`status`, `decidedByName`, `decidedAtUtc` and `decisionNote`.

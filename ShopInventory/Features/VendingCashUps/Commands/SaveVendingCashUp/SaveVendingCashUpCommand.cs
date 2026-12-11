@@ -4,7 +4,8 @@ using MediatR;
 namespace ShopInventory.Features.VendingCashUps.Commands.SaveVendingCashUp;
 
 /// <summary>
-/// Keys or re-keys one cashier's count for one day at one depot warehouse.
+/// Keys or re-keys one cashier's count for one day at one warehouse: a vending cashier's at its depot,
+/// or a shop till's at its shop. A till's own count arrives here too, from <c>SaveTillCashUpCommand</c>.
 /// </summary>
 /// <remarks>
 /// <para>
