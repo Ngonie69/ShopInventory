@@ -58,6 +58,42 @@ public class SapDocumentCurrencyTests
         Assert.Equal(sentToSap, document.RootElement.GetProperty("DocCurrency").GetString());
     }
 
+    /// <summary>
+    /// Not a currency rule, but the same request body: a line copied from a quotation names it, so
+    /// SAP closes the quotation once it is ordered, and every other line leaves the fields out.
+    /// </summary>
+    [Fact]
+    public async Task A_line_from_a_quotation_reaches_SAP_based_on_it()
+    {
+        var sap = new RecordingSap();
+        var order = NewOrder("USD");
+        var quoted = order.Lines.Single();
+        quoted.BaseType = SalesOrderLineEntity.SapQuotationObjectType;
+        quoted.BaseEntry = 5000;
+        quoted.BaseLine = 0;
+        order.Lines.Add(new SalesOrderLineEntity
+        {
+            LineNum = 1,
+            ItemCode = "CRC006",
+            ItemDescription = "500g Cream Cheese",
+            Quantity = 6,
+            UnitPrice = 170m,
+            UoMCode = "EA",
+            WarehouseCode = "CMFS"
+        });
+
+        await CreateClient(sap).CreateSalesOrderAsync(order, CancellationToken.None, duplicateCheckAlreadyPerformed: true);
+
+        using var document = JsonDocument.Parse(Assert.Single(sap.OrderBodies));
+        var lines = document.RootElement.GetProperty("DocumentLines").EnumerateArray().ToList();
+        Assert.Equal(23, lines[0].GetProperty("BaseType").GetInt32());
+        Assert.Equal(5000, lines[0].GetProperty("BaseEntry").GetInt32());
+        Assert.Equal(0, lines[0].GetProperty("BaseLine").GetInt32());
+        Assert.False(lines[1].TryGetProperty("BaseType", out _));
+        Assert.False(lines[1].TryGetProperty("BaseEntry", out _));
+        Assert.False(lines[1].TryGetProperty("BaseLine", out _));
+    }
+
     private static SalesOrderEntity NewOrder(string currency) =>
         new()
         {

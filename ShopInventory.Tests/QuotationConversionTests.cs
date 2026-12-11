@@ -2,6 +2,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using ShopInventory.Data;
+using ShopInventory.Features.Quotations.Commands.ConvertSapQuotationToSalesOrder;
 using ShopInventory.Models;
 using ShopInventory.Models.Entities;
 using ShopInventory.Services;
@@ -113,8 +114,157 @@ public sealed class QuotationConversionTests : IDisposable
         Assert.Equal(QuotationStatus.Converted, quotation.Status);
     }
 
-    private QuotationService Service() =>
-        new(_context, MobileSalesOrderListTests.UnreachableSapClient.Create(), NullLogger<QuotationService>.Instance);
+    // ── The link to the SAP quotation ──────────────────────────────────
+
+    /// <summary>
+    /// The link is what lets SAP close the quotation once it is ordered. Without it the quotation stays
+    /// open in SAP and the SAP view keeps offering to convert it.
+    /// </summary>
+    [Fact]
+    public async Task Each_line_is_based_on_the_SAP_quotation_line()
+    {
+        var rep = await AddUserAsync();
+        await AddQuotationAsync("QT-20261211-0002", sapDocEntry: 5000);
+
+        var order = await Service(OpenSapQuotation()).ConvertSapQuotationToSalesOrderAsync(5000, rep.Id);
+
+        var line = Assert.Single(await LinesOfAsync(order!.Id));
+        Assert.Equal(SalesOrderLineEntity.SapQuotationObjectType, line.BaseType);
+        Assert.Equal(5000, line.BaseEntry);
+        Assert.Equal(0, line.BaseLine);
+        Assert.Equal(50m, line.UnitPrice);
+    }
+
+    /// <summary>
+    /// Repricing can change a quotation here after SAP has it. SAP refuses a based line that asks for
+    /// more than its base, so the line goes unbased and the order still posts.
+    /// </summary>
+    [Fact]
+    public async Task A_line_that_no_longer_matches_SAP_is_ordered_without_a_link()
+    {
+        var rep = await AddUserAsync();
+        await AddQuotationAsync("QT-20261211-0002", sapDocEntry: 5000);
+        var sap = OpenSapQuotation();
+        sap.DocumentLines![0].Quantity = 1;
+
+        var order = await Service(sap).ConvertSapQuotationToSalesOrderAsync(5000, rep.Id);
+
+        var line = Assert.Single(await LinesOfAsync(order!.Id));
+        Assert.Null(line.BaseType);
+        Assert.Null(line.BaseEntry);
+        Assert.Null(line.BaseLine);
+    }
+
+    [Theory]
+    [InlineData("bost_Close", "tNO", "closed in SAP")]
+    [InlineData("bost_Open", "tYES", "cancelled in SAP")]
+    public async Task A_quotation_SAP_has_closed_or_cancelled_is_refused(string status, string cancelled, string reason)
+    {
+        var rep = await AddUserAsync();
+        var quotation = await AddQuotationAsync("QT-20261211-0002", sapDocEntry: 5000);
+        var sap = OpenSapQuotation();
+        sap.DocumentStatus = status;
+        sap.Cancelled = cancelled;
+
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => Service(sap).ConvertSapQuotationToSalesOrderAsync(5000, rep.Id));
+
+        Assert.Contains(reason, refused.Message);
+        await _context.Entry(quotation).ReloadAsync();
+        Assert.Equal(QuotationStatus.Approved, quotation.Status);
+        Assert.Empty(_context.SalesOrders);
+    }
+
+    /// <summary>SAP being unreachable for the check is no reason to refuse an agreed quotation.</summary>
+    [Fact]
+    public async Task When_SAP_cannot_be_read_the_order_is_made_without_a_link()
+    {
+        var rep = await AddUserAsync();
+        await AddQuotationAsync("QT-20261211-0002", sapDocEntry: 5000);
+        var unreachable = StubProxy.For<ISAPServiceLayerClient>((_, _) =>
+            Task.FromException<SAPQuotation?>(new HttpRequestException("SAP is down")));
+
+        var order = await new QuotationService(_context, unreachable, NullLogger<QuotationService>.Instance)
+            .ConvertSapQuotationToSalesOrderAsync(5000, rep.Id);
+
+        Assert.NotNull(order);
+        Assert.Null(Assert.Single(await LinesOfAsync(order!.Id)).BaseEntry);
+    }
+
+    // ── Posting the order ──────────────────────────────────────────────
+
+    [Fact]
+    public async Task The_converted_order_is_posted_to_SAP_in_the_reps_name()
+    {
+        var rep = await AddUserAsync();
+        await AddQuotationAsync("QT-20261211-0002", sapDocEntry: 5000);
+        Guid? approvedBy = null;
+        var salesOrders = StubProxy.For<ISalesOrderService>((method, args) =>
+        {
+            Assert.Equal(nameof(ISalesOrderService.ApproveAsync), method.Name);
+            approvedBy = (Guid)args![1]!;
+            return Task.FromResult(new DTOs.SalesOrderDto { Id = (int)args[0]!, OrderNumber = "SO-20261211-0001", SAPDocNum = 91900 });
+        });
+
+        var result = await new ConvertSapQuotationToSalesOrderHandler(
+                Service(), salesOrders, NullLogger<ConvertSapQuotationToSalesOrderHandler>.Instance)
+            .Handle(new ConvertSapQuotationToSalesOrderCommand(5000, rep.Id), CancellationToken.None);
+
+        Assert.False(result.IsError);
+        Assert.Equal(91900, result.Value.SAPDocNum);
+        Assert.Equal(rep.Id, approvedBy);
+    }
+
+    /// <summary>
+    /// The conversion has happened by the time SAP is asked, so a refusal is reported on the order,
+    /// which waits as a draft, rather than as a failed conversion the rep would try again.
+    /// </summary>
+    [Fact]
+    public async Task A_SAP_refusal_leaves_a_draft_with_the_reason()
+    {
+        var rep = await AddUserAsync();
+        var quotation = await AddQuotationAsync("QT-20261211-0002", sapDocEntry: 5000);
+        var salesOrders = StubProxy.For<ISalesOrderService>((_, _) =>
+            Task.FromException<DTOs.SalesOrderDto>(new InvalidOperationException("BUD001 is 140.00 over its credit limit.")));
+
+        var result = await new ConvertSapQuotationToSalesOrderHandler(
+                Service(), salesOrders, NullLogger<ConvertSapQuotationToSalesOrderHandler>.Instance)
+            .Handle(new ConvertSapQuotationToSalesOrderCommand(5000, rep.Id), CancellationToken.None);
+
+        Assert.False(result.IsError);
+        Assert.Null(result.Value.SAPDocNum);
+        Assert.Contains("credit limit", result.Value.SyncError);
+        await _context.Entry(quotation).ReloadAsync();
+        Assert.Equal(QuotationStatus.Converted, quotation.Status);
+    }
+
+    private async Task<List<SalesOrderLineEntity>> LinesOfAsync(int salesOrderId)
+    {
+        _context.ChangeTracker.Clear();
+        return await _context.Set<SalesOrderLineEntity>()
+            .Where(line => line.SalesOrderId == salesOrderId)
+            .ToListAsync();
+    }
+
+    private static SAPQuotation OpenSapQuotation() => new()
+    {
+        DocEntry = 5000,
+        DocNum = 1971,
+        CardCode = "BUD001",
+        DocumentStatus = "bost_Open",
+        Cancelled = "tNO",
+        DocumentLines = [new SAPQuotationLine { LineNum = 0, ItemCode = "YOG017", Quantity = 2 }]
+    };
+
+    private QuotationService Service(SAPQuotation? sapQuotation = null)
+    {
+        var sap = StubProxy.For<ISAPServiceLayerClient>((method, _) =>
+            method.Name == nameof(ISAPServiceLayerClient.GetQuotationByDocEntryAsync)
+                ? Task.FromResult(sapQuotation ?? OpenSapQuotation())
+                : throw new InvalidOperationException($"ISAPServiceLayerClient.{method.Name} was not expected."));
+
+        return new QuotationService(_context, sap, NullLogger<QuotationService>.Instance);
+    }
 
     private async Task<QuotationEntity> AddQuotationAsync(string number, int sapDocEntry)
     {

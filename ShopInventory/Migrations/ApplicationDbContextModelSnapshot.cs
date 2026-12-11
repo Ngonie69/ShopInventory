@@ -6760,6 +6760,15 @@ namespace ShopInventory.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("BaseEntry")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("BaseLine")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("BaseType")
+                        .HasColumnType("integer");
+
                     b.Property<string>("BatchNumber")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");

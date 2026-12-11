@@ -3991,6 +3991,11 @@ public class SalesOrderService : ISalesOrderService
         if (order.Lines == null || order.Lines.Count == 0)
             return;
 
+        // A line copied from a quotation carries the price the customer accepted. Re-pricing it from
+        // today's list would silently change what was quoted.
+        if (order.Lines.All(line => line.IsCopiedFromQuotation))
+            return;
+
         using var pricingCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         pricingCts.CancelAfter(ApprovalPricingTimeout);
 
@@ -4070,6 +4075,9 @@ public class SalesOrderService : ISalesOrderService
             foreach (var line in order.Lines)
             {
                 line.TaxPercent = ResolveLineTaxPercent(line.TaxPercent);
+                if (line.IsCopiedFromQuotation)
+                    continue;
+
                 if (!priceMap.TryGetValue(line.ItemCode, out var unitPrice))
                 {
                     _logger.LogWarning(
