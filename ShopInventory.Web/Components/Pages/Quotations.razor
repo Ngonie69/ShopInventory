@@ -1641,7 +1641,20 @@
             var salesOrder = conversion.SalesOrder;
             if (salesOrder != null)
             {
-                Snackbar.Add($"Quotation converted to Sales Order {salesOrder.OrderNumber} successfully!", Severity.Success);
+                // The conversion posts the order to SAP. When SAP refuses it, the order is kept as a
+                // draft with the reason, and the rep needs to hear that it is not in SAP yet.
+                if (salesOrder.SAPDocNum is > 0)
+                {
+                    Snackbar.Add($"Quotation converted to Sales Order {salesOrder.OrderNumber} (SAP order {salesOrder.SAPDocNum}).", Severity.Success);
+                }
+                else
+                {
+                    Snackbar.Add(
+                        $"Quotation converted to Sales Order {salesOrder.OrderNumber}, but SAP did not accept it" +
+                        (string.IsNullOrWhiteSpace(salesOrder.SyncError) ? "." : $": {salesOrder.SyncError}") +
+                        " It is waiting as a draft in Sales Orders.",
+                        Severity.Warning);
+                }
                 await AuditService.LogAsync(AuditActions.ConvertQuotationToOrder, "Quotation", quotation.Id.ToString(), $"Converted to Sales Order {salesOrder.OrderNumber}", true);
                 CloseDrawer();
                 await LoadQuotations();

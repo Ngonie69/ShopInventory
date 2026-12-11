@@ -2,12 +2,14 @@ using ErrorOr;
 using MediatR;
 using ShopInventory.Common.Errors;
 using ShopInventory.DTOs;
+using ShopInventory.Features.Quotations.Commands;
 using ShopInventory.Services;
 
 namespace ShopInventory.Features.Quotations.Commands.ConvertToSalesOrder;
 
 public sealed class ConvertToSalesOrderHandler(
     IQuotationService quotationService,
+    ISalesOrderService salesOrderService,
     ILogger<ConvertToSalesOrderHandler> logger
 ) : IRequestHandler<ConvertToSalesOrderCommand, ErrorOr<SalesOrderDto>>
 {
@@ -21,7 +23,7 @@ public sealed class ConvertToSalesOrderHandler(
             if (salesOrder == null)
                 return Errors.Quotation.ConversionFailed($"Quotation {command.Id} could not be converted to a sales order");
 
-            return salesOrder;
+            return await ConvertedQuotationPosting.PostAsync(salesOrderService, salesOrder, command.UserId, logger);
         }
         catch (InvalidOperationException ex)
         {

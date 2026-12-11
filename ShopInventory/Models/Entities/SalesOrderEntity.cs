@@ -405,7 +405,30 @@ public class SalesOrderLineEntity
     /// </summary>
     public int? ProductId { get; set; }
 
+    /// <summary>
+    /// SAP object type of the document this line was copied from: 23 for a sales quotation. With
+    /// <see cref="BaseEntry"/> and <see cref="BaseLine"/> it is sent on the SAP order line, so SAP
+    /// draws the quotation line down and closes the quotation once it is fully ordered. Null on a line
+    /// that is not based on a document.
+    /// </summary>
+    public int? BaseType { get; set; }
+
+    /// <summary>DocEntry of the SAP document this line was copied from.</summary>
+    public int? BaseEntry { get; set; }
+
+    /// <summary>LineNum of the line on the SAP document this line was copied from.</summary>
+    public int? BaseLine { get; set; }
+
     // Navigation properties
     public virtual SalesOrderEntity SalesOrder { get; set; } = null!;
     public virtual ProductEntity? Product { get; set; }
+
+    /// <summary>SAP's object type for a sales quotation.</summary>
+    public const int SapQuotationObjectType = 23;
+
+    /// <summary>
+    /// Copied from a SAP quotation. Its price is the one the customer agreed to, so approval keeps it
+    /// rather than re-pricing the line from today's price list.
+    /// </summary>
+    public bool IsCopiedFromQuotation => BaseType == SapQuotationObjectType && BaseEntry.HasValue;
 }

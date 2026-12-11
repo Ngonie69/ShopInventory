@@ -16484,7 +16484,12 @@ ORDER BY T0.""ItemCode"", T0.""DistNumber""";
                 WarehouseCode = line.WarehouseCode,
                 DiscountPercent = line.DiscountPercent,
                 UoMEntry = resolvedUomEntry,
-                CostingCode = line.CostCentreCode
+                CostingCode = line.CostCentreCode,
+                // Set on a line copied from a quotation, so SAP draws the quotation down and closes it
+                // when it is fully ordered. Null on every other line, and then left out below.
+                BaseType = line.BaseType,
+                BaseEntry = line.BaseEntry,
+                BaseLine = line.BaseLine
             });
         }
 

@@ -393,6 +393,98 @@ public sealed class SalesOrderApprovalPostTests : IDisposable
         Assert.Equal(SalesOrderStatus.Rejected, rejected.Status);
     }
 
+    // ── An order converted from a quotation ────────────────────────────
+
+    /// <summary>
+    /// The customer accepted the quoted price. Approval used to re-price every line from today's
+    /// list, so a converted order reached SAP at a price nobody quoted.
+    /// </summary>
+    [Fact]
+    public async Task An_order_from_a_quotation_keeps_the_quoted_price_and_its_link()
+    {
+        var orderId = await AddQuotedOrderAsync(withUnquotedLine: false);
+
+        var order = await CreateService().ApproveAsync(orderId, Approver);
+
+        Assert.Equal(91825, order.SAPDocNum);
+        Assert.Equal(0, _sap.PricingCalls);
+
+        var posted = Assert.Single(_sap.PostedLines);
+        Assert.Equal(55m, posted.UnitPrice);
+        Assert.Equal(SalesOrderLineEntity.SapQuotationObjectType, posted.BaseType);
+        Assert.Equal(5000, posted.BaseEntry);
+        Assert.Equal(3, posted.BaseLine);
+    }
+
+    [Fact]
+    public async Task Only_the_lines_not_from_the_quotation_are_repriced()
+    {
+        var orderId = await AddQuotedOrderAsync(withUnquotedLine: true);
+
+        await CreateService().ApproveAsync(orderId, Approver);
+
+        Assert.Equal(1, _sap.PricingCalls);
+        var quoted = Assert.Single(_sap.PostedLines, line => line.IsCopiedFromQuotation);
+        var added = Assert.Single(_sap.PostedLines, line => !line.IsCopiedFromQuotation);
+        Assert.Equal(55m, quoted.UnitPrice);
+        Assert.Equal(60m, added.UnitPrice);
+        Assert.Null(added.BaseEntry);
+    }
+
+    private async Task<int> AddQuotedOrderAsync(bool withUnquotedLine)
+    {
+        var order = new SalesOrderEntity
+        {
+            OrderNumber = "SO-20261211-0001",
+            OrderDate = new DateTime(2026, 12, 11, 0, 0, 0, DateTimeKind.Utc),
+            CardCode = "CUST001",
+            CardName = "Corner Shop",
+            Currency = "USD",
+            Status = SalesOrderStatus.Draft,
+            Source = SalesOrderSource.Web,
+            CreatedByUserId = Rep,
+            SubTotal = 220m,
+            DocTotal = 220m,
+            Lines =
+            {
+                new SalesOrderLineEntity
+                {
+                    LineNum = 0,
+                    ItemCode = "ITM049",
+                    ItemDescription = "Halloumi 250g",
+                    Quantity = 4,
+                    UnitPrice = 55m,
+                    LineTotal = 220m,
+                    UoMCode = "EA",
+                    WarehouseCode = "01",
+                    BaseType = SalesOrderLineEntity.SapQuotationObjectType,
+                    BaseEntry = 5000,
+                    BaseLine = 3
+                }
+            }
+        };
+
+        if (withUnquotedLine)
+        {
+            order.Lines.Add(new SalesOrderLineEntity
+            {
+                LineNum = 1,
+                ItemCode = "ITM049",
+                ItemDescription = "Halloumi 250g",
+                Quantity = 1,
+                UnitPrice = 50m,
+                LineTotal = 50m,
+                UoMCode = "EA",
+                WarehouseCode = "01"
+            });
+        }
+
+        _context.SalesOrders.Add(order);
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+        return order.Id;
+    }
+
     // ── Helpers ────────────────────────────────────────────────────────
 
     private async Task<DateTime> QueueAsync(int orderId, Guid approver)
@@ -515,6 +607,8 @@ public sealed class SalesOrderApprovalPostTests : IDisposable
     private sealed class FakeSap
     {
         public int Creates { get; private set; }
+        public int PricingCalls { get; private set; }
+        public List<SalesOrderLineEntity> PostedLines { get; } = [];
         public Exception? CreateFailure { get; set; }
         public Action? OnPricing { get; set; }
 
@@ -523,6 +617,7 @@ public sealed class SalesOrderApprovalPostTests : IDisposable
             switch (method.Name)
             {
                 case nameof(ISAPServiceLayerClient.GetItemPricesForCustomerAsync):
+                    PricingCalls++;
                     OnPricing?.Invoke();
                     ((CancellationToken)args![2]!).ThrowIfCancellationRequested();
                     return Task.FromResult(new List<ItemPriceByListDto>
@@ -542,6 +637,7 @@ public sealed class SalesOrderApprovalPostTests : IDisposable
                         new Dictionary<string, SAPSalesOrder>());
                 case nameof(ISAPServiceLayerClient.CreateSalesOrderAsync):
                     Creates++;
+                    PostedLines.AddRange(((SalesOrderEntity)args![0]!).Lines);
                     if (CreateFailure is not null)
                     {
                         return Task.FromException<SAPSalesOrder>(CreateFailure);

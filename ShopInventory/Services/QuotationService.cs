@@ -3,6 +3,7 @@ using Npgsql;
 using ShopInventory.Common.Validation;
 using ShopInventory.Data;
 using ShopInventory.DTOs;
+using ShopInventory.Models;
 using ShopInventory.Models.Entities;
 
 namespace ShopInventory.Services;
@@ -438,6 +439,8 @@ public class QuotationService : IQuotationService
         if (quotation.ValidUntil.HasValue && quotation.ValidUntil.Value < DateTime.UtcNow)
             throw new InvalidOperationException("This quotation has expired and cannot be converted");
 
+        var sapBaseLines = await ResolveSapBaseLinesAsync(quotation, cancellationToken);
+
         // Generate sales order number
         var today = DateTime.UtcNow.ToString("yyyyMMdd");
         var prefix = $"SO-{today}-";
@@ -483,8 +486,12 @@ public class QuotationService : IQuotationService
 
         foreach (var line in quotation.Lines)
         {
+            var isBased = sapBaseLines.Contains(line.LineNum);
             salesOrder.Lines.Add(new SalesOrderLineEntity
             {
+                BaseType = isBased ? SalesOrderLineEntity.SapQuotationObjectType : null,
+                BaseEntry = isBased ? quotation.SAPDocEntry : null,
+                BaseLine = isBased ? line.LineNum : null,
                 LineNum = line.LineNum,
                 ItemCode = line.ItemCode,
                 ItemDescription = line.ItemDescription,
@@ -527,6 +534,88 @@ public class QuotationService : IQuotationService
             DiscountAmount = salesOrder.DiscountAmount,
             DocTotal = salesOrder.DocTotal
         };
+    }
+
+    /// <summary>
+    /// The quotation lines the sales order can be based on in SAP, by LineNum. A based line is what
+    /// lets SAP draw the quotation down and close it; without it SAP keeps the quotation open after
+    /// the order is posted, and the SAP view keeps offering to convert it again.
+    /// </summary>
+    /// <remarks>
+    /// A line is based only when SAP still has the same item on that LineNum with at least the
+    /// quantity being ordered: a repriced quotation can differ from SAP's copy, and SAP refuses a based
+    /// line that does not match its base. Such a line is posted unbased rather than failing the order.
+    /// A quotation SAP has closed or cancelled is refused, since closed usually means it was already
+    /// ordered there.
+    /// </remarks>
+    private async Task<HashSet<int>> ResolveSapBaseLinesAsync(QuotationEntity quotation, CancellationToken cancellationToken)
+    {
+        var based = new HashSet<int>();
+        if (quotation.SAPDocEntry is not { } docEntry)
+            return based;
+
+        SAPQuotation? sapQuotation;
+        try
+        {
+            sapQuotation = await _sapClient.GetQuotationByDocEntryAsync(docEntry, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex,
+                "Could not read SAP quotation DocEntry {DocEntry} for {QuotationNumber}; the sales order will not be linked to it and SAP will keep the quotation open",
+                docEntry, quotation.QuotationNumber);
+            return based;
+        }
+
+        if (sapQuotation == null)
+        {
+            _logger.LogWarning(
+                "SAP quotation DocEntry {DocEntry} for {QuotationNumber} was not found; the sales order will not be linked to it",
+                docEntry, quotation.QuotationNumber);
+            return based;
+        }
+
+        if (string.Equals(sapQuotation.Cancelled, "tYES", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException(
+                $"Quotation {quotation.QuotationNumber} has been cancelled in SAP (DocNum {sapQuotation.DocNum}), so it cannot be converted.");
+
+        if (string.Equals(sapQuotation.DocumentStatus, "bost_Close", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException(
+                $"Quotation {quotation.QuotationNumber} is closed in SAP (DocNum {sapQuotation.DocNum}), which usually means it has already been ordered there.");
+
+        if (!string.Equals(sapQuotation.CardCode?.Trim(), quotation.CardCode.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            _logger.LogWarning(
+                "SAP quotation DocEntry {DocEntry} is for {SapCardCode}, not {CardCode}; the sales order for {QuotationNumber} will not be linked to it",
+                docEntry, sapQuotation.CardCode, quotation.CardCode, quotation.QuotationNumber);
+            return based;
+        }
+
+        var sapLines = (sapQuotation.DocumentLines ?? [])
+            .GroupBy(line => line.LineNum)
+            .ToDictionary(group => group.Key, group => group.First());
+
+        foreach (var line in quotation.Lines)
+        {
+            if (sapLines.TryGetValue(line.LineNum, out var sapLine)
+                && string.Equals(sapLine.ItemCode?.Trim(), line.ItemCode.Trim(), StringComparison.OrdinalIgnoreCase)
+                && line.Quantity <= (sapLine.Quantity ?? 0))
+            {
+                based.Add(line.LineNum);
+            }
+            else
+            {
+                _logger.LogWarning(
+                    "Quotation {QuotationNumber} line {LineNum} ({ItemCode} x {Quantity}) does not match SAP quotation DocEntry {DocEntry}; it will be ordered without a link to the quotation",
+                    quotation.QuotationNumber, line.LineNum, line.ItemCode, line.Quantity, docEntry);
+            }
+        }
+
+        return based;
     }
 
     public async Task<string> GenerateQuotationNumberAsync(CancellationToken cancellationToken = default)
