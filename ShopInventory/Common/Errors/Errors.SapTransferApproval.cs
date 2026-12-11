@@ -76,11 +76,36 @@ public static partial class Errors
                 $"SAP will not add this transfer: {string.Join("; ", lines)}. Nothing was transferred. " +
                 "Pick the batches on the draft in SAP Business One, then add it.");
 
-        /// <summary>SAP itself refused for a missing batch or serial pick — the same fix, in SAP's words.</summary>
-        public static Error SelectionRefusedBySap(string sapMessage) =>
+        /// <summary>
+        /// SAP itself refused the batch or serial picks. When the add could not check them itself, the
+        /// likely cause is a missing pick. When it did check them, and every line was fully picked from
+        /// batches the source warehouse holds, the refusal is not about a missing pick, so the message
+        /// does not claim one: the draft has to be re-picked and added in the B1 client.
+        /// </summary>
+        /// <param name="sapMessage">SAP's own words.</param>
+        /// <param name="fromWarehouse">
+        /// The source warehouse when the add found every pick complete and in stock there; null when it
+        /// could not check.
+        /// </param>
+        public static Error SelectionRefusedBySap(string sapMessage, string? fromWarehouse = null) =>
             Error.Validation("SapTransferApproval.SelectionMissing",
-                $"SAP will not add this transfer because a batch or serial number is not picked on every line ({sapMessage}). " +
-                "Nothing was transferred. Pick the batches on the draft in SAP Business One, then add it.");
+                fromWarehouse is null
+                    ? $"SAP will not add this transfer because a batch or serial number is not picked on every line ({sapMessage}). " +
+                      "Nothing was transferred. Pick the batches on the draft in SAP Business One, then add it."
+                    : $"SAP refused this transfer's batch picks ({sapMessage}), although every line is fully picked and " +
+                      $"each picked batch holds enough in {fromWarehouse}. Nothing was transferred. Open the draft in " +
+                      "SAP Business One, pick its batches again there, and add it from there.");
+
+        /// <summary>
+        /// A batch picked on the draft holds less in the source warehouse than the draft takes from it.
+        /// SAP picks are not reservations: the batch can go out on another document between the B1 user
+        /// picking it and the add, and SAP then refuses the whole transfer without naming the batch.
+        /// </summary>
+        /// <param name="batches">One sentence per short batch.</param>
+        public static Error BatchesShort(IReadOnlyCollection<string> batches) =>
+            Error.Validation("SapTransferApproval.BatchesShort",
+                $"SAP will not add this transfer: {string.Join("; ", batches)}. Nothing was transferred. " +
+                "Pick batches that are in stock on the draft in SAP Business One, then add it.");
 
         public static Error AlreadyTransferredByApp(int requestDocNum, int transferDocNum) =>
             Error.Conflict("SapTransferApproval.AlreadyTransferredByApp",

@@ -233,9 +233,11 @@ internal static class SapTransferApprovalProjection
     /// Why a batch- or serial-managed line's pick does not cover it, or null when it does.
     /// </summary>
     /// <remarks>
-    /// The pick is compared with the smaller of the line's quantity and its inventory quantity, because
-    /// SAP counts picks in the inventory unit and the line in its own. Taking the smaller can only miss
-    /// a shortfall, never invent one, and SAP refuses whatever this misses anyway.
+    /// <para>SAP wants the picks to equal the line, and refuses a pick that falls short and one that goes
+    /// over alike (-4014; measured on a credit memo draft whose batch held 50 for a line of 24). It
+    /// counts picks in the inventory unit and the line in its own, so a shortfall is measured against
+    /// the smaller of the line's quantity and its inventory quantity, and an excess against the larger.
+    /// Either way this can only miss a bad pick, never invent one, and SAP refuses whatever it misses.</para>
     /// </remarks>
     private static string? PickShortfall(SAPStockTransferDraftLine line, SapItemManagement? flags)
     {
@@ -247,6 +249,11 @@ internal static class SapTransferApprovalProjection
         var required = line.InventoryQuantity is > 0 && line.InventoryQuantity < line.Quantity
             ? line.InventoryQuantity.Value
             : line.Quantity;
+        var ceiling = line.InventoryQuantity is > 0 && line.InventoryQuantity > line.Quantity
+            ? line.InventoryQuantity.Value
+            : line.Quantity;
+        // What SAP measures the picks against, said when there are too many of them.
+        var target = line.InventoryQuantity is > 0 ? line.InventoryQuantity.Value : line.Quantity;
         // Named by item and quantity, not LineNum: SAP's LineNum need not match the row number the B1
         // client shows once a line has been deleted, and the quantity tells two lines of one item apart.
         var quantity = string.IsNullOrWhiteSpace(line.UoMCode)
@@ -263,6 +270,11 @@ internal static class SapTransferApprovalProjection
                     ? $"{label} has no batch picked"
                     : $"{label} has batches picked for {picked:0.######} of {required:0.######}";
             }
+
+            if (picked > ceiling + PickTolerance)
+            {
+                return $"{label} has batches picked for {picked:0.######}, more than the {target:0.######} it moves";
+            }
         }
 
         if (flags.ManagesSerials)
@@ -273,6 +285,11 @@ internal static class SapTransferApprovalProjection
                 return picked == 0
                     ? $"{label} has no serial numbers picked"
                     : $"{label} has {picked} of {required:0.######} serial numbers picked";
+            }
+
+            if (picked > ceiling + PickTolerance)
+            {
+                return $"{label} has {picked} serial numbers picked, more than the {target:0.######} it moves";
             }
         }
 

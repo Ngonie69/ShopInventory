@@ -391,7 +391,10 @@ internal sealed class FixedStockValidation(StockValidationResult answer)
 {
     public int Calls { get; private set; }
 
-    public IStockValidationService AsService() => StubProxy.For<IStockValidationService>((method, _) =>
+    /// <summary>The transfer the check was last asked about.</summary>
+    public CreateInventoryTransferRequest? Asked { get; private set; }
+
+    public IStockValidationService AsService() => StubProxy.For<IStockValidationService>((method, args) =>
     {
         if (method.Name != nameof(IStockValidationService.ValidateInventoryTransferStockAsync))
         {
@@ -399,6 +402,7 @@ internal sealed class FixedStockValidation(StockValidationResult answer)
         }
 
         Calls++;
+        Asked = (CreateInventoryTransferRequest?)args![0];
         return Task.FromResult(answer);
     });
 }

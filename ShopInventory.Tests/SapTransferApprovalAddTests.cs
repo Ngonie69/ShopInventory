@@ -572,11 +572,144 @@ public sealed class SapTransferApprovalAddTests : IDisposable
         Assert.Equal("SapTransferApproval.StockUnreadable", unreadResult.FirstError.Code);
         Assert.Empty(unreadSap.Saves);
 
-        // A warehouse no till sells from is never stock-checked at all.
+        // A draft with no batch picks, out of a warehouse no till sells from, is never stock-checked at all.
         var quiet = new FixedStockValidation(shortage);
-        var plain = new FakeTransferSap(HeldTransfers.Draft(79744, "CMFC", "DISPYOG"), HeldTransfers.Request(74045, 79744));
+        var plain = new FakeTransferSap(
+            HeldTransfers.Draft(79744, "CMFC", "DISPYOG", HeldTransfers.Line(0, "CRA001", 15m, "CMFC", "DISPYOG")),
+            HeldTransfers.Request(74045, 79744));
         Assert.False((await Handler(plain, claims: claims, stock: quiet).Handle(Command(79744, admin), CancellationToken.None)).IsError);
         Assert.Equal(0, quiet.Calls);
+
+        // One with picks is checked for its batches, but an item short with no batch named is still
+        // SAP's to decide when no till sells from the warehouse, as before.
+        var picked = new FixedStockValidation(shortage);
+        var pickedSap = new FakeTransferSap(HeldTransfers.Draft(79745, "CMFC", "DISPYOG"), HeldTransfers.Request(74046, 79745));
+        Assert.False((await Handler(pickedSap, claims: claims, stock: picked).Handle(Command(79745, admin), CancellationToken.None)).IsError);
+        Assert.Equal(1, picked.Calls);
+        Assert.Single(pickedSap.Saves);
+    }
+
+    /// <summary>
+    /// A pick on a draft reserves nothing: the batch can go out on another document before the add, and
+    /// SAP then refuses the whole transfer without naming it. The batches are read live first, and each
+    /// short one is named with what the warehouse holds — draft 98860, refused on 2026-12-11 while the
+    /// drawer showed every line picked.
+    /// </summary>
+    [Fact]
+    public async Task A_picked_batch_the_warehouse_no_longer_holds_is_named_before_sap()
+    {
+        var admin = await UserAsync(ApplicationRoles.Admin);
+        var draft = HeldTransfers.Draft(
+            92663, "DISPYOG", "KEFSHOP",
+            HeldTransfers.Line(0, "YOG143", 100m, "DISPYOG", "KEFSHOP", ("YOG143/9/26", 100m)),
+            HeldTransfers.Line(1, "YOG144", 100m, "DISPYOG", "KEFSHOP", ("YOG144/M07/26", 100m)),
+            HeldTransfers.Line(2, "YOG145", 100m, "DISPYOG", "KEFSHOP", ("YOG145/M10/26", 100m)),
+            HeldTransfers.Line(3, "CRA001", 15m, "DISPYOG", "KEFSHOP"));
+        var sap = new FakeTransferSap(draft, HeldTransfers.Request(102390, 92663))
+        {
+            Management = HeldTransfers.BatchManaged("YOG143", "YOG144", "YOG145")
+        };
+        var shortBatches = new StockValidationResult();
+        shortBatches.Errors.Add(new StockValidationError
+        {
+            LineNumber = 1, ItemCode = "YOG143", WarehouseCode = "DISPYOG", BatchNumber = "YOG143/9/26",
+            RequestedQuantity = 100m, AvailableQuantity = 40m
+        });
+        shortBatches.Errors.Add(new StockValidationError
+        {
+            LineNumber = 3, ItemCode = "YOG145", WarehouseCode = "DISPYOG", BatchNumber = "YOG145/M10/26",
+            RequestedQuantity = 100m, AvailableQuantity = 0m
+        });
+        var stock = new FixedStockValidation(shortBatches);
+        var audit = new RecordingAuditService();
+
+        var result = await Handler(sap, audit: audit, stock: stock).Handle(Command(92663, admin), CancellationToken.None);
+
+        Assert.Equal("SapTransferApproval.BatchesShort", result.FirstError.Code);
+        Assert.Contains("batch YOG143/9/26 of YOG143 is picked for 100, but DISPYOG holds only 40", result.FirstError.Description);
+        Assert.Contains("batch YOG145/M10/26 of YOG145 is picked for 100, but DISPYOG holds none of it", result.FirstError.Description);
+        Assert.DoesNotContain("YOG144", result.FirstError.Description);
+        Assert.Contains("Nothing was transferred", result.FirstError.Description);
+        Assert.Empty(sap.Saves);
+
+        // The check was asked about the picks as the draft holds them, in the inventory unit.
+        var asked = Assert.IsType<CreateInventoryTransferRequest>(stock.Asked);
+        Assert.Equal("DISPYOG", asked.FromWarehouse);
+        var yog143 = Assert.Single(asked.Lines!, line => line.ItemCode == "YOG143");
+        var batch = Assert.Single(yog143.BatchNumbers!);
+        Assert.Equal(("YOG143/9/26", 100m), (batch.BatchNumber, batch.Quantity));
+        Assert.Null(Assert.Single(asked.Lines!, line => line.ItemCode == "CRA001").BatchNumbers);
+    }
+
+    /// <summary>
+    /// When every line was found fully picked from batches the warehouse holds, a refusal SAP still
+    /// makes is not about a missing pick, and the message no longer says it is.
+    /// </summary>
+    [Fact]
+    public async Task Saps_refusal_after_every_pick_checked_out_does_not_claim_a_missing_pick()
+    {
+        var admin = await UserAsync(ApplicationRoles.Admin);
+        var draft = HeldTransfers.Draft(
+            92663, "DISPYOG", "KEFSHOP",
+            HeldTransfers.Line(0, "YOG143", 100m, "DISPYOG", "KEFSHOP", ("YOG143/9/26", 100m)),
+            HeldTransfers.Line(1, "CRA001", 15m, "DISPYOG", "KEFSHOP"));
+        var sap = new FakeTransferSap(draft, HeldTransfers.Request(102390, 92663))
+        {
+            Management = HeldTransfers.BatchManaged("YOG143"),
+            RefuseWith = "Cannot add row without complete selection of batch/serial numbers"
+        };
+        var inStock = new StockValidationResult
+        {
+            PreFetchedData = new TransferPreFetchedData
+            {
+                WarehouseBatches = new(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["DISPYOG"] = [new BatchNumber { ItemCode = "YOG143", BatchNum = "YOG143/9/26", Quantity = 340m }]
+                }
+            }
+        };
+
+        var result = await Handler(sap, stock: new FixedStockValidation(inStock)).Handle(Command(92663, admin), CancellationToken.None);
+
+        Assert.Equal("SapTransferApproval.SelectionMissing", result.FirstError.Code);
+        Assert.Contains("although every line is fully picked and each picked batch holds enough in DISPYOG", result.FirstError.Description);
+        Assert.Contains("Cannot add row without complete selection", result.FirstError.Description);
+        Assert.Contains("add it from there", result.FirstError.Description);
+        Assert.DoesNotContain("not picked on every line", result.FirstError.Description);
+
+        // Batches that could not be read prove nothing, so the refusal keeps the missing-pick advice.
+        var unread = new StockValidationResult();
+        unread.UnreadableWarehouses.Add("DISPYOG");
+        var unreadSap = new FakeTransferSap(draft, HeldTransfers.Request(102390, 92663))
+        {
+            Management = HeldTransfers.BatchManaged("YOG143"),
+            RefuseWith = "Cannot add row without complete selection of batch/serial numbers"
+        };
+        var unreadResult = await Handler(unreadSap, stock: new FixedStockValidation(unread)).Handle(Command(92663, admin), CancellationToken.None);
+        Assert.Equal("SapTransferApproval.SelectionMissing", unreadResult.FirstError.Code);
+        Assert.Contains("not picked on every line", unreadResult.FirstError.Description);
+    }
+
+    /// <summary>SAP wants the picks to equal the line, so a line picked for more than it moves is refused too.</summary>
+    [Fact]
+    public async Task A_line_picked_for_more_than_it_moves_is_refused_before_sap()
+    {
+        var admin = await UserAsync(ApplicationRoles.Admin);
+        var draft = HeldTransfers.Draft(
+            92663, "DISPYOG", "KEFSHOP",
+            HeldTransfers.Line(0, "YOG143", 100m, "DISPYOG", "KEFSHOP", ("YOG143/9/26", 60m), ("YOG143/10/26", 60m)),
+            HeldTransfers.Line(1, "YOG144", 100m, "DISPYOG", "KEFSHOP", ("YOG144/M07/26", 100m)));
+        var sap = new FakeTransferSap(draft, HeldTransfers.Request(102390, 92663))
+        {
+            Management = HeldTransfers.BatchManaged("YOG143", "YOG144")
+        };
+
+        var result = await Handler(sap).Handle(Command(92663, admin), CancellationToken.None);
+
+        Assert.Equal("SapTransferApproval.SelectionMissing", result.FirstError.Code);
+        Assert.Contains("YOG143 (100) has batches picked for 120, more than the 100 it moves", result.FirstError.Description);
+        Assert.DoesNotContain("YOG144", result.FirstError.Description);
+        Assert.Empty(sap.Saves);
     }
 
     [Fact]
