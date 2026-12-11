@@ -1633,7 +1633,12 @@
 
         try
         {
-            var salesOrder = await QuotationService.ConvertToSalesOrderAsync(quotation.Id);
+            // A row in the SAP view is keyed by its DocEntry, not by the local Id the plain route
+            // expects; sending it there finds nothing, or worse, a different local quotation.
+            var conversion = dataSource == "sap"
+                ? await QuotationService.ConvertSapQuotationToSalesOrderAsync(quotation.SAPDocEntry ?? quotation.Id)
+                : await QuotationService.ConvertToSalesOrderAsync(quotation.Id);
+            var salesOrder = conversion.SalesOrder;
             if (salesOrder != null)
             {
                 Snackbar.Add($"Quotation converted to Sales Order {salesOrder.OrderNumber} successfully!", Severity.Success);
@@ -1643,7 +1648,7 @@
             }
             else
             {
-                Snackbar.Add("Failed to convert quotation to sales order. Please try again.", Severity.Error);
+                Snackbar.Add(conversion.Error ?? "The quotation could not be converted to a sales order.", Severity.Error);
             }
         }
         catch (Exception ex)
