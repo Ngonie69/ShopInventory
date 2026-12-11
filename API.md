@@ -3512,6 +3512,25 @@ empty `items` list means the Item Tax Groups sync (Web → Settings → Data Syn
 refused, and a client should keep whatever rates it already holds rather than fall back to the
 standard rate for everything.
 
+#### Stock write-offs (wastage reported at the till)
+
+**Roles:** `TillOperator`, `Cashier` · **Permission:** `stock.writeoffs.request` · **Scope:** the
+caller's shop warehouse (`User.ShopId` → `Shop.WarehouseCode`)
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/DesktopIntegration/write-offs/reasons` | The reasons a write-off may carry — the same answer as `GET /api/stock-write-offs/reasons` |
+| POST | `/api/DesktopIntegration/write-offs` | Report wasted or damaged stock for the office to post or reject. `201` recorded, `200` with `alreadyRequested: true` on a resend |
+| GET | `/api/DesktopIntegration/write-offs` | This shop's till reports of the last `days` days (1–90, default 30), newest first, with lines and the office's decision |
+
+Nothing here reaches SAP. A report is saved as `Requested` and waits for somebody holding
+`stock.writeoffs.post` to post it (`POST /api/stock-write-offs/{id}/post`) or reject it
+(`POST /api/stock-write-offs/{id}/reject`). The request, the response and every error are described
+under [Stock Write-offs → Reported at the till](#53-stock-write-offs).
+
+To pick a batch, a till reads `GET /api/DesktopIntegration/stock/{warehouseCode}/{itemCode}/batches`
+(above, under **Stock**), which any `ApiAccess` role may call for any warehouse.
+
 ---
 
 ### 30a. Trading Cut-off
@@ -6362,7 +6381,9 @@ but says the transfer may exist — check SAP before confirming again. A report 
 ### 53. Stock Write-offs
 
 **Base route:** `/api/stock-write-offs`  
-**Auth:** Bearer + `stock.writeoffs.view` to read, `stock.writeoffs.post` to write anything off
+**Auth:** Bearer + `stock.writeoffs.view` to read, `stock.writeoffs.post` to write anything off, or to
+post or reject a till's report. Shop tills report wastage on
+[`/api/DesktopIntegration/write-offs`](#30-desktop-integration) with `stock.writeoffs.request`.
 
 Counted stock issued out of a warehouse as a SAP **goods issue** (`InventoryGenExits`) — the one
 document that takes stock off SAP's books with no business partner on the other side of it. Every
@@ -6371,10 +6392,12 @@ ever receives (the returns warehouse market breakages transfer into) had no way 
 
 | Method | Endpoint | Permission | Description |
 |--------|----------|-----------|-------------|
-| GET | `/api/stock-write-offs` | `stock.writeoffs.view` | Write-offs newest first: `status` `Pending`, `Posting`, `Posted`, `PostFailed`, `Cancelled` or empty for all; `warehouseCode`; `page` 1, `pageSize` 25 (max 200). `statusCounts` holds every status, filters aside |
+| GET | `/api/stock-write-offs` | `stock.writeoffs.view` | Write-offs newest first: `status` `Requested`, `Pending`, `Posting`, `Posted`, `PostFailed`, `Rejected`, `Cancelled` or empty for all; `warehouseCode`; `page` 1, `pageSize` 25 (max 200). `statusCounts` holds every status, `0` included, filters aside. Each item also carries `source` and `docDate` |
 | GET | `/api/stock-write-offs/reasons` | `stock.writeoffs.view` | The reasons a write-off may carry, and `recordedInSap` — see **Where the reason comes from** below |
-| GET | `/api/stock-write-offs/{id}` | `stock.writeoffs.view` | One write-off: its lines with batch or serial, who raised it, the goods issue's `sapDocNum`, `lastError` |
+| GET | `/api/stock-write-offs/{id}` | `stock.writeoffs.view` | One write-off: its lines with batch or serial, who raised it, the goods issue's `sapDocNum`, `lastError`, and `docDate`, `source` (`Web` or `Till`), `decidedByName`, `decidedAtUtc`, `decisionRemarks` |
 | POST | `/api/stock-write-offs` | `stock.writeoffs.post` | `{ "warehouseCode": "RETURNS", "reason": "Breakage", "remarks": "…", "docDate": "2026-09-20", "clientRequestId": "…", "lines": [{ "itemCode": "…", "quantity": 4, "batchNumber": "B-0099" }] }`. `201` with the posted write-off, or `200` when a resend replays one already posted |
+| POST | `/api/stock-write-offs/{id}/post` | `stock.writeoffs.post` | Post a recorded write-off to SAP on its stored `docDate` — a till's `Requested` report, a `PostFailed` one, or one stranded in `Posting`. Body `{ "remarks": "…" }` or none. `200` with `{ message, alreadyPosted: false, writeOff }`, recording who decided |
+| POST | `/api/stock-write-offs/{id}/reject` | `stock.writeoffs.post` | Turn a `Requested` or `PostFailed` write-off down; nothing is written off. Body `{ "remarks": "…" }`, **required**, at most 500. `200` with `{ message, alreadyPosted: false, writeOff }` |
 
 **A line is one thing counted.** An item, and the batch it came out of where SAP manages the item that
 way. Five of one batch and three of another are two lines, because that is how they were counted and
@@ -6415,6 +6438,130 @@ returns warehouse is in neither `DailyStock:MonitoredWarehouses` nor `ReconcileW
 write-off out of it needs nothing local at all.
 
 **There is no reversal here.** A posted goods issue is cancelled in B1, or offset with a goods receipt.
+
+#### Reported at the till
+
+A shop till reports wastage and damage it saw at the counter; the office decides. The till's report
+is saved as `Requested` with `source: "Till"` and **nothing reaches SAP** — SAP need not even be
+answering. The office then posts it by id, which raises the goods issue on the day the till gave
+(`docDate`) and runs the same stock check, lock and claim as the Web's own count, or rejects it with a
+reason the till is shown. Either way the decision is recorded (`decidedByName`, `decidedAtUtc`,
+`decisionRemarks`).
+
+| Status | Meaning |
+|--------|---------|
+| `Requested` | Reported at a till, waiting for the office. May be posted or rejected |
+| `Pending` | The Web's count, recorded and about to post (the Web's create only) |
+| `Posting` | Claimed for SAP; a post is running or was cut off. May be posted again by id once the lock frees |
+| `Posted` | The goods issue exists: `sapDocEntry`, `sapDocNum` |
+| `PostFailed` | SAP refused it, or the stock check failed or could not be read. `lastError` says why. May be posted again or rejected |
+| `Rejected` | Turned down by the office. Nothing was written off |
+| `Cancelled` | Reserved; nothing sets it today |
+
+**Who may call.** `TillOperator` and `Cashier`, holding `stock.writeoffs.request` (in both roles'
+defaults; effective permissions are role defaults plus the account's own, so existing accounts have
+it). Neither role holds `stock.writeoffs.view` or `.post`, so neither reaches `/api/stock-write-offs`.
+The account must be active and assigned to an active shop with a warehouse, or every call is a `403`
+naming what is missing (`StockWriteOff.TillAccountInactive`, `StockWriteOff.NoShop`,
+`StockWriteOff.ShopInactive`, `StockWriteOff.ShopHasNoWarehouse`). A role or permission the account
+lacks is a bare `403` with no body.
+
+**`POST /api/DesktopIntegration/write-offs`**
+
+```json
+{
+  "clientRequestId": "GRC-TILL1-20261211-0007",
+  "reason": "Breakage",
+  "remarks": "Crate dropped off the trolley",
+  "docDate": "2026-12-10",
+  "warehouseCode": "GRC-FAC",
+  "lines": [
+    { "itemCode": "ICS024", "itemDescription": "Ice cream 2L", "quantity": 3, "uoMCode": "EA", "batchNumber": "B-0099", "serialNumber": null }
+  ]
+}
+```
+
+- `clientRequestId` — required, at most 100. The till's own id for the report; a resend with the same
+  id from the same account is answered `200` with the report already recorded and
+  `alreadyRequested: true`, and nothing more is recorded. The `Idempotency-Key` header is used when the
+  body leaves it out. The same id from another account is a `409 StockWriteOff.DuplicateRequest`.
+- `reason` — required, at most 100; one of `GET …/write-offs/reasons` (SAP's list where it keeps one,
+  else `StockWriteOffs:Reasons`; when neither has any, any reason is taken). `remarks` at most 500.
+- `docDate` — required, `yyyy-MM-dd`: the day the stock spoiled or was damaged, and the date the goods
+  issue is posted on. Not in the future and at most 31 days back, counted in CAT.
+- `warehouseCode` — optional. The report is always for the shop's warehouse; naming another is a
+  `403 StockWriteOff.WarehouseOutsideShop`, not a silent rewrite.
+- `lines` — 1 to 100. `itemCode` required (≤ 50), `quantity` > 0, `itemDescription` ≤ 200, `uoMCode`
+  ≤ 20 (settled from the item cache as on the Web), `batchNumber` and `serialNumber` ≤ 50; a line naming
+  a serial number has quantity 1. A batch-managed item's batch is checked by the stock check when the
+  office posts.
+
+`201 Created` (no `Location` header), or `200 OK` on a resend:
+
+```json
+{
+  "message": "Write-off request #812 sent. The office will post it to SAP or reject it.",
+  "alreadyRequested": false,
+  "writeOff": {
+    "id": 812,
+    "clientRequestId": "GRC-TILL1-20261211-0007",
+    "status": "Requested",
+    "raisedByUserId": "8f0c…",
+    "raisedByName": "Tendai Moyo",
+    "warehouseCode": "GRC-FAC",
+    "reason": "Breakage",
+    "remarks": "Crate dropped off the trolley",
+    "createdAtUtc": "2026-12-11T07:42:10.512Z",
+    "sapDocEntry": null,
+    "sapDocNum": null,
+    "postedAtUtc": null,
+    "lastAttemptedAtUtc": null,
+    "lastError": null,
+    "docDate": "2026-12-10",
+    "source": "Till",
+    "decidedByName": null,
+    "decidedAtUtc": null,
+    "decisionRemarks": null,
+    "lines": [
+      { "id": 1903, "lineNum": 1, "itemCode": "ICS024", "itemDescription": "Ice cream 2L", "quantity": 3, "uoMCode": "EA", "batchNumber": "B-0099", "serialNumber": null }
+    ]
+  }
+}
+```
+
+**`GET /api/DesktopIntegration/write-offs?days=30`** answers `{ "items": [ …writeOff as above… ] }`:
+the reports raised at a till (`source: "Till"`) for the caller's shop warehouse in the last `days`
+days, by any till of that shop, newest first, each with its lines and the office's decision.
+`days` outside 1–90 is a `400`.
+
+**Errors.** Every refusal is `application/problem+json`. A request that fails its shape checks is a
+`400` titled "One or more validation errors occurred." with `errors` keyed by field —
+`"Request.ClientRequestId"`, `"Request.DocDate"`, `"Request.Lines"`, `"Request.Lines[0].Quantity"`,
+`"Days"` — each an array of sentences, and `errorCodes` alongside. A reason or unit the API refuses is
+a `400` with `errors` keyed by code (`"StockWriteOff.UnknownReason"`, `"StockWriteOff.LinesInvalid"`)
+plus `code` and `errorDetails`. Every other refusal (`403`, `404`, `409`) carries the sentence to show
+in both `title` and `detail`, with `code` and `errorDetails`:
+
+```json
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.4",
+  "title": "This till reports write-offs for its shop's warehouse GRC-FAC only, not CORMACH2.",
+  "status": 403,
+  "detail": "This till reports write-offs for its shop's warehouse GRC-FAC only, not CORMACH2.",
+  "instance": "/api/DesktopIntegration/write-offs",
+  "code": "StockWriteOff.WarehouseOutsideShop",
+  "errorDetails": [{ "code": "StockWriteOff.WarehouseOutsideShop", "description": "…", "type": "Forbidden" }],
+  "traceId": "00-…"
+}
+```
+
+**The office's decision.** `POST /{id}/post` and `POST /{id}/reject` each change the record in one
+conditional update, so of two people deciding the same report the second gets a `409`:
+`StockWriteOff.NotActionable` ("This write-off is Posted and can no longer be posted.") for a post,
+`StockWriteOff.NotRejectable` for a reject, and `StockWriteOff.PostInProgress` while somebody else's
+post is running. A post that fails leaves the report `PostFailed` with `lastError`, to be posted again
+or rejected. An unknown id is `404 StockWriteOff.NotFound`. The goods issue's `Comments` say it was
+reported at the till and who posted it.
 
 
 ---

@@ -56,7 +56,7 @@
                             class="swo-tab @(statusFilter == tab.Value ? "is-on" : "")"
                             aria-selected="@(statusFilter == tab.Value ? "true" : "false")"
                             @onclick="() => ApplyStatusAsync(tab.Value)">
-                        <span class="swo-tab-n @(tab.Value == "PostFailed" && CountFor(tab.Value) > 0 ? "is-bad" : "")">@CountFor(tab.Value)</span>
+                        <span class="swo-tab-n @(CountFor(tab.Value) == 0 ? "" : tab.Value == "PostFailed" ? "is-bad" : tab.Value == Requested ? "is-due" : "")">@CountFor(tab.Value)</span>
                         <span class="swo-tab-l">@tab.Label</span>
                     </button>
                 }
@@ -89,7 +89,14 @@
             }
             else if (writeOffs.Count == 0)
             {
-                <p class="swo-empty">Nothing has been written off@(string.IsNullOrEmpty(statusFilter) && string.IsNullOrEmpty(warehouseFilter) ? "" : " here") yet.</p>
+                @if (statusFilter == Requested)
+                {
+                    <p class="swo-empty">No till is waiting on the office@(string.IsNullOrEmpty(warehouseFilter) ? "" : " here"). Wastage the shops report shows up here.</p>
+                }
+                else
+                {
+                    <p class="swo-empty">Nothing has been written off@(string.IsNullOrEmpty(statusFilter) && string.IsNullOrEmpty(warehouseFilter) ? "" : " here") yet.</p>
+                }
             }
             else
             {
@@ -114,7 +121,7 @@
                                         @Plural(row.TotalQuantity, "unit") ·
                                         @row.RaisedByName
                                     </span>
-                                    <span>@(row.SapDocNum is int docNum ? $"GI #{docNum}" : ToCatTime(row.CreatedAtUtc))</span>
+                                    <span>@RowAside(row)</span>
                                 </span>
                             </button>
                         }
@@ -143,10 +150,12 @@
                         </div>
                         <p class="swo-card-sub">
                             @selected.Reason · @WarehouseLabel(selected.WarehouseCode) ·
-                            raised by @selected.RaisedByName
+                            @(selected.IsFromTill ? "reported at the till by" : "raised by") @selected.RaisedByName
                         </p>
                     </div>
-                    @if (canPostWriteOffs && selected.Status != "PostFailed")
+                    @* Not for a till request still waiting: copying it into a draft would count the same
+                       wastage twice. It is posted or rejected below instead. *@
+                    @if (canPostWriteOffs && selected.Status != "PostFailed" && selected.Status != Requested)
                     {
                         <button type="button" class="swo-btn swo-btn-ghost" @onclick="CopyAsNew">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h11v11H9zM5 15V4h11" /></svg>
@@ -176,7 +185,18 @@
                                 <span>@selected.LastError</span>
                             </div>
                         }
-                        @if (canPostWriteOffs)
+                        @if (selected.IsFromTill)
+                        {
+                            @* A till request is retried as itself, on the date the till gave, rather than
+                               copied into a new count: the office did not count it. *@
+                            @if (canPostWriteOffs)
+                            {
+                                <div class="swo-fail-actions">
+                                    <span class="swo-fail-hint">Check SAP first if the reason says SAP never answered. Then post it again, or reject it, below.</span>
+                                </div>
+                            }
+                        }
+                        else if (canPostWriteOffs)
                         {
                             <div class="swo-fail-actions">
                                 <button type="button" class="swo-btn swo-btn-primary" @onclick="CopyAsNew">
@@ -209,10 +229,22 @@
                             <span class="swo-fact-s">over @Plural(selected.Lines.Select(line => line.ItemCode).Distinct(StringComparer.OrdinalIgnoreCase).Count(), "item")</span>
                         </span>
                     </div>
-                    <div class="swo-fact">
-                        <span class="swo-lbl">Raised</span>
-                        <span class="swo-fact-v">@ToCatDate(selected.CreatedAtUtc)</span>
-                    </div>
+                    @if (selected.IsFromTill)
+                    {
+                        @* The day the stock spoiled or was damaged, which is the date the goods issue
+                           is posted on — not the day it was reported. *@
+                        <div class="swo-fact">
+                            <span class="swo-lbl">Date of wastage</span>
+                            <span class="swo-fact-v">@(selected.DocDate is DateOnly wasted ? ToDay(wasted) : "—")</span>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="swo-fact">
+                            <span class="swo-lbl">Raised</span>
+                            <span class="swo-fact-v">@ToCatDate(selected.CreatedAtUtc)</span>
+                        </div>
+                    }
                 </div>
 
                 <ol class="swo-timeline" aria-label="What happened">
@@ -274,9 +306,97 @@
                 @if (!string.IsNullOrWhiteSpace(selected.Remarks))
                 {
                     <div class="swo-remarks">
-                        <span class="swo-lbl">Remarks</span>
+                        <span class="swo-lbl">@(selected.IsFromTill ? "Remarks from the till" : "Remarks")</span>
                         <div class="swo-remarks-text">@selected.Remarks</div>
                     </div>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(selected.DecidedByName) && selected.Status != Requested)
+                {
+                    <div class="swo-remarks swo-decided @(selected.Status == Rejected ? "is-rejected" : "")">
+                        <span class="swo-lbl">Office decision</span>
+                        <div class="swo-decided-who">
+                            @DecisionLabel(selected.Status) by @selected.DecidedByName@(selected.DecidedAtUtc is DateTime decidedAt ? $" · {ToCatDay(decidedAt)}" : "")
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(selected.DecisionRemarks))
+                        {
+                            <div class="swo-remarks-text">@selected.DecisionRemarks</div>
+                        }
+                    </div>
+                }
+
+                @if (CanDecide(selected))
+                {
+                    @* ── The office's decision on a till request ─────────────────────── *@
+                    <section class="swo-decide" aria-labelledby="swo-decide-title">
+                        <div class="swo-sec-head">
+                            <h3 id="swo-decide-title" class="swo-sec-title">
+                                @(selected.Status == Requested ? "Waiting for the office" : "Post it again, or reject it")
+                            </h3>
+                        </div>
+
+                        @if (decisionMode is null)
+                        {
+                            <div class="swo-decide-text">
+                                Posting issues @Plural(selected.Lines.Sum(line => line.Quantity), "unit") out of
+                                @WarehouseName(selected.WarehouseCode) in SAP, dated
+                                @(selected.DocDate is DateOnly onDay ? ToDay(onDay) : "today"). SAP checks the stock
+                                on hand first. Rejecting writes nothing off; the shop is shown your reason.
+                            </div>
+                            <div class="swo-decide-actions">
+                                <button type="button" class="swo-btn swo-btn-primary" @onclick='() => StartDecision("post")'>
+                                    Post to SAP
+                                </button>
+                                <button type="button" class="swo-btn swo-btn-ghost" @onclick='() => StartDecision("reject")'>
+                                    Reject
+                                </button>
+                            </div>
+                        }
+                        else
+                        {
+                            <label class="swo-field">
+                                <span class="swo-label">
+                                    @(decisionMode == "reject" ? "Why is it rejected?" : "Remarks")
+                                    @if (decisionMode != "reject")
+                                    {
+                                        <span class="swo-optional">optional</span>
+                                    }
+                                </span>
+                                <textarea class="swo-input swo-textarea" maxlength="500" rows="3" @bind="decisionRemarks"
+                                          disabled="@isDeciding"
+                                          placeholder="@(decisionMode == "reject" ? "The shop is shown this" : "Kept with the write-off")"></textarea>
+                            </label>
+
+                            @if (decisionError is not null)
+                            {
+                                <div class="swo-alert swo-alert-bad" role="alert">@decisionError</div>
+                            }
+
+                            <div class="swo-decide-actions">
+                                @if (decisionMode == "reject")
+                                {
+                                    <button type="button" class="swo-btn swo-btn-primary"
+                                            disabled="@isDeciding" @onclick="RejectRequestAsync">
+                                        @(isDeciding ? "Rejecting…" : "Reject write-off")
+                                    </button>
+                                }
+                                else
+                                {
+                                    <button type="button" class="swo-btn swo-btn-primary swo-btn-commit"
+                                            disabled="@isDeciding" @onclick="PostRequestAsync">
+                                        @(isDeciding ? "Writing off…" : $"Write off {Plural(selected.Lines.Sum(line => line.Quantity), "unit")} in SAP")
+                                    </button>
+                                }
+                                <button type="button" class="swo-btn swo-btn-ghost" disabled="@isDeciding" @onclick="CancelDecision">
+                                    Back
+                                </button>
+                            </div>
+                        }
+                    </section>
+                }
+                else if (decisionError is not null)
+                {
+                    <div class="swo-alert swo-alert-bad" role="alert">@decisionError</div>
                 }
             </main>
         }
