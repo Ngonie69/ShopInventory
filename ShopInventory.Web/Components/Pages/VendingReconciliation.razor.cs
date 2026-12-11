@@ -22,6 +22,9 @@ public partial class VendingReconciliation
 
     [CascadingParameter] private Task<AuthenticationState>? AuthenticationState { get; set; }
 
+    /// <summary><c>?source=shop</c> opens the page on the shop tills; anything else on vending.</summary>
+    [SupplyParameterFromQuery(Name = "source")] private string? SourceQuery { get; set; }
+
     private enum Range { Today, Week, Month }
 
     private sealed record RangeOption(Range Range, string Label);
@@ -47,6 +50,12 @@ public partial class VendingReconciliation
 
     private bool isAdmin;
     private bool canCount;
+
+    // Which tills the page reconciles: the vending depots (the default) or the shop tills.
+    private string source = VendingCashUpSource.FilterVending;
+
+    // Every shop warehouse a shop row has named, so the shop filter keeps its choices once one is picked.
+    private readonly Dictionary<string, string> shopPlaces = new(StringComparer.OrdinalIgnoreCase);
 
     private VendingOverviewModel? overview;
     private Dictionary<string, string> partnerNames = new(StringComparer.OrdinalIgnoreCase);
@@ -85,6 +94,11 @@ public partial class VendingReconciliation
             var user = (await AuthenticationState).User;
             isAdmin = user.IsInRole(UserRoles.Admin);
             canCount = isAdmin || user.IsInRole(UserRoles.Cashier);
+        }
+
+        if (string.Equals(SourceQuery, VendingCashUpSource.FilterShop, StringComparison.OrdinalIgnoreCase))
+        {
+            source = VendingCashUpSource.FilterShop;
         }
 
         try
@@ -138,7 +152,7 @@ public partial class VendingReconciliation
 
         try
         {
-            var (read, error) = await VendingService.GetReconciliationAsync(from, to, warehouseFilter, disposed.Token);
+            var (read, error) = await VendingService.GetReconciliationAsync(from, to, warehouseFilter, disposed.Token, source);
             if (version != loadVersion)
             {
                 return;
@@ -151,6 +165,13 @@ public partial class VendingReconciliation
             }
 
             reconciliation = read;
+            if (Shops)
+            {
+                foreach (var row in read.Rows.Where(row => !string.IsNullOrWhiteSpace(row.WarehouseCode)))
+                {
+                    shopPlaces[row.WarehouseCode] = row.DepotName ?? row.BusinessPartnerCode ?? row.WarehouseCode;
+                }
+            }
         }
         catch (OperationCanceledException)
         {
@@ -163,6 +184,31 @@ public partial class VendingReconciliation
             }
         }
     }
+
+    /// <summary>
+    /// Switches between the vending depots and the shop tills. The rows on screen are cleared at once, so
+    /// a depot's figures never sit under the shop heading while the shops load.
+    /// </summary>
+    private async Task SetSourceAsync(string value)
+    {
+        if (source == value)
+        {
+            return;
+        }
+
+        source = value;
+        warehouseFilter = null;
+        reconciliation = null;
+        exportError = null;
+        await ReloadAsync();
+    }
+
+    private bool Shops => source == VendingCashUpSource.FilterShop;
+
+    /// <summary>What a row's place is called: a vending depot, or a shop.</summary>
+    private string PlaceWord => Shops ? "Shop" : "Depot";
+
+    private string NoPlace => Shops ? "No shop" : "No depot";
 
     private async Task SetRangeAsync(Range value)
     {
@@ -226,7 +272,7 @@ public partial class VendingReconciliation
         }
     }
 
-    private int RecentCountTotal => RecentCounts.Select(item => item.Key.Split('|')[0..3]).Select(parts => string.Join('|', parts)).Distinct().Count();
+    private int RecentCountTotal => RecentCounts.Select(item => item.Key.Split('|')[0..4]).Select(parts => string.Join('|', parts)).Distinct().Count();
 
     private string RecentSummary
     {
@@ -287,7 +333,21 @@ public partial class VendingReconciliation
     // A figure is a dash until the range has loaded, never a zero: "0 not cashed up" is a claim.
     private string Figure(Func<string> value) => reconciliation is null ? "—" : value();
 
-    private List<NocturneSelectOption<string>> DepotFilterOptions =>
+    private List<NocturneSelectOption<string>> DepotFilterOptions => Shops ? ShopFilterOptions : VendingDepotFilterOptions;
+
+    /// <summary>
+    /// The shops the rows have named. Read off the rows rather than the shops list, which is Admin-only,
+    /// so a Manager or Cashier filters by shop too.
+    /// </summary>
+    private List<NocturneSelectOption<string>> ShopFilterOptions =>
+    [
+        new(string.Empty, "All shops") { IsUnset = true, RuleAfter = true },
+        .. shopPlaces
+            .OrderBy(pair => pair.Value, StringComparer.OrdinalIgnoreCase)
+            .Select(pair => new NocturneSelectOption<string>(pair.Key, $"{pair.Value} · {pair.Key}"))
+    ];
+
+    private List<NocturneSelectOption<string>> VendingDepotFilterOptions =>
     [
         new(string.Empty, "All depots") { IsUnset = true, RuleAfter = true },
         .. (overview?.Depots ?? [])
@@ -308,9 +368,9 @@ public partial class VendingReconciliation
         {
             var (from, to) = Window;
             var scope = string.IsNullOrEmpty(warehouseFilter)
-                ? "all depots"
+                ? (Shops ? "all shops" : "all depots")
                 : DepotFilterOptions.FirstOrDefault(option => option.Value == warehouseFilter)?.Label ?? warehouseFilter;
-            var report = await Mediator.Send(new ExportVendingReconciliationQuery(from, to, warehouseFilter, scope), disposed.Token);
+            var report = await Mediator.Send(new ExportVendingReconciliationQuery(from, to, warehouseFilter, scope, source), disposed.Token);
             if (report.IsError)
             {
                 exportError = report.FirstError.Description;
@@ -582,7 +642,8 @@ public partial class VendingReconciliation
                 return string.Empty;
             }
 
-            var depot = $"{sheet.DepotName ?? sheet.BusinessPartnerCode ?? "No depot"} · {sheet.WarehouseCode}";
+            var place = sheet.Source == VendingCashUpSource.Shop ? "No shop" : "No depot";
+            var depot = $"{sheet.DepotName ?? sheet.BusinessPartnerCode ?? place} · {sheet.WarehouseCode}";
             if (sheet.CashUpId is null)
             {
                 return $"{depot} · not counted yet";
@@ -616,7 +677,7 @@ public partial class VendingReconciliation
     // ── Formatting ─────────────────────────────────────────────────────────
 
     private static string RowKey(VendingReconciliationRowModel row) =>
-        $"{row.CashierUserId}|{row.WarehouseCode}|{row.BusinessDate:yyyyMMdd}";
+        $"{row.CashierUserId}|{row.WarehouseCode}|{row.BusinessDate:yyyyMMdd}|{row.Source}";
 
     public static string CurrencyLabel(string currency) => currency == "ZIG" ? "ZiG" : currency;
 

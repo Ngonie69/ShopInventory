@@ -47,5 +47,41 @@ public static partial class Errors
 
         public static Error PostFailed(string message) =>
             Error.Failure("StockWriteOff.PostFailed", message);
+
+        /// <summary>
+        /// The Web's one-step create found a till request under its id. A till request is the
+        /// office's to post by id, where the decision is recorded, not something a create may adopt.
+        /// </summary>
+        public static readonly Error AwaitingOffice =
+            Error.Conflict("StockWriteOff.AwaitingOffice",
+                "This write-off was reported from a till and is waiting for the office. Post or reject it from the till requests.");
+
+        public static Error NotRejectable(string status) =>
+            Error.Conflict("StockWriteOff.NotRejectable", $"This write-off is {status} and can no longer be rejected.");
+
+        // ── A till reporting wastage ─────────────────────────────────────────────────────────────
+        // Forbidden, not validation: each says the account may not report write-offs at all as it
+        // stands, which no change to the request would fix.
+
+        public static readonly Error TillAccountInactive =
+            Error.Forbidden("StockWriteOff.TillAccountInactive",
+                "This account is not active, so it cannot report stock write-offs.");
+
+        public static readonly Error TillNotAssignedToShop =
+            Error.Forbidden("StockWriteOff.NoShop",
+                "This account is not assigned to a shop, so it cannot report stock write-offs. Ask the office to assign it to its shop.");
+
+        public static Error TillShopInactive(string shopName) =>
+            Error.Forbidden("StockWriteOff.ShopInactive",
+                $"Shop '{shopName}' is not active, so it cannot report stock write-offs.");
+
+        public static Error TillShopHasNoWarehouse(string shopName) =>
+            Error.Forbidden("StockWriteOff.ShopHasNoWarehouse",
+                $"Shop '{shopName}' has no warehouse set, so there is nothing to write stock off from. Ask the office to set it.");
+
+        /// <summary>Refused rather than rewritten: a till naming another warehouse is a bug or a probe.</summary>
+        public static Error WarehouseOutsideShop(string requested, string shopWarehouse) =>
+            Error.Forbidden("StockWriteOff.WarehouseOutsideShop",
+                $"This till reports write-offs for its shop's warehouse {shopWarehouse} only, not {requested}.");
     }
 }

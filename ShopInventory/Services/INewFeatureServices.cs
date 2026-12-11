@@ -275,5 +275,6 @@ public interface IQuotationService
     Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default);
     Task<QuotationDto> ApproveAsync(int id, Guid userId, CancellationToken cancellationToken = default);
     Task<SalesOrderDto?> ConvertToSalesOrderAsync(int id, Guid userId, CancellationToken cancellationToken = default);
+    Task<SalesOrderDto?> ConvertSapQuotationToSalesOrderAsync(int sapDocEntry, Guid userId, CancellationToken cancellationToken = default);
     Task<string> GenerateQuotationNumberAsync(CancellationToken cancellationToken = default);
 }

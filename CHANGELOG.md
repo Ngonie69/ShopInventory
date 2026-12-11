@@ -37,6 +37,51 @@ otherwise be surprised.
   `20261211064001_AddDesktopCreditNoteTillRequests` adds the request and decision columns. See
   `docs/desktop-credit-notes.md`.
 
+- **Shop tills report wastage and damage; the office posts it to SAP or rejects it.** Three endpoints
+  under `/api/DesktopIntegration/write-offs`, for `TillOperator` and `Cashier` holding the new
+  `stock.writeoffs.request` permission (in both roles' defaults, so existing accounts have it):
+  `GET /reasons`; `POST` with `clientRequestId` (required), `reason`, `remarks`, `docDate`
+  (`yyyy-MM-dd`, the day the stock spoiled, not in the future, at most 31 days back), an optional
+  `warehouseCode` and 1–100 `lines`, answered `201` with `{ message, alreadyRequested: false, writeOff }`
+  or `200` with `alreadyRequested: true` on a resend; and `GET ?days=30` (1–90) listing the shop's own
+  till reports as `{ items }`. A report is for the caller's shop warehouse only — another is a `403
+  StockWriteOff.WarehouseOutsideShop`, and an account with no shop a `403 StockWriteOff.NoShop` — and
+  is saved as the new status **`Requested`** without touching SAP. The office posts it with
+  `POST /api/stock-write-offs/{id}/post` (`{ remarks? }`; raises the goods issue on the report's
+  `docDate`, with the usual stock check and lock; also retries a `PostFailed` write-off) or rejects it
+  with `POST /api/stock-write-offs/{id}/reject` (`{ remarks }` required), to the new status
+  **`Rejected`**; both need `stock.writeoffs.post` and the second of two people deciding gets a `409`.
+  Write-off responses gain `docDate`, `source` (`Web` or `Till`), `decidedByName`, `decidedAtUtc` and
+  `decisionRemarks`; list items gain `source` and `docDate`; `statusCounts` now names every status,
+  `0` included. A client that switches on `status` must expect `Requested` and `Rejected`. The Web's
+  `/stock-write-offs` gains a **From tills** tab where the office reads each report and posts or
+  rejects it. Migration `AddTillStockWriteOffRequests` adds six columns to `StockWriteOffs`; existing
+  rows become `source: "Web"` with no `docDate`. Deploy the API before the Web and before any till
+  build that reports wastage.
+- **A shop till cashes up its own day, and the office approves it on the Reconciliation page.** Two new
+  endpoints for the tills, roles TillOperator, Cashier and CartVendor: `GET /api/DesktopIntegration/cash-up`
+  (`?date=` yyyy-MM-dd, today in CAT when left out) answers the till's own sheet, the same shape as
+  `GET /api/vending/cash-ups/sheet`; `PUT /api/DesktopIntegration/cash-up` keys its count with the body of
+  `PUT /api/vending/cash-ups` (`businessDate` required) and is saved the same way: same validation, 409
+  `VendingCashUp.Stale` and `VendingCashUp.AlreadyApproved`. The cashier is always the signed-in account
+  and the warehouse the one it sells from (its shop's, or a cart vendor's one warehouse); a body
+  `cashierUserId` or `warehouseCode` naming anything else is 403 `VendingCashUp.NotYourDrawer`, and an
+  account with no such warehouse is 403 `VendingCashUp.NoTillWarehouse`. A shop till's day is held
+  against its `KefalosShopTill` sales; a vending day is still held against `KefalosVending` sales only,
+  with figures unchanged. The sheet and every reconciliation row gain `source` (`Vending` or `Shop`); for
+  a shop till `depotName` is the shop's name and `businessPartnerCode` the shop's.
+  `GET /api/vending/cash-ups` takes `source=vending|shop|all`; left out it is `vending`, so a caller that
+  names none gets exactly the rows it got before. Approve and query work on shop counts as on vending
+  ones. **A till account now keys only its own drawer on `PUT /api/vending/cash-ups` too**: an older shop
+  till signed in as Cashier with a shop, which could key any vending cashier's count, is refused with
+  `VendingCashUp.NotYourDrawer`; office Cashiers and Admins are unchanged. `/vending/reconciliation` has a
+  Vending / Shop tills switch (vending stays the default; `?source=shop` opens on the shops), says Shop
+  where it said Depot, and exports a Shop till reconciliation workbook. An Admin or Cashier can open a
+  shop till's day from its row and save a count or recount there; Open cash-up stays vending-only.
+  Migration `AddVendingCashUpSource` adds `VendingCashUps.Source` (`Vending` for every existing row).
+  Deploy the API with the Web: an older API ignores `source` and would show vending rows under the shop
+  switch.
+
 - **`newCustomers` on `GET /api/van-sales/truck-report`, and the van sales daily report shows customers
   seen and new customers.** The truck report now names the customers each day's `newCustomers` count
   counts, on the same truck and day: `routeId`, `routeCode`, `routeName`, `tradingDate`, `code`, `name`,

@@ -4,14 +4,25 @@ namespace ShopInventory.Common.Errors;
 
 public static partial class Errors
 {
-    /// <summary>Refusals when a vending cash-up is counted, approved or queried.</summary>
+    /// <summary>Refusals when a vending or shop till cash-up is counted, approved or queried.</summary>
     public static class VendingCashUp
     {
         public static Error NotFound =>
             Error.NotFound("VendingCashUp.NotFound", "That cash-up no longer exists.");
 
         public static Error CashierNotFound =>
-            Error.NotFound("VendingCashUp.CashierNotFound", "That cashier is not a vending account.");
+            Error.NotFound("VendingCashUp.CashierNotFound", "That cashier is not a vending or shop till account.");
+
+        /// <summary>
+        /// A till asked for its own cash-up and the account has no one warehouse whose drawer it counts:
+        /// not pointed at a shop, a cart vendor with none or several warehouses, or not a till at all.
+        /// </summary>
+        public static Error NoTillWarehouse(string why) =>
+            Error.Forbidden("VendingCashUp.NoTillWarehouse", $"{why} Ask an administrator to set up this till's account.");
+
+        /// <summary>A till counts its own drawer at its own warehouse and nobody else's.</summary>
+        public static Error NotYourDrawer(string what) =>
+            Error.Forbidden("VendingCashUp.NotYourDrawer", $"A till cashes up its own drawer only: {what}");
 
         /// <summary>A count needs a person behind it, so it can be told who may approve it.</summary>
         public static Error SignedInUserRequired =>
@@ -20,7 +31,7 @@ public static partial class Errors
                 "A cash-up has to be keyed and decided by a signed-in user, not by the API key on its own.");
 
         public static Error NotAllowedToCount =>
-            Error.Forbidden("VendingCashUp.NotAllowedToCount", "Only an Admin or a Cashier can key a cash-up.");
+            Error.Forbidden("VendingCashUp.NotAllowedToCount", "Only an Admin or a Cashier can key another till's cash-up.");
 
         public static Error ApproverMustBeAdmin =>
             Error.Forbidden("VendingCashUp.ApproverMustBeAdmin", "Only an Admin can approve or query a cash-up.");

@@ -18,6 +18,12 @@ public interface IStockWriteOffService
     Task<(bool Success, string Message, StockWriteOffReasonsResponse? Value)> GetReasonsAsync();
 
     Task<(bool Success, string Message, StockWriteOffResult? Value)> CreateAsync(CreateStockWriteOffRequest request);
+
+    /// <summary>Posts a till request (or a failed post) to SAP by id, on the date stored with it.</summary>
+    Task<(bool Success, string Message, StockWriteOffResult? Value)> PostAsync(int id, string? remarks);
+
+    /// <summary>Turns a till request (or a failed post) down. <paramref name="remarks"/> is required.</summary>
+    Task<(bool Success, string Message, StockWriteOffResult? Value)> RejectAsync(int id, string remarks);
 }
 
 public sealed class StockWriteOffService(HttpClient httpClient, ILogger<StockWriteOffService> logger)
@@ -93,6 +99,44 @@ public sealed class StockWriteOffService(HttpClient httpClient, ILogger<StockWri
         catch (Exception ex)
         {
             logger.LogError(ex, "Error posting a stock write-off");
+            return (false, ApiErrorResponse.GetFriendlyMessage(ex, fallback), null);
+        }
+    }
+
+    public Task<(bool Success, string Message, StockWriteOffResult? Value)> PostAsync(int id, string? remarks) =>
+        DecideAsync(
+            $"api/stock-write-offs/{id}/post",
+            new StockWriteOffDecisionRequest { Remarks = string.IsNullOrWhiteSpace(remarks) ? null : remarks.Trim() },
+            $"Write-off {id} could not be posted to SAP.");
+
+    public Task<(bool Success, string Message, StockWriteOffResult? Value)> RejectAsync(int id, string remarks) =>
+        DecideAsync(
+            $"api/stock-write-offs/{id}/reject",
+            new StockWriteOffDecisionRequest { Remarks = remarks.Trim() },
+            $"Write-off {id} could not be rejected.");
+
+    private async Task<(bool Success, string Message, StockWriteOffResult? Value)> DecideAsync(
+        string path,
+        StockWriteOffDecisionRequest body,
+        string fallback)
+    {
+        try
+        {
+            using var response = await httpClient.PostAsJsonAsync(path, body);
+            if (!response.IsSuccessStatusCode)
+            {
+                var text = await response.Content.ReadAsStringAsync();
+                logger.LogWarning("POST {Path} answered {StatusCode}", path, (int)response.StatusCode);
+                return (false, ApiErrorResponse.GetFriendlyMessage(
+                    response.StatusCode, text, fallback, forbiddenMessage: ProblemDetailReader.ReadMessage(text)), null);
+            }
+
+            var result = await response.Content.ReadFromJsonAsync<StockWriteOffResult>();
+            return result is null ? (false, fallback, null) : (true, result.Message, result);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Error on POST {Path}", path);
             return (false, ApiErrorResponse.GetFriendlyMessage(ex, fallback), null);
         }
     }

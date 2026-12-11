@@ -255,6 +255,11 @@
     color: var(--swo-fam-bad);
 }
 
+/* Till requests waiting on the office: work to do, not a failure. */
+.swo-tab-n.is-due {
+    color: var(--swo-fam-warn);
+}
+
 .swo-tab-l {
     font-size: 12.5px;
     font-weight: 500;
@@ -1164,6 +1169,56 @@
     font-size: 13.5px;
     color: var(--swo-mute);
     overflow-wrap: anywhere;
+}
+
+/* ── A till request: what the office decided, and deciding it ─────────── */
+
+.swo-decided {
+    padding: 12px 14px;
+    border: 1px solid var(--swo-rule);
+    border-radius: var(--swo-r-md);
+    background: var(--swo-field-bg);
+}
+
+.swo-decided.is-rejected {
+    border-color: rgba(var(--swo-fam-bad-rgb), .45);
+    background: rgba(var(--swo-fam-bad-rgb), .08);
+}
+
+.swo-decided-who {
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--swo-ink);
+}
+
+.swo-decide {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 18px 20px;
+    border: 1px solid rgba(var(--swo-fam-warn-rgb), .45);
+    border-radius: 12px;
+    background: rgba(var(--swo-fam-warn-rgb), .08);
+}
+
+.swo-decide-text {
+    font-size: 13.5px;
+    color: var(--swo-mute);
+}
+
+.swo-decide-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+/* The shared field, grown to a few lines for a reason somebody will read. */
+.swo .swo-textarea {
+    height: auto;
+    min-height: 76px;
+    padding: 10px 12px;
+    resize: vertical;
 }
 
 /* The failed state leads with what to do about it. */
