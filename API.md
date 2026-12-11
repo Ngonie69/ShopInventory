@@ -1603,6 +1603,7 @@ the right to invoice.
 | POST | `/api/Quotation/{id}/apply-standard-vat` | `quotations.edit` | Re-apply the standard VAT rate to every line |
 | PUT | `/api/Quotation/{id}/reprice` | `quotations.edit` | Reprice it against current prices |
 | POST | `/api/Quotation/{id}/convert-to-sales-order` | `quotations.create` | Convert to a sales order |
+| POST | `/api/Quotation/sap/{docEntry}/convert-to-sales-order` | `quotations.create` | Convert the quotation posted to SAP as this DocEntry |
 | DELETE | `/api/Quotation/{id}` | `quotations.delete` | Delete it |
 
 **Query parameters:** `page` (1), `pageSize` (20), `cardCode`, `fromDate`, `toDate`; the local list

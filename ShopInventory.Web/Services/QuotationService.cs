@@ -18,9 +18,13 @@ public interface IQuotationService
     Task<QuotationDto?> UpdateQuotationAsync(int id, CreateQuotationRequest request);
     Task<QuotationDto?> UpdateStatusAsync(int id, QuotationStatus status, string? comments = null);
     Task<QuotationDto?> ApproveAsync(int id);
-    Task<SalesOrderDto?> ConvertToSalesOrderAsync(int id);
+    Task<QuotationConversionResult> ConvertToSalesOrderAsync(int id);
+    Task<QuotationConversionResult> ConvertSapQuotationToSalesOrderAsync(int docEntry);
     Task<bool> DeleteQuotationAsync(int id);
 }
+
+/// <summary>The sales order a conversion made, or the reason it was refused.</summary>
+public sealed record QuotationConversionResult(SalesOrderDto? SalesOrder, string? Error);
 
 public class QuotationService : IQuotationService
 {
@@ -332,22 +336,40 @@ public class QuotationService : IQuotationService
         }
     }
 
-    public async Task<SalesOrderDto?> ConvertToSalesOrderAsync(int id)
+    public Task<QuotationConversionResult> ConvertToSalesOrderAsync(int id) =>
+        ConvertAsync($"api/quotation/{id}/convert-to-sales-order", $"quotation {id}");
+
+    public Task<QuotationConversionResult> ConvertSapQuotationToSalesOrderAsync(int docEntry) =>
+        ConvertAsync($"api/quotation/sap/{docEntry}/convert-to-sales-order", $"SAP quotation {docEntry}");
+
+    /// <summary>
+    /// Carries the API's reason back to the page. A refused conversion is almost always something
+    /// the user can act on (expired, already converted, created in SAP), and "please try again"
+    /// on its own only invites the same click.
+    /// </summary>
+    private async Task<QuotationConversionResult> ConvertAsync(string path, string description)
     {
+        const string fallback = "The quotation could not be converted to a sales order.";
+
         try
         {
-            var response = await _httpClient.PostAsync($"api/quotation/{id}/convert-to-sales-order", null);
+            var response = await _httpClient.PostAsync(path, null);
             if (response.IsSuccessStatusCode)
             {
-                return await response.Content.ReadFromJsonAsync<SalesOrderDto>();
+                var order = await response.Content.ReadFromJsonAsync<SalesOrderDto>();
+                return order != null
+                    ? new QuotationConversionResult(order, null)
+                    : new QuotationConversionResult(null, fallback);
             }
-            _logger.LogWarning("Failed to convert quotation to sales order {Id}: {StatusCode}", id, response.StatusCode);
-            return null;
+
+            var body = await response.Content.ReadAsStringAsync();
+            _logger.LogWarning("Failed to convert {Quotation} to a sales order: {StatusCode}", description, response.StatusCode);
+            return new QuotationConversionResult(null, ApiErrorResponse.GetFriendlyMessage(response.StatusCode, body, fallback));
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error converting quotation to sales order {Id}", id);
-            return null;
+            _logger.LogError(ex, "Error converting {Quotation} to a sales order", description);
+            return new QuotationConversionResult(null, ApiErrorResponse.GetFriendlyMessage(ex, fallback));
         }
     }
 

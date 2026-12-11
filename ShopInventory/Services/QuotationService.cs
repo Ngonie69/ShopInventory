@@ -401,6 +401,37 @@ public class QuotationService : IQuotationService
         if (quotation == null)
             throw new InvalidOperationException($"Quotation with ID {id} not found");
 
+        return await ConvertToSalesOrderAsync(quotation, userId, cancellationToken);
+    }
+
+    /// <summary>
+    /// The SAP view of the quotations page lists SAP documents, whose only key is the DocEntry, so
+    /// its convert button has to be resolved to the local quotation that was posted as that
+    /// DocEntry. The two keys must never be tried against each other: a local Id that happens to
+    /// equal another quotation's DocEntry would convert the wrong quotation.
+    /// </summary>
+    public async Task<SalesOrderDto?> ConvertSapQuotationToSalesOrderAsync(int sapDocEntry, Guid userId, CancellationToken cancellationToken = default)
+    {
+        var quotation = await _context.Quotations
+            .Include(q => q.Lines)
+            .FirstOrDefaultAsync(q => q.SAPDocEntry == sapDocEntry, cancellationToken);
+
+        if (quotation == null)
+            throw new InvalidOperationException(
+                "This quotation was created directly in SAP, so ShopInventory has no copy of it to convert. " +
+                "Copy it to a sales order in SAP instead.");
+
+        return await ConvertToSalesOrderAsync(quotation, userId, cancellationToken);
+    }
+
+    private async Task<SalesOrderDto?> ConvertToSalesOrderAsync(QuotationEntity quotation, Guid userId, CancellationToken cancellationToken)
+    {
+        // SAP keeps the quotation open after a ShopInventory conversion, so the SAP view still offers
+        // the button; say what happened rather than that the status is wrong.
+        if (quotation.Status == QuotationStatus.Converted)
+            throw new InvalidOperationException(
+                $"Quotation {quotation.QuotationNumber} has already been converted to a sales order.");
+
         if (quotation.Status != QuotationStatus.Approved && quotation.Status != QuotationStatus.Accepted)
             throw new InvalidOperationException("Only approved or accepted quotations can be converted to sales orders");
 
@@ -469,15 +500,13 @@ public class QuotationService : IQuotationService
 
         _context.SalesOrders.Add(salesOrder);
 
-        // Update quotation status
+        // Link through the navigation, not SalesOrderId: before the save the order's Id is still 0,
+        // and writing that as the foreign key failed the constraint, so no conversion ever saved.
+        // EF orders the inserts and fills in the generated Id in the one save.
         quotation.Status = QuotationStatus.Converted;
-        quotation.SalesOrderId = salesOrder.Id;
+        quotation.SalesOrder = salesOrder;
         quotation.UpdatedAt = DateTime.UtcNow;
 
-        await _context.SaveChangesAsync(cancellationToken);
-
-        // Update the SalesOrderId after save (EF generates the ID)
-        quotation.SalesOrderId = salesOrder.Id;
         await _context.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation("Converted quotation {QuotationNumber} to sales order {OrderNumber}", quotation.QuotationNumber, orderNumber);
