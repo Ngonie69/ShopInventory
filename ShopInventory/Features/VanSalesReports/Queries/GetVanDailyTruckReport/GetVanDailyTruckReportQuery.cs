@@ -230,6 +230,13 @@ public sealed record VanDailyTruckDayDto(
         ? decimal.Round(profit / costed * 100m, 1, MidpointRounding.AwayFromZero)
         : null;
 
+    /// <summary>
+    /// Of <c>NewCustomers</c>, those the truck also checked into that day, so also in
+    /// <c>CustomersVisited</c>. Taken off it, it leaves the existing customers visited, which the daily
+    /// report shows beside the new ones so the two do not overlap.
+    /// </summary>
+    public int NewCustomersVisited { get; init; }
+
     /// <summary>Shops that bought over calls made. Null on a day with no check-ins.</summary>
     public double? ProductiveCallRate =>
         CustomersVisited > 0 && CallsMade > 0 ? (double)ProductiveCalls / CallsMade : null;
@@ -322,6 +329,13 @@ public sealed record VanDailyTruckSummaryDto(
     /// name a truck by this partner's SAP name, which is what the office calls it.
     /// </summary>
     public string? BusinessPartnerCode { get; init; }
+
+    /// <summary>
+    /// Every active customer on the truck's list: the route customers held under its van account
+    /// (<c>BusinessPartnerCode</c>), as they stand when the report is read, whatever the period. Null
+    /// for a truck with no van account. On the fleet line, the live trucks' lists added up.
+    /// </summary>
+    public int? CustomerCount { get; init; }
 
     /// <summary>
     /// SAP's booked gross profit on the posted dollar sales; null when none is costed or none was read.

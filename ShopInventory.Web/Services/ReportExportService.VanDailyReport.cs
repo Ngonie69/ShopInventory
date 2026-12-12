@@ -108,9 +108,9 @@ public partial class ReportExportService
 
     private static void BuildVdDailySheet(XLWorkbook workbook, VanDailyTargetsReport report, DateTime now)
     {
-        // A Truck · B–E the day (Out, CCR, PCR, In) · F–G Customers (Seen, New) · H–J Sales vs daily target ·
-        // K–M Cumulative sales vs target · N Km · O Check.
-        const int lastCol = 15;
+        // A Truck · B–E the day (Time out, CCR, PCR, Time in) · F–I Customers (Route, Planned, Visited, New) ·
+        // J–L Sales vs daily target · M–O Cumulative sales vs target · P Km · Q Check.
+        const int lastCol = 17;
         const int groupRow = 12;
         const int headerRow = 13;
         const int firstRow = 14;
@@ -138,10 +138,10 @@ public partial class ReportExportService
         // The tiles read the All trucks row, so a figure corrected in the table moves them too.
         VdCaption(ws, 4, lastCol, dayLong.ToUpperInvariant());
         VdTiles(ws, 5,
-            (cell => VdRef(cell, $"H{totalRow}", VdMoney), "Sales"),
-            (cell => VdRefOrDash(cell, fleet.DailyTarget.HasValue, $"I{totalRow}", VdMoney),
+            (cell => VdRef(cell, $"J{totalRow}", VdMoney), "Sales"),
+            (cell => VdRefOrDash(cell, fleet.DailyTarget.HasValue, $"K{totalRow}", VdMoney),
                 report.IsWorkingDay ? "Daily target" : "Daily target · none on Saturdays"),
-            (cell => VdRef(cell, $"J{totalRow}", FormatPercent), "Daily target met"),
+            (cell => VdRef(cell, $"L{totalRow}", FormatPercent), "Daily target met"),
             (cell => VdRef(cell, $"C{totalRow}", FormatPercent), "CCR"),
             (cell => VdRef(cell, $"D{totalRow}", FormatPercent), "PCR"));
         ws.Row(7).Height = 8;
@@ -149,14 +149,14 @@ public partial class ReportExportService
         var behind = fleet.BehindTargetToDate;
         VdCaption(ws, 8, lastCol, $"{monthName} to {dayShort} · cumulative".ToUpperInvariant());
         VdTiles(ws, 9,
-            (cell => VdRef(cell, $"K{totalRow}", VdMoney), "Sales to date"),
-            (cell => VdRefOrDash(cell, fleet.TargetToDate.HasValue, $"L{totalRow}", VdMoney), "Target to date"),
-            (cell => VdRef(cell, $"M{totalRow}", FormatPercent), "Target to date met"),
+            (cell => VdRef(cell, $"M{totalRow}", VdMoney), "Sales to date"),
+            (cell => VdRefOrDash(cell, fleet.TargetToDate.HasValue, $"N{totalRow}", VdMoney), "Target to date"),
+            (cell => VdRef(cell, $"O{totalRow}", FormatPercent), "Target to date met"),
             (cell =>
             {
                 if (behind.HasValue)
                 {
-                    cell.FormulaA1 = $"ABS(L{totalRow}-K{totalRow})";
+                    cell.FormulaA1 = $"ABS(N{totalRow}-M{totalRow})";
                     cell.Style.NumberFormat.Format = VdMoney;
                 }
                 else
@@ -187,16 +187,16 @@ public partial class ReportExportService
         groups.Style.Font.Bold = true;
         ws.Row(groupRow).Height = 18;
         VdGroup(ws, groupRow, 2, 5, dayShort);
-        VdGroup(ws, groupRow, 6, 7, "Customers");
-        VdGroup(ws, groupRow, 8, 10, "Sales vs daily target");
-        VdGroup(ws, groupRow, 11, 13, "Cumulative sales vs target");
-        ws.Cell(groupRow, 14).Style.Border.LeftBorder = XLBorderStyleValues.Thin;
-        ws.Cell(groupRow, 14).Style.Border.LeftBorderColor = VdRule;
+        VdGroup(ws, groupRow, 6, 9, "Customers");
+        VdGroup(ws, groupRow, 10, 12, "Sales vs daily target");
+        VdGroup(ws, groupRow, 13, 15, "Cumulative sales vs target");
+        ws.Cell(groupRow, 16).Style.Border.LeftBorder = XLBorderStyleValues.Thin;
+        ws.Cell(groupRow, 16).Style.Border.LeftBorderColor = VdRule;
 
         VdHeaders(ws, headerRow,
-            ["Truck", "Out", "CCR", "PCR", "In", "Seen", "New", "Sales", "Target", "Met", "Sales", "Target", "Met", "Km", "Check"],
-            leftAligned: [1, 15]);
-        foreach (var col in new[] { 2, 6, 8, 11, 14 })
+            ["Truck", "Time out", "CCR", "PCR", "Time in", "Route", "Planned", "Visited", "New", "Sales", "Target", "Met", "Sales", "Target", "Met", "Km", "Check"],
+            leftAligned: [1, 17]);
+        foreach (var col in new[] { 2, 6, 10, 13, 16 })
         {
             ws.Cell(headerRow, col).Style.Border.LeftBorder = XLBorderStyleValues.Thin;
             ws.Cell(headerRow, col).Style.Border.LeftBorderColor = VdRule;
@@ -226,21 +226,24 @@ public partial class ReportExportService
                 ws.Range(row, 1, row, lastCol).Style.Font.FontColor = VdMuted;
             }
 
-            // As the email: a dash for a truck that did not go out, unless a customer was added all the same.
-            VdCount(ws.Cell(row, 6), line.Reported || line.CustomersSeen > 0 ? line.CustomersSeen : null);
-            VdCount(ws.Cell(row, 7), line.Reported || line.NewCustomers > 0 ? line.NewCustomers : null);
-            VdMoneyCell(ws.Cell(row, 8), line.Sales);
-            VdMoneyCell(ws.Cell(row, 9), line.DailyTarget);
-            VdMet(ws.Cell(row, 10), $"H{row}", $"I{row}");
-            VdMoneyCell(ws.Cell(row, 11), line.SalesToDate);
-            VdMoneyCell(ws.Cell(row, 12), line.TargetToDate);
-            VdMet(ws.Cell(row, 13), $"K{row}", $"L{row}");
-            VdCount(ws.Cell(row, 14), line.Kilometres);
+            // As the email: the route's list whatever the day, a dash for a truck that did not go out, unless a
+            // customer was visited or added all the same.
+            VdCount(ws.Cell(row, 6), line.RouteCustomers);
+            VdCount(ws.Cell(row, 7), line.PlannedCustomers);
+            VdCount(ws.Cell(row, 8), line.Reported || line.CustomersVisited > 0 ? line.CustomersVisited : null);
+            VdCount(ws.Cell(row, 9), line.Reported || line.NewCustomers > 0 ? line.NewCustomers : null);
+            VdMoneyCell(ws.Cell(row, 10), line.Sales);
+            VdMoneyCell(ws.Cell(row, 11), line.DailyTarget);
+            VdMet(ws.Cell(row, 12), $"J{row}", $"K{row}");
+            VdMoneyCell(ws.Cell(row, 13), line.SalesToDate);
+            VdMoneyCell(ws.Cell(row, 14), line.TargetToDate);
+            VdMet(ws.Cell(row, 15), $"M{row}", $"N{row}");
+            VdCount(ws.Cell(row, 16), line.Kilometres);
 
             if (line.MileageNeedsReview)
             {
-                ws.Cell(row, 15).Value = "check odometer";
-                ws.Cell(row, 15).Style.Font.FontColor = VdOrange;
+                ws.Cell(row, 17).Value = "check odometer";
+                ws.Cell(row, 17).Style.Font.FontColor = VdOrange;
             }
 
             row++;
@@ -259,27 +262,39 @@ public partial class ReportExportService
         ws.Cell(totalRow, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
         VdRate(ws.Cell(totalRow, 3), fleet.CallComplianceRate);
         VdRate(ws.Cell(totalRow, 4), fleet.ProductiveCallRate);
-        VdSum(ws.Cell(totalRow, 6), "F", firstRow, lastRow, (int?)fleet.CustomersSeen, FormatCount);
-        VdSum(ws.Cell(totalRow, 7), "G", firstRow, lastRow, (int?)fleet.NewCustomers, FormatCount);
-        VdSum(ws.Cell(totalRow, 8), "H", firstRow, lastRow, fleet.Sales, VdMoney);
-        VdSum(ws.Cell(totalRow, 9), "I", firstRow, lastRow, fleet.DailyTarget, VdMoney);
-        VdMet(ws.Cell(totalRow, 10), $"H{totalRow}", $"I{totalRow}");
-        VdSum(ws.Cell(totalRow, 11), "K", firstRow, lastRow, fleet.SalesToDate, VdMoney);
-        VdSum(ws.Cell(totalRow, 12), "L", firstRow, lastRow, fleet.TargetToDate, VdMoney);
-        VdMet(ws.Cell(totalRow, 13), $"K{totalRow}", $"L{totalRow}");
-
-        if (fleet.Kilometres.HasValue)
+        if (fleet.RouteCustomers.HasValue)
         {
-            VdSum(ws.Cell(totalRow, 14), "N", firstRow, lastRow, fleet.Kilometres, FormatCount);
+            VdSum(ws.Cell(totalRow, 6), "F", firstRow, lastRow, fleet.RouteCustomers, FormatCount);
         }
         else
         {
-            ws.Cell(totalRow, 14).Value = VdDash;
+            ws.Cell(totalRow, 6).Value = VdDash;
+        }
+
+        // The fleet's own plan, as its CCR is: a truck measured on its whole list is left out of it where
+        // others had a round, so it is not always the column added up.
+        VdCount(ws.Cell(totalRow, 7), fleet.PlannedCustomers);
+        VdSum(ws.Cell(totalRow, 8), "H", firstRow, lastRow, (int?)fleet.CustomersVisited, FormatCount);
+        VdSum(ws.Cell(totalRow, 9), "I", firstRow, lastRow, (int?)fleet.NewCustomers, FormatCount);
+        VdSum(ws.Cell(totalRow, 10), "J", firstRow, lastRow, fleet.Sales, VdMoney);
+        VdSum(ws.Cell(totalRow, 11), "K", firstRow, lastRow, fleet.DailyTarget, VdMoney);
+        VdMet(ws.Cell(totalRow, 12), $"J{totalRow}", $"K{totalRow}");
+        VdSum(ws.Cell(totalRow, 13), "M", firstRow, lastRow, fleet.SalesToDate, VdMoney);
+        VdSum(ws.Cell(totalRow, 14), "N", firstRow, lastRow, fleet.TargetToDate, VdMoney);
+        VdMet(ws.Cell(totalRow, 15), $"M{totalRow}", $"N{totalRow}");
+
+        if (fleet.Kilometres.HasValue)
+        {
+            VdSum(ws.Cell(totalRow, 16), "P", firstRow, lastRow, fleet.Kilometres, FormatCount);
+        }
+        else
+        {
+            ws.Cell(totalRow, 16).Value = VdDash;
         }
 
         // The two Met columns, and the two Met tiles (each the third, which starts in column F).
-        VdMetTones(ws.Range(firstRow, 10, totalRow, 10));
-        VdMetTones(ws.Range(firstRow, 13, totalRow, 13));
+        VdMetTones(ws.Range(firstRow, 12, totalRow, 12));
+        VdMetTones(ws.Range(firstRow, 15, totalRow, 15));
         VdMetTones(ws.Range(5, 6, 5, 6));
         VdMetTones(ws.Range(9, 6, 9, 6));
 
@@ -290,7 +305,7 @@ public partial class ReportExportService
             VdNote(ws, row++, lastCol, note, italic: false);
         }
 
-        double[] widths = [28, 9, 9, 9, 12, 9, 9, 12, 12, 10, 13, 13, 10, 9, 17];
+        double[] widths = [28, 10, 9, 9, 12, 9, 9, 9, 9, 12, 12, 10, 13, 13, 10, 9, 17];
         VdFinalize(ws, widths, freezeRows: headerRow, freezeCols: 1);
     }
 
@@ -301,10 +316,12 @@ public partial class ReportExportService
             : $"from 1 to {report.Day.ToString("d MMMM", VdUs)}";
         var plural = report.WorkingDaysToDay == 1 ? string.Empty : "s";
 
-        yield return "Out is when the truck's first Start Day was tapped and In its last End Day, CAT; a day closed on a later date has no time in.";
-        yield return "CCR is the planned shops called on over the shops planned; PCR is the calls that ended in a sale over the calls made.";
-        yield return "Customers Seen is the shops the truck checked into on the handset; New is the customers its reps added that day. " +
-                     "All trucks adds the trucks up, so a shop two trucks called on counts twice.";
+        yield return "Time out is when the truck's first Start Day was tapped and Time in its last End Day, CAT; a day closed on a later date has no time in.";
+        yield return "Customers: Route is every active customer on the truck's list. Planned is the customers planned for the day: the truck's round for that weekday, " +
+                     "or its whole list where it has no round. Visited is the existing customers the truck checked into on the handset, and New is the customers " +
+                     "its reps added that day, so no customer is in both. All trucks adds the trucks up, so a shop two trucks called on counts twice.";
+        yield return "CCR is the customers visited that day as a percentage of the customers planned; a customer visited who was not on the day's plan is still in " +
+                     "Visited but not in the CCR, so the CCR cannot pass 100%. PCR is the calls that ended in a sale over the calls made.";
         yield return "The daily target is each truck's target for a Monday to Friday, and Saturdays have none; the target to date is those targets added up over the " +
                      $"{report.WorkingDaysToDay:N0} working day{plural} {span}. Km is the closing odometer less the opening one.";
         yield return "All amounts are US dollars before VAT: sales are each invoice less its own VAT, and targets, which are entered with VAT, are taken back at the standard " +
@@ -579,7 +596,7 @@ public partial class ReportExportService
         cell.Style.Font.FontColor = VdMuted;
         cell.Style.Alignment.WrapText = true;
         cell.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
-        ws.Row(row).Height = text.Length > 190 ? 26 : 15;
+        ws.Row(row).Height = Math.Max(15, 13 * (int)Math.Ceiling(text.Length / 190d));
     }
 
     private static void VdCaption(IXLWorksheet ws, int row, int lastCol, string text)
@@ -598,12 +615,12 @@ public partial class ReportExportService
     }
 
     /// <summary>
-    /// Five tiles across the Daily Report's fifteen columns, as the email's five: a figure over its label,
-    /// each tile a merged block (A, B–E, F–I, J–L, M–O).
+    /// Five tiles across the Daily Report's seventeen columns, as the email's five: a figure over its label,
+    /// each tile a merged block (A, B–E, F–I, J–M, N–Q).
     /// </summary>
     private static void VdTiles(IXLWorksheet ws, int row, params (Action<IXLCell> Write, string Label)[] tiles)
     {
-        (int From, int To)[] spans = [(1, 1), (2, 5), (6, 9), (10, 12), (13, 15)];
+        (int From, int To)[] spans = [(1, 1), (2, 5), (6, 9), (10, 13), (14, 17)];
         ws.Row(row).Height = 28;
         ws.Row(row + 1).Height = 16;
 
