@@ -4322,7 +4322,9 @@ day, and a period summary against target.
 `workingDaysElapsed`, `trucks`, `days`, `total`, `exceptions`, `salesOutsideRoutes`,
 `amountsBeforeVat`, `targetVatRate` and `newCustomers`. Each truck carries
 `businessPartnerCode`: the van account most of the route's active reps are assigned to (null when none
-is), so a client can name the truck by its SAP business partner.
+is), so a client can name the truck by its SAP business partner, and `customerCount`: every active
+route customer on that van account as it stands when the report is read, whatever the period (null
+with no van account). On `total`, `customerCount` is the live trucks' added up.
 
 `newCustomers` names the customers each day's `newCustomers` count counts, on the same truck and day:
 `routeId`, `routeCode`, `routeName`, `tradingDate`, `code`, `name` (a person's surname after it),
@@ -4359,7 +4361,10 @@ rows with `hasActivity` false, not as a gap. Each row carries:
   customer list at Start Day and every check-in, used only when no round can be named. See the
   compliance report above for how a round is put together.
 - `customersVisited` (every shop checked into, on the round or not), `productiveCalls`,
-  `callsMade`, `newCustomers`.
+  `callsMade`, `newCustomers`, and `newCustomersVisited`: those of the day's new customers the truck
+  also checked into that day, so also in `customersVisited`. `customersVisited` less
+  `newCustomersVisited` is the existing customers visited, which the daily report email shows beside
+  the new ones so no customer is in both.
 - `salesCount`, `sales`, `cash`, `ecocash`, `innbucks`, `otherTender`, `untendered`,
   `otherCurrencySales`, `declaredTotal`.
 - `accountSales`, `fuelLitres`, `notes`: the office's entry. `accountSales` is not part of `sales`.

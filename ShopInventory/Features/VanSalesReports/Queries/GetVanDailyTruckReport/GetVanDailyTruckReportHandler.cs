@@ -146,6 +146,10 @@ public sealed class GetVanDailyTruckReportHandler(
         }
 
         var accounts = await RouteAccountsAsync(cancellationToken);
+        var customerCounts = await CustomerCountsAsync(cancellationToken);
+
+        int? CustomersOn(int routeId) =>
+            accounts.TryGetValue(routeId, out var account) ? customerCounts.GetValueOrDefault(account) : null;
 
         var routeTargets = routes.ToDictionary(route => route.Id, route => TargetsOf(route, targets, workingDays, workingDaysElapsed, amounts));
 
@@ -162,7 +166,8 @@ public sealed class GetVanDailyTruckReportHandler(
                 workingDays.Count,
                 workingDaysElapsed.Count) with
             {
-                BusinessPartnerCode = accounts.GetValueOrDefault(route.Id)
+                BusinessPartnerCode = accounts.GetValueOrDefault(route.Id),
+                CustomerCount = CustomersOn(route.Id)
             })
             .ToList();
 
@@ -180,7 +185,10 @@ public sealed class GetVanDailyTruckReportHandler(
                 SumOrNull(live.Select(target => target.ToDate))),
             days,
             workingDays.Count,
-            workingDaysElapsed.Count);
+            workingDaysElapsed.Count) with
+        {
+            CustomerCount = SumOrNull(routes.Where(route => route.IsLive).Select(route => CustomersOn(route.Id)))
+        };
 
         return new VanDailyTruckReportResult(
             from,
@@ -260,6 +268,25 @@ public sealed class GetVanDailyTruckReportHandler(
     }
 
     /// <summary>
+    /// Active route customers on each van account, keyed as <see cref="RouteAccountsAsync"/> keys the
+    /// accounts: trimmed and upper-cased.
+    /// </summary>
+    private async Task<Dictionary<string, int>> CustomerCountsAsync(CancellationToken cancellationToken)
+    {
+        var counts = await db.RouteCustomers
+            .AsNoTracking()
+            .Where(customer => customer.IsActive)
+            .GroupBy(customer => customer.AssignedBusinessPartnerCode)
+            .Select(group => new { Account = group.Key, Count = group.Count() })
+            .ToListAsync(cancellationToken);
+
+        return counts
+            .Where(row => !string.IsNullOrWhiteSpace(row.Account))
+            .GroupBy(row => row.Account.Trim().ToUpperInvariant())
+            .ToDictionary(group => group.Key, group => group.Sum(row => row.Count), StringComparer.Ordinal);
+    }
+
+    /// <summary>
     /// Route customers first recorded on each day, credited to the truck of the rep who recorded them.
     /// Returns the ones counted, each with the route and day it was counted on, so they can be named.
     /// </summary>
@@ -305,7 +332,14 @@ public sealed class GetVanDailyTruckReportHandler(
 
             if (routeId is { } route)
             {
-                rowFor(route, day).NewCustomers++;
+                var row = rowFor(route, day);
+                row.NewCustomers++;
+
+                // Checked into as well, so also among the day's customers visited.
+                if (truckDay is not null && truckDay.CheckedInto.Contains(customer.Code))
+                {
+                    row.NewCustomersVisited++;
+                }
 
                 var fullName = $"{customer.FirstName} {customer.LastName}".Trim();
                 counted.Add(new NewCustomer(
@@ -455,7 +489,8 @@ public sealed class GetVanDailyTruckReportHandler(
         {
             GrossProfit = costed?.GrossProfit,
             CostedNetAmount = costed?.Revenue,
-            CostedSalesCount = costed?.CostedSales ?? 0
+            CostedSalesCount = costed?.CostedSales ?? 0,
+            NewCustomersVisited = row.NewCustomersVisited
         };
     }
 
@@ -552,6 +587,20 @@ public sealed class GetVanDailyTruckReportHandler(
         return total;
     }
 
+    private static int? SumOrNull(IEnumerable<int?> values)
+    {
+        int? total = null;
+        foreach (var value in values)
+        {
+            if (value is { } count)
+            {
+                total = (total ?? 0) + count;
+            }
+        }
+
+        return total;
+    }
+
     private static IEnumerable<DateTime> Days(DateTime from, DateTime to)
     {
         for (var day = from; day <= to; day = day.AddDays(1))
@@ -597,6 +646,9 @@ public sealed class GetVanDailyTruckReportHandler(
         public string? PlanBasis { get; private set; }
 
         public int NewCustomers { get; set; }
+
+        /// <summary>Of <see cref="NewCustomers"/>, those the truck also checked into that day.</summary>
+        public int NewCustomersVisited { get; set; }
 
         public string? OfficeArea { get; set; }
 

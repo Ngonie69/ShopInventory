@@ -613,6 +613,44 @@ public sealed class VanDailyTruckReportTests : IDisposable
             second => Assert.Equal(("C-102", "Chipo Dube", "west1.two"), (second.Code, second.Name, second.AddedBy)));
     }
 
+    /// <summary>
+    /// The daily report shows customers visited and new customers side by side, and management asked that no
+    /// customer be in both: a new shop the truck also checked into is counted, so the report can take it off.
+    /// </summary>
+    [Fact]
+    public async Task A_new_customer_the_truck_also_checked_into_is_counted_so_it_can_be_kept_out_of_visited()
+    {
+        _context.RouteCustomers.AddRange(
+            NewShop("C-101", "Mai Rudo Tuck Shop", Rep, Thursday.AddHours(5)),
+            NewShop("C-102", "Chipo", Mate, Thursday.AddHours(6)));
+        AddVisit(Rep, Thursday, "C-001");
+        // Checked into by the other rep on the truck, in another case: still the same shop on the same truck.
+        AddVisit(Mate, Thursday, "c-101");
+        await _context.SaveChangesAsync();
+
+        var thursday = Day(await ReportAsync(), _west1, Thursday);
+
+        Assert.Equal((2, 2, 1), (thursday.CustomersVisited, thursday.NewCustomers, thursday.NewCustomersVisited));
+    }
+
+    /// <summary>"Where do I see the total number of customers for that route": every active one on the truck's van account.</summary>
+    [Fact]
+    public async Task Each_truck_carries_how_many_active_customers_its_list_holds()
+    {
+        _context.RouteCustomers.AddRange(
+            new RouteCustomerEntity { AssignedBusinessPartnerCode = VanAccount, Code = "C-001", Name = "One" },
+            new RouteCustomerEntity { AssignedBusinessPartnerCode = $" {VanAccount.ToLowerInvariant()} ", Code = "C-002", Name = "Two" },
+            new RouteCustomerEntity { AssignedBusinessPartnerCode = VanAccount, Code = "C-003", Name = "Gone", IsActive = false },
+            new RouteCustomerEntity { AssignedBusinessPartnerCode = "VAN099", Code = "C-900", Name = "Another truck's" });
+        await _context.SaveChangesAsync();
+
+        var report = await ReportAsync();
+
+        Assert.Equal(2, report.Trucks.Single(truck => truck.RouteId == _west1.Id).CustomerCount);
+        Assert.Null(report.Trucks.Single(truck => truck.RouteId == _upc1.Id).CustomerCount); // no van account
+        Assert.Equal(2, report.Total.CustomerCount);
+    }
+
     private static RouteCustomerEntity NewShop(string code, string name, Guid addedBy, DateTime addedAtUtc, string? surname = null) => new()
     {
         AssignedBusinessPartnerCode = VanAccount,

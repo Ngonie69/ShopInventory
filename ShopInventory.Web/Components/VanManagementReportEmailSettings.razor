@@ -11,8 +11,8 @@
         <div class="stg-section-text">
             <h2>Van Sales Management Report</h2>
             <p>
-                The daily report by email — each truck's check-out and check-in times, CCR, PCR, sales against its
-                daily and cumulative target, and kilometres — and the detailed
+                The daily report by email — each truck's time out and time in, CCR, PCR, customers (on the route,
+                planned, visited and new), sales against its daily and cumulative target, and kilometres — and the detailed
                 <a href="@VanReportLinks.ManagementPath">management report</a> with its workbook, usually once a
                 month for the month just closed.
             </p>
@@ -174,7 +174,7 @@
                         </div>
                         <span class="stg-field-hint">
                             @(form.IsDaily
-                                ? "Out, CCR, PCR, in, sales against the daily and cumulative target, and km, per truck."
+                                ? "Time out, CCR, PCR, time in, customers, sales against the daily and cumulative target, and km, per truck."
                                 : "Headline, insights and ranked trucks, with the whole report as a workbook.")
                         </span>
                     </div>

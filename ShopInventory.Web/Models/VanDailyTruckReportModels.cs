@@ -121,6 +121,16 @@ public class VanDailyTruckDay
     public int ProductiveCalls { get; set; }
     public int CallsMade { get; set; }
     public int NewCustomers { get; set; }
+
+    /// <summary>
+    /// Of <see cref="NewCustomers"/>, those the truck also checked into that day, so also in
+    /// <see cref="CustomersVisited"/>. 0 from an older API.
+    /// </summary>
+    public int NewCustomersVisited { get; set; }
+
+    /// <summary><see cref="CustomersVisited"/> less the new customers among them: the existing customers visited.</summary>
+    public int ExistingCustomersVisited => Math.Max(0, CustomersVisited - NewCustomersVisited);
+
     public int SalesCount { get; set; }
     public decimal Sales { get; set; }
     public decimal Cash { get; set; }
@@ -230,6 +240,12 @@ public class VanDailyTruckSummary
 
     /// <summary>The SAP business partner (van account) the truck sells on; null on the fleet line or with none.</summary>
     public string? BusinessPartnerCode { get; set; }
+
+    /// <summary>
+    /// Every active customer on the truck's list (its van account's route customers), as they stand when the
+    /// report was read. Null with no van account and from an older API; on the fleet line, the live trucks' added up.
+    /// </summary>
+    public int? CustomerCount { get; set; }
 
     public double? TargetAchieved =>
         PeriodTarget is > 0 ? (double)(Sales / PeriodTarget.Value) : null;
