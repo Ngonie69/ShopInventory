@@ -328,6 +328,7 @@ public sealed partial class VanManagementReportEmailService
                 customers its reps added that day, so no customer is in both.
                 CCR is the customers visited that day as a percentage of the customers planned; a customer visited who was not on the day's plan
                 is still in Visited but not in the CCR, so the CCR cannot pass 100%. PCR is the calls that ended in a sale over the calls made.
+                A new customer is in neither rate on the day it is added, and counts in both from its next round.
                 The daily target is each truck's target for a Monday to Friday, and Saturdays have none; the target to date is those
                 targets added up over the {report.WorkingDaysToDay:N0} working day{(report.WorkingDaysToDay == 1 ? string.Empty : "s")} {E(span)}.
                 Km is the closing odometer less the opening one.

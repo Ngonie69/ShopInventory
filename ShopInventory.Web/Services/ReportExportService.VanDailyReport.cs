@@ -321,7 +321,8 @@ public partial class ReportExportService
                      "or its whole list where it has no round. Visited is the existing customers the truck checked into on the handset, and New is the customers " +
                      "its reps added that day, so no customer is in both. All trucks adds the trucks up, so a shop two trucks called on counts twice.";
         yield return "CCR is the customers visited that day as a percentage of the customers planned; a customer visited who was not on the day's plan is still in " +
-                     "Visited but not in the CCR, so the CCR cannot pass 100%. PCR is the calls that ended in a sale over the calls made.";
+                     "Visited but not in the CCR, so the CCR cannot pass 100%. PCR is the calls that ended in a sale over the calls made. " +
+                     "A new customer is in neither rate on the day it is added, and counts in both from its next round.";
         yield return "The daily target is each truck's target for a Monday to Friday, and Saturdays have none; the target to date is those targets added up over the " +
                      $"{report.WorkingDaysToDay:N0} working day{plural} {span}. Km is the closing odometer less the opening one.";
         yield return "All amounts are US dollars before VAT: sales are each invoice less its own VAT, and targets, which are entered with VAT, are taken back at the standard " +
