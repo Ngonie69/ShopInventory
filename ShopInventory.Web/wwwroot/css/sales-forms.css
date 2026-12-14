@@ -805,11 +805,12 @@
     --sfm-lines-min: 960px;
 }
 
-/* A quotation is not stock movement, so it prices VAT per line where the order
-   picks a warehouse. */
+/* Same columns as an order: a quotation prices VAT per line and names the
+   warehouse each line would be supplied from, which carries into the order it
+   converts to. */
 .is-quote .sfm-lines {
-    --sfm-cols: 24px 132px minmax(150px, 1fr) 84px 96px 64px 64px 100px 28px;
-    --sfm-lines-min: 860px;
+    --sfm-cols: 24px 128px minmax(140px, 1fr) 76px 92px 60px 60px 92px 100px 28px;
+    --sfm-lines-min: 960px;
 }
 
 /* A credit note is a return, so it prices tax per line *and* names the
