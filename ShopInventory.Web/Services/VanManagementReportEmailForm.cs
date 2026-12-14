@@ -248,5 +248,5 @@ public static class VanManagementReportEmailText
     }
 
     /// <summary>What a daily report schedule's email holds, for its card in place of the product group.</summary>
-    public const string DailyContents = "Out, CCR, PCR, in, sales vs daily and cumulative target, km";
+    public const string DailyContents = "Time out, CCR, PCR, time in, customers, sales vs daily and cumulative target, km";
 }
