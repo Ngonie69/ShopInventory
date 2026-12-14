@@ -14,6 +14,7 @@
 @inject ILogger<CreateQuotation> Logger
 @inject IAppSettingsProvider AppSettings
 @inject IAuditService AuditService
+@inject AuthenticationStateProvider AuthStateProvider
 @rendermode InteractiveServer
 
 <PageTitle>Create Quotation - Shop Inventory</PageTitle>
@@ -22,8 +23,9 @@
    with the other four sales document forms — see that file's header. The sheet
    carries a light and a dark palette and follows the app's theme toggle.
 
-   `is-quote` selects this form's line-editor columns from the sheet: a
-   quotation prices VAT per line where the order form picks a warehouse.
+   `is-quote` selects this form's line-editor columns from the sheet: like the
+   order form, a quotation prices VAT per line and names a warehouse per line,
+   which falls back to the quotation's own warehouse when left at Default.
 
    Icon-only controls draw their glyph inline rather than from the Phosphor
    font: the glyph is their whole label, so a font that failed to load would
@@ -209,7 +211,16 @@
                                 <input type="number" min="0" max="100" step="0.1" class="sfm-input"
                                        @bind="newQuotation.DiscountPercent" />
                             </label>
-                            <label class="sfm-lab sfm-span3">
+                            <div class="sfm-lab">
+                                <span class="sfm-lab-t">Warehouse</span>
+                                <NocturnePicker Class="npick-chips npick-block"
+                                                Options="WarehouseOptions.From(cachedWarehouses)" Value="@newQuotation.WarehouseCode"
+                                                ValueChanged="@(code => newQuotation.WarehouseCode = NullIfBlank(code))"
+                                                AllowClear="false" UnsetLabel="Default" UnsetHint="each item’s own" UnsetTag="per item"
+                                                SearchPlaceholder="Search code or name…" Caption="Warehouses"
+                                                AriaLabel="Warehouse" />
+                            </div>
+                            <label class="sfm-lab sfm-span2">
                                 <span class="sfm-lab-t">Ship / bill address</span>
                                 <input class="sfm-input" value="@GetSelectedAddress()"
                                        placeholder="Select a customer to populate" readonly />
@@ -252,6 +263,7 @@
                                         <div class="sfm-r">Unit price</div>
                                         <div class="sfm-r">Disc %</div>
                                         <div class="sfm-r">VAT %</div>
+                                        <div>Warehouse</div>
                                         <div class="sfm-r">Total</div>
                                         <div></div>
                                     </div>
@@ -316,6 +328,15 @@
                                                    class="sfm-input sfm-num" @bind="line.DiscountPercent" />
                                             <input type="number" min="0" max="100" step="0.1"
                                                    class="sfm-input sfm-num" @bind="line.TaxPercent" />
+                                            @* A line left at Default is sent without a warehouse and takes the
+                                               quotation's, so changing the header later moves every such line. *@
+                                            <NocturnePicker Class="npick-chips npick-end"
+                                                            Options="WarehouseOptions.From(cachedWarehouses)" Value="@line.WarehouseCode"
+                                                            ValueChanged="@(code => line.WarehouseCode = NullIfBlank(code))"
+                                                            InheritedValue="@newQuotation.WarehouseCode"
+                                                            AllowClear="false" UnsetLabel="Default" UnsetHint="the quotation’s warehouse"
+                                                            SearchPlaceholder="Search code or name…" Caption="Warehouses"
+                                                            AriaLabel="@($"Warehouse for line {index + 1}")" />
                                             <div class="sfm-r">
                                                 <div class="sfm-amt-v">@CalculateLineTotal(line).ToString("N2")</div>
                                                 @if (HasSpecialPrice(line.ItemCode))
@@ -439,6 +460,7 @@
                         <div class="sfm-cache">
                             <div class="sfm-cache-i"><i class="ph ph-users"></i>@allBusinessPartners.Count.ToString("N0") customers</div>
                             <div class="sfm-cache-i"><i class="ph ph-cube"></i>@cachedProducts.Count.ToString("N0") products</div>
+                            <div class="sfm-cache-i"><i class="ph ph-buildings"></i>@cachedWarehouses.Count.ToString("N0") warehouses</div>
                         </div>
                     </div>
                 </aside>
@@ -471,6 +493,7 @@
 
     private List<BusinessPartnerDto> allBusinessPartners = new();
     private List<ProductDto> cachedProducts = new();
+    private List<WarehouseDto> cachedWarehouses = new();
     private BusinessPartnerDto? selectedBusinessPartner;
     private Dictionary<string, ResolvedItemPrice> customerPricing = new(StringComparer.OrdinalIgnoreCase);
     private int? customerPriceListNum;
@@ -530,7 +553,25 @@
     {
         validUntilDate = DateTime.UtcNow.AddDays(30);
         await LoadMasterData();
+        await ApplyDefaultWarehouse();
     }
+
+    /// <summary>
+    /// Starts the quotation on the same warehouse the order form would: the one configured in
+    /// Settings when this operator is entitled to it, otherwise their own assignment.
+    /// </summary>
+    private async Task ApplyDefaultWarehouse()
+    {
+        if (!string.IsNullOrEmpty(newQuotation.WarehouseCode)) return;
+
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        newQuotation.WarehouseCode = DefaultWarehouseResolver.Resolve(
+            authState.User, AppSettings.DefaultWarehouse, cachedWarehouses);
+    }
+
+    // The picker's Default row carries an empty value. Sent as "", it would reach SAP as a
+    // blank warehouse instead of falling back, so it is held as null.
+    private static string? NullIfBlank(string? code) => string.IsNullOrWhiteSpace(code) ? null : code;
 
     private async Task LoadMasterData()
     {
@@ -541,6 +582,7 @@
             var response = await BusinessPartnerService.GetBusinessPartnersAsync();
             allBusinessPartners = response?.BusinessPartners?.Where(bp => bp.CardType == "cCustomer").ToList() ?? new();
             cachedProducts = await CacheService.GetProductsAsync();
+            cachedWarehouses = await CacheService.GetWarehousesAsync();
         }
         catch (Exception ex)
         {
