@@ -189,6 +189,17 @@ otherwise be surprised.
 
 ### Changed
 
+- **A van customer added today is in neither the CCR nor the PCR that day.** On the trading day a rep
+  adds a route customer (the customers the daily report's New column counts), that shop is taken out of
+  both halves of both rates: off the day's round even where the office scheduled it for that weekday,
+  out of the planned calls made, and out of the PCR's calls made and productive calls, whether it was
+  checked into, sold to, or both. From the next day it is an ordinary customer: the next round in the area
+  it was first called in holds it, and every call on it counts. A shop added but never checked into or
+  sold to is on no round until it is called on or given a visit day. Every report built on van truck-days
+  moves together — the daily truck report and its email and workbook, the management report, Departure
+  Compliance, Van Sales Performance and Coverage — so a day with sign-ups reads a little differently
+  from before, usually a slightly lower PCR. Customers visited is unchanged.
+
 - **Choosing a till sale's posting date can be limited to some business partners, and
   `GET /api/DesktopIntegration/sales/posting-date-policy` now answers for the caller.** Settings → SAP
   Connection has a new Posting Date: Business Partners row under the Till Sales: Choose Posting Date

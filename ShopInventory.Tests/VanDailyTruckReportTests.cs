@@ -633,6 +633,79 @@ public sealed class VanDailyTruckReportTests : IDisposable
         Assert.Equal((2, 2, 1), (thursday.CustomersVisited, thursday.NewCustomers, thursday.NewCustomersVisited));
     }
 
+    /// <summary>
+    /// Management's rule: a customer signed up today was not a planned call and its first sale is the sign-up,
+    /// so it is in neither the CCR nor the PCR that day, checked into, sold to, or both. Visited still sees it.
+    /// </summary>
+    [Fact]
+    public async Task A_customer_added_today_is_in_neither_rate_that_day()
+    {
+        _context.RouteCustomers.Add(NewShop("C-101", "Mai Rudo Tuck Shop", Rep, Thursday.AddHours(5)));
+        AddDay(Rep, Thursday, planned: 40);
+        AddVisit(Rep, Thursday, "C-001");
+        AddVisit(Mate, Thursday, "c-101");
+        AddSale(Rep, Thursday, "C-101", 100m);
+        await _context.SaveChangesAsync();
+
+        var thursday = Day(await ReportAsync(), _west1, Thursday);
+
+        Assert.Equal((2, 1), (thursday.CustomersVisited, thursday.NewCustomersVisited));
+        // C-001 alone: one call made, none bought; one planned call made of 40 on the list.
+        Assert.Equal((0, 1), (thursday.ProductiveCalls, thursday.CallsMade));
+        Assert.Equal((40, 1), (thursday.PlannedCustomers, thursday.PlannedCallsMade));
+    }
+
+    /// <summary>
+    /// From the day after, it is an ordinary customer: the next round in the area it was first called in holds
+    /// it, and calling on it counts towards both rates.
+    /// </summary>
+    [Fact]
+    public async Task A_customer_added_today_is_on_its_next_round_and_counts_in_both_rates()
+    {
+        var nextThursday = Thursday.AddDays(7);
+
+        _context.RouteCustomers.Add(NewShop("C-101", "Mai Rudo Tuck Shop", Rep, Thursday.AddHours(5)));
+        AddDay(Rep, Thursday);
+        AddVisit(Rep, Thursday, "C-001");
+        AddVisit(Rep, Thursday, "C-101");
+        AddDay(Rep, nextThursday);
+        AddVisit(Rep, nextThursday, "C-101");
+        AddSale(Rep, nextThursday, "C-101", 100m);
+        await _context.SaveChangesAsync();
+
+        var day = Day(await ReportAsync(to: nextThursday), _west1, nextThursday);
+
+        Assert.Equal("Round", day.PlanBasis);
+        Assert.Equal((2, 1), (day.PlannedCustomers, day.PlannedCallsMade));
+        Assert.Equal((1, 1), (day.ProductiveCalls, day.CallsMade));
+        Assert.Equal(0, day.NewCustomers);
+    }
+
+    /// <summary>
+    /// A shop the office scheduled for today's weekday is on today's round, unless a rep added it today: then
+    /// it is a sign-up, not a planned call missed.
+    /// </summary>
+    [Fact]
+    public async Task A_customer_added_today_is_off_the_round_its_visit_day_put_it_on()
+    {
+        var added = NewShop("C-101", "Mai Rudo Tuck Shop", Rep, Thursday.AddHours(5));
+        var scheduled = new RouteCustomerEntity { AssignedBusinessPartnerCode = VanAccount, Code = "C-001", Name = "Old" };
+        _context.RouteCustomers.AddRange(added, scheduled);
+        await _context.SaveChangesAsync();
+
+        _context.RouteCustomerVisitDays.AddRange(
+            new RouteCustomerVisitDayEntity { RouteCustomerId = added.Id, DayOfWeek = DayOfWeek.Thursday },
+            new RouteCustomerVisitDayEntity { RouteCustomerId = scheduled.Id, DayOfWeek = DayOfWeek.Thursday });
+        AddDay(Rep, Thursday);
+        AddVisit(Rep, Thursday, "C-001");
+        await _context.SaveChangesAsync();
+
+        var thursday = Day(await ReportAsync(), _west1, Thursday);
+
+        Assert.Equal("Round", thursday.PlanBasis);
+        Assert.Equal((1, 1), (thursday.PlannedCustomers, thursday.PlannedCallsMade));
+    }
+
     /// <summary>"Where do I see the total number of customers for that route": every active one on the truck's van account.</summary>
     [Fact]
     public async Task Each_truck_carries_how_many_active_customers_its_list_holds()
@@ -663,10 +736,10 @@ public sealed class VanDailyTruckReportTests : IDisposable
 
     private GetVanDailyTruckReportHandler Handler() => new(_context, Options.Create(new TaxSettings()));
 
-    private async Task<VanDailyTruckReportResult> ReportAsync(bool beforeVat = false)
+    private async Task<VanDailyTruckReportResult> ReportAsync(bool beforeVat = false, DateTime? to = null)
     {
         var result = await Handler().Handle(
-            new GetVanDailyTruckReportQuery(Thursday, Wednesday, beforeVat), CancellationToken.None);
+            new GetVanDailyTruckReportQuery(Thursday, to ?? Wednesday, beforeVat), CancellationToken.None);
 
         Assert.False(result.IsError, result.IsError ? result.FirstError.Description : null);
         return result.Value;

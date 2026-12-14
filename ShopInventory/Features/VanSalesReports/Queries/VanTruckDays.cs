@@ -62,10 +62,26 @@ public sealed class VanTruckDays
         public VanDayPlans.DayPlan? Round { get; set; }
 
         /// <summary>
+        /// The shops a rep added as new customers on this trading day, as <see cref="VanDayPlans.Shop"/>
+        /// spells them. They are in neither the CCR nor the PCR on this day: a shop signed up today was
+        /// not a call anyone planned, and its first sale is the sign-up, not a call that converted. From
+        /// the day after, it is an ordinary customer. Each later round in the area it was first called in
+        /// holds it (<see cref="VanDayPlans"/>), and any call on it counts towards the PCR.
+        /// </summary>
+        /// <remarks>
+        /// It stays in <see cref="CheckedInto"/>, so the day's customers visited still sees it; the daily
+        /// report takes it out of that column itself, by name.
+        /// </remarks>
+        public IReadOnlySet<string> AddedToday { get; set; } = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>
         /// How many shops the truck's calls are measured against: the day's round where it is known,
         /// otherwise the whole list. <see cref="PlanBasis"/> says which. Null when there is neither.
+        /// A shop added today is not on the round, even where the office scheduled it for today's weekday.
         /// </summary>
-        public int? Planned => Round?.Shops.Count ?? RosterAtStart;
+        public int? Planned => Round is { } round
+            ? round.Shops.Count(shop => !AddedToday.Contains(shop))
+            : RosterAtStart;
 
         /// <summary><see cref="VanPlanBasis.Round"/> or <see cref="VanPlanBasis.List"/>; null with no plan at all.</summary>
         public string? PlanBasis =>
@@ -81,8 +97,8 @@ public sealed class VanTruckDays
         /// the round allows.
         /// </remarks>
         public int PlannedCallsMade => Round is { } round
-            ? CheckedInto.Count(shop => VanDayPlans.Shop(shop) is { } code && round.Shops.Contains(code))
-            : CheckedInto.Count;
+            ? CheckedInto.Count(shop => VanDayPlans.Shop(shop) is { } code && round.Shops.Contains(code) && !AddedToday.Contains(code))
+            : CheckedInto.Count(shop => !IsAddedToday(shop));
 
         public bool HasCheckIns => CheckedInto.Count > 0;
 
@@ -90,14 +106,22 @@ public sealed class VanTruckDays
         /// Distinct shops that bought from either rep, with every unattributed sale on the truck-day
         /// one call between them. Not <see cref="VanSalesMeasures.CountProductiveCalls"/>, which
         /// counts per rep-day and would score a shop both reps sold to as two calls that bought.
+        /// A shop added today is not counted (<see cref="AddedToday"/>).
         /// </summary>
         public int ProductiveCalls => BoughtCodes.Count + (HasUnattributedSale ? 1 : 0);
 
-        /// <summary>Check-ins plus buyers who were not checked into. See <see cref="VanSalesMeasures.CountCallsMade"/>.</summary>
-        public int CallsMade => VanSalesMeasures.CountCallsMade(CheckedInto, BoughtCodes, HasUnattributedSale);
+        /// <summary>
+        /// Check-ins plus buyers who were not checked into, leaving out shops added today. See
+        /// <see cref="VanSalesMeasures.CountCallsMade"/>.
+        /// </summary>
+        public int CallsMade => VanSalesMeasures.CountCallsMade(
+            CheckedInto.Where(shop => !IsAddedToday(shop)), BoughtCodes, HasUnattributedSale);
+
+        private bool IsAddedToday(string? code) =>
+            AddedToday.Count > 0 && VanDayPlans.Shop(code) is { } shop && AddedToday.Contains(shop);
 
         private HashSet<string> BoughtCodes =>
-            Sales.Where(sale => sale.RouteCustomerCode is not null)
+            Sales.Where(sale => sale.RouteCustomerCode is not null && !IsAddedToday(sale.RouteCustomerCode))
                 .Select(sale => sale.RouteCustomerCode!)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
@@ -106,14 +130,16 @@ public sealed class VanTruckDays
 
     /// <summary>
     /// Builds the truck-days from everything a report has loaded. <c>accounts</c> is each rep's
-    /// assigned van account; a rep missing from it is a truck of one.
+    /// assigned van account; a rep missing from it is a truck of one. <c>added</c> is the shops reps added
+    /// as new customers on each trading day; see <see cref="TruckDay.AddedToday"/>.
     /// </summary>
     public static VanTruckDays Build(
         IEnumerable<VanSaleFact> sales,
         IReadOnlyDictionary<VanSalesDayKey, HashSet<string>> visits,
         IEnumerable<VanRouteDayEntity> routeDays,
         IReadOnlyDictionary<Guid, string?> accounts,
-        VanDayPlans? plans = null)
+        VanDayPlans? plans = null,
+        IReadOnlyDictionary<DateTime, HashSet<string>>? added = null)
     {
         var ledger = new VanTruckDays(userId => TruckOf(userId, accounts));
 
@@ -138,9 +164,57 @@ public sealed class VanTruckDays
         {
             day.RouteDays.Sort((a, b) => a.DepartedAt.CompareTo(b.DepartedAt));
             day.Round = plans?.PlanFor(key.Truck, key.TradingDate);
+
+            if (added is not null && added.TryGetValue(key.TradingDate.Date, out var shops))
+            {
+                day.AddedToday = shops;
+            }
         }
 
         return ledger;
+    }
+
+    /// <summary>
+    /// The shops reps added as new customers, by the trading day they were added on, spelled as
+    /// <see cref="VanDayPlans.Shop"/> spells them. The same customers the daily report's New column
+    /// counts: those a rep recorded, not ones the office imported.
+    /// </summary>
+    private static async Task<Dictionary<DateTime, HashSet<string>>> LoadAddedAsync(
+        ApplicationDbContext db,
+        DateTime from,
+        DateTime to,
+        CancellationToken cancellationToken)
+    {
+        var (windowStartUtc, windowEndUtc) = VanSalesFacts.ToUtcWindow(from, to);
+
+        var created = await db.RouteCustomers
+            .AsNoTracking()
+            .Where(customer => customer.CreatedByUserId != null
+                               && customer.CreatedAt >= windowStartUtc
+                               && customer.CreatedAt < windowEndUtc)
+            .Select(customer => new { customer.CreatedAt, customer.Code })
+            .ToListAsync(cancellationToken);
+
+        var added = new Dictionary<DateTime, HashSet<string>>();
+
+        foreach (var customer in created)
+        {
+            if (VanDayPlans.Shop(customer.Code) is not { } shop)
+            {
+                continue;
+            }
+
+            var day = VanSalesFacts.TradingDayOf(customer.CreatedAt);
+
+            if (!added.TryGetValue(day, out var shops))
+            {
+                added[day] = shops = new HashSet<string>(StringComparer.Ordinal);
+            }
+
+            shops.Add(shop);
+        }
+
+        return added;
     }
 
     /// <summary>
@@ -184,8 +258,9 @@ public sealed class VanTruckDays
         // The rounds are read for the same period, with the thirteen weeks before it that say what
         // each round holds.
         var plans = await VanDayPlans.LoadAsync(db, from, to, cancellationToken);
+        var added = await LoadAddedAsync(db, from, to, cancellationToken);
 
-        return Build(sales, visits, routeDays, accounts, plans);
+        return Build(sales, visits, routeDays, accounts, plans, added);
     }
 
     /// <summary>Every van check-in in the period, as distinct shops per rep per trading day.</summary>
