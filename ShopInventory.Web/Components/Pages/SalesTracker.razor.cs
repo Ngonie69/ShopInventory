@@ -334,7 +334,7 @@ public partial class SalesTracker
     private static decimal? PerTradingDay(SalesTrackerOutlet outlet) =>
         outlet.TradingDaysElapsed > 0 ? outlet.MonthToDate.Actual / outlet.TradingDaysElapsed : null;
 
-    /// <summary>The best average days of the month, from vendors who paid in on three days or more, as the email lists them.</summary>
+    /// <summary>The best average days of the month, from vendors who sold on three days or more, as the email lists them.</summary>
     private static List<(string Centre, SalesTrackerVendor Vendor)> BestVendors(SalesTrackerReport tracker) =>
         tracker.Productivity
             .Where(row => row.Code.Length > 0)
@@ -374,6 +374,10 @@ public partial class SalesTracker
     private string? targetsError;
     private string? targetsStatus;
 
+    // The Shamiso units targets by shop and product: as saved, and as in their boxes.
+    private Dictionary<(string Shop, string Item), decimal> savedUnits = [];
+    private Dictionary<(string Shop, string Item), decimal> unitTargets = [];
+
     private async Task LoadTargetsAsync()
     {
         targetsLoading = true;
@@ -404,9 +408,81 @@ public partial class SalesTracker
         targets = value;
         targetMonth = value.Month.Date;
         targetRows = value.Outlets.Select(TargetRow.From).ToList();
+        savedUnits = value.ProductLine.Targets
+            .GroupBy(target => (target.OutletCode, target.ItemCode))
+            .ToDictionary(group => group.Key, group => group.First().Units);
+        unitTargets = new Dictionary<(string Shop, string Item), decimal>(savedUnits);
     }
 
-    private bool TargetsDirty => targetRows.Any(row => row.IsChanged);
+    private bool UnitsChanged =>
+        unitTargets.Count != savedUnits.Count
+        || unitTargets.Any(pair => !savedUnits.TryGetValue(pair.Key, out var saved) || saved != pair.Value);
+
+    private bool TargetsDirty => targetRows.Any(row => row.IsChanged) || UnitsChanged;
+
+    private decimal? UnitsAt(string shop, string item) => unitTargets.TryGetValue((shop, item), out var units) ? units : null;
+
+    private void ReadUnits(string shop, string item, string? text)
+    {
+        if (decimal.TryParse(text, NumberStyles.Number, Invariant, out var units) && units > 0)
+        {
+            unitTargets[(shop, item)] = decimal.Round(units, 2);
+        }
+        else
+        {
+            unitTargets.Remove((shop, item));
+        }
+    }
+
+    private decimal? UnitsOfShop(string shop) => Total(unitTargets.Where(pair => pair.Key.Shop == shop).Select(pair => pair.Value));
+
+    private decimal? UnitsOfItem(string item) => Total(unitTargets.Where(pair => pair.Key.Item == item).Select(pair => pair.Value));
+
+    private static decimal? Total(IEnumerable<decimal> values)
+    {
+        var list = values.ToList();
+        return list.Count == 0 ? null : list.Sum();
+    }
+
+    /// <summary>
+    /// Shares the vending total out over the centres by their vendors, so every vendor has the same target:
+    /// with VAT and, where given, before it. The last centre takes the cents the shares leave.
+    /// </summary>
+    private void ShareVendingByVendors()
+    {
+        var centres = RowsOf("vending").Where(row => row.Incl is > 0 && row.Vendors is > 0).ToList();
+        var vendors = centres.Sum(row => row.Vendors!.Value);
+        if (centres.Count == 0 || vendors == 0)
+        {
+            targetsError = "Give each vending centre with a target its vendors first.";
+            return;
+        }
+
+        var incl = centres.Sum(row => row.Incl!.Value);
+        decimal? excl = centres.All(row => ExclOf(row) is not null) ? centres.Sum(row => ExclOf(row)!.Value) : null;
+        var counted = 0;
+        decimal inclSoFar = 0m, exclSoFar = 0m;
+        foreach (var row in centres)
+        {
+            counted += row.Vendors!.Value;
+            var nextIncl = decimal.Round(incl * counted / vendors, 2);
+            row.ReadIncl((nextIncl - inclSoFar).ToString(Invariant));
+            inclSoFar = nextIncl;
+            if (excl is { } before)
+            {
+                var nextExcl = decimal.Round(before * counted / vendors, 2);
+                row.ReadExcl((nextExcl - exclSoFar).ToString(Invariant));
+                exclSoFar = nextExcl;
+            }
+        }
+
+        targetsError = null;
+        targetsStatus = $"Shared {Money(incl)} over {vendors.ToString("N0", Invariant)} vendors: {Money(decimal.Round(incl / vendors, 2))} each. "
+            + $"Check it, then save {targetMonth.ToString("MMMM", Invariant)}.";
+    }
+
+    /// <summary>A vendor's month at a centre: its target over its vendors.</summary>
+    private static decimal? PerVendor(TargetRow row) => row.Incl is > 0 && row.Vendors is > 0 ? decimal.Round(row.Incl.Value / row.Vendors.Value, 2) : null;
 
     private Task MoveMonthAsync(int months) => GoToMonthAsync(targetMonth.AddMonths(months));
 
@@ -518,6 +594,7 @@ public partial class SalesTracker
         var set = targetRows.Where(row => row.Incl is > 0).ToList();
         var cleared = targetRows.Count(row => row.IsSaved && row.Incl is not > 0);
         var changed = targetRows.Count(row => row.IsChanged);
+        var unitsChanged = UnitsChanged;
 
         targetsSaving = true;
         targetsError = null;
@@ -533,10 +610,12 @@ public partial class SalesTracker
                     row.Excl is > 0 ? row.Excl : null,
                     decimal.Round(row.Incl!.Value, 2),
                     row.Days,
-                    RowsOf(row.Business).ToList().IndexOf(row) + 1))
+                    RowsOf(row.Business).ToList().IndexOf(row) + 1,
+                    row.Business == "vending" ? row.Vendors : null))
                 .ToList();
+            var unitInputs = unitTargets.Select(pair => new ProductLineUnitsInput(pair.Key.Shop, pair.Key.Item, pair.Value)).ToList();
 
-            var result = await Mediator.Send(new SaveCounterMonthTargetsCommand(targetMonth, inputs));
+            var result = await Mediator.Send(new SaveCounterMonthTargetsCommand(targetMonth, inputs, unitInputs));
             if (result.IsError)
             {
                 targetsError = $"{targetMonth.ToString("MMMM yyyy", Invariant)} was not saved. {result.FirstError.Description}";
@@ -546,6 +625,7 @@ public partial class SalesTracker
             ShowTargets(result.Value);
             targetsStatus = $"{targetMonth.ToString("MMMM yyyy", Invariant)} saved: {Count(changed, "outlet")} changed"
                 + (cleared > 0 ? $", {cleared} cleared" : string.Empty)
+                + (unitsChanged ? $", the {result.Value.ProductLine.Name} units targets saved" : string.Empty)
                 + ". The tracker and its emails read the new targets from now on.";
 
             // The tracker and its email were worked out on the old targets.
@@ -576,6 +656,11 @@ public partial class SalesTracker
 
         var earlier = result.Value;
         var copied = 0;
+        foreach (var target in earlier.ProductLine.Targets)
+        {
+            unitTargets[(target.OutletCode, target.ItemCode)] = target.Units;
+        }
+
         foreach (var source in earlier.Outlets.Where(outlet => outlet.IsSaved && outlet.TargetInclVat is > 0))
         {
             var row = targetRows.FirstOrDefault(row => row.Business == source.Business && row.Code == source.Code);
@@ -588,6 +673,7 @@ public partial class SalesTracker
 
             row.Incl = source.TargetInclVat;
             row.Excl = source.TargetExclVat;
+            row.Vendors = source.Vendors;
             row.ExclTouched = false;
 
             // A month spread over all its days stays spread over all of this one's.
@@ -773,12 +859,14 @@ public partial class SalesTracker
         public decimal? SavedIncl { get; private set; }
         public decimal? SavedExcl { get; private set; }
         public int? SavedDays { get; private set; }
+        public int? SavedVendors { get; private set; }
         public string? UpdatedByName { get; private set; }
         public DateTime? UpdatedAtUtc { get; private set; }
 
         public decimal? Incl { get; set; }
         public decimal? Excl { get; set; }
         public int? Days { get; set; }
+        public int? Vendors { get; set; }
 
         /// <summary>
         /// Whether the before-VAT box was typed into since the page read it. Until it is, changing the with-VAT
@@ -801,7 +889,9 @@ public partial class SalesTracker
             UpdatedAtUtc = row.UpdatedAtUtc,
             Incl = row.TargetInclVat,
             Excl = row.TargetExclVat,
-            Days = row.TargetDays
+            Days = row.TargetDays,
+            SavedVendors = row.Vendors,
+            Vendors = row.Vendors
         };
 
         /// <summary>For an outlet copied in from another month: nothing of it is saved in this one.</summary>
@@ -810,6 +900,7 @@ public partial class SalesTracker
             IsSaved = false;
             SavedIncl = SavedExcl = null;
             SavedDays = null;
+            SavedVendors = null;
             UpdatedByName = null;
             UpdatedAtUtc = null;
         }
@@ -818,7 +909,7 @@ public partial class SalesTracker
 
         public bool IsChanged =>
             Normalise(Incl) != Normalise(SavedIncl)
-            || (Incl is > 0 && (Normalise(Excl) != Normalise(SavedExcl) || Days != SavedDays));
+            || (Incl is > 0 && (Normalise(Excl) != Normalise(SavedExcl) || Days != SavedDays || Vendors != SavedVendors));
 
         public void ReadIncl(string? text)
         {
@@ -838,6 +929,9 @@ public partial class SalesTracker
 
         public void ReadDays(string? text) =>
             Days = int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var days) ? days : null;
+
+        public void ReadVendors(string? text) =>
+            Vendors = int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var vendors) && vendors > 0 ? vendors : null;
 
         private static decimal? Parse(string? text) =>
             decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out var value) ? value : null;

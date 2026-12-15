@@ -72,8 +72,8 @@ internal static class SalesTrackerEmailBody
             + "A day's target is the month's target spread over the days the outlet trades: every day for an outlet on the month's full count, "
             + "and Monday to Saturday without Christmas Day and New Year's Day for one on fewer days (26 in December). "
             + "<b>Needed per day</b> is what is still to sell over the trading days left. "
-            + "The attached workbook has charts of the month, every day's target, sales and variance for each outlet, every vendor's month, "
-            + "and the top ten products at every outlet.</p>");
+            + "The attached workbook has every outlet's day, each vending centre's vendor productivity day by day, every vendor's days sold "
+            + "against target, the Shamiso flavours against their units target, and the products that sell 80% of the units at every outlet.</p>");
         html.Append($"<p style=\"font-size:11px;color:#84919a;margin:0;\">Generated {D(generatedAtCat, "d MMM yyyy, HH:mm")} CAT.</p>");
         html.Append("</div>");
 
@@ -203,13 +203,13 @@ internal static class SalesTrackerEmailBody
             return;
         }
 
-        Section(html, "Vending productivity per vendor");
-        html.Append($"<p style=\"font-size:12px;color:{Muted};margin:0 0 8px;\">What each vendor who paid in sold on average, against what each needs to sell "
-            + "for the centre to make its target. A vendor-day is one vendor paying in on one day.</p>");
+        Section(html, "Vendor productivity");
+        html.Append($"<p style=\"font-size:12px;color:{Muted};margin:0 0 8px;\">What each vendor who sold made on average, against what each needs to sell "
+            + "for the centre to make its target. A vendor-day is one vendor selling on one day; invoices is the number of invoices done.</p>");
         html.Append(TableOpen());
         html.Append(HeaderRow(
             "CENTRE", "VENDORS ON FILE",
-            tracker.IsFinal ? "LAST DAY PAID IN" : $"PAID IN {D(tracker.AsOf, "d MMM").ToUpperInvariant()}",
+            tracker.IsFinal ? "VENDORS LAST DAY" : $"VENDORS {D(tracker.AsOf, "d MMM").ToUpperInvariant()}",
             "AVERAGE EACH", "NEEDED EACH",
             "VENDORS / DAY", "AVERAGE VENDOR-DAY", "TARGET VENDOR-DAY", tracker.IsFinal ? "" : "NEEDED FROM HERE"));
 
@@ -239,7 +239,7 @@ internal static class SalesTrackerEmailBody
             .ToList();
         if (best.Count > 0)
         {
-            html.Append($"<p style=\"font-size:12px;color:{Muted};margin:0 0 4px;\"><b>Best average day this month</b> (vendors who paid in on three days or more):</p>");
+            html.Append($"<p style=\"font-size:12px;color:{Muted};margin:0 0 4px;\"><b>Best average day this month</b> (vendors who sold on three days or more):</p>");
             html.Append(TableOpen());
             html.Append(HeaderRow("VENDOR", "CENTRE", "DAYS", "MONTH", "AVERAGE DAY"));
             foreach (var (centre, vendor) in best)

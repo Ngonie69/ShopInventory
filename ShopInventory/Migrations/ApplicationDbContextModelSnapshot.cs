@@ -901,6 +901,9 @@ namespace ShopInventory.Migrations
                     b.Property<Guid?>("UpdatedByUserId")
                         .HasColumnType("uuid");
 
+                    b.Property<int?>("Vendors")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Month", "Business", "OutletCode")
@@ -913,6 +916,8 @@ namespace ShopInventory.Migrations
                             t.HasCheckConstraint("CK_CounterMonthTargets_TargetExclVat_NotNegative", "\"TargetExclVat\" >= 0");
 
                             t.HasCheckConstraint("CK_CounterMonthTargets_TargetInclVat_Positive", "\"TargetInclVat\" > 0");
+
+                            t.HasCheckConstraint("CK_CounterMonthTargets_Vendors_Positive", "\"Vendors\" IS NULL OR \"Vendors\" > 0");
                         });
                 });
 
@@ -5673,6 +5678,54 @@ namespace ShopInventory.Migrations
                             t.HasCheckConstraint("CK_Products_QuantityOrderedByCustomers_NonNegative", "\"QuantityOrderedByCustomers\" >= 0");
 
                             t.HasCheckConstraint("CK_Products_QuantityOrderedFromVendors_NonNegative", "\"QuantityOrderedFromVendors\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("ShopInventory.Models.Entities.ProductLineMonthTargetEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ItemCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime>("Month")
+                        .HasColumnType("date");
+
+                    b.Property<string>("OutletCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<decimal>("Units")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedByName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Month", "OutletCode", "ItemCode")
+                        .IsUnique();
+
+                    b.ToTable("ProductLineMonthTargets", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ProductLineMonthTargets_Units_Positive", "\"Units\" > 0");
                         });
                 });
 

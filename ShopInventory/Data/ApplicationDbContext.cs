@@ -147,6 +147,7 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
 
   // What each shop and vending centre is expected to sell in a month, for the daily sales tracker
   public DbSet<CounterMonthTargetEntity> CounterMonthTargets { get; set; }
+  public DbSet<ProductLineMonthTargetEntity> ProductLineMonthTargets { get; set; }
 
   // The fleet as the telematics provider knows it, and what each tracker can measure
   public DbSet<TelematicsVehicleEntity> TelematicsVehicles { get; set; }
@@ -2202,6 +2203,7 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
         table.HasCheckConstraint("CK_CounterMonthTargets_TargetInclVat_Positive", "\"TargetInclVat\" > 0");
         table.HasCheckConstraint("CK_CounterMonthTargets_TargetExclVat_NotNegative", "\"TargetExclVat\" >= 0");
         table.HasCheckConstraint("CK_CounterMonthTargets_TargetDays_Range", "\"TargetDays\" BETWEEN 1 AND 31");
+        table.HasCheckConstraint("CK_CounterMonthTargets_Vendors_Positive", "\"Vendors\" IS NULL OR \"Vendors\" > 0");
       });
       entity.HasKey(e => e.Id);
 
@@ -2211,6 +2213,19 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
       entity.Property(e => e.Business).HasMaxLength(16).IsRequired();
       entity.Property(e => e.OutletCode).HasMaxLength(50).IsRequired();
       entity.Property(e => e.Label).HasMaxLength(100).IsRequired();
+      entity.Property(e => e.UpdatedByName).HasMaxLength(100);
+    });
+
+    modelBuilder.Entity<ProductLineMonthTargetEntity>(entity =>
+    {
+      entity.ToTable("ProductLineMonthTargets", table =>
+        table.HasCheckConstraint("CK_ProductLineMonthTargets_Units_Positive", "\"Units\" > 0"));
+      entity.HasKey(e => e.Id);
+
+      // One figure per shop per product per month, corrected in place.
+      entity.HasIndex(e => new { e.Month, e.OutletCode, e.ItemCode }).IsUnique();
+      entity.Property(e => e.OutletCode).HasMaxLength(50).IsRequired();
+      entity.Property(e => e.ItemCode).HasMaxLength(50).IsRequired();
       entity.Property(e => e.UpdatedByName).HasMaxLength(100);
     });
 

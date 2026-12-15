@@ -56,7 +56,8 @@ public sealed class GetCounterMonthTargetsHandler(ApplicationDbContext db, IOpti
                 target.TargetDays,
                 target.SortOrder,
                 target.UpdatedByName,
-                target.UpdatedAt ?? target.CreatedAt))
+                target.UpdatedAt ?? target.CreatedAt,
+                target.Vendors))
             .ToList();
 
         bool Has(string business, string code) =>
@@ -84,7 +85,23 @@ public sealed class GetCounterMonthTargetsHandler(ApplicationDbContext db, IOpti
             .Concat(spareDepots)
             .ToList();
 
-        return new CounterMonthTargets(month, SalesTrackerCalendar.DaysIn(month), vatRate, ordered);
+        var units = await db.ProductLineMonthTargets
+            .AsNoTracking()
+            .Where(target => target.Month == month)
+            .OrderBy(target => target.OutletCode)
+            .ThenBy(target => target.ItemCode)
+            .ToListAsync(cancellationToken);
+        var latest = units.OrderByDescending(target => target.UpdatedAt ?? target.CreatedAt).FirstOrDefault();
+        var (name, products) = await GetSalesTrackerHandler.ProductsAsync(db, cancellationToken);
+
+        return new CounterMonthTargets(
+            month, SalesTrackerCalendar.DaysIn(month), vatRate, ordered,
+            new ProductLineTargets(
+                name,
+                products,
+                units.Select(target => new ProductLineUnitsInput(target.OutletCode, target.ItemCode, target.Units)).ToList(),
+                latest?.UpdatedByName,
+                latest is null ? null : latest.UpdatedAt ?? latest.CreatedAt));
     }
 
     private static string? DepotHint(IEnumerable<VendingDepotCodeRule> depots, string code)

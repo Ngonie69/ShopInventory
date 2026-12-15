@@ -79,7 +79,7 @@ public sealed class SalesTrackerController(ISender mediator) : ApiControllerBase
     public async Task<IActionResult> SaveTargets([FromBody] SaveCounterMonthTargetsRequest request, CancellationToken cancellationToken)
     {
         var result = await mediator.Send(
-            new SaveCounterMonthTargetsCommand(request.Month, request.Targets ?? [], UserClaimReader.GetUserId(User)),
+            new SaveCounterMonthTargetsCommand(request.Month, request.Targets ?? [], UserClaimReader.GetUserId(User), request.ProductLineUnits),
             cancellationToken);
         return result.Match(Ok, Problem);
     }

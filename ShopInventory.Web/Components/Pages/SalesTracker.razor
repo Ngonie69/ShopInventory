@@ -443,8 +443,8 @@
                             <div class="str-card-pad">
                                 <h3 class="str-card-title" id="str-vendors-title">Vendors</h3>
                                 <p class="str-card-note">
-                                    Who paid in on @tracker.AsOf.ToString("d MMM", Invariant), and what each sold on average against what
-                                    each needs to sell for the centre to make its target. A vendor-day is one vendor paying in on one day.
+                                    Who sold on @tracker.AsOf.ToString("d MMM", Invariant), and what each sold on average against what
+                                    each needs to sell for the centre to make its target. A vendor-day is one vendor selling on one day.
                                 </p>
                             </div>
                             <div class="str-scroll">
@@ -452,7 +452,7 @@
                                     <thead>
                                         <tr>
                                             <th>Centre</th>
-                                            <th class="str-r">Paid in @tracker.AsOf.ToString("d MMM", Invariant)</th>
+                                            <th class="str-r">Vendors @tracker.AsOf.ToString("d MMM", Invariant)</th>
                                             <th class="str-r">Each, that day</th>
                                             <th class="str-r">Needed each</th>
                                             <th class="str-r">Vendors a day</th>
@@ -499,7 +499,7 @@
                             {
                                 <div class="str-card-pad str-best-head">
                                     <h4 class="str-group-title">Best average day this month</h4>
-                                    <span class="str-group-note">Vendors who paid in on three days or more</span>
+                                    <span class="str-group-note">Vendors who sold on three days or more</span>
                                 </div>
                                 <div class="str-scroll">
                                     <table class="vs-table str-table str-best-table" id="str-best">
@@ -656,6 +656,7 @@
                             <th class="vs-num">Before VAT</th>
                             <th class="vs-num">Days</th>
                             <th class="vs-num">Daily target</th>
+                            <th class="vs-num">Vendors</th>
                             <th>Set by</th>
                         </tr>
                     </thead>
@@ -663,12 +664,12 @@
                     {
                         <tbody>
                             <tr class="str-group">
-                                <td colspan="7">@title</td>
+                                <td colspan="8">@title</td>
                             </tr>
                             @if (rows.Count == 0)
                             {
                                 <tr>
-                                    <td colspan="7" class="vtg-meta">No @title.ToLowerInvariant() to set targets for.</td>
+                                    <td colspan="8" class="vtg-meta">No @title.ToLowerInvariant() to set targets for.</td>
                                 </tr>
                             }
                             @foreach (var row in rows)
@@ -701,6 +702,19 @@
                                                @oninput="e => current.ReadDays(e.Value?.ToString())" disabled="@(targetsSaving || current.Incl is not > 0)" />
                                     </td>
                                     <td class="vs-num">@Money(PerDay(current))</td>
+                                    <td class="vs-num">
+                                        @if (current.Business == "vending")
+                                        {
+                                            <input class="vs-field vtg-input str-days" type="number" min="1" step="1" inputmode="numeric"
+                                                   aria-label="@current.Label vendors" placeholder="—"
+                                                   value="@current.Vendors"
+                                                   @oninput="e => current.ReadVendors(e.Value?.ToString())" disabled="@(targetsSaving || current.Incl is not > 0)" />
+                                            @if (PerVendor(current) is { } each)
+                                            {
+                                                <div class="vtg-meta">@Money(each) each</div>
+                                            }
+                                        }
+                                    </td>
                                     <td class="vtg-meta">
                                         @if (current.IsChanged)
                                         {
@@ -720,6 +734,7 @@
                                 <td class="vs-num">@Money(SumExcl(rows))</td>
                                 <td></td>
                                 <td class="vs-num">@Money(PerDayOf(rows))</td>
+                                <td class="vs-num">@(title == "Vending" && rows.Sum(row => row.Incl is > 0 ? row.Vendors ?? 0 : 0) is > 0 and var vendorTotal ? vendorTotal.ToString("N0", Invariant) : null)</td>
                                 <td></td>
                             </tr>
                         </tbody>
@@ -733,8 +748,75 @@
                             <td></td>
                             <td class="vs-num">@Money(PerDayOf(targetRows))</td>
                             <td></td>
+                            <td></td>
                         </tr>
                     </tfoot>
+                </table>
+            </div>
+
+            var flavours = targets.ProductLine.Products;
+            var unitShops = shops.Where(row => row.Incl is > 0 || unitTargets.Keys.Any(key => key.Shop == row.Code)).ToList();
+
+            <div class="vs-table-wrap">
+                <table class="vs-table vtg-table str-targets" id="str-units-targets">
+                    <thead>
+                        <tr>
+                            <th>@targets.ProductLine.Name · units</th>
+                            @foreach (var flavour in flavours)
+                            {
+                                <th class="vs-num">@flavour.Name</th>
+                            }
+                            <th class="vs-num">All</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (unitShops.Count == 0 || flavours.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="@(flavours.Count + 2)" class="vtg-meta">Give the shops their targets first.</td>
+                            </tr>
+                        }
+                        @foreach (var shop in unitShops)
+                        {
+                            var shopCode = shop.Code;
+                            <tr data-outlet="@shopCode">
+                                <td>
+                                    <div class="vs-primary">@shop.Label</div>
+                                    <div class="vtg-meta">@shopCode</div>
+                                </td>
+                                @foreach (var flavour in flavours)
+                                {
+                                    var itemCode = flavour.ItemCode;
+                                    var changed = UnitsAt(shopCode, itemCode) != (savedUnits.TryGetValue((shopCode, itemCode), out var was) ? was : null);
+                                    <td class="vs-num @(changed ? "vtg-changed" : null)">
+                                        <input class="vs-field vtg-input str-days" type="number" min="0" step="1" inputmode="decimal"
+                                               aria-label="@shop.Label @flavour.Name units for the month" placeholder="—"
+                                               value="@(UnitsAt(shopCode, itemCode)?.ToString("0.##", Invariant))"
+                                               @oninput="e => ReadUnits(shopCode, itemCode, e.Value?.ToString())" disabled="@targetsSaving" />
+                                    </td>
+                                }
+                                <td class="vs-num">@(UnitsOfShop(shopCode)?.ToString("N0", Invariant) ?? "—")</td>
+                            </tr>
+                        }
+                        <tr class="vtg-total">
+                            <td>
+                                Total shops
+                                @if (UnitsChanged)
+                                {
+                                    <span class="vs-chip vs-chip-warn">Not saved</span>
+                                }
+                                else if (targets.ProductLine.UpdatedByName is not null)
+                                {
+                                    <div class="vtg-meta">@targets.ProductLine.UpdatedByName · @Stamp(targets.ProductLine.UpdatedAtUtc)</div>
+                                }
+                            </td>
+                            @foreach (var flavour in flavours)
+                            {
+                                <td class="vs-num">@(UnitsOfItem(flavour.ItemCode)?.ToString("N0", Invariant) ?? "—")</td>
+                            }
+                            <td class="vs-num">@(Total(unitTargets.Values)?.ToString("N0", Invariant) ?? "—")</td>
+                        </tr>
+                    </tbody>
                 </table>
             </div>
 
@@ -743,13 +825,20 @@
                 rate when left blank; enter it where management's figure differs. Days is how many days the target
                 is spread over: all @targets.DaysInMonth when left blank; fewer, such as 26, spreads it over Monday to
                 Saturday, closed on Christmas Day and New Year's Day. The daily target is the month's target over
-                its days.
+                its days. Vendors is how many vendors a vending centre has; <b>Share vending by vendors</b> spreads the
+                vending total over the centres by their vendors, so every vendor has the same target. The units
+                targets are each shop's month of each Shamiso flavour, spread evenly over all @targets.DaysInMonth
+                days on the workbook's Shamiso sheet; leave a box blank for none.
             </p>
 
             <div class="vs-actions vtg-actions">
                 <button type="button" class="vs-btn vs-btn-accent" id="str-save" @onclick="SaveTargetsAsync" disabled="@(targetsSaving || !TargetsDirty)">
                     <i class="ph ph-floppy-disk" aria-hidden="true"></i>
                     @(targetsSaving ? "Saving…" : $"Save {targetMonth.ToString("MMMM", Invariant)}")
+                </button>
+                <button type="button" class="vs-btn" id="str-share-vendors" @onclick="ShareVendingByVendors" disabled="@(targetsSaving || targetsLoading)">
+                    <i class="ph ph-users-three" aria-hidden="true"></i>
+                    Share vending by vendors
                 </button>
                 <button type="button" class="vs-btn" id="str-copy" @onclick="CopyPreviousAsync" disabled="@(targetsSaving || targetsLoading)">
                     <i class="ph ph-copy" aria-hidden="true"></i>

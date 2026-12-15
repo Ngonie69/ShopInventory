@@ -45,7 +45,23 @@ public sealed class CounterMonthTargets
     public decimal VatRate { get; set; }
 
     public List<CounterMonthTargetRow> Outlets { get; set; } = [];
+
+    /// <summary>The month's units targets for the new Shamiso flavours, by shop and flavour.</summary>
+    public ProductLineTargets ProductLine { get; set; } = new();
 }
+
+/// <summary>The month's units targets for the followed products, one per shop per product.</summary>
+public sealed class ProductLineTargets
+{
+    public string Name { get; set; } = string.Empty;
+    public List<SalesTrackerProduct> Products { get; set; } = [];
+    public List<ProductLineUnitsInput> Targets { get; set; } = [];
+    public string? UpdatedByName { get; set; }
+    public DateTime? UpdatedAtUtc { get; set; }
+}
+
+/// <summary>One shop's units target for one followed product.</summary>
+public sealed record ProductLineUnitsInput(string OutletCode, string ItemCode, decimal Units);
 
 public sealed class CounterMonthTargetRow
 {
@@ -67,6 +83,9 @@ public sealed class CounterMonthTargetRow
     public int SortOrder { get; set; }
     public string? UpdatedByName { get; set; }
     public DateTime? UpdatedAtUtc { get; set; }
+
+    /// <summary>A vending centre's vendors as management counts them; null when none is set.</summary>
+    public int? Vendors { get; set; }
 }
 
 /// <summary>One outlet's target as saved: the API replaces the month's whole set with the list it is sent.</summary>
@@ -77,7 +96,8 @@ public sealed record CounterMonthTargetInput(
     decimal? TargetExclVat,
     decimal TargetInclVat,
     int? TargetDays,
-    int? SortOrder);
+    int? SortOrder,
+    int? Vendors = null);
 
 /// <summary>Whether the daily and monthly emails are on, who gets them, and what they last sent.</summary>
 public sealed class SalesTrackerEmailSchedule
@@ -197,6 +217,39 @@ public sealed class SalesTrackerVendingProductivity
     public decimal? TargetPerVendorDay { get; set; }
     public decimal? RequiredPerVendorDay { get; set; }
     public List<SalesTrackerVendor> Vendors { get; set; } = [];
+
+    /// <summary>The centre's part of the vending target.</summary>
+    public decimal? ContributionPercent { get; set; }
+
+    public int InvoicesOnDay { get; set; }
+    public int InvoicesToDate { get; set; }
+
+    /// <summary>The days a vendor should have sold on by now: five of every seven, rounded down.</summary>
+    public int VendorTargetDays { get; set; }
+
+    public List<SalesTrackerVendingDay> Days { get; set; } = [];
+
+    /// <summary>The vendors management counts the centre as having; null when none is set.</summary>
+    public int? VendorCount { get; set; }
+
+    /// <summary>The centre's target over its vendors: each vendor's month.</summary>
+    public decimal? TargetPerVendorMonth { get; set; }
+
+    /// <summary>What a vendor should have sold by now.</summary>
+    public decimal? VendorTargetToDate { get; set; }
+}
+
+/// <summary>One vending centre's day, and its month to the end of it.</summary>
+public sealed class SalesTrackerVendingDay
+{
+    public DateTime Date { get; set; }
+    public int Vendors { get; set; }
+    public int Invoices { get; set; }
+    public decimal Sales { get; set; }
+    public decimal? AveragePerVendor { get; set; }
+    public int VendorDaysToDate { get; set; }
+    public decimal SalesToDate { get; set; }
+    public decimal? AverageToDate { get; set; }
 }
 
 public sealed class SalesTrackerVendor
@@ -216,6 +269,24 @@ public sealed class SalesTrackerProductLines
     public List<SalesTrackerProduct> Products { get; set; } = [];
     public List<SalesTrackerProductOutlet> Outlets { get; set; } = [];
     public SalesTrackerProductOutlet Total { get; set; } = new();
+
+    /// <summary>The shops added up: what the units target is measured against.</summary>
+    public SalesTrackerProductOutlet ShopsTotal { get; set; } = new();
+
+    /// <summary>The month's units targets for the shops added up; null when none is set.</summary>
+    public decimal? MonthUnitsTarget { get; set; }
+
+    public List<SalesTrackerUnitsDay> Days { get; set; } = [];
+}
+
+/// <summary>The shops' units on one day against the day's share of the units target, and the running totals.</summary>
+public sealed class SalesTrackerUnitsDay
+{
+    public DateTime Date { get; set; }
+    public decimal? Target { get; set; }
+    public decimal Units { get; set; }
+    public decimal? CumulativeTarget { get; set; }
+    public decimal CumulativeUnits { get; set; }
 }
 
 public sealed class SalesTrackerProduct
@@ -233,6 +304,11 @@ public sealed class SalesTrackerProductOutlet
     public decimal DayUnits { get; set; }
     public decimal MonthUnits { get; set; }
     public decimal MonthValueExclVat { get; set; }
+
+    /// <summary>The month's units target; null when none of its products has one.</summary>
+    public decimal? MonthTarget { get; set; }
+
+    public decimal? TargetToDate { get; set; }
 }
 
 public sealed class SalesTrackerProductCell
@@ -241,13 +317,15 @@ public sealed class SalesTrackerProductCell
     public decimal DayUnits { get; set; }
     public decimal MonthUnits { get; set; }
     public decimal MonthValueExclVat { get; set; }
+    public decimal? MonthTarget { get; set; }
+    public decimal? TargetToDate { get; set; }
 }
 
-/// <summary>The month's best sellers: every shop together, each shop, every vending centre together, each centre.</summary>
+/// <summary>The products that sell 80% of the units: every shop together, each shop, every vending centre together, each centre.</summary>
 public sealed class SalesTrackerTopProducts
 {
-    /// <summary>How many products each ranking keeps.</summary>
-    public int Size { get; set; }
+    /// <summary>The part of the units each list's products sell between them: 80.</summary>
+    public decimal CoveragePercent { get; set; }
 
     public List<SalesTrackerProductRanking> Rankings { get; set; } = [];
 }
@@ -283,8 +361,11 @@ public sealed class SalesTrackerRankedProduct
     public decimal MonthUnits { get; set; }
     public decimal MonthValueExclVat { get; set; }
 
-    /// <summary>Its part of the ranking's dollar sales over the month; null when there are none.</summary>
+    /// <summary>Its part of the ranking's units over the month; null when there are none.</summary>
     public decimal? SharePercent { get; set; }
+
+    /// <summary>Its part and every better seller's together.</summary>
+    public decimal? CumulativeSharePercent { get; set; }
 }
 
 /// <summary>An outlet's takings in a currency other than dollars over the month so far, in none of the figures.</summary>

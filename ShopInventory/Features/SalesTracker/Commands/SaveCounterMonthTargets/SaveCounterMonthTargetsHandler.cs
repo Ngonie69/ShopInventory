@@ -92,6 +92,13 @@ public sealed class SaveCounterMonthTargetsHandler(
                 return Errors.SalesTracker.TargetDaysOutOfRange(label, daysInMonth);
             }
 
+            // A vendor count is a vending centre's alone.
+            var vendors = business == SaleBusinesses.Vending ? input.Vendors : null;
+            if (vendors is < 1 or > Errors.SalesTracker.MaximumVendors)
+            {
+                return Errors.SalesTracker.VendorsOutOfRange(label);
+            }
+
             var order = input.SortOrder ?? position.GetValueOrDefault(business) + 1;
             position[business] = Math.Max(position.GetValueOrDefault(business), order);
 
@@ -104,8 +111,39 @@ public sealed class SaveCounterMonthTargetsHandler(
                 TargetExclVat = exclVat,
                 TargetInclVat = inclVat,
                 TargetDays = days,
-                SortOrder = order
+                SortOrder = order,
+                Vendors = vendors
             });
+        }
+
+        List<ProductLineMonthTargetEntity>? wantedUnits = null;
+        if (command.ProductLineUnits is { } askedUnits)
+        {
+            wantedUnits = [];
+            foreach (var input in askedUnits)
+            {
+                var outlet = input.OutletCode?.Trim().ToUpperInvariant() ?? string.Empty;
+                var item = input.ItemCode?.Trim().ToUpperInvariant() ?? string.Empty;
+                if (outlet.Length == 0 || item.Length == 0)
+                {
+                    return Errors.SalesTracker.OutletRequired;
+                }
+
+                if (input.Units <= 0m || input.Units > Errors.SalesTracker.MaximumMonthUnits)
+                {
+                    return Errors.SalesTracker.UnitsTargetOutOfRange;
+                }
+
+                if (wantedUnits.Any(target => target.OutletCode == outlet && target.ItemCode == item))
+                {
+                    return Errors.SalesTracker.OutletRepeated($"{outlet} {item}");
+                }
+
+                wantedUnits.Add(new ProductLineMonthTargetEntity
+                {
+                    Month = month, OutletCode = outlet, ItemCode = item, Units = decimal.Round(input.Units, 2)
+                });
+            }
         }
 
         var existing = await db.CounterMonthTargets
@@ -143,7 +181,8 @@ public sealed class SaveCounterMonthTargetsHandler(
                 || row.TargetExclVat != target.TargetExclVat
                 || row.TargetInclVat != target.TargetInclVat
                 || row.TargetDays != target.TargetDays
-                || row.SortOrder != target.SortOrder;
+                || row.SortOrder != target.SortOrder
+                || row.Vendors != target.Vendors;
             if (!changed)
             {
                 continue;
@@ -163,9 +202,52 @@ public sealed class SaveCounterMonthTargetsHandler(
             row.TargetInclVat = target.TargetInclVat;
             row.TargetDays = target.TargetDays;
             row.SortOrder = target.SortOrder;
+            row.Vendors = target.Vendors;
             row.UpdatedByUserId = command.ActingUserId;
             row.UpdatedByName = actor;
             row.UpdatedAt = now;
+        }
+
+        if (wantedUnits is not null)
+        {
+            var savedUnits = await db.ProductLineMonthTargets
+                .AsTracking()
+                .Where(target => target.Month == month)
+                .ToListAsync(cancellationToken);
+
+            var unitChanges = 0;
+            foreach (var row in savedUnits.Where(row => !wantedUnits.Any(target => target.OutletCode == row.OutletCode && target.ItemCode == row.ItemCode)))
+            {
+                db.ProductLineMonthTargets.Remove(row);
+                unitChanges++;
+            }
+
+            foreach (var target in wantedUnits)
+            {
+                var row = savedUnits.FirstOrDefault(candidate => candidate.OutletCode == target.OutletCode && candidate.ItemCode == target.ItemCode);
+                if (row is null)
+                {
+                    target.UpdatedByUserId = command.ActingUserId;
+                    target.UpdatedByName = actor;
+                    target.CreatedAt = now;
+                    db.ProductLineMonthTargets.Add(target);
+                    unitChanges++;
+                }
+                else if (row.Units != target.Units)
+                {
+                    row.Units = target.Units;
+                    row.UpdatedByUserId = command.ActingUserId;
+                    row.UpdatedByName = actor;
+                    row.UpdatedAt = now;
+                    unitChanges++;
+                }
+            }
+
+            if (unitChanges > 0)
+            {
+                changes.Add($"{GetSalesTrackerHandler.ProductLinesGroupName} units targets: {unitChanges} changed, "
+                    + $"{Units(wantedUnits.Sum(target => target.Units))} in all");
+            }
         }
 
         if (changes.Count > 0)
@@ -195,4 +277,6 @@ public sealed class SaveCounterMonthTargetsHandler(
     }
 
     private static string Money(decimal amount) => amount.ToString("$#,##0.00", Us);
+
+    private static string Units(decimal units) => $"{units.ToString("#,##0.##", Us)} units";
 }
