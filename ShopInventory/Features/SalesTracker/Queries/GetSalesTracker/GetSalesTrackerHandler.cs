@@ -68,7 +68,8 @@ public sealed class GetSalesTrackerHandler(ApplicationDbContext db, TimeProvider
                 .Where(target => target.Month == month)
                 .ToListAsync(cancellationToken))
             .Select(target => new SalesTrackerTargetFact(
-                target.Business, Key(target.OutletCode), target.Label.Trim(), target.TargetExclVat, target.TargetInclVat, target.TargetDays, target.SortOrder))
+                target.Business, Key(target.OutletCode), target.Label.Trim(), target.TargetExclVat, target.TargetInclVat, target.TargetDays, target.SortOrder,
+                target.Vendors))
             .ToList();
 
         var sales = db.DesktopSales
@@ -95,7 +96,8 @@ public sealed class GetSalesTrackerHandler(ApplicationDbContext db, TimeProvider
                     group.Key.RouteCustomerCode,
                     group.Key.Currency,
                     VendorName = group.Max(sale => sale.RouteCustomerName),
-                    Total = group.Sum(sale => sale.TotalAmount)
+                    Total = group.Sum(sale => sale.TotalAmount),
+                    Invoices = group.Count()
                 })
                 .ToListAsync(cancellationToken))
             .Select(row =>
@@ -108,7 +110,8 @@ public sealed class GetSalesTrackerHandler(ApplicationDbContext db, TimeProvider
                     business == SaleBusinesses.Vending ? Key(row.RouteCustomerCode) : null,
                     row.VendorName,
                     row.Currency,
-                    row.Total);
+                    row.Total,
+                    row.Invoices);
             })
             .ToList();
 
@@ -193,8 +196,22 @@ public sealed class GetSalesTrackerHandler(ApplicationDbContext db, TimeProvider
                 group => group.OrderByDescending(vendor => vendor.IsActive).Select(vendor => $"{vendor.Name} {vendor.Surname}".Trim()).First(),
                 StringComparer.Ordinal);
 
+        var onFile = vendorsOnFile
+            .Where(vendor => vendor.IsActive && !string.IsNullOrWhiteSpace(vendor.Code))
+            .Select(vendor => new SalesTrackerVendorOnFile(
+                Key(vendor.AssignedBusinessPartnerCode), Key(vendor.Code), $"{vendor.Name} {vendor.Surname}".Trim()))
+            .ToList();
+
+        var unitsTargets = (await db.ProductLineMonthTargets
+                .AsNoTracking()
+                .Where(target => target.Month == month)
+                .ToListAsync(cancellationToken))
+            .Select(target => new SalesTrackerUnitsTargetFact(Key(target.OutletCode), Key(target.ItemCode), target.Units))
+            .ToList();
+
         return new SalesTrackerFacts(
-            targets, takings, lines, productLinesName, products, shopNames, partnerNames, activeVendors, vendorNames, itemNames);
+            targets, takings, lines, productLinesName, products, shopNames, partnerNames, activeVendors, vendorNames, itemNames,
+            onFile, unitsTargets);
     }
 
     /// <summary>Each item sold named as the item master names it, else as a sale line described it.</summary>
@@ -226,8 +243,11 @@ public sealed class GetSalesTrackerHandler(ApplicationDbContext db, TimeProvider
         return names;
     }
 
+    private Task<(string Name, List<SalesTrackerProduct> Products)> ProductsAsync(CancellationToken cancellationToken) =>
+        ProductsAsync(db, cancellationToken);
+
     /// <summary>The followed products: the item members of the Shamiso group, in item-code order.</summary>
-    private async Task<(string Name, List<SalesTrackerProduct> Products)> ProductsAsync(CancellationToken cancellationToken)
+    internal static async Task<(string Name, List<SalesTrackerProduct> Products)> ProductsAsync(ApplicationDbContext db, CancellationToken cancellationToken)
     {
         var group = (await db.ReportProductGroups
                 .AsNoTracking()

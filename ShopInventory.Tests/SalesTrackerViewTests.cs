@@ -48,12 +48,17 @@ public class SalesTrackerViewTests
         Assert.Equal(41, centre.VendorsOnDay);
         Assert.Equal(69.42m, centre.AveragePerVendorOnDay);
         Assert.Equal("Vendor One", Assert.Single(centre.Vendors).Name);
+        Assert.Equal((44, 380, 6), (centre.InvoicesOnDay, centre.InvoicesToDate, centre.VendorTargetDays));
+        Assert.Equal(44, Assert.Single(centre.Days).Invoices);
 
         Assert.Equal("ICS024", mirrored.ProductLines.Products[0].ItemCode);
         Assert.Equal(118m, mirrored.ProductLines.Total.Cells[0].MonthUnits);
+        Assert.Equal(90m, mirrored.ProductLines.ShopsTotal.MonthUnits);
+        Assert.Equal(310m, mirrored.ProductLines.MonthUnitsTarget);
+        Assert.Equal(90m, Assert.Single(mirrored.ProductLines.Days).CumulativeTarget);
         Assert.Equal("ZWG", Assert.Single(mirrored.OtherCurrencies).Currency);
 
-        Assert.Equal(10, mirrored.TopProducts.Size);
+        Assert.Equal(80m, mirrored.TopProducts.CoveragePercent);
         var ranking = Assert.Single(mirrored.TopProducts.Rankings);
         Assert.Equal("All shops", ranking.Label);
         Assert.Equal(212, ranking.ProductCount);
@@ -233,19 +238,25 @@ public class SalesTrackerViewTests
             [
                 new Api.SalesTrackerVendingProductivity("COR006", "Cortina Graniteside Vending", 74, 41, 2846.40m, 69.42m,
                     withTargets ? 78.05m : null, 352, 9, 39.1m, 22412.80m, 63.67m, withTargets ? 81.84m : null, withTargets ? 89.27m : null,
-                    [new Api.SalesTrackerVendor("V001", "Vendor One", 9, 812.40m, 90.27m, 101.00m)])
+                    [new Api.SalesTrackerVendor("V001", "Vendor One", 9, 812.40m, 90.27m, 101.00m)],
+                    withTargets ? 34.5m : null, 44, 380, 6,
+                    [new Api.SalesTrackerVendingDay(Wednesday, 41, 44, 2846.40m, 69.42m, 352, 22412.80m, 63.67m)])
             ],
             new Api.SalesTrackerProductLines(
                 "Shamiso new flavours",
                 [new Api.SalesTrackerProduct("ICS024", "5 Litre Shamiso Vanilla")],
                 [],
                 new Api.SalesTrackerProductOutlet("total", string.Empty, "All outlets",
-                    [new Api.SalesTrackerProductCell("ICS024", 14m, 118m, 3540.00m)], 14m, 118m, 3540.00m)),
+                    [new Api.SalesTrackerProductCell("ICS024", 14m, 118m, 3540.00m)], 14m, 118m, 3540.00m),
+                new Api.SalesTrackerProductOutlet("shops", string.Empty, "Total shops",
+                    [new Api.SalesTrackerProductCell("ICS024", 10m, 90m, 2700.00m)], 10m, 90m, 2700.00m),
+                withTargets ? 310m : null,
+                [new Api.SalesTrackerUnitsDay(Wednesday, withTargets ? 10m : null, 10m, withTargets ? 90m : null, 90m)]),
             [new Api.SalesTrackerCurrencyAmount("Kefalos Factory Shop", "ZWG", 1250.00m)],
-            new Api.SalesTrackerTopProducts(10,
+            new Api.SalesTrackerTopProducts(80m,
             [
                 new Api.SalesTrackerProductRanking("shops", string.Empty, "All shops",
-                    [new Api.SalesTrackerRankedProduct(1, "CHD-1000", "Mature cheddar 1 kg", 12m, 150.00m, 337m, 4210.50m, 31.4m)],
+                    [new Api.SalesTrackerRankedProduct(1, "CHD-1000", "Mature cheddar 1 kg", 12m, 150.00m, 337m, 4210.50m, 31.4m, 31.4m)],
                     212, 640m, 2137.13m, 9120m, 13409.20m)
             ]),
             new DateTime(2026, 12, 9, 15, 30, 0, DateTimeKind.Utc));

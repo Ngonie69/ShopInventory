@@ -1,5 +1,6 @@
 using ErrorOr;
 using MediatR;
+using ShopInventory.Features.SalesTracker.Queries.GetSalesTracker;
 
 namespace ShopInventory.Features.SalesTracker.Queries.GetCounterMonthTargets;
 
@@ -11,11 +12,28 @@ public sealed record GetCounterMonthTargetsQuery(DateTime Month) : IRequest<Erro
 /// <param name="Outlets">Every saved target in its order, then every active shop and vending centre without one.</param>
 /// <param name="Month">The first of the month the targets are for.</param>
 /// <param name="DaysInMonth">Calendar days in the month.</param>
+/// <param name="ProductLine">The month's units targets for the new Shamiso flavours, by shop and flavour.</param>
 public sealed record CounterMonthTargets(
     DateTime Month,
     int DaysInMonth,
     decimal VatRate,
-    List<CounterMonthTargetRow> Outlets);
+    List<CounterMonthTargetRow> Outlets,
+    ProductLineTargets ProductLine);
+
+/// <summary>The month's units targets for the followed products, one per shop per product.</summary>
+/// <param name="Name">The followed products' heading: "Shamiso new flavours".</param>
+/// <param name="Products">The followed products, in the tracker's order.</param>
+/// <param name="Targets">Every units target saved for the month.</param>
+/// <param name="UpdatedByName">Who last saved one.</param>
+/// <param name="UpdatedAtUtc">When one was last saved, UTC.</param>
+public sealed record ProductLineTargets(
+    string Name, List<SalesTrackerProduct> Products, List<ProductLineUnitsInput> Targets, string? UpdatedByName, DateTime? UpdatedAtUtc);
+
+/// <summary>One shop's units target for one followed product.</summary>
+/// <param name="OutletCode">The shop's warehouse.</param>
+/// <param name="ItemCode">The product.</param>
+/// <param name="Units">The month's units.</param>
+public sealed record ProductLineUnitsInput(string OutletCode, string ItemCode, decimal Units);
 
 /// <summary>One shop or vending centre's target for the month; the figures are null when it has none.</summary>
 /// <param name="Code">A shop's warehouse or a vending centre's business partner.</param>
@@ -29,6 +47,7 @@ public sealed record CounterMonthTargets(
 /// <param name="SortOrder">Where the outlet sits in its business's list.</param>
 /// <param name="UpdatedByName">Who last saved the target.</param>
 /// <param name="UpdatedAtUtc">When the target was last saved, UTC.</param>
+/// <param name="Vendors">A vending centre's vendors as management counts them; null when none is set.</param>
 public sealed record CounterMonthTargetRow(
     string Business,
     string Code,
@@ -40,4 +59,5 @@ public sealed record CounterMonthTargetRow(
     int? TargetDays,
     int SortOrder,
     string? UpdatedByName,
-    DateTime? UpdatedAtUtc);
+    DateTime? UpdatedAtUtc,
+    int? Vendors = null);

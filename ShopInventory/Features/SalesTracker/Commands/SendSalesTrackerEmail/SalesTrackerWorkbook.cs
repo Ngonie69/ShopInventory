@@ -8,24 +8,23 @@ namespace ShopInventory.Features.SalesTracker.Commands.SendSalesTrackerEmail;
 
 /// <summary>
 /// The tracker as a workbook, attached to the email and downloadable from the page: every figure the email
-/// summarises, one row per outlet per day, and every vendor.
+/// summarises, every outlet's day, each vending centre's vendors day by day, and every vendor's days.
 /// </summary>
 /// <remarks>
 /// <para>
 /// In the email's colours, laid out as the van daily report's workbook is: a title bar and a line on what
 /// the sheet holds, column groups over the headings, shops and vending under bands of their own with their
 /// totals, thin rules rather than gridlines, and each achieved percentage coloured as the email colours it.
-/// The Summary opens with the email's headline figures as tiles. Every sheet prints landscape, one page wide;
-/// the Charts sheet upright on one page.
+/// The Summary opens with the email's headline figures as tiles. Every sheet prints landscape, one page wide.
 /// </para>
 /// <para>
-/// The Charts sheet carries Excel's own charts, which ClosedXML cannot draw: <see cref="WorkbookCharts"/>
-/// writes them into the file once it is saved. Top products ranks every product sold, for each outlet and
-/// for shops and vending as a whole.
+/// Sheets: Summary, Day by day, Vendor Productivity (each centre and each of its days against its target
+/// vendor-day), Vendors (each centre on its own, days sold against the five days a week a vendor works),
+/// Shamiso (the shops' units against the month's units target), Top products (the few products that sell
+/// four in five of the units) and Targets.
 /// </para>
 /// <para>
-/// Values, not formulas, so it reads the same in any spreadsheet and on a phone. The two long sheets, Daily
-/// and Vendors, are plain tables with filters on their headings.
+/// Values, not formulas, so it reads the same in any spreadsheet and on a phone.
 /// </para>
 /// </remarks>
 internal static class SalesTrackerWorkbook
@@ -38,6 +37,7 @@ internal static class SalesTrackerWorkbook
     private const string Money = "#,##0.00;-#,##0.00";
     private const string MoneyOrDash = "#,##0.00;-#,##0.00;\"–\"";
     private const string Signed = "+#,##0.00;-#,##0.00;0.00";
+    private const string SignedUnits = "+#,##0;-#,##0;0";
     private const string WholeOrDash = "#,##0;-#,##0;\"–\"";
     private const string TileMoney = "$#,##0";
     private const string TileSigned = "+$#,##0;-$#,##0;$0";
@@ -66,11 +66,8 @@ internal static class SalesTrackerWorkbook
     private static readonly XLColor Down = XLColor.FromHtml("#C03131");
     private static readonly XLColor Amber = XLColor.FromHtml("#B26F00");
 
-    // The charts' own: vending beside the shops' blue, and the bars behind a share.
-    private static readonly XLColor Second = XLColor.FromHtml("#8DB8D6");
+    // The bars behind a top product's share.
     private static readonly XLColor ShareBar = XLColor.FromHtml("#C9DCEB");
-
-    private const string ChartsSheet = "Charts";
 
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
@@ -87,8 +84,6 @@ internal static class SalesTrackerWorkbook
 
         var labels = Labels.Of(tracker);
         Summary(workbook, tracker, labels);
-        var charts = Charts(workbook, tracker, labels);
-        Daily(workbook, tracker, labels);
         DayByDay(workbook, tracker, labels);
         Productivity(workbook, tracker, labels);
         Vendors(workbook, tracker, labels);
@@ -100,8 +95,7 @@ internal static class SalesTrackerWorkbook
 
         using var stream = new MemoryStream();
         workbook.SaveAs(stream);
-        return WorkbookCharts.Add(stream.ToArray(), ChartsSheet, charts,
-            new WorkbookChartStyle(Font, Hex(Ink), Hex(Muted), Hex(Rule), Hex(StrongRule)));
+        return stream.ToArray();
     }
 
     /// <summary>How the sheets name the day, the month and the moment the figures were read.</summary>
@@ -281,281 +275,6 @@ internal static class SalesTrackerWorkbook
         }
     }
 
-    // ── Charts ─────────────────────────────────────────────────────────────────────────────
-
-    /// <summary>A chart's series before its figures are written out: its name, values and colour.</summary>
-    private sealed record Plot(
-        string Name, IReadOnlyList<decimal?> Values, XLColor Color, bool Dashed = false, IReadOnlyList<XLColor>? Points = null, bool Marks = false);
-
-    /// <summary>
-    /// The tracker drawn, two charts across: the month's running total against target and each day's sales;
-    /// each outlet's achievement and the vendors' average day; the shops' and vending's top products. A chart
-    /// with nothing to draw is left out and the rest close up. The figures go in hidden columns at the
-    /// sheet's right for the charts to read; the charts go in once the workbook is saved.
-    /// </summary>
-    private static List<WorkbookChart> Charts(XLWorkbook workbook, SalesTrackerReport tracker, Labels labels)
-    {
-        // A–F a chart, G a gutter, H–M a chart.
-        const int lastCol = 13;
-        const int chartRows = 18;
-        const int firstRow = 4;
-
-        var sheet = NewSheet(workbook, ChartsSheet);
-        for (var column = 1; column <= lastCol; column++)
-        {
-            sheet.Column(column).Width = column == 7 ? 2 : 11;
-        }
-
-        TitleBar(sheet, lastCol, $"CHARTS · {labels.Period.ToUpperInvariant()}", labels.Stamp);
-        Note(sheet, 2, lastCol, $"The other sheets' figures drawn, by day of {labels.MonthOnly}. Dollar sales with VAT, but for the top products, which are "
-            + "before VAT as the Top products sheet lists them."
-            + (tracker.HasTargets
-                ? " The dashed line and the black marks are the target; achieved is green at 100% or more, amber from 90% and red below."
-                : $" No targets are set for {labels.Month}, so the sales stand alone."));
-        sheet.Row(3).Height = 6;
-
-        var data = new ChartData(sheet, firstColumn: lastCol + 3);
-        var charts = new List<WorkbookChart>();
-
-        void Draw(string title, WorkbookChartKind kind, IReadOnlyList<string> categories, List<Plot> series, List<Plot> lines, string axis, string? label)
-        {
-            if (categories.Count == 0 || series.Count + lines.Count == 0)
-            {
-                return;
-            }
-
-            var plots = series.Concat(lines).ToList();
-            var (categoriesRef, refs) = data.Write(categories, plots);
-            var written = plots
-                .Select((plot, index) => new WorkbookChartSeries(
-                    plot.Name, refs[index].NameRef, refs[index].ValuesRef, plot.Values, Hex(plot.Color), plot.Dashed, plot.Points?.Select(Hex).ToList(), plot.Marks))
-                .ToList();
-
-            var slot = charts.Count;
-            var column = slot % 2 == 0 ? 0 : 7;
-            var row = firstRow - 1 + slot / 2 * (chartRows + 1);
-            charts.Add(new WorkbookChart(
-                title, kind, categoriesRef, categories, written.Take(series.Count).ToList(), written.Skip(series.Count).ToList(),
-                axis, label, Legend: plots.Count > 1, new WorkbookChartAnchor(column, row, column + 6, row + chartRows)));
-        }
-
-        var days = tracker.GrandTotal.Days;
-        // The day of the month alone: the sheet's title names the month, and a month's 31 dates fit across a chart.
-        var dayNames = days.Select(day => day.Date.Day.ToString(Invariant)).ToList();
-
-        var running = new List<Plot> { new("Sales to date", days.Select(day => (decimal?)day.CumulativeActual).ToList(), Accent) };
-        if (tracker.HasTargets)
-        {
-            running.Add(new Plot("Target to date", days.Select(day => day.CumulativeTarget).ToList(), Muted, Dashed: true));
-        }
-
-        Draw(tracker.HasTargets ? "Sales to date against target, every outlet" : "Sales to date, every outlet",
-            WorkbookChartKind.Line, dayNames, running, [], TileMoney, null);
-
-        Draw("Sales each day, shops and vending", WorkbookChartKind.StackedColumn, dayNames,
-            [
-                new Plot("Shops", tracker.ShopsTotal.Days.Select(day => (decimal?)day.Actual).ToList(), Accent),
-                new Plot("Vending", tracker.VendingTotal.Days.Select(day => (decimal?)day.Actual).ToList(), Second)
-            ],
-            tracker.HasTargets ? [new Plot("Day's target", days.Select(day => day.Target).ToList(), Ink, Marks: true)] : [],
-            TileMoney, null);
-
-        var targeted = tracker.Shops.Concat(tracker.Vending).Where(outlet => outlet.HasTarget).Append(tracker.GrandTotal).ToList();
-        if (tracker.HasTargets)
-        {
-            var achieved = targeted.Select(outlet => outlet.MonthToDate.AchievedPercent).ToList();
-            Draw(tracker.IsFinal ? "Achieved over the month, by outlet" : "Achieved to date, by outlet", WorkbookChartKind.Bar,
-                targeted.Select(outlet => outlet.Business == SalesTrackerBuilder.TotalBusiness ? "All outlets" : outlet.Label).ToList(),
-                [new Plot("Achieved", achieved, Accent, Points: achieved.Select(percent => percent is { } value ? Tone(value) : Faint).ToList())],
-                [], "0\"%\"", Percent);
-        }
-
-        var vendors = tracker.Productivity;
-        var perVendor = new List<Plot> { new("Average vendor-day", vendors.Select(centre => centre.AveragePerVendorDay).ToList(), Accent) };
-        if (vendors.Any(centre => centre.TargetPerVendorDay is not null))
-        {
-            perVendor.Add(new Plot("Target vendor-day", vendors.Select(centre => centre.TargetPerVendorDay).ToList(), StrongRule));
-        }
-
-        Draw(perVendor.Count > 1 ? "A vendor's average day against target" : "A vendor's average day", WorkbookChartKind.Column,
-            vendors.Select(centre => centre.Label).ToList(), perVendor, [], TileMoney, TileMoney);
-
-        foreach (var (business, name) in new[] { (SaleBusinesses.Shops, "the shops"), (SaleBusinesses.Vending, "vending") })
-        {
-            var ranking = tracker.TopProducts.Rankings.FirstOrDefault(candidate => candidate.Business == business && candidate.Code.Length == 0);
-            if (ranking is not { Products.Count: > 0 })
-            {
-                continue;
-            }
-
-            var count = ranking.Products.Count;
-            Draw($"{(count == 1 ? "Top product" : $"Top {count} products")}, {name} · before VAT", WorkbookChartKind.Bar,
-                ranking.Products.Select(product => Shorten(product.Name, 34)).ToList(),
-                [new Plot("Sales to date", ranking.Products.Select(product => (decimal?)product.MonthValueExclVat).ToList(), Accent)],
-                [], TileMoney, TileMoney);
-        }
-
-        // Even rows for the charts to sit on, and a narrow gutter under each pair.
-        var pairs = (charts.Count + 1) / 2;
-        for (var pair = 0; pair < pairs; pair++)
-        {
-            var top = firstRow + pair * (chartRows + 1);
-            sheet.Rows(top, top + chartRows - 1).Height = 16;
-            sheet.Row(top + chartRows).Height = 10;
-        }
-
-        if (charts.Count == 0)
-        {
-            Footnote(sheet, firstRow, lastCol, "Nothing to draw yet: no sales this month.");
-        }
-
-        if (data.LastColumn >= data.FirstColumn)
-        {
-            sheet.Columns(data.FirstColumn, data.LastColumn).Hide();
-        }
-
-        sheet.PageSetup.PageOrientation = XLPageOrientation.Portrait;
-        sheet.PageSetup.PaperSize = XLPaperSize.A4Paper;
-        sheet.PageSetup.FitToPages(1, 1);
-        sheet.PageSetup.CenterHorizontally = true;
-        sheet.PageSetup.Margins.Left = 0.4;
-        sheet.PageSetup.Margins.Right = 0.4;
-        sheet.PageSetup.Margins.Top = 0.5;
-        sheet.PageSetup.Margins.Bottom = 0.5;
-        sheet.PageSetup.PrintAreas.Add(1, 1, Math.Max(firstRow, firstRow + pairs * (chartRows + 1) - 1), lastCol);
-        return charts;
-    }
-
-    /// <summary>A chart's figures in the hidden columns: its categories down one column, each series down the next.</summary>
-    private sealed class ChartData(IXLWorksheet sheet, int firstColumn)
-    {
-        private const int HeaderRow = 4;
-        private readonly int _first = firstColumn;
-        private int _next = firstColumn;
-
-        public int FirstColumn => _first;
-
-        public int LastColumn => _next - 1;
-
-        public (string CategoriesRef, List<(string NameRef, string ValuesRef)> Series) Write(IReadOnlyList<string> categories, List<Plot> plots)
-        {
-            var column = _next;
-            sheet.Cell(HeaderRow, column).Value = "Category";
-            for (var index = 0; index < categories.Count; index++)
-            {
-                sheet.Cell(HeaderRow + 1 + index, column).Value = categories[index];
-            }
-
-            var refs = new List<(string, string)>();
-            for (var series = 0; series < plots.Count; series++)
-            {
-                var at = column + 1 + series;
-                sheet.Cell(HeaderRow, at).Value = plots[series].Name;
-                for (var index = 0; index < categories.Count; index++)
-                {
-                    if (index < plots[series].Values.Count && plots[series].Values[index] is { } value)
-                    {
-                        sheet.Cell(HeaderRow + 1 + index, at).Value = value;
-                    }
-                }
-
-                refs.Add((Ref(HeaderRow, at, HeaderRow, at), Ref(HeaderRow + 1, at, HeaderRow + categories.Count, at)));
-            }
-
-            _next = column + plots.Count + 2;
-            return (Ref(HeaderRow + 1, column, HeaderRow + categories.Count, column), refs);
-        }
-
-        private string Ref(int fromRow, int fromColumn, int toRow, int toColumn)
-        {
-            var from = sheet.Cell(fromRow, fromColumn).Address.ToStringFixed();
-            return fromRow == toRow && fromColumn == toColumn
-                ? $"'{sheet.Name}'!{from}"
-                : $"'{sheet.Name}'!{from}:{sheet.Cell(toRow, toColumn).Address.ToStringFixed()}";
-        }
-    }
-
-    // ── Daily ──────────────────────────────────────────────────────────────────────────────
-
-    private static void Daily(XLWorkbook workbook, SalesTrackerReport tracker, Labels labels)
-    {
-        const int lastCol = 11;
-        const int headerRow = 4;
-
-        var sheet = NewSheet(workbook, "Daily");
-        Widths(sheet, 12, 10, 28, 8, 11, 11, 11, 13, 13, 13, 10);
-        TitleBar(sheet, lastCol, $"EVERY OUTLET, EVERY DAY · {labels.Period.ToUpperInvariant()}", labels.Stamp);
-        Note(sheet, 2, lastCol, "One row per outlet per day, then the shops, vending and all-outlet totals. Filter on the headings. "
-            + "A shaded row is a day the outlet does not trade, which carries no target.");
-        sheet.Row(3).Height = 6;
-
-        Headings(sheet, headerRow, leftThrough: 4, groupStarts: [5, 8],
-            "Date", "Business", "Outlet", "Trades", "Target", "Sales", "Variance", "Target to date", "Sales to date", "Variance to date", "Achieved to date");
-        sheet.Row(headerRow).Height = 28;
-
-        var outlets = tracker.Shops.Concat(tracker.Vending)
-            .Select(outlet => (Outlet: outlet, IsTotal: false))
-            .Concat(new[] { tracker.ShopsTotal, tracker.VendingTotal, tracker.GrandTotal }.Select(total => (Outlet: total, IsTotal: true)));
-
-        var row = headerRow;
-        foreach (var (outlet, isTotal) in outlets)
-        {
-            var first = true;
-            foreach (var day in outlet.Days)
-            {
-                row++;
-                var closed = !isTotal && outlet.HasTarget && !day.IsTradingDay;
-                Row(sheet, row, lastCol, leftThrough: 4, isTotal ? Band.Total : Band.None);
-                if (first)
-                {
-                    sheet.Range(row, 1, row, lastCol).Style.Border.TopBorder = XLBorderStyleValues.Thin;
-                    sheet.Range(row, 1, row, lastCol).Style.Border.TopBorderColor = StrongRule;
-                    first = false;
-                }
-
-                var date = sheet.Cell(row, 1);
-                date.Value = day.Date;
-                date.Style.NumberFormat.Format = DayFormat;
-                sheet.Cell(row, 2).Value = Business(outlet.Business);
-                sheet.Cell(row, 3).Value = outlet.Label;
-                if (!isTotal && outlet.HasTarget)
-                {
-                    sheet.Cell(row, 4).Value = day.IsTradingDay ? "Yes" : "No";
-                }
-
-                Put(sheet.Cell(row, 5), day.Target, MoneyOrDash);
-                Put(sheet.Cell(row, 6), day.Actual, Money);
-                if (!closed || day.Actual != 0m)
-                {
-                    PutVariance(sheet.Cell(row, 7), day.Target is { } target ? day.Actual - target : null);
-                }
-                else
-                {
-                    sheet.Cell(row, 7).Value = "–";
-                }
-                Put(sheet.Cell(row, 8), day.CumulativeTarget, Money);
-                Put(sheet.Cell(row, 9), day.CumulativeActual, Money);
-                PutVariance(sheet.Cell(row, 10), day.CumulativeVariance);
-                PutAchieved(sheet.Cell(row, 11), day.CumulativePercent);
-
-                if (closed)
-                {
-                    var range = sheet.Range(row, 1, row, lastCol);
-                    range.Style.Fill.BackgroundColor = ClosedFill;
-                    range.Style.Font.FontColor = Muted;
-                }
-            }
-        }
-
-        if (row > headerRow)
-        {
-            sheet.Range(headerRow, 1, row, lastCol).SetAutoFilter();
-        }
-
-        sheet.SheetView.FreezeRows(headerRow);
-        Print(sheet, headerRow, headerRow);
-    }
-
     // ── Day by day ─────────────────────────────────────────────────────────────────────────
 
     private static void DayByDay(XLWorkbook workbook, SalesTrackerReport tracker, Labels labels)
@@ -649,191 +368,349 @@ internal static class SalesTrackerWorkbook
         Print(sheet, groupRow, headerRow);
     }
 
-    // ── Vending productivity ───────────────────────────────────────────────────────────────
+    // ── Vendor productivity ────────────────────────────────────────────────────────────────
 
+    /// <summary>
+    /// Each centre's vendors against its target vendor-day: on the day and to date, then every day of the
+    /// month so far for each centre, and for all vending, with its running average.
+    /// </summary>
     private static void Productivity(XLWorkbook workbook, SalesTrackerReport tracker, Labels labels)
     {
-        const int lastCol = 14;
+        // A Centre · B Code · C–E the centre and its target · F–I the day · J–O the month to date.
+        const int lastCol = 15;
         const int groupRow = 4;
         const int headerRow = 5;
 
-        var sheet = NewSheet(workbook, "Vending productivity");
-        Widths(sheet, 28, 9, 9, 9, 12, 11, 11, 11, 9, 10, 12, 11, 11, 11);
-        TitleBar(sheet, lastCol, $"VENDING PRODUCTIVITY · {labels.Period.ToUpperInvariant()}", labels.Stamp);
-        Note(sheet, 2, lastCol, "What each vendor who paid in sold on average, against what each needs to sell for the centre to make its target. "
-            + "A vendor-day is one vendor paying in on one day. Needed each is the day's target over the vendors who paid in; target vendor-day is the "
-            + "daily target over the average vendors a day; needed from here is what is still to sell each trading day, over the average vendors a day.");
+        var sheet = NewSheet(workbook, "Vendor Productivity");
+        Widths(sheet, 28, 10, 10, 11, 12, 10, 10, 12, 12, 11, 10, 10, 13, 12, 12);
+        TitleBar(sheet, lastCol, $"VENDOR PRODUCTIVITY · {labels.Period.ToUpperInvariant()}", labels.Stamp);
+        var all = tracker.Productivity.LastOrDefault(centre => centre.Code.Length == 0) ?? tracker.Productivity.FirstOrDefault();
+        var workingDays = (tracker.DaysInMonth * SalesTrackerBuilder.VendorWorkingDaysPerWeek / 7m).ToString("0.#", Invariant);
+        Note(sheet, 2, lastCol, "What each vendor sold on an average day, against the average day each vendor needs. "
+            + "Vendors is how many vendors sold; invoices is the number of invoices done. A vendor-day is one vendor selling on one day. "
+            + (all?.VendorCount is { } counted && all.TargetPerVendorMonth is { } each
+                ? $"Every vendor has the same target: {labels.MonthOnly}'s vending target over the {counted.ToString("N0", Invariant)} vendors the centres have, "
+                  + $"{Usd(each)} a month, so a centre's target is its vendors' added up. Target vendor-day is a vendor's month over the {workingDays} days "
+                  + $"a vendor works in {labels.MonthOnly}, five of every seven."
+                : "Target vendor-day is the centre's daily target over the vendors it averages a day; set each centre's vendors on the targets page "
+                  + "to give every vendor the same target."));
         sheet.Row(3).Height = 6;
 
-        Groups(sheet, groupRow, lastCol, (3, 4, "Vendors"), (5, 7, labels.DayShort), (8, 14, "Month to date"));
-        Headings(sheet, headerRow, leftThrough: 2, groupStarts: [3, 5, 8],
-            "Centre", "Code", "On file", "Paid in", "Sales", "Average each", "Needed each",
-            "Vendor-days", "Days traded", "Vendors a day", "Sales", "Average vendor-day", "Target vendor-day", "Needed from here");
+        var centres = tracker.Productivity;
+        if (centres.Count == 0)
+        {
+            Footnote(sheet, headerRow, lastCol, "No vending centre has a target or sold this month.");
+            Print(sheet, headerRow, headerRow);
+            return;
+        }
+
+        Groups(sheet, groupRow, lastCol, (3, 5, "Vendors and target"), (6, 9, labels.DayShort), (10, 15, tracker.IsFinal ? "The month" : "Month to date"));
+        Headings(sheet, headerRow, leftThrough: 2, groupStarts: [3, 6, 10],
+            "Centre", "Code", "Vendors", "Vendor's month", "Target vendor-day", "Vendors", "Invoices", "Sales", "Average a vendor",
+            "Vendor-days", "Invoices", "Vendors a day", "Sales", "Average vendor-day", "Needed from here");
         sheet.Row(headerRow).Height = 28;
 
         var row = headerRow;
-        foreach (var centre in tracker.Productivity)
+        foreach (var centre in centres)
         {
             row++;
-            var isTotal = centre.Code.Length == 0;
-            Row(sheet, row, lastCol, leftThrough: 2, isTotal ? Band.Grand : Band.None);
-            Label(sheet.Cell(row, 1), centre.Label, isTotal ? Band.Grand : Band.None);
+            var band = centre.Code.Length == 0 ? Band.Grand : Band.None;
+            Row(sheet, row, lastCol, leftThrough: 2, band);
+            Label(sheet.Cell(row, 1), centre.Label, band);
             Faded(sheet.Cell(row, 2), centre.Code);
-            Put(sheet.Cell(row, 3), centre.ActiveVendors);
-            Put(sheet.Cell(row, 4), centre.VendorsOnDay);
-            Put(sheet.Cell(row, 5), centre.DaySales, Money);
-            PutAgainst(sheet.Cell(row, 6), centre.AveragePerVendorOnDay, centre.RequiredPerVendorOnDay);
-            Put(sheet.Cell(row, 7), centre.RequiredPerVendorOnDay, Money);
-            Put(sheet.Cell(row, 8), centre.VendorDaysToDate);
-            Put(sheet.Cell(row, 9), centre.DaysTradedToDate);
-            Put(sheet.Cell(row, 10), centre.AverageVendorsPerDay, OneDecimal);
-            Put(sheet.Cell(row, 11), centre.MonthToDate, Money);
-            PutAgainst(sheet.Cell(row, 12), centre.AveragePerVendorDay, centre.TargetPerVendorDay);
-            Put(sheet.Cell(row, 13), centre.TargetPerVendorDay, Money);
-            Put(sheet.Cell(row, 14), tracker.IsFinal ? null : centre.RequiredPerVendorDay, Money);
+            Put(sheet.Cell(row, 3), centre.VendorCount);
+            Put(sheet.Cell(row, 4), centre.TargetPerVendorMonth, Money);
+            Put(sheet.Cell(row, 5), centre.TargetPerVendorDay, Money);
+            Put(sheet.Cell(row, 6), centre.VendorsOnDay);
+            Put(sheet.Cell(row, 7), centre.InvoicesOnDay);
+            Put(sheet.Cell(row, 8), centre.DaySales, Money);
+            PutAgainst(sheet.Cell(row, 9), centre.AveragePerVendorOnDay, centre.TargetPerVendorDay);
+            Put(sheet.Cell(row, 10), centre.VendorDaysToDate);
+            Put(sheet.Cell(row, 11), centre.InvoicesToDate);
+            Put(sheet.Cell(row, 12), centre.AverageVendorsPerDay, OneDecimal);
+            Put(sheet.Cell(row, 13), centre.MonthToDate, Money);
+            PutAgainst(sheet.Cell(row, 14), centre.AveragePerVendorDay, centre.TargetPerVendorDay);
+            Put(sheet.Cell(row, 15), tracker.IsFinal ? null : centre.RequiredPerVendorDay, Money);
         }
 
-        if (row == headerRow)
+        GroupRules(sheet, Enumerable.Range(headerRow + 1, row - headerRow), 3, 6, 10);
+        row += 2;
+        row = Footnote(sheet, row, lastCol,
+            "An average is green when it is at least the target vendor-day, amber from 90% of it and red below. Needed from here is what each vendor "
+            + "still needs to sell on each day worked to make the centre's target. Each centre's days follow: a vendor's average on each day, and to the end of it.");
+
+        foreach (var centre in centres)
         {
-            Footnote(sheet, row + 2, lastCol, "No vending centre has a target or sold this month.");
-        }
-        else
-        {
-            GroupRules(sheet, Enumerable.Range(headerRow + 1, row - headerRow), 3, 5, 8);
-            Footnote(sheet, row + 2, lastCol, "An average is green when it is at least what is needed, amber from 90% of it and red below.");
+            row = VendingDaysBlock(sheet, row + 1, centre, labels, tracker.IsFinal);
         }
 
         Print(sheet, groupRow, headerRow);
     }
 
-    // ── Vendors ────────────────────────────────────────────────────────────────────────────
-
-    private static void Vendors(XLWorkbook workbook, SalesTrackerReport tracker, Labels labels)
+    /// <summary>One centre's days: its name and target vendor-day, then each day against it. Returns the row after it.</summary>
+    private static int VendingDaysBlock(IXLWorksheet sheet, int row, SalesTrackerVendingProductivity centre, Labels labels, bool isFinal)
     {
-        const int lastCol = 7;
-        const int headerRow = 4;
+        const int lastCol = 11;
+        var head = sheet.Range(row, 1, row, lastCol);
+        head.Style.Border.BottomBorder = XLBorderStyleValues.Thin;
+        head.Style.Border.BottomBorderColor = StrongRule;
+        head.Style.Alignment.Vertical = XLAlignmentVerticalValues.Bottom;
+        sheet.Row(row).Height = 22;
+        var title = sheet.Cell(row, 1).CreateRichText();
+        title.AddText(centre.Label).SetBold().SetFontSize(10.5).SetFontColor(Ink);
+        title.AddText(centre.TargetPerVendorDay is { } target
+                ? $"   {(centre.Code.Length > 0 ? $"{centre.Code} · " : "every centre together · ")}target {Usd(target)} a vendor-day"
+                : $"   {(centre.Code.Length > 0 ? $"{centre.Code} · " : string.Empty)}no target set")
+            .SetFontSize(9).SetFontColor(Faint);
+        row++;
 
-        var sheet = NewSheet(workbook, "Vendors");
-        Widths(sheet, 28, 11, 30, 12, 13, 13, 15);
-        TitleBar(sheet, lastCol, $"VENDORS · {labels.Period.ToUpperInvariant()}", labels.Stamp);
-        Note(sheet, 2, lastCol, "Every vendor who paid in this month, by centre, best month first. Filter on the headings.");
-        sheet.Row(3).Height = 6;
+        Groups(sheet, row, lastCol, (2, 7, "On the day"), (8, 11, isFinal ? "The month" : "To date"));
+        row++;
+        Headings(sheet, row, leftThrough: 1, groupStarts: [2, 8],
+            "Date", "Vendors", "Invoices", "Sales", "Average a vendor", "Target vendor-day", "Achieved",
+            "Vendor-days", "Sales", "Average vendor-day", "Achieved");
+        sheet.Row(row).Height = 28;
 
-        Headings(sheet, headerRow, leftThrough: 3, groupStarts: [],
-            "Centre", "Code", "Vendor", "Days paid in", "Sales to date", "Average day", $"Sales {labels.DayShort}");
-        sheet.Row(headerRow).Height = 28;
-
-        var row = headerRow;
-        foreach (var centre in tracker.Productivity.Where(centre => centre.Code.Length > 0))
+        var first = row + 1;
+        foreach (var day in centre.Days)
         {
-            var first = true;
-            foreach (var vendor in centre.Vendors)
+            row++;
+            Row(sheet, row, lastCol, leftThrough: 1, Band.None);
+            var date = sheet.Cell(row, 1);
+            date.Value = day.Date;
+            date.Style.NumberFormat.Format = DayFormat;
+            date.Style.Alignment.Indent = 1;
+            Put(sheet.Cell(row, 2), day.Vendors, CountOrDash);
+            Put(sheet.Cell(row, 3), day.Invoices, CountOrDash);
+            PutFaintZero(sheet.Cell(row, 4), day.Sales);
+            Put(sheet.Cell(row, 5), day.AveragePerVendor, Money);
+            Put(sheet.Cell(row, 6), centre.TargetPerVendorDay, Money);
+            sheet.Cell(row, 6).Style.Font.FontColor = Faint;
+            PutAchieved(sheet.Cell(row, 7), Against(day.AveragePerVendor, centre.TargetPerVendorDay));
+            Put(sheet.Cell(row, 8), day.VendorDaysToDate, CountOrDash);
+            Put(sheet.Cell(row, 9), day.SalesToDate, Money);
+            Put(sheet.Cell(row, 10), day.AverageToDate, Money);
+            PutAchieved(sheet.Cell(row, 11), Against(day.AverageToDate, centre.TargetPerVendorDay));
+            if (day.Vendors == 0)
             {
-                row++;
-                Row(sheet, row, lastCol, leftThrough: 3, Band.None);
-                if (first)
-                {
-                    sheet.Range(row, 1, row, lastCol).Style.Border.TopBorder = XLBorderStyleValues.Thin;
-                    sheet.Range(row, 1, row, lastCol).Style.Border.TopBorderColor = StrongRule;
-                    first = false;
-                }
-
-                sheet.Cell(row, 1).Value = centre.Label;
-                Faded(sheet.Cell(row, 2), vendor.Code);
-                sheet.Cell(row, 3).Value = vendor.Name;
-                Put(sheet.Cell(row, 4), vendor.DaysTraded);
-                Put(sheet.Cell(row, 5), vendor.MonthToDate, Money);
-                Put(sheet.Cell(row, 6), vendor.AveragePerDay, Money);
-                Put(sheet.Cell(row, 7), vendor.DaySales, MoneyOrDash);
-                if (vendor.DaySales == 0m)
-                {
-                    sheet.Cell(row, 7).Style.Font.FontColor = Faint;
-                }
+                sheet.Range(row, 2, row, 7).Style.Font.FontColor = Faint;
             }
         }
 
-        if (row == headerRow)
+        GroupRules(sheet, Enumerable.Range(first, row - first + 1), 8);
+        sheet.Row(row + 1).Height = 10;
+        return row + 2;
+    }
+
+    // ── Vendors ────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Every vendor, each centre on its own under its band: the days sold against the days the vendor should
+    /// have sold by now, then the day's sales, the month's and the average day.
+    /// </summary>
+    private static void Vendors(XLWorkbook workbook, SalesTrackerReport tracker, Labels labels)
+    {
+        // A Code · B Vendor · C–E days · F–I sales.
+        const int lastCol = 9;
+        const int groupRow = 4;
+        const int headerRow = 5;
+
+        var sheet = NewSheet(workbook, "Vendors");
+        Widths(sheet, 12, 32, 11, 11, 11, 13, 13, 14, 13);
+        TitleBar(sheet, lastCol, $"VENDORS · {labels.Period.ToUpperInvariant()}", labels.Stamp);
+        var centres = tracker.Productivity.Where(centre => centre.Code.Length > 0).ToList();
+        var targetDays = centres.Count > 0 ? centres[0].VendorTargetDays : SalesTrackerBuilder.VendorTargetDays(tracker.AsOf);
+        Note(sheet, 2, lastCol, $"Every vendor on file and every vendor who sold, each centre on its own, best month first. A vendor works at least "
+            + $"{SalesTrackerBuilder.VendorWorkingDaysPerWeek} days a week with two days off, so by {labels.DayShort} each should have sold on {targetDays} "
+            + $"of the {tracker.AsOf.Day} days: five of every seven, rounded down. Days missed is how far short of that a vendor is; a vendor who started "
+            + "after the 1st is counted from the 1st. Target to date is the target vendor-day over the target days; sales to date are green at it or above, "
+            + "amber from 90% and red below.");
+        sheet.Row(3).Height = 6;
+
+        Groups(sheet, groupRow, lastCol, (3, 5, $"Days to {labels.DayShort}"), (6, 9, "Sales"));
+        Headings(sheet, headerRow, leftThrough: 2, groupStarts: [3, 6],
+            "Code", "Vendor", "Target days", "Days sold", "Days missed", labels.DayShort, "Target to date", tracker.IsFinal ? "The month" : "To date", "Average a day");
+        sheet.Row(headerRow).Height = 28;
+
+        var row = headerRow + 1;
+        var figures = new List<int>();
+        foreach (var centre in centres)
         {
-            Footnote(sheet, row + 2, lastCol, "No vendor paid in this month.");
+            Section(sheet, row++, lastCol, $"{centre.Label} · {centre.Code}"
+                + (centre.VendorTargetToDate is { } due ? $" · target {Usd(due)} a vendor to date" : string.Empty));
+            if (centre.Vendors.Count == 0)
+            {
+                Row(sheet, row, lastCol, leftThrough: 2, Band.None);
+                Faded(sheet.Cell(row++, 2), "No vendor on file or selling");
+                Spacer(sheet, row++);
+                continue;
+            }
+
+            foreach (var vendor in centre.Vendors)
+            {
+                figures.Add(row);
+                Row(sheet, row, lastCol, leftThrough: 2, Band.None);
+                var code = sheet.Cell(row, 1);
+                Faded(code, vendor.Code);
+                code.Style.Alignment.Indent = 1;
+                sheet.Cell(row, 2).Value = vendor.Name;
+                PutDays(sheet, row, targetDays, vendor.DaysTraded);
+                PutFaintZero(sheet.Cell(row, 6), vendor.DaySales);
+                Put(sheet.Cell(row, 7), centre.VendorTargetToDate, Money);
+                sheet.Cell(row, 7).Style.Font.FontColor = Faint;
+                PutFaintZero(sheet.Cell(row, 8), vendor.MonthToDate);
+                if (centre.VendorTargetToDate is > 0m and var vendorDue)
+                {
+                    sheet.Cell(row, 8).Style.Font.FontColor = Tone(vendor.MonthToDate / vendorDue * 100m);
+                }
+
+                Put(sheet.Cell(row, 9), vendor.DaysTraded > 0 ? vendor.AveragePerDay : null, Money);
+                row++;
+            }
+
+            figures.Add(row);
+            Row(sheet, row, lastCol, leftThrough: 2, Band.Total);
+            var count = centre.Vendors.Count;
+            sheet.Cell(row, 2).Value = count == 1 ? "1 vendor" : $"{count.ToString("N0", Invariant)} vendors";
+            var daysSold = centre.Vendors.Sum(vendor => vendor.DaysTraded);
+            var missed = centre.Vendors.Sum(vendor => Math.Max(0, targetDays - vendor.DaysTraded));
+            Put(sheet.Cell(row, 3), targetDays * count);
+            Put(sheet.Cell(row, 4), daysSold);
+            Put(sheet.Cell(row, 5), missed, CountOrDash);
+            if (missed > 0)
+            {
+                sheet.Cell(row, 5).Style.Font.FontColor = Down;
+            }
+
+            var monthSales = centre.Vendors.Sum(vendor => vendor.MonthToDate);
+            Put(sheet.Cell(row, 6), centre.Vendors.Sum(vendor => vendor.DaySales), Money);
+            Put(sheet.Cell(row, 7), centre.VendorTargetToDate * count, Money);
+            Put(sheet.Cell(row, 8), monthSales, Money);
+            Put(sheet.Cell(row, 9), daysSold > 0 ? decimal.Round(monthSales / daysSold, 2) : null, Money);
+            row++;
+            Spacer(sheet, row++);
+        }
+
+        if (centres.Count == 0)
+        {
+            Footnote(sheet, row + 1, lastCol, "No vending centre has a target or sold this month.");
         }
         else
         {
-            sheet.Range(headerRow, 1, row, lastCol).SetAutoFilter();
+            GroupRules(sheet, figures, 3, 6);
         }
 
         sheet.SheetView.FreezeRows(headerRow);
-        Print(sheet, headerRow, headerRow);
+        Print(sheet, groupRow, headerRow);
+    }
+
+    /// <summary>A vendor's target days, days sold, and days missed in red, or a faint dash for none.</summary>
+    private static void PutDays(IXLWorksheet sheet, int row, int targetDays, int daysSold)
+    {
+        Put(sheet.Cell(row, 3), targetDays);
+        sheet.Cell(row, 3).Style.Font.FontColor = Faint;
+        Put(sheet.Cell(row, 4), daysSold, CountOrDash);
+        var missed = Math.Max(0, targetDays - daysSold);
+        var cell = sheet.Cell(row, 5);
+        Put(cell, missed, CountOrDash);
+        cell.Style.Font.FontColor = missed > 0 ? Down : Faint;
+        if (missed > 0)
+        {
+            cell.Style.Font.Bold = true;
+        }
     }
 
     // ── The new Shamiso flavours ───────────────────────────────────────────────────────────
 
+    /// <summary>
+    /// The followed products at the shops: each shop's units of each flavour, on the day and to date, then
+    /// every flavour at every shop together each day against the month's units target, and to date.
+    /// </summary>
     private static void ProductLines(XLWorkbook workbook, SalesTrackerReport tracker, Labels labels)
     {
         var lines = tracker.ProductLines;
         var count = lines.Products.Count;
-        var lastCol = 1 + (count + 1) * 3;
+        var tableCol = 1 + (count + 1) * 3 + 1;
+        var lastCol = Math.Max(tableCol, 9);
         const int groupRow = 4;
         const int headerRow = 5;
 
         var sheet = NewSheet(workbook, "Shamiso");
         sheet.Column(1).Width = 28;
-        for (var group = 0; group <= count; group++)
-        {
-            sheet.Column(2 + group * 3).Width = 9;
-            sheet.Column(3 + group * 3).Width = 9;
-            sheet.Column(4 + group * 3).Width = 11;
-        }
+        sheet.Columns(2, lastCol).Width = 11;
 
         var (prefix, names) = SalesTrackerEmailBody.ShortNames(lines.Products.Select(product => product.Name).ToList());
-        TitleBar(sheet, lastCol, $"{lines.Name.ToUpperInvariant()} · {labels.Period.ToUpperInvariant()}", labels.Stamp);
-        Note(sheet, 2, lastCol, $"Units{(prefix.Length > 0 ? $" of {prefix}" : string.Empty)} sold at every shop and vending centre"
+        TitleBar(sheet, lastCol, $"{lines.Name.ToUpperInvariant()} · SHOPS · {labels.Period.ToUpperInvariant()}", labels.Stamp);
+        Note(sheet, 2, lastCol, $"Units{(prefix.Length > 0 ? $" of {prefix}" : string.Empty)} sold at every shop"
             + (tracker.IsFinal ? " on the month's last day and over the month" : $" on {labels.DayShort} and over the month so far")
-            + ". Value is dollar sales to date before VAT.");
+            + ", against each shop's target for each flavour spread evenly over the month's days; then every flavour at every shop together each day "
+            + (lines.MonthUnitsTarget is { } target
+                ? $"against {labels.MonthOnly}'s {target.ToString("#,##0.##", Invariant)} units. To date is green at its target or above, amber from 90% and red below."
+                : "against its target, once one is set."));
         sheet.Row(3).Height = 6;
 
         var groups = names.Select((name, index) => (2 + index * 3, 4 + index * 3, name)).ToList();
-        groups.Add((2 + count * 3, lastCol, count == 1 ? "All" : "All flavours"));
-        Groups(sheet, groupRow, lastCol, [.. groups]);
+        groups.Add((2 + count * 3, tableCol, count == 1 ? "All" : "All flavours"));
+        Groups(sheet, groupRow, tableCol, [.. groups]);
 
-        var headings = new List<string> { "Outlet" };
+        var headings = new List<string> { "Shop" };
         for (var group = 0; group <= count; group++)
         {
-            headings.AddRange([labels.DayShort, "To date", "Value"]);
+            headings.AddRange([labels.DayShort, tracker.IsFinal ? "Month" : "To date", "Target to date"]);
         }
+
+        headings.Add("Achieved");
 
         var starts = groups.Select(group => group.Item1).ToArray();
         Headings(sheet, headerRow, leftThrough: 1, groupStarts: starts, [.. headings]);
+        sheet.Row(headerRow).Height = 28;
 
         var row = headerRow + 1;
         var figures = new List<int>();
-        foreach (var (title, business) in new[] { ("Shops", SaleBusinesses.Shops), ("Vending", SaleBusinesses.Vending) })
-        {
-            var outlets = lines.Outlets.Where(outlet => outlet.Business == business).ToList();
-            if (outlets.Count == 0)
-            {
-                continue;
-            }
-
-            Section(sheet, row++, lastCol, title);
-            foreach (var outlet in outlets)
-            {
-                figures.Add(row);
-                ProductRow(sheet, row++, lastCol, outlet, Band.None);
-            }
-
-            Spacer(sheet, row++);
-        }
-
-        // Any outlet of neither business still counts in the total, so it is listed too.
-        foreach (var outlet in lines.Outlets.Where(outlet => outlet.Business is not (SaleBusinesses.Shops or SaleBusinesses.Vending)))
+        foreach (var outlet in lines.Outlets.Where(outlet => outlet.Business == SaleBusinesses.Shops))
         {
             figures.Add(row);
-            ProductRow(sheet, row++, lastCol, outlet, Band.None);
+            ProductRow(sheet, row++, tableCol, outlet, Band.None);
         }
 
         figures.Add(row);
-        ProductRow(sheet, row, lastCol, lines.Total, Band.Grand);
+        ProductRow(sheet, row, tableCol, lines.ShopsTotal, Band.Grand);
         GroupRules(sheet, figures, starts);
+
+        // Every flavour at every shop together, each day against the target.
+        row += 2;
+        Caption(sheet, row++, lastCol, $"TARGET AGAINST SOLD · EVERY FLAVOUR AT EVERY SHOP · {labels.Period.ToUpperInvariant()}");
+        sheet.Row(row - 1).Height = 22;
+        Groups(sheet, row++, 9, (2, 5, "On the day"), (6, 9, tracker.IsFinal ? "The month" : "To date"));
+        Headings(sheet, row, leftThrough: 1, groupStarts: [2, 6],
+            "Date", "Target", "Sold", "Variance", "Achieved", "Target", "Sold", "Variance", "Achieved");
+        var unitsHeader = row;
+
+        var hasTarget = lines.MonthUnitsTarget is not null;
+        foreach (var day in lines.Days)
+        {
+            row++;
+            Row(sheet, row, 9, leftThrough: 1, Band.None);
+            var date = sheet.Cell(row, 1);
+            date.Value = day.Date;
+            date.Style.NumberFormat.Format = DayFormat;
+            date.Style.Alignment.Indent = 1;
+            PutTargetUnits(sheet.Cell(row, 2), day.Target);
+            PutUnits(sheet.Cell(row, 3), day.Units);
+            PutUnitsVariance(sheet.Cell(row, 4), day.Target is { } dayTarget ? day.Units - dayTarget : null);
+            PutAchieved(sheet.Cell(row, 5), day.Target is { } basis ? SalesTrackerBuilder.Percent(day.Units, basis) : null);
+            PutTargetUnits(sheet.Cell(row, 6), day.CumulativeTarget);
+            PutUnits(sheet.Cell(row, 7), day.CumulativeUnits);
+            PutUnitsVariance(sheet.Cell(row, 8), day.CumulativeTarget is { } owed ? day.CumulativeUnits - owed : null);
+            PutAchieved(sheet.Cell(row, 9), day.CumulativeTarget is { } toDate ? SalesTrackerBuilder.Percent(day.CumulativeUnits, toDate) : null);
+        }
+
+        GroupRules(sheet, Enumerable.Range(unitsHeader + 1, row - unitsHeader), 6);
+        row += 2;
+        Footnote(sheet, row, lastCol, hasTarget
+            ? "Achieved is green at 100% or more, amber from 90% and red below. Units count every sale, whatever its currency; vending is left out."
+            : $"No units target is set for {labels.Month}, so the units stand alone: set one under Reports → Sales Tracker → Targets. Vending is left out.");
+
         Print(sheet, groupRow, headerRow);
     }
 
@@ -844,49 +721,67 @@ internal static class SalesTrackerWorkbook
         for (var index = 0; index < outlet.Cells.Count; index++)
         {
             var cell = outlet.Cells[index];
-            PutUnits(sheet.Cell(row, 2 + index * 3), cell.DayUnits);
-            PutUnits(sheet.Cell(row, 3 + index * 3), cell.MonthUnits);
-            Put(sheet.Cell(row, 4 + index * 3), cell.MonthValueExclVat, MoneyOrDash);
-            if (cell.MonthValueExclVat == 0m)
-            {
-                sheet.Cell(row, 4 + index * 3).Style.Font.FontColor = Faint;
-            }
+            PutUnitsAgainst(sheet, row, 2 + index * 3, cell.DayUnits, cell.MonthUnits, cell.TargetToDate);
         }
 
         var all = 2 + outlet.Cells.Count * 3;
-        PutUnits(sheet.Cell(row, all), outlet.DayUnits);
-        PutUnits(sheet.Cell(row, all + 1), outlet.MonthUnits);
-        Put(sheet.Cell(row, all + 2), outlet.MonthValueExclVat, MoneyOrDash);
-        if (outlet.MonthValueExclVat == 0m)
+        PutUnitsAgainst(sheet, row, all, outlet.DayUnits, outlet.MonthUnits, outlet.TargetToDate);
+        PutAchieved(sheet.Cell(row, all + 3), outlet.TargetToDate is { } due ? SalesTrackerBuilder.Percent(outlet.MonthUnits, due) : null);
+    }
+
+    /// <summary>The day's units, the units to date coloured against the target to date, and the target to date.</summary>
+    private static void PutUnitsAgainst(IXLWorksheet sheet, int row, int column, decimal dayUnits, decimal monthUnits, decimal? targetToDate)
+    {
+        PutUnits(sheet.Cell(row, column), dayUnits);
+        PutUnits(sheet.Cell(row, column + 1), monthUnits);
+        if (targetToDate is > 0m and var due)
         {
-            sheet.Cell(row, all + 2).Style.Font.FontColor = Faint;
+            sheet.Cell(row, column + 1).Style.Font.FontColor = Tone(monthUnits / due * 100m);
+        }
+
+        PutTargetUnits(sheet.Cell(row, column + 2), targetToDate);
+    }
+
+    private static void PutTargetUnits(IXLCell cell, decimal? units)
+    {
+        Put(cell, units, CountOrDash);
+        cell.Style.Font.FontColor = Muted;
+    }
+
+    private static void PutUnitsVariance(IXLCell cell, decimal? value)
+    {
+        Put(cell, value, SignedUnits);
+        if (value is { } variance && variance != 0m)
+        {
+            cell.Style.Font.FontColor = variance > 0m ? Up : Down;
         }
     }
 
     // ── Top products ───────────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// The best sellers by dollar sales before VAT: every shop together and then each shop, every vending
-    /// centre together and then each centre. Each list ends with the rest of the products and the total.
+    /// The few products that sell four in five of the units, best first: every shop together and then each
+    /// shop, every vending centre together and then each centre. Each list ends with the rest and the total.
     /// </summary>
     private static void TopProducts(XLWorkbook workbook, SalesTrackerReport tracker, Labels labels)
     {
-        // A rank · B code · C product · D–E the day · F–H the month.
-        const int lastCol = 8;
+        // A rank · B code · C product · D the day · E–G the month.
+        const int lastCol = 7;
         const int groupRow = 4;
         const int headerRow = 5;
         var top = tracker.TopProducts;
+        var cover = top.CoveragePercent.ToString("0.#", Invariant);
 
         var sheet = NewSheet(workbook, "Top products");
-        Widths(sheet, 6, 11, 44, 10, 12, 11, 13, 10);
-        TitleBar(sheet, lastCol, $"TOP PRODUCTS · {labels.Period.ToUpperInvariant()}", labels.Stamp);
-        Note(sheet, 2, lastCol, $"The {top.Size} best sellers by dollar sales before VAT over the month{(tracker.IsFinal ? string.Empty : " so far")}: "
-            + "every shop together, then each shop; every vending centre together, then each centre. Share is a product's part of the sales "
-            + "in its list. Units count every sale, whatever its currency. Before VAT, so these come to less than the takings on the Summary.");
+        Widths(sheet, 6, 11, 46, 11, 12, 10, 12);
+        TitleBar(sheet, lastCol, $"TOP PRODUCTS BY UNITS · {labels.Period.ToUpperInvariant()}", labels.Stamp);
+        Note(sheet, 2, lastCol, $"The products that sell {cover}% of the units over the month{(tracker.IsFinal ? string.Empty : " so far")}, best seller "
+            + "first: every shop together, then each shop; every vending centre together, then each centre. Share is a product's part of the units "
+            + "in its list; running is its share and every better seller's together. Units count every sale, whatever its currency.");
         sheet.Row(3).Height = 6;
 
-        Groups(sheet, groupRow, lastCol, (4, 5, labels.DayShort), (6, lastCol, tracker.IsFinal ? "The month" : "Month to date"));
-        Headings(sheet, headerRow, leftThrough: 3, groupStarts: [4, 6], "#", "Code", "Product", "Units", "Sales", "Units", "Sales", "Share");
+        Groups(sheet, groupRow, lastCol, (4, 4, labels.DayShort), (5, lastCol, tracker.IsFinal ? "The month" : "Month to date"));
+        Headings(sheet, headerRow, leftThrough: 3, groupStarts: [4, 5], "#", "Code", "Product", "Units", "Units", "Share", "Running");
 
         var row = headerRow + 1;
         var figures = new List<int>();
@@ -896,17 +791,17 @@ internal static class SalesTrackerWorkbook
             Spacer(sheet, row++);
             foreach (var ranking in top.Rankings.Where(ranking => ranking.Business == business))
             {
-                row = RankingBlock(sheet, row, lastCol, ranking, figures);
+                row = RankingBlock(sheet, row, lastCol, ranking, cover, figures);
             }
         }
 
-        GroupRules(sheet, figures, 4, 6);
+        GroupRules(sheet, figures, 4, 5);
         sheet.SheetView.FreezeRows(headerRow);
         Print(sheet, groupRow, headerRow);
     }
 
     /// <summary>One list: its outlet's name, the best sellers, the rest, and the total. Returns the row after it.</summary>
-    private static int RankingBlock(IXLWorksheet sheet, int row, int lastCol, SalesTrackerProductRanking ranking, List<int> figures)
+    private static int RankingBlock(IXLWorksheet sheet, int row, int lastCol, SalesTrackerProductRanking ranking, string cover, List<int> figures)
     {
         var head = sheet.Range(row, 1, row, lastCol);
         head.Style.Border.BottomBorder = XLBorderStyleValues.Thin;
@@ -916,7 +811,11 @@ internal static class SalesTrackerWorkbook
         var title = sheet.Cell(row, 1).CreateRichText();
         title.AddText(ranking.Label).SetBold().SetFontSize(10.5).SetFontColor(Ink);
         var together = ranking.Business == SaleBusinesses.Vending ? "every centre together" : "every shop together";
-        title.AddText($"   {(ranking.Code.Length > 0 ? ranking.Code : together)}").SetFontSize(9).SetFontColor(Faint);
+        var few = ranking.Products.Count > 0 && ranking.ProductCount > 0
+            ? $" · {ranking.Products.Count.ToString("N0", Invariant)} of {ranking.ProductCount.ToString("N0", Invariant)} products "
+              + $"({SalesTrackerBuilder.Percent(ranking.Products.Count, ranking.ProductCount)?.ToString("0", Invariant)}%) sell {cover}% of the units"
+            : string.Empty;
+        title.AddText($"   {(ranking.Code.Length > 0 ? ranking.Code : together)}{few}").SetFontSize(9).SetFontColor(Faint);
         row++;
 
         if (ranking.Products.Count == 0)
@@ -939,15 +838,15 @@ internal static class SalesTrackerWorkbook
             Faded(sheet.Cell(row, 2), product.ItemCode);
             sheet.Cell(row, 3).Value = product.Name;
             PutUnits(sheet.Cell(row, 4), product.DayUnits);
-            PutFaintZero(sheet.Cell(row, 5), product.DayValueExclVat);
-            PutUnits(sheet.Cell(row, 6), product.MonthUnits);
-            PutFaintZero(sheet.Cell(row, 7), product.MonthValueExclVat);
-            Put(sheet.Cell(row, 8), product.SharePercent, Percent);
+            PutUnits(sheet.Cell(row, 5), product.MonthUnits);
+            Put(sheet.Cell(row, 6), product.SharePercent, Percent);
+            Put(sheet.Cell(row, 7), product.CumulativeSharePercent, Percent);
+            sheet.Cell(row, 7).Style.Font.FontColor = Muted;
             row++;
         }
 
         // A bar behind each share, so the list reads at a glance.
-        sheet.Range(first, 8, row - 1, 8).AddConditionalFormat().DataBar(ShareBar).Minimum(XLCFContentType.Number, 0).HighestValue();
+        sheet.Range(first, 6, row - 1, 6).AddConditionalFormat().DataBar(ShareBar).Minimum(XLCFContentType.Number, 0).HighestValue();
 
         var others = ranking.ProductCount - ranking.Products.Count;
         if (others > 0)
@@ -958,12 +857,10 @@ internal static class SalesTrackerWorkbook
             var rest = sheet.Cell(row, 3);
             rest.Value = others == 1 ? "1 other product" : $"{others.ToString("N0", Invariant)} other products";
             rest.Style.Font.Italic = true;
-            var monthValue = ranking.MonthValueExclVat - ranking.Products.Sum(product => product.MonthValueExclVat);
+            var monthUnits = ranking.MonthUnits - ranking.Products.Sum(product => product.MonthUnits);
             PutUnits(sheet.Cell(row, 4), ranking.DayUnits - ranking.Products.Sum(product => product.DayUnits));
-            PutFaintZero(sheet.Cell(row, 5), ranking.DayValueExclVat - ranking.Products.Sum(product => product.DayValueExclVat));
-            PutUnits(sheet.Cell(row, 6), ranking.MonthUnits - ranking.Products.Sum(product => product.MonthUnits));
-            PutFaintZero(sheet.Cell(row, 7), monthValue);
-            Put(sheet.Cell(row, 8), SalesTrackerBuilder.Percent(monthValue, ranking.MonthValueExclVat), Percent);
+            PutUnits(sheet.Cell(row, 5), monthUnits);
+            Put(sheet.Cell(row, 6), SalesTrackerBuilder.Percent(monthUnits, ranking.MonthUnits), Percent);
             row++;
         }
 
@@ -971,10 +868,8 @@ internal static class SalesTrackerWorkbook
         Row(sheet, row, lastCol, leftThrough: 3, Band.Total);
         sheet.Cell(row, 3).Value = ranking.ProductCount == 1 ? "1 product" : $"All {ranking.ProductCount.ToString("N0", Invariant)} products";
         PutUnits(sheet.Cell(row, 4), ranking.DayUnits);
-        PutFaintZero(sheet.Cell(row, 5), ranking.DayValueExclVat);
-        PutUnits(sheet.Cell(row, 6), ranking.MonthUnits);
-        Put(sheet.Cell(row, 7), ranking.MonthValueExclVat, Money);
-        Put(sheet.Cell(row, 8), ranking.MonthValueExclVat > 0m ? 100m : null, Percent);
+        PutUnits(sheet.Cell(row, 5), ranking.MonthUnits);
+        Put(sheet.Cell(row, 6), ranking.MonthUnits > 0m ? 100m : null, Percent);
         Spacer(sheet, row + 1);
         return row + 2;
     }
@@ -1018,7 +913,68 @@ internal static class SalesTrackerWorkbook
         }
 
         TargetRow(sheet, row, lastCol, tracker.GrandTotal, Band.Grand);
+        row = VendorTargets(sheet, row + 2, lastCol, tracker);
+        UnitsTargets(sheet, row, tracker, labels);
         Print(sheet, headerRow, headerRow);
+    }
+
+    /// <summary>Each vending centre's vendors and the even target each is given. Returns the row after it.</summary>
+    private static int VendorTargets(IXLWorksheet sheet, int row, int lastCol, SalesTrackerReport tracker)
+    {
+        var centres = tracker.Productivity.Where(centre => centre.VendorCount is not null).ToList();
+        if (centres.Count == 0)
+        {
+            return row;
+        }
+
+        Caption(sheet, row++, lastCol, "VENDORS · EVERY VENDOR THE SAME TARGET");
+        Headings(sheet, row++, leftThrough: 2, groupStarts: [], "Centre", "Code", "Vendors", "Centre's month", "Vendor's month", "Days worked", "Vendor-day");
+        var workingDays = tracker.DaysInMonth * SalesTrackerBuilder.VendorWorkingDaysPerWeek / 7m;
+        foreach (var centre in centres)
+        {
+            var band = centre.Code.Length == 0 ? Band.Total : Band.None;
+            Row(sheet, row, lastCol, leftThrough: 2, band);
+            Label(sheet.Cell(row, 1), centre.Label, band);
+            Faded(sheet.Cell(row, 2), centre.Code);
+            Put(sheet.Cell(row, 3), centre.VendorCount);
+            var outlet = centre.Code.Length == 0 ? tracker.VendingTotal : tracker.Vending.FirstOrDefault(candidate => candidate.Code == centre.Code);
+            Put(sheet.Cell(row, 4), outlet?.TargetInclVat, Money);
+            Put(sheet.Cell(row, 5), centre.TargetPerVendorMonth, Money);
+            Put(sheet.Cell(row, 6), decimal.Round(workingDays, 1), OneDecimal);
+            Put(sheet.Cell(row, 7), centre.TargetPerVendorDay, Money);
+            row++;
+        }
+
+        return row + 1;
+    }
+
+    /// <summary>Each shop's units target for each followed product, as set for the month.</summary>
+    private static void UnitsTargets(IXLWorksheet sheet, int row, SalesTrackerReport tracker, Labels labels)
+    {
+        var lines = tracker.ProductLines;
+        if (lines.MonthUnitsTarget is null)
+        {
+            return;
+        }
+
+        var count = lines.Products.Count;
+        var lastCol = Math.Max(count + 2, 7);
+        var (_, names) = SalesTrackerEmailBody.ShortNames(lines.Products.Select(product => product.Name).ToList());
+        Caption(sheet, row++, lastCol, $"{lines.Name.ToUpperInvariant()} · UNITS FOR {labels.Month.ToUpperInvariant()}");
+        Headings(sheet, row++, leftThrough: 1, groupStarts: [], ["Shop", .. names, "All"]);
+        foreach (var outlet in lines.Outlets.Where(outlet => outlet.Business == SaleBusinesses.Shops && outlet.MonthTarget is not null).Append(lines.ShopsTotal))
+        {
+            var band = outlet.Code.Length == 0 ? Band.Total : Band.None;
+            Row(sheet, row, count + 2, leftThrough: 1, band);
+            Label(sheet.Cell(row, 1), outlet.Label, band);
+            for (var index = 0; index < count; index++)
+            {
+                Put(sheet.Cell(row, 2 + index), outlet.Cells[index].MonthTarget, CountOrDash);
+            }
+
+            Put(sheet.Cell(row, count + 2), outlet.MonthTarget, CountOrDash);
+            row++;
+        }
     }
 
     private static void TargetRow(IXLWorksheet sheet, int row, int lastCol, SalesTrackerOutlet outlet, Band band)
@@ -1321,6 +1277,17 @@ internal static class SalesTrackerWorkbook
         cell.Style.NumberFormat.Format = format;
     }
 
+    private static void Put(IXLCell cell, int? value, string format)
+    {
+        if (value is not { } number)
+        {
+            return;
+        }
+
+        cell.Value = number;
+        cell.Style.NumberFormat.Format = format;
+    }
+
     private static void Put(IXLCell cell, int? value)
     {
         if (value is not { } number)
@@ -1402,10 +1369,9 @@ internal static class SalesTrackerWorkbook
         _ => Down
     };
 
-    private static string Hex(XLColor color) => $"{color.Color.R:X2}{color.Color.G:X2}{color.Color.B:X2}";
-
-    /// <summary>A name cut to fit a chart's axis.</summary>
-    private static string Shorten(string text, int length) => text.Length <= length ? text : $"{text[..(length - 1)].TrimEnd()}…";
+    /// <summary>An average as a percentage of its target; null when either is missing.</summary>
+    private static decimal? Against(decimal? value, decimal? target) =>
+        value is { } shown && target is > 0m and var basis ? SalesTrackerBuilder.Percent(shown, basis) : null;
 
     private static string Usd(decimal amount) => $"${amount.ToString("N0", Invariant)}";
 

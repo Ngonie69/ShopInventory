@@ -54,6 +54,12 @@ public class CounterMonthTargetEntity
     /// <summary>The days the daily target is the month's target divided by, 1 to 31.</summary>
     public int TargetDays { get; set; }
 
+    /// <summary>
+    /// A vending centre's vendors as management counts them for the month; none on a shop. Every vendor is
+    /// given the same share of the centre's target.
+    /// </summary>
+    public int? Vendors { get; set; }
+
     /// <summary>The order the outlet is listed in within its line of business.</summary>
     public int SortOrder { get; set; }
 

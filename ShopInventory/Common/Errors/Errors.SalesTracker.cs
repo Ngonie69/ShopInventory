@@ -37,6 +37,18 @@ public static partial class Errors
         public static Error TargetTooLarge(string label) =>
             Error.Validation("SalesTracker.TargetTooLarge", $"{label}: a month target above {MaximumMonthTarget:N0} is more than the whole business sells. Check the figure.");
 
+        /// <summary>The most units a month's followed-products target may be.</summary>
+        public const decimal MaximumMonthUnits = 10_000_000m;
+
+        public static readonly Error UnitsTargetOutOfRange =
+            Error.Validation("SalesTracker.UnitsTargetOutOfRange", $"A units target must be more than nothing and no more than {MaximumMonthUnits:N0}. Leave it empty for none.");
+
+        /// <summary>The most vendors a vending centre may be counted as having.</summary>
+        public const int MaximumVendors = 10_000;
+
+        public static Error VendorsOutOfRange(string label) =>
+            Error.Validation("SalesTracker.VendorsOutOfRange", $"{label}: the vendors must be between 1 and {MaximumVendors:N0}. Leave it empty for none.");
+
         public static Error BeforeVatAboveWithVat(string label) =>
             Error.Validation("SalesTracker.BeforeVatAboveWithVat", $"{label}: the target before VAT is more than the target with VAT. Check the two figures.");
 
