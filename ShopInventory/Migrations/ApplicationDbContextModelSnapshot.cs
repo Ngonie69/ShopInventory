@@ -6134,6 +6134,130 @@ namespace ShopInventory.Migrations
                     b.ToTable("QuotationLines", (string)null);
                 });
 
+            modelBuilder.Entity("ShopInventory.Models.Entities.RepBudgetChainEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("RepUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedByName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.HasIndex("RepUserId");
+
+                    b.ToTable("RepBudgetChains", (string)null);
+                });
+
+            modelBuilder.Entity("ShopInventory.Models.Entities.RepBudgetMonthEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Budget")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("Month")
+                        .HasColumnType("date");
+
+                    b.Property<int>("StoreId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedByName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Month");
+
+                    b.HasIndex("StoreId", "Month")
+                        .IsUnique();
+
+                    b.ToTable("RepBudgetMonths", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_RepBudgetMonths_Budget_NotNegative", "\"Budget\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("ShopInventory.Models.Entities.RepBudgetStoreEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CardCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<int>("ChainId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CardCode");
+
+                    b.HasIndex("ChainId", "Label")
+                        .IsUnique();
+
+                    b.ToTable("RepBudgetStores", (string)null);
+                });
+
             modelBuilder.Entity("ShopInventory.Models.Entities.ReportProductGroupEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -10720,6 +10844,28 @@ namespace ShopInventory.Migrations
                     b.Navigation("Quotation");
                 });
 
+            modelBuilder.Entity("ShopInventory.Models.Entities.RepBudgetMonthEntity", b =>
+                {
+                    b.HasOne("ShopInventory.Models.Entities.RepBudgetStoreEntity", "Store")
+                        .WithMany("Budgets")
+                        .HasForeignKey("StoreId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Store");
+                });
+
+            modelBuilder.Entity("ShopInventory.Models.Entities.RepBudgetStoreEntity", b =>
+                {
+                    b.HasOne("ShopInventory.Models.Entities.RepBudgetChainEntity", "Chain")
+                        .WithMany("Stores")
+                        .HasForeignKey("ChainId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Chain");
+                });
+
             modelBuilder.Entity("ShopInventory.Models.Entities.ReportProductGroupMemberEntity", b =>
                 {
                     b.HasOne("ShopInventory.Models.Entities.ReportProductGroupEntity", "Group")
@@ -11308,6 +11454,16 @@ namespace ShopInventory.Migrations
             modelBuilder.Entity("ShopInventory.Models.Entities.QuotationEntity", b =>
                 {
                     b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("ShopInventory.Models.Entities.RepBudgetChainEntity", b =>
+                {
+                    b.Navigation("Stores");
+                });
+
+            modelBuilder.Entity("ShopInventory.Models.Entities.RepBudgetStoreEntity", b =>
+                {
+                    b.Navigation("Budgets");
                 });
 
             modelBuilder.Entity("ShopInventory.Models.Entities.ReportProductGroupEntity", b =>

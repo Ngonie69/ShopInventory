@@ -233,6 +233,9 @@ public static class AuditActions
     public const string SaveCounterMonthTargets = "SaveCounterMonthTargets";
     public const string UpdateSalesTrackerEmailSchedule = "UpdateSalesTrackerEmailSchedule";
     public const string SendSalesTrackerEmail = "SendSalesTrackerEmail";
+    public const string SaveRepBudgetChain = "SaveRepBudgetChain";
+    public const string UpdateRepBudgetEmailSchedule = "UpdateRepBudgetEmailSchedule";
+    public const string SendRepBudgetEmail = "SendRepBudgetEmail";
 
     // Timesheet actions
     public const string CheckIn = "CheckIn";

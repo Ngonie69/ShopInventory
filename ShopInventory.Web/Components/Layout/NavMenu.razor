@@ -982,6 +982,17 @@
                                 </AuthorizeView>
                             </Authorized>
                         </AuthorizeView>
+                        @* Key-account budgets: a rep reads their own chains, admins and managers every rep. *@
+                        <AuthorizeView Roles="Admin,Manager,SalesRep" Context="repBudgetsCtx">
+                            <Authorized>
+                                <NavLink class="snav-link" href="/reports/rep-budgets" Match="NavLinkMatch.All">
+                                    <span class="snav-icon">
+                                        <i class="ph ph-chart-bar-horizontal" aria-hidden="true"></i>
+                                    </span>
+                                    <span class="snav-text">Rep Budgets</span>
+                                </NavLink>
+                            </Authorized>
+                        </AuthorizeView>
                         @* A rep's copy is scoped to one business partner they pick; the page
                            requires the choice before it will load. *@
                         <AuthorizeView Roles="@UserRoles.OrderFulfillmentReportRoles" Context="fulfillmentCtx">
