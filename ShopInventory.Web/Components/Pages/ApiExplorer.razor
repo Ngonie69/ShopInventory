@@ -418,9 +418,9 @@ new("PUT", "/api/Quotation/{id}", "Update"),
 new("POST", "/api/Quotation/{id}/apply-standard-vat", "Apply standard VAT"),
 new("POST", "/api/Quotation/{id}/approve", "Approve"),
 new("POST", "/api/Quotation/{id}/convert-to-sales-order", "Convert to sales order"),
-new("POST", "/api/Quotation/sap/{docEntry}/convert-to-sales-order", "Convert SAP quotation to sales order"),
 new("PUT", "/api/Quotation/{id}/reprice", "Reprice"),
-new("PATCH", "/api/Quotation/{id}/status", "Update status")
+new("PATCH", "/api/Quotation/{id}/status", "Update status"),
+new("POST", "/api/Quotation/sap/{docEntry}/convert-to-sales-order", "Convert SAP quotation to sales order")
 }
 },
 new ApiModule
@@ -459,6 +459,21 @@ Modules = new List<ApiModule>
 {
 new ApiModule
 {
+Name = "Count Variance",
+BasePath = "/api/count-variance",
+Description = "What an SAP inventory count — or every van's — came up short or over, valued at selling price excluding VAT.",
+Icon = Icons.Material.Filled.Inventory,
+Color = Color.Secondary,
+Methods = new[] { "GET" },
+Endpoints = new List<ApiEndpoint>
+{
+new("GET", "/api/count-variance/{documentEntry}", "One count's variance, valued at the van sales price list"),
+new("GET", "/api/count-variance/documents", "SAP inventory counts, newest first"),
+new("GET", "/api/count-variance/vans", "Every van's latest count in a date range, consolidated")
+}
+},
+new ApiModule
+{
 Name = "Crates",
 BasePath = "/api/crates",
 Description = "11 endpoints under /api/crates.",
@@ -478,6 +493,27 @@ new("POST", "/api/crates/pods/validate-bulk", "Validate bulk PODs"),
 new("POST", "/api/crates/transactions/{crateTransactionId}/grvs", "Create GRV"),
 new("POST", "/api/crates/transactions/{crateTransactionId}/pods", "Upload crate POD"),
 new("POST", "/api/crates/transactions/ensure-invoice", "Ensure invoice transaction")
+}
+},
+new ApiModule
+{
+Name = "Factory Transfer",
+BasePath = "/api/factory-transfers",
+Description = "Production releasing stock to dispatch, and dispatch returning it, through FSRW.",
+Icon = Icons.Material.Filled.Dns,
+Color = Color.Info,
+Methods = new[] { "GET", "POST" },
+Endpoints = new List<ApiEndpoint>
+{
+new("GET", "/api/factory-transfers", "Get all"),
+new("GET", "/api/factory-transfers/{id}", "Get by ID"),
+new("GET", "/api/factory-transfers/depot-orders", "Get depot orders"),
+new("GET", "/api/factory-transfers/options", "Get options"),
+new("POST", "/api/factory-transfers", "Send"),
+new("POST", "/api/factory-transfers/{id}/cancel", "Cancel"),
+new("POST", "/api/factory-transfers/{id}/decision", "Decide"),
+new("POST", "/api/factory-transfers/{id}/recall", "Recall"),
+new("POST", "/api/factory-transfers/{id}/retry", "Retry")
 }
 },
 new ApiModule
@@ -581,6 +617,22 @@ new("GET", "/api/Product/warehouse/{warehouseCode}/paged", "Get warehouse produc
 },
 new ApiModule
 {
+Name = "SAP-Held Transfers",
+BasePath = "/api/sap-transfer-approvals",
+Description = "Inventory transfers keyed in SAP and approved there that nobody added: list them, read one with its batch picks, and add it as the real transfer.",
+Icon = Icons.Material.Filled.Dns,
+Color = Color.Success,
+Methods = new[] { "GET", "POST" },
+Endpoints = new List<ApiEndpoint>
+{
+new("GET", "/api/sap-transfer-approvals", "Approved transfer and transfer request drafts waiting to be added, scoped to the caller's warehouses; filter by kind, warehouse, from/to, created day, attachment or draft number"),
+new("GET", "/api/sap-transfer-approvals/{draftEntry}", "One draft, transfer or request, with its lines, batch picks, approvals and copied-from request"),
+new("POST", "/api/sap-transfer-approvals/{draftEntry}/add", "Add the approved draft as the inventory transfer, or as the transfer request it describes"),
+new("POST", "/api/sap-transfer-approvals/requests/{code}/decision", "Decide")
+}
+},
+new ApiModule
+{
 Name = "Stock",
 BasePath = "/api/Stock",
 Description = "Real-time stock levels and warehouse inventory monitoring.",
@@ -599,6 +651,24 @@ new("GET", "/api/Stock/warehouse/{warehouseCode}/paged", "Get warehouse stock wi
 new("GET", "/api/Stock/warehouse/{warehouseCode}/sales", "Get warehouse sales for a date range"),
 new("GET", "/api/Stock/warehouses", "Get all warehouses"),
 new("POST", "/api/Stock/warehouse/{warehouseCode}/sales", "Get sales in warehouse post")
+}
+},
+new ApiModule
+{
+Name = "Stock Write Off",
+BasePath = "/api/stock-write-offs",
+Description = "Counted stock issued out of a warehouse in SAP as a goods issue, and the till requests posted or turned down by id.",
+Icon = Icons.Material.Filled.Api,
+Color = Color.Secondary,
+Methods = new[] { "GET", "POST" },
+Endpoints = new List<ApiEndpoint>
+{
+new("GET", "/api/stock-write-offs", "List write-offs, newest first, by status"),
+new("GET", "/api/stock-write-offs/{id}", "Get by ID"),
+new("GET", "/api/stock-write-offs/reasons", "Write-off reasons"),
+new("POST", "/api/stock-write-offs", "Write stock off a warehouse"),
+new("POST", "/api/stock-write-offs/{id}/post", "Post a till request or failed write-off to SAP"),
+new("POST", "/api/stock-write-offs/{id}/reject", "Turn a till request or failed write-off down")
 }
 }
 }
@@ -737,6 +807,26 @@ new("GET", "/api/credit-control/over-limit", "Get over limit accounts")
 },
 new ApiModule
 {
+Name = "Customer Document Deliveries",
+BasePath = "/api/customer-document-deliveries",
+Description = "Invoices sent to customers on WhatsApp: queue a send, resend or withdraw one, and the administrators' log and switches.",
+Icon = Icons.Material.Filled.Bolt,
+Color = Color.Info,
+Methods = new[] { "GET", "POST", "PUT" },
+Endpoints = new List<ApiEndpoint>
+{
+new("GET", "/api/customer-document-deliveries", "One invoice's WhatsApp sends, numbers masked"),
+new("GET", "/api/customer-document-deliveries/invoices/{docEntry}/preview", "The PDF and caption a send would carry, or why it cannot go yet"),
+new("GET", "/api/customer-document-deliveries/log", "Every send, newest first (Admin)"),
+new("GET", "/api/customer-document-deliveries/status", "The session, today's sends against the caps, and what waits (Admin)"),
+new("POST", "/api/customer-document-deliveries/{id}/cancel", "Withdraw a send that has not started"),
+new("POST", "/api/customer-document-deliveries/{id}/retry", "Send again as a new row"),
+new("POST", "/api/customer-document-deliveries/invoices/{docEntry}", "Queue an invoice for WhatsApp"),
+new("PUT", "/api/customer-document-deliveries/settings", "Session, automatic sending and its daily cap (Admin)")
+}
+},
+new ApiModule
+{
 Name = "Customer Portal",
 BasePath = "/api/CustomerPortal",
 Description = "Password hashing helper. Portal accounts themselves are managed on the Customer Portal Management page, not through this API.",
@@ -746,6 +836,27 @@ Methods = new[] { "POST" },
 Endpoints = new List<ApiEndpoint>
 {
 new("POST", "/api/CustomerPortal/generate-hash", "Generate a password hash (development only)")
+}
+},
+new ApiModule
+{
+Name = "Customer WhatsApp Numbers",
+BasePath = "/api/customer-whatsapp-contacts",
+Description = "The WhatsApp numbers customers gave for their documents, kept with their consent and opt-out.",
+Icon = Icons.Material.Filled.Api,
+Color = Color.Success,
+Methods = new[] { "DELETE", "GET", "POST", "PUT" },
+Endpoints = new List<ApiEndpoint>
+{
+new("GET", "/api/customer-whatsapp-contacts", "A customer's WhatsApp numbers"),
+new("GET", "/api/customer-whatsapp-contacts/{id}", "Get detail"),
+new("GET", "/api/customer-whatsapp-contacts/phone-check", "Normalise a typed number and say whether it is opted out"),
+new("GET", "/api/customer-whatsapp-contacts/register", "Get register"),
+new("POST", "/api/customer-whatsapp-contacts", "Save a number, with consent"),
+new("DELETE", "/api/customer-whatsapp-contacts/{id}", "Take a number off the customer"),
+new("PUT", "/api/customer-whatsapp-contacts/{id}", "Rename it, or switch automatic invoices"),
+new("POST", "/api/customer-whatsapp-contacts/{id}/check", "Ask WhatsApp whether the number has an account"),
+new("POST", "/api/customer-whatsapp-contacts/{id}/opt-out", "Stop every document to the number")
 }
 },
 new ApiModule
@@ -784,6 +895,23 @@ Endpoints = new List<ApiEndpoint>
 new("GET", "/api/Statement/{cardCode}", "Get customer statement"),
 new("GET", "/api/Statement/{cardCode}/pdf", "Download statement as PDF"),
 new("GET", "/api/Statement/generate/{cardCode}", "Generate statement PDF")
+}
+},
+new ApiModule
+{
+Name = "Vending Cash-ups",
+BasePath = "/api/vending/cash-ups",
+Description = "A vending cashier's end-of-day count held against their sales, and its approval.",
+Icon = Icons.Material.Filled.Bolt,
+Color = Color.Success,
+Methods = new[] { "GET", "POST", "PUT" },
+Endpoints = new List<ApiEndpoint>
+{
+new("GET", "/api/vending/cash-ups", "Every cashier-day in a range: expected, counted, banked, variance, status"),
+new("GET", "/api/vending/cash-ups/sheet", "One cashier's day for the capture form, counted or not"),
+new("PUT", "/api/vending/cash-ups", "Key or re-key a count (Admin, Cashier)"),
+new("POST", "/api/vending/cash-ups/{id}/approve", "Approve a count (Admin who did not key it)"),
+new("POST", "/api/vending/cash-ups/{id}/query", "Send a count back with a question (Admin)")
 }
 },
 new ApiModule
@@ -888,6 +1016,39 @@ new("POST", "/api/Backup/reset-database", "Reset database")
 },
 new ApiModule
 {
+Name = "Daily Incoming Payments",
+BasePath = "/api/daily-incoming-payments",
+Description = "The day's incoming payment per business partner, its invoices, and the G/L accounts it posts to.",
+Icon = Icons.Material.Filled.Dns,
+Color = Color.Secondary,
+Methods = new[] { "GET", "PUT" },
+Endpoints = new List<ApiEndpoint>
+{
+new("GET", "/api/daily-incoming-payments", "Daily payments for a range of trading days"),
+new("GET", "/api/daily-incoming-payments/{id}", "One payment with the invoices it settles"),
+new("GET", "/api/daily-incoming-payments/gl-mappings", "Every partner's cash and electronic G/L accounts"),
+new("PUT", "/api/daily-incoming-payments/gl-mappings/{cardCode}", "Create or replace a partner's G/L accounts and recipients (Admin)"),
+new("PUT", "/api/daily-incoming-payments/gl-mappings/{cardCode}/active", "Switch one partner's daily payment on or off (Admin)")
+}
+},
+new ApiModule
+{
+Name = "Daily Sales on WhatsApp",
+BasePath = "/api/daily-sales-whatsapp",
+Description = "Yesterday's van sales by route and one shop's product quantities, sent each morning on WhatsApp.",
+Icon = Icons.Material.Filled.Bolt,
+Color = Color.Primary,
+Methods = new[] { "GET", "POST", "PUT" },
+Endpoints = new List<ApiEndpoint>
+{
+new("GET", "/api/daily-sales-whatsapp/preview", "The report for a day and its message text, without sending"),
+new("GET", "/api/daily-sales-whatsapp/settings", "Switch, numbers, shop, rows and what was last sent"),
+new("POST", "/api/daily-sales-whatsapp/send", "Send now, for a day and numbers or yesterday to the saved ones"),
+new("PUT", "/api/daily-sales-whatsapp/settings", "Save the switch, numbers, shop and rows")
+}
+},
+new ApiModule
+{
 Name = "Documents",
 BasePath = "/api/Document",
 Description = "Document template management and PDF generation.",
@@ -923,6 +1084,19 @@ new("POST", "/api/Document/templates/{id}/set-default", "Set default template")
 },
 new ApiModule
 {
+Name = "Live Transactions",
+BasePath = "/api/live-transactions",
+Description = "Sales, invoices, payments and fiscal activity as they happen, read as a feed from a point in time.",
+Icon = Icons.Material.Filled.Bolt,
+Color = Color.Success,
+Methods = new[] { "GET" },
+Endpoints = new List<ApiEndpoint>
+{
+new("GET", "/api/live-transactions/feed", "Activity since a time, oldest first")
+}
+},
+new ApiModule
+{
 Name = "Reports",
 BasePath = "/api/Report",
 Description = "Generate sales, inventory, and financial reports.",
@@ -951,6 +1125,42 @@ new("GET", "/api/Report/top-customers", "Get top customers"),
 new("GET", "/api/Report/top-products", "Get top selling products"),
 new("POST", "/api/Report/sales-performance/email", "Send sales performance email"),
 new("PUT", "/api/Report/sales-performance/schedule", "Update sales performance email schedule")
+}
+},
+new ApiModule
+{
+Name = "Report Product Groups",
+BasePath = "/api/report-product-groups",
+Description = "Named product groups the month-on-month report follows (Admin edits).",
+Icon = Icons.Material.Filled.Dns,
+Color = Color.Primary,
+Methods = new[] { "DELETE", "GET", "POST", "PUT" },
+Endpoints = new List<ApiEndpoint>
+{
+new("GET", "/api/report-product-groups", "List product groups with their members"),
+new("POST", "/api/report-product-groups", "Create a product group"),
+new("DELETE", "/api/report-product-groups/{id}", "Delete a product group"),
+new("PUT", "/api/report-product-groups/{id}", "Replace a product group and its members")
+}
+},
+new ApiModule
+{
+Name = "Sales Tracker",
+BasePath = "/api/sales-tracker",
+Description = "Each shop and vending centre against its month's target, day by day and cumulatively, and the daily and month-end emails that carry it. Administrator only.",
+Icon = Icons.Material.Filled.Dns,
+Color = Color.Success,
+Methods = new[] { "GET", "POST", "PUT" },
+Endpoints = new List<ApiEndpoint>
+{
+new("GET", "/api/sales-tracker", "The tracker up to a date (yesterday by default)"),
+new("GET", "/api/sales-tracker/email-preview", "Preview the tracker email"),
+new("GET", "/api/sales-tracker/email-schedule", "Get email schedule"),
+new("GET", "/api/sales-tracker/targets", "Get monthly targets"),
+new("GET", "/api/sales-tracker/workbook", "Download the tracker workbook"),
+new("POST", "/api/sales-tracker/email", "Send the tracker email now"),
+new("PUT", "/api/sales-tracker/email-schedule", "Update email schedule"),
+new("PUT", "/api/sales-tracker/targets", "Save monthly targets")
 }
 }
 }
@@ -1099,6 +1309,70 @@ new("POST", "/api/vansales/stock/position", "Report stock position")
 },
 new ApiModule
 {
+Name = "Van Sales Customer Accounts",
+BasePath = "/api/van-sales-customer-accounts",
+Description = "The sign-ins van sales customers order with: list them, give a shop one, or take it away. Admin and Cashier only.",
+Icon = Icons.Material.Filled.Bolt,
+Color = Color.Info,
+Methods = new[] { "GET", "POST" },
+Endpoints = new List<ApiEndpoint>
+{
+new("GET", "/api/van-sales-customer-accounts", "List customer accounts"),
+new("POST", "/api/van-sales-customer-accounts", "Give a customer a sign-in"),
+new("POST", "/api/van-sales-customer-accounts/{accountId}/deactivate", "Deactivate")
+}
+},
+new ApiModule
+{
+Name = "Van Sales Customer Auth",
+BasePath = "/api/van-sales-customer/auth",
+Description = "Sign-in for van sales customers ordering on their own phones, by password or a code sent to the phone.",
+Icon = Icons.Material.Filled.Api,
+Color = Color.Success,
+Methods = new[] { "POST" },
+Endpoints = new List<ApiEndpoint>
+{
+new("POST", "/api/van-sales-customer/auth/login", "Sign in"),
+new("POST", "/api/van-sales-customer/auth/logout", "Sign out"),
+new("POST", "/api/van-sales-customer/auth/otp/request", "Send a sign-in code"),
+new("POST", "/api/van-sales-customer/auth/otp/verify", "Sign in with a code"),
+new("POST", "/api/van-sales-customer/auth/token/refresh", "Refresh the session")
+}
+},
+new ApiModule
+{
+Name = "Van Sales Customer",
+BasePath = "/api/van-sales-customer",
+Description = "The signed-in van sales customer's own profile and catalogue in the ordering app, taken from the token.",
+Icon = Icons.Material.Filled.Dns,
+Color = Color.Warning,
+Methods = new[] { "GET", "POST" },
+Endpoints = new List<ApiEndpoint>
+{
+new("GET", "/api/van-sales-customer/catalogue", "Products the customer can order"),
+new("GET", "/api/van-sales-customer/profile", "Get profile"),
+new("POST", "/api/van-sales-customer/devices", "Register the phone for order notifications")
+}
+},
+new ApiModule
+{
+Name = "Van Sales Customer Orders",
+BasePath = "/api/van-sales-customer/orders",
+Description = "Orders van sales customers place for themselves: submit, read and cancel their own.",
+Icon = Icons.Material.Filled.Bolt,
+Color = Color.Primary,
+Methods = new[] { "GET", "POST" },
+Endpoints = new List<ApiEndpoint>
+{
+new("GET", "/api/van-sales-customer/orders", "The customer's orders"),
+new("GET", "/api/van-sales-customer/orders/{orderId}", "One order"),
+new("GET", "/api/van-sales-customer/orders/by-client-request/{clientRequestId}", "Find an order by the app's request ID"),
+new("POST", "/api/van-sales-customer/orders", "Place an order"),
+new("POST", "/api/van-sales-customer/orders/{orderId}/cancel", "Cancel an order")
+}
+},
+new ApiModule
+{
 Name = "Van Sales Reporting",
 BasePath = "/api/van-sales",
 Description = "Departure compliance, the call ledger, the selling routes and the areas each one works, for the /van-sales pages. Needs vansales.attendance.view; the routes and route-stops lists also answer to users.view or users.create_merchandiser_accounts, and editing either needs users.edit. The van invoices and credit notes need invoices.view instead.",
@@ -1136,6 +1410,21 @@ new("DELETE", "/api/van-sales/routes/{id}", "Delete route"),
 new("PUT", "/api/van-sales/routes/{id}", "Update a route"),
 new("PUT", "/api/van-sales/targets/{month}", "Save month targets"),
 new("PUT", "/api/van-sales/truck-days/{routeId}/{tradingDate}", "Save truck day entry")
+}
+},
+new ApiModule
+{
+Name = "Van Sales Orders",
+BasePath = "/api/van-sales-orders",
+Description = "Staff's side of customer orders: what to load on a route's van, record delivery, and convert to an SAP sales order.",
+Icon = Icons.Material.Filled.Api,
+Color = Color.Secondary,
+Methods = new[] { "GET", "POST" },
+Endpoints = new List<ApiEndpoint>
+{
+new("GET", "/api/van-sales-orders/route-load", "What to load for a route"),
+new("POST", "/api/van-sales-orders/{orderId}/convert", "Convert to an SAP sales order"),
+new("POST", "/api/van-sales-orders/{orderId}/delivery", "Record delivery")
 }
 }
 }
@@ -1210,6 +1499,19 @@ new("POST", "/api/Auth/register", "Register a new user")
 },
 new ApiModule
 {
+Name = "Call Timings",
+BasePath = "/api/call-timings",
+Description = "How long this API's own requests and its SAP Service Layer calls have been taking, from memory. Administrator only.",
+Icon = Icons.Material.Filled.Dns,
+Color = Color.Secondary,
+Methods = new[] { "GET" },
+Endpoints = new List<ApiEndpoint>
+{
+new("GET", "/api/call-timings", "Request and SAP call timings")
+}
+},
+new ApiModule
+{
 Name = "Exception Center",
 BasePath = "/api/exception-center",
 Description = "5 endpoints under /api/exception-center.",
@@ -1236,6 +1538,24 @@ Methods = new[] { "GET" },
 Endpoints = new List<ApiEndpoint>
 {
 new("GET", "/api/Health", "Liveness, readiness and dependency detail")
+}
+},
+new ApiModule
+{
+Name = "Maintenance",
+BasePath = "/api/Maintenance",
+Description = "The maintenance lockout: what it says, and how an administrator turns it on or off. Always reachable, even during a lockout.",
+Icon = Icons.Material.Filled.Bolt,
+Color = Color.Primary,
+Methods = new[] { "GET", "PUT" },
+Endpoints = new List<ApiEndpoint>
+{
+new("GET", "/api/Maintenance", "Get maintenance settings"),
+new("GET", "/api/Maintenance/mobile", "Get maintenance settings (name the Android builds call)"),
+new("GET", "/api/Maintenance/mobile/status", "Get maintenance status (name the Android builds call)"),
+new("GET", "/api/Maintenance/status", "Get maintenance status for the calling client"),
+new("PUT", "/api/Maintenance", "Turn the maintenance lockout on or off"),
+new("PUT", "/api/Maintenance/mobile", "Turn the lockout on or off (name the Android builds call)")
 }
 },
 new ApiModule
@@ -1299,6 +1619,21 @@ new("POST", "/api/sap-settings/test-connection", "Test connection")
 },
 new ApiModule
 {
+Name = "SAP Users",
+BasePath = "/api/sap-users",
+Description = "The user accounts inside SAP Business One — not this application's, which are under User Management. Unlock one, or set its password. Administrator only.",
+Icon = Icons.Material.Filled.LockOpen,
+Color = Color.Warning,
+Methods = new[] { "GET", "POST" },
+Endpoints = new List<ApiEndpoint>
+{
+new("GET", "/api/sap-users", "The SAP user accounts, and how many are locked out"),
+new("POST", "/api/sap-users/{internalKey}/password", "Set a new password on a SAP account"),
+new("POST", "/api/sap-users/{internalKey}/unlock", "Clear SAP's lock on an account")
+}
+},
+new ApiModule
+{
 Name = "Sync",
 BasePath = "/api/Sync",
 Description = "12 endpoints under /api/Sync.",
@@ -1323,6 +1658,20 @@ new("POST", "/api/Sync/queue/{id}/retry", "Retry transaction"),
 new("POST", "/api/Sync/queue/process", "Process queue"),
 new("POST", "/api/Sync/test-connection", "Test connection"),
 new("POST", "/api/Sync/transfer-request-items/clear", "Clear transfer request items")
+}
+},
+new ApiModule
+{
+Name = "Trading Cut-off",
+BasePath = "/api/trading-cutoff",
+Description = "The daily time shops, vending and vans stop taking transactions, with exceptions per account.",
+Icon = Icons.Material.Filled.Dns,
+Color = Color.Secondary,
+Methods = new[] { "GET", "PUT" },
+Endpoints = new List<ApiEndpoint>
+{
+new("GET", "/api/trading-cutoff", "Each channel's cut-off and every selling account's exception"),
+new("PUT", "/api/trading-cutoff", "Save the channels' cut-off times and the account exceptions")
 }
 },
 new ApiModule
@@ -1421,6 +1770,21 @@ Modules = new List<ApiModule>
 {
 new ApiModule
 {
+Name = "Desktop Credit Note List",
+BasePath = "/api/DesktopIntegration/credit-notes",
+Description = "Every desktop credit across all sales, where they are chased: list them, retry SAP, or mark one raised by hand.",
+Icon = Icons.Material.Filled.Api,
+Color = Color.Success,
+Methods = new[] { "GET", "POST" },
+Endpoints = new List<ApiEndpoint>
+{
+new("GET", "/api/DesktopIntegration/credit-notes", "List desktop credits"),
+new("POST", "/api/DesktopIntegration/credit-notes/{id}/mark-raised", "Mark raised in SAP"),
+new("POST", "/api/DesktopIntegration/credit-notes/{id}/retry-sap", "Retry the SAP credit note")
+}
+},
+new ApiModule
+{
 Name = "Desktop Credit Notes",
 BasePath = "/api/DesktopIntegration/sales/{reference}/credit-notes",
 Description = "5 endpoints under /api/DesktopIntegration/sales/{reference}/credit-notes.",
@@ -1471,6 +1835,7 @@ new("GET", "/api/DesktopIntegration/sales/analysis", "Get desktop sales analysis
 new("GET", "/api/DesktopIntegration/sales/management-report", "Get management sales report"),
 new("GET", "/api/DesktopIntegration/sales/management-report/item", "Get management item analysis"),
 new("GET", "/api/DesktopIntegration/sales/month-on-month", "Two months of shop and vending sales by place, tender and item, for the month-on-month report"),
+new("GET", "/api/DesktopIntegration/sales/payment-options", "Get sale payment options"),
 new("GET", "/api/DesktopIntegration/sales/posting-date-policy", "Get posting date policy"),
 new("GET", "/api/DesktopIntegration/sales/review", "Get desktop sales review"),
 new("GET", "/api/DesktopIntegration/sales/review/pdf", "Get desktop sales review PDF"),
@@ -1577,6 +1942,21 @@ new("PUT", "/api/fiscal-devices/{deviceId}/offline-lease", "Assign")
 },
 new ApiModule
 {
+Name = "Fiscalisation Console",
+BasePath = "/api/fiscalisation-console",
+Description = "Read-only view of fiscal devices, fiscal days and documents waiting for or failed at fiscalisation. Actions stay on their own guarded routes. Administrator only.",
+Icon = Icons.Material.Filled.Dns,
+Color = Color.Secondary,
+Methods = new[] { "GET" },
+Endpoints = new List<ApiEndpoint>
+{
+new("GET", "/api/fiscalisation-console/devices", "Fiscal devices, what ZIMRA says about them, and what is queued here"),
+new("GET", "/api/fiscalisation-console/fiscal-days", "Fiscal days"),
+new("GET", "/api/fiscalisation-console/work-queue", "Documents waiting for or failed at fiscalisation")
+}
+},
+new ApiModule
+{
 Name = "Fiscalisation Settings",
 BasePath = "/api/fiscalisation-settings",
 Description = "3 endpoints under /api/fiscalisation-settings.",
@@ -1629,6 +2009,52 @@ new("POST", "/api/PushNotification/unregister", "Unregister device")
 },
 new ApiModule
 {
+Name = "Shops",
+BasePath = "/api/Shops",
+Description = "The retail shop master — the business partner, warehouse and cost centre a till operator sells on. Administrator only.",
+Icon = Icons.Material.Filled.Storefront,
+Color = Color.Info,
+Methods = new[] { "GET", "POST", "PUT" },
+Endpoints = new List<ApiEndpoint>
+{
+new("GET", "/api/Shops", "List shops; closed ones excluded unless includeInactive=true"),
+new("GET", "/api/Shops/{id}", "Get one shop"),
+new("POST", "/api/Shops", "Open a shop"),
+new("PUT", "/api/Shops/{id}", "Change a shop's name, business partner, warehouse or cost centre"),
+new("PUT", "/api/Shops/{id}/active", "Close a shop, or reopen one; refused while operators are assigned")
+}
+},
+new ApiModule
+{
+Name = "Stock Write Off Till",
+BasePath = "/api/DesktopIntegration/write-offs",
+Description = "The till's side of stock write-offs: wastage and damage at a shop counter, reported for the office to post or reject. Own shop only.",
+Icon = Icons.Material.Filled.Api,
+Color = Color.Success,
+Methods = new[] { "GET", "POST" },
+Endpoints = new List<ApiEndpoint>
+{
+new("GET", "/api/DesktopIntegration/write-offs", "This shop's write-off requests"),
+new("GET", "/api/DesktopIntegration/write-offs/reasons", "Write-off reasons"),
+new("POST", "/api/DesktopIntegration/write-offs", "Report stock to write off")
+}
+},
+new ApiModule
+{
+Name = "Till Cash Up",
+BasePath = "/api/DesktopIntegration/cash-up",
+Description = "A till cashes up its own day against its own sales, for the office to approve under Vending Cash-ups.",
+Icon = Icons.Material.Filled.Dns,
+Color = Color.Warning,
+Methods = new[] { "GET", "PUT" },
+Endpoints = new List<ApiEndpoint>
+{
+new("GET", "/api/DesktopIntegration/cash-up", "The till's cash-up sheet for a day"),
+new("PUT", "/api/DesktopIntegration/cash-up", "Save the till's count")
+}
+},
+new ApiModule
+{
 Name = "Webhooks",
 BasePath = "/api/Webhook",
 Description = "Configure webhooks for event notifications.",
@@ -1670,388 +2096,6 @@ new("POST", "/api/whatsapp/sessions/{sessionId}/start", "Start session"),
 new("POST", "/api/whatsapp/sessions/{sessionId}/stop", "Stop session"),
 new("POST", "/api/whatsapp/sessions/{sessionId}/webhook", "Ensure session webhook"),
 new("POST", "/api/whatsapp/webhook/openwa", "Receive open WA webhook")
-}
-}
-}
-},
-new ApiCategory
-{
-Name = "Other",
-Icon = Icons.Material.Filled.Api,
-Modules = new List<ApiModule>
-{
-new ApiModule
-{
-Name = "Call Timings",
-BasePath = "/api/call-timings",
-Description = "1 endpoint under /api/call-timings.",
-Icon = Icons.Material.Filled.Dns,
-Color = Color.Secondary,
-Methods = new[] { "GET" },
-Endpoints = new List<ApiEndpoint>
-{
-new("GET", "/api/call-timings", "Get")
-}
-},
-new ApiModule
-{
-Name = "Count Variance",
-BasePath = "/api/count-variance",
-Description = "What an SAP inventory count — or every van's — came up short or over, valued at selling price excluding VAT.",
-Icon = Icons.Material.Filled.Inventory,
-Color = Color.Secondary,
-Methods = new[] { "GET" },
-Endpoints = new List<ApiEndpoint>
-{
-new("GET", "/api/count-variance/{documentEntry}", "One count's variance, valued at the van sales price list"),
-new("GET", "/api/count-variance/documents", "SAP inventory counts, newest first"),
-new("GET", "/api/count-variance/vans", "Every van's latest count in a date range, consolidated")
-}
-},
-new ApiModule
-{
-Name = "Customer Document Deliveries",
-BasePath = "/api/customer-document-deliveries",
-Description = "Invoices sent to customers on WhatsApp: queue a send, resend or withdraw one, and the administrators' log and switches.",
-Icon = Icons.Material.Filled.Bolt,
-Color = Color.Info,
-Methods = new[] { "GET", "POST", "PUT" },
-Endpoints = new List<ApiEndpoint>
-{
-new("GET", "/api/customer-document-deliveries", "One invoice's WhatsApp sends, numbers masked"),
-new("GET", "/api/customer-document-deliveries/invoices/{docEntry}/preview", "The PDF and caption a send would carry, or why it cannot go yet"),
-new("GET", "/api/customer-document-deliveries/log", "Every send, newest first (Admin)"),
-new("GET", "/api/customer-document-deliveries/status", "The session, today's sends against the caps, and what waits (Admin)"),
-new("POST", "/api/customer-document-deliveries/{id}/cancel", "Withdraw a send that has not started"),
-new("POST", "/api/customer-document-deliveries/{id}/retry", "Send again as a new row"),
-new("POST", "/api/customer-document-deliveries/invoices/{docEntry}", "Queue an invoice for WhatsApp"),
-new("PUT", "/api/customer-document-deliveries/settings", "Session, automatic sending and its daily cap (Admin)")
-}
-},
-new ApiModule
-{
-Name = "Customer WhatsApp Numbers",
-BasePath = "/api/customer-whatsapp-contacts",
-Description = "The WhatsApp numbers customers gave for their documents, kept with their consent and opt-out.",
-Icon = Icons.Material.Filled.Api,
-Color = Color.Success,
-Methods = new[] { "DELETE", "GET", "POST", "PUT" },
-Endpoints = new List<ApiEndpoint>
-{
-new("GET", "/api/customer-whatsapp-contacts", "A customer's WhatsApp numbers"),
-new("GET", "/api/customer-whatsapp-contacts/{id}", "Get detail"),
-new("GET", "/api/customer-whatsapp-contacts/phone-check", "Normalise a typed number and say whether it is opted out"),
-new("GET", "/api/customer-whatsapp-contacts/register", "Get register"),
-new("POST", "/api/customer-whatsapp-contacts", "Save a number, with consent"),
-new("DELETE", "/api/customer-whatsapp-contacts/{id}", "Take a number off the customer"),
-new("PUT", "/api/customer-whatsapp-contacts/{id}", "Rename it, or switch automatic invoices"),
-new("POST", "/api/customer-whatsapp-contacts/{id}/check", "Ask WhatsApp whether the number has an account"),
-new("POST", "/api/customer-whatsapp-contacts/{id}/opt-out", "Stop every document to the number")
-}
-},
-new ApiModule
-{
-Name = "Daily Incoming Payments",
-BasePath = "/api/daily-incoming-payments",
-Description = "The day's incoming payment per business partner, its invoices, and the G/L accounts it posts to.",
-Icon = Icons.Material.Filled.Dns,
-Color = Color.Secondary,
-Methods = new[] { "GET", "PUT" },
-Endpoints = new List<ApiEndpoint>
-{
-new("GET", "/api/daily-incoming-payments", "Daily payments for a range of trading days"),
-new("GET", "/api/daily-incoming-payments/{id}", "One payment with the invoices it settles"),
-new("GET", "/api/daily-incoming-payments/gl-mappings", "Every partner's cash and electronic G/L accounts"),
-new("PUT", "/api/daily-incoming-payments/gl-mappings/{cardCode}", "Create or replace a partner's G/L accounts and recipients (Admin)"),
-new("PUT", "/api/daily-incoming-payments/gl-mappings/{cardCode}/active", "Switch one partner's daily payment on or off (Admin)")
-}
-},
-new ApiModule
-{
-Name = "Daily Sales on WhatsApp",
-BasePath = "/api/daily-sales-whatsapp",
-Description = "Yesterday's van sales by route and one shop's product quantities, sent each morning on WhatsApp.",
-Icon = Icons.Material.Filled.Bolt,
-Color = Color.Primary,
-Methods = new[] { "GET", "POST", "PUT" },
-Endpoints = new List<ApiEndpoint>
-{
-new("GET", "/api/daily-sales-whatsapp/preview", "The report for a day and its message text, without sending"),
-new("GET", "/api/daily-sales-whatsapp/settings", "Switch, numbers, shop, rows and what was last sent"),
-new("POST", "/api/daily-sales-whatsapp/send", "Send now, for a day and numbers or yesterday to the saved ones"),
-new("PUT", "/api/daily-sales-whatsapp/settings", "Save the switch, numbers, shop and rows")
-}
-},
-new ApiModule
-{
-Name = "Desktop Credit Note List",
-BasePath = "/api/DesktopIntegration/credit-notes",
-Description = "2 endpoints under /api/DesktopIntegration/credit-notes.",
-Icon = Icons.Material.Filled.Api,
-Color = Color.Success,
-Methods = new[] { "GET", "POST" },
-Endpoints = new List<ApiEndpoint>
-{
-new("GET", "/api/DesktopIntegration/credit-notes", "List"),
-new("POST", "/api/DesktopIntegration/credit-notes/{id}/mark-raised", "Mark raised in SAP"),
-new("POST", "/api/DesktopIntegration/credit-notes/{id}/retry-sap", "Retry SAP")
-}
-},
-new ApiModule
-{
-Name = "Factory Transfer",
-BasePath = "/api/factory-transfers",
-Description = "Production releasing stock to dispatch, and dispatch returning it, through FSRW.",
-Icon = Icons.Material.Filled.Dns,
-Color = Color.Info,
-Methods = new[] { "GET", "POST" },
-Endpoints = new List<ApiEndpoint>
-{
-new("GET", "/api/factory-transfers", "Get all"),
-new("GET", "/api/factory-transfers/{id}", "Get by ID"),
-new("GET", "/api/factory-transfers/depot-orders", "Get depot orders"),
-new("GET", "/api/factory-transfers/options", "Get options"),
-new("POST", "/api/factory-transfers", "Send"),
-new("POST", "/api/factory-transfers/{id}/cancel", "Cancel"),
-new("POST", "/api/factory-transfers/{id}/decision", "Decide"),
-new("POST", "/api/factory-transfers/{id}/recall", "Recall"),
-new("POST", "/api/factory-transfers/{id}/retry", "Retry")
-}
-},
-new ApiModule
-{
-Name = "Fiscalisation Console",
-BasePath = "/api/fiscalisation-console",
-Description = "3 endpoints under /api/fiscalisation-console.",
-Icon = Icons.Material.Filled.Dns,
-Color = Color.Secondary,
-Methods = new[] { "GET" },
-Endpoints = new List<ApiEndpoint>
-{
-new("GET", "/api/fiscalisation-console/devices", "Get devices"),
-new("GET", "/api/fiscalisation-console/fiscal-days", "Get fiscal days"),
-new("GET", "/api/fiscalisation-console/work-queue", "Get work queue")
-}
-},
-new ApiModule
-{
-Name = "Live Transactions",
-BasePath = "/api/live-transactions",
-Description = "1 endpoint under /api/live-transactions.",
-Icon = Icons.Material.Filled.Bolt,
-Color = Color.Success,
-Methods = new[] { "GET" },
-Endpoints = new List<ApiEndpoint>
-{
-new("GET", "/api/live-transactions/feed", "Get feed")
-}
-},
-new ApiModule
-{
-Name = "Maintenance",
-BasePath = "/api/Maintenance",
-Description = "6 endpoints under /api/Maintenance.",
-Icon = Icons.Material.Filled.Bolt,
-Color = Color.Primary,
-Methods = new[] { "GET", "PUT" },
-Endpoints = new List<ApiEndpoint>
-{
-new("GET", "/api/Maintenance", "Get maintenance settings"),
-new("GET", "/api/Maintenance/mobile", "Get maintenance settings (name the Android builds call)"),
-new("GET", "/api/Maintenance/mobile/status", "Get maintenance status (name the Android builds call)"),
-new("GET", "/api/Maintenance/status", "Get maintenance status for the calling client"),
-new("PUT", "/api/Maintenance", "Turn the maintenance lockout on or off"),
-new("PUT", "/api/Maintenance/mobile", "Turn the lockout on or off (name the Android builds call)")
-}
-},
-new ApiModule
-{
-Name = "Report Product Groups",
-BasePath = "/api/report-product-groups",
-Description = "Named product groups the month-on-month report follows (Admin edits).",
-Icon = Icons.Material.Filled.Dns,
-Color = Color.Primary,
-Methods = new[] { "DELETE", "GET", "POST", "PUT" },
-Endpoints = new List<ApiEndpoint>
-{
-new("GET", "/api/report-product-groups", "List product groups with their members"),
-new("POST", "/api/report-product-groups", "Create a product group"),
-new("DELETE", "/api/report-product-groups/{id}", "Delete a product group"),
-new("PUT", "/api/report-product-groups/{id}", "Replace a product group and its members")
-}
-},
-new ApiModule
-{
-Name = "SAP-Held Transfers",
-BasePath = "/api/sap-transfer-approvals",
-Description = "Inventory transfers keyed in SAP and approved there that nobody added: list them, read one with its batch picks, and add it as the real transfer.",
-Icon = Icons.Material.Filled.Dns,
-Color = Color.Success,
-Methods = new[] { "GET", "POST" },
-Endpoints = new List<ApiEndpoint>
-{
-new("GET", "/api/sap-transfer-approvals", "Approved transfer and transfer request drafts waiting to be added, scoped to the caller's warehouses; filter by kind, warehouse, from/to, created day, attachment or draft number"),
-new("GET", "/api/sap-transfer-approvals/{draftEntry}", "One draft, transfer or request, with its lines, batch picks, approvals and copied-from request"),
-new("POST", "/api/sap-transfer-approvals/{draftEntry}/add", "Add the approved draft as the inventory transfer, or as the transfer request it describes"),
-new("POST", "/api/sap-transfer-approvals/requests/{code}/decision", "Decide")
-}
-},
-new ApiModule
-{
-Name = "SAP Users",
-BasePath = "/api/sap-users",
-Description = "The user accounts inside SAP Business One — not this application's, which are under User Management. Unlock one, or set its password. Administrator only.",
-Icon = Icons.Material.Filled.LockOpen,
-Color = Color.Warning,
-Methods = new[] { "GET", "POST" },
-Endpoints = new List<ApiEndpoint>
-{
-new("GET", "/api/sap-users", "The SAP user accounts, and how many are locked out"),
-new("POST", "/api/sap-users/{internalKey}/password", "Set a new password on a SAP account"),
-new("POST", "/api/sap-users/{internalKey}/unlock", "Clear SAP's lock on an account")
-}
-},
-new ApiModule
-{
-Name = "Shops",
-BasePath = "/api/Shops",
-Description = "The retail shop master — the business partner, warehouse and cost centre a till operator sells on. Administrator only.",
-Icon = Icons.Material.Filled.Storefront,
-Color = Color.Info,
-Methods = new[] { "GET", "POST", "PUT" },
-Endpoints = new List<ApiEndpoint>
-{
-new("GET", "/api/Shops", "List shops; closed ones excluded unless includeInactive=true"),
-new("GET", "/api/Shops/{id}", "Get one shop"),
-new("POST", "/api/Shops", "Open a shop"),
-new("PUT", "/api/Shops/{id}", "Change a shop's name, business partner, warehouse or cost centre"),
-new("PUT", "/api/Shops/{id}/active", "Close a shop, or reopen one; refused while operators are assigned")
-}
-},
-new ApiModule
-{
-Name = "Stock Write Off",
-BasePath = "/api/stock-write-offs",
-Description = "4 endpoints under /api/stock-write-offs.",
-Icon = Icons.Material.Filled.Api,
-Color = Color.Secondary,
-Methods = new[] { "GET", "POST" },
-Endpoints = new List<ApiEndpoint>
-{
-new("GET", "/api/stock-write-offs", "Get all"),
-new("GET", "/api/stock-write-offs/{id}", "Get by ID"),
-new("GET", "/api/stock-write-offs/reasons", "Get reasons"),
-new("POST", "/api/stock-write-offs", "Create")
-}
-},
-new ApiModule
-{
-Name = "Trading Cut-off",
-BasePath = "/api/trading-cutoff",
-Description = "The daily time shops, vending and vans stop taking transactions, with exceptions per account.",
-Icon = Icons.Material.Filled.Dns,
-Color = Color.Secondary,
-Methods = new[] { "GET", "PUT" },
-Endpoints = new List<ApiEndpoint>
-{
-new("GET", "/api/trading-cutoff", "Each channel's cut-off and every selling account's exception"),
-new("PUT", "/api/trading-cutoff", "Save the channels' cut-off times and the account exceptions")
-}
-},
-new ApiModule
-{
-Name = "Van Sales Customer Accounts",
-BasePath = "/api/van-sales-customer-accounts",
-Description = "3 endpoints under /api/van-sales-customer-accounts.",
-Icon = Icons.Material.Filled.Bolt,
-Color = Color.Info,
-Methods = new[] { "GET", "POST" },
-Endpoints = new List<ApiEndpoint>
-{
-new("GET", "/api/van-sales-customer-accounts", "Get accounts"),
-new("POST", "/api/van-sales-customer-accounts", "Onboard"),
-new("POST", "/api/van-sales-customer-accounts/{accountId}/deactivate", "Deactivate")
-}
-},
-new ApiModule
-{
-Name = "Van Sales Customer Auth",
-BasePath = "/api/van-sales-customer/auth",
-Description = "4 endpoints under /api/van-sales-customer/auth.",
-Icon = Icons.Material.Filled.Api,
-Color = Color.Success,
-Methods = new[] { "POST" },
-Endpoints = new List<ApiEndpoint>
-{
-new("POST", "/api/van-sales-customer/auth/login", "Sign in"),
-new("POST", "/api/van-sales-customer/auth/logout", "Logout"),
-new("POST", "/api/van-sales-customer/auth/otp/request", "Request otp"),
-new("POST", "/api/van-sales-customer/auth/otp/verify", "Verify otp"),
-new("POST", "/api/van-sales-customer/auth/token/refresh", "Refresh")
-}
-},
-new ApiModule
-{
-Name = "Van Sales Customer",
-BasePath = "/api/van-sales-customer",
-Description = "3 endpoints under /api/van-sales-customer.",
-Icon = Icons.Material.Filled.Dns,
-Color = Color.Warning,
-Methods = new[] { "GET", "POST" },
-Endpoints = new List<ApiEndpoint>
-{
-new("GET", "/api/van-sales-customer/catalogue", "Get catalogue"),
-new("GET", "/api/van-sales-customer/profile", "Get profile"),
-new("POST", "/api/van-sales-customer/devices", "Register device")
-}
-},
-new ApiModule
-{
-Name = "Van Sales Customer Orders",
-BasePath = "/api/van-sales-customer/orders",
-Description = "5 endpoints under /api/van-sales-customer/orders.",
-Icon = Icons.Material.Filled.Bolt,
-Color = Color.Primary,
-Methods = new[] { "GET", "POST" },
-Endpoints = new List<ApiEndpoint>
-{
-new("GET", "/api/van-sales-customer/orders", "Get orders"),
-new("GET", "/api/van-sales-customer/orders/{orderId}", "Get order"),
-new("GET", "/api/van-sales-customer/orders/by-client-request/{clientRequestId}", "Get by client request ID"),
-new("POST", "/api/van-sales-customer/orders", "Submit"),
-new("POST", "/api/van-sales-customer/orders/{orderId}/cancel", "Cancel")
-}
-},
-new ApiModule
-{
-Name = "Van Sales Orders",
-BasePath = "/api/van-sales-orders",
-Description = "3 endpoints under /api/van-sales-orders.",
-Icon = Icons.Material.Filled.Api,
-Color = Color.Secondary,
-Methods = new[] { "GET", "POST" },
-Endpoints = new List<ApiEndpoint>
-{
-new("GET", "/api/van-sales-orders/route-load", "Get route load"),
-new("POST", "/api/van-sales-orders/{orderId}/convert", "Convert"),
-new("POST", "/api/van-sales-orders/{orderId}/delivery", "Record delivery")
-}
-},
-new ApiModule
-{
-Name = "Vending Cash-ups",
-BasePath = "/api/vending/cash-ups",
-Description = "A vending cashier's end-of-day count held against their sales, and its approval.",
-Icon = Icons.Material.Filled.Bolt,
-Color = Color.Success,
-Methods = new[] { "GET", "POST", "PUT" },
-Endpoints = new List<ApiEndpoint>
-{
-new("GET", "/api/vending/cash-ups", "Every cashier-day in a range: expected, counted, banked, variance, status"),
-new("GET", "/api/vending/cash-ups/sheet", "One cashier's day for the capture form, counted or not"),
-new("PUT", "/api/vending/cash-ups", "Key or re-key a count (Admin, Cashier)"),
-new("POST", "/api/vending/cash-ups/{id}/approve", "Approve a count (Admin who did not key it)"),
-new("POST", "/api/vending/cash-ups/{id}/query", "Send a count back with a question (Admin)")
 }
 }
 }
