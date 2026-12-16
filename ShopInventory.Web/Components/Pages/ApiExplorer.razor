@@ -266,33 +266,33 @@ new ApiModule
 {
 Name = "Batches",
 BasePath = "/api/Batch",
-Description = "2 endpoints under /api/Batch.",
+Description = "Find batches by number, and the lab's release or lock of a batch that decides whether it can be sold.",
 Icon = Icons.Material.Filled.Dns,
 Color = Color.Secondary,
 Methods = new[] { "GET", "PATCH" },
 Endpoints = new List<ApiEndpoint>
 {
-new("GET", "/api/Batch/search", "Search"),
-new("PATCH", "/api/Batch/{batchEntryId}/status", "Update status")
+new("GET", "/api/Batch/search", "Find batches by number"),
+new("PATCH", "/api/Batch/{batchEntryId}/status", "Change a batch's status (the lab's release or lock)")
 }
 },
 new ApiModule
 {
 Name = "Credit Note Approvals",
 BasePath = "/api/credit-note-approvals",
-Description = "5 endpoints under /api/credit-note-approvals.",
+Description = "A/R credit memos raised in the SAP client and held by SAP's own approval procedure: list them, read the draft and its attachments, decide them, and add the approved ones.",
 Icon = Icons.Material.Filled.Bolt,
 Color = Color.Info,
 Methods = new[] { "GET", "POST" },
 Endpoints = new List<ApiEndpoint>
 {
-new("GET", "/api/credit-note-approvals", "Get all"),
-new("GET", "/api/credit-note-approvals/{code}", "Get by code"),
-new("GET", "/api/credit-note-approvals/{code}/attachments/{lineNum}/download", "Download attachment"),
-new("GET", "/api/credit-note-approvals/counts", "Get counts"),
-new("GET", "/api/credit-note-approvals/originators", "Get originators"),
-new("POST", "/api/credit-note-approvals/{code}/add", "Add"),
-new("POST", "/api/credit-note-approvals/{code}/decision", "Decide")
+new("GET", "/api/credit-note-approvals", "List the requests SAP holds, open ones by default"),
+new("GET", "/api/credit-note-approvals/{code}", "One request with its draft, lines, attachments, approvers and stage"),
+new("GET", "/api/credit-note-approvals/{code}/attachments/{lineNum}/download", "Download a file attached to the draft"),
+new("GET", "/api/credit-note-approvals/counts", "Pending, approved and rejected counts in the caller's stage scope"),
+new("GET", "/api/credit-note-approvals/originators", "The SAP users who have raised a request"),
+new("POST", "/api/credit-note-approvals/{code}/add", "Add the approved draft as the credit note and fiscalise it"),
+new("POST", "/api/credit-note-approvals/{code}/decision", "Approve or reject a request in SAP")
 }
 },
 new ApiModule
@@ -399,28 +399,28 @@ new ApiModule
 {
 Name = "Quotations",
 BasePath = "/api/Quotation",
-Description = "15 endpoints under /api/Quotation.",
+Description = "Customer quotations, local and in SAP: raise, price and approve them, convert them to sales orders, and print them as PDFs.",
 Icon = Icons.Material.Filled.Api,
 Color = Color.Secondary,
 Methods = new[] { "DELETE", "GET", "PATCH", "POST", "PUT" },
 Endpoints = new List<ApiEndpoint>
 {
-new("GET", "/api/Quotation", "Get all"),
-new("GET", "/api/Quotation/{id}", "Get by ID"),
-new("GET", "/api/Quotation/{id}/pdf", "Download quotation PDF"),
-new("GET", "/api/Quotation/number/{quotationNumber}", "Get by quotation number"),
-new("GET", "/api/Quotation/sap", "Get from SAP"),
-new("GET", "/api/Quotation/sap/{docEntry}", "Get from SAP by doc entry"),
-new("GET", "/api/Quotation/sap/{docEntry}/pdf", "Download SAP quotation PDF"),
-new("POST", "/api/Quotation", "Create"),
-new("DELETE", "/api/Quotation/{id}", "Delete"),
-new("PUT", "/api/Quotation/{id}", "Update"),
-new("POST", "/api/Quotation/{id}/apply-standard-vat", "Apply standard VAT"),
-new("POST", "/api/Quotation/{id}/approve", "Approve"),
-new("POST", "/api/Quotation/{id}/convert-to-sales-order", "Convert to sales order"),
-new("PUT", "/api/Quotation/{id}/reprice", "Reprice"),
-new("PATCH", "/api/Quotation/{id}/status", "Update status"),
-new("POST", "/api/Quotation/sap/{docEntry}/convert-to-sales-order", "Convert SAP quotation to sales order")
+new("GET", "/api/Quotation", "List local quotations"),
+new("GET", "/api/Quotation/{id}", "Get a quotation by ID"),
+new("GET", "/api/Quotation/{id}/pdf", "Download a quotation as a PDF"),
+new("GET", "/api/Quotation/number/{quotationNumber}", "Get a quotation by number"),
+new("GET", "/api/Quotation/sap", "List SAP quotations"),
+new("GET", "/api/Quotation/sap/{docEntry}", "Get one SAP quotation"),
+new("GET", "/api/Quotation/sap/{docEntry}/pdf", "Download a SAP quotation as a PDF"),
+new("POST", "/api/Quotation", "Create a quotation"),
+new("DELETE", "/api/Quotation/{id}", "Delete a quotation"),
+new("PUT", "/api/Quotation/{id}", "Update a quotation"),
+new("POST", "/api/Quotation/{id}/apply-standard-vat", "Re-apply the standard VAT rate to every line"),
+new("POST", "/api/Quotation/{id}/approve", "Approve a quotation"),
+new("POST", "/api/Quotation/{id}/convert-to-sales-order", "Convert a quotation to a sales order"),
+new("PUT", "/api/Quotation/{id}/reprice", "Reprice a quotation at current prices"),
+new("PATCH", "/api/Quotation/{id}/status", "Change a quotation's status"),
+new("POST", "/api/Quotation/sap/{docEntry}/convert-to-sales-order", "Convert a SAP quotation to a sales order")
 }
 },
 new ApiModule
@@ -476,23 +476,23 @@ new ApiModule
 {
 Name = "Crates",
 BasePath = "/api/crates",
-Description = "11 endpoints under /api/crates.",
+Description = "Crates going out on invoices and coming back: the crate movements, their PODs and goods-returned notes, and shops' opening balances.",
 Icon = Icons.Material.Filled.Dns,
 Color = Color.Secondary,
 Methods = new[] { "DELETE", "GET", "POST", "PUT" },
 Endpoints = new List<ApiEndpoint>
 {
-new("GET", "/api/crates/grvs", "Get GRVs"),
-new("GET", "/api/crates/pods", "Get PODs"),
-new("GET", "/api/crates/transactions", "Get transactions"),
-new("POST", "/api/crates/opening-balances", "Create opening balance"),
-new("DELETE", "/api/crates/opening-balances/{crateTransactionId}", "Delete opening balance"),
-new("PUT", "/api/crates/opening-balances/{crateTransactionId}", "Update opening balance"),
-new("DELETE", "/api/crates/pods/{cratePodSubmissionId}", "Delete POD"),
-new("POST", "/api/crates/pods/validate-bulk", "Validate bulk PODs"),
-new("POST", "/api/crates/transactions/{crateTransactionId}/grvs", "Create GRV"),
-new("POST", "/api/crates/transactions/{crateTransactionId}/pods", "Upload crate POD"),
-new("POST", "/api/crates/transactions/ensure-invoice", "Ensure invoice transaction")
+new("GET", "/api/crates/grvs", "List goods-returned notes"),
+new("GET", "/api/crates/pods", "List crate PODs"),
+new("GET", "/api/crates/transactions", "List crate movements"),
+new("POST", "/api/crates/opening-balances", "Seed a shop's crate opening balance"),
+new("DELETE", "/api/crates/opening-balances/{crateTransactionId}", "Delete a crate opening balance"),
+new("PUT", "/api/crates/opening-balances/{crateTransactionId}", "Correct a crate opening balance, optionally replacing its attachment"),
+new("DELETE", "/api/crates/pods/{cratePodSubmissionId}", "Remove a crate POD"),
+new("POST", "/api/crates/pods/validate-bulk", "Check a batch of PODs for ones already held"),
+new("POST", "/api/crates/transactions/{crateTransactionId}/grvs", "Raise a GRV against a crate movement"),
+new("POST", "/api/crates/transactions/{crateTransactionId}/pods", "Upload a crate POD for a movement"),
+new("POST", "/api/crates/transactions/ensure-invoice", "Open an invoice's crate movement if it has none")
 }
 },
 new ApiModule
@@ -560,15 +560,15 @@ new ApiModule
 {
 Name = "Item Volume Conversion",
 BasePath = "/api/ItemVolumeConversion",
-Description = "3 endpoints under /api/ItemVolumeConversion.",
+Description = "The litres-per-unit factor the item volume report converts quantities with.",
 Icon = Icons.Material.Filled.Api,
 Color = Color.Success,
 Methods = new[] { "DELETE", "GET", "PUT" },
 Endpoints = new List<ApiEndpoint>
 {
-new("GET", "/api/ItemVolumeConversion", "Get conversions"),
-new("DELETE", "/api/ItemVolumeConversion/{itemCode}", "Delete conversion"),
-new("PUT", "/api/ItemVolumeConversion/{itemCode}", "Save conversion")
+new("GET", "/api/ItemVolumeConversion", "List the factors, searched by item code or name"),
+new("DELETE", "/api/ItemVolumeConversion/{itemCode}", "Remove an item's factor"),
+new("PUT", "/api/ItemVolumeConversion/{itemCode}", "Create or replace an item's factor")
 }
 },
 new ApiModule
@@ -683,85 +683,85 @@ new ApiModule
 {
 Name = "Goods Receipt POs",
 BasePath = "/api/GoodsReceiptPurchaseOrder",
-Description = "3 endpoints under /api/GoodsReceiptPurchaseOrder.",
+Description = "Goods receipt POs in SAP: list them, read one, and create one.",
 Icon = Icons.Material.Filled.Dns,
 Color = Color.Secondary,
 Methods = new[] { "GET", "POST" },
 Endpoints = new List<ApiEndpoint>
 {
-new("GET", "/api/GoodsReceiptPurchaseOrder", "Get all"),
-new("GET", "/api/GoodsReceiptPurchaseOrder/{docEntry}", "Get by doc entry"),
-new("POST", "/api/GoodsReceiptPurchaseOrder", "Create")
+new("GET", "/api/GoodsReceiptPurchaseOrder", "List goods receipt POs"),
+new("GET", "/api/GoodsReceiptPurchaseOrder/{docEntry}", "Get one goods receipt PO"),
+new("POST", "/api/GoodsReceiptPurchaseOrder", "Create a goods receipt PO")
 }
 },
 new ApiModule
 {
 Name = "Purchase Invoices",
 BasePath = "/api/PurchaseInvoice",
-Description = "3 endpoints under /api/PurchaseInvoice.",
+Description = "Purchase invoices in SAP: list them, read one, and create one.",
 Icon = Icons.Material.Filled.Bolt,
 Color = Color.Info,
 Methods = new[] { "GET", "POST" },
 Endpoints = new List<ApiEndpoint>
 {
-new("GET", "/api/PurchaseInvoice", "Get all"),
-new("GET", "/api/PurchaseInvoice/{docEntry}", "Get by doc entry"),
-new("POST", "/api/PurchaseInvoice", "Create")
+new("GET", "/api/PurchaseInvoice", "List purchase invoices"),
+new("GET", "/api/PurchaseInvoice/{docEntry}", "Get one purchase invoice"),
+new("POST", "/api/PurchaseInvoice", "Create a purchase invoice")
 }
 },
 new ApiModule
 {
 Name = "Purchase Orders",
 BasePath = "/api/PurchaseOrder",
-Description = "13 endpoints under /api/PurchaseOrder.",
+Description = "Purchase orders, local and in SAP: raise, approve and receive them, and the customer purchase order documents filed against orders.",
 Icon = Icons.Material.Filled.Api,
 Color = Color.Success,
 Methods = new[] { "DELETE", "GET", "PATCH", "POST", "PUT" },
 Endpoints = new List<ApiEndpoint>
 {
-new("GET", "/api/PurchaseOrder", "Get all"),
-new("GET", "/api/PurchaseOrder/{id}", "Get by ID"),
-new("GET", "/api/PurchaseOrder/documents", "Get documents"),
-new("GET", "/api/PurchaseOrder/number/{orderNumber}", "Get by order number"),
-new("GET", "/api/PurchaseOrder/sap", "Get from SAP"),
-new("GET", "/api/PurchaseOrder/sap/{docEntry}", "Get from SAP by doc entry"),
-new("POST", "/api/PurchaseOrder", "Create"),
-new("DELETE", "/api/PurchaseOrder/{id}", "Delete"),
-new("PUT", "/api/PurchaseOrder/{id}", "Update"),
-new("POST", "/api/PurchaseOrder/{id}/approve", "Approve"),
-new("POST", "/api/PurchaseOrder/{id}/receive", "Receive items"),
-new("PATCH", "/api/PurchaseOrder/{id}/status", "Update status"),
-new("POST", "/api/PurchaseOrder/documents/upload", "Upload document")
+new("GET", "/api/PurchaseOrder", "List local purchase orders"),
+new("GET", "/api/PurchaseOrder/{id}", "Get a purchase order by ID"),
+new("GET", "/api/PurchaseOrder/documents", "List attached purchase order documents"),
+new("GET", "/api/PurchaseOrder/number/{orderNumber}", "Get a purchase order by number"),
+new("GET", "/api/PurchaseOrder/sap", "List SAP purchase orders"),
+new("GET", "/api/PurchaseOrder/sap/{docEntry}", "Get one SAP purchase order"),
+new("POST", "/api/PurchaseOrder", "Create a purchase order"),
+new("DELETE", "/api/PurchaseOrder/{id}", "Delete a purchase order"),
+new("PUT", "/api/PurchaseOrder/{id}", "Update a purchase order"),
+new("POST", "/api/PurchaseOrder/{id}/approve", "Approve a purchase order"),
+new("POST", "/api/PurchaseOrder/{id}/receive", "Receive goods against a purchase order"),
+new("PATCH", "/api/PurchaseOrder/{id}/status", "Change a purchase order's status"),
+new("POST", "/api/PurchaseOrder/documents/upload", "Attach a purchase order document")
 }
 },
 new ApiModule
 {
 Name = "Purchase Quotations",
 BasePath = "/api/PurchaseQuotation",
-Description = "3 endpoints under /api/PurchaseQuotation.",
+Description = "Purchase quotations in SAP: list them, read one, and create one.",
 Icon = Icons.Material.Filled.Dns,
 Color = Color.Warning,
 Methods = new[] { "GET", "POST" },
 Endpoints = new List<ApiEndpoint>
 {
-new("GET", "/api/PurchaseQuotation", "Get all"),
-new("GET", "/api/PurchaseQuotation/{docEntry}", "Get by doc entry"),
-new("POST", "/api/PurchaseQuotation", "Create")
+new("GET", "/api/PurchaseQuotation", "List purchase quotations"),
+new("GET", "/api/PurchaseQuotation/{docEntry}", "Get one purchase quotation"),
+new("POST", "/api/PurchaseQuotation", "Create a purchase quotation")
 }
 },
 new ApiModule
 {
 Name = "Purchase Requests",
 BasePath = "/api/PurchaseRequest",
-Description = "3 endpoints under /api/PurchaseRequest.",
+Description = "Purchase requests in SAP: list them, read one, and create one.",
 Icon = Icons.Material.Filled.Bolt,
 Color = Color.Primary,
 Methods = new[] { "GET", "POST" },
 Endpoints = new List<ApiEndpoint>
 {
-new("GET", "/api/PurchaseRequest", "Get all"),
-new("GET", "/api/PurchaseRequest/{docEntry}", "Get by doc entry"),
-new("POST", "/api/PurchaseRequest", "Create")
+new("GET", "/api/PurchaseRequest", "List purchase requests"),
+new("GET", "/api/PurchaseRequest/{docEntry}", "Get one purchase request"),
+new("POST", "/api/PurchaseRequest", "Create a purchase request")
 }
 }
 }
@@ -795,14 +795,14 @@ new ApiModule
 {
 Name = "Credit Control",
 BasePath = "/api/credit-control",
-Description = "1 endpoint under /api/credit-control.",
+Description = "Customers' SAP credit limits: the room each has left, and the accounts already over their limit whose orders will be refused.",
 Icon = Icons.Material.Filled.Bolt,
 Color = Color.Info,
 Methods = new[] { "GET" },
 Endpoints = new List<ApiEndpoint>
 {
-new("GET", "/api/credit-control/headroom", "Get credit headroom"),
-new("GET", "/api/credit-control/over-limit", "Get over limit accounts")
+new("GET", "/api/credit-control/headroom", "How much credit room these customers have left"),
+new("GET", "/api/credit-control/over-limit", "Customers and groups over their SAP credit limit")
 }
 },
 new ApiModule
@@ -863,23 +863,23 @@ new ApiModule
 {
 Name = "Route Customers",
 BasePath = "/api/route-customers",
-Description = "7 endpoints under /api/route-customers.",
+Description = "The van routes' shops and the depots' vendors: their details, the weekdays the van calls, and what each one buys.",
 Icon = Icons.Material.Filled.Dns,
 Color = Color.Warning,
 Methods = new[] { "DELETE", "GET", "POST", "PUT" },
 Endpoints = new List<ApiEndpoint>
 {
-new("GET", "/api/route-customers", "Get route customers"),
-new("GET", "/api/route-customers/{id}/sales", "Get sales"),
-new("GET", "/api/route-customers/product-mix", "Get product mix"),
-new("GET", "/api/route-customers/product-sales", "Get product sales"),
-new("GET", "/api/route-customers/sales-summary", "Get sales summary"),
-new("GET", "/api/route-customers/visit-days", "Get visit days"),
-new("POST", "/api/route-customers", "Create route customer"),
-new("DELETE", "/api/route-customers/{id}", "Delete route customer"),
-new("PUT", "/api/route-customers/{id}", "Update route customer"),
-new("PUT", "/api/route-customers/{id}/visit-days", "Set visit days"),
-new("POST", "/api/route-customers/schedule-import", "Import schedule")
+new("GET", "/api/route-customers", "List route customers: the vans' shops, the depots' vendors, or both"),
+new("GET", "/api/route-customers/{id}/sales", "One customer's sales, orders and product mix"),
+new("GET", "/api/route-customers/product-mix", "What route customers buy, one row per item"),
+new("GET", "/api/route-customers/product-sales", "What each customer bought of each item"),
+new("GET", "/api/route-customers/sales-summary", "Every customer's trading in a period, by route"),
+new("GET", "/api/route-customers/visit-days", "The weekdays the van calls, for a shop or a route"),
+new("POST", "/api/route-customers", "Add a vendor to a business partner's list"),
+new("DELETE", "/api/route-customers/{id}", "Delete a route customer"),
+new("PUT", "/api/route-customers/{id}", "Update a route customer"),
+new("PUT", "/api/route-customers/{id}/visit-days", "Replace the weekdays the van calls on a shop"),
+new("POST", "/api/route-customers/schedule-import", "Check or save the calling schedule from the route workbook")
 }
 },
 new ApiModule
@@ -1197,76 +1197,76 @@ new ApiModule
 {
 Name = "Market Breakage",
 BasePath = "/api/market-breakages",
-Description = "4 endpoints under /api/market-breakages.",
+Description = "Stock broken in transit, reported by van reps from the handset: count it, then confirm it into a SAP transfer to the returns warehouse, or reject it.",
 Icon = Icons.Material.Filled.Dns,
 Color = Color.Secondary,
 Methods = new[] { "GET", "POST" },
 Endpoints = new List<ApiEndpoint>
 {
-new("GET", "/api/market-breakages", "Get all"),
-new("GET", "/api/market-breakages/{id}", "Get by ID"),
+new("GET", "/api/market-breakages", "List breakage reports, newest first"),
+new("GET", "/api/market-breakages/{id}", "One report with its lines, the office's count and its transfer"),
 new("GET", "/api/market-breakages/{id}/stock", "What the van holds of each item on the report, live from SAP"),
 new("GET", "/api/market-breakages/export", "Every report in a view of the list, with lines, totals, by van and by product"),
 new("GET", "/api/market-breakages/export/pdf", "The same reports as a landscape A4 PDF"),
-new("POST", "/api/market-breakages/{id}/confirm", "Confirm"),
-new("POST", "/api/market-breakages/{id}/reject", "Reject")
+new("POST", "/api/market-breakages/{id}/confirm", "Record the count and transfer the stock to the returns warehouse"),
+new("POST", "/api/market-breakages/{id}/reject", "Turn a report down, with a reason")
 }
 },
 new ApiModule
 {
 Name = "Merchandiser",
 BasePath = "/api/Merchandiser",
-Description = "20 endpoints under /api/Merchandiser.",
+Description = "Which products each merchandiser may sell, the catalogue the mobile app sells from, and the orders merchandisers capture.",
 Icon = Icons.Material.Filled.Dns,
 Color = Color.Secondary,
 Methods = new[] { "DELETE", "GET", "POST", "PUT" },
 Endpoints = new List<ApiEndpoint>
 {
-new("GET", "/api/Merchandiser", "Get merchandisers"),
-new("GET", "/api/Merchandiser/{userId}/active-products", "Get active products for merchandiser"),
-new("GET", "/api/Merchandiser/{userId}/products", "Get merchandiser products"),
-new("GET", "/api/Merchandiser/mobile/active-products", "Get active products for mobile"),
-new("GET", "/api/Merchandiser/mobile/categories", "Get product categories"),
-new("GET", "/api/Merchandiser/mobile/customer/{cardCode}/products", "Get active products for customer"),
-new("GET", "/api/Merchandiser/mobile/orders", "Get mobile orders"),
-new("GET", "/api/Merchandiser/mobile/orders/{id}", "Get mobile order by ID"),
-new("GET", "/api/Merchandiser/mobile/orders/by-client-request/{clientRequestId}", "Get mobile order by client request ID"),
-new("GET", "/api/Merchandiser/products", "Get global products"),
-new("GET", "/api/Merchandiser/sap-sales-items", "Get SAP sales items"),
-new("DELETE", "/api/Merchandiser/{userId}/products", "Remove products"),
-new("POST", "/api/Merchandiser/{userId}/products", "Assign products"),
-new("PUT", "/api/Merchandiser/{userId}/products/status", "Update product status"),
-new("POST", "/api/Merchandiser/backfill-mobile-order-tax", "Backfill mobile order tax"),
-new("POST", "/api/Merchandiser/backfill-product-details", "Backfill product details"),
-new("POST", "/api/Merchandiser/mobile/order", "Submit mobile order"),
-new("DELETE", "/api/Merchandiser/products", "Remove products global"),
-new("POST", "/api/Merchandiser/products", "Assign products global"),
-new("PUT", "/api/Merchandiser/products/status", "Update product status global")
+new("GET", "/api/Merchandiser", "List the merchandisers"),
+new("GET", "/api/Merchandiser/{userId}/active-products", "One merchandiser's active catalogue"),
+new("GET", "/api/Merchandiser/{userId}/products", "One merchandiser's assigned products"),
+new("GET", "/api/Merchandiser/mobile/active-products", "The catalogue the calling merchandiser may sell from"),
+new("GET", "/api/Merchandiser/mobile/categories", "List product categories"),
+new("GET", "/api/Merchandiser/mobile/customer/{cardCode}/products", "What may be sold to one customer"),
+new("GET", "/api/Merchandiser/mobile/orders", "List captured orders"),
+new("GET", "/api/Merchandiser/mobile/orders/{id}", "Get one captured order"),
+new("GET", "/api/Merchandiser/mobile/orders/by-client-request/{clientRequestId}", "Find the order a device's idempotency key produced"),
+new("GET", "/api/Merchandiser/products", "List the globally assigned products"),
+new("GET", "/api/Merchandiser/sap-sales-items", "SAP items that can be assigned"),
+new("DELETE", "/api/Merchandiser/{userId}/products", "Unassign products from one merchandiser"),
+new("POST", "/api/Merchandiser/{userId}/products", "Assign products to one merchandiser"),
+new("PUT", "/api/Merchandiser/{userId}/products/status", "Activate or retire products for one merchandiser"),
+new("POST", "/api/Merchandiser/backfill-mobile-order-tax", "One-off repair of stored order tax"),
+new("POST", "/api/Merchandiser/backfill-product-details", "One-off repair of stored product details"),
+new("POST", "/api/Merchandiser/mobile/order", "Capture an order"),
+new("DELETE", "/api/Merchandiser/products", "Unassign products from every merchandiser"),
+new("POST", "/api/Merchandiser/products", "Assign products to every merchandiser"),
+new("PUT", "/api/Merchandiser/products/status", "Activate or retire products for every merchandiser")
 }
 },
 new ApiModule
 {
 Name = "Timesheets",
 BasePath = "/api/Timesheet",
-Description = "6 endpoints under /api/Timesheet.",
+Description = "Merchandisers' check-in and check-out at customers, and the time on the round it adds up to. Van reps' calls are under Van Sales Attendance.",
 Icon = Icons.Material.Filled.Bolt,
 Color = Color.Info,
 Methods = new[] { "GET", "POST" },
 Endpoints = new List<ApiEndpoint>
 {
-new("GET", "/api/Timesheet", "Get timesheets"),
-new("GET", "/api/Timesheet/active", "Get active"),
-new("GET", "/api/Timesheet/assigned-customers", "Get assigned customers"),
-new("GET", "/api/Timesheet/report", "Get report"),
-new("POST", "/api/Timesheet/check-in", "Check in"),
-new("POST", "/api/Timesheet/check-out", "Check out")
+new("GET", "/api/Timesheet", "A page of merchandiser calls"),
+new("GET", "/api/Timesheet/active", "The caller's open call, if any"),
+new("GET", "/api/Timesheet/assigned-customers", "The customers the caller may check into"),
+new("GET", "/api/Timesheet/report", "Time on the round, summarised per user"),
+new("POST", "/api/Timesheet/check-in", "Check into a customer"),
+new("POST", "/api/Timesheet/check-out", "Check out of the open call")
 }
 },
 new ApiModule
 {
 Name = "Van Sales Attendance",
 BasePath = "/api/van-sales/visits",
-Description = "2 endpoints under /api/van-sales/visits.",
+Description = "Van reps' check-in and check-out at shops, read for the portal: the calls, and the time on the round per rep.",
 Icon = Icons.Material.Filled.Api,
 Color = Color.Success,
 Methods = new[] { "GET" },
@@ -1461,36 +1461,36 @@ new ApiModule
 {
 Name = "Approval Process",
 BasePath = "/api/approval-process",
-Description = "8 endpoints under /api/approval-process.",
+Description = "The approval engine for documents this app posts: its stages and templates, and the decisions on transfer requests and held inventory transfers.",
 Icon = Icons.Material.Filled.Dns,
 Color = Color.Secondary,
 Methods = new[] { "DELETE", "GET", "POST" },
 Endpoints = new List<ApiEndpoint>
 {
-new("GET", "/api/approval-process/stages", "Get stages"),
-new("GET", "/api/approval-process/templates", "Get templates"),
-new("GET", "/api/approval-process/transfers/route-preview", "Preview transfer route"),
-new("POST", "/api/approval-process/stages", "Save stage"),
-new("DELETE", "/api/approval-process/stages/{id}", "Delete stage"),
-new("POST", "/api/approval-process/templates", "Save template"),
-new("DELETE", "/api/approval-process/templates/{id}", "Delete template"),
-new("POST", "/api/approval-process/transfer-requests/{docEntry}/decision", "Submit decision"),
-new("POST", "/api/approval-process/transfers/{pendingTransferId}/decision", "Submit transfer decision")
+new("GET", "/api/approval-process/stages", "List the approval stages"),
+new("GET", "/api/approval-process/templates", "List the approval templates"),
+new("GET", "/api/approval-process/transfers/route-preview", "Preview who a transfer between these warehouses would wait on"),
+new("POST", "/api/approval-process/stages", "Create or update an approval stage"),
+new("DELETE", "/api/approval-process/stages/{id}", "Delete an approval stage"),
+new("POST", "/api/approval-process/templates", "Create or update an approval template"),
+new("DELETE", "/api/approval-process/templates/{id}", "Delete an approval template"),
+new("POST", "/api/approval-process/transfer-requests/{docEntry}/decision", "Decide a transfer request"),
+new("POST", "/api/approval-process/transfers/{pendingTransferId}/decision", "Decide a held inventory transfer; the final approval posts it to SAP")
 }
 },
 new ApiModule
 {
 Name = "App Version",
 BasePath = "/api/AppVersion",
-Description = "3 endpoints under /api/AppVersion.",
+Description = "The mobile app's version policy: what the calling build is told, and the settings behind it.",
 Icon = Icons.Material.Filled.Bolt,
 Color = Color.Info,
 Methods = new[] { "GET", "PUT" },
 Endpoints = new List<ApiEndpoint>
 {
-new("GET", "/api/AppVersion/mobile", "Get mobile version policy"),
-new("GET", "/api/AppVersion/mobile/settings", "Get mobile version policy settings"),
-new("PUT", "/api/AppVersion/mobile/settings", "Update mobile version policy settings")
+new("GET", "/api/AppVersion/mobile", "The version policy for the calling build"),
+new("GET", "/api/AppVersion/mobile/settings", "The stored mobile version policy"),
+new("PUT", "/api/AppVersion/mobile/settings", "Update the mobile version policy")
 }
 },
 new ApiModule
@@ -1536,17 +1536,17 @@ new ApiModule
 {
 Name = "Exception Center",
 BasePath = "/api/exception-center",
-Description = "5 endpoints under /api/exception-center.",
+Description = "Failed and stuck work gathered in one place: see it, acknowledge it, take it on, and retry it.",
 Icon = Icons.Material.Filled.Dns,
 Color = Color.Warning,
 Methods = new[] { "GET", "POST" },
 Endpoints = new List<ApiEndpoint>
 {
-new("GET", "/api/exception-center", "Get dashboard"),
-new("POST", "/api/exception-center/items/{source}/{itemKey}/acknowledge", "Acknowledge item"),
-new("POST", "/api/exception-center/items/{source}/{itemKey}/assign-to-me", "Assign item"),
-new("POST", "/api/exception-center/items/{source}/{itemKey}/retry", "Retry item"),
-new("POST", "/api/exception-center/items/retry-batch", "Retry batch")
+new("GET", "/api/exception-center", "The exception centre dashboard"),
+new("POST", "/api/exception-center/items/{source}/{itemKey}/acknowledge", "Mark an item as seen"),
+new("POST", "/api/exception-center/items/{source}/{itemKey}/assign-to-me", "Take ownership of an item"),
+new("POST", "/api/exception-center/items/{source}/{itemKey}/retry", "Retry one item"),
+new("POST", "/api/exception-center/items/retry-batch", "Retry many items at once")
 }
 },
 new ApiModule
@@ -1584,18 +1584,18 @@ new ApiModule
 {
 Name = "Password",
 BasePath = "/api/Password",
-Description = "6 endpoints under /api/Password.",
+Description = "The signed-in user's password and login credentials, and the password reset by email.",
 Icon = Icons.Material.Filled.Api,
 Color = Color.Secondary,
 Methods = new[] { "GET", "POST", "PUT" },
 Endpoints = new List<ApiEndpoint>
 {
-new("GET", "/api/Password/credentials", "Get credentials"),
-new("GET", "/api/Password/reset/validate", "Validate token"),
-new("POST", "/api/Password/change", "Change password"),
-new("PUT", "/api/Password/credentials", "Update credentials"),
-new("POST", "/api/Password/reset/complete", "Complete reset"),
-new("POST", "/api/Password/reset/request", "Request reset")
+new("GET", "/api/Password/credentials", "The signed-in user's username and email"),
+new("GET", "/api/Password/reset/validate", "Check a password reset token"),
+new("POST", "/api/Password/change", "Change the signed-in user's password"),
+new("PUT", "/api/Password/credentials", "Change the signed-in user's username or email"),
+new("POST", "/api/Password/reset/complete", "Set a new password with a reset token"),
+new("POST", "/api/Password/reset/request", "Send a password reset email")
 }
 },
 new ApiModule
@@ -1658,28 +1658,28 @@ new ApiModule
 {
 Name = "Sync",
 BasePath = "/api/Sync",
-Description = "12 endpoints under /api/Sync.",
+Description = "SAP connection and sync status, the offline queue, and the admin syncs of item tax groups, units of measure and transfer request items.",
 Icon = Icons.Material.Filled.Api,
 Color = Color.Warning,
 Methods = new[] { "GET", "POST" },
 Endpoints = new List<ApiEndpoint>
 {
-new("GET", "/api/Sync/cache-status", "Get cache status"),
-new("GET", "/api/Sync/health", "Get health summary"),
-new("GET", "/api/Sync/logs", "Get connection logs"),
-new("GET", "/api/Sync/queue", "Get queue status"),
-new("GET", "/api/Sync/queue/items", "Get queued items"),
-new("GET", "/api/Sync/queue/status", "Get queue status"),
-new("GET", "/api/Sync/sap-availability", "Get SAP availability"),
-new("GET", "/api/Sync/sap-connection", "Check SAP connection"),
-new("GET", "/api/Sync/status", "Get sync status"),
-new("POST", "/api/Sync/item-tax-groups", "Sync item tax groups"),
+new("GET", "/api/Sync/cache-status", "Cache sync status"),
+new("GET", "/api/Sync/health", "Sync health summary"),
+new("GET", "/api/Sync/logs", "SAP connection logs"),
+new("GET", "/api/Sync/queue", "Offline queue status"),
+new("GET", "/api/Sync/queue/items", "List the queued transactions"),
+new("GET", "/api/Sync/queue/status", "Offline queue status"),
+new("GET", "/api/Sync/sap-availability", "Whether SAP is down, and how many sales are waiting for it"),
+new("GET", "/api/Sync/sap-connection", "Check the SAP connection"),
+new("GET", "/api/Sync/status", "Sync status dashboard"),
+new("POST", "/api/Sync/item-tax-groups", "Copy every item's VAT group from SAP (admin)"),
 new("POST", "/api/Sync/item-uoms", "Sync item UoMs"),
-new("POST", "/api/Sync/queue/{id}/cancel", "Cancel transaction"),
-new("POST", "/api/Sync/queue/{id}/retry", "Retry transaction"),
-new("POST", "/api/Sync/queue/process", "Process queue"),
-new("POST", "/api/Sync/test-connection", "Test connection"),
-new("POST", "/api/Sync/transfer-request-items/clear", "Clear transfer request items")
+new("POST", "/api/Sync/queue/{id}/cancel", "Cancel a pending transaction"),
+new("POST", "/api/Sync/queue/{id}/retry", "Retry a failed transaction"),
+new("POST", "/api/Sync/queue/process", "Process the pending queue (admin)"),
+new("POST", "/api/Sync/test-connection", "Test the SAP connection"),
+new("POST", "/api/Sync/transfer-request-items/clear", "Make tills re-read their transfer request items from SAP (admin)")
 }
 },
 new ApiModule
@@ -1809,157 +1809,157 @@ new ApiModule
 {
 Name = "Desktop Credit Notes",
 BasePath = "/api/DesktopIntegration/sales/{reference}/credit-notes",
-Description = "5 endpoints under /api/DesktopIntegration/sales/{reference}/credit-notes.",
+Description = "Credit notes against one till sale: the sale's credits, the form to raise one, and issuing and reconciling a credit with the fiscal device.",
 Icon = Icons.Material.Filled.Dns,
 Color = Color.Secondary,
 Methods = new[] { "GET", "POST" },
 Endpoints = new List<ApiEndpoint>
 {
-new("GET", "/api/DesktopIntegration/sales/{reference}/credit-notes", "List"),
-new("GET", "/api/DesktopIntegration/sales/{reference}/credit-notes/prepare", "Prepare"),
-new("POST", "/api/DesktopIntegration/sales/{reference}/credit-notes", "Create"),
-new("POST", "/api/DesktopIntegration/sales/{reference}/credit-notes/{id}/continue", "Continue"),
-new("POST", "/api/DesktopIntegration/sales/{reference}/credit-notes/{id}/reconcile", "Reconcile")
+new("GET", "/api/DesktopIntegration/sales/{reference}/credit-notes", "List a sale's credit notes"),
+new("GET", "/api/DesktopIntegration/sales/{reference}/credit-notes/prepare", "The sale's fiscal receipt and credits, to fill in a new credit"),
+new("POST", "/api/DesktopIntegration/sales/{reference}/credit-notes", "Credit a sale and fiscalise the credit note"),
+new("POST", "/api/DesktopIntegration/sales/{reference}/credit-notes/{id}/continue", "Issue a credit that was prepared but not sent"),
+new("POST", "/api/DesktopIntegration/sales/{reference}/credit-notes/{id}/reconcile", "Look for a credit's receipt on the fiscal device")
 }
 },
 new ApiModule
 {
 Name = "Desktop Integration",
 BasePath = "/api/DesktopIntegration",
-Description = "65 endpoints under /api/DesktopIntegration.",
+Description = "What the shop tills and the desktop sales console use: sales, invoices and their queue, stock and reservations, prices, transfers and transfer requests, credit requests, and the end-of-day close.",
 Icon = Icons.Material.Filled.Dns,
 Color = Color.Secondary,
 Methods = new[] { "DELETE", "GET", "POST", "PUT" },
 Endpoints = new List<ApiEndpoint>
 {
-new("GET", "/api/DesktopIntegration/credit-notes/by-docnum/{docNum}", "Get credit note by doc num"),
-new("GET", "/api/DesktopIntegration/end-of-day/report", "Get end of day report"),
-new("GET", "/api/DesktopIntegration/invoices/{docEntry}", "Get invoice"),
-new("GET", "/api/DesktopIntegration/invoices/{docEntry}/pdf", "Download invoice PDF"),
-new("GET", "/api/DesktopIntegration/invoices/by-docnum/{docNum}", "Get invoice by doc num"),
-new("GET", "/api/DesktopIntegration/invoices/customer/{cardCode}", "Get invoices by customer"),
-new("GET", "/api/DesktopIntegration/invoices/date-range", "Get invoices by date range"),
-new("GET", "/api/DesktopIntegration/invoices/paged", "Get paged invoices"),
-new("GET", "/api/DesktopIntegration/prices/business-partner/{cardCode}", "Get prices by business partner"),
-new("GET", "/api/DesktopIntegration/prices/pricelists", "Get price lists"),
-new("GET", "/api/DesktopIntegration/prices/pricelists/{priceListNum}", "Get prices by price list"),
-new("GET", "/api/DesktopIntegration/prices/pricelists/{priceListNum}/items/{itemCode}", "Get item price from list"),
-new("GET", "/api/DesktopIntegration/queue", "Get pending queue"),
-new("GET", "/api/DesktopIntegration/queue/{externalReference}", "Get queue status"),
-new("GET", "/api/DesktopIntegration/queue/by-reservation/{reservationId}", "Get queue status by reservation"),
-new("GET", "/api/DesktopIntegration/queue/review", "Get invoices requiring review"),
-new("GET", "/api/DesktopIntegration/queue/stats", "Get queue stats"),
-new("GET", "/api/DesktopIntegration/reservations", "List reservations"),
-new("GET", "/api/DesktopIntegration/reservations/{reservationId}", "Get reservation"),
-new("GET", "/api/DesktopIntegration/reservations/by-reference/{externalReferenceId}", "Get reservation by reference"),
-new("GET", "/api/DesktopIntegration/sales", "Get desktop sales"),
-new("GET", "/api/DesktopIntegration/sales/analysis", "Get desktop sales analysis"),
-new("GET", "/api/DesktopIntegration/sales/management-report", "Get management sales report"),
-new("GET", "/api/DesktopIntegration/sales/management-report/item", "Get management item analysis"),
+new("GET", "/api/DesktopIntegration/credit-notes/by-docnum/{docNum}", "Get a credit note by DocNum"),
+new("GET", "/api/DesktopIntegration/end-of-day/report", "End-of-day sales report with consolidation, fiscal receipts and payment matching"),
+new("GET", "/api/DesktopIntegration/invoices/{docEntry}", "Get one invoice"),
+new("GET", "/api/DesktopIntegration/invoices/{docEntry}/pdf", "Download an invoice as a PDF"),
+new("GET", "/api/DesktopIntegration/invoices/by-docnum/{docNum}", "Get an invoice by DocNum"),
+new("GET", "/api/DesktopIntegration/invoices/customer/{cardCode}", "A customer's invoices"),
+new("GET", "/api/DesktopIntegration/invoices/date-range", "Invoices between two dates"),
+new("GET", "/api/DesktopIntegration/invoices/paged", "Invoices, a page at a time"),
+new("GET", "/api/DesktopIntegration/prices/business-partner/{cardCode}", "Item prices for a business partner, special prices applied"),
+new("GET", "/api/DesktopIntegration/prices/pricelists", "List the SAP price lists"),
+new("GET", "/api/DesktopIntegration/prices/pricelists/{priceListNum}", "Every item price on a price list"),
+new("GET", "/api/DesktopIntegration/prices/pricelists/{priceListNum}/items/{itemCode}", "One item's price on a price list"),
+new("GET", "/api/DesktopIntegration/queue", "Invoices waiting to post to SAP"),
+new("GET", "/api/DesktopIntegration/queue/{externalReference}", "A queued invoice's status by the caller's reference"),
+new("GET", "/api/DesktopIntegration/queue/by-reservation/{reservationId}", "A queued invoice's status by reservation"),
+new("GET", "/api/DesktopIntegration/queue/review", "Queued invoices needing a human look"),
+new("GET", "/api/DesktopIntegration/queue/stats", "Invoice queue counts"),
+new("GET", "/api/DesktopIntegration/reservations", "List stock reservations"),
+new("GET", "/api/DesktopIntegration/reservations/{reservationId}", "Get a reservation"),
+new("GET", "/api/DesktopIntegration/reservations/by-reference/{externalReferenceId}", "Find a reservation by the caller's reference"),
+new("GET", "/api/DesktopIntegration/sales", "List desktop sales"),
+new("GET", "/api/DesktopIntegration/sales/analysis", "A period's till takings by tender, day, hour, shop, operator and item"),
+new("GET", "/api/DesktopIntegration/sales/management-report", "The management sales report, against the period before"),
+new("GET", "/api/DesktopIntegration/sales/management-report/item", "One item from the management report, taken apart"),
 new("GET", "/api/DesktopIntegration/sales/month-on-month", "Two months of shop and vending sales by place, tender and item, for the month-on-month report"),
-new("GET", "/api/DesktopIntegration/sales/payment-options", "Get sale payment options"),
-new("GET", "/api/DesktopIntegration/sales/posting-date-policy", "Get posting date policy"),
-new("GET", "/api/DesktopIntegration/sales/review", "Get desktop sales review"),
-new("GET", "/api/DesktopIntegration/sales/review/pdf", "Get desktop sales review PDF"),
-new("GET", "/api/DesktopIntegration/sales/review/schedule", "Get desktop sales review schedule"),
-new("GET", "/api/DesktopIntegration/stock/{warehouseCode}", "Get available stock bulk"),
-new("GET", "/api/DesktopIntegration/stock/{warehouseCode}/{itemCode}", "Get available stock"),
-new("GET", "/api/DesktopIntegration/stock/{warehouseCode}/{itemCode}/batches", "Get available batches"),
-new("GET", "/api/DesktopIntegration/stock/{warehouseCode}/credit-returns", "Get credit returns"),
-new("GET", "/api/DesktopIntegration/stock/{warehouseCode}/local", "Get local stock"),
-new("GET", "/api/DesktopIntegration/stock/{warehouseCode}/transfer-adjustments", "Get transfer adjustments"),
-new("GET", "/api/DesktopIntegration/stock/monitored-warehouses", "Get monitored warehouses"),
-new("GET", "/api/DesktopIntegration/tax/item-rates", "Get item tax rates"),
-new("GET", "/api/DesktopIntegration/transfer-listener/status", "Get transfer listener status"),
-new("GET", "/api/DesktopIntegration/transfer-queue", "Get pending transfer queue"),
-new("GET", "/api/DesktopIntegration/transfer-queue/{externalReference}", "Get transfer queue status"),
-new("GET", "/api/DesktopIntegration/transfer-queue/review", "Get transfers requiring review"),
-new("GET", "/api/DesktopIntegration/transfer-queue/stats", "Get transfer queue stats"),
-new("GET", "/api/DesktopIntegration/transfer-requests/{docEntry}", "Get transfer request"),
-new("GET", "/api/DesktopIntegration/transfer-requests/items", "Get transfer request items"),
-new("GET", "/api/DesktopIntegration/transfer-requests/paged", "Get paged transfer requests"),
-new("GET", "/api/DesktopIntegration/transfer-requests/warehouse/{warehouseCode}", "Get transfer requests by warehouse"),
-new("GET", "/api/DesktopIntegration/transfers/{docEntry}", "Get transfer"),
-new("GET", "/api/DesktopIntegration/transfers/warehouse/{warehouseCode}", "Get transfers by warehouse"),
-new("GET", "/api/DesktopIntegration/transfers/warehouse/{warehouseCode}/date-range", "Get transfers by date range"),
-new("GET", "/api/DesktopIntegration/transfers/warehouse/{warehouseCode}/paged", "Get paged transfers"),
-new("GET", "/api/DesktopIntegration/vendors", "Get vendors"),
+new("GET", "/api/DesktopIntegration/sales/payment-options", "How a till may take payment, split payments included"),
+new("GET", "/api/DesktopIntegration/sales/posting-date-policy", "Whether a till may choose a sale's SAP posting date"),
+new("GET", "/api/DesktopIntegration/sales/review", "The desktop sales business review for a period"),
+new("GET", "/api/DesktopIntegration/sales/review/pdf", "The business review as a PDF"),
+new("GET", "/api/DesktopIntegration/sales/review/schedule", "When the business review is emailed, and to whom"),
+new("GET", "/api/DesktopIntegration/stock/{warehouseCode}", "A warehouse's stock of the items named"),
+new("GET", "/api/DesktopIntegration/stock/{warehouseCode}/{itemCode}", "One item's stock in a warehouse"),
+new("GET", "/api/DesktopIntegration/stock/{warehouseCode}/{itemCode}/batches", "An item's available batches in a warehouse"),
+new("GET", "/api/DesktopIntegration/stock/{warehouseCode}/credit-returns", "The stock credit notes put back on a warehouse"),
+new("GET", "/api/DesktopIntegration/stock/{warehouseCode}/local", "A warehouse's stock from today's snapshot"),
+new("GET", "/api/DesktopIntegration/stock/{warehouseCode}/transfer-adjustments", "The transfers the stock ledger applied to a warehouse"),
+new("GET", "/api/DesktopIntegration/stock/monitored-warehouses", "The warehouses the daily stock snapshot covers"),
+new("GET", "/api/DesktopIntegration/tax/item-rates", "The VAT rate of every sellable item"),
+new("GET", "/api/DesktopIntegration/transfer-listener/status", "How TransferEventListener is doing (admin)"),
+new("GET", "/api/DesktopIntegration/transfer-queue", "Transfers waiting to post to SAP"),
+new("GET", "/api/DesktopIntegration/transfer-queue/{externalReference}", "A queued transfer's status by the caller's reference"),
+new("GET", "/api/DesktopIntegration/transfer-queue/review", "Queued transfers needing a human look"),
+new("GET", "/api/DesktopIntegration/transfer-queue/stats", "Transfer queue counts"),
+new("GET", "/api/DesktopIntegration/transfer-requests/{docEntry}", "Get one transfer request"),
+new("GET", "/api/DesktopIntegration/transfer-requests/items", "The items a till may put on a transfer request"),
+new("GET", "/api/DesktopIntegration/transfer-requests/paged", "Transfer requests, a page at a time"),
+new("GET", "/api/DesktopIntegration/transfer-requests/warehouse/{warehouseCode}", "A warehouse's recent and still-open transfer requests"),
+new("GET", "/api/DesktopIntegration/transfers/{docEntry}", "Get one transfer"),
+new("GET", "/api/DesktopIntegration/transfers/warehouse/{warehouseCode}", "A warehouse's transfers, the last 90 days by default"),
+new("GET", "/api/DesktopIntegration/transfers/warehouse/{warehouseCode}/date-range", "A warehouse's transfers between two dates"),
+new("GET", "/api/DesktopIntegration/transfers/warehouse/{warehouseCode}/paged", "A warehouse's transfers, a page at a time"),
+new("GET", "/api/DesktopIntegration/vendors", "The vendors this cart-vendor account may invoice"),
 new("POST", "/api/DesktopIntegration/credit-notes/{id}/approve", "Approve a till's credit request and issue it"),
 new("POST", "/api/DesktopIntegration/credit-notes/{id}/decline", "Decline a till's credit request"),
-new("POST", "/api/DesktopIntegration/end-of-day/consolidate", "Consolidate daily sales"),
-new("POST", "/api/DesktopIntegration/end-of-day/email-report", "Email end of day report"),
-new("POST", "/api/DesktopIntegration/fiscal-transactions", "Sync fiscal transaction"),
-new("POST", "/api/DesktopIntegration/invoices", "Create invoice direct"),
-new("POST", "/api/DesktopIntegration/invoices/queued", "Create queued invoice"),
-new("POST", "/api/DesktopIntegration/invoices/validate", "Validate invoice"),
-new("POST", "/api/DesktopIntegration/prices/pricelists/{priceListNum}/sync", "Sync prices by price list"),
-new("POST", "/api/DesktopIntegration/prices/pricelists/sync", "Sync price lists"),
-new("POST", "/api/DesktopIntegration/prices/special-prices/sync", "Sync special prices"),
-new("POST", "/api/DesktopIntegration/prices/sync", "Sync price catalog"),
-new("DELETE", "/api/DesktopIntegration/queue/{externalReference}", "Cancel queued invoice"),
-new("POST", "/api/DesktopIntegration/queue/{externalReference}/retry", "Retry queued invoice"),
-new("POST", "/api/DesktopIntegration/reservations", "Create reservation"),
-new("POST", "/api/DesktopIntegration/reservations/cancel", "Cancel reservation"),
-new("POST", "/api/DesktopIntegration/reservations/confirm", "Confirm reservation"),
-new("POST", "/api/DesktopIntegration/reservations/renew", "Renew reservation"),
-new("POST", "/api/DesktopIntegration/sales", "Create desktop sale"),
-new("POST", "/api/DesktopIntegration/sales-orders/convert-to-invoice", "Convert sales order to invoice"),
-new("POST", "/api/DesktopIntegration/sales/{externalReference}/fiscalise", "Retry desktop sale fiscalisation"),
-new("POST", "/api/DesktopIntegration/sales/{externalReference}/post", "Post desktop sale to SAP"),
+new("POST", "/api/DesktopIntegration/end-of-day/consolidate", "Consolidate the day's sales per business partner and post them to SAP"),
+new("POST", "/api/DesktopIntegration/end-of-day/email-report", "Consolidate and email the end-of-day report"),
+new("POST", "/api/DesktopIntegration/fiscal-transactions", "Sync a fiscal transaction back to the local record"),
+new("POST", "/api/DesktopIntegration/invoices", "Reserve and confirm an invoice in one call"),
+new("POST", "/api/DesktopIntegration/invoices/queued", "Queue an invoice to post to SAP in the background"),
+new("POST", "/api/DesktopIntegration/invoices/validate", "Validate an invoice and its batch allocations"),
+new("POST", "/api/DesktopIntegration/prices/pricelists/{priceListNum}/sync", "Sync one price list's prices from SAP"),
+new("POST", "/api/DesktopIntegration/prices/pricelists/sync", "Sync the price lists from SAP"),
+new("POST", "/api/DesktopIntegration/prices/special-prices/sync", "Sync the special prices from SAP"),
+new("POST", "/api/DesktopIntegration/prices/sync", "Sync item prices from SAP"),
+new("DELETE", "/api/DesktopIntegration/queue/{externalReference}", "Drop a queued invoice"),
+new("POST", "/api/DesktopIntegration/queue/{externalReference}/retry", "Retry a failed queued invoice"),
+new("POST", "/api/DesktopIntegration/reservations", "Reserve stock"),
+new("POST", "/api/DesktopIntegration/reservations/cancel", "Cancel a reservation"),
+new("POST", "/api/DesktopIntegration/reservations/confirm", "Confirm a reservation and post it to SAP"),
+new("POST", "/api/DesktopIntegration/reservations/renew", "Extend a reservation before it expires"),
+new("POST", "/api/DesktopIntegration/sales", "Record a till sale: check and deduct stock, then fiscalise it"),
+new("POST", "/api/DesktopIntegration/sales-orders/convert-to-invoice", "Convert a sales order to an invoice"),
+new("POST", "/api/DesktopIntegration/sales/{externalReference}/fiscalise", "Ask the fiscal device to sign a sale whose fiscalisation failed"),
+new("POST", "/api/DesktopIntegration/sales/{externalReference}/post", "Post one held sale to SAP now"),
 new("POST", "/api/DesktopIntegration/sales/{reference}/credit-notes/requests", "Ask the office for a credit (shop till)"),
-new("POST", "/api/DesktopIntegration/sales/post-batch", "Post desktop sales to SAP"),
-new("PUT", "/api/DesktopIntegration/sales/posting-date-policy", "Update posting date policy"),
-new("POST", "/api/DesktopIntegration/sales/review/email", "Send desktop sales review email"),
-new("PUT", "/api/DesktopIntegration/sales/review/schedule", "Update desktop sales review schedule"),
+new("POST", "/api/DesktopIntegration/sales/post-batch", "Post chosen held sales to SAP, one invoice each"),
+new("PUT", "/api/DesktopIntegration/sales/posting-date-policy", "Let tills choose a sale's SAP posting date, or stop them"),
+new("POST", "/api/DesktopIntegration/sales/review/email", "Email the business review now"),
+new("PUT", "/api/DesktopIntegration/sales/review/schedule", "Set the weekly and monthly review emails and who gets them"),
 new("POST", "/api/DesktopIntegration/stock/{warehouseCode}/refresh", "Refresh warehouse stock from SAP"),
-new("POST", "/api/DesktopIntegration/stock/fetch-daily", "Fetch daily stock"),
-new("PUT", "/api/DesktopIntegration/stock/monitored-warehouses", "Update monitored warehouses"),
-new("POST", "/api/DesktopIntegration/stock/validate", "Validate stock availability"),
-new("POST", "/api/DesktopIntegration/transfer-listener/check-now", "Trigger transfer listener check"),
-new("DELETE", "/api/DesktopIntegration/transfer-queue/{externalReference}", "Cancel queued transfer"),
-new("POST", "/api/DesktopIntegration/transfer-queue/{externalReference}/retry", "Retry queued transfer"),
-new("POST", "/api/DesktopIntegration/transfer-requests", "Create transfer request"),
-new("POST", "/api/DesktopIntegration/transfer-requests/{docEntry}/close", "Close transfer request"),
-new("POST", "/api/DesktopIntegration/transfer-requests/{docEntry}/convert", "Convert transfer request"),
-new("POST", "/api/DesktopIntegration/transfers", "Create transfer direct"),
-new("POST", "/api/DesktopIntegration/transfers/queued", "Create queued transfer"),
-new("POST", "/api/DesktopIntegration/transfers/validate", "Validate transfer"),
-new("POST", "/api/DesktopIntegration/vendors", "Create vendor"),
-new("POST", "/api/DesktopIntegration/webhook/transfer-event", "Transfer event webhook")
+new("POST", "/api/DesktopIntegration/stock/fetch-daily", "Fetch the daily stock snapshot from SAP now"),
+new("PUT", "/api/DesktopIntegration/stock/monitored-warehouses", "Replace the warehouses the daily stock snapshot covers (admin)"),
+new("POST", "/api/DesktopIntegration/stock/validate", "Check stock for a set of lines"),
+new("POST", "/api/DesktopIntegration/transfer-listener/check-now", "Make TransferEventListener poll SAP now"),
+new("DELETE", "/api/DesktopIntegration/transfer-queue/{externalReference}", "Drop a queued transfer before it posts"),
+new("POST", "/api/DesktopIntegration/transfer-queue/{externalReference}/retry", "Retry a queued transfer that failed to post"),
+new("POST", "/api/DesktopIntegration/transfer-requests", "Raise a transfer request"),
+new("POST", "/api/DesktopIntegration/transfer-requests/{docEntry}/close", "Close a transfer request without converting it"),
+new("POST", "/api/DesktopIntegration/transfer-requests/{docEntry}/convert", "Authorise a transfer request and make the transfer"),
+new("POST", "/api/DesktopIntegration/transfers", "Post a transfer straight away"),
+new("POST", "/api/DesktopIntegration/transfers/queued", "Queue a transfer to post to SAP in the background"),
+new("POST", "/api/DesktopIntegration/transfers/validate", "Validate a transfer before posting it"),
+new("POST", "/api/DesktopIntegration/vendors", "Add a vendor to this cart vendor's depot"),
+new("POST", "/api/DesktopIntegration/webhook/transfer-event", "Where TransferEventListener reports stock transfers")
 }
 },
 new ApiModule
 {
 Name = "Email",
 BasePath = "/api/Email",
-Description = "4 endpoints under /api/Email.",
+Description = "Mail sent from the company's own SMTP identity: send now, queue for later, process the queue, and a test send to check the settings. Admin and API keys only.",
 Icon = Icons.Material.Filled.Bolt,
 Color = Color.Info,
 Methods = new[] { "POST" },
 Endpoints = new List<ApiEndpoint>
 {
-new("POST", "/api/Email/process-queue", "Process email queue"),
-new("POST", "/api/Email/queue", "Queue email"),
-new("POST", "/api/Email/send", "Send email"),
-new("POST", "/api/Email/test", "Send test email")
+new("POST", "/api/Email/process-queue", "Send what the email queue holds"),
+new("POST", "/api/Email/queue", "Queue an email to send later"),
+new("POST", "/api/Email/send", "Send an email"),
+new("POST", "/api/Email/test", "Send a test email to check the SMTP settings")
 }
 },
 new ApiModule
 {
 Name = "Fiscal Device Leases",
 BasePath = "/api/fiscal-devices",
-Description = "3 endpoints under /api/fiscal-devices.",
+Description = "Which single handset may sign receipts offline on a fiscal device, and which handset signs as each device.",
 Icon = Icons.Material.Filled.Api,
 Color = Color.Success,
 Methods = new[] { "GET", "PUT" },
 Endpoints = new List<ApiEndpoint>
 {
-new("GET", "/api/fiscal-devices/{deviceId}/offline-lease", "Get"),
-new("GET", "/api/fiscal-devices/{deviceId}/preview", "Preview"),
-new("GET", "/api/fiscal-devices/handsets", "Get handsets"),
-new("GET", "/api/fiscal-devices/offline-leases", "Get all"),
-new("PUT", "/api/fiscal-devices/{deviceId}/handset", "Register handset"),
-new("PUT", "/api/fiscal-devices/{deviceId}/offline-lease", "Assign")
+new("GET", "/api/fiscal-devices/{deviceId}/offline-lease", "One device's offline signing lease"),
+new("GET", "/api/fiscal-devices/{deviceId}/preview", "What the Fiscalisation platform says about a device, and whether a van may have it"),
+new("GET", "/api/fiscal-devices/handsets", "Active van accounts and the device each carries"),
+new("GET", "/api/fiscal-devices/offline-leases", "Every device the handsets use, with holder and candidates"),
+new("PUT", "/api/fiscal-devices/{deviceId}/handset", "Register the handset that signs as a device, or release it"),
+new("PUT", "/api/fiscal-devices/{deviceId}/offline-lease", "Nominate the handset that may sign offline, or clear it")
 }
 },
 new ApiModule
@@ -1981,18 +1981,18 @@ new ApiModule
 {
 Name = "Fiscalisation Settings",
 BasePath = "/api/fiscalisation-settings",
-Description = "3 endpoints under /api/fiscalisation-settings.",
+Description = "The Fiscalisation platform's API key, and the business partners whose sales are fiscalised as a receipt rather than an A4 invoice.",
 Icon = Icons.Material.Filled.Dns,
 Color = Color.Warning,
 Methods = new[] { "DELETE", "GET", "POST", "PUT" },
 Endpoints = new List<ApiEndpoint>
 {
-new("GET", "/api/fiscalisation-settings", "Get settings"),
-new("GET", "/api/fiscalisation-settings/print-forms", "Get print forms"),
-new("PUT", "/api/fiscalisation-settings", "Update settings"),
-new("DELETE", "/api/fiscalisation-settings/print-forms/{cardCode}", "Delete print form"),
-new("PUT", "/api/fiscalisation-settings/print-forms/{cardCode}", "Save print form"),
-new("POST", "/api/fiscalisation-settings/test-connection", "Test connection")
+new("GET", "/api/fiscalisation-settings", "Current fiscalisation settings, the API key masked"),
+new("GET", "/api/fiscalisation-settings/print-forms", "The business partners fiscalised as a chosen document type"),
+new("PUT", "/api/fiscalisation-settings", "Store a new API key"),
+new("DELETE", "/api/fiscalisation-settings/print-forms/{cardCode}", "Return a business partner to the A4 invoice default"),
+new("PUT", "/api/fiscalisation-settings/print-forms/{cardCode}", "Set a business partner's document type (Receipt48 or InvoiceA4)"),
+new("POST", "/api/fiscalisation-settings/test-connection", "Check a key against the platform")
 }
 },
 new ApiModule
@@ -2016,17 +2016,17 @@ new ApiModule
 {
 Name = "Push Notifications",
 BasePath = "/api/PushNotification",
-Description = "5 endpoints under /api/PushNotification.",
+Description = "Devices registered for push notifications, and sending notifications to them.",
 Icon = Icons.Material.Filled.Api,
 Color = Color.Secondary,
 Methods = new[] { "GET", "POST" },
 Endpoints = new List<ApiEndpoint>
 {
-new("GET", "/api/PushNotification/devices", "Get my devices"),
-new("POST", "/api/PushNotification/register", "Register device"),
-new("POST", "/api/PushNotification/send", "Send push notification"),
-new("POST", "/api/PushNotification/test", "Test push"),
-new("POST", "/api/PushNotification/unregister", "Unregister device")
+new("GET", "/api/PushNotification/devices", "The caller's registered devices"),
+new("POST", "/api/PushNotification/register", "Register a device for push notifications"),
+new("POST", "/api/PushNotification/send", "Send a push notification (admin)"),
+new("POST", "/api/PushNotification/test", "Send a test notification to the caller's devices"),
+new("POST", "/api/PushNotification/unregister", "Unregister a device")
 }
 },
 new ApiModule
@@ -2099,25 +2099,25 @@ new ApiModule
 {
 Name = "WhatsApp",
 BasePath = "/api/whatsapp",
-Description = "10 endpoints under /api/whatsapp.",
+Description = "The OpenWA WhatsApp bridge: its sessions and their webhooks, the inbox, and sending and replying to messages.",
 Icon = Icons.Material.Filled.Bolt,
 Color = Color.Success,
 Methods = new[] { "GET", "POST" },
 Endpoints = new List<ApiEndpoint>
 {
-new("GET", "/api/whatsapp/health", "Get health"),
-new("GET", "/api/whatsapp/messages", "Get messages"),
-new("GET", "/api/whatsapp/messages/{id}/raw", "Get message raw payload"),
-new("GET", "/api/whatsapp/sessions", "Get sessions"),
-new("GET", "/api/whatsapp/sessions/{sessionId}/qr", "Get session QR code"),
-new("GET", "/api/whatsapp/sessions/{sessionId}/webhook", "Get session webhook"),
-new("POST", "/api/whatsapp/sessions", "Create session"),
-new("POST", "/api/whatsapp/sessions/{sessionId}/messages/reply", "Reply"),
-new("POST", "/api/whatsapp/sessions/{sessionId}/messages/send-text", "Send text"),
-new("POST", "/api/whatsapp/sessions/{sessionId}/start", "Start session"),
-new("POST", "/api/whatsapp/sessions/{sessionId}/stop", "Stop session"),
-new("POST", "/api/whatsapp/sessions/{sessionId}/webhook", "Ensure session webhook"),
-new("POST", "/api/whatsapp/webhook/openwa", "Receive open WA webhook")
+new("GET", "/api/whatsapp/health", "Bridge health"),
+new("GET", "/api/whatsapp/messages", "The WhatsApp inbox"),
+new("GET", "/api/whatsapp/messages/{id}/raw", "One message's webhook body, as received"),
+new("GET", "/api/whatsapp/sessions", "List the bridge sessions"),
+new("GET", "/api/whatsapp/sessions/{sessionId}/qr", "A session's QR code to scan"),
+new("GET", "/api/whatsapp/sessions/{sessionId}/webhook", "Whether OpenWA delivers a session's messages to this API"),
+new("POST", "/api/whatsapp/sessions", "Create a bridge session"),
+new("POST", "/api/whatsapp/sessions/{sessionId}/messages/reply", "Reply to a message"),
+new("POST", "/api/whatsapp/sessions/{sessionId}/messages/send-text", "Send a text message"),
+new("POST", "/api/whatsapp/sessions/{sessionId}/start", "Start a session"),
+new("POST", "/api/whatsapp/sessions/{sessionId}/stop", "Stop a session"),
+new("POST", "/api/whatsapp/sessions/{sessionId}/webhook", "Register or repair a session's inbound webhook"),
+new("POST", "/api/whatsapp/webhook/openwa", "Inbound messages from the bridge (anonymous)")
 }
 }
 }
