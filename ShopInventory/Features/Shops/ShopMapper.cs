@@ -31,5 +31,6 @@ public static class ShopMapper
             shop.IsActive,
             shop.Users.Count(user => user.IsActive),
             shop.CreatedAt,
-            shop.UpdatedAt);
+            shop.UpdatedAt,
+            shop.ZigBusinessPartnerCode);
 }
