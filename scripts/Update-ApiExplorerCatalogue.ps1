@@ -213,7 +213,7 @@ $categoryOf = @{
     'ExchangeRateController'='Finance'; 'GLAccountController'='Finance'; 'CostCentreController'='Finance'
 
     'ReportController'='Reports & Documents'; 'DocumentController'='Reports & Documents'
-    'BackupController'='Reports & Documents'
+    'BackupController'='Reports & Documents'; 'RepBudgetsController'='Reports & Documents'
 
     'VanSalesReportController'='Field Operations'; 'VanSalesAttendanceController'='Field Operations'
     'VanSalesCompatibilityController'='Field Operations'; 'TimesheetController'='Field Operations'

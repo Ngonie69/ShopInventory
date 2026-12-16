@@ -923,6 +923,28 @@ new("POST", "/api/Document/templates/{id}/set-default", "Set default template")
 },
 new ApiModule
 {
+Name = "Rep Budgets",
+BasePath = "/api/rep-budgets",
+Description = "Key-account stores against their monthly budget, by chain and rep, with the daily email.",
+Icon = Icons.Material.Filled.Api,
+Color = Color.Success,
+Methods = new[] { "GET", "POST", "PUT" },
+Endpoints = new List<ApiEndpoint>
+{
+new("GET", "/api/rep-budgets/customers", "SAP customers for matching stores"),
+new("GET", "/api/rep-budgets/email-preview", "Email preview"),
+new("GET", "/api/rep-budgets/email-schedule", "Get email schedule"),
+new("GET", "/api/rep-budgets/report", "Budget against actual for the month to a day"),
+new("GET", "/api/rep-budgets/report/workbook", "The report as an Excel workbook"),
+new("GET", "/api/rep-budgets/setup", "Chains, stores and budgets for a month"),
+new("PUT", "/api/rep-budgets/chains", "Save a chain, its stores and budgets"),
+new("POST", "/api/rep-budgets/email", "Send email"),
+new("PUT", "/api/rep-budgets/email-schedule", "Update email schedule"),
+new("POST", "/api/rep-budgets/workbook", "Read budgets from a budget workbook")
+}
+},
+new ApiModule
+{
 Name = "Reports",
 BasePath = "/api/Report",
 Description = "Generate sales, inventory, and financial reports.",

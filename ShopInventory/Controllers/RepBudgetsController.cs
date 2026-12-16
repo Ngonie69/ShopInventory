@@ -19,17 +19,16 @@ namespace ShopInventory.Controllers;
 /// hand, and the daily email that carries them.
 /// </summary>
 /// <remarks>
-/// A rep reads only the chains they own. Admins and managers read every rep and set the budgets; the email
-/// schedule is the admins'.
+/// A rep reads only the chains they own. Admins and managers read every rep. Setting the budgets and the
+/// email schedule is the admins' alone, as on the sales tracker: a manager reads the business and changes
+/// nothing. The roles are written out on each action because scripts/check_api_write_gates.py reads them
+/// as literals.
 /// </remarks>
 [Route("api/rep-budgets")]
 [Authorize(Roles = "Admin,Manager,SalesRep,Sales")]
 [Produces("application/json")]
 public sealed class RepBudgetsController(ISender mediator, IRepBudgetSales sales, ILogger<RepBudgetsController> logger) : ApiControllerBase
 {
-    // Budgets are set-up: an Admin sets them, as on the sales tracker. A Manager reads every rep and changes nothing.
-    private const string Setters = "Admin";
-
     /// <summary>The report for the month to <paramref name="date"/>; yesterday when no date is given. A rep gets their own chains.</summary>
     [HttpGet("report")]
     [ProducesResponseType(typeof(RepBudgetReport), StatusCodes.Status200OK)]
@@ -52,7 +51,7 @@ public sealed class RepBudgetsController(ISender mediator, IRepBudgetSales sales
 
     /// <summary>Every chain, its stores and their budgets for the month, with the users who can own a chain.</summary>
     [HttpGet("setup")]
-    [Authorize(Roles = Setters)]
+    [Authorize(Roles = "Admin")]
     [ProducesResponseType(typeof(RepBudgetSetup), StatusCodes.Status200OK)]
     public async Task<IActionResult> Setup([FromQuery] DateTime? month, CancellationToken cancellationToken)
     {
@@ -62,7 +61,7 @@ public sealed class RepBudgetsController(ISender mediator, IRepBudgetSales sales
 
     /// <summary>Creates or changes a chain, and replaces its stores and its budgets for the month.</summary>
     [HttpPut("chains")]
-    [Authorize(Roles = Setters)]
+    [Authorize(Roles = "Admin")]
     [ProducesResponseType(typeof(RepBudgetSetup), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> SaveChain([FromBody] SaveRepBudgetChainRequest request, CancellationToken cancellationToken)
@@ -83,7 +82,7 @@ public sealed class RepBudgetsController(ISender mediator, IRepBudgetSales sales
 
     /// <summary>Reads a month's store budgets out of a budget workbook and matches its stores; saves nothing.</summary>
     [HttpPost("workbook")]
-    [Authorize(Roles = Setters)]
+    [Authorize(Roles = "Admin")]
     [RequestSizeLimit(8 * 1024 * 1024)]
     [ProducesResponseType(typeof(RepBudgetWorkbookImport), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -105,7 +104,7 @@ public sealed class RepBudgetsController(ISender mediator, IRepBudgetSales sales
 
     /// <summary>Every SAP customer's code and name, for matching a store to its account.</summary>
     [HttpGet("customers")]
-    [Authorize(Roles = Setters)]
+    [Authorize(Roles = "Admin")]
     [ProducesResponseType(typeof(IReadOnlyList<RepBudgetCustomer>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Customers(CancellationToken cancellationToken)
     {
@@ -168,7 +167,7 @@ public sealed class RepBudgetsController(ISender mediator, IRepBudgetSales sales
             Problem);
     }
 
-    /// <summary>The report to the day asked for, cut to the caller's own chains unless they set the budgets.</summary>
+    /// <summary>The report to the day asked for, cut to the caller's own chains unless they are an Admin or a Manager.</summary>
     private async Task<ErrorOr<RepBudgetReport>> ReadAsync(DateTime? date, CancellationToken cancellationToken)
     {
         var day = date?.Date ?? Yesterday();
