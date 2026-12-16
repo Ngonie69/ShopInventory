@@ -200,6 +200,8 @@ $categoryOf = @{
     'ProductController'='Inventory'; 'StockController'='Inventory'
     'InventoryTransferController'='Inventory'; 'PriceController'='Inventory'
     'CratesController'='Inventory'; 'ItemVolumeConversionController'='Inventory'
+    'CountVarianceController'='Inventory'; 'FactoryTransferController'='Inventory'
+    'SapTransferApprovalController'='Inventory'; 'StockWriteOffController'='Inventory'
 
     'PurchaseOrderController'='Purchasing'; 'PurchaseRequestController'='Purchasing'
     'PurchaseQuotationController'='Purchasing'; 'PurchaseInvoiceController'='Purchasing'
@@ -209,16 +211,24 @@ $categoryOf = @{
     'StatementController'='Partners & Customers'; 'RouteCustomersController'='Partners & Customers'
     'VendingController'='Partners & Customers'
     'CreditControlController'='Partners & Customers'
+    'VendingCashUpsController'='Partners & Customers'
+    'CustomerDocumentDeliveriesController'='Partners & Customers'; 'CustomerWhatsAppContactsController'='Partners & Customers'
 
     'ExchangeRateController'='Finance'; 'GLAccountController'='Finance'; 'CostCentreController'='Finance'
 
     'ReportController'='Reports & Documents'; 'DocumentController'='Reports & Documents'
     'BackupController'='Reports & Documents'; 'RepBudgetsController'='Reports & Documents'
+    'SalesTrackerController'='Reports & Documents'; 'ReportProductGroupsController'='Reports & Documents'
+    'DailyIncomingPaymentsController'='Reports & Documents'; 'DailySalesWhatsAppController'='Reports & Documents'
+    'LiveTransactionsController'='Reports & Documents'
 
     'VanSalesReportController'='Field Operations'; 'VanSalesAttendanceController'='Field Operations'
     'VanSalesCompatibilityController'='Field Operations'; 'TimesheetController'='Field Operations'
     'MarketBreakageController'='Field Operations'
     'MerchandiserController'='Field Operations'
+    'VanSalesDocumentsController'='Field Operations'; 'VanSalesOrdersController'='Field Operations'
+    'VanSalesCustomerController'='Field Operations'; 'VanSalesCustomerAuthController'='Field Operations'
+    'VanSalesCustomerOrdersController'='Field Operations'; 'VanSalesCustomerAccountsController'='Field Operations'
 
     'AuthController'='System & Security'; 'TwoFactorController'='System & Security'
     'PasswordController'='System & Security'; 'UserController'='System & Security'
@@ -227,11 +237,16 @@ $categoryOf = @{
     'SAPSettingsController'='System & Security'; 'AppVersionController'='System & Security'
     'ExceptionCenterController'='System & Security'; 'SyncController'='System & Security'
     'ApprovalProcessController'='System & Security'
+    'CallTimingsController'='System & Security'; 'MaintenanceController'='System & Security'
+    'SapUserController'='System & Security'; 'TradingCutoffController'='System & Security'
 
     'WebhookController'='Integrations'; 'NotificationController'='Integrations'
     'PushNotificationController'='Integrations'; 'EmailController'='Integrations'
     'WhatsAppController'='Integrations'; 'DesktopIntegrationController'='Integrations'; 'DesktopCreditNotesController'='Integrations'
     'FiscalisationSettingsController'='Integrations'; 'FiscalDeviceOfflineLeaseController'='Integrations'
+    'FiscalisationConsoleController'='Integrations'; 'DesktopCreditNoteListController'='Integrations'
+    'StockWriteOffTillController'='Integrations'; 'TillCashUpController'='Integrations'
+    'ShopsController'='Integrations'
 }
 
 $categoryOrder = @(
