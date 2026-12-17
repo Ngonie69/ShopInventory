@@ -93,6 +93,7 @@ public sealed class PurchaseDocumentIdempotencyTests : IDisposable
     [InlineData("timeout")]
     [InlineData("lost-reply")]
     [InlineData("unreadable-reply")]
+    [InlineData("sap-database-out")]
     public async Task A_post_whose_answer_never_came_keeps_its_key_and_refuses_the_retry(string failure)
     {
         _sapAnswers.Enqueue(failure switch
@@ -100,6 +101,10 @@ public sealed class PurchaseDocumentIdempotencyTests : IDisposable
             // HttpClient's own timeout, which is what a slow SAP looks like past the commit point.
             "timeout" => () => throw new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout"),
             "lost-reply" => () => throw new HttpRequestException("The response ended prematurely", null, HttpStatusCode.BadGateway),
+            // SAP's envelope, but saying it could not reach its database: an outage, not a refusal.
+            "sap-database-out" => () => throw new SapBackendUnreachableException(
+                "create the purchase invoice", HttpStatusCode.InternalServerError,
+                "Failed to connect to kfldb port 40020 after 0 ms: Couldn't connect to server"),
             // Thrown after SAP committed: the bare Exception CreatePurchaseInvoiceAsync raises when
             // it cannot read the created document back.
             _ => () => throw new Exception("Failed to deserialize created purchase invoice")

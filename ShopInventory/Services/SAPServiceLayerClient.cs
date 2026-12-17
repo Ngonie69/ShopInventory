@@ -2301,6 +2301,9 @@ public partial class SAPServiceLayerClient : ISAPServiceLayerClient
             // created. Without it (a 502 from the balancer, an HTML page) the post may have
             // committed, so it stays a bare Exception — see SapFailureClassifier.DefinitelyNotCommitted.
             var sapError = ExtractSAPErrorMessage(errorContent);
+            // Unless what SAP said is that its database was out of reach: an outage in SAP's envelope,
+            // which leaves the document unknown rather than refused.
+            ThrowIfSapBackendUnreachable("create the purchase invoice", response.StatusCode, sapError);
             throw sapError is not null
                 ? new SapRequestRejectedException("create the purchase invoice", response.StatusCode, sapError)
                 : new Exception($"Failed to create purchase invoice: {response.StatusCode} - {errorContent}");
@@ -13685,6 +13688,9 @@ ORDER BY T0.""ItemCode"", T0.""DistNumber""";
             // created. Without it (a 502 from the balancer, an HTML page) the post may have
             // committed, so it stays a bare Exception — see SapFailureClassifier.DefinitelyNotCommitted.
             var sapError = ExtractSAPErrorMessage(responseContent);
+            // Unless what SAP said is that its database was out of reach: an outage in SAP's envelope,
+            // which leaves the document unknown rather than refused.
+            ThrowIfSapBackendUnreachable("create the inventory transfer request", response.StatusCode, sapError);
             throw sapError is not null
                 ? new SapRequestRejectedException("create the inventory transfer request", response.StatusCode, sapError)
                 : new Exception($"Failed to create inventory transfer request: {response.StatusCode} - {responseContent}");
@@ -15301,6 +15307,9 @@ ORDER BY T0.""ItemCode"", T0.""DistNumber""";
             // created. Without it (a 502 from the balancer, an HTML page) the post may have
             // committed, so it stays a bare Exception — see SapFailureClassifier.DefinitelyNotCommitted.
             var sapError = ExtractSAPErrorMessage(errorContent);
+            // Unless what SAP said is that its database was out of reach: an outage in SAP's envelope,
+            // which leaves the document unknown rather than refused.
+            ThrowIfSapBackendUnreachable("create the purchase request", response.StatusCode, sapError);
             throw sapError is not null
                 ? new SapRequestRejectedException("create the purchase request", response.StatusCode, sapError)
                 : new Exception($"Failed to create purchase request: {response.StatusCode} - {errorContent}");
@@ -15552,6 +15561,9 @@ ORDER BY T0.""ItemCode"", T0.""DistNumber""";
             // created. Without it (a 502 from the balancer, an HTML page) the post may have
             // committed, so it stays a bare Exception — see SapFailureClassifier.DefinitelyNotCommitted.
             var sapError = ExtractSAPErrorMessage(errorContent);
+            // Unless what SAP said is that its database was out of reach: an outage in SAP's envelope,
+            // which leaves the document unknown rather than refused.
+            ThrowIfSapBackendUnreachable("create the purchase quotation", response.StatusCode, sapError);
             throw sapError is not null
                 ? new SapRequestRejectedException("create the purchase quotation", response.StatusCode, sapError)
                 : new Exception($"Failed to create purchase quotation: {response.StatusCode} - {errorContent}");
@@ -15803,6 +15815,9 @@ ORDER BY T0.""ItemCode"", T0.""DistNumber""";
             // created. Without it (a 502 from the balancer, an HTML page) the post may have
             // committed, so it stays a bare Exception — see SapFailureClassifier.DefinitelyNotCommitted.
             var sapError = ExtractSAPErrorMessage(errorContent);
+            // Unless what SAP said is that its database was out of reach: an outage in SAP's envelope,
+            // which leaves the document unknown rather than refused.
+            ThrowIfSapBackendUnreachable("create the goods receipt PO", response.StatusCode, sapError);
             throw sapError is not null
                 ? new SapRequestRejectedException("create the goods receipt PO", response.StatusCode, sapError)
                 : new Exception($"Failed to create goods receipt PO: {response.StatusCode} - {errorContent}");
