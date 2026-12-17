@@ -543,6 +543,107 @@ public sealed class QueuedVanInvoicePostingTests : IDisposable
         Assert.Equal("R-9001", after.FiscalReceiptNumber);
     }
 
+    /// <summary>
+    /// INV48178, 17 December 2026: the device could not say whether it signed an online van sale, so the
+    /// queue parked it; a person's Retry had the job sign it as receipt 32007. The job kept the receipt on the
+    /// entry and the sale's own receipt row went on saying the outcome was unresolved, which every other
+    /// reader of the row believed. The row takes the receipt in the same save as the entry.
+    /// </summary>
+    [Fact]
+    public async Task The_queue_job_marks_an_unresolved_online_receipt_row_signed()
+    {
+        await SeedQueuedSaleAsync(sourceSystem: SaleSourceSystems.VanSales, queueStatus: InvoiceQueueStatus.Pending);
+        var entry = await QueueEntryAsync();
+        entry.ProcessingStartedAt = QueuedAtUtc.AddMinutes(1);
+        entry.FiscalReceiptNumber = null;
+        _context.DesktopSales.Add(UnresolvedOnlineReceiptRow());
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        var fiscalisation = StubProxy.For<IFiscalizationService>((method, _) => method.Name switch
+        {
+            nameof(IFiscalizationService.FindPreSapReceiptAsync) => (object)Task.FromResult<FiscalizationResult?>(null),
+            nameof(IFiscalizationService.FiscalizePreSapInvoiceAsync) => Task.FromResult(new FiscalizationResult
+            {
+                Success = true,
+                ReceiptGlobalNo = "32007",
+                DeviceSerial = "ZIMRAVD-2122",
+                QRCode = "https://fdms.zimra.co.zw/32007",
+                VerificationCode = "7163-E465-A0CC-055F",
+                FiscalDayNo = "77"
+            }),
+            _ => throw new InvalidOperationException($"Unexpected fiscal call: {method.Name}")
+        });
+
+        await RunJobAsync(fiscalisation);
+        _context.ChangeTracker.Clear();
+
+        var row = await _context.DesktopSales.SingleAsync(sale => sale.ExternalReferenceId == VanOrder);
+        Assert.Equal(DesktopSaleFiscalizationStatus.Success, row.FiscalizationStatus);
+        Assert.False(row.FiscalizationRequiresReconciliation);
+        Assert.Null(row.FiscalError);
+        Assert.NotNull(row.FiscalisedAtUtc);
+        Assert.Equal("32007", row.FiscalReceiptNumber);
+        Assert.Equal("ZIMRAVD-2122", row.FiscalDeviceNumber);
+        Assert.Equal("https://fdms.zimra.co.zw/32007", row.FiscalQRCode);
+        Assert.Equal("7163-E465-A0CC-055F", row.FiscalVerificationCode);
+        Assert.Equal("77", row.FiscalDayNo);
+    }
+
+    /// <summary>
+    /// An entry the queue signed before it learnt to bring the row along: the post that names the receipt in
+    /// SAP puts it on the row as well.
+    /// </summary>
+    [Fact]
+    public async Task Posting_a_queue_signed_sale_gives_its_unresolved_receipt_row_the_receipt()
+    {
+        await SeedQueuedSaleAsync();
+        _context.DesktopSales.Add(UnresolvedOnlineReceiptRow());
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        await RunAsync();
+        _context.ChangeTracker.Clear();
+
+        var row = await _context.DesktopSales.SingleAsync(sale => sale.ExternalReferenceId == VanOrder);
+        Assert.Equal(DocNum, row.SapDocNum);
+        Assert.Equal(DesktopSaleFiscalizationStatus.Success, row.FiscalizationStatus);
+        Assert.False(row.FiscalizationRequiresReconciliation);
+        Assert.Equal("R-9001", row.FiscalReceiptNumber);
+    }
+
+    /// <summary>A row that already holds its handset's receipt keeps it, whatever the entry says.</summary>
+    [Fact]
+    public void A_signed_receipt_row_keeps_its_own_receipt()
+    {
+        var row = UnresolvedOnlineReceiptRow();
+        row.FiscalizationStatus = DesktopSaleFiscalizationStatus.Success;
+        row.FiscalReceiptNumber = "H-311";
+
+        var changed = OnlineVanReceiptRow.AdoptQueueReceipt(
+            row, new InvoiceQueueEntity { FiscalReceiptNumber = "R-9001" }, QueuedAtUtc);
+
+        Assert.False(changed);
+        Assert.Equal("H-311", row.FiscalReceiptNumber);
+    }
+
+    private DesktopSaleEntity UnresolvedOnlineReceiptRow() => new()
+    {
+        ExternalReferenceId = VanOrder,
+        SourceSystem = SaleSourceSystems.VanSalesOnline,
+        CardCode = CardCode,
+        DocDate = QueuedAtUtc.Date,
+        WarehouseCode = "VAN07",
+        Currency = "USD",
+        TotalAmount = 60m,
+        AmountPaid = 60m,
+        FiscalizationStatus = DesktopSaleFiscalizationStatus.Failed,
+        FiscalizationRequiresReconciliation = true,
+        FiscalError = "The fiscal outcome is unresolved. Check the receipt on the fiscalisation console before any resubmission - it may already exist.",
+        ConsolidationStatus = DesktopSaleConsolidationStatus.Consolidated,
+        CreatedAt = QueuedAtUtc
+    };
+
     [Fact]
     public async Task The_queue_job_signs_a_sale_it_has_never_started()
     {

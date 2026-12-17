@@ -683,6 +683,29 @@ public class InvoiceQueueService : IInvoiceQueueService
             entry.FiscalDayNo = fiscalDayNo;
         }
 
+        // An online van sale the queue has just signed, or found already signed, keeps its receipt on a row
+        // of its own as well, which every other reader goes by. Written in the same save, so the entry is
+        // never signed while the row still says the outcome is unresolved. See OnlineVanReceiptRow.
+        if (!string.IsNullOrEmpty(fiscalReceiptNumber))
+        {
+            var receiptRow = await _context.DesktopSales
+                .AsTracking()
+                .FirstOrDefaultAsync(
+                    sale => sale.ExternalReferenceId == entry.ExternalReference
+                        && sale.SourceSystem == SaleSourceSystems.VanSalesOnline
+                        && sale.FiscalizationStatus != DesktopSaleFiscalizationStatus.Success,
+                    cancellationToken);
+
+            if (receiptRow is not null && OnlineVanReceiptRow.AdoptQueueReceipt(receiptRow, entry, DateTime.UtcNow))
+            {
+                _logger.LogInformation(
+                    "Online van sale {ExternalReference} took receipt {Receipt} from its queue entry {QueueId}",
+                    entry.ExternalReference,
+                    entry.FiscalReceiptNumber,
+                    entry.Id);
+            }
+        }
+
         await _context.SaveChangesAsync(cancellationToken);
     }
 
