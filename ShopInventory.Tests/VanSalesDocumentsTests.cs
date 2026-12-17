@@ -117,6 +117,64 @@ public sealed class VanSalesDocumentsTests : IDisposable
         Assert.Empty((await ListInvoicesAsync()).Rows);
     }
 
+    /// <summary>
+    /// INV48192 on 2026-12-16: the device refused the sale, the save recording the refusal failed, and the
+    /// row stayed Pending while its stock hold lapsed. No receipt, no invoice — and the page left it out,
+    /// because it was neither signed nor held, so nobody at the office could find it.
+    /// </summary>
+    [Fact]
+    public async Task An_online_sale_never_signed_whose_stock_hold_lapsed_needs_attention()
+    {
+        AddReservation("VAN-STUCK", ReservationStatus.Expired);
+        AddReceiptRow("VAN-STUCK", signed: false);
+
+        var result = await ListInvoicesAsync();
+
+        var row = Assert.Single(result.Rows);
+        Assert.Equal(VanSalesDocumentStates.NeedsAttention, row.State);
+        Assert.Contains("stock hold has lapsed", row.Problem);
+        Assert.Null(row.FiscalReceiptNumber);
+        Assert.Null(row.SapDocNum);
+        Assert.Equal(1, result.Counts.NeedsAttention);
+
+        // And the sale number the handset shows the rep finds it.
+        var searched = await ListInvoicesAsync(search: row.SaleNumber);
+        Assert.Equal("VAN-STUCK", Assert.Single(searched.Rows).Reference);
+    }
+
+    [Fact]
+    public async Task An_online_sale_the_device_refused_says_why()
+    {
+        AddReservation("VAN-REFUSED", ReservationStatus.Expired);
+        AddReceiptRow(
+            "VAN-REFUSED",
+            signed: false,
+            status: DesktopSaleFiscalizationStatus.Failed,
+            fiscalError: "UNCONFIRMED_SUBMISSION_BLOCKED: Device 46669 has a receipt sent to ZIMRA without a confirmed answer");
+
+        var row = Assert.Single((await ListInvoicesAsync()).Rows);
+
+        Assert.Equal(VanSalesDocumentStates.NeedsAttention, row.State);
+        Assert.Contains("UNCONFIRMED_SUBMISSION_BLOCKED", row.Problem);
+        Assert.Contains("no receipt and is not in SAP", row.Problem);
+    }
+
+    /// <summary>
+    /// The row is written just before the device is called, so Pending with the stock still held may be a
+    /// request waiting on the device this second. That is in progress, not a failure.
+    /// </summary>
+    [Fact]
+    public async Task An_online_sale_still_being_signed_is_listed_in_progress()
+    {
+        AddReservation("VAN-SIGNING", ReservationStatus.Pending);
+        AddReceiptRow("VAN-SIGNING", signed: false);
+
+        var row = Assert.Single((await ListInvoicesAsync()).Rows);
+
+        Assert.Equal(VanSalesDocumentStates.InProgress, row.State);
+        Assert.Null(row.Problem);
+    }
+
     [Fact]
     public async Task A_queued_conversion_is_listed_before_it_is_signed()
     {
@@ -1085,7 +1143,9 @@ public sealed class VanSalesDocumentsTests : IDisposable
         bool signed,
         int? docNum = null,
         string? postingError = null,
-        int? docEntry = null)
+        int? docEntry = null,
+        DesktopSaleFiscalizationStatus? status = null,
+        string? fiscalError = null)
     {
         _context.DesktopSales.Add(new DesktopSaleEntity
         {
@@ -1098,7 +1158,9 @@ public sealed class VanSalesDocumentsTests : IDisposable
             TotalAmount = 115.50m,
             VatAmount = 15.50m,
             ConsolidationStatus = DesktopSaleConsolidationStatus.Consolidated,
-            FiscalizationStatus = signed ? DesktopSaleFiscalizationStatus.Success : DesktopSaleFiscalizationStatus.Pending,
+            FiscalizationStatus = status
+                ?? (signed ? DesktopSaleFiscalizationStatus.Success : DesktopSaleFiscalizationStatus.Pending),
+            FiscalError = fiscalError,
             FiscalReceiptNumber = signed ? "812" : null,
             FiscalVerificationCode = signed ? $"vc-{reference}" : null,
             FiscalQRCode = signed ? $"qr-{reference}" : null,

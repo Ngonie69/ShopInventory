@@ -78,6 +78,35 @@ public class NotificationService : INotificationService
         _webhookService = webhookService;
     }
 
+    /// <summary>The width of <see cref="Notification.Title"/>.</summary>
+    internal const int MaxTitleLength = 200;
+
+    /// <summary>The width of <see cref="Notification.Message"/>.</summary>
+    internal const int MaxMessageLength = 1000;
+
+    /// <summary>
+    /// Text cut to a column's width, marked as cut. A message usually quotes an error from somewhere else —
+    /// a fiscal device's refusal can run past a thousand characters on its own — and a notification the
+    /// database refuses for its length tells nobody anything.
+    /// </summary>
+    internal static string FitTo(string value, int maxLength)
+    {
+        if (value.Length <= maxLength)
+        {
+            return value;
+        }
+
+        var keep = maxLength - 1;
+
+        // Never split a surrogate pair: half of one is not a character.
+        if (char.IsHighSurrogate(value[keep - 1]))
+        {
+            keep--;
+        }
+
+        return string.Concat(value.AsSpan(0, keep), "\u2026");
+    }
+
     /// <summary>
     /// Create a new notification
     /// </summary>
@@ -90,8 +119,8 @@ public class NotificationService : INotificationService
             UserId = request.TargetUserId,
             TargetUsername = request.TargetUsername,
             TargetRole = request.TargetRole,
-            Title = request.Title,
-            Message = request.Message,
+            Title = FitTo(request.Title, MaxTitleLength),
+            Message = FitTo(request.Message, MaxMessageLength),
             Type = request.Type,
             Category = request.Category,
             EntityType = request.EntityType,
@@ -108,7 +137,21 @@ public class NotificationService : INotificationService
         };
 
         _context.Notifications.Add(notification);
-        await _context.SaveChangesAsync(cancellationToken);
+
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            // The context is the request's own, shared with whatever raised this notification. Left
+            // tracked, a row the database refused is sent again by the caller's next save, which then
+            // fails too: on 2026-12-16 a refused "Sale Not Fiscalized" alert took the van sale's own
+            // Failed status down with it, and the sale sat Pending with no error while the handset told
+            // the rep it was still fiscalising. A notification is never worth the work that raised it.
+            _context.Entry(notification).State = EntityState.Detached;
+            throw;
+        }
 
         _logger.LogInformation("Created notification: {Title} for {Target}", request.Title, request.TargetUsername ?? request.TargetRole ?? "all");
 
