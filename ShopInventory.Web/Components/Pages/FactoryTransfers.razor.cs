@@ -303,6 +303,8 @@ public partial class FactoryTransfers : IDisposable
     {
         { CanDecide: true } summary => $"sent by {summary.SentByName}, waiting in {summary.HoldingWarehouseCode} for you to count",
         { Status: FactoryTransferStatus.InTransit } summary => $"in {summary.HoldingWarehouseCode}, waiting for {summary.DestinationWarehouseCode}",
+        { Status: FactoryTransferStatus.Accepted, Direction: FactoryTransferStatus.CrateIssue } summary => $"issued to {summary.DestinationWarehouseCode}",
+        { Status: FactoryTransferStatus.Accepted, Direction: FactoryTransferStatus.CrateReceipt } summary => $"counted into WASHBAY from {summary.SourceWarehouseCode}",
         { Status: FactoryTransferStatus.Accepted } summary => $"accepted into {summary.DestinationWarehouseCode}",
         { Status: FactoryTransferStatus.PartiallyAccepted } summary => $"part-accepted into {summary.DestinationWarehouseCode}, the rest back to {summary.SourceWarehouseCode}",
         { Status: FactoryTransferStatus.Rejected } summary => $"rejected, back in {summary.SourceWarehouseCode}",
@@ -509,9 +511,16 @@ public partial class FactoryTransfers : IDisposable
             .Prepend(new NocturneSelectOption<string>(string.Empty, "No order — load it by hand", "neutral") { RuleAfter = true, IsUnset = true })
             .ToList();
 
-    /// <summary>Where the stock waits: DEPOTRAN for a truck or a depot return, FSRW otherwise.</summary>
+    /// <summary>A washbay issue or receipt: one SAP leg straight to the destination, posted at once.</summary>
+    private bool IsDirectRoute => FactoryTransferStatus.IsDirect(SelectedRoute?.Direction);
+
+    /// <summary>
+    /// Where the stock waits: nowhere for a washbay move (it goes straight to its destination), DEPOTRAN
+    /// for a truck or a depot return, FSRW otherwise.
+    /// </summary>
     private string SendHolding
-        => IsTruck || SelectedRoute?.Direction == FactoryTransferStatus.DepotReturn
+        => IsDirectRoute ? (string.IsNullOrEmpty(sendDestination) ? "…" : sendDestination)
+        : IsTruck || SelectedRoute?.Direction == FactoryTransferStatus.DepotReturn
             ? options?.DepotDelivery?.HoldingWarehouseCode is { Length: > 0 } depot ? depot : "DEPOTRAN"
             : HoldingWarehouse;
 
@@ -538,6 +547,8 @@ public partial class FactoryTransfers : IDisposable
             var from = IsTruck
                 ? sendLines.Count == 0 ? "dispatch" : string.Join(", ", sendLines.Select(line => line.FromWarehouse).Distinct())
                 : sendSource;
+            if (IsDirectRoute)
+                return $"{from} → {(string.IsNullOrEmpty(sendDestination) ? "…" : sendDestination)}";
             return $"{from} → {SendHolding} → {(string.IsNullOrEmpty(sendDestination) ? "…" : sendDestination)}";
         }
     }
@@ -591,9 +602,13 @@ public partial class FactoryTransfers : IDisposable
                 if (!string.Equals(sendSource, source, StringComparison.Ordinal))
                     return;
 
+                // A washbay route carries crates (CRA…) and buckets (BUC…) only; the API refuses anything else.
+                var packagingOnly = SelectedRoute?.PackagingOnly == true;
                 foreach (var product in stock?.Products ?? [])
                 {
                     if (string.IsNullOrWhiteSpace(product.ItemCode) || product.QuantityInStock <= 0)
+                        continue;
+                    if (packagingOnly && !IsPackagingItem(product.ItemCode))
                         continue;
                     stockByKey[StockKey(warehouse, product.ItemCode)] = new StockRow(warehouse, product);
                 }
@@ -726,7 +741,9 @@ public partial class FactoryTransfers : IDisposable
             if (sendLines.Any(line => line.Quantity is null)) return "Enter a quantity on every line.";
             if (sendLines.Any(line => line.Quantity > line.Available)) return "A quantity is more than is in stock.";
             if (string.IsNullOrWhiteSpace(sendReason)) return "Say why it is being sent.";
-            return $"{sendLines.Count} product(s) to {SendHolding}, for {sendDestination}.";
+            return IsDirectRoute
+                ? $"{sendLines.Count} product(s), posted to {sendDestination} at once."
+                : $"{sendLines.Count} product(s) to {SendHolding}, for {sendDestination}.";
         }
     }
 
@@ -769,9 +786,11 @@ public partial class FactoryTransfers : IDisposable
             }
 
             Snackbar.Add(result.Value.Message, Severity.Success);
+            // A washbay move is settled as it posts, so it is never open: show it where it now is.
+            var settled = IsDirectRoute;
             ResetSendForm();
             sendOpen = false;
-            view = Open;
+            view = settled ? All : Open;
             currentPage = 1;
             await LoadAsync();
         }
@@ -793,6 +812,17 @@ public partial class FactoryTransfers : IDisposable
     }
 
     private static string StockKey(string warehouse, string itemCode) => $"{warehouse}|{itemCode}";
+
+    private static bool IsPackagingItem(string itemCode)
+        => itemCode.StartsWith("CRA", StringComparison.OrdinalIgnoreCase) || itemCode.StartsWith("BUC", StringComparison.OrdinalIgnoreCase);
+
+    private string SendButtonLabel => IsTruck
+        ? $"Load into {SendHolding}"
+        : SelectedRoute?.Direction == FactoryTransferStatus.CrateReceipt
+            ? "Receive into WASHBAY"
+            : SelectedRoute?.Direction == FactoryTransferStatus.CrateIssue
+                ? $"Issue to {SendHolding}"
+                : $"Send to {SendHolding}";
 
     private static string ShortDate(string sapDate)
         => DateTime.TryParse(sapDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
@@ -846,6 +876,9 @@ public partial class FactoryTransfers : IDisposable
             FactoryTransferStatus.InTransit when transfer.CanDecide => $"{products} · yours to count",
             FactoryTransferStatus.InTransit => $"{products} · waiting for {transfer.DestinationWarehouseCode}",
             FactoryTransferStatus.SendFailed or FactoryTransferStatus.SettleFailed => $"{products} · needs a retry",
+            // A washbay move settles as it posts: its sender is recorded as deciding it, but nobody accepted it.
+            FactoryTransferStatus.Accepted when FactoryTransferStatus.IsDirect(transfer.Direction)
+                => $"{products} · posted by {transfer.SentByName}",
             _ when transfer.DecidedByName is { Length: > 0 } by => $"{products} · {StatusLabel(transfer.Status).ToLowerInvariant()} by {by}",
             _ => products
         };

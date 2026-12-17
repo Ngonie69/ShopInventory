@@ -178,7 +178,7 @@ public static class FactoryTransferDocumentBuilder
         body.Append("<div class=\"mod-dates\">");
         if (!unsent)
             body.Append($"<div>Sent <span class=\"mod-date\">{Html(FormatDate(summary.SentAtUtc))}</span></div>");
-        if (!unsent && summary.DecidedAtUtc is DateTime decidedAt)
+        if (!unsent && !FactoryTransferStatus.IsDirect(summary.Direction) && summary.DecidedAtUtc is DateTime decidedAt)
             body.Append($"<div>{Html(DecidedWord(summary))} <span class=\"mod-date\">{Html(FormatDate(decidedAt))}</span></div>");
         else
             body.Append($"<div>Printed <span class=\"mod-date\">{Html(generatedAtCat.ToString("dd MMM yyyy", CultureInfo.InvariantCulture))}</span></div>");
@@ -211,6 +211,9 @@ public static class FactoryTransferDocumentBuilder
     {
         var summary = transfer.Summary;
         var notPosted = unsent ? "Not sent" : "Not posted";
+        // A washbay issue or receipt is one SAP leg straight to its destination, settled as it posts:
+        // nothing is held on the way, there is no in leg, and nobody accepts it.
+        var direct = FactoryTransferStatus.IsDirect(summary.Direction);
 
         body.Append("<h2 class=\"mod-h2\">Transfer</h2>");
         body.Append("<div class=\"mod-rule\"></div>");
@@ -219,14 +222,16 @@ public static class FactoryTransferDocumentBuilder
         body.Append("<div>");
         AppendRow(body, "Transfer", Html(reference), tabular: true);
         AppendRow(body, "From", NotRecorded(summary.SourceLabel));
-        AppendRow(body, "Held in", NotRecorded(summary.HoldingWarehouseCode));
-        AppendRow(body, "For", NotRecorded(summary.DestinationWarehouseCode));
-        AppendRow(body, "SAP out", summary.OutSapDocNum > 0
+        if (!direct)
+            AppendRow(body, "Held in", NotRecorded(summary.HoldingWarehouseCode));
+        AppendRow(body, direct ? "To" : "For", NotRecorded(summary.DestinationWarehouseCode));
+        AppendRow(body, direct ? "SAP transfer" : "SAP out", summary.OutSapDocNum > 0
             ? Html($"#{summary.OutSapDocNum.ToString(CultureInfo.InvariantCulture)}")
             : NotRecorded(null, notPosted), tabular: true);
-        AppendRow(body, "SAP in", summary.InSapDocNum > 0
-            ? Html($"#{summary.InSapDocNum.ToString(CultureInfo.InvariantCulture)}")
-            : NotRecorded(null, notPosted), tabular: true);
+        if (!direct)
+            AppendRow(body, "SAP in", summary.InSapDocNum > 0
+                ? Html($"#{summary.InSapDocNum.ToString(CultureInfo.InvariantCulture)}")
+                : NotRecorded(null, notPosted), tabular: true);
         body.Append("</div>");
 
         body.Append("<div>");
@@ -241,7 +246,7 @@ public static class FactoryTransferDocumentBuilder
         }
         if (summary.SourceRequestDocNum > 0)
             AppendRow(body, "Depot order", Html($"#{summary.SourceRequestDocNum.ToString(CultureInfo.InvariantCulture)}"), tabular: true);
-        if (!unsent)
+        if (!unsent && !direct)
         {
             AppendRow(body, $"{DecidedWord(summary)} by", NotRecorded(summary.DecidedByName, "Not yet"));
             AppendRow(body, $"{DecidedWord(summary)} at", summary.DecidedAtUtc is DateTime at
@@ -333,10 +338,21 @@ public static class FactoryTransferDocumentBuilder
         var sender = unsent ? null : summary.SentByName;
 
         body.Append($"<div class=\"ftd-signs{(delivery ? " ftd-signs-3" : "")}\">");
-        AppendSignature(body, delivery ? "Loaded by" : "Sent by", sender);
-        if (delivery)
-            AppendSignature(body, "Driver", summary.DriverName);
-        AppendSignature(body, $"Received into {receiver} by", null);
+        if (summary.Direction == FactoryTransferStatus.CrateReceipt)
+        {
+            // The washbay counts what is handed over and posts it in at its own count.
+            var source = string.IsNullOrWhiteSpace(summary.SourceWarehouseCode) ? "source" : summary.SourceWarehouseCode;
+            AppendSignature(body, $"Handed over from {source} by", null);
+            AppendSignature(body, $"Counted into {receiver} by", sender);
+        }
+        else
+        {
+            AppendSignature(body, delivery ? "Loaded by"
+                : summary.Direction == FactoryTransferStatus.CrateIssue ? "Issued by" : "Sent by", sender);
+            if (delivery)
+                AppendSignature(body, "Driver", summary.DriverName);
+            AppendSignature(body, $"Received into {receiver} by", null);
+        }
         body.Append("</div>");
     }
 
@@ -382,7 +398,8 @@ public static class FactoryTransferDocumentBuilder
     private static string RouteText(FactoryTransferSummaryDto summary)
     {
         var from = string.IsNullOrWhiteSpace(summary.SourceLabel) ? summary.SourceWarehouseCode : summary.SourceLabel;
-        return string.Join(" → ", new[] { from, summary.HoldingWarehouseCode, summary.DestinationWarehouseCode }
+        var holding = FactoryTransferStatus.IsDirect(summary.Direction) ? null : summary.HoldingWarehouseCode;
+        return string.Join(" → ", new[] { from, holding, summary.DestinationWarehouseCode }
             .Where(part => !string.IsNullOrWhiteSpace(part)));
     }
 

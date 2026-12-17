@@ -197,7 +197,7 @@
                         <span class="ops-ds-dhead-no">@(detail?.Summary.Number ?? $"#{openId}")</span>
                         @if (detail is not null)
                         {
-                            <span class="ops-ds-dhead-ref">@detail.Summary.SourceLabel → @detail.Summary.HoldingWarehouseCode → @detail.Summary.DestinationWarehouseCode</span>
+                            <span class="ops-ds-dhead-ref">@(FactoryTransferStatus.IsDirect(detail.Summary.Direction) ? $"{detail.Summary.SourceLabel} → {detail.Summary.DestinationWarehouseCode}" : $"{detail.Summary.SourceLabel} → {detail.Summary.HoldingWarehouseCode} → {detail.Summary.DestinationWarehouseCode}")</span>
                         }
                     </div>
                     <div class="ops-ds-dnav">
@@ -280,12 +280,15 @@
                                 <div class="ops-def-k">From</div>
                                 <div class="ops-def-v">@summary.SourceLabel</div>
                             </div>
+                            @if (!FactoryTransferStatus.IsDirect(summary.Direction))
+                            {
+                                <div>
+                                    <div class="ops-def-k">Held in</div>
+                                    <div class="ops-def-v">@summary.HoldingWarehouseCode</div>
+                                </div>
+                            }
                             <div>
-                                <div class="ops-def-k">Held in</div>
-                                <div class="ops-def-v">@summary.HoldingWarehouseCode</div>
-                            </div>
-                            <div>
-                                <div class="ops-def-k">For</div>
+                                <div class="ops-def-k">@(FactoryTransferStatus.IsDirect(summary.Direction) ? "To" : "For")</div>
                                 <div class="ops-def-v">@summary.DestinationWarehouseCode</div>
                             </div>
                             <div>
@@ -296,13 +299,16 @@
                                 </div>
                             </div>
                             <div>
-                                <div class="ops-def-k">SAP out</div>
+                                <div class="ops-def-k">@(FactoryTransferStatus.IsDirect(summary.Direction) ? "SAP transfer" : "SAP out")</div>
                                 <div class="ops-def-v">@(summary.OutSapDocNum > 0 ? $"#{summary.OutSapDocNum}" : "Not posted")</div>
                             </div>
-                            <div>
-                                <div class="ops-def-k">SAP in</div>
-                                <div class="ops-def-v">@(summary.InSapDocNum > 0 ? $"#{summary.InSapDocNum}" : "Not posted")</div>
-                            </div>
+                            @if (!FactoryTransferStatus.IsDirect(summary.Direction))
+                            {
+                                <div>
+                                    <div class="ops-def-k">SAP in</div>
+                                    <div class="ops-def-v">@(summary.InSapDocNum > 0 ? $"#{summary.InSapDocNum}" : "Not posted")</div>
+                                </div>
+                            }
                             @if (!string.IsNullOrWhiteSpace(summary.VehiclePlate))
                             {
                                 <div>
@@ -320,7 +326,7 @@
                                     <div class="ops-def-v">#@summary.SourceRequestDocNum</div>
                                 </div>
                             }
-                            @if (summary.DecidedAtUtc is DateTime decidedAt && !string.IsNullOrWhiteSpace(summary.DecidedByName))
+                            @if (!FactoryTransferStatus.IsDirect(summary.Direction) && summary.DecidedAtUtc is DateTime decidedAt && !string.IsNullOrWhiteSpace(summary.DecidedByName))
                             {
                                 <div>
                                     <div class="ops-def-k">@DecidedLabel(summary)</div>
@@ -573,6 +579,25 @@
                         </div>
                     }
 
+                    @if (IsDirectRoute)
+                    {
+                        <div class="ops-msg ops-fam-info" role="note">
+                            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>
+                            <div class="ops-msg-body">
+                                @if (SelectedRoute?.Direction == FactoryTransferStatus.CrateReceipt)
+                                {
+                                    <strong>Enter what you counted.</strong>
+                                    <div class="ops-msg-said">Crates and buckets only. This posts @sendSource → WASHBAY in SAP at once, at your count.</div>
+                                }
+                                else
+                                {
+                                    <strong>Crates and buckets only.</strong>
+                                    <div class="ops-msg-said">This posts WASHBAY → @(string.IsNullOrEmpty(sendDestination) ? "the destination" : sendDestination) in SAP at once; nobody else has to accept it.</div>
+                                }
+                            </div>
+                        </div>
+                    }
+
                     @if (IsTruck)
                     {
                         <div class="fxt-form">
@@ -603,7 +628,7 @@
                     <div class="ops-ds-block">
                         <label class="fxt-dlabel" for="fxt-reason">
                             <span class="ops-def-k">Reason</span>
-                            <span class="ops-sub">goes on both SAP transfers</span>
+                            <span class="ops-sub">@(IsDirectRoute ? "goes on the SAP transfer" : "goes on both SAP transfers")</span>
                         </label>
                         <textarea id="fxt-reason" class="ops-input" rows="2" maxlength="500"
                                   placeholder="@(IsTruck ? "e.g. Graniteside order" : SelectedRoute?.Direction == FactoryTransferStatus.DepotReturn ? "e.g. Over-supplied, not needed this week" : "e.g. End of shift 2 release")"
@@ -686,7 +711,7 @@
                     <span class="ops-ds-foot-why">@SendHint</span>
                     <button type="button" class="ops-btn ops-btn-primary fxt-dconfirm" @onclick="SendAsync" disabled="@(isSubmitting || !CanSubmitSend)">
                         @if (submittingAction == "send") { <span class="ops-spin" aria-hidden="true"></span> }
-                        @(IsTruck ? "Load into " : "Send to ")@SendHolding
+                        @SendButtonLabel
                         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14" /><path d="M13 6l6 6-6 6" /></svg>
                     </button>
                 </div>

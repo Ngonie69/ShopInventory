@@ -472,7 +472,9 @@ public static class Permissions
                 ViewCustomers,
                 ApproveSapCreditNotes, AddApprovedCreditNotes,
                 // Transfers into the wash bay wait at the same SAP stage as its credit memos (2026-11-23).
-                ApproveSapTransfers
+                ApproveSapTransfers,
+                // Issues clean crates and buckets, and takes dirty ones in at its own count.
+                ViewFactoryTransfers, SendFactoryTransfers
             },
             // Depot controllers are limited to inventory transfers, local stock, and loading vans from the
             // orders shops placed (/van-sales-customer-orders).

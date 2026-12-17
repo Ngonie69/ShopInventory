@@ -25,6 +25,11 @@ warehouses on the account.
   warehouse holding most of each item. The DepotController for that depot accepts it; short lines go
   back to each line's own dispatch warehouse. A depot can also return stock from its centre or shop.
 
+- Washbay: the WashBay role holds WASHBAY here. "WASHBAY · Washbay issue" sends crates and buckets to a
+  production or dispatch warehouse or WAREH; "<warehouse> · Washbay receipt" takes them in from
+  production, dispatch, RETURNS or Cheeseman at the washbay's count. Both post in one step and land
+  settled (Accepted), so the page shows them under All. The picker lists CRA… and BUC… items only.
+
 ## How to get to it (user POV)
 
 Sign in as a `ProductionOfficer` or `DispatchOfficer` and you land on `/factory-transfers`; Admin finds
@@ -69,3 +74,10 @@ the button produced. Headless never shows a print dialog. Use made-up warehouse 
 - Depot flow: `scratchpad/verify/drive_depot.py` in the session that built it. The stub also needs
   `api/factory-transfers/depot-orders` and stock for DISPYOG and DISPICE. Its stock sync writes into
   `CachedWarehouseStocks`, so delete the stub rows afterwards.
+- Washbay flow: `drive_washbay.py` and `washbay_stub.py` (26 checks; copies kept with the run's evidence under
+  `artifacts/verify/`, 2026-12-17). The stub needs a WashBay user, `api/stock/warehouse/{wh}/paged` (the
+  picker's first sync reads the paged route, not the whole-warehouse one), and every send needs a reason or
+  its button stays disabled. Stock rows land in `CachedWarehouseStocks` and `CacheSyncInfo`: note what is
+  there for the warehouses first and put it back afterwards.
+- A washbay move is one leg, settled as it posts: the row reads "posted by", the drawer and print show one
+  "SAP transfer" and no Held in, SAP in or Accepted by.
