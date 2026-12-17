@@ -172,6 +172,37 @@ public sealed class FactoryTransferDocumentBuilderTests
     }
 
     [Fact]
+    public void A_washbay_issue_prints_as_one_leg_with_nobody_accepting_it()
+    {
+        var html = Build(Washbay(FactoryTransferStatus.CrateIssue, "WASHBAY", "PROYG 2"), "washbay-issue");
+
+        Assert.Contains("Washbay issue", html);
+        Assert.Contains("WASHBAY → PROYG 2<", html);
+        Assert.DoesNotContain("WASHBAY → PROYG 2 → PROYG 2", html);
+        Assert.Contains("SAP transfer", html);
+        Assert.Contains("#70400", html);
+        Assert.DoesNotContain("Held in", html);
+        Assert.DoesNotContain("SAP in", html);
+        Assert.DoesNotContain("Accepted by", html);
+        Assert.Contains("Issued by", html);
+        Assert.Contains("Received into PROYG 2 by", html);
+    }
+
+    [Fact]
+    public void A_washbay_receipt_is_signed_as_counted_into_the_washbay()
+    {
+        var html = Build(Washbay(FactoryTransferStatus.CrateReceipt, "DISPYOG", "WASHBAY"), "washbay-receipt");
+
+        Assert.Contains("Washbay receipt", html);
+        Assert.Contains("DISPYOG → WASHBAY<", html);
+        Assert.Contains("Handed over from DISPYOG by", html);
+        Assert.Contains("Counted into WASHBAY by", html);
+        Assert.Contains("Tendai Moyo · signature", html);
+        Assert.DoesNotContain("Received into", html);
+        Assert.DoesNotContain("SAP in", html);
+    }
+
+    [Fact]
     public void Text_the_sender_typed_is_escaped()
     {
         var transfer = Accepted();
@@ -208,6 +239,30 @@ public sealed class FactoryTransferDocumentBuilderTests
         transfer.DecisionReason = null;
         foreach (var line in transfer.Lines)
             line.AcceptedQuantity = null;
+        return transfer;
+    }
+
+    /// <summary>As the API records a washbay move: posted at once, held in its destination, decided by its sender.</summary>
+    private static FactoryTransferDetailDto Washbay(string direction, string source, string destination)
+    {
+        var transfer = Accepted();
+        var summary = transfer.Summary;
+        summary.Direction = direction;
+        summary.DepartmentCode = "WASHBAY";
+        summary.DepartmentName = "Washbay";
+        summary.SourceWarehouseCode = source;
+        summary.SourceLabel = source;
+        summary.HoldingWarehouseCode = destination;
+        summary.DestinationWarehouseCode = destination;
+        summary.Status = FactoryTransferStatus.Accepted;
+        summary.SentByName = "Tendai Moyo";
+        summary.DecidedByName = "Tendai Moyo";
+        summary.DecidedAtUtc = summary.SentAtUtc;
+        summary.OutSapDocNum = 70400;
+        summary.InSapDocNum = 0;
+        transfer.DecisionReason = null;
+        foreach (var line in transfer.Lines)
+            line.AcceptedQuantity = line.Quantity;
         return transfer;
     }
 

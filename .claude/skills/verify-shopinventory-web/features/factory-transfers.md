@@ -74,5 +74,10 @@ the button produced. Headless never shows a print dialog. Use made-up warehouse 
 - Depot flow: `scratchpad/verify/drive_depot.py` in the session that built it. The stub also needs
   `api/factory-transfers/depot-orders` and stock for DISPYOG and DISPICE. Its stock sync writes into
   `CachedWarehouseStocks`, so delete the stub rows afterwards.
-- Washbay flow: `scratchpad/verify/drive_washbay.py`; the stub needs a WashBay user and stock for WASHBAY
-  and CMH, and those rows land in `CachedWarehouseStocks` too.
+- Washbay flow: `drive_washbay.py` and `washbay_stub.py` (26 checks; copies kept with the run's evidence under
+  `artifacts/verify/`, 2026-12-17). The stub needs a WashBay user, `api/stock/warehouse/{wh}/paged` (the
+  picker's first sync reads the paged route, not the whole-warehouse one), and every send needs a reason or
+  its button stays disabled. Stock rows land in `CachedWarehouseStocks` and `CacheSyncInfo`: note what is
+  there for the warehouses first and put it back afterwards.
+- A washbay move is one leg, settled as it posts: the row reads "posted by", the drawer and print show one
+  "SAP transfer" and no Held in, SAP in or Accepted by.

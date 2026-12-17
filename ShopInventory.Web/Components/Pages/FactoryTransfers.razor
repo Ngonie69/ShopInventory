@@ -288,7 +288,7 @@
                                 </div>
                             }
                             <div>
-                                <div class="ops-def-k">For</div>
+                                <div class="ops-def-k">@(FactoryTransferStatus.IsDirect(summary.Direction) ? "To" : "For")</div>
                                 <div class="ops-def-v">@summary.DestinationWarehouseCode</div>
                             </div>
                             <div>
@@ -299,7 +299,7 @@
                                 </div>
                             </div>
                             <div>
-                                <div class="ops-def-k">SAP out</div>
+                                <div class="ops-def-k">@(FactoryTransferStatus.IsDirect(summary.Direction) ? "SAP transfer" : "SAP out")</div>
                                 <div class="ops-def-v">@(summary.OutSapDocNum > 0 ? $"#{summary.OutSapDocNum}" : "Not posted")</div>
                             </div>
                             @if (!FactoryTransferStatus.IsDirect(summary.Direction))

@@ -876,6 +876,9 @@ public partial class FactoryTransfers : IDisposable
             FactoryTransferStatus.InTransit when transfer.CanDecide => $"{products} · yours to count",
             FactoryTransferStatus.InTransit => $"{products} · waiting for {transfer.DestinationWarehouseCode}",
             FactoryTransferStatus.SendFailed or FactoryTransferStatus.SettleFailed => $"{products} · needs a retry",
+            // A washbay move settles as it posts: its sender is recorded as deciding it, but nobody accepted it.
+            FactoryTransferStatus.Accepted when FactoryTransferStatus.IsDirect(transfer.Direction)
+                => $"{products} · posted by {transfer.SentByName}",
             _ when transfer.DecidedByName is { Length: > 0 } by => $"{products} · {StatusLabel(transfer.Status).ToLowerInvariant()} by {by}",
             _ => products
         };
