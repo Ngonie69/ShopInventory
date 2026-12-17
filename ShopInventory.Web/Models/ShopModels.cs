@@ -17,6 +17,12 @@ public class ShopDto
 
     public string BusinessPartnerCode { get; set; } = string.Empty;
 
+    /// <summary>
+    /// The business partner the shop's ZiG sales are invoiced to and priced from (e.g. COR013), when
+    /// it sells in ZiG.
+    /// </summary>
+    public string? ZigBusinessPartnerCode { get; set; }
+
     public string WarehouseCode { get; set; } = string.Empty;
 
     public string? CostCentreCode { get; set; }

@@ -67,8 +67,20 @@ public sealed class UpdateShopHandler(
                 shop.WarehouseCode, warehouseCode);
         }
 
+        var zigBusinessPartnerCode = ShopZigAccount.Normalise(request.ZigBusinessPartnerCode);
+
+        // As with the dollar account above: every till at the counter invoices its next ZiG sale to
+        // the new account, so the old value is kept in the log.
+        if (!string.Equals(shop.ZigBusinessPartnerCode, zigBusinessPartnerCode, StringComparison.OrdinalIgnoreCase))
+        {
+            logger.LogWarning(
+                "Shop {ShopCode} ZiG business partner changed by {UserId}: {OldZigCardCode} -> {NewZigCardCode}",
+                shop.Code, command.UserId, shop.ZigBusinessPartnerCode, zigBusinessPartnerCode);
+        }
+
         shop.Name = request.Name.Trim();
         shop.BusinessPartnerCode = request.BusinessPartnerCode.Trim();
+        shop.ZigBusinessPartnerCode = zigBusinessPartnerCode;
         shop.WarehouseCode = warehouseCode;
         shop.CostCentreCode = string.IsNullOrWhiteSpace(request.CostCentreCode)
             ? null

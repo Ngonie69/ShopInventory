@@ -119,6 +119,14 @@ public class UserInfo
     public bool RequiresFleetNumber { get; set; }
 
     public string? AssignedBusinessPartnerCode { get; set; }
+
+    /// <summary>
+    /// The business partner this account's ZiG sales are invoiced to, and whose price list they are
+    /// priced on: its shop's ZiG account, e.g. COR013 for Graniteside. Null when the shop has none, or
+    /// the account is not on a shop, and then the till does not offer ZiG.
+    /// </summary>
+    public string? AssignedZigBusinessPartnerCode { get; set; }
+
     public string? AssignedCostCentreCode { get; set; }
     public List<string> AssignedCustomerCodes { get; set; } = new();
 

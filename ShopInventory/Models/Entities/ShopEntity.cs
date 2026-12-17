@@ -55,6 +55,20 @@ public class ShopEntity
     public string BusinessPartnerCode { get; set; } = null!;
 
     /// <summary>
+    /// The SAP business partner this shop's ZiG sales are invoiced to, and whose price list they are
+    /// priced on. Null for a shop that does not sell in ZiG.
+    /// </summary>
+    /// <remarks>
+    /// A shop keeps a separate account per currency in SAP: Graniteside sells in US dollars as its
+    /// own partner and in ZiG as COR013, whose default price list is 52, Cortina Shops ZWG. One
+    /// partner cannot carry both, because a ZiG price is set on its own list rather than converted
+    /// from the dollar one, and a partner's invoices and payments are in one currency. A shop till
+    /// sale in ZiG is refused while this is empty rather than invoiced to the dollar account.
+    /// </remarks>
+    [MaxLength(100)]
+    public string? ZigBusinessPartnerCode { get; set; }
+
+    /// <summary>
     /// The warehouse this shop's stock leaves. Exactly one — a business partner draws from one
     /// warehouse, and <see cref="Common.Sales.SellingAccountResolver"/> refuses to sell on an
     /// ambiguous answer.

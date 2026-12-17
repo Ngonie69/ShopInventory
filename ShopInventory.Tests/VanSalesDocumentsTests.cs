@@ -513,6 +513,73 @@ public sealed class VanSalesDocumentsTests : IDisposable
         Assert.Contains("already fiscalised", detail.FiscaliseRefusal);
     }
 
+    /// <summary>
+    /// The sale the drawer's Retry submission exists for: the device could not say whether it signed, so the
+    /// queue parked the entry and nothing else may sign or post it. The detail says the entry may be put back
+    /// in line, and names it, so the drawer can offer the Exception Center's Retry on the sale itself.
+    /// </summary>
+    [Fact]
+    public async Task An_unsigned_online_sale_parked_for_review_may_have_its_queue_entry_retried()
+    {
+        var reservation = AddReservation("VAN-UR", ReservationStatus.Pending);
+        AddReceiptRow("VAN-UR", signed: false);
+        AddQueueEntry(
+            reservation.ReservationId,
+            "VAN-UR-Q",
+            InvoiceQueueStatus.RequiresReview,
+            "The fiscal outcome is unresolved. Check the receipt on the fiscalisation console before any resubmission.");
+
+        var detail = await DetailAsync("VAN-UR");
+
+        Assert.Contains("no confirmed fiscal receipt", detail.PostRefusal);
+        Assert.Equal("VAN-UR-Q", detail.QueueReference);
+        Assert.Null(detail.QueueRetryRefusal);
+    }
+
+    [Fact]
+    public async Task A_converted_order_parked_for_review_may_have_its_queue_entry_retried()
+    {
+        var reservation = AddReservation("VAN-CR", ReservationStatus.Failed);
+        AddQueueEntry(reservation.ReservationId, "VAN-CR", InvoiceQueueStatus.Failed, "SAP timed out", receipt: "642");
+
+        var detail = await DetailAsync("VAN-CR");
+
+        Assert.Null(detail.QueueRetryRefusal);
+    }
+
+    [Fact]
+    public async Task A_queue_entry_still_in_line_is_not_offered_a_retry()
+    {
+        var reservation = AddReservation("VAN-CL", ReservationStatus.Pending);
+        AddQueueEntry(reservation.ReservationId, "VAN-CL", InvoiceQueueStatus.Fiscalized, lastError: null, receipt: "643");
+
+        var detail = await DetailAsync("VAN-CL");
+
+        Assert.Contains("Fiscalized", detail.QueueRetryRefusal);
+    }
+
+    [Fact]
+    public async Task A_parked_queue_entry_behind_an_invoice_SAP_holds_is_not_offered_a_retry()
+    {
+        var reservation = AddReservation("VAN-CP", ReservationStatus.Confirmed, docEntry: 503, docNum: 9503);
+        AddQueueEntry(reservation.ReservationId, "VAN-CP", InvoiceQueueStatus.RequiresReview, "Stale", receipt: "644");
+
+        var detail = await DetailAsync("VAN-CP");
+
+        Assert.Contains("already in SAP", detail.QueueRetryRefusal);
+    }
+
+    [Fact]
+    public async Task An_offline_sale_with_no_queue_entry_is_not_offered_a_retry()
+    {
+        AddOfflineSale("VAN-OFQ", SaleSourceSystems.VanSales, docNum: null);
+
+        var detail = await DetailAsync("VAN-OFQ");
+
+        Assert.Null(detail.QueueReference);
+        Assert.NotNull(detail.QueueRetryRefusal);
+    }
+
     [Fact]
     public async Task A_converted_order_still_in_the_queue_is_left_to_the_queue()
     {

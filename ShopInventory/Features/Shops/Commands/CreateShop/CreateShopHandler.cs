@@ -57,6 +57,7 @@ public sealed class CreateShopHandler(
             Code = code,
             Name = request.Name.Trim(),
             BusinessPartnerCode = request.BusinessPartnerCode.Trim(),
+            ZigBusinessPartnerCode = ShopZigAccount.Normalise(request.ZigBusinessPartnerCode),
             WarehouseCode = warehouseCode,
             CostCentreCode = string.IsNullOrWhiteSpace(request.CostCentreCode)
                 ? null

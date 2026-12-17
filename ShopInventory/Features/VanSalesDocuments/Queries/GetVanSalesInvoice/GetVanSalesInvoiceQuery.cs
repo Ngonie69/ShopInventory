@@ -12,6 +12,10 @@ public sealed record GetVanSalesInvoiceQuery(string Reference) : IRequest<ErrorO
 /// on request through <c>POST /api/DesktopIntegration/sales/{reference}/post</c> and <c>.../fiscalise</c>;
 /// null where it may. They are the rules the desktop sales console offers its buttons on and those two
 /// commands refuse from, so a button this detail warrants is one the command accepts.</para>
+/// <para><c>QueueReference</c>, <c>QueueRetryRefusal</c>: the invoice queue entry the sale is posted and signed
+/// from, and why it may not be put back in line through <c>POST /api/DesktopIntegration/queue/{reference}/retry</c>
+/// — the Exception Center's Retry — or null where it may. A parked entry whose fiscal outcome was unresolved is
+/// safe to put back: the posting job asks the device for an existing receipt before it signs.</para>
 /// </remarks>
 public sealed record VanSalesInvoiceDetail(
     VanSalesInvoiceRow Invoice,
@@ -21,7 +25,9 @@ public sealed record VanSalesInvoiceDetail(
     string? PostRefusal,
     string? FiscaliseRefusal,
     List<VanSalesInvoiceLine> Lines,
-    List<VanSalesInvoiceCredit> CreditNotes);
+    List<VanSalesInvoiceCredit> CreditNotes,
+    string? QueueReference = null,
+    string? QueueRetryRefusal = null);
 
 /// <summary>A credit note against the invoice, as the invoice's drawer states it.</summary>
 /// <remarks>

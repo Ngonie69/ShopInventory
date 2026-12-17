@@ -43,6 +43,10 @@ public static class UserInfoMapper
             AssignedSection = user.AssignedSection,
             RequiresFleetNumber = PodFleetNumber.IsRequiredFor(user.Role, user.AssignedSection),
             AssignedBusinessPartnerCode = shop?.BusinessPartnerCode ?? user.AssignedBusinessPartnerCode,
+            // From the shop only. An account's own columns have no ZiG account to fall back on.
+            AssignedZigBusinessPartnerCode = string.IsNullOrWhiteSpace(shop?.ZigBusinessPartnerCode)
+                ? null
+                : shop.ZigBusinessPartnerCode.Trim(),
             AssignedCostCentreCode = shop?.CostCentreCode ?? user.AssignedCostCentreCode,
             AssignedCustomerCodes = user.GetCustomerCodes(),
             // Not merged either: an account on a shop whose supplying warehouse is unset is told so,
