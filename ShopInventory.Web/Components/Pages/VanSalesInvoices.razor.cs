@@ -10,6 +10,7 @@ using ShopInventory.Web.Data;
 using ShopInventory.Web.Features.VanSalesDocuments;
 using ShopInventory.Web.Features.VanSalesDocuments.Commands.PostVanSalesInvoiceToSap;
 using ShopInventory.Web.Features.VanSalesDocuments.Commands.RetryVanSalesInvoiceFiscalisation;
+using ShopInventory.Web.Features.VanSalesDocuments.Commands.RetryVanSalesInvoiceQueueEntry;
 using ShopInventory.Web.Features.VanSalesDocuments.Queries.GetVanSalesInvoice;
 using ShopInventory.Web.Features.VanSalesDocuments.Queries.GetVanSalesInvoices;
 using ShopInventory.Web.Models;
@@ -113,6 +114,12 @@ public partial class VanSalesInvoices : ComponentBase, IDisposable
 
     /// <summary>A fiscalisation retry is in flight for the invoice open in the drawer.</summary>
     private bool isRetryingFiscal;
+
+    /// <summary>A queue-entry retry is in flight for the invoice open in the drawer.</summary>
+    private bool isRetryingQueue;
+
+    /// <summary>Any of the drawer's levers is in flight, so none of the others may start.</summary>
+    private bool IsActing => isPosting || isRetryingFiscal || isRetryingQueue;
 
     /// <summary>The invoice the credit dialog is open over, which is what opens and shuts it.</summary>
     private VanSalesInvoiceRowModel? creditInvoice;
@@ -505,7 +512,7 @@ public partial class VanSalesInvoices : ComponentBase, IDisposable
 
     private async Task PostToSapAsync()
     {
-        if (detail is null || isPosting || isRetryingFiscal)
+        if (detail is null || IsActing)
         {
             return;
         }
@@ -542,7 +549,7 @@ public partial class VanSalesInvoices : ComponentBase, IDisposable
 
     private async Task RetryFiscalisationAsync()
     {
-        if (detail is null || isPosting || isRetryingFiscal)
+        if (detail is null || IsActing)
         {
             return;
         }
@@ -573,6 +580,48 @@ public partial class VanSalesInvoices : ComponentBase, IDisposable
         finally
         {
             isRetryingFiscal = false;
+        }
+    }
+
+    /// <summary>
+    /// Puts the invoice's failed or parked queue entry back in line — the Exception Center's Retry. Nothing is
+    /// signed or posted here: the queue does both on its next run, asking the device for an existing receipt
+    /// first, so the drawer says the entry is back in line rather than that the sale went through.
+    /// </summary>
+    private async Task RetryQueueEntryAsync()
+    {
+        if (detail is null || IsActing || string.IsNullOrWhiteSpace(detail.QueueReference))
+        {
+            return;
+        }
+
+        var reference = detail.Invoice.Reference;
+        var queueReference = detail.QueueReference;
+        isRetryingQueue = true;
+
+        try
+        {
+            var result = await Mediator.Send(
+                new RetryVanSalesInvoiceQueueEntryCommand(reference, queueReference), disposeCts.Token);
+
+            await RefreshAsync(reference);
+
+            if (result.IsError)
+            {
+                Snackbar.Add(result.FirstError.Description, Severity.Error);
+                return;
+            }
+
+            Snackbar.Add(
+                $"{reference} is back in the invoice queue. It is signed and posted on the queue's next run.",
+                Severity.Success);
+        }
+        catch (OperationCanceledException) when (disposeCts.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            isRetryingQueue = false;
         }
     }
 

@@ -30,6 +30,12 @@ public interface IDesktopIntegrationService
     Task<bool> CancelQueuedInvoiceAsync(string externalReference);
     Task<bool> RetryQueuedInvoiceAsync(string externalReference);
 
+    /// <summary>
+    /// The same retry, answered with the API's own sentence when it refuses (null when the entry is back in
+    /// line), for a caller that shows the operator why.
+    /// </summary>
+    Task<string?> RetryQueuedInvoiceWithReasonAsync(string externalReference, CancellationToken cancellationToken = default);
+
     // Inventory Transfer Queue
     Task<(List<InventoryTransferQueueStatusDto>? Result, string? Error)> GetPendingTransferQueueAsync(string? sourceSystem = null, int limit = 100);
     Task<(List<InventoryTransferQueueStatusDto>? Result, string? Error)> GetTransfersRequiringReviewAsync(int limit = 50);
@@ -259,6 +265,36 @@ public class DesktopIntegrationService : IDesktopIntegrationService
         {
             _logger.LogError(ex, "Error retrying queued invoice {Reference}", externalReference);
             return false;
+        }
+    }
+
+    public async Task<string?> RetryQueuedInvoiceWithReasonAsync(
+        string externalReference, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            using var response = await SendAuthenticatedAsync(() => _httpClient.PostAsync(
+                $"api/DesktopIntegration/queue/{Uri.EscapeDataString(externalReference)}/retry",
+                null,
+                cancellationToken));
+
+            if (response.IsSuccessStatusCode)
+            {
+                return null;
+            }
+
+            if (response.StatusCode == System.Net.HttpStatusCode.Forbidden)
+            {
+                return "You do not have permission to retry queued invoices.";
+            }
+
+            var (_, message) = await ReadProblemAsync(response, cancellationToken);
+            return message;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogError(ex, "Error retrying queued invoice {Reference}", externalReference);
+            return "The retry could not reach the API. Try again in a moment.";
         }
     }
 

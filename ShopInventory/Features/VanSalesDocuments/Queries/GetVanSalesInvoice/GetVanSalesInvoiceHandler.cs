@@ -94,7 +94,9 @@ public sealed class GetVanSalesInvoiceHandler(
             postRefusal,
             fiscaliseRefusal,
             lines,
-            await LoadCreditsAsync(reference, record.Row.SapDocEntry, cancellationToken));
+            await LoadCreditsAsync(reference, record.Row.SapDocEntry, cancellationToken),
+            record.QueueReference,
+            QueueRetryRefusal(record));
     }
 
     /// <summary>
@@ -217,17 +219,42 @@ public sealed class GetVanSalesInvoiceHandler(
             ? "This sale is already in SAP."
             : parked
                 ? "This sale is posted from its invoice queue entry, which is parked for review. Put it back "
-                  + "with Retry in the Exception Center and the queue posts it."
+                  + "with Retry, here or in the Exception Center, and the queue posts it."
                 : "This sale is waiting in the invoice queue, which posts it on its next run.";
 
         var fiscalise = !string.IsNullOrWhiteSpace(record.Row.FiscalReceiptNumber)
             ? "This sale is already fiscalised."
             : parked
                 ? "This sale is signed from its invoice queue entry, which is parked for review. Put it back "
-                  + "with Retry in the Exception Center and the queue asks the device before signing."
+                  + "with Retry, here or in the Exception Center, and the queue asks the device before signing."
                 : "This sale is waiting in the invoice queue, which signs it on its next run.";
 
         return (post, fiscalise);
+    }
+
+    /// <summary>
+    /// Why the invoice's queue entry may not be put back in line from the drawer, or null where it may.
+    /// </summary>
+    /// <remarks>
+    /// The rule <c>RetryQueuedInvoice</c> and the Exception Center act on: an entry that failed or was parked
+    /// for review. Refused as well once SAP holds the invoice, because a queue entry left parked behind an
+    /// invoice that did post is a record to tidy, not a sale to send again.
+    /// </remarks>
+    internal static string? QueueRetryRefusal(VanSalesInvoiceRecord record)
+    {
+        if (string.IsNullOrWhiteSpace(record.QueueReference))
+        {
+            return "This sale has no invoice queue entry to retry.";
+        }
+
+        if (record.Row.SapDocNum is not null)
+        {
+            return "This sale is already in SAP.";
+        }
+
+        return record.QueueStatus is nameof(InvoiceQueueStatus.Failed) or nameof(InvoiceQueueStatus.RequiresReview)
+            ? null
+            : $"Its queue entry is {record.QueueStatus}, so there is nothing to retry.";
     }
 
     /// <summary>

@@ -19,5 +19,9 @@ public static partial class Errors
         /// <summary>The API refused or failed a fiscalisation retry; the message is its own sentence.</summary>
         public static Error FiscaliseFailed(string message) =>
             Error.Failure("VanSalesDocument.FiscaliseFailed", message);
+
+        /// <summary>The API refused to put the invoice's queue entry back in line; the message is its own sentence.</summary>
+        public static Error QueueRetryFailed(string message) =>
+            Error.Failure("VanSalesDocument.QueueRetryFailed", message);
     }
 }
