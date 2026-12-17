@@ -8,6 +8,7 @@ using MudBlazor;
 using ShopInventory.Web.Common;
 using ShopInventory.Web.Data;
 using ShopInventory.Web.Features.VanSalesDocuments;
+using ShopInventory.Web.Features.VanSalesDocuments.Commands.CloseUnsignedVanSale;
 using ShopInventory.Web.Features.VanSalesDocuments.Commands.PostVanSalesInvoiceToSap;
 using ShopInventory.Web.Features.VanSalesDocuments.Commands.RetryVanSalesInvoiceFiscalisation;
 using ShopInventory.Web.Features.VanSalesDocuments.Commands.RetryVanSalesInvoiceQueueEntry;
@@ -118,8 +119,23 @@ public partial class VanSalesInvoices : ComponentBase, IDisposable
     /// <summary>A queue-entry retry is in flight for the invoice open in the drawer.</summary>
     private bool isRetryingQueue;
 
+    /// <summary>A close as not a sale is in flight for the invoice open in the drawer.</summary>
+    private bool isClosing;
+
+    /// <summary>The signed-in account is an administrator, the only role the API lets close a sale.</summary>
+    private bool canClose;
+
+    /// <summary>The close confirmation is open in the drawer.</summary>
+    private bool closeOpen;
+
+    /// <summary>The reason typed into the close confirmation.</summary>
+    private string closeReason = string.Empty;
+
     /// <summary>Any of the drawer's levers is in flight, so none of the others may start.</summary>
-    private bool IsActing => isPosting || isRetryingFiscal || isRetryingQueue;
+    private bool IsActing => isPosting || isRetryingFiscal || isRetryingQueue || isClosing;
+
+    /// <summary>The API takes a reason of at least five characters; the button waits for one.</summary>
+    private bool CloseReasonReady => closeReason.Trim().Length >= 5;
 
     /// <summary>The invoice the credit dialog is open over, which is what opens and shuts it.</summary>
     private VanSalesInvoiceRowModel? creditInvoice;
@@ -346,6 +362,14 @@ public partial class VanSalesInvoices : ComponentBase, IDisposable
                    UserRoles.IsInAnyRole((await AuthenticationStateTask).User, UserRoles.DesktopSaleWriteRoles);
         canCredit = AuthenticationStateTask is not null &&
                     UserRoles.IsInAnyRole((await AuthenticationStateTask).User, UserRoles.DesktopSaleCreditRoles);
+        canClose = AuthenticationStateTask is not null &&
+                   UserRoles.IsInAnyRole((await AuthenticationStateTask).User, UserRoles.Admin);
+        if (detailReference != reference)
+        {
+            closeOpen = false;
+            closeReason = string.Empty;
+        }
+
         detailReference = reference;
         detail = null;
         detailError = null;
@@ -416,6 +440,8 @@ public partial class VanSalesInvoices : ComponentBase, IDisposable
 
     private void CloseDetail()
     {
+        closeOpen = false;
+        closeReason = string.Empty;
         detailReference = null;
         detail = null;
         detailError = null;
@@ -622,6 +648,60 @@ public partial class VanSalesInvoices : ComponentBase, IDisposable
         finally
         {
             isRetryingQueue = false;
+        }
+    }
+
+    private void StartClose()
+    {
+        closeReason = string.Empty;
+        closeOpen = true;
+    }
+
+    private void CancelClose()
+    {
+        closeOpen = false;
+        closeReason = string.Empty;
+    }
+
+    /// <summary>
+    /// Closes the sale as not a sale. It then leaves the list — it is not a sale — so the drawer shuts
+    /// behind it rather than reopening onto a sale the API no longer lists.
+    /// </summary>
+    private async Task CloseAsNotSaleAsync()
+    {
+        if (detail is null || IsActing || !CloseReasonReady)
+        {
+            return;
+        }
+
+        var reference = detail.Invoice.Reference;
+        var number = DetailNumber ?? reference;
+        isClosing = true;
+
+        try
+        {
+            var result = await Mediator.Send(
+                new CloseUnsignedVanSaleCommand(reference, closeReason), disposeCts.Token);
+
+            if (result.IsError)
+            {
+                Snackbar.Add(result.FirstError.Description, Severity.Error);
+                await RefreshAsync(reference);
+                return;
+            }
+
+            Snackbar.Add(
+                $"{number} is closed as not a sale. Nothing will sign it now, and any stock it held is back on the van.",
+                Severity.Success);
+            CloseDetail();
+            await LoadAsync();
+        }
+        catch (OperationCanceledException) when (disposeCts.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            isClosing = false;
         }
     }
 

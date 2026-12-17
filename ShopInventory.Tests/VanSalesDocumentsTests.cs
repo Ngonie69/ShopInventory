@@ -143,6 +143,26 @@ public sealed class VanSalesDocumentsTests : IDisposable
     }
 
     [Fact]
+    public async Task The_drawer_offers_to_close_an_unsigned_sale_only_once_its_hold_lapsed()
+    {
+        AddReservation("VAN-LAPSED", ReservationStatus.Expired);
+        AddReceiptRow("VAN-LAPSED", signed: false);
+        AddReservation("VAN-HOLDING", ReservationStatus.Pending);
+        AddReceiptRow("VAN-HOLDING", signed: false);
+        AddReservation("VAN-SIGNED", ReservationStatus.Confirmed, docEntry: 701, docNum: 9701);
+        AddReceiptRow("VAN-SIGNED", signed: true, docNum: 9701);
+        await _context.SaveChangesAsync();
+
+        var lapsed = await InvoiceHandler().Handle(new GetVanSalesInvoiceQuery("VAN-LAPSED"), CancellationToken.None);
+        var holding = await InvoiceHandler().Handle(new GetVanSalesInvoiceQuery("VAN-HOLDING"), CancellationToken.None);
+        var signed = await InvoiceHandler().Handle(new GetVanSalesInvoiceQuery("VAN-SIGNED"), CancellationToken.None);
+
+        Assert.Null(lapsed.Value.CloseRefusal);
+        Assert.Contains("may still be signing", holding.Value.CloseRefusal);
+        Assert.Contains("fiscal receipt", signed.Value.CloseRefusal);
+    }
+
+    [Fact]
     public async Task An_online_sale_the_device_refused_says_why()
     {
         AddReservation("VAN-REFUSED", ReservationStatus.Expired);

@@ -649,6 +649,41 @@
                 }
             </div>
 
+            @* Closing decides the goods did not leave on this sale, and nothing signs it afterwards — not
+               even the handset resending it. So it asks why, in words that go on the record, before it acts. *@
+            @if (closeOpen && detail is not null)
+            {
+                <div class="vsd-closebox" role="group" aria-labelledby="vsd-close-title">
+                    <p class="vsd-closebox-title" id="vsd-close-title">Close @(DetailNumber ?? detail.Invoice.Reference) as not a sale?</p>
+                    <p class="vsd-closebox-text">
+                        Only when the customer is not keeping these goods on this sale: the rep sold the same
+                        basket again under another number, or the goods never left the van. Nothing will sign
+                        this sale afterwards, not even a resend from the handset, and any stock it still holds
+                        goes back on the van.
+                    </p>
+                    <label class="vsd-closebox-label" for="vsd-close-reason">Why is it not a sale?</label>
+                    <textarea id="vsd-close-reason" class="vsd-textarea" rows="3" maxlength="500"
+                              placeholder="For example: sold again as INV48202"
+                              @bind="closeReason" @bind:event="oninput" disabled="@isClosing"></textarea>
+                    <div class="vsd-closebox-actions">
+                        <button type="button" class="vsd-btn vsd-btn-ghost" @onclick="CancelClose" disabled="@isClosing">Keep it</button>
+                        <button type="button" class="vsd-btn vsd-btn-danger" @onclick="CloseAsNotSaleAsync"
+                                disabled="@(isClosing || !CloseReasonReady)">
+                            @if (isClosing)
+                            {
+                                <span class="vsd-spin"></span>
+                                <span>Closing&hellip;</span>
+                            }
+                            else
+                            {
+                                <i class="ph ph-prohibit" aria-hidden="true"></i>
+                                <span>Close as not a sale</span>
+                            }
+                        </button>
+                    </div>
+                </div>
+            }
+
             <div class="vsd-dfoot">
                 @if (detail is not null && detail.Invoice.SapDocEntry is null && !detail.CanPostToSap && !detail.CanRetryFiscalisation)
                 {
@@ -725,6 +760,16 @@
                             <i class="ph ph-arrow-clockwise" aria-hidden="true"></i>
                             <span>Retry submission</span>
                         }
+                    </button>
+                }
+                @* An administrator's lever, offered only where the API would take it: an online sale that never
+                   signed, is not in SAP or its queue, and is no longer holding stock while it waits. *@
+                @if (canClose && !closeOpen && detail?.CanCloseAsNotSale == true)
+                {
+                    <button type="button" class="vsd-btn vsd-btn-danger" @onclick="StartClose"
+                            disabled="@(IsActing || isLoading)">
+                        <i class="ph ph-prohibit" aria-hidden="true"></i>
+                        <span>Close as not a sale</span>
                     </button>
                 }
                 @if (canWrite && detail?.CanPostToSap == true)

@@ -96,8 +96,27 @@ public sealed class GetVanSalesInvoiceHandler(
             lines,
             await LoadCreditsAsync(reference, record.Row.SapDocEntry, cancellationToken),
             record.QueueReference,
-            QueueRetryRefusal(record));
+            QueueRetryRefusal(record),
+            CloseRefusal(record));
     }
+
+    /// <summary>
+    /// Why the invoice may not be closed as not a sale through <c>POST api/van-sales/invoices/{reference}/close</c>,
+    /// or null where it may: <see cref="UnsignedVanSaleClosure.Refusal"/>, asked of the sale row and what the
+    /// invoice's reservation and queue entry say about it.
+    /// </summary>
+    internal static string? CloseRefusal(VanSalesInvoiceRecord record) =>
+        record.Sale is not { } sale
+            ? "Only an online van sale that never signed can be closed as not a sale."
+            : UnsignedVanSaleClosure.Refusal(
+                sale.SourceSystem,
+                sale.FiscalizationStatus,
+                sale.RequiresReconciliation,
+                record.Row.FiscalReceiptNumber,
+                record.Row.SapDocNum,
+                closedAtUtc: null,
+                record.ReservationStatus,
+                Enum.TryParse<InvoiceQueueStatus>(record.QueueStatus, out var queueStatus) ? queueStatus : null);
 
     /// <summary>
     /// The invoice with the ZIMRA verification link its receipt was signed with, read back from the platform

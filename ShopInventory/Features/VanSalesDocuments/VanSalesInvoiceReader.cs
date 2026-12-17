@@ -22,7 +22,8 @@ internal sealed record VanSalesInvoiceRecord(
     int PostingAttempts,
     string? QueueStatus,
     VanSalesInvoiceSaleFacts? Sale,
-    string? QueueReference = null);
+    string? QueueReference = null,
+    string? ReservationStatus = null);
 
 /// <summary>
 /// The columns the on-request post and fiscalisation rules read, from the sale row an invoice has: its
@@ -128,7 +129,8 @@ internal static class VanSalesInvoiceReader
                     s.PostingAttempts,
                     s.LastPostingError,
                     s.ConsolidationStatus,
-                    s.CreatedAt))
+                    s.CreatedAt,
+                    s.ClosedAsNotSaleAtUtc))
                 .ToListAsync(cancellationToken);
 
         var receiptByReference = receipts
@@ -224,6 +226,13 @@ internal static class VanSalesInvoiceReader
             receiptByReference.TryGetValue(r.ExternalReferenceId, out var receipt);
             queueByReservation.TryGetValue(r.ReservationId, out var queue);
 
+            // Closed by a person as not a sale: it is not one, and nothing will sign it now. Desktop Sales
+            // still lists the row, with the closure as its error, for anyone tracing what became of it.
+            if (receipt is not null && UnsignedVanSaleClosure.IsClosed(receipt.ClosedAtUtc, receipt.FiscalizationStatus))
+            {
+                continue;
+            }
+
             var confirmed = r.Status == ReservationStatus.Confirmed;
             var liveQueueEntry = queue is not null && queue.Status != InvoiceQueueStatus.Cancelled;
 
@@ -305,7 +314,8 @@ internal static class VanSalesInvoiceReader
                         receipt.FiscalizationStatus,
                         receipt.RequiresReconciliation,
                         receipt.CreatedAtUtc),
-                QueueReference: queue?.ExternalReference));
+                QueueReference: queue?.ExternalReference,
+                ReservationStatus: r.Status));
 
             if (!signed && !queueSigned && sapDocNum is > 0)
             {
@@ -484,5 +494,6 @@ internal static class VanSalesInvoiceReader
         int PostingAttempts,
         string? LastPostingError,
         DesktopSaleConsolidationStatus ConsolidationStatus,
-        DateTime CreatedAtUtc);
+        DateTime CreatedAtUtc,
+        DateTime? ClosedAtUtc);
 }
