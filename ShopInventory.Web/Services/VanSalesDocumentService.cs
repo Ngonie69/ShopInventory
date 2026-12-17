@@ -22,6 +22,15 @@ public interface IVanSalesDocumentService
     Task<VanSalesCreditNotesResponse> GetCreditNotesAsync(
         VanSalesDocumentFilter filter,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Close an online van sale that never signed as not a sale. Null when it is closed; otherwise the API's
+    /// own sentence saying why not.
+    /// </summary>
+    Task<string?> CloseUnsignedSaleAsync(
+        string reference,
+        string reason,
+        CancellationToken cancellationToken = default);
 }
 
 /// <remarks>
@@ -84,6 +93,37 @@ public class VanSalesDocumentService(
         }
 
         return await response.Content.ReadFromJsonAsync<VanSalesInvoiceDetailModel>(cancellationToken);
+    }
+
+    public async Task<string?> CloseUnsignedSaleAsync(
+        string reference,
+        string reason,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            using var response = await SendAuthenticatedAsync(() => httpClient.PostAsJsonAsync(
+                $"{BaseUrl}/invoices/{Uri.EscapeDataString(reference)}/close",
+                new { reason },
+                cancellationToken));
+
+            if (response.IsSuccessStatusCode)
+            {
+                return null;
+            }
+
+            if (response.StatusCode == HttpStatusCode.Forbidden)
+            {
+                return "Only an administrator may close a van sale as not a sale.";
+            }
+
+            return await ExtractErrorMessageAsync(response, "The sale could not be closed.");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            logger.LogError(ex, "Error closing van sale {Reference} as not a sale", reference);
+            return "The close could not reach the API. Try again in a moment.";
+        }
     }
 
     public async Task<VanSalesCreditNotesResponse> GetCreditNotesAsync(

@@ -16,6 +16,9 @@ public sealed record GetVanSalesInvoiceQuery(string Reference) : IRequest<ErrorO
 /// from, and why it may not be put back in line through <c>POST /api/DesktopIntegration/queue/{reference}/retry</c>
 /// — the Exception Center's Retry — or null where it may. A parked entry whose fiscal outcome was unresolved is
 /// safe to put back: the posting job asks the device for an existing receipt before it signs.</para>
+/// <para><c>CloseRefusal</c>: why the sale may not be closed as not a sale through
+/// <c>POST /api/van-sales/invoices/{reference}/close</c>, or null where it may. Only an online sale that never
+/// signed, is not in SAP or its queue, and is no longer holding stock while Pending can be closed.</para>
 /// </remarks>
 public sealed record VanSalesInvoiceDetail(
     VanSalesInvoiceRow Invoice,
@@ -27,7 +30,8 @@ public sealed record VanSalesInvoiceDetail(
     List<VanSalesInvoiceLine> Lines,
     List<VanSalesInvoiceCredit> CreditNotes,
     string? QueueReference = null,
-    string? QueueRetryRefusal = null);
+    string? QueueRetryRefusal = null,
+    string? CloseRefusal = "Not read.");
 
 /// <summary>A credit note against the invoice, as the invoice's drawer states it.</summary>
 /// <remarks>

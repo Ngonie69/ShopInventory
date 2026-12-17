@@ -131,7 +131,13 @@ public sealed class GetFiscalisationWorkQueueHandler(
         string filter,
         string? search)
     {
-        var sales = db.DesktopSales.AsNoTracking();
+        // A sale a person closed as not a sale owes no receipt, and nothing will ever sign it. Listing it
+        // would put a permanent floor under this queue, as Skipped would. A closed row that did sign is a sale
+        // like any other, so the receipt wins (see UnsignedVanSaleClosure.IsClosed).
+        var sales = db.DesktopSales
+            .AsNoTracking()
+            .Where(sale => sale.ClosedAsNotSaleAtUtc == null
+                           || sale.FiscalizationStatus == DesktopSaleFiscalizationStatus.Success);
 
         sales = filter switch
         {

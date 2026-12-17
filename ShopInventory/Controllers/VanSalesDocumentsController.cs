@@ -1,7 +1,9 @@
-using MediatR;
+﻿using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ShopInventory.Authentication;
+using ShopInventory.Common.Security;
+using ShopInventory.Features.VanSalesDocuments.Commands.CloseUnsignedVanSale;
 using ShopInventory.Features.VanSalesDocuments.Queries.GetVanSalesCreditNotes;
 using ShopInventory.Features.VanSalesDocuments.Queries.GetVanSalesInvoice;
 using ShopInventory.Features.VanSalesDocuments.Queries.GetVanSalesInvoices;
@@ -67,6 +69,36 @@ public class VanSalesDocumentsController(IMediator mediator) : ApiControllerBase
         return result.Match(value => Ok(value), errors => Problem(errors));
     }
 
+    /// <summary>
+    /// Close an online van sale that never signed as not a sale, so no resend of its van order signs it.
+    /// </summary>
+    /// <remarks>
+    /// For a sale the rep sold again under another van order, or one whose goods never left the van. The
+    /// handler checks the account's own role is Admin; the route admits the Web's roles so it can say so.
+    /// </remarks>
+    [HttpPost("invoices/{reference}/close")]
+    [Authorize(Roles = "Admin,ApiUser")]
+    [ProducesResponseType(typeof(CloseUnsignedVanSaleResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CloseUnsignedSale(
+        string reference,
+        [FromBody] CloseUnsignedVanSaleRequest request,
+        CancellationToken cancellationToken)
+    {
+        var userId = UserClaimReader.GetUserId(User);
+        if (userId is null)
+        {
+            return Unauthorized();
+        }
+
+        var result = await mediator.Send(
+            new CloseUnsignedVanSaleCommand(userId.Value, reference, request?.Reason), cancellationToken);
+
+        return result.Match(value => Ok(value), errors => Problem(errors));
+    }
+
     /// <summary>One invoice the app created, by van order.</summary>
     [HttpGet("invoices/{reference}")]
     [RequirePermission(Permission.ViewInvoices)]
@@ -119,4 +151,11 @@ public class VanSalesDocumentsController(IMediator mediator) : ApiControllerBase
 
         return result.Match(value => Ok(value), errors => Problem(errors));
     }
+}
+
+/// <summary>The body of <c>POST api/van-sales/invoices/{reference}/close</c>.</summary>
+public sealed class CloseUnsignedVanSaleRequest
+{
+    /// <summary>Why it is not a sale: 5 to 500 characters.</summary>
+    public string? Reason { get; set; }
 }

@@ -97,6 +97,18 @@ public sealed class VanSaleFiscalFirstPoster(
                 "this invoice's receipt.");
         }
 
+        // A person decided this was not a sale: the basket was sold again under another van order, or never
+        // left the van. A resend of its van order must not sign it now, or the customer is owed nothing and
+        // ZIMRA holds a receipt for goods that were sold once already.
+        if (sale is not null && Features.VanSalesDocuments.UnsignedVanSaleClosure.IsClosed(sale))
+        {
+            return NotPostable(
+                sale,
+                $"This sale was closed as not a sale by {sale.ClosedAsNotSaleBy ?? "an administrator"}"
+                + (string.IsNullOrWhiteSpace(sale.ClosedAsNotSaleReason) ? "" : $": {sale.ClosedAsNotSaleReason}")
+                + ". Nothing was signed. Sell it again as a new sale if the customer is taking the goods.");
+        }
+
         var createdNow = false;
 
         if (sale is null)

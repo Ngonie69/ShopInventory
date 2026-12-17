@@ -390,6 +390,20 @@
     background: var(--vsd-hover);
 }
 
+/* A lever that ends something: closing a van sale as not a sale. Outlined in the bad family, like
+   the primary is in the accent, so it reads as a decision and not as the way forward. */
+.vsd .vsd-btn-danger,
+.vsd-overlay .vsd-btn-danger {
+    color: var(--vsd-fam-bad);
+    border-color: rgba(var(--vsd-fam-bad-rgb), .55);
+}
+
+.vsd .vsd-btn-danger:hover:not(:disabled),
+.vsd-overlay .vsd-btn-danger:hover:not(:disabled) {
+    border-color: var(--vsd-fam-bad);
+    background: rgba(var(--vsd-fam-bad-rgb), .12);
+}
+
 .vsd .vsd-icon-btn,
 .vsd-overlay .vsd-icon-btn {
     display: grid;
@@ -1293,6 +1307,65 @@
     border-top: 1px solid var(--vsd-divider);
 }
 
+/* The close confirmation, between the drawer's body and its footer. */
+.vsd-closebox {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vsd-s2);
+    flex: none;
+    margin: 0 var(--vsd-s8) var(--vsd-s4);
+    padding: var(--vsd-s4);
+    border: 1px solid rgba(var(--vsd-fam-bad-rgb), .45);
+    border-radius: var(--vsd-r-md);
+    background: rgba(var(--vsd-fam-bad-rgb), .06);
+}
+
+.vsd-closebox-title {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--vsd-ink);
+}
+
+.vsd-closebox-text {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--vsd-mute-2);
+}
+
+.vsd-closebox-label {
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--vsd-ink-2);
+}
+
+.vsd-overlay textarea.vsd-textarea {
+    width: 100%;
+    min-height: 64px;
+    padding: 8px 10px;
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: var(--vsd-ink);
+    -webkit-text-fill-color: currentColor;
+    background-color: var(--vsd-field-bg);
+    border: 1px solid var(--vsd-field-edge);
+    border-radius: var(--vsd-r-sm);
+    resize: vertical;
+}
+
+.vsd-overlay textarea.vsd-textarea:focus {
+    outline: none;
+    border-color: var(--vsd-field-edge-hi);
+}
+
+.vsd-closebox-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--vsd-s3);
+}
+
 .vsd-dfoot-why {
     flex: 1 1 0;
     min-width: 0;
@@ -1811,6 +1884,10 @@
     .vsd-dbody,
     .vsd-dfoot {
         padding-inline: var(--vsd-s4);
+    }
+
+    .vsd-closebox {
+        margin-inline: var(--vsd-s4);
     }
 
     /* Close, Credit notes and Post to SAP, plus a reason, do not share one row at phone width. */

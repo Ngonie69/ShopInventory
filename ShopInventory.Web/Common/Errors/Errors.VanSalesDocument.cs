@@ -23,5 +23,9 @@ public static partial class Errors
         /// <summary>The API refused to put the invoice's queue entry back in line; the message is its own sentence.</summary>
         public static Error QueueRetryFailed(string message) =>
             Error.Failure("VanSalesDocument.QueueRetryFailed", message);
+
+        /// <summary>The API refused to close the sale as not a sale; the message is its own sentence.</summary>
+        public static Error CloseFailed(string message) =>
+            Error.Failure("VanSalesDocument.CloseFailed", message);
     }
 }

@@ -293,6 +293,25 @@ public class DesktopSaleEntity
     public string? FiscalError { get; set; }
 
     /// <summary>
+    /// When a person closed this online van sale as not a sale: it never signed, and the goods are not
+    /// owed a receipt — the rep sold the basket again under another van order, or it never left the van.
+    /// </summary>
+    /// <remarks>
+    /// A closed sale is never signed afterwards, by anything: a handset that resends its van order is
+    /// refused before the device is asked. That is the point of closing one rather than leaving it, since
+    /// an unsigned row is otherwise signed by any resend. See <c>UnsignedVanSaleClosure</c>.
+    /// </remarks>
+    public DateTime? ClosedAsNotSaleAtUtc { get; set; }
+
+    /// <summary>The username of whoever closed the sale.</summary>
+    [MaxLength(100)]
+    public string? ClosedAsNotSaleBy { get; set; }
+
+    /// <summary>Why, in the words of whoever closed it.</summary>
+    [MaxLength(500)]
+    public string? ClosedAsNotSaleReason { get; set; }
+
+    /// <summary>
     /// How many times fiscalisation has been attempted. A shop till fiscalises inline and so is
     /// normally 1; a vending sale is fiscalised by a background sweep, which needs somewhere to give
     /// up rather than re-offering the same broken sale to the platform forever.

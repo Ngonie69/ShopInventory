@@ -159,6 +159,12 @@ public class VanSalesInvoiceDetailModel
     /// </summary>
     public string? QueueRetryRefusal { get; set; } = "Not read from the API.";
 
+    /// <summary>
+    /// Why the sale may not be closed as not a sale, or null when it may: an online sale that never signed,
+    /// is not in SAP or its queue, and is no longer holding stock while it waits on the device.
+    /// </summary>
+    public string? CloseRefusal { get; set; } = "Not read from the API.";
+
     public List<VanSalesInvoiceLineModel> Lines { get; set; } = [];
     public List<VanSalesInvoiceCreditModel> CreditNotes { get; set; } = [];
 
@@ -181,6 +187,9 @@ public class VanSalesInvoiceDetailModel
         && !string.IsNullOrWhiteSpace(QueueReference)
         && !CanPostToSap
         && !CanRetryFiscalisation;
+
+    /// <summary>Whether the drawer should offer "Close as not a sale" (to an administrator).</summary>
+    public bool CanCloseAsNotSale => CloseRefusal is null;
 }
 
 /// <summary>A credit note against a van invoice, as the invoice's drawer states it.</summary>
