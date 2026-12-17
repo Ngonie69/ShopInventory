@@ -837,7 +837,7 @@ ORDER BY T0."CardName"
                 var dailyRowsTask = GetCachedDailySalesRowsAsync(fromDate, toDate, token);
                 var grossProfitRowsTask = OptionalGrossProfitRowsAsync(
                     GetCachedInvoiceGrossProfitByDayRowsAsync(fromDate, toDate, token), "sales summary");
-                await Task.WhenAll(summaryRowsTask, uniqueCustomerRowsTask, dailyRowsTask, grossProfitRowsTask);
+                await Task.WhenAll(summaryRowsTask, uniqueCustomerRowsTask, dailyRowsTask, (Task)grossProfitRowsTask);
 
                 var grossProfitByDay = (await grossProfitRowsTask)?
                     .GroupBy(row => GetRowDate(row, "DocDate").Date)

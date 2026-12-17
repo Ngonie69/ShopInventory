@@ -360,7 +360,11 @@ public class ReportCurrencySplitTests
         Assert.Equal(300m, summary.TotalSalesUSD);
         Assert.Null(summary.GrossProfitUSD);
         Assert.Null(summary.GrossMarginPercent);
-        Assert.Null(Assert.Single(summary.DailySales).GrossProfitUSD);
+        Assert.Null(summary.RevenueBeforeVatUSD);
+        var day = Assert.Single(summary.DailySales);
+        Assert.Null(day.GrossProfitUSD);
+        Assert.Null(day.RevenueBeforeVatUSD);
+        Assert.Equal(300m, day.TotalSalesUSD);
 
         var customers = await service.GetTopCustomersAsync(From, To, topCount: 10);
         var acme = Assert.Single(customers.TopCustomers);
