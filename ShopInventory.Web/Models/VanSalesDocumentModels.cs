@@ -150,6 +150,15 @@ public class VanSalesInvoiceDetailModel
     /// <summary>Why the invoice may not be fiscalised again on request, or null when it may.</summary>
     public string? FiscaliseRefusal { get; set; }
 
+    /// <summary>The invoice queue entry the sale is signed and posted from, when it has one.</summary>
+    public string? QueueReference { get; set; }
+
+    /// <summary>
+    /// Why the queue entry may not be put back in line from the drawer, or null when it may. The rule the
+    /// Exception Center's Retry acts on: a failed or parked entry of a sale SAP does not hold yet.
+    /// </summary>
+    public string? QueueRetryRefusal { get; set; } = "Not read from the API.";
+
     public List<VanSalesInvoiceLineModel> Lines { get; set; } = [];
     public List<VanSalesInvoiceCreditModel> CreditNotes { get; set; } = [];
 
@@ -161,6 +170,17 @@ public class VanSalesInvoiceDetailModel
 
     /// <summary>Whether the drawer should offer "Retry fiscalisation".</summary>
     public bool CanRetryFiscalisation => FiscaliseRefusal is null;
+
+    /// <summary>
+    /// Whether the drawer should offer "Retry submission" on the invoice's queue entry. The fallback lever:
+    /// where the sale can be posted or fiscalised directly, those buttons are the ones offered, so the
+    /// operator is not asked to choose between two routes to the same SAP invoice.
+    /// </summary>
+    public bool CanRetryQueueEntry =>
+        QueueRetryRefusal is null
+        && !string.IsNullOrWhiteSpace(QueueReference)
+        && !CanPostToSap
+        && !CanRetryFiscalisation;
 }
 
 /// <summary>A credit note against a van invoice, as the invoice's drawer states it.</summary>
