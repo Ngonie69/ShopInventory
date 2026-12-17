@@ -26,7 +26,7 @@
    document listener, which keeps the component free of JS interop — the same
    trade the other two field controls make. *@
 
-<div class="npick @Class @(_open ? "npick-open" : "")" @onkeydown="OnKeyDown" @attributes="Extra">
+<div class="npick @Class @(_open ? "npick-open" : "") @(Fixed ? "npick-fixed" : "")" @onkeydown="OnKeyDown" @attributes="Extra">
     <button type="button" id="@Id"
             class="npick-btn @(HasValue ? "npick-set" : "") @(ShowsClear ? "npick-has-clear" : "") @(Invalid ? "npick-bad" : "") @(_inherited is not null || _followsInherited ? "npick-inherit" : "")"
             disabled="@(Disabled || Loading)" @onclick="Toggle"
@@ -111,7 +111,19 @@
     {
         var shown = Visible();
 
-        <div class="npick-veil" @onclick="Close"></div>
+        @* A fixed menu is placed once, so where the engine has no anchor
+           positioning a scroll would slide it off its trigger and over another
+           row's. The veil covers the viewport, so the wheel lands there: close
+           rather than let the list drift. The list's own wheel goes to the menu,
+           which is not a child of the veil. As NocturneSelect's Fixed. *@
+        @if (Fixed)
+        {
+            <div class="npick-veil" @onclick="Close" @onwheel="Close" @ontouchmove="Close"></div>
+        }
+        else
+        {
+            <div class="npick-veil" @onclick="Close"></div>
+        }
         <div class="npick-menu" role="listbox" aria-label="@(Caption ?? AriaLabel)">
             <div class="npick-search">
                 <svg class="npick-search-icon" width="13" height="13" viewBox="0 0 24 24" fill="none"
@@ -304,6 +316,17 @@
     /// the menu, and <c>npick-bs</c> to fit a Bootstrap <c>.form-select</c> row.
     /// </summary>
     [Parameter] public string? Class { get; set; }
+
+    /// <summary>
+    /// Draws the menu outside the flow so an ancestor's <c>overflow</c> cannot clip
+    /// it: what a picker inside a scrolling table needs, and only that. A table
+    /// wrap carrying <c>overflow-x: auto</c> clips vertically too, so without it
+    /// the list is cut to the table's height (the store grid on
+    /// /reports/rep-budgets showed only the search box). See the
+    /// <c>npick-fixed</c> block in nocturne-picker.css, and NocturneSelect's
+    /// <c>Fixed</c>, which this mirrors.
+    /// </summary>
+    [Parameter] public bool Fixed { get; set; }
 
     [Parameter(CaptureUnmatchedValues = true)]
     public IReadOnlyDictionary<string, object>? Extra { get; set; }

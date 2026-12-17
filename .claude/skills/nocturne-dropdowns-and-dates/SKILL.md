@@ -222,8 +222,13 @@ Four things worth knowing before you reach for it:
 
 Inside a scrolling modal the menu is clipped by the scrollport and the user
 scrolls to reach the rest of it. That is in-flow behaviour and is fine on
-`/user-management`; there is no `Fixed` escape hatch here as there is on
-`NocturneSelect`.
+`/user-management`, where the modal is tall enough to scroll to it.
+
+Inside a **table wrap** it is not fine: `overflow-x: auto` clips vertically
+too, so a short table cuts the menu to its own height and leaves nothing to
+scroll to — the store grid on `/reports/rep-budgets` showed the search box and
+no rows. Pass `Fixed="true"` there, exactly as on `NocturneSelect`;
+`npick-fixed` in `nocturne-picker.css` has the rest.
 
 ## Date fields
 
