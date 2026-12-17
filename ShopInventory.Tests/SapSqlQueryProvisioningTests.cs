@@ -182,6 +182,20 @@ public class SapSqlQueryProvisioningTests
     }
 
     [Fact]
+    public async Task A_rate_read_that_meets_sap_s_database_down_is_an_outage_not_a_refusal()
+    {
+        // SAP's envelope on a 500 used to make this "SAP refused the rate", which no retry would clear.
+        var client = CreateClient(new FakeServiceLayer { RateDatabaseDown = true });
+
+        var failure = await Assert.ThrowsAsync<SapBackendUnreachableException>(
+            () => client.GetCurrencyRateAsync("ZiG", new DateTime(2026, 11, 30)));
+
+        Assert.Equal(HttpStatusCode.InternalServerError, failure.StatusCode);
+        Assert.Contains("Couldn't connect to server", failure.Message);
+        Assert.True(SapFailureClassifier.IsTransient(failure));
+    }
+
+    [Fact]
     public async Task SAPs_currency_settings_are_read_as_USD_quoted_indirectly()
     {
         var settings = await CreateClient(new FakeServiceLayer()).GetCurrencyRateSettingsAsync();
@@ -334,6 +348,9 @@ public class SapSqlQueryProvisioningTests
         public int ExecuteCount => _executeCount;
         public bool FailNextExecute { get; set; }
 
+        /// <summary>Answers the rate function the way SAP does when it cannot reach HANA.</summary>
+        public bool RateDatabaseDown { get; init; }
+
         /// <summary>Holds every create until released, as a slow POST against a bloated OUQR does.</summary>
         public TaskCompletionSource? CreateGate { get; init; }
 
@@ -426,10 +443,26 @@ public class SapSqlQueryProvisioningTests
         /// Production's answers, as captured from KEFALOS_USD_NEW2 on 2026-11-02: ZiG keyed at 30
         /// through 30 Nov and refused with -4006 from 1 Dec; local currency USD, quoted indirectly.
         /// </summary>
-        private static HttpResponseMessage? ReplayRateCall(string path, string body)
+        private HttpResponseMessage? ReplayRateCall(string path, string body)
         {
             if (path.EndsWith("/SBOBobService_GetCurrencyRate", StringComparison.Ordinal))
             {
+                if (RateDatabaseDown)
+                {
+                    return Json("""
+                        {
+                           "error" : {
+                              "code" : 7,
+                              "message" : {
+                                 "lang" : "en-us",
+                                 "value" : "Failed to connect to kfldb port 40020 after 0 ms: Couldn't connect to server"
+                              }
+                           }
+                        }
+
+                        """, HttpStatusCode.InternalServerError);
+                }
+
                 var date = JsonDocument.Parse(body).RootElement.GetProperty("Date").GetString()!;
                 return string.CompareOrdinal(date, "2026-11-30") <= 0
                     ? Json("30.0")

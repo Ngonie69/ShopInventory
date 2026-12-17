@@ -4,7 +4,9 @@ Why: SAP wraps "I could not reach my database" (500, code 7, "Failed to connect 
 after 0 ms: Couldn't connect to server") in the same error envelope as a real refusal. Read as a
 refusal, a write's outage was permanent -- every posting pass spent an attempt -- and "not
 committed", so the document was free to be sent again without a lookup. Each site that turns a
-response into SapRequestRejectedException must call ThrowIfSapBackendUnreachable before it.
+response into SapRequestRejectedException must call ThrowIfSapBackendUnreachable before it, or
+EnsureSapSuccessAsync, which calls it on every non-success answer (a rejection after that one is
+built from a 2xx SAP answered badly, not from a failure).
 
     python scripts/Check-SapRejectionSites.py
 
@@ -18,7 +20,7 @@ import sys
 FILES = sorted(glob.glob("ShopInventory/Services/SAPServiceLayerClient*.cs"))
 METHOD = re.compile(r'^    (public|private|internal|protected)\b[^;=]*\(')
 REJECTION = re.compile(r'new SapRequestRejectedException\(')
-GUARD = "ThrowIfSapBackendUnreachable("
+GUARDS = ("ThrowIfSapBackendUnreachable(", "EnsureSapSuccessAsync(")
 
 
 def main():
@@ -30,7 +32,7 @@ def main():
                 continue
             start = next((i for i in range(index, -1, -1) if METHOD.match(lines[i])), 0)
             name = lines[start].strip()
-            if any(GUARD in body for body in lines[start:index]):
+            if any(guard in body for body in lines[start:index] for guard in GUARDS):
                 covered += 1
                 print(f"ok      {path}:{index + 1}  {name[:90]}")
             else:
