@@ -317,6 +317,24 @@ function Show-SupervisorLog {
 }
 
 # ---------------------------------------------------------------------------------------------------
+"`n=== Defaults: the server's supervisor ends a silent node only after about 10 minutes"
+# The scenarios pass their own small values, so the defaults the boot task runs with are read here.
+# Ending node ends its Chrome too, and that can lose a session's saved WhatsApp login: on 15 Dec 2026
+# 4 failed checks, about 2.5 minutes of a deploy slowing the server, cost fiscal-alerts its login.
+$supervisorAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $RepoRoot 'scripts\Run-OpenWA.ps1'), [ref]$null, [ref]$null)
+$defaults = @{}
+foreach ($parameter in $supervisorAst.ParamBlock.Parameters) {
+    if ($parameter.DefaultValue) { $defaults[$parameter.Name.VariablePath.UserPath] = $parameter.DefaultValue.Extent.Text }
+}
+$interval = [int]$defaults['HealthCheckSeconds']
+$timeout = [int]$defaults['HealthCheckTimeoutSeconds']
+$allowed = [int]$defaults['HealthCheckFailures']
+# A failed check waits out its timeout before the next interval starts
+$secondsBeforeEnding = ($interval + $timeout) * $allowed
+"    defaults: a check every ${interval}s, ${timeout}s timeout, ended after $allowed failures: about $([math]::Round($secondsBeforeEnding / 60, 1)) minutes"
+Check 'a node that stops answering is given at least 10 minutes before it is ended' ($interval -gt 0 -and $secondsBeforeEnding -ge 600) "seconds=$secondsBeforeEnding"
+Check 'and is still ended within 15 minutes when it is truly wedged' ($secondsBeforeEnding -le 900) "seconds=$secondsBeforeEnding"
+
 "`n=== 0. A neighbour gateway in another folder, which no scenario may end"
 $script:neighbourStarted = $false
 if ($SkipNeighbour) {
