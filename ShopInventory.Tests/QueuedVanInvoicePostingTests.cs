@@ -603,6 +603,94 @@ public sealed class QueuedVanInvoicePostingTests : IDisposable
     }
 
     /// <summary>
+    /// Retry after an unanswered signing: the queue signs the sale, and the sale's own row says so.
+    /// </summary>
+    /// <remarks>
+    /// INV48178 on 2026-12-17: the queue signed it as receipt 32007 and SAP took it as 838338, and its row went
+    /// on saying Failed and "needs reconciliation" - on the fiscalisation console, on Desktop Sales and to the
+    /// rep's handset.
+    /// </remarks>
+    [Fact]
+    public async Task The_queue_job_marks_the_online_sale_it_signed_as_signed()
+    {
+        await SeedQueuedSaleAsync(queueStatus: InvoiceQueueStatus.Pending);
+        var entry = await QueueEntryAsync();
+        entry.FiscalReceiptNumber = null;
+        AddUnsignedOnlineRow();
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        var fiscalisation = StubProxy.For<IFiscalizationService>((method, _) =>
+            method.Name == nameof(IFiscalizationService.FiscalizePreSapInvoiceAsync)
+                ? Task.FromResult(new FiscalizationResult
+                {
+                    Success = true,
+                    ReceiptGlobalNo = "32007",
+                    DeviceSerial = "ZIMRAVD-46669",
+                    QRCode = "https://fdms.zimra.co.zw/32007",
+                    VerificationCode = "AAAA-BBBB",
+                    FiscalDayNo = "88"
+                })
+                : throw new InvalidOperationException($"Unexpected fiscal call: {method.Name}"));
+
+        await RunJobAsync(fiscalisation);
+        _context.ChangeTracker.Clear();
+
+        var row = await _context.DesktopSales.SingleAsync(sale => sale.ExternalReferenceId == VanOrder);
+        Assert.Equal(DesktopSaleFiscalizationStatus.Success, row.FiscalizationStatus);
+        Assert.False(row.FiscalizationRequiresReconciliation);
+        Assert.Null(row.FiscalError);
+        Assert.Equal("32007", row.FiscalReceiptNumber);
+        Assert.Equal("ZIMRAVD-46669", row.FiscalDeviceNumber);
+        Assert.Equal("https://fdms.zimra.co.zw/32007", row.FiscalQRCode);
+        Assert.Equal("AAAA-BBBB", row.FiscalVerificationCode);
+        Assert.Equal("88", row.FiscalDayNo);
+        Assert.NotNull(row.FiscalisedAtUtc);
+    }
+
+    /// <summary>
+    /// The backstop: if the job could not write the receipt across, the queued SAP post does, in the same save
+    /// that names the invoice.
+    /// </summary>
+    [Fact]
+    public async Task The_queued_post_gives_an_unsigned_online_row_the_receipt_the_queue_holds()
+    {
+        await SeedQueuedSaleAsync();
+        AddUnsignedOnlineRow();
+        await _context.SaveChangesAsync();
+        var receiptOnEntry = (await QueueEntryAsync()).FiscalReceiptNumber;
+        Assert.False(string.IsNullOrWhiteSpace(receiptOnEntry));
+        _context.ChangeTracker.Clear();
+
+        await RunAsync();
+        _context.ChangeTracker.Clear();
+
+        var row = await _context.DesktopSales.SingleAsync(sale => sale.ExternalReferenceId == VanOrder);
+        Assert.Equal(DocNum, row.SapDocNum);
+        Assert.Equal(DesktopSaleFiscalizationStatus.Success, row.FiscalizationStatus);
+        Assert.False(row.FiscalizationRequiresReconciliation);
+        Assert.Equal(receiptOnEntry, row.FiscalReceiptNumber);
+    }
+
+    private void AddUnsignedOnlineRow() =>
+        _context.DesktopSales.Add(new DesktopSaleEntity
+        {
+            ExternalReferenceId = VanOrder,
+            SourceSystem = SaleSourceSystems.VanSalesOnline,
+            CardCode = CardCode,
+            DocDate = QueuedAtUtc.Date,
+            WarehouseCode = "VAN07",
+            Currency = "USD",
+            TotalAmount = 60m,
+            AmountPaid = 60m,
+            FiscalizationStatus = DesktopSaleFiscalizationStatus.Failed,
+            FiscalizationRequiresReconciliation = true,
+            FiscalError = "The fiscal outcome is unresolved.",
+            ConsolidationStatus = DesktopSaleConsolidationStatus.Consolidated,
+            CreatedAt = QueuedAtUtc
+        });
+
+    /// <summary>
     /// The SAP layout prints the receipt from U_Fiscal_Code and U_Fiscal_Url. The platform cannot write them
     /// onto an invoice that was fiscalised before it existed, so the post has to carry them.
     /// </summary>
