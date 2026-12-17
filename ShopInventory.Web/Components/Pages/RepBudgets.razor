@@ -379,7 +379,7 @@
                                         }
                                     </td>
                                     <td class="rbg-customer">
-                                        <NocturnePicker Class="npick-block" Options="CustomerOptions" Value="@current.CardCode"
+                                        <NocturnePicker Class="npick-block" Fixed="true" Options="CustomerOptions" Value="@current.CardCode"
                                                         ValueChanged="@(code => Change(current, () => { current.CardCode = code; current.Note = null; }))"
                                                         Loading="customersLoading" AllowClear="true" Placeholder="Choose the customer"
                                                         AriaLabel="@($"{current.Label} SAP customer")" Disabled="Busy" />

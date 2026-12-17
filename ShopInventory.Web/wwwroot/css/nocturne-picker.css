@@ -295,6 +295,67 @@
     right: 0;
 }
 
+/* ── Inside a scrolling table: npick-fixed ───────────────────────────────────
+
+   A table wrap with `overflow-x: auto` computes `overflow-y` to `auto` with it,
+   so an absolute menu is clipped to the table's height: on /reports/rep-budgets a
+   one-row store grid showed the search box and nothing under it. The wrap's
+   overflow is what gives a wide table its horizontal scroll, so the menu leaves
+   the box instead — the same trade as NocturneSelect's `nsel-fixed`, whose block
+   in nocturne-select.css explains it at length.
+
+   A fixed box's containing block is the viewport, so no ancestor overflow reaches
+   it, and with every inset `auto` it sits at its static position: under the
+   trigger, once the wrapper is a block rather than a flex container (a flex
+   container puts an out-of-flow child at its corner, over the trigger). The veil
+   is fixed too, so it takes no room ahead of the menu.
+
+   What goes with the containing block: `min-width: 100%` would mean the viewport,
+   so the menu keeps its own width; the right-anchoring of `npick-end` and the
+   narrow-screen `:last-child` rule would pin it to the viewport's edge, so both
+   are undone here; and the menu neither follows a scroll nor flips when there is
+   no room below. The @supports block buys those back where the engine has anchor
+   positioning; elsewhere the veil closes the menu on a scroll (see the picker's
+   `Fixed`). Use it only inside a scrollport. */
+.npick.npick-fixed {
+    display: block;
+}
+
+.npick.npick-fixed .npick-btn {
+    display: flex;
+    width: 100%;
+}
+
+.npick.npick-fixed .npick-menu,
+.npick.npick-fixed.npick-end .npick-menu {
+    position: fixed;
+    inset: auto;
+    margin-top: 6px;
+    min-width: 0;
+}
+
+/* `anchor-scope` is in the gate for the reason nocturne-select.css gives: every
+   trigger in a table carries the same anchor name, and without the scope each
+   menu would anchor to the last one on the page. */
+@supports (anchor-name: --a) and (anchor-scope: --a) and (position-try-fallbacks: flip-block) {
+    .npick.npick-fixed {
+        anchor-scope: --npick-trigger;
+    }
+
+    .npick.npick-fixed .npick-btn {
+        anchor-name: --npick-trigger;
+    }
+
+    .npick.npick-fixed .npick-menu,
+    .npick.npick-fixed.npick-end .npick-menu {
+        position-anchor: --npick-trigger;
+        position-area: block-end span-inline-end;
+        position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+        margin-bottom: 6px;                /* the gap once flip-block has run */
+        min-width: anchor-size(width);     /* never narrower than its trigger, again */
+    }
+}
+
 /* ── The search box ──────────────────────────────────────────────────────── */
 
 /* Pinned above the list rather than scrolling with it: it is the control, and a
@@ -685,6 +746,12 @@
     .npick:last-child .npick-menu {
         left: auto;
         right: 0;
+    }
+
+    /* A fixed menu's `right: 0` would be the viewport's edge, not the trigger's.
+       It stays at its static position; anchor positioning flips it inward. */
+    .npick.npick-fixed:last-child .npick-menu {
+        right: auto;
     }
 }
 
