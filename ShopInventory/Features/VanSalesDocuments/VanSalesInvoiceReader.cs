@@ -225,13 +225,14 @@ internal static class VanSalesInvoiceReader
             queueByReservation.TryGetValue(r.ReservationId, out var queue);
 
             var confirmed = r.Status == ReservationStatus.Confirmed;
-            var hasReceiptRow = receipt is not null
-                && (receipt.FiscalizationStatus == DesktopSaleFiscalizationStatus.Success
-                    || receipt.RequiresReconciliation);
             var liveQueueEntry = queue is not null && queue.Status != InvoiceQueueStatus.Cancelled;
 
-            // Not a sale: a basket held for one that was refused, abandoned or expired.
-            if (!confirmed && !hasReceiptRow && !liveQueueEntry)
+            // Not a sale: a basket held for one that was refused before the device was asked, abandoned or
+            // expired. A receipt row of any status is a sale — it is written only once the stock is held and
+            // just before the device is called — so one that never signed is listed, not dropped. Dropping
+            // it hid exactly the sales a person must chase: on 2026-12-16 three were left with no receipt,
+            // no invoice and a lapsed stock hold, while the handset told the rep they were still fiscalising.
+            if (!confirmed && receipt is null && !liveQueueEntry)
             {
                 continue;
             }
@@ -248,9 +249,12 @@ internal static class VanSalesInvoiceReader
                     ? queue.LastError ?? "Parked for review."
                     : queue?.Status == InvoiceQueueStatus.Failed
                         ? queue.LastError
-                        : sapDocNum is null && !string.IsNullOrWhiteSpace(receipt?.LastPostingError)
-                            ? receipt!.LastPostingError
-                            : null;
+                        : (receipt is not null && !signed && !queueSigned && sapDocNum is null
+                              ? UnsignedFailure(receipt, r.Status)
+                              : null)
+                          ?? (sapDocNum is null && !string.IsNullOrWhiteSpace(receipt?.LastPostingError)
+                              ? receipt!.LastPostingError
+                              : null);
 
             var rep = VanSalesFacts.TryResolveRep(r.CreatedBy, out var repId) ? repId : (Guid?)null;
             var currency = string.IsNullOrWhiteSpace(r.Currency) ? "USD" : r.Currency;
@@ -434,6 +438,30 @@ internal static class VanSalesInvoiceReader
                 : r)
             .ToList();
     }
+
+    /// <summary>
+    /// What is wrong with an online sale whose receipt row never signed, or null while it may still be
+    /// signing.
+    /// </summary>
+    /// <remarks>
+    /// The row is written Pending just before the device is called, so Pending with the stock still held is
+    /// a request that may be waiting on the device right now. Once the hold has lapsed nothing will finish
+    /// it: the request died, or its save failed, before the device's answer was written.
+    /// </remarks>
+    private static string? UnsignedFailure(ReceiptRow receipt, string reservationStatus) =>
+        receipt.FiscalizationStatus switch
+        {
+            DesktopSaleFiscalizationStatus.Failed =>
+                "Not fiscalised: " + (receipt.FiscalError ?? "the fiscal device refused this sale.")
+                + " It has no receipt and is not in SAP.",
+            DesktopSaleFiscalizationStatus.Skipped =>
+                "Not fiscalised: fiscalisation was switched off. It has no receipt and is not in SAP.",
+            DesktopSaleFiscalizationStatus.Pending
+                when reservationStatus is not (ReservationStatus.Pending or ReservationStatus.Confirming) =>
+                "Not fiscalised: no answer from the fiscal device was recorded, and the stock hold has lapsed. "
+                + "It has no receipt and is not in SAP.",
+            _ => null
+        };
 
     private static int? ParseDocEntry(string? value) =>
         int.TryParse(value, out var parsed) ? parsed : null;

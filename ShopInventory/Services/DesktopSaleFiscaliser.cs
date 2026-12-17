@@ -116,7 +116,7 @@ public sealed class DesktopSaleFiscaliser(
             else
             {
                 sale.FiscalizationStatus = DesktopSaleFiscalizationStatus.Failed;
-                sale.FiscalError = result.Message ?? result.ErrorDetails;
+                sale.FiscalError = FitFiscalError(result.Message ?? result.ErrorDetails);
 
                 // The device could not tell us whether the receipt was signed. Submitting blind could
                 // sign it a second time, and a duplicate fiscal receipt cannot be withdrawn. So the sale
@@ -138,7 +138,7 @@ public sealed class DesktopSaleFiscaliser(
         {
             logger.LogError(ex, "Fiscalization failed for desktop sale {SaleId}", sale.Id);
             sale.FiscalizationStatus = DesktopSaleFiscalizationStatus.Failed;
-            sale.FiscalError = ex.Message;
+            sale.FiscalError = FitFiscalError(ex.Message);
         }
 
         if (sale.FiscalizationStatus == DesktopSaleFiscalizationStatus.Failed)
@@ -237,6 +237,16 @@ public sealed class DesktopSaleFiscaliser(
             }).ToList()
         };
     }
+
+    /// <summary>The width of <see cref="DesktopSaleEntity.FiscalError"/>.</summary>
+    internal const int MaxFiscalErrorLength = 2000;
+
+    /// <summary>
+    /// The device's refusal cut to the column, so a long one cannot fail the save that records the sale as
+    /// refused, which would leave it Pending with nothing saying why.
+    /// </summary>
+    internal static string? FitFiscalError(string? error) =>
+        error is null ? null : NotificationService.FitTo(error, MaxFiscalErrorLength);
 
     /// <summary>
     /// A till sale that did not fiscalise needs someone to act on it, and would otherwise exist only
