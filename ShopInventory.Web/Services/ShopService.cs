@@ -63,6 +63,7 @@ public class ShopService(HttpClient httpClient, ILogger<ShopService> logger) : I
                     {
                         name = shop.Name,
                         businessPartnerCode = shop.BusinessPartnerCode,
+                        zigBusinessPartnerCode = shop.ZigBusinessPartnerCode,
                         warehouseCode = shop.WarehouseCode,
                         costCentreCode = shop.CostCentreCode,
                         supplyingWarehouseCode = shop.SupplyingWarehouseCode
@@ -78,6 +79,7 @@ public class ShopService(HttpClient httpClient, ILogger<ShopService> logger) : I
                         code = shop.Code,
                         name = shop.Name,
                         businessPartnerCode = shop.BusinessPartnerCode,
+                        zigBusinessPartnerCode = shop.ZigBusinessPartnerCode,
                         warehouseCode = shop.WarehouseCode,
                         costCentreCode = shop.CostCentreCode,
                         supplyingWarehouseCode = shop.SupplyingWarehouseCode

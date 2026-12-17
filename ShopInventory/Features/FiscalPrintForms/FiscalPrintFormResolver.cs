@@ -29,11 +29,24 @@ public sealed class FiscalPrintFormResolver(
 
         try
         {
-            var chosen = await db.BusinessPartnerFiscalPrintForms
-                .AsNoTracking()
-                .Where(row => row.CardCode == code)
-                .Select(row => (ReceiptPrintForm?)row.PrintForm)
-                .FirstOrDefaultAsync(cancellationToken);
+            var chosen = await PrintFormOfAsync(code, cancellationToken);
+
+            // A shop's ZiG account prints the way its dollar account does unless it was given a form
+            // of its own. It is the same till and the same printer, and a ZiG sale coming out on A4 at a
+            // counter set up for 48 mm receipts is the kind of thing nobody would think to configure.
+            if (chosen is null)
+            {
+                var dollarAccount = await db.Shops
+                    .AsNoTracking()
+                    .Where(shop => shop.ZigBusinessPartnerCode == code)
+                    .Select(shop => shop.BusinessPartnerCode)
+                    .FirstOrDefaultAsync(cancellationToken);
+
+                if (!string.IsNullOrWhiteSpace(dollarAccount))
+                {
+                    chosen = await PrintFormOfAsync(dollarAccount.Trim(), cancellationToken);
+                }
+            }
 
             return chosen ?? ReceiptPrintForm.InvoiceA4;
         }
@@ -44,4 +57,11 @@ public sealed class FiscalPrintFormResolver(
             return ReceiptPrintForm.InvoiceA4;
         }
     }
+
+    private Task<ReceiptPrintForm?> PrintFormOfAsync(string cardCode, CancellationToken cancellationToken) =>
+        db.BusinessPartnerFiscalPrintForms
+            .AsNoTracking()
+            .Where(row => row.CardCode == cardCode)
+            .Select(row => (ReceiptPrintForm?)row.PrintForm)
+            .FirstOrDefaultAsync(cancellationToken);
 }

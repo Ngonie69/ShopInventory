@@ -242,6 +242,15 @@ public static partial class Errors
             Error.Validation("DesktopSales.VendorNotAvailable",
                 $"Vendor '{vendorCode}' is not one this account can invoice. It may have been deactivated.");
 
+        /// <summary>
+        /// A shop till sale in ZiG from a shop with no ZiG account. Refused rather than invoiced to the
+        /// shop's dollar account: a shop's ZiG sales are priced on their own list and invoiced to their
+        /// own partner, and a ZiG invoice on the dollar account is the wrong price on the wrong account.
+        /// </summary>
+        public static Error NoZigAccount =>
+            Error.Validation("DesktopSales.NoZigAccount",
+                "This shop has no ZiG business partner set up, so it cannot sell in ZiG. Sell in US dollars, or ask an administrator to add the shop's ZiG account under Administration › Shops.");
+
         public static Error AssignmentMismatch(string field, string requested, string assigned) =>
             Error.Validation("DesktopSales.AssignmentMismatch",
                 $"The request specified {field} '{requested}' but this account sells as '{assigned}'. Omit it and the account's own value is used.");

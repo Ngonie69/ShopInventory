@@ -12,11 +12,16 @@ namespace ShopInventory.Common.Sales;
 /// <param name="CardCode">The business partner the sale is invoiced to.</param>
 /// <param name="WarehouseCode">The warehouse the stock leaves. One per business partner.</param>
 /// <param name="CostCentreCode">The cost centre to book against, when the account carries one.</param>
+/// <param name="ZigCardCode">
+/// The business partner a shop till's ZiG sale is invoiced to instead of <paramref name="CardCode"/>:
+/// the shop's ZiG account. Null when the shop has none, or the account is not on a shop.
+/// </param>
 public sealed record SellingAccountAssignments(
     Guid UserId,
     string CardCode,
     string WarehouseCode,
-    string? CostCentreCode);
+    string? CostCentreCode,
+    string? ZigCardCode = null);
 
 /// <summary>
 /// Resolves the account a sale is made on behalf of.
@@ -153,6 +158,10 @@ public static class SellingAccountResolver
             ? null
             : shop.CostCentreCode.Trim();
 
-        return new SellingAccountAssignments(user.Id, cardCode, warehouseCode, costCentreCode);
+        var zigCardCode = string.IsNullOrWhiteSpace(shop.ZigBusinessPartnerCode)
+            ? null
+            : shop.ZigBusinessPartnerCode.Trim();
+
+        return new SellingAccountAssignments(user.Id, cardCode, warehouseCode, costCentreCode, zigCardCode);
     }
 }
