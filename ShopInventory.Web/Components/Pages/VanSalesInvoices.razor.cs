@@ -12,6 +12,7 @@ using ShopInventory.Web.Features.VanSalesDocuments.Commands.CloseUnsignedVanSale
 using ShopInventory.Web.Features.VanSalesDocuments.Commands.PostVanSalesInvoiceToSap;
 using ShopInventory.Web.Features.VanSalesDocuments.Commands.RetryVanSalesInvoiceFiscalisation;
 using ShopInventory.Web.Features.VanSalesDocuments.Commands.RetryVanSalesInvoiceQueueEntry;
+using ShopInventory.Web.Features.VanSalesDocuments.Commands.SignAndPostVanSale;
 using ShopInventory.Web.Features.VanSalesDocuments.Queries.GetVanSalesInvoice;
 using ShopInventory.Web.Features.VanSalesDocuments.Queries.GetVanSalesInvoices;
 using ShopInventory.Web.Models;
@@ -131,8 +132,14 @@ public partial class VanSalesInvoices : ComponentBase, IDisposable
     /// <summary>The reason typed into the close confirmation.</summary>
     private string closeReason = string.Empty;
 
+    /// <summary>A sign and post is in flight for the invoice open in the drawer.</summary>
+    private bool isSigning;
+
+    /// <summary>The sign and post confirmation is open in the drawer.</summary>
+    private bool signOpen;
+
     /// <summary>Any of the drawer's levers is in flight, so none of the others may start.</summary>
-    private bool IsActing => isPosting || isRetryingFiscal || isRetryingQueue || isClosing;
+    private bool IsActing => isPosting || isRetryingFiscal || isRetryingQueue || isClosing || isSigning;
 
     /// <summary>The API takes a reason of at least five characters; the button waits for one.</summary>
     private bool CloseReasonReady => closeReason.Trim().Length >= 5;
@@ -368,6 +375,7 @@ public partial class VanSalesInvoices : ComponentBase, IDisposable
         {
             closeOpen = false;
             closeReason = string.Empty;
+            signOpen = false;
         }
 
         detailReference = reference;
@@ -440,6 +448,7 @@ public partial class VanSalesInvoices : ComponentBase, IDisposable
 
     private void CloseDetail()
     {
+        signOpen = false;
         closeOpen = false;
         closeReason = string.Empty;
         detailReference = null;
@@ -653,8 +662,51 @@ public partial class VanSalesInvoices : ComponentBase, IDisposable
 
     private void StartClose()
     {
+        signOpen = false;
         closeReason = string.Empty;
         closeOpen = true;
+    }
+
+    private void StartSign()
+    {
+        CancelClose();
+        signOpen = true;
+    }
+
+    private void CancelSign() => signOpen = false;
+
+    /// <summary>
+    /// Signs the sale and posts it to SAP. The drawer stays open on it and is read again, so the receipt, the
+    /// invoice, or the refusal is what the operator sees next.
+    /// </summary>
+    private async Task SignAndPostAsync()
+    {
+        if (detail is null || IsActing)
+        {
+            return;
+        }
+
+        var reference = detail.Invoice.Reference;
+        isSigning = true;
+
+        try
+        {
+            var result = await Mediator.Send(new SignAndPostVanSaleCommand(reference), disposeCts.Token);
+
+            signOpen = false;
+            await RefreshAsync(reference);
+
+            Snackbar.Add(
+                result.IsError ? result.FirstError.Description : result.Value,
+                result.IsError ? Severity.Error : Severity.Success);
+        }
+        catch (OperationCanceledException) when (disposeCts.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            isSigning = false;
+        }
     }
 
     private void CancelClose()

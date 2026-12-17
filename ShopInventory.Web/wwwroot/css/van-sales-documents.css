@@ -1320,6 +1320,11 @@
     background: rgba(var(--vsd-fam-bad-rgb), .06);
 }
 
+.vsd-closebox.is-sign {
+    border-color: rgba(var(--vsd-fam-accent-rgb), .45);
+    background: rgba(var(--vsd-fam-accent-rgb), .06);
+}
+
 .vsd-closebox-title {
     margin: 0;
     font-size: 13px;

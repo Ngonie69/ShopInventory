@@ -31,6 +31,13 @@ public interface IVanSalesDocumentService
         string reference,
         string reason,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Sign an online van sale the handset left unsigned, and post it to SAP. The API's own sentence either way.
+    /// </summary>
+    Task<VanSalesSignAndPostResult> SignAndPostAsync(
+        string reference,
+        CancellationToken cancellationToken = default);
 }
 
 /// <remarks>
@@ -125,6 +132,44 @@ public class VanSalesDocumentService(
             return "The close could not reach the API. Try again in a moment.";
         }
     }
+
+    public async Task<VanSalesSignAndPostResult> SignAndPostAsync(
+        string reference,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            using var response = await SendAuthenticatedAsync(() => httpClient.PostAsync(
+                $"{BaseUrl}/invoices/{Uri.EscapeDataString(reference)}/sign-and-post",
+                content: null,
+                cancellationToken));
+
+            if (response.IsSuccessStatusCode)
+            {
+                var answer = await response.Content.ReadFromJsonAsync<SignAndPostAnswer>(cancellationToken);
+                return new VanSalesSignAndPostResult(true, answer?.Message ?? "The sale is signed.");
+            }
+
+            if (response.StatusCode == HttpStatusCode.Forbidden)
+            {
+                return new VanSalesSignAndPostResult(
+                    false, "Only an administrator may sign and post a van sale from the office.");
+            }
+
+            return new VanSalesSignAndPostResult(
+                false, await ExtractErrorMessageAsync(response, "The sale could not be signed."));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            // The API may have signed it before the answer was lost. The drawer re-reads the sale either way.
+            logger.LogError(ex, "Error signing and posting van sale {Reference}", reference);
+            return new VanSalesSignAndPostResult(
+                false, "No answer came back from the API. Open the sale again to see whether it was signed.");
+        }
+    }
+
+    /// <summary>The part of the API's answer the drawer shows.</summary>
+    private sealed record SignAndPostAnswer(string? Message);
 
     public async Task<VanSalesCreditNotesResponse> GetCreditNotesAsync(
         VanSalesDocumentFilter filter,

@@ -97,8 +97,27 @@ public sealed class GetVanSalesInvoiceHandler(
             await LoadCreditsAsync(reference, record.Row.SapDocEntry, cancellationToken),
             record.QueueReference,
             QueueRetryRefusal(record),
-            CloseRefusal(record));
+            CloseRefusal(record),
+            SignRefusal(record));
     }
+
+    /// <summary>
+    /// Why the invoice may not be signed and posted from the office through
+    /// <c>POST api/van-sales/invoices/{reference}/sign-and-post</c>, or null where it may:
+    /// <see cref="UnsignedVanSaleSigning.Refusal"/>, asked of the same facts as <see cref="CloseRefusal"/>.
+    /// </summary>
+    internal static string? SignRefusal(VanSalesInvoiceRecord record) =>
+        record.Sale is not { } sale
+            ? "Only an online van sale that never signed is signed from here."
+            : UnsignedVanSaleSigning.Refusal(
+                sale.SourceSystem,
+                sale.FiscalizationStatus,
+                sale.RequiresReconciliation,
+                record.Row.FiscalReceiptNumber,
+                record.Row.SapDocNum,
+                closedAtUtc: null,
+                record.ReservationStatus,
+                Enum.TryParse<InvoiceQueueStatus>(record.QueueStatus, out var queueStatus) ? queueStatus : null);
 
     /// <summary>
     /// Why the invoice may not be closed as not a sale through <c>POST api/van-sales/invoices/{reference}/close</c>,

@@ -21,5 +21,17 @@ public static partial class Errors
         /// <summary>The closure rule refused; the message is its own sentence.</summary>
         public static Error CloseRefused(string reason) =>
             Error.Conflict("VanSalesDocuments.CloseRefused", reason);
+
+        public static readonly Error SignNotPermitted = Error.Forbidden(
+            "VanSalesDocuments.SignNotPermitted",
+            "Only an administrator may sign and post a van sale from the office.");
+
+        /// <summary>The signing rule, or the van's stock, refused; nothing was signed. The message is its own sentence.</summary>
+        public static Error SignRefused(string reason) =>
+            Error.Conflict("VanSalesDocuments.SignRefused", reason);
+
+        /// <summary>The device did not sign, or could not say whether it did. The message says which.</summary>
+        public static Error SignFailed(string message) =>
+            Error.Failure("VanSalesDocuments.SignFailed", message);
     }
 }
