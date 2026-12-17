@@ -71,7 +71,11 @@ public partial class SAPServiceLayerClient
             return SapCurrencyRateLookup.NotKeyed(ExtractSAPErrorMessage(body) ?? "Update the exchange rate");
         }
 
-        var message = ExtractSAPErrorMessage(body) ?? (string.IsNullOrWhiteSpace(body) ? response.StatusCode.ToString() : body);
+        // A 500 saying SAP could not reach its database is an outage, not SAP refusing the rate.
+        var sapError = ExtractSAPErrorMessage(body);
+        ThrowIfSapBackendUnreachable(operation, response.StatusCode, sapError);
+
+        var message = sapError ?? (string.IsNullOrWhiteSpace(body) ? response.StatusCode.ToString() : body);
         throw new SapRequestRejectedException(operation, response.StatusCode, message);
     }
 
@@ -98,6 +102,7 @@ public partial class SAPServiceLayerClient
         var localCurrency = Read("LocalCurrency");
         if (string.IsNullOrWhiteSpace(localCurrency))
         {
+            // A 2xx that left out the field: EnsureSapSuccessAsync above has already ruled out an outage.
             throw new SapRequestRejectedException(operation, response.StatusCode, "SAP did not say what its local currency is.");
         }
 
