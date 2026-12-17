@@ -17,8 +17,13 @@ param(
     [int]$Port = 0,
     # Once node has answered /api/health it is asked again this often (0 turns the check off). A node
     # that is still running but fails this many checks in a row is ended, and restarted like a crash.
+    # A failed check waits out its timeout first, so on the server each one takes about 40s and 15 in a
+    # row about 10 minutes. It used to be 4, about 2.5 minutes. That ended a node that was only slow:
+    # on 15 Dec 2026 a deploy building on the same machine starved it, and ending its Chrome along with
+    # it lost fiscal-alerts' saved WhatsApp login, which then waited two days for its QR code to be
+    # scanned. A node that is truly wedged stays wedged, so the longer wait costs little.
     [int]$HealthCheckSeconds = 30,
-    [int]$HealthCheckFailures = 4,
+    [int]$HealthCheckFailures = 15,
     [int]$HealthCheckTimeoutSeconds = 10
 )
 

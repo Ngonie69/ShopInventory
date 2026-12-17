@@ -304,8 +304,11 @@ can leave behind.
 The runner also restarts a node that is still running but has stopped answering, for example with a
 wedged event loop or a puppeteer deadlock. No exit code reports that. Once node has answered
 `http://127.0.0.1:<port>/api/health` with 200, the runner asks again every 30 seconds, with a
-10-second timeout. After 4 failures in a row, about 2 minutes, it ends node and any Chrome on
-OpenWA's session profiles, then restarts node with the same backoff as a crash. Until the first 200
+10-second timeout. After 15 failures in a row, about 10 minutes, it ends node and any Chrome on
+OpenWA's session profiles, then restarts node with the same backoff as a crash. Ending Chrome can
+lose a session's saved WhatsApp login, so the wait is long on purpose. It was 4 failures, about 2.5
+minutes, until a deploy building on .9 on 15 Dec 2026 slowed node that long: the restart lost
+fiscal-alerts' login, and it waited two days for its QR code to be scanned. Until the first 200
 nothing is counted, because a restart on .9 took over a minute to answer. A gateway that is slow to
 start is never ended for it. The port is taken from `PORT` in the environment, then `OpenWA\.env`,
 then `data\.env.generated`, then 2785. `-Port` overrides all of these, and `-HealthCheckSeconds 0`
