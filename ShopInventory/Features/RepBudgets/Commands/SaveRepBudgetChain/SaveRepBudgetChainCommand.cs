@@ -182,15 +182,9 @@ public sealed class SaveRepBudgetChainHandler(
         await db.SaveChangesAsync(cancellationToken);
         await AuditAsync(chain, month, inputs, request.ActingName);
 
-        IReadOnlyDictionary<string, string>? names = null;
-        try
-        {
-            names = (await sales.CustomersAsync(cancellationToken)).ToDictionary(customer => customer.CardCode, customer => customer.CardName, StringComparer.Ordinal);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            logger.LogWarning(ex, "Saved chain {Chain}; SAP's customer names could not be read back", chain.Name);
-        }
+        // Only a kept read: the whole customer list can take SAP minutes, and the page reads it on its own.
+        var names = sales.CachedCustomers()?
+            .ToDictionary(customer => customer.CardCode, customer => customer.CardName, StringComparer.Ordinal);
 
         return await GetRepBudgetSetupHandler.LoadAsync(db, month, names, cancellationToken);
     }

@@ -336,9 +336,18 @@
                     <p class="str-check-note rbg-import" id="rbg-import">@importSummary</p>
                 }
 
-                @if (!setup.CustomersAvailable || customersError is not null)
+                @if (customersLoading)
                 {
-                    <p class="str-check-note">SAP's customer list could not be read, so customers can be kept but not chosen. @customersError</p>
+                    <p class="str-check-note rbg-customers-wait" id="rbg-customers-loading" role="status">
+                        SAP's customer list is still loading, so the customer pickers fill in when it comes. Budgets can be typed and saved meanwhile.
+                    </p>
+                }
+                else if (customersError is not null)
+                {
+                    <p class="str-check-note" id="rbg-customers-error" role="alert">
+                        SAP's customer list could not be read, so customers can be kept but not chosen. @customersError
+                        <button type="button" class="str-link" id="rbg-customers-retry" @onclick="RetryCustomersAsync">Try again</button>
+                    </p>
                 }
 
                 <div class="vs-table-wrap">

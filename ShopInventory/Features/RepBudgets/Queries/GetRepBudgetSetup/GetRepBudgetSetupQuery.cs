@@ -11,7 +11,10 @@ namespace ShopInventory.Features.RepBudgets.Queries.GetRepBudgetSetup;
 public sealed record GetRepBudgetSetupQuery(DateTime Month) : IRequest<ErrorOr<RepBudgetSetup>>;
 
 /// <summary>The budget grid: every chain with its stores, the month's budgets and the month before's.</summary>
-/// <param name="CustomersAvailable">False when SAP's customer list could not be read, so no store shows its customer's name.</param>
+/// <param name="CustomersAvailable">
+/// False when no read of SAP's customer list was kept, so no store carries its customer's name. The setup never
+/// waits on SAP for them: the page reads the list itself and names the stores when it comes.
+/// </param>
 public sealed record RepBudgetSetup(
     DateTime Month,
     int DaysInMonth,
@@ -32,7 +35,7 @@ public sealed record RepBudgetSetupChain(
     string? UpdatedByName,
     DateTime? UpdatedAtUtc);
 
-/// <param name="CardName">The SAP customer's name, when SAP's customer list could be read and holds the code.</param>
+/// <param name="CardName">The SAP customer's name, when a kept read of SAP's customer list holds the code.</param>
 /// <param name="Budget">The month's budget, before VAT; none when it has none.</param>
 /// <param name="PreviousBudget">The month before's budget, for carrying a budget forward.</param>
 public sealed record RepBudgetSetupStore(
@@ -50,8 +53,7 @@ public sealed record RepBudgetRepOption(Guid UserId, string Name, string Role, s
 
 public sealed class GetRepBudgetSetupHandler(
     ApplicationDbContext db,
-    IRepBudgetSales sales,
-    ILogger<GetRepBudgetSetupHandler> logger)
+    IRepBudgetSales sales)
     : IRequestHandler<GetRepBudgetSetupQuery, ErrorOr<RepBudgetSetup>>
 {
     /// <summary>The roles whose users can own a chain.</summary>
@@ -65,16 +67,9 @@ public sealed class GetRepBudgetSetupHandler(
         }
 
         var month = new DateTime(request.Month.Year, request.Month.Month, 1);
-        IReadOnlyDictionary<string, string>? names = null;
-        try
-        {
-            names = (await sales.CustomersAsync(cancellationToken))
-                .ToDictionary(customer => customer.CardCode, customer => customer.CardName, StringComparer.Ordinal);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            logger.LogWarning(ex, "Rep budget setup could not read SAP's customer list; showing codes only");
-        }
+        // Only a kept read: the whole customer list can take SAP minutes, and the page reads it on its own.
+        var names = sales.CachedCustomers()?
+            .ToDictionary(customer => customer.CardCode, customer => customer.CardName, StringComparer.Ordinal);
 
         return await LoadAsync(db, month, names, cancellationToken);
     }

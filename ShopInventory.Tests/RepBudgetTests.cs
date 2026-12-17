@@ -307,11 +307,60 @@ public sealed class RepBudgetTests : IDisposable
     [Fact]
     public async Task TheSetupOffersTheUsersInARepRole()
     {
-        var setup = await new GetRepBudgetSetupHandler(_context, _sales, NullLogger<GetRepBudgetSetupHandler>.Instance)
+        var setup = await new GetRepBudgetSetupHandler(_context, _sales)
             .Handle(new GetRepBudgetSetupQuery(December), default);
 
         Assert.Equal(["Farai", "Tsitsi M"], setup.Value.Reps.Select(rep => rep.Name));
         Assert.True(setup.Value.CustomersAvailable);
+    }
+
+    [Fact]
+    public async Task TheSetupAndASaveNeverWaitOnSapForTheCustomerNames()
+    {
+        _sales.Customers = [new("SPA001", "SPAR MABELREIGN")];
+        _sales.Kept = false;
+
+        var saved = await SaveAsync(null, "Spar", [new(null, "Mabelreign", "SPA001", 7000m)]);
+        var setup = await new GetRepBudgetSetupHandler(_context, _sales).Handle(new GetRepBudgetSetupQuery(December), default);
+
+        Assert.Equal(0, _sales.CustomerReads);
+        Assert.False(saved.CustomersAvailable);
+        Assert.False(setup.Value.CustomersAvailable);
+        var store = Assert.Single(Assert.Single(setup.Value.Chains).Stores);
+        Assert.Equal(("SPA001", null, 7000m), (store.CardCode, store.CardName, store.Budget));
+
+        _sales.Kept = true;
+        var named = await new GetRepBudgetSetupHandler(_context, _sales).Handle(new GetRepBudgetSetupQuery(December), default);
+
+        Assert.True(named.Value.CustomersAvailable);
+        Assert.Equal("SPAR MABELREIGN", named.Value.Chains.Single().Stores.Single().CardName);
+        Assert.Equal(0, _sales.CustomerReads);
+    }
+
+    [Fact]
+    public async Task CallersAskingForTheCustomersTogetherShareOneSapRead()
+    {
+        var release = new TaskCompletionSource<List<Dictionary<string, object?>>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reads = 0;
+        var sap = StubProxy.For<ISAPServiceLayerClient>((method, _) =>
+        {
+            Assert.Equal(nameof(ISAPServiceLayerClient.ExecuteParameterisedSqlQueryWithBudgetAsync), method.Name);
+            Interlocked.Increment(ref reads);
+            return release.Task;
+        });
+        using var cache = new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions());
+
+        // Two scopes, as two requests are: the page's setup and its customer list, or two admins.
+        var first = new RepBudgetSales(sap, cache).CustomersAsync(default);
+        var second = new RepBudgetSales(sap, cache).CustomersAsync(default);
+        Assert.Null(new RepBudgetSales(sap, cache).CachedCustomers());
+
+        release.SetResult([new() { ["CardCode"] = "spa001", ["CardName"] = " SPAR MABELREIGN " }]);
+        var lists = await Task.WhenAll(first, second);
+
+        Assert.Equal(1, reads);
+        Assert.All(lists, list => Assert.Equal([new RepBudgetCustomer("SPA001", "SPAR MABELREIGN")], list));
+        Assert.Same(lists[0], new RepBudgetSales(sap, cache).CachedCustomers());
     }
 
     // ── The report ─────────────────────────────────────────────────────────────────────────
@@ -458,7 +507,18 @@ public sealed class RepBudgetTests : IDisposable
                 ? Task.FromException<IReadOnlyDictionary<string, RepBudgetCustomerSales>>(failure)
                 : Task.FromResult(_ranges.GetValueOrDefault((from.Date, to.Date)) ?? new Dictionary<string, RepBudgetCustomerSales>());
 
-        public Task<IReadOnlyList<RepBudgetCustomer>> CustomersAsync(CancellationToken cancellationToken) => Task.FromResult(Customers);
+        public Task<IReadOnlyList<RepBudgetCustomer>> CustomersAsync(CancellationToken cancellationToken)
+        {
+            CustomerReads++;
+            return Task.FromResult(Customers);
+        }
+
+        /// <summary>Whether a read is kept; false stands for SAP not yet read, or slow.</summary>
+        public bool Kept { get; set; } = true;
+
+        public int CustomerReads { get; private set; }
+
+        public IReadOnlyList<RepBudgetCustomer>? CachedCustomers() => Kept ? Customers : null;
     }
 
     /// <summary>Answers the one query the email sends.</summary>
