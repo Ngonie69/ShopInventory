@@ -106,36 +106,62 @@ public static class UnsignedHold
             return Resumption.NotReleased;
         }
 
+        return await RetakeAsync(db, reservations, released, Released(db), hold);
+    }
+
+    /// <summary>
+    /// Takes back the stock of a reservation that lapsed or failed before its sale was signed, after checking
+    /// the van still holds it, so the sale can be signed now.
+    /// </summary>
+    /// <remarks>
+    /// <para>For a person signing a sale the handset left behind: its reservation ran out while the request
+    /// that made it was failing, so it was never <see cref="ReleaseAsync">released</see> and
+    /// <see cref="ResumeAsync"/> does not know it. The stock has been free for anyone since, so it is checked
+    /// again exactly as a resumed hold is, and taken back only if the van still has it.</para>
+    ///
+    /// <para>Only where nothing stands behind it, in the update's own WHERE, as for the rest of this class. A
+    /// receipt row that is merely unsigned does not count: that row is the sale about to be signed.</para>
+    /// </remarks>
+    /// <param name="db">The request's context.</param>
+    /// <param name="reservations">Checks the lines against what the van holds now.</param>
+    /// <param name="reservationId">The reservation to take back.</param>
+    /// <param name="hold">How long the hold lasts from now.</param>
+    public static async Task<Resumption> RetakeLapsedAsync(
+        ApplicationDbContext db,
+        IStockReservationService reservations,
+        string reservationId,
+        TimeSpan hold)
+    {
+        var lapsed = Lapsed(db).Where(row => row.ReservationId == reservationId);
+
+        var reservation = await lapsed
+            .AsNoTracking()
+            .Include(row => row.Lines)
+            .ThenInclude(line => line.BatchAllocations)
+            .FirstOrDefaultAsync(CancellationToken.None);
+
+        return reservation is null
+            ? Resumption.NotReleased
+            : await RetakeAsync(db, reservations, reservation, lapsed, hold);
+    }
+
+    /// <summary>
+    /// Checks <paramref name="reservation"/>'s lines against the van and, if it still holds them, makes it
+    /// hold them again — through <paramref name="guard"/>, so the update lands only on a row still in the
+    /// state it was read in.
+    /// </summary>
+    private static async Task<Resumption> RetakeAsync(
+        ApplicationDbContext db,
+        IStockReservationService reservations,
+        StockReservationEntity reservation,
+        IQueryable<StockReservationEntity> guard,
+        TimeSpan hold)
+    {
         // In the units the attempt asked for, with the batches it was given, as a first attempt is checked.
-        var lines = released.Lines
-            .OrderBy(line => line.LineNum)
-            .Select(line => new CreateStockReservationLineRequest
-            {
-                LineNum = line.LineNum,
-                ItemCode = line.ItemCode,
-                ItemDescription = line.ItemDescription,
-                Quantity = line.OriginalQuantity,
-                UoMCode = line.UoMCode,
-                WarehouseCode = line.WarehouseCode,
-                UnitPrice = line.UnitPrice,
-                TaxCode = line.TaxCode,
-                DiscountPercent = line.DiscountPercent,
-                CostCentreCode = line.CostCentreCode,
-                BatchNumbers = line.BatchAllocations.Count == 0
-                    ? null
-                    : line.BatchAllocations
-                        .Select(batch => new ReservationBatchRequest
-                        {
-                            BatchNumber = batch.BatchNumber,
-                            Quantity = batch.ReservedQuantity
-                        })
-                        .ToList(),
-                AutoAllocateBatches = false
-            })
-            .ToList();
+        var lines = ReservationRequestRebuilder.Lines(reservation);
 
         var (isValid, errors) = await reservations.ValidateStockAvailabilityAsync(
-            lines, released.ReservationId, CancellationToken.None);
+            lines, reservation.ReservationId, CancellationToken.None);
 
         if (!isValid)
         {
@@ -145,8 +171,8 @@ public static class UnsignedHold
         var now = DateTime.UtcNow;
         var expiresAt = now + hold;
 
-        var resumed = await Released(db)
-            .Where(row => row.ReservationId == released.ReservationId)
+        var resumed = await guard
+            .Where(row => row.ReservationId == reservation.ReservationId)
             .ExecuteUpdateAsync(
                 update => update
                     .SetProperty(row => row.Status, ReservationStatus.Pending)
@@ -163,7 +189,7 @@ public static class UnsignedHold
             return Resumption.NotReleased;
         }
 
-        await RefreshTrackedAsync(db, released.ReservationId);
+        await RefreshTrackedAsync(db, reservation.ReservationId);
 
         return new Resumption(true, null);
     }
@@ -173,6 +199,10 @@ public static class UnsignedHold
         Releasable(db).Where(row => row.Status == ReservationStatus.Expired
             && row.CancellationReason != null
             && row.CancellationReason.StartsWith(ReleasedPrefix));
+
+    /// <summary>Reservations that lapsed or failed, still with nothing standing behind them.</summary>
+    private static IQueryable<StockReservationEntity> Lapsed(ApplicationDbContext db) =>
+        Releasable(db).Where(row => row.Status == ReservationStatus.Expired || row.Status == ReservationStatus.Failed);
 
     /// <summary>
     /// Reservations no SAP document, queue entry, or signed or unaccounted-for receipt stands behind.

@@ -27,5 +27,9 @@ public static partial class Errors
         /// <summary>The API refused to close the sale as not a sale; the message is its own sentence.</summary>
         public static Error CloseFailed(string message) =>
             Error.Failure("VanSalesDocument.CloseFailed", message);
+
+        /// <summary>The API did not sign the sale; the message is its own sentence.</summary>
+        public static Error SignAndPostFailed(string message) =>
+            Error.Failure("VanSalesDocument.SignAndPostFailed", message);
     }
 }

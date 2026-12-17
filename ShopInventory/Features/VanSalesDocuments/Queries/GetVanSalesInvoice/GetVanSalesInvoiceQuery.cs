@@ -19,6 +19,10 @@ public sealed record GetVanSalesInvoiceQuery(string Reference) : IRequest<ErrorO
 /// <para><c>CloseRefusal</c>: why the sale may not be closed as not a sale through
 /// <c>POST /api/van-sales/invoices/{reference}/close</c>, or null where it may. Only an online sale that never
 /// signed, is not in SAP or its queue, and is no longer holding stock while Pending can be closed.</para>
+/// <para><c>SignRefusal</c>: why the sale may not be signed and posted from the office through
+/// <c>POST /api/van-sales/invoices/{reference}/sign-and-post</c>, or null where it may. The same sales as
+/// <c>CloseRefusal</c> qualify, except one with any invoice queue entry (its Retry is the lever) and one whose
+/// stock reservation is missing or was cancelled.</para>
 /// </remarks>
 public sealed record VanSalesInvoiceDetail(
     VanSalesInvoiceRow Invoice,
@@ -31,7 +35,8 @@ public sealed record VanSalesInvoiceDetail(
     List<VanSalesInvoiceCredit> CreditNotes,
     string? QueueReference = null,
     string? QueueRetryRefusal = null,
-    string? CloseRefusal = "Not read.");
+    string? CloseRefusal = "Not read.",
+    string? SignRefusal = "Not read.");
 
 /// <summary>A credit note against the invoice, as the invoice's drawer states it.</summary>
 /// <remarks>

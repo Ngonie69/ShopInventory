@@ -165,6 +165,12 @@ public class VanSalesInvoiceDetailModel
     /// </summary>
     public string? CloseRefusal { get; set; } = "Not read from the API.";
 
+    /// <summary>
+    /// Why the sale may not be signed and posted from the office, or null when it may: an online sale the
+    /// handset left unsigned, with no queue entry, not in SAP, and no longer holding stock while it waits.
+    /// </summary>
+    public string? SignRefusal { get; set; } = "Not read from the API.";
+
     public List<VanSalesInvoiceLineModel> Lines { get; set; } = [];
     public List<VanSalesInvoiceCreditModel> CreditNotes { get; set; } = [];
 
@@ -190,7 +196,15 @@ public class VanSalesInvoiceDetailModel
 
     /// <summary>Whether the drawer should offer "Close as not a sale" (to an administrator).</summary>
     public bool CanCloseAsNotSale => CloseRefusal is null;
+
+    /// <summary>Whether the drawer should offer "Sign and post" (to an administrator).</summary>
+    public bool CanSignAndPost => SignRefusal is null;
 }
+
+/// <summary>What <c>POST api/van-sales/invoices/{reference}/sign-and-post</c> answered.</summary>
+/// <param name="Succeeded">Signed: posted to SAP, or handed to the invoice queue to post.</param>
+/// <param name="Message">The API's own sentence, for success and refusal alike.</param>
+public sealed record VanSalesSignAndPostResult(bool Succeeded, string Message);
 
 /// <summary>A credit note against a van invoice, as the invoice's drawer states it.</summary>
 public class VanSalesInvoiceCreditModel

@@ -32,6 +32,11 @@ public static class AuditActions
     /// </summary>
     public const string CloseVanSaleAsNotSale = "CloseVanSaleAsNotSale";
 
+    /// <summary>
+    /// An admin signed an online van sale the handset left unsigned, and posted its invoice, from the office.
+    /// </summary>
+    public const string SignAndPostVanSale = "SignAndPostVanSale";
+
     // Customers' WhatsApp numbers and the documents sent to them. A saved number decides where every
     // new invoice of that customer goes, and a send cannot be taken back, so who did each is kept.
     public const string SaveCustomerWhatsAppContact = "SaveCustomerWhatsAppContact";

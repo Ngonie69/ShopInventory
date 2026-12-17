@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using ShopInventory.Authentication;
 using ShopInventory.Common.Security;
 using ShopInventory.Features.VanSalesDocuments.Commands.CloseUnsignedVanSale;
+using ShopInventory.Features.VanSalesDocuments.Commands.SignAndPostVanSale;
 using ShopInventory.Features.VanSalesDocuments.Queries.GetVanSalesCreditNotes;
 using ShopInventory.Features.VanSalesDocuments.Queries.GetVanSalesInvoice;
 using ShopInventory.Features.VanSalesDocuments.Queries.GetVanSalesInvoices;
@@ -95,6 +96,36 @@ public class VanSalesDocumentsController(IMediator mediator) : ApiControllerBase
 
         var result = await mediator.Send(
             new CloseUnsignedVanSaleCommand(userId.Value, reference, request?.Reason), cancellationToken);
+
+        return result.Match(value => Ok(value), errors => Problem(errors));
+    }
+
+    /// <summary>
+    /// Sign an online van sale the handset left unsigned, and post its invoice to SAP, from the office.
+    /// </summary>
+    /// <remarks>
+    /// For a sale whose request failed before it was signed or queued, so that nothing but the handset could
+    /// send it again. It goes the handset's own way: a lapsed stock hold is checked against the van and taken
+    /// back first, then the device is asked for an existing receipt before it signs, and the invoice posts from
+    /// the reservation. The handler checks the account's own role is Admin; the route admits the Web's roles so
+    /// it can say so.
+    /// </remarks>
+    [HttpPost("invoices/{reference}/sign-and-post")]
+    [Authorize(Roles = "Admin,ApiUser")]
+    [ProducesResponseType(typeof(SignAndPostVanSaleResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> SignAndPostSale(string reference, CancellationToken cancellationToken)
+    {
+        var userId = UserClaimReader.GetUserId(User);
+        if (userId is null)
+        {
+            return Unauthorized();
+        }
+
+        var result = await mediator.Send(new SignAndPostVanSaleCommand(userId.Value, reference), cancellationToken);
 
         return result.Match(value => Ok(value), errors => Problem(errors));
     }

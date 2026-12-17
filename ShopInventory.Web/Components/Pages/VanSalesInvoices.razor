@@ -684,6 +684,37 @@
                 </div>
             }
 
+            @* A receipt cannot be withdrawn, and the rep was told this sale had not gone through. So it says what
+               will happen and waits for a second press. *@
+            @if (signOpen && detail is not null)
+            {
+                <div class="vsd-closebox is-sign" role="group" aria-labelledby="vsd-sign-title">
+                    <p class="vsd-closebox-title" id="vsd-sign-title">Sign and post @(DetailNumber ?? detail.Invoice.Reference)?</p>
+                    <p class="vsd-closebox-text">
+                        Only when the customer kept these goods on this sale. The van's stock is checked first,
+                        and nothing is signed if the goods are no longer on it. The fiscal device is then asked
+                        for a receipt it already holds before signing a new one, and the invoice goes to SAP
+                        dated the day of the sale. A receipt cannot be taken back: once signed, only a credit
+                        note reverses it.
+                    </p>
+                    <div class="vsd-closebox-actions">
+                        <button type="button" class="vsd-btn vsd-btn-ghost" @onclick="CancelSign" disabled="@isSigning">Not now</button>
+                        <button type="button" class="vsd-btn vsd-btn-primary" @onclick="SignAndPostAsync" disabled="@isSigning">
+                            @if (isSigning)
+                            {
+                                <span class="vsd-spin"></span>
+                                <span>Signing&hellip;</span>
+                            }
+                            else
+                            {
+                                <i class="ph ph-seal-check" aria-hidden="true"></i>
+                                <span>Sign and post</span>
+                            }
+                        </button>
+                    </div>
+                </div>
+            }
+
             <div class="vsd-dfoot">
                 @if (detail is not null && detail.Invoice.SapDocEntry is null && !detail.CanPostToSap && !detail.CanRetryFiscalisation)
                 {
@@ -693,6 +724,10 @@
                     @if (canWrite && detail.CanRetryQueueEntry)
                     {
                         <span class="vsd-dfoot-why">Retry puts this sale back in the invoice queue. The queue asks the fiscal device for an existing receipt before it signs anything, then posts it to SAP.</span>
+                    }
+                    else if (canClose && detail.CanSignAndPost)
+                    {
+                        <span class="vsd-dfoot-why">The handset never got this sale signed. Sign and post it here if the customer kept the goods, or close it if they did not.</span>
                     }
                     else
                     {
@@ -770,6 +805,16 @@
                             disabled="@(IsActing || isLoading)">
                         <i class="ph ph-prohibit" aria-hidden="true"></i>
                         <span>Close as not a sale</span>
+                    </button>
+                }
+                @* The handset's resend, from the office, for a sale nothing else here can sign. Admin only, and
+                   only where the API would take it. *@
+                @if (canClose && !signOpen && detail?.CanSignAndPost == true)
+                {
+                    <button type="button" class="vsd-btn vsd-btn-primary" @onclick="StartSign"
+                            disabled="@(IsActing || isLoading)">
+                        <i class="ph ph-seal-check" aria-hidden="true"></i>
+                        <span>Sign and post</span>
                     </button>
                 }
                 @if (canWrite && detail?.CanPostToSap == true)
