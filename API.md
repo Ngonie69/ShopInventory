@@ -2681,6 +2681,56 @@ once per day or month. One email per recipient, with the workbook attached.
 
 ---
 
+### 23d. Rep Budgets
+
+**Base route:** `/api/rep-budgets`  
+**Auth:** Bearer + API access. The report: Admin, Manager, SalesRep or Sales. Setting budgets and the email: Admin only
+
+Each key-account store against its month's budget, chain by chain and rep by rep, as the chains' budget
+workbooks lay it out. Actuals are SAP AR invoices less credit notes, before VAT (`DocTotal − VatSum`),
+read by the stored queries `REPBUD_INV_NET` and `REPBUD_RIN_NET` for the store's customer. The budget to
+date is the month's budget over its days, times the days so far (the workbooks' "Cum Budget"); a store
+with no budget still counts its sales in the actual. A whole chain belongs to one rep; a rep reads only
+their own chains, and an Admin or Manager reads every rep.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/rep-budgets/report?date=2026-12-14` | The month to the end of `date`; yesterday (CAT) when left out, and a day after today is refused. Per rep, chain and store: budget, budget to date, actual to date, the day's sales, credit notes, variance and % to date, % of the month, needed per day, projected month and last month's actual |
+| GET | `/api/rep-budgets/report/workbook?date=` | The same as the Excel workbook the email attaches: a Summary sheet, then one sheet per chain in the budget workbooks' columns |
+| GET | `/api/rep-budgets/setup?month=2026-12-01` | Every chain, its stores with their SAP customer and the month's and last month's budget, and the users who can own a chain (SalesRep, Sales, Manager) |
+| PUT | `/api/rep-budgets/chains` | Creates (no `chainId`) or changes a chain and replaces its stores and their budgets for `month`. A store left out is retired and its budget for that month removed; other months are never touched. A customer may belong to one active store only |
+| POST | `/api/rep-budgets/workbook` | Reads a month's store budgets out of a budget workbook (`contentBase64`, at most 5 MB) and matches each store to a chain store or an SAP customer by name. Saves nothing |
+| GET | `/api/rep-budgets/customers` | Every SAP customer's code and name, for matching a store |
+| GET | `/api/rep-budgets/email-schedule` | Whether the daily email is on, whether reps get their own copy, the management recipients, and the day last sent for |
+| PUT | `/api/rep-budgets/email-schedule` | Switches it and saves the recipients; switching on needs a recipient or `sendToReps` |
+| POST | `/api/rep-budgets/email` | Sends the report to a day (`asOf`, yesterday by default) now: to `recipients` when given, otherwise as the schedule sends it, whether or not it is on |
+| GET | `/api/rep-budgets/email-preview?date=` | The management copy of the email as it would be sent, as `text/html` |
+
+The `rep-budget-email` job runs at 08:00 CAT and, with the email on, sends yesterday's report once per
+day: the whole report to the management recipients, and to each rep with an email address (when
+`sendToReps` is on) only their own chains. The workbook is attached.
+
+```json
+{
+  "chainId": null,
+  "name": "Spar",
+  "repUserId": "3f1c2d4e-0000-0000-0000-000000000000",
+  "isActive": true,
+  "month": "2026-12-01",
+  "stores": [
+    { "id": null, "label": "Mabelreign", "cardCode": "SPA001", "budget": 7468.29 },
+    { "id": null, "label": "N and R Enterprises Pvt Ltd Renkini", "cardCode": "SPA033", "budget": null }
+  ]
+}
+```
+
+The workbook reader looks on the first visible sheet for a "&lt;Mon&gt; Budget" heading (`Dec Budget`) in
+the first 20 rows, takes each store's name from the first filled cell to its left, and stops at a row
+starting "Total". A matching "&lt;Mon&gt; Actual" column, when there is one, comes back as `sheetActual`, as
+a check against the report.
+
+---
+
 ### 24. Statements
 
 **Base route:** `/api/Statement`  

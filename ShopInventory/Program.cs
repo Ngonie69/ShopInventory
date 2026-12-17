@@ -537,6 +537,7 @@ try
     builder.Services.AddScoped<IVanSalesCustomerSessionIssuer, VanSalesCustomerSessionIssuer>();
     builder.Services.AddScoped<IVanSalesCustomerOtpSender, VanSalesCustomerOtpSender>();
     builder.Services.AddScoped<IVanSalesOrderingPolicy, VanSalesOrderingPolicy>();
+    builder.Services.AddScoped<ShopInventory.Features.RepBudgets.IRepBudgetSales, ShopInventory.Features.RepBudgets.RepBudgetSales>();
     builder.Services.AddScoped<IVanSalesCatalogueReader, VanSalesCatalogueReader>();
     builder.Services.AddScoped<IVanSalesCustomerNotifier, VanSalesCustomerNotifier>();
     builder.Services.AddScoped<

@@ -217,7 +217,7 @@ $categoryOf = @{
     'ExchangeRateController'='Finance'; 'GLAccountController'='Finance'; 'CostCentreController'='Finance'
 
     'ReportController'='Reports & Documents'; 'DocumentController'='Reports & Documents'
-    'BackupController'='Reports & Documents'
+    'BackupController'='Reports & Documents'; 'RepBudgetsController'='Reports & Documents'
     'SalesTrackerController'='Reports & Documents'; 'ReportProductGroupsController'='Reports & Documents'
     'DailyIncomingPaymentsController'='Reports & Documents'; 'DailySalesWhatsAppController'='Reports & Documents'
     'LiveTransactionsController'='Reports & Documents'

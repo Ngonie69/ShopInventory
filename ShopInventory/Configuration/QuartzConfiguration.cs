@@ -492,6 +492,10 @@ public static class QuartzConfiguration
             AddCronJob<SalesTrackerEmailJob>(q, SalesTrackerEmailJob.JobName, SalesTrackerEmailJob.MonthlySchedule);
             AddCronTriggerForJob(q, SalesTrackerEmailJob.JobName, SalesTrackerEmailJob.DailyTriggerName, SalesTrackerEmailJob.DailySchedule);
 
+            // The sales rep budgets to yesterday, from SAP's invoices less credit notes. Always declared,
+            // switched in its page and read on every run; at 08:00, after the morning management emails.
+            AddCronJob<RepBudgetEmailJob>(q, RepBudgetEmailJob.JobName, RepBudgetEmailJob.Schedule);
+
             // Yesterday's van and shop sales on WhatsApp. Declared on every node for the same reason as the
             // emails, and off until an admin saves it on. A pass on a node without the gateway sends nothing
             // and leaves the numbers for the next quarter hour.

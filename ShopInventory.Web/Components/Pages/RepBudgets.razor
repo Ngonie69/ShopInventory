@@ -1,0 +1,518 @@
+@page "/reports/rep-budgets"
+@* Reps read their own chains; admins and managers read every rep and set the budgets; the email is the admins'. *@
+@attribute [Authorize(Roles = "Admin,Manager,SalesRep,Sales")]
+@rendermode InteractiveServer
+@using ShopInventory.Web.Features.RepBudgets
+@using ShopInventory.Web.Features.SalesTracker
+
+<PageTitle>Rep Budgets - Shop Inventory</PageTitle>
+
+@* The sales rep budgets, in three tabs, laid out as the key-account budget workbooks are.
+
+   Report: every store of every chain against its month's budget to the day chosen (yesterday by default) —
+   budget, budget to date ("Cum Budget"), actual to date and the variances — from SAP's invoices less credit
+   notes before VAT. A rep sees only their own chains.
+   Budgets: each chain's stores, the SAP customer each is invoiced as, its rep, and the month's budgets, typed in
+   or filled from the chain's budget workbook.
+   Emails: the 08:00 email to yesterday, to management whole and to each rep cut to their chains.
+
+   Carried by the `rbg-` block in wwwroot/css/van-sales.css on the shared `vs-` chrome and the tracker's `str-` cards. *@
+
+<div class="vs str rbg">
+
+    <div class="vs-head vsk-head str-head">
+        <div>
+            <div class="vsk-crumb">Reports / Rep budgets</div>
+            <h2 class="vs-title">Rep budgets</h2>
+            <p class="vs-subtitle">
+                @if (SeesAll)
+                {
+                    <span>Every key-account store against its month's budget, chain by chain and rep by rep, from SAP's invoices less credit notes before VAT.</span>
+                }
+                else
+                {
+                    <span>Your chains' stores against their month's budget, from SAP's invoices less credit notes before VAT.</span>
+                }
+            </p>
+        </div>
+
+        @if (CanSet)
+        {
+            <div class="vsa-seg str-tabs" role="tablist" aria-label="Rep budgets">
+                <button type="button" role="tab" id="rbg-tab-report" class="vsa-seg-btn @(tab == ReportTab ? "vsa-seg-on" : null)"
+                        aria-selected="@(tab == ReportTab)" @onclick="() => OpenAsync(ReportTab)">
+                    <i class="ph ph-chart-line-up" aria-hidden="true"></i> Report
+                </button>
+                <button type="button" role="tab" id="rbg-tab-budgets" class="vsa-seg-btn @(tab == BudgetsTab ? "vsa-seg-on" : null)"
+                        aria-selected="@(tab == BudgetsTab)" @onclick="() => OpenAsync(BudgetsTab)">
+                    <i class="ph ph-target" aria-hidden="true"></i> Budgets
+                </button>
+                @if (IsAdmin)
+                {
+                    <button type="button" role="tab" id="rbg-tab-emails" class="vsa-seg-btn @(tab == EmailsTab ? "vsa-seg-on" : null)"
+                            aria-selected="@(tab == EmailsTab)" @onclick="() => OpenAsync(EmailsTab)">
+                        <i class="ph ph-envelope-simple" aria-hidden="true"></i> Emails
+                    </button>
+                }
+            </div>
+        }
+    </div>
+
+    @if (tab == ReportTab)
+    {
+        <div class="vs-filters str-bar">
+            <div class="vtg-month" role="group" aria-label="Day">
+                <button type="button" class="vs-btn vtg-step" id="rbg-prev" @onclick="() => StepAsync(-1)" disabled="@reportLoading" aria-label="Previous day">
+                    <i class="ph ph-caret-left" aria-hidden="true"></i>
+                </button>
+                <NocturneDateField Date="day" DateChanged="OnDayChangedAsync" Disabled="reportLoading" Id="rbg-day" AriaLabel="Actuals to the end of" />
+                <button type="button" class="vs-btn vtg-step" id="rbg-next" @onclick="() => StepAsync(1)" disabled="@(reportLoading || day >= TodayCat)" aria-label="Next day">
+                    <i class="ph ph-caret-right" aria-hidden="true"></i>
+                </button>
+                @if (day != Yesterday)
+                {
+                    <button type="button" class="vs-btn" id="rbg-yesterday" @onclick="ShowYesterdayAsync" disabled="@reportLoading">Yesterday</button>
+                }
+            </div>
+
+            @if (report is { Reps.Count: > 1 })
+            {
+                <div class="rbg-rep">
+                    <NocturneSelect Class="nsel-block" TValue="string" Options="RepFilterOptions" @bind-Value="repFilter"
+                                    AriaLabel="Rep" Caption="Rep" Placeholder="All reps" />
+                </div>
+            }
+
+            <div class="vs-actions">
+                @if (IsAdmin)
+                {
+                    <button type="button" class="vs-btn @(emailOpen ? "str-btn-on" : null)" id="rbg-email" aria-pressed="@emailOpen"
+                            @onclick="ToggleEmailAsync" disabled="@reportLoading">
+                        <i class="ph @(emailOpen ? "ph-chart-bar" : "ph-envelope-simple")" aria-hidden="true"></i>
+                        @(emailOpen ? "Back to the figures" : "Preview email")
+                    </button>
+                }
+                <button type="button" class="vs-btn vs-btn-accent" id="rbg-download" @onclick="DownloadAsync" disabled="@(downloading || reportLoading || report is null)">
+                    <i class="ph ph-microsoft-excel-logo" aria-hidden="true"></i>
+                    @(downloading ? "Building…" : "Download Excel")
+                </button>
+            </div>
+        </div>
+
+        @if (reportError is not null)
+        {
+            <div class="vs-notice" role="alert" id="rbg-report-error">@reportError</div>
+        }
+
+        @if (emailOpen)
+        {
+            @if (previewHtml is null)
+            {
+                <div class="vs-loading"><MudProgressCircular Indeterminate="true" Size="Size.Small" /><span>Building the email…</span></div>
+            }
+            else
+            {
+                <p class="str-note">The management copy of the email, as it goes out with the Excel workbook attached. Each rep's own copy has only their chains.</p>
+                <iframe class="str-preview" id="rbg-preview" sandbox="" title="Rep budget email" srcdoc="@PreviewDocument"></iframe>
+            }
+        }
+        else if (report is null)
+        {
+            @if (reportLoading)
+            {
+                <div class="vs-loading"><MudProgressCircular Indeterminate="true" Size="Size.Small" /><span>Reading the month's invoices from SAP…</span></div>
+            }
+        }
+        else
+        {
+            var shown = ShownReps;
+            var total = ShownTotal;
+            var monthName = report.Month.ToString("MMMM", Invariant);
+
+            <div class="str-view @(reportLoading ? "str-stale" : null)" id="rbg-view" aria-busy="@(reportLoading ? "true" : "false")">
+                <p class="rbg-shown" id="rbg-shown">
+                    @report.Month.ToString("MMMM yyyy", Invariant) to @report.AsOf.ToString("dddd d MMMM", Invariant) ·
+                    day @report.DaysElapsed of @report.DaysInMonth@(report.IsFinal ? ", final" : null)
+                </p>
+
+                @if (shown.Count == 0)
+                {
+                    <div class="vs-warning" id="rbg-no-chains">
+                        @(CanSet ? "No chains are set up yet. Add them on the Budgets tab, from their budget workbooks." : SeesAll ? "No chains are set up yet. An admin adds them from their budget workbooks." : "No chains are assigned to you yet. Ask an admin to assign your chains.")
+                    </div>
+                }
+                else
+                {
+                    @if (total.Budget is null)
+                    {
+                        <div class="vs-warning" id="rbg-no-budget">No budgets are set for @report.Month.ToString("MMMM yyyy", Invariant), so the sales below stand alone.</div>
+                    }
+
+                    @if (UnmatchedStores(shown) is > 0 and var unmatched)
+                    {
+                        <div class="vs-warning" id="rbg-unmatched">
+                            @unmatched store@(unmatched == 1 ? " is" : "s are") not matched to a SAP customer yet, so @(unmatched == 1 ? "its sales show" : "their sales show") as nothing.
+                            @if (CanSet)
+                            {
+                                <button type="button" class="str-link" @onclick="() => OpenAsync(BudgetsTab)">Match them on the Budgets tab.</button>
+                            }
+                        </div>
+                    }
+
+                    <div class="str-kpis" id="rbg-kpis">
+                        <section class="str-kpi str-kpi-main" aria-label="Actual to date">
+                            <div class="str-kpi-label">Actual to date · before VAT</div>
+                            <div class="str-kpi-row">
+                                <div class="str-figure str-figure-lg">@Money(total.ActualToDate)</div>
+                                @if (total.PercentToDate is { } toDate)
+                                {
+                                    <span class="str-chip @SalesTrackerView.Tone(toDate)">@Pct(toDate) of budget to date</span>
+                                }
+                            </div>
+                            @if (total.BudgetToDate is { } due)
+                            {
+                                <div class="str-kpi-note">
+                                    Budget to date is @Money(due), so the chains are
+                                    <b>@Money(Math.Abs(total.VarianceToDate ?? 0m)) @(total.VarianceToDate < 0m ? "behind" : "ahead")</b>.
+                                </div>
+                                <div class="str-progress" role="img" aria-label="@Pct(total.PercentOfBudget) of the month's budget">
+                                    <span class="str-progress-fill" style="width: @SalesTrackerView.Width(total.PercentOfBudget)"></span>
+                                </div>
+                            }
+                        </section>
+
+                        <section class="str-kpi">
+                            <div class="str-kpi-label">Of @monthName's budget</div>
+                            <div class="str-figure @SalesTrackerView.Tone(total.PercentToDate)">@Pct(total.PercentOfBudget)</div>
+                            <div class="str-kpi-note">
+                                @if (total.Budget is { } budget)
+                                {
+                                    <span>@Money(budget) budget · @Money(Math.Max(0m, budget - total.ActualToDate)) to go</span>
+                                }
+                                else
+                                {
+                                    <span>No budget set</span>
+                                }
+                            </div>
+                        </section>
+
+                        <section class="str-kpi">
+                            <div class="str-kpi-label">Needed per day</div>
+                            <div class="str-figure">@(total.RequiredPerDay is { } needed ? Money(needed) : "—")</div>
+                            <div class="str-kpi-note">
+                                @(report.DaysRemaining > 0 ? $"Over the {report.DaysRemaining} days left · on pace for {Money(total.ProjectedMonth)}" : "The month is over.")
+                            </div>
+                        </section>
+
+                        <section class="str-kpi">
+                            <div class="str-kpi-label">@report.AsOf.ToString("ddd d MMM", Invariant)</div>
+                            <div class="str-figure">@Money(total.ActualOnDay)</div>
+                            <div class="str-kpi-note">
+                                Invoiced less credited on the day · @Money(total.CreditedToDate) credited this month
+                            </div>
+                        </section>
+                    </div>
+
+                    @foreach (var rep in shown)
+                    {
+                        @if (shown.Count > 1 || SeesAll)
+                        {
+                            <h3 class="rbg-rep-title" data-rep="@rep.Name">
+                                @rep.Name
+                                <span class="rbg-rep-figures">
+                                    @Money(rep.Total.ActualToDate) ·
+                                    <span class="str-pct @SalesTrackerView.Tone(rep.Total.PercentToDate)">@Pct(rep.Total.PercentToDate)</span> of budget to date ·
+                                    @Pct(rep.Total.PercentOfBudget) of the month
+                                </span>
+                            </h3>
+                        }
+
+                        @foreach (var chain in rep.Chains)
+                        {
+                            <div class="vs-table-wrap str-table-wrap">
+                                <table class="vs-table str-table rbg-table" id="rbg-chain-@chain.Id">
+                                    <thead>
+                                        <tr>
+                                            <th>@chain.Name</th>
+                                            <th class="vs-num">@report.PreviousMonth.ToString("MMM", Invariant) actual</th>
+                                            <th class="vs-num">@report.Month.ToString("MMM", Invariant) budget</th>
+                                            <th class="vs-num">Budget to date</th>
+                                            <th class="vs-num">Actual to date</th>
+                                            <th class="vs-num">Var to date</th>
+                                            <th class="vs-num">% to date</th>
+                                            <th class="vs-num">% of month</th>
+                                            <th class="vs-num">Needed / day</th>
+                                            <th class="vs-num">@report.AsOf.ToString("d MMM", Invariant)</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var store in chain.Stores)
+                                        {
+                                            @FiguresRow(store.Label, store.CardCode ?? "No SAP customer", store.Figures, false, store.CardCode is null)
+                                        }
+                                        @FiguresRow($"{chain.Name} total", null, chain.Total, true, false)
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                    }
+
+                    <p class="str-note">
+                        Actuals are each store's SAP invoices less its credit notes, before VAT, on their posting dates.
+                        <b>Budget to date</b> is the month's budget over its @report.DaysInMonth days, times the @report.DaysElapsed days so far, as the budget workbooks work out their Cum Budget.
+                        <b>Needed per day</b> is what is still to sell over the days left.
+                    </p>
+                }
+            </div>
+        }
+    }
+    else if (tab == BudgetsTab && CanSet)
+    {
+        <div class="vs-filters str-bar">
+            <div class="rbg-month" role="group" aria-label="Month">
+                <NocturneDateField Date="budgetMonth" DateChanged="OnBudgetMonthChangedAsync" Disabled="Busy" Id="rbg-month" AriaLabel="Any day in the month" />
+                <span class="rbg-month-name">@budgetMonth.ToString("MMMM yyyy", Invariant)</span>
+            </div>
+            <div class="rbg-chain-pick">
+                <NocturneSelect Class="nsel-block" TValue="string" Options="ChainOptions" Value="@selectedChainKey"
+                                ValueChanged="@(key => SelectChain(key))" AriaLabel="Chain" Caption="Chain" Placeholder="Choose a chain" Disabled="Busy" />
+            </div>
+        </div>
+
+        @if (budgetError is not null)
+        {
+            <div class="vs-notice" role="alert" id="rbg-budget-error">@budgetError</div>
+        }
+
+        @if (budgetStatus is not null)
+        {
+            <div class="vtg-ok" role="status" id="rbg-budget-status"><i class="ph ph-check-circle" aria-hidden="true"></i> @budgetStatus</div>
+        }
+
+        @if (setupLoading && setup is null)
+        {
+            <div class="vs-loading"><MudProgressCircular Indeterminate="true" Size="Size.Small" /><span>Reading the budgets…</span></div>
+        }
+        else if (editing is not null && setup is not null)
+        {
+            <section class="str-card rbg-chain" aria-label="Chain">
+                <div class="rbg-chain-head">
+                    <div class="rbg-chain-field">
+                        <label class="vs-filter-label" for="rbg-chain-name">Chain</label>
+                        <input class="vs-field" id="rbg-chain-name" placeholder="As the budget workbook names it" value="@editing.Name"
+                               @oninput="e => { editing.Name = e.Value?.ToString() ?? string.Empty; editing.Changed = true; }" disabled="@Busy" />
+                    </div>
+                    <div class="rbg-chain-field">
+                        <label class="vs-filter-label">Rep</label>
+                        <NocturneSelect Class="nsel-block" TValue="string" Options="RepOptions" Value="@(editing.RepUserId?.ToString() ?? string.Empty)"
+                                        ValueChanged="@(value => SetRep(value))" AriaLabel="Rep who owns the chain" Placeholder="Unassigned" Disabled="Busy" />
+                    </div>
+                    <label class="str-check rbg-active">
+                        <input type="checkbox" id="rbg-chain-active" checked="@editing.IsActive" disabled="@Busy"
+                               @onchange="e => { editing.IsActive = e.Value is true; editing.Changed = true; }" />
+                        <span><b>In the report</b><span class="str-check-note">Untick to retire the chain; its history stays.</span></span>
+                    </label>
+                </div>
+
+                <div class="vs-actions rbg-chain-actions">
+                    <label class="vs-btn rbg-upload @(Busy ? "rbg-upload-off" : null)" for="rbg-workbook">
+                        <i class="ph ph-microsoft-excel-logo" aria-hidden="true"></i>
+                        @(importing ? "Reading…" : $"Fill from the {budgetMonth.ToString("MMMM", Invariant)} workbook")
+                    </label>
+                    <InputFile id="rbg-workbook" class="rbg-file" @key="fileKey" OnChange="OnWorkbookChosenAsync" accept=".xlsx" disabled="@Busy" />
+                    <button type="button" class="vs-btn" id="rbg-copy" @onclick="CopyPreviousBudgets" disabled="@(Busy || !editing.Stores.Any(store => store.PreviousBudget is not null))">
+                        <i class="ph ph-copy" aria-hidden="true"></i> Copy @budgetMonth.AddMonths(-1).ToString("MMMM", Invariant)'s budgets
+                    </button>
+                    <button type="button" class="vs-btn" id="rbg-add" @onclick="AddStore" disabled="@Busy">
+                        <i class="ph ph-plus" aria-hidden="true"></i> Add store
+                    </button>
+                    <button type="button" class="vs-btn vs-btn-accent" id="rbg-save" @onclick="SaveChainAsync" disabled="@(Busy || !editing.Changed)">
+                        <i class="ph ph-floppy-disk" aria-hidden="true"></i> @(saving ? "Saving…" : "Save")
+                    </button>
+                </div>
+
+                @if (importSummary is not null)
+                {
+                    <p class="str-check-note rbg-import" id="rbg-import">@importSummary</p>
+                }
+
+                @if (!setup.CustomersAvailable || customersError is not null)
+                {
+                    <p class="str-check-note">SAP's customer list could not be read, so customers can be kept but not chosen. @customersError</p>
+                }
+
+                <div class="vs-table-wrap">
+                    <table class="vs-table vtg-table rbg-grid" id="rbg-grid">
+                        <thead>
+                            <tr>
+                                <th>Store</th>
+                                <th>SAP customer</th>
+                                <th class="vs-num">@budgetMonth.AddMonths(-1).ToString("MMM", Invariant) budget</th>
+                                <th class="vs-num">@budgetMonth.ToString("MMM", Invariant) budget</th>
+                                <th><span class="visually-hidden">Remove</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (editing.Stores.Count == 0)
+                            {
+                                <tr><td colspan="5" class="vtg-meta">No stores yet. Fill them from the chain's budget workbook, or add them one by one.</td></tr>
+                            }
+                            @foreach (var store in editing.Stores)
+                            {
+                                var current = store;
+                                <tr class="@(current.Changed ? "vtg-changed" : null)" @key="current">
+                                    <td>
+                                        <input class="vs-field rbg-label" value="@current.Label" aria-label="Store name" placeholder="Store name" disabled="@Busy"
+                                               @oninput="e => Change(current, () => current.Label = e.Value?.ToString() ?? string.Empty)" />
+                                        @if (current.Note is not null)
+                                        {
+                                            <div class="vtg-meta rbg-note-@current.NoteTone">@current.Note</div>
+                                        }
+                                    </td>
+                                    <td class="rbg-customer">
+                                        <NocturnePicker Class="npick-block" Options="CustomerOptions" Value="@current.CardCode"
+                                                        ValueChanged="@(code => Change(current, () => { current.CardCode = code; current.Note = null; }))"
+                                                        Loading="customersLoading" AllowClear="true" Placeholder="Choose the customer"
+                                                        AriaLabel="@($"{current.Label} SAP customer")" Disabled="Busy" />
+                                    </td>
+                                    <td class="vs-num vtg-meta">@(current.PreviousBudget is { } previous ? Money(previous) : "—")</td>
+                                    <td class="vs-num">
+                                        <input class="vs-field vtg-input" type="number" min="0" step="0.01" inputmode="decimal" placeholder="No budget"
+                                               aria-label="@($"{current.Label} budget before VAT")" value="@(current.Budget?.ToString("0.##", Invariant))" disabled="@Busy"
+                                               @oninput="e => Change(current, () => current.Budget = ReadMoney(e.Value?.ToString()))" />
+                                    </td>
+                                    <td>
+                                        <button type="button" class="vs-btn vtg-step" aria-label="@($"Remove {current.Label}")" @onclick="() => RemoveStore(current)" disabled="@Busy">
+                                            <i class="ph ph-x" aria-hidden="true"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot>
+                            <tr class="str-total">
+                                <td>@editing.Stores.Count stores · @editing.Stores.Count(store => store.CardCode is null) without a customer</td>
+                                <td></td>
+                                <td class="vs-num">@Money(editing.Stores.Sum(store => store.PreviousBudget ?? 0m))</td>
+                                <td class="vs-num">@Money(editing.Stores.Sum(store => store.Budget ?? 0m))</td>
+                                <td></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                @if (editing.UpdatedByName is not null)
+                {
+                    <p class="str-check-note">Last saved by @editing.UpdatedByName @Stamp(editing.UpdatedAtUtc).</p>
+                }
+            </section>
+        }
+    }
+    else if (tab == EmailsTab && IsAdmin)
+    {
+        @if (emailError is not null)
+        {
+            <div class="vs-notice" role="alert" id="rbg-email-error">@emailError</div>
+        }
+
+        @if (emailStatus is not null)
+        {
+            <div class="vtg-ok" role="status" id="rbg-email-status"><i class="ph ph-check-circle" aria-hidden="true"></i> @emailStatus</div>
+        }
+
+        @if (schedule is null)
+        {
+            <div class="vs-loading"><MudProgressCircular Indeterminate="true" Size="Size.Small" /><span>Reading the email settings…</span></div>
+        }
+        else
+        {
+            <div class="str-emails">
+                <section class="str-card" aria-labelledby="rbg-when">
+                    <h3 class="str-card-title" id="rbg-when">What goes out</h3>
+
+                    <label class="str-check">
+                        <input type="checkbox" id="rbg-email-on" @bind="emailOn" disabled="@scheduleSaving" />
+                        <span>
+                            <b>Daily budget email</b>
+                            <span class="str-check-note">Every day at 08:00: the month to yesterday, every store against its budget, with the Excel workbook attached.</span>
+                            @if (schedule.LastSentFor is { } last)
+                            {
+                                <span class="str-check-note">Last sent for @last.ToString("ddd d MMM yyyy", Invariant).</span>
+                            }
+                        </span>
+                    </label>
+
+                    <label class="str-check">
+                        <input type="checkbox" id="rbg-email-reps" @bind="emailReps" disabled="@scheduleSaving" />
+                        <span>
+                            <b>Each rep gets their own chains</b>
+                            <span class="str-check-note">To the email address on their account. A rep also on the list below gets the whole report instead.</span>
+                        </span>
+                    </label>
+
+                    @if (RepAddresses.Count > 0)
+                    {
+                        <ul class="rbg-reps" id="rbg-rep-addresses">
+                            @foreach (var (name, email) in RepAddresses)
+                            {
+                                <li><b>@name</b> · @(email ?? "no email address on their account")</li>
+                            }
+                        </ul>
+                    }
+
+                    <label class="vs-filter-label" for="rbg-recipients">Management — every rep</label>
+                    <textarea class="vs-field str-recipients" id="rbg-recipients" rows="4" @bind="recipientsText" @bind:event="oninput"
+                              placeholder="One email address a line" disabled="@scheduleSaving"></textarea>
+                    @if (schedule.UpdatedBy is not null)
+                    {
+                        <div class="str-check-note">Last changed by @schedule.UpdatedBy @Stamp(schedule.UpdatedAtUtc).</div>
+                    }
+
+                    <div class="vs-actions str-card-actions">
+                        <button type="button" class="vs-btn vs-btn-accent" id="rbg-save-emails" @onclick="SaveScheduleAsync" disabled="@(scheduleSaving || !ScheduleDirty)">
+                            <i class="ph ph-floppy-disk" aria-hidden="true"></i> @(scheduleSaving ? "Saving…" : "Save")
+                        </button>
+                    </div>
+                </section>
+
+                <section class="str-card" aria-labelledby="rbg-now">
+                    <h3 class="str-card-title" id="rbg-now">Send now</h3>
+                    <p class="str-check-note">
+                        Yesterday's report as the schedule sends it — management and, if ticked, each rep — or the whole report to one address.
+                        A send now does not stop the 08:00 email.
+                    </p>
+                    <label class="vs-filter-label" for="rbg-send-to">Only to (optional)</label>
+                    <input class="vs-field" id="rbg-send-to" placeholder="name@example.com" @bind="sendTo" @bind:event="oninput" disabled="@sending" />
+                    <div class="vs-actions str-card-actions">
+                        <button type="button" class="vs-btn" id="rbg-send" @onclick="SendNowAsync" disabled="@sending">
+                            <i class="ph ph-paper-plane-tilt" aria-hidden="true"></i> @(sending ? "Sending…" : "Send yesterday's report")
+                        </button>
+                    </div>
+                </section>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    /// <summary>One store, chain total or rep line of the report.</summary>
+    private RenderFragment FiguresRow(string label, string? meta, RepBudgetFigures figures, bool total, bool unmatched) =>
+        @<tr class="@(total ? "str-total" : null) @(unmatched ? "rbg-unmatched" : null)">
+            <td>
+                <div class="vs-primary">@label</div>
+                @if (meta is not null)
+                {
+                    <div class="vtg-meta">@meta</div>
+                }
+            </td>
+            <td class="vs-num vtg-meta">@Money(figures.LastMonthActual)</td>
+            <td class="vs-num">@(figures.Budget is { } budget ? Money(budget) : "—")</td>
+            <td class="vs-num">@(figures.BudgetToDate is { } due ? Money(due) : "—")</td>
+            <td class="vs-num"><b>@Money(figures.ActualToDate)</b></td>
+            <td class="vs-num rbg-var @(figures.VarianceToDate is { } v ? (v < 0 ? "str-bad" : "str-good") : null)">@(figures.VarianceToDate is { } variance ? Signed(variance) : "—")</td>
+            <td class="vs-num"><span class="str-pct @SalesTrackerView.Tone(figures.PercentToDate)">@Pct(figures.PercentToDate)</span></td>
+            <td class="vs-num">@Pct(figures.PercentOfBudget)</td>
+            <td class="vs-num">@(figures.RequiredPerDay is { } needed ? Money(needed) : "—")</td>
+            <td class="vs-num vtg-meta">@Money(figures.ActualOnDay)</td>
+        </tr>;
+}

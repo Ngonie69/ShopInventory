@@ -148,6 +148,9 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
   // What each shop and vending centre is expected to sell in a month, for the daily sales tracker
   public DbSet<CounterMonthTargetEntity> CounterMonthTargets { get; set; }
   public DbSet<ProductLineMonthTargetEntity> ProductLineMonthTargets { get; set; }
+  public DbSet<RepBudgetChainEntity> RepBudgetChains { get; set; }
+  public DbSet<RepBudgetStoreEntity> RepBudgetStores { get; set; }
+  public DbSet<RepBudgetMonthEntity> RepBudgetMonths { get; set; }
 
   // The fleet as the telematics provider knows it, and what each tracker can measure
   public DbSet<TelematicsVehicleEntity> TelematicsVehicles { get; set; }
@@ -2227,6 +2230,46 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
       entity.Property(e => e.OutletCode).HasMaxLength(50).IsRequired();
       entity.Property(e => e.ItemCode).HasMaxLength(50).IsRequired();
       entity.Property(e => e.UpdatedByName).HasMaxLength(100);
+    });
+
+    modelBuilder.Entity<RepBudgetChainEntity>(entity =>
+    {
+      entity.ToTable("RepBudgetChains");
+      entity.HasKey(e => e.Id);
+      entity.HasIndex(e => e.Name).IsUnique();
+      entity.HasIndex(e => e.RepUserId);
+      entity.Property(e => e.Name).HasMaxLength(100).IsRequired();
+      entity.Property(e => e.UpdatedByName).HasMaxLength(100);
+    });
+
+    modelBuilder.Entity<RepBudgetStoreEntity>(entity =>
+    {
+      entity.ToTable("RepBudgetStores");
+      entity.HasKey(e => e.Id);
+      entity.HasIndex(e => new { e.ChainId, e.Label }).IsUnique();
+      entity.HasIndex(e => e.CardCode);
+      entity.Property(e => e.Label).HasMaxLength(150).IsRequired();
+      entity.Property(e => e.CardCode).HasMaxLength(50);
+      entity.HasOne(e => e.Chain)
+        .WithMany(chain => chain.Stores)
+        .HasForeignKey(e => e.ChainId)
+        .OnDelete(DeleteBehavior.Cascade);
+    });
+
+    modelBuilder.Entity<RepBudgetMonthEntity>(entity =>
+    {
+      entity.ToTable("RepBudgetMonths", table =>
+        table.HasCheckConstraint("CK_RepBudgetMonths_Budget_NotNegative", "\"Budget\" >= 0"));
+      entity.HasKey(e => e.Id);
+
+      // One budget per store per month, corrected in place.
+      entity.HasIndex(e => new { e.StoreId, e.Month }).IsUnique();
+      entity.HasIndex(e => e.Month);
+      entity.Property(e => e.UpdatedByName).HasMaxLength(100);
+      entity.HasOne(e => e.Store)
+        .WithMany(store => store.Budgets)
+        .HasForeignKey(e => e.StoreId)
+        .OnDelete(DeleteBehavior.Cascade);
     });
 
     modelBuilder.Entity<VanRouteDayEntity>(entity =>

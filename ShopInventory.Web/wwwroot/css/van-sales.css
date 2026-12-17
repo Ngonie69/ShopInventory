@@ -7662,3 +7662,156 @@
         margin-left: 0;
     }
 }
+
+/* ═══ Rep budgets (/reports/rep-budgets) ═════════════════════════════════════════════════
+   The key-account budgets, on the tracker's `str-` cards and KPI band: a table per chain laid
+   out as its budget workbook is, and the budget grid with a customer picker per store. */
+
+.vs.rbg .rbg-shown {
+    margin: 0 0 12px;
+    color: var(--vs-mute);
+    font-size: 13px;
+}
+
+.vs.rbg .rbg-rep {
+    min-width: 200px;
+}
+
+.vs.rbg .rbg-rep-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 12px;
+    margin: 22px 0 10px;
+    font-size: 17px;
+    font-weight: 650;
+    color: var(--vs-ink);
+}
+
+.vs.rbg .rbg-rep-figures {
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--vs-mute);
+}
+
+.vs.rbg .rbg-table {
+    margin-bottom: 4px;
+}
+
+/* Ten columns: with the shared 16px padding and one-line store names the table runs past a
+   1440px window and "Needed / day" hides behind the box's sideways scroll. */
+.vs.rbg .rbg-table thead th,
+.vs.rbg .rbg-table tbody td {
+    padding-left: 10px;
+    padding-right: 10px;
+}
+
+.vs.rbg .rbg-table thead th {
+    white-space: normal;
+    vertical-align: bottom;
+}
+
+.vs.rbg .rbg-table tbody td:first-child {
+    white-space: normal;
+    min-width: 150px;
+}
+
+.vs.rbg .rbg-table th:first-child {
+    color: var(--vs-ink);
+    font-weight: 650;
+}
+
+.vs.rbg .rbg-var {
+    color: var(--str-tone, var(--vs-ink));
+}
+
+.vs.rbg .rbg-unmatched .vtg-meta {
+    color: var(--vs-warn);
+}
+
+.vs.rbg .rbg-month {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.vs.rbg .rbg-month-name {
+    font-weight: 600;
+    color: var(--vs-ink);
+}
+
+.vs.rbg .rbg-chain-pick {
+    min-width: 260px;
+}
+
+.vs.rbg .rbg-chain-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 14px 18px;
+    margin-bottom: 14px;
+}
+
+.vs.rbg .rbg-chain-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 240px;
+}
+
+.vs.rbg .rbg-active {
+    margin: 0;
+}
+
+.vs.rbg .rbg-chain-actions {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+}
+
+/* The file input sits under its label, which is the button people see. */
+.vs.rbg .rbg-file {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.vs.rbg .rbg-upload {
+    cursor: pointer;
+    margin: 0;
+}
+
+.vs.rbg .rbg-upload-off {
+    opacity: .55;
+    pointer-events: none;
+}
+
+.vs.rbg .rbg-import {
+    margin: 0 0 10px;
+}
+
+.vs.rbg .rbg-grid .rbg-label {
+    width: 100%;
+    min-width: 200px;
+}
+
+.vs.rbg .rbg-grid .rbg-customer {
+    min-width: 280px;
+}
+
+.vs.rbg .rbg-note-warn {
+    color: var(--vs-warn);
+}
+
+.vs.rbg .rbg-note-bad {
+    color: var(--vs-bad);
+}
+
+.vs.rbg .rbg-reps {
+    margin: 0 0 12px 26px;
+    padding: 0;
+    font-size: 13px;
+    color: var(--vs-mute);
+}
