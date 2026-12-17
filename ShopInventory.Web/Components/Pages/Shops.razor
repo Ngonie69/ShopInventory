@@ -141,6 +141,7 @@
                             <th>Code</th>
                             <th>Shop</th>
                             <th>Business partner</th>
+                            <th>ZiG account</th>
                             <th>Warehouse</th>
                             <th>Cost centre</th>
                             <th>Requests from</th>
@@ -164,6 +165,7 @@
                                     </div>
                                 </td>
                                 <td>@shop.BusinessPartnerCode</td>
+                                <td>@(string.IsNullOrWhiteSpace(shop.ZigBusinessPartnerCode) ? "No ZiG" : shop.ZigBusinessPartnerCode)</td>
                                 <td>@shop.WarehouseCode</td>
                                 <td>@(string.IsNullOrWhiteSpace(shop.CostCentreCode) ? "—" : shop.CostCentreCode)</td>
                                 <td>@(string.IsNullOrWhiteSpace(shop.SupplyingWarehouseCode) ? "Not set" : shop.SupplyingWarehouseCode)</td>
@@ -303,6 +305,23 @@
                                             AriaLabel="Business partner" />
                         </div>
 
+                        @* The partner a ZiG sale is invoiced to instead of the one above, e.g. COR013
+                           for Graniteside. A shop keeps one SAP account per currency, and the ZiG one's
+                           default price list (52, Cortina Shops ZWG) is what the till prices ZiG at.
+                           Optional: left empty, the till does not offer ZiG and the API refuses a ZiG
+                           sale rather than putting it on the dollar account. *@
+                        <div class="shop-form-field shop-form-full">
+                            <label for="shop-zig-bp">ZiG business partner</label>
+                            <NocturnePicker Class="npick-block" Id="shop-zig-bp"
+                                            Options="businessPartnerOptions"
+                                            @bind-Value="ZigBusinessPartnerCode"
+                                            Loading="isLoadingMasterData"
+                                            Placeholder="None — this shop does not sell in ZiG"
+                                            SearchPlaceholder="Search by code or name…"
+                                            EmptyText="No business partners loaded"
+                                            AriaLabel="ZiG business partner" />
+                        </div>
+
                         <div class="shop-form-field">
                             <label for="shop-wh">Warehouse <span class="required">*</span></label>
                             <NocturnePicker Class="npick-block" Id="shop-wh"
@@ -440,6 +459,7 @@
                      Contains(shop.Code, term) ||
                      Contains(shop.Name, term) ||
                      Contains(shop.BusinessPartnerCode, term) ||
+                     Contains(shop.ZigBusinessPartnerCode, term) ||
                      Contains(shop.WarehouseCode, term) ||
                      Contains(shop.CostCentreCode, term) ||
                      Contains(shop.SupplyingWarehouseCode, term)))
@@ -623,6 +643,22 @@
     }
 
     /// <summary>
+    /// The ZiG account. Optional, so the picker's Clear is an answer here: blank means the shop does
+    /// not sell in ZiG.
+    /// </summary>
+    private string? ZigBusinessPartnerCode
+    {
+        get => editing?.ZigBusinessPartnerCode;
+        set
+        {
+            if (editing is not null)
+            {
+                editing.ZigBusinessPartnerCode = string.IsNullOrWhiteSpace(value) ? null : value;
+            }
+        }
+    }
+
+    /// <summary>
     /// The warehouse, bound the same way as the partner above and for the same
     /// reason: the picker's Clear hands back null and the DTO's field is a
     /// non-null string, so an emptied field reaches SaveAsync as "" and is
@@ -659,6 +695,7 @@
             Code = shop.Code,
             Name = shop.Name,
             BusinessPartnerCode = shop.BusinessPartnerCode,
+            ZigBusinessPartnerCode = shop.ZigBusinessPartnerCode,
             WarehouseCode = shop.WarehouseCode,
             CostCentreCode = shop.CostCentreCode,
             SupplyingWarehouseCode = shop.SupplyingWarehouseCode,
@@ -732,6 +769,13 @@
             string.IsNullOrWhiteSpace(editing.WarehouseCode))
         {
             error = "A shop needs a business partner and a warehouse — they are what its tills sell on.";
+            return;
+        }
+
+        // Also refused by the server; said here first so the dialog does not round-trip for it.
+        if (string.Equals(editing.ZigBusinessPartnerCode, editing.BusinessPartnerCode, StringComparison.OrdinalIgnoreCase))
+        {
+            error = "The ZiG business partner must be a different account from the shop's US dollar one.";
             return;
         }
 

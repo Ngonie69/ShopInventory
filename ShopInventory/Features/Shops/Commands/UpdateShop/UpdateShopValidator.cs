@@ -17,6 +17,11 @@ public sealed class UpdateShopValidator : AbstractValidator<UpdateShopCommand>
             .NotEmpty().WithMessage("A business partner is required.")
             .MaximumLength(100).WithMessage("Business partner code must be 100 characters or fewer.");
 
+        RuleFor(x => x.Request.ZigBusinessPartnerCode)
+            .MaximumLength(100).WithMessage("ZiG business partner code must be 100 characters or fewer.")
+            .Must((x, zig) => !ShopZigAccount.IsDollarAccount(zig, x.Request.BusinessPartnerCode))
+            .WithMessage("The ZiG business partner must be a different account from the shop's US dollar one.");
+
         RuleFor(x => x.Request.WarehouseCode)
             .NotEmpty().WithMessage("A warehouse is required.")
             .MaximumLength(50).WithMessage("Warehouse code must be 50 characters or fewer.");

@@ -2137,6 +2137,7 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
       entity.Property(e => e.Code).IsRequired().HasMaxLength(30);
       entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
       entity.Property(e => e.BusinessPartnerCode).IsRequired().HasMaxLength(100);
+      entity.Property(e => e.ZigBusinessPartnerCode).HasMaxLength(100);
       entity.Property(e => e.WarehouseCode).IsRequired().HasMaxLength(50);
       entity.Property(e => e.CostCentreCode).HasMaxLength(50);
 

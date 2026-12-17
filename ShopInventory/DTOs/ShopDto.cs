@@ -18,4 +18,6 @@ public sealed record ShopDto(
     bool IsActive,
     int AssignedOperatorCount,
     DateTime CreatedAt,
-    DateTime? UpdatedAt);
+    DateTime? UpdatedAt,
+    // Last, with a default, so adding it touched no caller that builds this positionally.
+    string? ZigBusinessPartnerCode = null);

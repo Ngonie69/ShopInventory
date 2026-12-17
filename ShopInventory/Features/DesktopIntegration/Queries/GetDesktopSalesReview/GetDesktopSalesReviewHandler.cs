@@ -348,17 +348,21 @@ public sealed class GetDesktopSalesReviewHandler(ApplicationDbContext db, IMedia
     /// </summary>
     /// <remarks>
     /// A till sale always carries a card code — the shop's own partner when nobody was named. A sale on
-    /// any other code was made to a known customer, which is what a large sale is measured against.
+    /// any other code was made to a known customer, which is what a large sale is measured against. A
+    /// shop's ZiG account is its walk-in partner for ZiG sales, so it counts as one too.
     /// </remarks>
     private async Task<Dictionary<string, HashSet<string>>> WalkInPartnersAsync(CancellationToken cancellationToken) =>
         (await db.Shops.AsNoTracking()
             .Where(shop => shop.WarehouseCode != null && shop.BusinessPartnerCode != null)
-            .Select(shop => new { shop.WarehouseCode, shop.BusinessPartnerCode })
+            .Select(shop => new { shop.WarehouseCode, shop.BusinessPartnerCode, shop.ZigBusinessPartnerCode })
             .ToListAsync(cancellationToken))
         .GroupBy(shop => shop.WarehouseCode!.Trim(), StringComparer.OrdinalIgnoreCase)
         .ToDictionary(
             g => g.Key,
-            g => g.Select(shop => shop.BusinessPartnerCode!.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase),
+            g => g.SelectMany(shop => new[] { shop.BusinessPartnerCode, shop.ZigBusinessPartnerCode })
+                .Where(code => !string.IsNullOrWhiteSpace(code))
+                .Select(code => code!.Trim())
+                .ToHashSet(StringComparer.OrdinalIgnoreCase),
             StringComparer.OrdinalIgnoreCase);
 
     // ── Building ───────────────────────────────────────────────────────────────────────────────────

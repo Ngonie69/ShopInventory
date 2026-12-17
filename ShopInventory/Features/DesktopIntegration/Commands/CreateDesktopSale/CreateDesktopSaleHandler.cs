@@ -528,10 +528,18 @@ public sealed class CreateDesktopSaleHandler(
         CreateDesktopSaleRequest req,
         SellingAccountAssignments account)
     {
-        if (!string.IsNullOrWhiteSpace(req.CardCode) &&
-            !string.Equals(req.CardCode.Trim(), account.CardCode, StringComparison.OrdinalIgnoreCase))
+        var invoicedTo = InvoicedTo(req, account);
+        if (invoicedTo.IsError)
         {
-            return Errors.DesktopSales.AssignmentMismatch("customer", req.CardCode.Trim(), account.CardCode);
+            return invoicedTo.FirstError;
+        }
+
+        var cardCode = invoicedTo.Value;
+
+        if (!string.IsNullOrWhiteSpace(req.CardCode) &&
+            !string.Equals(req.CardCode.Trim(), cardCode, StringComparison.OrdinalIgnoreCase))
+        {
+            return Errors.DesktopSales.AssignmentMismatch("customer", req.CardCode.Trim(), cardCode);
         }
 
         if (!string.IsNullOrWhiteSpace(req.WarehouseCode) &&
@@ -549,7 +557,7 @@ public sealed class CreateDesktopSaleHandler(
             }
         }
 
-        req.CardCode = account.CardCode;
+        req.CardCode = cardCode;
         req.WarehouseCode = account.WarehouseCode;
 
         foreach (var line in req.Lines)
@@ -558,6 +566,35 @@ public sealed class CreateDesktopSaleHandler(
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// The business partner a sale is invoiced to: the account's own, except that a shop till's sale in
+    /// ZiG goes to the shop's ZiG account and is refused when there is none.
+    /// </summary>
+    /// <remarks>
+    /// Decided on the currency the sale is recorded in, not the one the request spelled out, so a
+    /// request that leaves the currency out is ZiG here exactly as it is everywhere after. Only the
+    /// shop till: a vending sale bills its vendor, and the older desktop sources are consolidated per
+    /// partner at 18:00 under rules this does not change.
+    ///
+    /// The posting-date switch is still read against the account's dollar partner. It is set per shop,
+    /// under that partner's code, and the till is told its answer for that code.
+    /// </remarks>
+    internal static ErrorOr<string> InvoicedTo(CreateDesktopSaleRequest req, SellingAccountAssignments account)
+    {
+        var shopTillZigSale =
+            string.Equals(SaleSourceSystems.NormalizeTillSource(req.SourceSystem), SaleSourceSystems.ShopTill, StringComparison.Ordinal) &&
+            string.Equals(SapCurrencyCodes.ToSapCode(SaleCurrency(req)), SapCurrencyCodes.Zig, StringComparison.Ordinal);
+
+        if (!shopTillZigSale)
+        {
+            return account.CardCode;
+        }
+
+        return account.ZigCardCode is { Length: > 0 } zigCardCode
+            ? zigCardCode
+            : Errors.DesktopSales.NoZigAccount;
     }
 
     /// <summary>
@@ -813,7 +850,8 @@ public sealed class CreateDesktopSaleHandler(
             // a value neither the posting service nor the 18:00 consolidation recognises would leave
             // the sale fiscalised and never invoiced.
             SourceSystem = SaleSourceSystems.NormalizeTillSource(req.SourceSystem),
-            CardCode = account.CardCode,
+            // Set by ApplyAccountToRequest: the account's partner, or its shop's ZiG account for a ZiG sale.
+            CardCode = req.CardCode!,
             CardName = req.CardName,
             // Who actually bought, for vending. CardCode above says which business partner sold, so
             // without these a route's takings are one undifferentiated number and no vendor has a
