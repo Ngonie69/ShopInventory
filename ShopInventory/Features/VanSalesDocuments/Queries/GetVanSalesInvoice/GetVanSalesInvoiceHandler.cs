@@ -221,9 +221,17 @@ public sealed class GetVanSalesInvoiceHandler(
     {
         if (record.Sale is { } sale)
         {
+            var saleRefusal = DesktopSalePostEligibility.Refusal(
+                sale.SourceSystem, sale.ConsolidationStatus, sale.FiscalizationStatus, record.Row.SapDocNum);
+
             return (
-                DesktopSalePostEligibility.Refusal(
-                    sale.SourceSystem, sale.ConsolidationStatus, sale.FiscalizationStatus, record.Row.SapDocNum),
+                // A sale whose queue entry is back in line is the queue's to finish, and the rule's own
+                // sentence — "signed when the handset sends it again, or from its queue entry with Retry" —
+                // reads as though nothing is happening. Said only where the rule refuses anyway, so it
+                // never takes a button away.
+                saleRefusal is not null && record.Row.SapDocNum is null && QueueWillFinish(record.QueueStatus)
+                    ? InQueueRefusal(record)
+                    : saleRefusal,
                 DesktopSaleFiscalisationRetry.ManualRefusal(
                     sale.SourceSystem,
                     sale.FiscalizationStatus,
@@ -250,6 +258,21 @@ public sealed class GetVanSalesInvoiceHandler(
 
         return (post, fiscalise);
     }
+
+    /// <summary>
+    /// Whether the queue entry is in line to be signed or posted without anyone pressing anything.
+    /// </summary>
+    private static bool QueueWillFinish(string? queueStatus) =>
+        queueStatus is nameof(InvoiceQueueStatus.Pending)
+            or nameof(InvoiceQueueStatus.Processing)
+            or nameof(InvoiceQueueStatus.Fiscalized);
+
+    /// <summary>What the drawer says of a sale its queue entry is about to finish.</summary>
+    private static string InQueueRefusal(VanSalesInvoiceRecord record) =>
+        string.IsNullOrWhiteSpace(record.Row.FiscalReceiptNumber)
+            ? "This sale is back in the invoice queue, which asks the fiscal device for an existing receipt, "
+              + "signs it if there is none, and posts it to SAP on its next run."
+            : "This sale is signed and waiting in the invoice queue, which posts it to SAP on its next run.";
 
     /// <summary>
     /// Why the invoice's queue entry may not be put back in line from the drawer, or null where it may.

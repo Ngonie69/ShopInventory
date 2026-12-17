@@ -252,7 +252,11 @@ internal static class VanSalesInvoiceReader
             var signed = receipt?.FiscalizationStatus == DesktopSaleFiscalizationStatus.Success;
             var queueSigned = !string.IsNullOrWhiteSpace(queue?.FiscalReceiptNumber);
 
-            var failure = receipt?.RequiresReconciliation == true
+            // An unresolved outcome on the receipt row stops being a problem once the queue entry holds the
+            // receipt: the queue asked the device and signed or adopted it. The row is brought into step when
+            // that happens (OnlineVanReceiptRow), but a row from before then, or one written in between,
+            // must not keep a signed, invoiced sale on the needs-attention list.
+            var failure = receipt?.RequiresReconciliation == true && !queueSigned
                 ? receipt.FiscalError ?? "The fiscal device could not confirm whether this sale was signed."
                 : queue?.Status == InvoiceQueueStatus.RequiresReview
                     ? queue.LastError ?? "Parked for review."

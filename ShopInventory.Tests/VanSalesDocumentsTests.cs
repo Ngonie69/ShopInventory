@@ -556,6 +556,44 @@ public sealed class VanSalesDocumentsTests : IDisposable
         Assert.Null(detail.QueueRetryRefusal);
     }
 
+    /// <summary>
+    /// INV48178 after its Retry: the queue signed it and SAP holds it, but its receipt row was left saying the
+    /// device never answered. The invoice is complete, and nothing on it says otherwise.
+    /// </summary>
+    [Fact]
+    public async Task A_sale_the_queue_signed_is_not_flagged_by_an_unresolved_receipt_row()
+    {
+        var reservation = AddReservation("VAN-QS", ReservationStatus.Confirmed, docEntry: 504, docNum: 9504);
+        AddReceiptRow("VAN-QS", signed: false, docNum: 9504, docEntry: 504);
+        var row = _context.DesktopSales.Local.Single(sale => sale.ExternalReferenceId == "VAN-QS");
+        row.FiscalizationRequiresReconciliation = true;
+        row.FiscalError = "The fiscal outcome is unresolved.";
+        AddQueueEntry(reservation.ReservationId, "VAN-QS", InvoiceQueueStatus.Completed, lastError: null, receipt: "32007");
+
+        var detail = await DetailAsync("VAN-QS");
+
+        Assert.Equal(VanSalesDocumentStates.Complete, detail.Invoice.State);
+        Assert.Null(detail.Invoice.Problem);
+        Assert.Equal("32007", detail.Invoice.FiscalReceiptNumber);
+    }
+
+    /// <summary>
+    /// Straight after Retry the entry is Pending. The drawer says the queue has it, not that the sale is
+    /// signed "when the handset sends it again … not from here".
+    /// </summary>
+    [Fact]
+    public async Task An_unsigned_online_sale_back_in_the_queue_says_the_queue_has_it()
+    {
+        var reservation = AddReservation("VAN-UP", ReservationStatus.Pending);
+        AddReceiptRow("VAN-UP", signed: false);
+        AddQueueEntry(reservation.ReservationId, "VAN-UP", InvoiceQueueStatus.Pending, lastError: null);
+
+        var detail = await DetailAsync("VAN-UP");
+
+        Assert.Contains("back in the invoice queue", detail.PostRefusal);
+        Assert.NotNull(detail.QueueRetryRefusal);
+    }
+
     [Fact]
     public async Task A_converted_order_parked_for_review_may_have_its_queue_entry_retried()
     {

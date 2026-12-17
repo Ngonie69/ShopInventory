@@ -300,6 +300,10 @@ public sealed class PostQueuedVanInvoicesHandler(
             receiptRow.SapDocEntry = sapDocEntry;
             receiptRow.SapDocNum = sapDocNum;
             receiptRow.PostedAt = DateTime.UtcNow;
+
+            // Normally already done when the queue signed it. A backstop for an entry signed before the
+            // queue learnt to: the invoice is about to name the receipt, so the row must hold it too.
+            OnlineVanReceiptRow.AdoptQueueReceipt(receiptRow, entry, DateTime.UtcNow);
         }
 
         await db.SaveChangesAsync(CancellationToken.None);
