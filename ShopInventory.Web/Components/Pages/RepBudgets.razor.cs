@@ -23,6 +23,7 @@ public partial class RepBudgets
 
     [Inject] private IMediator Mediator { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
+    [Inject] private ILogger<RepBudgets> Logger { get; set; } = default!;
 
     [CascadingParameter] private Task<AuthenticationState>? AuthTask { get; set; }
 
@@ -56,7 +57,10 @@ public partial class RepBudgets
         tab = next;
         if (next == BudgetsTab && setup is null)
         {
-            await Task.WhenAll(LoadSetupAsync(), LoadCustomersAsync());
+            // The chains are ours and come at once; SAP's customer list can take minutes. So the list loads on
+            // its own and names the stores' pickers when it comes, and the tab never waits for it.
+            _ = LoadCustomersInBackgroundAsync();
+            await LoadSetupAsync();
         }
         else if (next == EmailsTab && schedule is null)
         {
@@ -268,14 +272,51 @@ public partial class RepBudgets
         }
     }
 
+    /// <summary>Reads SAP's customer list off the tab's own path, and redraws the tab when it lands.</summary>
+    private async Task LoadCustomersInBackgroundAsync()
+    {
+        try
+        {
+            await LoadCustomersAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            // The page was left, or the circuit closed, while SAP was still reading.
+            customersLoading = false;
+            return;
+        }
+        catch (Exception ex)
+        {
+            customersLoading = false;
+            customersError = "Could not read SAP's customers.";
+            Logger.LogError(ex, "Rep budgets could not read SAP's customer list");
+        }
+
+        try
+        {
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (ObjectDisposedException)
+        {
+            // The circuit closed while SAP was still reading.
+        }
+    }
+
+    private async Task RetryCustomersAsync()
+    {
+        customersError = null;
+        await LoadCustomersInBackgroundAsync();
+    }
+
     private async Task LoadCustomersAsync()
     {
-        if (CustomerOptions.Count > 0)
+        if (CustomerOptions.Count > 0 || customersLoading)
         {
             return;
         }
 
         customersLoading = true;
+        customersError = null;
         try
         {
             var result = await Mediator.Send(new GetRepBudgetCustomersQuery());

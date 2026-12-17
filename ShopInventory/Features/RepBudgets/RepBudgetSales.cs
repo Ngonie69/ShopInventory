@@ -25,6 +25,12 @@ public interface IRepBudgetSales
 
     /// <summary>Every SAP customer's code and name.</summary>
     Task<IReadOnlyList<RepBudgetCustomer>> CustomersAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The customer list if a read of it is still kept, else none. Never asks SAP, so a page that only wants
+    /// the names to dress its stores does not wait on a read that can take minutes.
+    /// </summary>
+    IReadOnlyList<RepBudgetCustomer>? CachedCustomers();
 }
 
 /// <summary>
@@ -53,6 +59,11 @@ public sealed class RepBudgetSales(ISAPServiceLayerClient sapClient, IMemoryCach
 
     public static readonly TimeSpan SalesCacheDuration = TimeSpan.FromMinutes(5);
     public static readonly TimeSpan CustomersCacheDuration = TimeSpan.FromHours(1);
+
+    private const string CustomersCacheKey = "rep-budget-customers";
+
+    /// <summary>Static because this class is scoped and the cache it fills is not.</summary>
+    private static readonly SemaphoreSlim CustomersGate = new(1, 1);
 
     /// <summary>The longest one read may take before the report says SAP is not answering.</summary>
     public static readonly TimeSpan ReadBudget = TimeSpan.FromMinutes(2);
@@ -114,32 +125,51 @@ ORDER BY T0."CardCode"
         return sales;
     }
 
+    public IReadOnlyList<RepBudgetCustomer>? CachedCustomers() =>
+        cache.TryGetValue(CustomersCacheKey, out IReadOnlyList<RepBudgetCustomer>? cached) ? cached : null;
+
+    /// <remarks>
+    /// One read at a time: the Budgets tab, a workbook import and a save can all want the list at once, and each
+    /// read is every customer in SAP. A caller that waited behind a read takes what it kept.
+    /// </remarks>
     public async Task<IReadOnlyList<RepBudgetCustomer>> CustomersAsync(CancellationToken cancellationToken)
     {
-        const string key = "rep-budget-customers";
-        if (cache.TryGetValue(key, out IReadOnlyList<RepBudgetCustomer>? cached) && cached is not null)
+        if (CachedCustomers() is { } cached)
         {
             return cached;
         }
 
-        var rows = await sapClient.ExecuteParameterisedSqlQueryWithBudgetAsync(
-            CustomersQueryCode,
-            "Rep budget customers",
-            CustomersSql,
-            new Dictionary<string, string>(StringComparer.Ordinal) { ["cardType"] = "C" },
-            ReadBudget,
-            cancellationToken);
+        await CustomersGate.WaitAsync(cancellationToken);
+        try
+        {
+            if (CachedCustomers() is { } readMeanwhile)
+            {
+                return readMeanwhile;
+            }
 
-        var customers = rows
-            .Select(row => new RepBudgetCustomer(
-                Key(SapSqlRow.GetString(row, "CardCode")),
-                SapSqlRow.GetString(row, "CardName")?.Trim() ?? string.Empty))
-            .Where(customer => customer.CardCode.Length > 0)
-            .DistinctBy(customer => customer.CardCode, StringComparer.Ordinal)
-            .ToList();
+            var rows = await sapClient.ExecuteParameterisedSqlQueryWithBudgetAsync(
+                CustomersQueryCode,
+                "Rep budget customers",
+                CustomersSql,
+                new Dictionary<string, string>(StringComparer.Ordinal) { ["cardType"] = "C" },
+                ReadBudget,
+                cancellationToken);
 
-        cache.Set(key, (IReadOnlyList<RepBudgetCustomer>)customers, CustomersCacheDuration);
-        return customers;
+            var customers = rows
+                .Select(row => new RepBudgetCustomer(
+                    Key(SapSqlRow.GetString(row, "CardCode")),
+                    SapSqlRow.GetString(row, "CardName")?.Trim() ?? string.Empty))
+                .Where(customer => customer.CardCode.Length > 0)
+                .DistinctBy(customer => customer.CardCode, StringComparer.Ordinal)
+                .ToList();
+
+            cache.Set(CustomersCacheKey, (IReadOnlyList<RepBudgetCustomer>)customers, CustomersCacheDuration);
+            return customers;
+        }
+        finally
+        {
+            CustomersGate.Release();
+        }
     }
 
     /// <summary>Each customer's invoices and credit notes, before VAT, side by side.</summary>
