@@ -189,6 +189,19 @@ otherwise be surprised.
 
 ### Changed
 
+- **Every staff page now calls the API as the signed-in user for as long as it stays open.** The
+  access token is renewed as each request leaves, on the one client all pages share, so it no longer
+  depends on the page having navigated. Until now a page that stayed open kept sending the token its
+  last navigation attached, and an hour later the API refused it with a 401 (it no longer answers an
+  expired token beside the API key as the key): timers, hub pushes and long forms failed, and some
+  pages said "Your session has expired" to somebody still signed in. Operators may also notice that a
+  tab that stays open stays signed in. It used to be signed out the first time it was touched after
+  seven idle days; now it is renewed while it sits there, until the tab is closed.
+
+  Two kinds of call are not covered and still need `ApiTokenAuthentication`: one made on a client a
+  class builds for itself from `IHttpClientFactory`, and the retry of a refused upload, whose body
+  cannot be sent twice.
+
 - **A van customer added today is in neither the CCR nor the PCR that day.** On the trading day a rep
   adds a route customer (the customers the daily report's New column counts), that shop is taken out of
   both halves of both rates: off the day's round even where the office scheduled it for that weekday,
