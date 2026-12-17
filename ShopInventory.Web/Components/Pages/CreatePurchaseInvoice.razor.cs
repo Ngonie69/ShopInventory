@@ -213,14 +213,6 @@ public partial class CreatePurchaseInvoice
         draftStore = store;
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (draftStore is not null)
-        {
-            await draftStore.SaveAsync(purchaseInvoice, IsDraftEmpty(purchaseInvoice));
-        }
-    }
-
     // The form opens with one blank line, which is not something to bring back.
     private static bool IsDraftEmpty(CreatePurchaseInvoiceRequest invoice)
         => string.IsNullOrWhiteSpace(invoice.CardCode)
@@ -243,6 +235,9 @@ public partial class CreatePurchaseInvoice
         }
 
         purchaseInvoice = draft;
+        // Posting puts the invoice date in the tax date unless it was set separately, so a draft
+        // whose tax date differs shows that field again rather than lose it on post.
+        taxDateSeparate = draft.TaxDate?.Date != draft.DocDate?.Date;
         lineStates.Clear();
         for (var i = 0; i < purchaseInvoice.Lines.Count; i++)
         {
@@ -274,6 +269,10 @@ public partial class CreatePurchaseInvoice
         selectedSupplier = null;
         supplierSearchTerm = string.Empty;
         purchaseInvoice = CreateDefaultRequest();
+        taxDateSeparate = false;
+        dueTermDays = null;
+        controlTotal = null;
+        showComments = false;
         lineStates.Clear();
         validationErrors.Clear();
     }
@@ -427,6 +426,11 @@ public partial class CreatePurchaseInvoice
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (draftStore is not null)
+        {
+            await draftStore.SaveAsync(purchaseInvoice, IsDraftEmpty(purchaseInvoice));
+        }
+
         if (pendingFocusLine is int line && itemInputs.TryGetValue(line, out var input))
         {
             pendingFocusLine = null;

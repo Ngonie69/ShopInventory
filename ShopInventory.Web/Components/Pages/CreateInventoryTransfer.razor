@@ -1036,8 +1036,8 @@
 
     private TransferDraft CurrentDraft() => new()
     {
-        FromWarehouse = selectedFromWarehouse?.WarehouseCode,
-        ToWarehouse = selectedToWarehouse?.WarehouseCode,
+        Sources = sources.Select(w => w.WarehouseCode!).ToList(),
+        Destinations = destinations.Select(w => w.WarehouseCode!).ToList(),
         DocDate = docDate,
         DueDate = dueDate,
         Comments = comments,
@@ -1050,7 +1050,10 @@
                 ItemCode = l.ItemCode,
                 Quantity = l.Quantity,
                 QuantityText = l.QuantityText,
-                UoMCode = l.UoMCode
+                UoMCode = l.UoMCode,
+                FromWarehouse = l.FromWarehouseCode,
+                ToWarehouse = l.ToWarehouseCode,
+                SourcePickedByHand = l.SourcePickedByHand
             })
             .ToList()
     };
@@ -1072,9 +1075,23 @@
             clientRequestId = draft.ClientRequestId;
         }
 
-        // A warehouse no longer in the list stays unchosen, and the operator picks again.
-        selectedFromWarehouse = FindWarehouse(draft.FromWarehouse) ?? selectedFromWarehouse;
-        selectedToWarehouse = FindWarehouse(draft.ToWarehouse);
+        // A warehouse no longer in the list stays unchosen, and the operator picks again. The draft's
+        // sources replace the one chosen for a stock controller, unless it saved none.
+        var restoredSources = WarehousesFor(draft.Sources);
+        if (restoredSources.Count > 0)
+        {
+            foreach (var dropped in sources.Where(w => !restoredSources.Contains(w)).ToList())
+            {
+                stockRefresh?.Cancel(dropped.WarehouseCode!);
+                stockByWarehouse.Remove(dropped.WarehouseCode!);
+            }
+
+            sources.Clear();
+            sources.AddRange(restoredSources);
+        }
+
+        destinations.Clear();
+        destinations.AddRange(WarehousesFor(draft.Destinations));
 
         lines = (draft.Lines ?? new()).Select(saved =>
         {
@@ -1087,7 +1104,10 @@
                 ItemCode = saved.ItemCode,
                 Quantity = saved.Quantity,
                 QuantityText = saved.QuantityText,
-                UoMCode = saved.UoMCode ?? (string.IsNullOrWhiteSpace(product?.UoM) ? null : product!.UoM.Trim())
+                UoMCode = saved.UoMCode ?? (string.IsNullOrWhiteSpace(product?.UoM) ? null : product!.UoM.Trim()),
+                FromWarehouseCode = saved.FromWarehouse,
+                ToWarehouseCode = saved.ToWarehouse,
+                SourcePickedByHand = saved.SourcePickedByHand
             };
         }).ToList();
         if (lines.Count == 0)
@@ -1095,34 +1115,50 @@
             lines.Add(new TransferLineItem());
         }
 
-        // Stock figures belong to the moment they were read, so they are read again.
-        if (selectedFromWarehouse is not null)
+        // Stock figures belong to the moment they were read, so they are read again. A line whose
+        // warehouse is no longer on the transfer moves to one that is, as when one is removed.
+        foreach (var source in sources.Where(w => !stockByWarehouse.ContainsKey(w.WarehouseCode!)).ToList())
         {
-            await LoadStockForSourceAsync();
-            foreach (var line in lines.Where(l => l.SelectedProduct is not null))
-            {
-                ApplyStockFromCache(line);
-            }
+            await LoadStockForWarehouseAsync(source.WarehouseCode!);
         }
+
+        NormalizeLineWarehouses();
+        foreach (var line in lines.Where(l => l.SelectedProduct is not null))
+        {
+            ResetStock(line);
+            ApplyStockFromCache(line);
+            QueueStockRefresh(line);
+        }
+
+        await RefreshRoutePreviewAsync();
 
         var lineCount = lines.Count(l => !string.IsNullOrWhiteSpace(l.ItemCode));
         draftNotice = FormDraft.RestoredNotice("transfer", lineCount, restored.SavedAt);
         Logger.LogInformation("Restored an inventory transfer draft with {LineCount} lines from {From} to {To}",
-            lineCount, draft.FromWarehouse, draft.ToWarehouse);
+            lineCount, string.Join(",", sources.Select(w => w.WarehouseCode)), string.Join(",", destinations.Select(w => w.WarehouseCode)));
     }
 
-    private void DiscardRestoredDraft()
+    private List<WarehouseDto> WarehousesFor(List<string>? codes) =>
+        (codes ?? new())
+            .Select(FindWarehouse)
+            .OfType<WarehouseDto>()
+            .DistinctBy(w => w.WarehouseCode, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+    private async Task DiscardRestoredDraft()
     {
         draftNotice = null;
         ClearForm();
         clientRequestId = Guid.NewGuid().ToString("N");
+        // As a fresh page would: a stock controller's own warehouse is chosen for them again.
+        await PreselectAssignedWarehouseAsync();
     }
 
     /// <summary>What Create Inventory Transfer keeps of a half-entered transfer. See FormDraft.</summary>
     public sealed class TransferDraft
     {
-        public string? FromWarehouse { get; set; }
-        public string? ToWarehouse { get; set; }
+        public List<string>? Sources { get; set; } = new();
+        public List<string>? Destinations { get; set; } = new();
         public DateTime? DocDate { get; set; }
         public DateTime? DueDate { get; set; }
         public string? Comments { get; set; }
@@ -1130,10 +1166,10 @@
         public string? ClientRequestId { get; set; }
         public List<Line>? Lines { get; set; } = new();
 
-        // The source warehouse alone is not an entry: a stock controller's is chosen for them.
+        // The sources alone are not an entry: a stock controller's is chosen for them.
         [System.Text.Json.Serialization.JsonIgnore]
         public bool IsEmpty =>
-            string.IsNullOrWhiteSpace(ToWarehouse)
+            (Destinations is null || Destinations.Count == 0)
             && (Lines is null || Lines.Count == 0)
             && string.IsNullOrWhiteSpace(Comments)
             && string.IsNullOrWhiteSpace(Reason);
@@ -1144,6 +1180,9 @@
             public decimal Quantity { get; set; }
             public string? QuantityText { get; set; }
             public string? UoMCode { get; set; }
+            public string? FromWarehouse { get; set; }
+            public string? ToWarehouse { get; set; }
+            public bool SourcePickedByHand { get; set; }
         }
     }
 
