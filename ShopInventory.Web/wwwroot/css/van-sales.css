@@ -7809,6 +7809,28 @@
     color: var(--vs-bad);
 }
 
+/* The page's own spinner, as the other Nocturne pages draw theirs: MudBlazor's ring starts each turn as a
+   one-pixel stroke and read as a stray dot beside "Reading the budgets…". */
+.vs.rbg .rbg-spin {
+    display: inline-block;
+    font-size: 20px;
+    line-height: 1;
+    color: var(--vs-accent-text);
+    animation: rbg-spin 1s linear infinite;
+}
+
+@keyframes rbg-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .vs.rbg .rbg-spin {
+        animation-duration: 2.4s;
+    }
+}
+
 .vs.rbg .rbg-reps {
     margin: 0 0 12px 26px;
     padding: 0;

@@ -108,7 +108,7 @@
         {
             @if (previewHtml is null)
             {
-                <div class="vs-loading"><MudProgressCircular Indeterminate="true" Size="Size.Small" /><span>Building the email…</span></div>
+                <div class="vs-loading"><i class="ph ph-spinner-gap rbg-spin" aria-hidden="true"></i><span>Building the email…</span></div>
             }
             else
             {
@@ -120,7 +120,7 @@
         {
             @if (reportLoading)
             {
-                <div class="vs-loading"><MudProgressCircular Indeterminate="true" Size="Size.Small" /><span>Reading the month's invoices from SAP…</span></div>
+                <div class="vs-loading"><i class="ph ph-spinner-gap rbg-spin" aria-hidden="true"></i><span>Reading the month's invoices from SAP…</span></div>
             }
         }
         else
@@ -291,7 +291,7 @@
 
         @if (setupLoading && setup is null)
         {
-            <div class="vs-loading"><MudProgressCircular Indeterminate="true" Size="Size.Small" /><span>Reading the budgets…</span></div>
+            <div class="vs-loading"><i class="ph ph-spinner-gap rbg-spin" aria-hidden="true"></i><span>Reading the budgets…</span></div>
         }
         else if (editing is not null && setup is not null)
         {
@@ -431,7 +431,7 @@
 
         @if (schedule is null)
         {
-            <div class="vs-loading"><MudProgressCircular Indeterminate="true" Size="Size.Small" /><span>Reading the email settings…</span></div>
+            <div class="vs-loading"><i class="ph ph-spinner-gap rbg-spin" aria-hidden="true"></i><span>Reading the email settings…</span></div>
         }
         else
         {
