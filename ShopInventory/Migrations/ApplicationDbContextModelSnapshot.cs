@@ -7106,7 +7106,13 @@ namespace ShopInventory.Migrations
                     b.Property<decimal>("LineTotal")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<decimal?>("LineTotalFc")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<decimal>("VatSum")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("VatSumFc")
                         .HasColumnType("decimal(18,2)");
 
                     b.HasKey("CreditNoteDocEntry", "LineNum");

@@ -5,7 +5,6 @@ using ShopInventory.Common.Sales;
 using ShopInventory.Configuration;
 using ShopInventory.Data;
 using ShopInventory.DTOs;
-using ShopInventory.Mappings;
 using ShopInventory.Services;
 using Microsoft.Extensions.Options;
 
@@ -29,12 +28,9 @@ public sealed class GetInvoiceHandler(
         if (invoice == null)
             return Errors.DesktopIntegration.InvoiceNotFound(query.DocEntry);
 
-        var dto = invoice.ToDto();
-
         // The till's invoice panel draws these lines, and lets the cashier narrow them to the ones the
-        // office credited back.
-        var credits = await SaleCredits.ForInvoicesAsync(db, [dto.DocEntry], cancellationToken);
-        SaleCredits.ApplyTo(dto, credits.GetValueOrDefault(dto.DocEntry));
+        // office credited back. A ZiG invoice's amounts are put in ZiG here: the till cannot convert.
+        var dto = (await TillInvoices.ReadAsync(db, [invoice], cancellationToken)).Single();
 
         await InvoiceSaleNumbers.StampAsync(db, [dto], cancellationToken);
 

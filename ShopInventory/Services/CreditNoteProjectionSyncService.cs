@@ -4,8 +4,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.Extensions.Options;
 using ShopInventory.Common.Caching;
+using ShopInventory.Common.Sales;
 using ShopInventory.Configuration;
 using ShopInventory.Data;
+using ShopInventory.Features.CreditNotes;
 using ShopInventory.Models;
 using ShopInventory.Models.Entities;
 
@@ -58,6 +60,14 @@ public sealed class CreditNoteProjectionSyncService(
     /// on its next sweep rather than at the next change of day.
     /// </summary>
     private const int LineRevision = 1;
+
+    /// <summary>
+    /// How many older foreign-currency memos one sweep reads again for their own-currency figures. Small,
+    /// so that catching up on years of them is spread over many sweeps rather than holding one open long
+    /// enough for the projection to read as stale.
+    /// </summary>
+    internal const int ForeignFiguresBatchSize = 200;
+
     private readonly CreditNoteSyncSettings _settings = options.Value;
 
     public async Task SyncAsync(CancellationToken cancellationToken = default)
@@ -106,6 +116,11 @@ public sealed class CreditNoteProjectionSyncService(
 
                 checkpoint = checkpoint with { LastReconciledAtUtc = now, LineRevision = LineRevision };
                 await SaveCheckpointAsync(checkpointRow, checkpoint, cancellationToken);
+            }
+
+            if (!checkpoint.ForeignFiguresRead)
+            {
+                checkpoint = await ReadOlderForeignFiguresAsync(checkpointRow, checkpoint, cancellationToken);
             }
 
             // Counted again only when this pass can have grown the table. A document added between
@@ -258,7 +273,7 @@ public sealed class CreditNoteProjectionSyncService(
                 snapshot.SapUpdateTime = updateTime;
             }
 
-            var linesRemoved = UpsertLines(snapshot, source.DocumentLines ?? []);
+            var linesRemoved = UpsertLines(snapshot, source);
 
             if (isNew || linesRemoved || HasPendingChanges(snapshot))
             {
@@ -356,6 +371,64 @@ public sealed class CreditNoteProjectionSyncService(
             BackfillCompletedAtUtc = now,
             LastUpdateWatermarkDate = now.Date
         };
+        await SaveCheckpointAsync(checkpointRow, checkpoint, cancellationToken);
+        return checkpoint;
+    }
+
+    /// <summary>
+    /// Reads again, newest first and a batch a sweep, the foreign-currency memos stored before the
+    /// projection kept their own-currency line figures. Nothing else would: an old memo's version never
+    /// moves, and the daily reconciliation reaches back only its window.
+    /// </summary>
+    /// <remarks>
+    /// The checkpoint keeps how far down it has got, so a memo SAP gives no foreign figure for is tried
+    /// once and left, and a restart carries on from the last batch.
+    /// </remarks>
+    private async Task<ProjectionCheckpoint> ReadOlderForeignFiguresAsync(
+        SystemConfigEntity checkpointRow,
+        ProjectionCheckpoint checkpoint,
+        CancellationToken cancellationToken)
+    {
+        var below = checkpoint.ForeignFiguresBelowDocEntry ?? int.MaxValue;
+        var behind = context.SapCreditNoteSnapshots
+            .AsNoTracking()
+            .Where(snapshot => !snapshot.IsCancelled
+                && snapshot.DocCurrency != null
+                && snapshot.DocCurrency != ""
+                && snapshot.DocCurrency.ToUpper() != "USD"
+                && snapshot.Lines.Any(line => line.LineTotalFc == null && line.LineTotal != 0));
+
+        var batch = await behind
+            .Where(snapshot => snapshot.SapDocEntry < below)
+            .OrderByDescending(snapshot => snapshot.SapDocEntry)
+            .Select(snapshot => snapshot.SapDocEntry)
+            .Take(ForeignFiguresBatchSize)
+            .ToListAsync(cancellationToken);
+
+        if (batch.Count > 0)
+        {
+            var creditNotes = await sapClient.GetCreditNotesByDocEntriesAsync(batch, cancellationToken);
+            await UpsertCoreAsync(creditNotes, polledUpdateTimes: null, cancellationToken);
+            checkpoint = checkpoint with { ForeignFiguresBelowDocEntry = batch[^1] };
+        }
+
+        if (batch.Count < ForeignFiguresBatchSize)
+        {
+            checkpoint = checkpoint with { ForeignFiguresRead = true };
+
+            var without = await behind.CountAsync(cancellationToken);
+            if (without > 0)
+            {
+                logger.LogWarning(
+                    "Credit-note projection has {CreditNoteCount} foreign-currency memo(s) SAP gave no own-currency figures for; a ZiG invoice carrying one is sent to the till without its amounts",
+                    without);
+            }
+            else if (checkpoint.ForeignFiguresBelowDocEntry is not null)
+            {
+                logger.LogInformation("Credit-note projection now holds every foreign-currency memo in its own currency");
+            }
+        }
+
         await SaveCheckpointAsync(checkpointRow, checkpoint, cancellationToken);
         return checkpoint;
     }
@@ -564,12 +637,12 @@ public sealed class CreditNoteProjectionSyncService(
     /// <summary>Returns whether any stored line was dropped because SAP no longer returns it.</summary>
     private static bool UpsertLines(
         SapCreditNoteSnapshotEntity snapshot,
-        IReadOnlyCollection<SAPCreditNoteLine> sourceLines)
+        SAPCreditNote creditNote)
     {
         var existingLines = snapshot.Lines.ToDictionary(line => line.LineNum);
         var incomingLineNumbers = new HashSet<int>();
 
-        foreach (var source in sourceLines)
+        foreach (var source in creditNote.DocumentLines ?? [])
         {
             incomingLineNumbers.Add(source.LineNum);
             if (!existingLines.TryGetValue(source.LineNum, out var target))
@@ -590,6 +663,7 @@ public sealed class CreditNoteProjectionSyncService(
             // To the cent, as the column holds it: an unrounded figure would differ from its own
             // stored row on every read and the document would be rewritten each time.
             target.VatSum = Math.Round(source.Vat(), 2, MidpointRounding.AwayFromZero);
+            (target.LineTotalFc, target.VatSumFc) = ForeignAmounts(creditNote, source);
             target.CreditReason = source.CreditReason?.Trim();
         }
 
@@ -602,6 +676,27 @@ public sealed class CreditNoteProjectionSyncService(
         }
 
         return staleLines.Count > 0;
+    }
+
+    /// <summary>
+    /// A line's net and VAT in the memo's own currency, to the cent as the columns hold them; nulls on a
+    /// USD memo, and on a foreign one SAP sent no <c>DocTotalFc</c> for.
+    /// </summary>
+    private static (decimal? Net, decimal? Vat) ForeignAmounts(SAPCreditNote creditNote, SAPCreditNoteLine line)
+    {
+        if (!SapDocumentAmounts.IsForeignCurrency(creditNote) ||
+            SapDocumentAmounts.LineTotal(creditNote, line) is not { } net)
+        {
+            return (null, null);
+        }
+
+        // As Vat() reads it: the gross total less the net, else the VAT a read without a gross total gave.
+        var gross = CreditNoteFigures.LineGross(creditNote, line);
+        var vat = gross != 0m ? gross - net : SapDocumentAmounts.ToDocumentCurrency(creditNote, line.VatSum);
+
+        return (
+            Math.Round(net, 2, MidpointRounding.AwayFromZero),
+            vat is { } amount ? Math.Round(amount, 2, MidpointRounding.AwayFromZero) : null);
     }
 
     private static DateTime? ParseSapDate(string? value)
@@ -638,5 +733,7 @@ public sealed class CreditNoteProjectionSyncService(
         DateTime? BackfillCompletedAtUtc = null,
         DateTime? LastUpdateWatermarkDate = null,
         DateTime? LastReconciledAtUtc = null,
-        int LineRevision = 0);
+        int LineRevision = 0,
+        int? ForeignFiguresBelowDocEntry = null,
+        bool ForeignFiguresRead = false);
 }

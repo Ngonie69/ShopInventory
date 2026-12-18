@@ -39,6 +39,8 @@ public class SapSelectClauseTests
         { "PurchaseQuotationSelect", "Document" },
         { "GoodsReceiptPurchaseOrderSelect", "Document" },
         { "PurchaseInvoiceSelect", "Document" },
+        { "CustomerInvoiceSelect", "Document" },
+        { "CustomerInvoiceWithLinesSelect", "Document" },
         { "CreditNoteSelect", "Document" },
         { "CreditNoteVersionSelect", "Document" },
         { "QuotationSelect", "Document" },

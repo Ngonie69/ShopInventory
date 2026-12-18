@@ -122,6 +122,33 @@ public class SapDocumentQueryTests(SapClientFixture fixture)
     }
 
     [SapFact]
+    public async Task The_tills_customer_invoice_reads_are_accepted()
+    {
+        var cardCode = (await TakeCustomerCodesAsync(1)).First();
+
+        await ShouldBeAccepted(() => fixture.Client.GetInvoicesByCustomerAsync(cardCode));
+        await ShouldBeAccepted(() => fixture.Client.GetInvoicesByCustomerAsync(cardCode, FromDate, ToDate));
+        await ShouldBeAccepted(() => fixture.Client.GetInvoicesByCustomerAsync(
+            cardCode, FromDate, ToDate, includeDocumentLines: true));
+    }
+
+    /// <summary>
+    /// Whether <c>Invoices</c> accepts the foreign tax and paid amounts. Nothing selects them yet: once this
+    /// has passed, the till's customer reads can, and a ZiG invoice's tax on the list is then SAP's own
+    /// figure rather than one converted to within a few cents of it.
+    /// </summary>
+    [SapFact]
+    public async Task An_invoices_foreign_tax_and_paid_amounts_can_be_selected()
+    {
+        var cardCodes = await TakeCustomerCodesAsync(3);
+        var invoice = (await fixture.Client.GetInvoicesByCustomersAsync(cardCodes, FromDate, ToDate)).FirstOrDefault();
+        Assert.True(invoice is not null, "None of the customers read has an invoice in the window, so nothing was asked.");
+
+        await ShouldBeAccepted(() => fixture.Client.GetInvoiceFieldsAsync(
+            invoice.DocEntry, ["DocTotalFc", "VatSumFc", "PaidToDateFC"]));
+    }
+
+    [SapFact]
     public async Task Batched_order_number_probe_is_accepted()
     {
         // Order numbers that cannot exist: the point is that SAP accepts the ORed filter, not that

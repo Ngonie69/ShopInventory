@@ -30,6 +30,20 @@ public class InvoiceDto
     public decimal PaidToDate { get; set; }
     public decimal VatSum { get; set; }
     public string? DocCurrency { get; set; }
+
+    /// <summary>
+    /// The currency every amount on this invoice is in — header, lines, and the credits on both — when the
+    /// read stated them in the document's own currency: <c>ZiG</c> on a ZiG invoice. Null means they are
+    /// SAP's local figures, US dollars, whatever <see cref="DocCurrency"/> says.
+    /// </summary>
+    /// <remarks>
+    /// Set only by the till's two invoice reads (<see cref="Common.Sales.TillInvoices"/>), and only when
+    /// every amount could be stated that way. The till cannot convert and cannot tell dollars from ZiG, so
+    /// it shows a ZiG invoice's amounts only when this is set, and a dash for each when it is not. Left off
+    /// the wire when null, so a dollar invoice reads as it always has.
+    /// </remarks>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? AmountsCurrency { get; set; }
     public bool? IsFiscalized { get; set; }
     public string FiscalizationStatus { get; set; } = "Unknown";
 

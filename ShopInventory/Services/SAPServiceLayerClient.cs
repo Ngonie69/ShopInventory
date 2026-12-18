@@ -2920,10 +2920,6 @@ public partial class SAPServiceLayerClient : ISAPServiceLayerClient
         var currentSession = _sessionId;
 
         var safeCardCode = SanitizeODataValue(cardCode);
-        // U_Van_saleorder is how the till's Invoice history finds the sale an invoice was posted for, and
-        // reprints from it with the ZIMRA QR code and verification code. Without it every copy printed from
-        // the SAP invoice, with no fiscal block. The dated overload below selects it for the same reason.
-        const string selectClause = "&$select=DocEntry,DocNum,DocDate,DocDueDate,CardCode,CardName,NumAtCard,Comments,DocCurrency,DocTotal,PaidToDate,VatSum,DiscountPercent,TotalDiscount,Address,Address2,DocumentStatus,Cancelled,U_Van_saleorder";
         var allInvoices = new List<Invoice>();
         int skip = 0;
         const int pageSize = 500;
@@ -2931,7 +2927,7 @@ public partial class SAPServiceLayerClient : ISAPServiceLayerClient
 
         while (hasMore)
         {
-            var url = $"Invoices?$filter=CardCode eq '{safeCardCode}'&$orderby=DocEntry desc&$top={pageSize}&$skip={skip}{selectClause}";
+            var url = $"Invoices?$filter=CardCode eq '{safeCardCode}'&$orderby=DocEntry desc&$top={pageSize}&$skip={skip}&{CustomerInvoiceSelect}";
 
             var request = new HttpRequestMessage(HttpMethod.Get, url);
             request.Headers.Add("Cookie", $"B1SESSION={_sessionId}");
@@ -3008,10 +3004,7 @@ public partial class SAPServiceLayerClient : ISAPServiceLayerClient
         var safeCardCode = SanitizeODataValue(cardCode);
         var fromDateStr = fromDate.ToString("yyyy-MM-dd");
         var toDateStr = toDate.ToString("yyyy-MM-dd");
-        var selectFields = includeDocumentLines
-            ? "DocEntry,DocNum,DocDate,DocDueDate,CardCode,CardName,NumAtCard,Comments,DocCurrency,DocTotal,PaidToDate,VatSum,DiscountPercent,TotalDiscount,Address,Address2,DocumentStatus,Cancelled,U_Van_saleorder,DocumentLines"
-            : "DocEntry,DocNum,DocDate,DocDueDate,CardCode,CardName,NumAtCard,Comments,DocCurrency,DocTotal,PaidToDate,VatSum,DiscountPercent,TotalDiscount,Address,Address2,DocumentStatus,Cancelled,U_Van_saleorder";
-        var selectClause = $"&$select={selectFields}";
+        var select = includeDocumentLines ? CustomerInvoiceWithLinesSelect : CustomerInvoiceSelect;
         var allInvoices = new List<Invoice>();
         int skip = 0;
         var pageSize = includeDocumentLines ? 100 : 500;
@@ -3020,7 +3013,7 @@ public partial class SAPServiceLayerClient : ISAPServiceLayerClient
 
         while (hasMore)
         {
-            var url = $"Invoices?$filter=CardCode eq '{safeCardCode}' and DocDate ge '{fromDateStr}' and DocDate le '{toDateStr}'&$orderby=DocEntry desc&$top={pageSize}&$skip={skip}{selectClause}";
+            var url = $"Invoices?$filter=CardCode eq '{safeCardCode}' and DocDate ge '{fromDateStr}' and DocDate le '{toDateStr}'&$orderby=DocEntry desc&$top={pageSize}&$skip={skip}&{select}";
 
             var request = new HttpRequestMessage(HttpMethod.Get, url);
             request.Headers.Add("Cookie", $"B1SESSION={_sessionId}");
@@ -3072,6 +3065,20 @@ public partial class SAPServiceLayerClient : ISAPServiceLayerClient
             allInvoices.Count, cardCode, fromDateStr, toDateStr, includeDocumentLines);
         return allInvoices;
     }
+
+    // One customer's invoices, which the till's Invoice history is read from.
+    //
+    // U_Van_saleorder is how that history finds the sale an invoice was posted for, and reprints from it with
+    // the ZIMRA QR code and verification code. Without it every copy printed from the SAP invoice, with no
+    // fiscal block.
+    //
+    // DocTotalFc is the total in the document's own currency: without it a ZiG invoice can only be listed
+    // at its USD value (Common.Sales.TillInvoices). VatSumFc and PaidToDateFC are left out on purpose.
+    // Both are in SAP's $metadata, but that does not prove Invoices accepts them, and a name it refuses
+    // fails this read for every shop. SapDocumentQueryTests asks SAP; until it has, tax and paid are
+    // converted at the invoice's own ratio of its two totals.
+    private const string CustomerInvoiceSelect = "$select=DocEntry,DocNum,DocDate,DocDueDate,CardCode,CardName,NumAtCard,Comments,DocCurrency,DocTotal,DocTotalFc,PaidToDate,VatSum,DiscountPercent,TotalDiscount,Address,Address2,DocumentStatus,Cancelled,U_Van_saleorder";
+    private const string CustomerInvoiceWithLinesSelect = CustomerInvoiceSelect + ",DocumentLines";
 
     /// <summary>Invoice header fields, plus lines when the caller needs them.</summary>
     private const string InvoiceHeaderSelectFields = "DocEntry,DocNum,DocDate,DocDueDate,CardCode,CardName,NumAtCard,Comments,DocCurrency,DocTotal,PaidToDate,VatSum,DiscountPercent,TotalDiscount,Address,Address2,DocumentStatus,Cancelled";

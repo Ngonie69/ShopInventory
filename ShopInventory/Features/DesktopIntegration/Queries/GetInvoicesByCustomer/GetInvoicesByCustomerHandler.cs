@@ -5,7 +5,6 @@ using ShopInventory.Common.Sales;
 using ShopInventory.Configuration;
 using ShopInventory.Data;
 using ShopInventory.DTOs;
-using ShopInventory.Mappings;
 using ShopInventory.Services;
 using Microsoft.Extensions.Options;
 
@@ -37,17 +36,10 @@ public sealed class GetInvoicesByCustomerHandler(
             invoices = list.ToArray();
         }
 
-        var dtos = invoices.ToList().ToDto();
-
         // The till's invoice history is this list. Without the credits it showed a returned invoice in
-        // full, and its figures counted money the shop had given back.
-        var creditByDocEntry = await SaleCredits.ForInvoicesAsync(
-            db, dtos.Select(invoice => invoice.DocEntry), cancellationToken);
-
-        foreach (var invoice in dtos)
-        {
-            SaleCredits.ApplyTo(invoice, creditByDocEntry.GetValueOrDefault(invoice.DocEntry));
-        }
+        // full, and its figures counted money the shop had given back. A ZiG invoice's amounts are put in
+        // ZiG here, credits included: the till cannot convert.
+        var dtos = await TillInvoices.ReadAsync(db, invoices, cancellationToken);
 
         // What the receipt says, so a cashier can find the sale a customer brings back.
         await InvoiceSaleNumbers.StampAsync(db, dtos, cancellationToken);

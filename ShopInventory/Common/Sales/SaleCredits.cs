@@ -25,6 +25,13 @@ public sealed record SaleCredit(decimal Amount, IReadOnlyList<string> Numbers)
     /// </summary>
     public IReadOnlyList<CreditedLine> Lines { get; init; } = [];
 
+    /// <summary>
+    /// On an answer from <see cref="SaleCredits.ForInvoicesInDocumentCurrencyAsync"/>, whether every amount
+    /// here is in the invoice's own currency. False when the invoice carries a credit that could not be stated
+    /// in it; the amounts are then not to be shown beside the invoice's. The other reads do not set it.
+    /// </summary>
+    public bool IsInDocumentCurrency { get; init; } = true;
+
     /// <summary>Whether this credit gives back the whole of <paramref name="total"/>, to the cent.</summary>
     public bool Covers(decimal total) => Amount > 0m && Amount >= Math.Abs(total) - 0.01m;
 }
@@ -71,23 +78,60 @@ public sealed record InvoiceLineCredit(decimal Quantity, decimal Amount);
 /// Only credits that actually give something back count: a cancelled memo does not, and a till credit
 /// counts once it is <see cref="DesktopCreditStatuses.Fiscalised"/> — the rule the console's drawers use.
 /// </para>
+/// <para>
+/// The two places do not hold the same currency. A till credit is in its sale's. A memo is stored twice: SAP's
+/// local figures, US dollars on every memo, and on a foreign memo its own (<c>LineTotalFc</c>). So each read
+/// says which it answers in, and it has to be the one the caller nets against: <see cref="ForSalesAsync"/> the
+/// sale's currency, <see cref="ForInvoicesInDocumentCurrencyAsync"/> the invoice's, and
+/// <see cref="ForInvoicesAsync"/> SAP's dollars, for the van history, which lists invoices at those.
+/// </para>
 /// </remarks>
 public static class SaleCredits
 {
     /// <summary>
     /// The credits against each SAP invoice, by invoice DocEntry, with the lines they gave back. Invoices
-    /// with none are absent.
+    /// with none are absent. SAP memos count at SAP's local figures, US dollars: for a caller that lists the
+    /// invoices at theirs.
     /// </summary>
-    public static async Task<Dictionary<int, SaleCredit>> ForInvoicesAsync(
+    public static Task<Dictionary<int, SaleCredit>> ForInvoicesAsync(
         ApplicationDbContext db,
         IEnumerable<int> invoiceDocEntries,
+        CancellationToken ct) =>
+        ReadForInvoicesAsync(db, invoiceDocEntries.Distinct().ToList(), currencies: null, ct);
+
+    /// <summary>
+    /// The same credits with every amount in its invoice's own currency, for a caller that lists the invoices
+    /// in theirs. An invoice carrying a credit that cannot be stated that way — a ZiG memo the projection has
+    /// not read the ZiG figures of yet, or a credit in some other currency — comes back with
+    /// <see cref="SaleCredit.IsInDocumentCurrency"/> false.
+    /// </summary>
+    /// <param name="db">Where the memo projection and the till credits are.</param>
+    /// <param name="invoices">Each invoice's DocEntry and SAP <c>DocCurrency</c>.</param>
+    /// <param name="ct">Cancels the read.</param>
+    public static Task<Dictionary<int, SaleCredit>> ForInvoicesInDocumentCurrencyAsync(
+        ApplicationDbContext db,
+        IEnumerable<(int DocEntry, string? Currency)> invoices,
         CancellationToken ct)
     {
-        var entries = invoiceDocEntries.Distinct().ToList();
+        var currencies = invoices
+            .DistinctBy(invoice => invoice.DocEntry)
+            .ToDictionary(invoice => invoice.DocEntry, invoice => invoice.Currency);
+
+        return ReadForInvoicesAsync(db, currencies.Keys.ToList(), currencies, ct);
+    }
+
+    private static async Task<Dictionary<int, SaleCredit>> ReadForInvoicesAsync(
+        ApplicationDbContext db,
+        List<int> entries,
+        IReadOnlyDictionary<int, string?>? currencies,
+        CancellationToken ct)
+    {
         if (entries.Count == 0)
             return [];
 
-        var parts = await ReadMemosAsync(db, entries, ct);
+        var parts = (await ReadMemosAsync(db, entries, ct))
+            .Select(memo => currencies is null ? memo.InDollars() : memo.In(currencies[memo.Invoice]))
+            .ToList();
         var memosByInvoice = parts.ToLookup(part => part.Invoice, part => part.MemoDocEntry);
 
         // A per-sale invoice is the sale's own; a consolidated one is its consolidation's. A credit on
@@ -104,6 +148,7 @@ public static class SaleCredits
                 credit.Id,
                 credit.SaleId,
                 credit.Amount,
+                credit.Currency,
                 credit.SapDocEntry,
                 credit.PlanJson,
                 SaleInvoice = credit.Sale.SapDocEntry,
@@ -131,7 +176,10 @@ public static class SaleCredits
                 null,
                 credit.Amount,
                 tillNumbers.GetValueOrDefault(credit.Id, ""),
-                TillCreditLines(credit.PlanJson, saleLines[credit.SaleId].ToList(), perSaleInvoice: credit.SaleInvoice is not null)));
+                TillCreditLines(credit.PlanJson, saleLines[credit.SaleId].ToList(), perSaleInvoice: credit.SaleInvoice is not null))
+            {
+                InDocumentCurrency = currencies is null || SameCurrency(credit.Currency, currencies[docEntry])
+            });
         }
 
         return Summarise(parts);
@@ -152,6 +200,13 @@ public static class SaleCredits
     /// which receipt line it gave back and how many. Once SAP has taken it the memo is what is counted, so
     /// the money and the number are SAP's — but the lines stay the till credit's, because the memo
     /// projection stores no quantity and the credit that raised the memo does.
+    /// </para>
+    /// <para>
+    /// Every amount is in the sale's own currency, like the <c>TotalAmount</c> it nets against. A ZiG memo
+    /// whose ZiG figures the projection has not read yet counts at the till credit that raised it. With none,
+    /// it keeps its number and counts no money: its dollars taken off a ZiG total would be a wrong figure
+    /// nobody could see was wrong. <c>CreditNoteProjectionSyncService</c> reads those figures for every older
+    /// memo, so that lasts only until it has.
     /// </para>
     /// </remarks>
     public static async Task<Dictionary<int, SaleCredit>> ForSalesAsync(
@@ -188,6 +243,12 @@ public static class SaleCredits
             tillCredits.Select(credit => credit.SaleId).Concat(memos.Select(memo => saleByInvoice[memo.Invoice])),
             ct);
 
+        // A memo is in the currency of the invoice it reverses, and so of the sale that posted it, whatever
+        // the sale row says: an old row's currency can be the column's default. Only a sale recorded in
+        // dollars overrides it, so that no dollar sale can be credited in anything else.
+        var dollarSales = await ReadDollarSalesAsync(
+            db, memos.Where(memo => !CurrencyTaxCodes.IsUsd(memo.Currency)).Select(memo => saleByInvoice[memo.Invoice]), ct);
+
         var parts = new List<CreditPart>();
         var memosBySale = new Dictionary<int, HashSet<int>>();
 
@@ -195,21 +256,25 @@ public static class SaleCredits
         {
             var saleId = saleByInvoice[memo.Invoice];
             var lines = saleLines[saleId].ToList();
+            var part = dollarSales.Contains(saleId) ? memo.InDollars() : memo.In(memo.Currency);
 
             // The till credit this memo was raised from, when there is one: it knows the quantities.
             var raisedFrom = tillCredits.FirstOrDefault(
-                credit => credit.SaleId == saleId && credit.SapDocEntry == memo.MemoDocEntry);
+                credit => credit.SaleId == saleId && credit.SapDocEntry == memo.DocEntry);
             var fromTill = raisedFrom is null ? [] : TillCreditLines(raisedFrom.PlanJson, lines, perSaleInvoice: true);
 
-            parts.Add(memo with
+            if (!part.InDocumentCurrency)
+                part = part with { Amount = raisedFrom?.Amount ?? 0m, Lines = [], InDocumentCurrency = true };
+
+            parts.Add(part with
             {
                 Invoice = saleId,
-                Lines = fromTill.Count > 0 ? fromTill : MemoLinesOnSale(memo.Lines, lines)
+                Lines = fromTill.Count > 0 ? fromTill : MemoLinesOnSale(part.Lines, lines)
             });
 
             if (!memosBySale.TryGetValue(saleId, out var counted))
                 memosBySale[saleId] = counted = [];
-            counted.Add(memo.MemoDocEntry!.Value);
+            counted.Add(memo.DocEntry);
         }
 
         foreach (var credit in tillCredits)
@@ -462,12 +527,36 @@ public static class SaleCredits
             .ToLookup(line => line.SaleId);
     }
 
-    /// <summary>Each live SAP memo against the given invoices, one part per memo and invoice.</summary>
+    /// <summary>Which of the given sales were rung up in US dollars.</summary>
+    private static async Task<HashSet<int>> ReadDollarSalesAsync(
+        ApplicationDbContext db, IEnumerable<int> saleIds, CancellationToken ct)
+    {
+        var ids = saleIds.Distinct().ToList();
+        if (ids.Count == 0)
+            return [];
+
+        return (await db.DesktopSales
+                .AsNoTracking()
+                .Where(sale => ids.Contains(sale.Id))
+                .Select(sale => new { sale.Id, sale.Currency })
+                .ToListAsync(ct))
+            .Where(sale => CurrencyTaxCodes.IsUsd(sale.Currency))
+            .Select(sale => sale.Id)
+            .ToHashSet();
+    }
+
+    /// <summary>Whether two codes name one currency, however each is spelled; a blank one is US dollars.</summary>
+    private static bool SameCurrency(string? left, string? right) =>
+        CurrencyTaxCodes.IsUsd(left) || CurrencyTaxCodes.IsUsd(right)
+            ? CurrencyTaxCodes.IsUsd(left) && CurrencyTaxCodes.IsUsd(right)
+            : SapCurrencyCodes.ToSapCode(left!) == SapCurrencyCodes.ToSapCode(right!);
+
+    /// <summary>Each live SAP memo against the given invoices, one per memo and invoice.</summary>
     /// <remarks>
     /// Summed from the lines based on that invoice rather than taken from the memo's total, because one
     /// memo can credit lines from several invoices.
     /// </remarks>
-    private static async Task<List<CreditPart>> ReadMemosAsync(
+    private static async Task<List<Memo>> ReadMemosAsync(
         ApplicationDbContext db,
         List<int> invoiceDocEntries,
         CancellationToken ct)
@@ -486,27 +575,20 @@ public static class SaleCredits
                 Invoice = line.BaseEntry!.Value,
                 line.CreditNoteDocEntry,
                 line.CreditNote.SapDocNum,
-                line.BaseLine,
-                line.ItemCode,
-                line.LineTotal,
-                line.VatSum
+                line.CreditNote.DocCurrency,
+                Line = new MemoLine(
+                    line.BaseLine, line.ItemCode, line.LineTotal, line.VatSum, line.LineTotalFc, line.VatSumFc)
             })
             .ToListAsync(ct);
 
         return lines
             .GroupBy(line => (line.Invoice, line.CreditNoteDocEntry))
-            .Select(memo => new CreditPart(
+            .Select(memo => new Memo(
                 memo.Key.Invoice,
                 memo.Key.CreditNoteDocEntry,
-                memo.Sum(line => Math.Abs(line.LineTotal + line.VatSum)),
-                memo.First().SapDocNum.ToString(CultureInfo.InvariantCulture),
-                memo.Select(line => new CreditedLine(
-                        line.BaseLine,
-                        line.ItemCode,
-                        null,
-                        Math.Abs(line.LineTotal + line.VatSum),
-                        Math.Abs(line.LineTotal)))
-                    .ToList()))
+                memo.First().SapDocNum,
+                memo.First().DocCurrency,
+                memo.Select(line => line.Line).ToList()))
             .ToList();
     }
 
@@ -523,7 +605,8 @@ public static class SaleCredits
                         .Distinct(StringComparer.Ordinal)
                         .ToList())
                 {
-                    Lines = document.SelectMany(part => part.Lines).ToList()
+                    Lines = document.SelectMany(part => part.Lines).ToList(),
+                    IsInDocumentCurrency = document.All(part => part.InDocumentCurrency)
                 });
 
     /// <param name="Invoice">The document the credit is against: an invoice DocEntry or a sale id.</param>
@@ -532,5 +615,57 @@ public static class SaleCredits
     /// <param name="Number">The number a person would quote the credit by.</param>
     /// <param name="Lines">What the credit gave back of each line, where it can be tied to one.</param>
     private sealed record CreditPart(
-        int Invoice, int? MemoDocEntry, decimal Amount, string Number, IReadOnlyList<CreditedLine> Lines);
+        int Invoice, int? MemoDocEntry, decimal Amount, string Number, IReadOnlyList<CreditedLine> Lines)
+    {
+        /// <summary>Whether the amounts are in the currency they were asked for in.</summary>
+        public bool InDocumentCurrency { get; init; } = true;
+    }
+
+    /// <summary>One SAP memo's lines against one invoice, in both of the currencies SAP booked them in.</summary>
+    /// <param name="Invoice">The DocEntry of the invoice the lines reverse.</param>
+    /// <param name="DocEntry">The memo's own DocEntry.</param>
+    /// <param name="DocNum">The memo's number, as a person would quote it.</param>
+    /// <param name="Currency">The memo's currency.</param>
+    /// <param name="Lines">The memo's lines based on that invoice.</param>
+    private sealed record Memo(int Invoice, int DocEntry, int DocNum, string? Currency, IReadOnlyList<MemoLine> Lines)
+    {
+        /// <summary>The credit at SAP's local figures, which are US dollars on every memo.</summary>
+        public CreditPart InDollars() => Part(Lines.Select(line => (line, line.Net, line.Vat)).ToList());
+
+        /// <summary>
+        /// The credit in <paramref name="currency"/>, at the figures SAP booked. Where the memo has none in
+        /// that currency, its dollars with <see cref="CreditPart.InDocumentCurrency"/> false.
+        /// </summary>
+        public CreditPart In(string? currency)
+        {
+            if (CurrencyTaxCodes.IsUsd(currency))
+                return InDollars();
+
+            // A line of nothing is nothing in any currency, and SAP sends no foreign figure for one.
+            var stated = Lines
+                .Select(line => (
+                    line,
+                    Net: line.NetFc ?? (line.Net == 0m ? 0m : null),
+                    Vat: line.VatFc ?? (line.Vat == 0m ? 0m : null)))
+                .ToList();
+
+            return SameCurrency(Currency, currency) && stated.All(line => line.Net is not null && line.Vat is not null)
+                ? Part(stated.Select(line => (line.line, line.Net!.Value, line.Vat!.Value)).ToList())
+                : InDollars() with { InDocumentCurrency = false };
+        }
+
+        private CreditPart Part(IReadOnlyCollection<(MemoLine Line, decimal Net, decimal Vat)> amounts) => new(
+            Invoice,
+            DocEntry,
+            amounts.Sum(line => Math.Abs(line.Net + line.Vat)),
+            DocNum.ToString(CultureInfo.InvariantCulture),
+            amounts
+                .Select(line => new CreditedLine(
+                    line.Line.BaseLine, line.Line.ItemCode, null, Math.Abs(line.Net + line.Vat), Math.Abs(line.Net)))
+                .ToList());
+    }
+
+    /// <summary>A memo line's net and VAT in US dollars, and in the memo's own currency where it has one.</summary>
+    private sealed record MemoLine(
+        int? BaseLine, string? ItemCode, decimal Net, decimal Vat, decimal? NetFc, decimal? VatFc);
 }
