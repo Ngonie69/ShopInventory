@@ -92,6 +92,17 @@ public sealed class SapCreditNoteLineSnapshotEntity
     [Column(TypeName = "decimal(18,2)")]
     public decimal VatSum { get; set; }
 
+    /// <summary>
+    /// <see cref="LineTotal"/> in the memo's own currency, as SAP booked it. Null on a USD memo, which has
+    /// no second figure, and on a foreign one not read since the projection began keeping it.
+    /// </summary>
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal? LineTotalFc { get; set; }
+
+    /// <summary><see cref="VatSum"/> in the memo's own currency; null where <see cref="LineTotalFc"/> is.</summary>
+    [Column(TypeName = "decimal(18,2)")]
+    public decimal? VatSumFc { get; set; }
+
     [MaxLength(500)]
     public string? CreditReason { get; set; }
 

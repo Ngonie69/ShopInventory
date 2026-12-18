@@ -137,6 +137,12 @@ public class SapCustomerFanOutTests
 
         var select = Uri.UnescapeDataString(Assert.Single(sap.Urls)).Split("$select=")[1].Split('&')[0];
         Assert.Contains("U_Van_saleorder", select.Split(','));
+
+        // What puts a ZiG invoice in ZiG on the till. Its two siblings are not proven on Invoices, and one
+        // unknown name fails the read for every shop: see SapDocumentQueryTests before adding them.
+        Assert.Contains("DocTotalFc", select.Split(','));
+        Assert.DoesNotContain("VatSumFc", select.Split(','));
+        Assert.DoesNotContain("PaidToDateFC", select.Split(','));
         Assert.Equal("KEF-FAC-20260930-ABC", Assert.Single(invoices).U_Van_saleorder);
     }
 

@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace ShopInventory.Models;
 
-public class Invoice
+public class Invoice : ISapDocumentAmounts
 {
     [JsonPropertyName("DocEntry")]
     public int DocEntry { get; set; }
@@ -39,6 +39,13 @@ public class Invoice
     [JsonPropertyName("VatSum")]
     public decimal VatSum { get; set; }
 
+    /// <summary>
+    /// The tax in the document's own currency. <see cref="VatSum"/> is in local currency (USD). Filled only
+    /// by a read of the whole invoice; no <c>$select</c> names it.
+    /// </summary>
+    [JsonPropertyName("VatSumFc")]
+    public decimal? VatSumFc { get; set; }
+
     [JsonPropertyName("DocCurrency")]
     public string? DocCurrency { get; set; }
 
@@ -64,6 +71,13 @@ public class Invoice
     [JsonPropertyName("PaidToDate")]
     public decimal PaidToDate { get; set; }
 
+    /// <summary>
+    /// What has been paid, in the document's own currency. <see cref="PaidToDate"/> is in local
+    /// currency (USD). Filled only by a read of the whole invoice; no <c>$select</c> names it.
+    /// </summary>
+    [JsonPropertyName("PaidToDateFC")]
+    public decimal? PaidToDateFC { get; set; }
+
     [JsonPropertyName("SalesPersonCode")]
     public int? SalesPersonCode { get; set; }
 
@@ -86,9 +100,17 @@ public class Invoice
     [Required(ErrorMessage = "At least one document line is required")]
     [MinLength(1, ErrorMessage = "At least one document line is required")]
     public List<InvoiceLine>? DocumentLines { get; set; }
+
+    // Read through Common.Sales.SapDocumentAmounts. Nothing reads an invoice's header discount or rate.
+    decimal? ISapDocumentAmounts.DocTotal => DocTotal;
+    decimal? ISapDocumentAmounts.DocTotalFc => DocTotalFc;
+    decimal? ISapDocumentAmounts.VatSum => VatSum;
+    decimal? ISapDocumentAmounts.TotalDiscount => null;
+    decimal? ISapDocumentAmounts.TotalDiscountFC => null;
+    decimal? ISapDocumentAmounts.DocRate => null;
 }
 
-public class InvoiceLine
+public class InvoiceLine : ISapDocumentLineAmounts
 {
     [JsonPropertyName("LineNum")]
     public int LineNum { get; set; }
@@ -145,6 +167,19 @@ public class InvoiceLine
 
     [JsonPropertyName("LineTotal")]
     public decimal LineTotal { get; set; }
+
+    /// <summary>
+    /// <see cref="LineTotal"/> in the document's own currency; zero or absent on a USD invoice. Lines come
+    /// back whole whatever the header <c>$select</c> names, so this needs no select of its own.
+    /// </summary>
+    [JsonPropertyName("RowTotalFC")]
+    public decimal? RowTotalFC { get; set; }
+
+    /// <summary><see cref="GrossTotal"/> in the document's own currency; zero or absent on a USD invoice.</summary>
+    [JsonPropertyName("GrossTotalFC")]
+    public decimal? GrossTotalFC { get; set; }
+
+    decimal? ISapDocumentLineAmounts.LineTotal => LineTotal;
 
     [JsonPropertyName("WarehouseCode")]
     public string? WarehouseCode { get; set; }

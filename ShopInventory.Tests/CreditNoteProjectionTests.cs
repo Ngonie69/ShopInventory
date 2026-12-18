@@ -485,6 +485,117 @@ public sealed class CreditNoteProjectionTests : IDisposable
         Assert.Equal(1, sap.Reconciliations);
     }
 
+    [Fact]
+    public async Task A_ZiG_memo_line_is_stored_in_both_of_the_currencies_SAP_booked_it_in()
+    {
+        await CreateService().UpsertAsync([ZigMemo(7001)]);
+        _context.ChangeTracker.Clear();
+
+        var line = await _context.SapCreditNoteLineSnapshots.SingleAsync();
+        Assert.Equal((12.50m, 1.94m), (line.LineTotal, line.VatSum));
+        Assert.Equal(((decimal?)400m, (decimal?)62m), (line.LineTotalFc, line.VatSumFc));
+
+        // Read back unchanged, it is not rewritten.
+        _context.ChangeTracker.Clear();
+        _commands.Clear();
+        await CreateService().UpsertAsync([ZigMemo(7001)]);
+        Assert.Empty(_commands.Writes());
+    }
+
+    [Fact]
+    public async Task A_dollar_memo_line_has_no_second_figure()
+    {
+        // SAP sends the foreign fields as zero, not absent, on a local-currency document.
+        var memo = SapMemo(7001, net: 0.75m, gross: 0.87m);
+        memo.DocumentLines![0].RowTotalFC = 0m;
+        memo.DocumentLines[0].GrossTotalFC = 0m;
+
+        await CreateService().UpsertAsync([memo]);
+        _context.ChangeTracker.Clear();
+
+        var line = await _context.SapCreditNoteLineSnapshots.SingleAsync();
+        Assert.Equal((0.75m, 0.12m), (line.LineTotal, line.VatSum));
+        Assert.Null(line.LineTotalFc);
+        Assert.Null(line.VatSumFc);
+    }
+
+    [Fact]
+    public async Task Older_ZiG_memos_are_read_again_for_their_ZiG_figures_newest_first_and_once()
+    {
+        // What production holds on the day this ships: a full batch and a bit of ZiG memos with dollars only,
+        // none of which has moved, so no poll and no reconciliation would read them again.
+        const int count = CreditNoteProjectionSyncService.ForeignFiguresBatchSize + 5;
+        var sap = new FakeCreditNoteSap { PollsNothing = true };
+        for (var docEntry = 1; docEntry <= count; docEntry++)
+        {
+            SeedSnapshot(docEntry, docEntry + 2000, new DateTime(2025, 1, 1), 14.44m, 1.94m, "bost_Close", false, null);
+            _context.SapCreditNoteLineSnapshots.Add(new SapCreditNoteLineSnapshotEntity
+            {
+                CreditNoteDocEntry = docEntry, BaseType = 13, BaseEntry = 101, LineTotal = 12.50m, VatSum = 1.94m
+            });
+
+            // SAP gives no ZiG figure for one of them. It is asked once and left.
+            var memo = ZigMemo(docEntry);
+            if (docEntry == 3)
+            {
+                memo.DocTotalFc = 0m;
+            }
+
+            sap.Put(memo, "09:00:00");
+        }
+
+        foreach (var entry in _context.ChangeTracker.Entries<SapCreditNoteSnapshotEntity>())
+        {
+            entry.Entity.DocCurrency = "ZiG";
+        }
+
+        // A dollar memo is nobody's business here.
+        SeedSnapshot(count + 1, 9999, new DateTime(2025, 1, 1), 10m, 0m, "bost_Close", false, null);
+        _context.SapCreditNoteLineSnapshots.Add(new SapCreditNoteLineSnapshotEntity
+        {
+            CreditNoteDocEntry = count + 1, BaseType = 13, BaseEntry = 101, LineTotal = 10m
+        });
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+        SeedSweepCheckpoint();
+        var service = CreateSweepService(sap);
+
+        for (var sweep = 0; sweep < 4; sweep++)
+        {
+            await service.SyncAsync();
+            _context.ChangeTracker.Clear();
+        }
+
+        Assert.Equal(2, sap.Fetched.Count);
+        Assert.Equal(Enumerable.Range(6, count - 5), sap.Fetched[0]);
+        Assert.Equal(Enumerable.Range(1, 5), sap.Fetched[1]);
+
+        var lines = await _context.SapCreditNoteLineSnapshots.ToDictionaryAsync(line => line.CreditNoteDocEntry);
+        Assert.Null(lines[3].LineTotalFc);
+        Assert.Null(lines[count + 1].LineTotalFc);
+        Assert.All(
+            lines.Values.Where(line => line.CreditNoteDocEntry != 3 && line.CreditNoteDocEntry <= count),
+            line => Assert.Equal(((decimal?)400m, (decimal?)62m), (line.LineTotalFc, line.VatSumFc)));
+    }
+
+    /// <summary>A ZiG memo as the Service Layer sends it, booked at 32: ZiG 462.00, US$14.44.</summary>
+    private static SAPCreditNote ZigMemo(int docEntry)
+    {
+        var memo = SapDocument(docEntry, total: 14.44m);
+        memo.DocCurrency = "ZiG";
+        memo.DocTotalFc = 462m;
+        memo.VatSum = 1.94m;
+        memo.DocumentLines =
+        [
+            new SAPCreditNoteLine
+            {
+                LineNum = 0, BaseType = 13, BaseEntry = 101,
+                LineTotal = 12.50m, GrossTotal = 14.44m, RowTotalFC = 400m, GrossTotalFC = 462m
+            }
+        ];
+        return memo;
+    }
+
     /// <summary>Records the sync state and checkpoint that let the projection answer reads.</summary>
     private void MarkProjectionReadyForReads()
     {
@@ -650,6 +761,9 @@ public sealed class CreditNoteProjectionTests : IDisposable
 
         public int Polls { get; set; }
 
+        /// <summary>Every document SAP holds is an old one, so the version poll reports none of them.</summary>
+        public bool PollsNothing { get; init; }
+
         public bool AnswersReconciliation { get; set; }
 
         public int Reconciliations { get; private set; }
@@ -671,6 +785,11 @@ public sealed class CreditNoteProjectionTests : IDisposable
         private Task<List<SAPCreditNote>> Poll()
         {
             Polls++;
+            if (PollsNothing)
+            {
+                return Task.FromResult(new List<SAPCreditNote>());
+            }
+
             return Task.FromResult(_documents.Values
                 .Select(entry => new SAPCreditNote
                 {

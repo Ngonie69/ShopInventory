@@ -18,6 +18,20 @@ otherwise be surprised.
 
 ### Added
 
+- **`amountsCurrency` on `GET /api/DesktopIntegration/invoices/customer/{cardCode}` and
+  `GET /api/DesktopIntegration/invoices/{docEntry}`, and ZiG credits on ZiG sales.** Both routes sent a ZiG
+  invoice's `docTotal`, `vatSum`, `paidToDate` and line totals as SAP's US dollar figures beside `docCurrency:
+  "ZiG"`. They are now in ZiG, credits included, and `amountsCurrency` names the currency; it is absent when
+  the amounts are dollars, so a dollar invoice is unchanged. `creditedAmount` on
+  `GET /api/DesktopIntegration/sales`, and the credits in the sales reports, counted a SAP credit memo against
+  a ZiG sale in dollars; they count it in ZiG. The credit-memo projection keeps each foreign memo's own
+  figures for this, in two nullable columns (migration `AddCreditNoteLineForeignAmounts`, applied at startup).
+  **After deploying, the projection job reads the older ZiG memos again by itself, 200 a sweep every two
+  minutes, newest first.** Until it logs `now holds every foreign-currency memo in its own currency`, a ZiG
+  invoice carrying an unread memo comes without `amountsCurrency`, and a ZiG sale carrying one that no till
+  credit raised shows the memo's number with nothing credited. **Deploy this, and let that finish, before
+  giving any shop a ZiG account.**
+
 - **Split payments at the shop till: `payments` on `POST /api/DesktopIntegration/sales`, `payments` on
   every sale in `GET /api/DesktopIntegration/sales`, and `GET /api/DesktopIntegration/sales/payment-options`.**
   A shop till sale may be paid with 2–20 tenders: header `paymentMethod: "Split"`, `paymentReference:

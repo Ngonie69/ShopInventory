@@ -3339,6 +3339,13 @@ the queue routes track.
 | POST | `/api/DesktopIntegration/sales-orders/convert-to-invoice` | Convert a sales order |
 | POST | `/api/DesktopIntegration/fiscal-transactions` | Sync a fiscal transaction back to the local projection |
 
+`invoices/{docEntry}` and `invoices/customer/{cardCode}`, the till's two reads, send a foreign-currency
+invoice in its own currency and say so in **`amountsCurrency`** (`"ZiG"`): every amount on it — header, lines,
+`creditedAmount` on both — is then in that currency. The field is absent when the amounts are SAP's local
+figures, US dollars: on every dollar invoice, and on a ZiG one with any amount that could not be stated in
+ZiG. A client that cannot convert must not show the amounts of an invoice whose `docCurrency` is not US
+dollars without it. The other invoice reads never send it, and their amounts are dollars.
+
 The PDF route takes the QR payload as a **query parameter** rather than composing it — the desktop
 already holds the fiscalised receipt and passes what it was given.
 
