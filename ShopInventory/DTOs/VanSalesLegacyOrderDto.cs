@@ -16,6 +16,11 @@ public class VanSalesLegacyOrderDto
     [JsonPropertyName("type")]
     public string Type { get; set; } = string.Empty;
 
+    /// <summary>
+    /// The currency of the amounts here. On an invoice always US dollars, whatever currency it was raised in:
+    /// the handset shows, adds up and prints every amount as dollars. <see cref="DocCurrency"/> is the one it
+    /// was raised in.
+    /// </summary>
     [JsonPropertyName("currency")]
     public string Currency { get; set; } = string.Empty;
 
@@ -124,6 +129,36 @@ public class VanSalesLegacyOrderDto
     /// <summary>The numbers of the credits behind <see cref="Credited"/>, comma-separated; empty when none.</summary>
     [JsonPropertyName("credit_notes")]
     public string CreditNotes { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The currency a foreign invoice was raised in, "ZiG", and the promise that every <c>doc_</c> amount on it
+    /// and on its lines is in that currency. Absent on a dollar invoice, on a sales order, and on a foreign
+    /// invoice with any amount that could not be stated in its own currency; none of the other <c>doc_</c>
+    /// amounts is sent then either, and the dollar ones are all there is.
+    /// </summary>
+    /// <remarks>
+    /// Beside the dollar amounts rather than in place of them. Handsets up to release 2.1.6 show every amount
+    /// with a "$" and add all invoices into one takings figure, so they have to go on being sent dollars, and
+    /// they ignore a field they do not know.
+    /// </remarks>
+    [JsonPropertyName("doc_currency")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? DocCurrency { get; set; }
+
+    /// <summary><see cref="Price"/> in <see cref="DocCurrency"/>.</summary>
+    [JsonPropertyName("doc_price")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? DocPrice { get; set; }
+
+    /// <summary><see cref="Gross"/> in <see cref="DocCurrency"/>.</summary>
+    [JsonPropertyName("doc_gross")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? DocGross { get; set; }
+
+    /// <summary><see cref="Credited"/> in <see cref="DocCurrency"/>; 0 when nothing has been.</summary>
+    [JsonPropertyName("doc_credited")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? DocCredited { get; set; }
 
     [JsonPropertyName("status")]
     public int Status { get; set; }

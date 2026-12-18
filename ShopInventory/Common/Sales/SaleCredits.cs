@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using ShopInventory.Data;
 using ShopInventory.Features.DesktopCreditNotes;
+using ShopInventory.Models;
 using ShopInventory.Models.Entities;
 
 namespace ShopInventory.Common.Sales;
@@ -31,6 +32,12 @@ public sealed record SaleCredit(decimal Amount, IReadOnlyList<string> Numbers)
     /// in it; the amounts are then not to be shown beside the invoice's. The other reads do not set it.
     /// </summary>
     public bool IsInDocumentCurrency { get; init; } = true;
+
+    /// <summary>
+    /// On an answer from <see cref="SaleCredits.ForInvoicesInDollarsAsync"/>, the credits that could not be
+    /// stated in dollars: named in <see cref="Numbers"/> and counted at nothing. The other reads do not set it.
+    /// </summary>
+    public IReadOnlyList<string> UncountedNumbers { get; init; } = [];
 
     /// <summary>Whether this credit gives back the whole of <paramref name="total"/>, to the cent.</summary>
     public bool Covers(decimal total) => Amount > 0m && Amount >= Math.Abs(total) - 0.01m;
@@ -83,21 +90,49 @@ public sealed record InvoiceLineCredit(decimal Quantity, decimal Amount);
 /// local figures, US dollars on every memo, and on a foreign memo its own (<c>LineTotalFc</c>). So each read
 /// says which it answers in, and it has to be the one the caller nets against: <see cref="ForSalesAsync"/> the
 /// sale's currency, <see cref="ForInvoicesInDocumentCurrencyAsync"/> the invoice's, and
-/// <see cref="ForInvoicesAsync"/> SAP's dollars, for the van history, which lists invoices at those.
+/// <see cref="ForInvoicesInDollarsAsync"/> dollars, for the van history, which lists invoices at those.
+/// <see cref="ForInvoicesAsync"/> converts nothing: it is right for dollar invoices, and on a foreign one it
+/// can add a till credit in that currency to a memo in dollars.
 /// </para>
 /// </remarks>
 public static class SaleCredits
 {
     /// <summary>
     /// The credits against each SAP invoice, by invoice DocEntry, with the lines they gave back. Invoices
-    /// with none are absent. SAP memos count at SAP's local figures, US dollars: for a caller that lists the
-    /// invoices at theirs.
+    /// with none are absent. SAP memos count at SAP's local figures, US dollars, and till credits as they were
+    /// recorded, in their sale's currency.
     /// </summary>
     public static Task<Dictionary<int, SaleCredit>> ForInvoicesAsync(
         ApplicationDbContext db,
         IEnumerable<int> invoiceDocEntries,
         CancellationToken ct) =>
-        ReadForInvoicesAsync(db, invoiceDocEntries.Distinct().ToList(), currencies: null, ct);
+        ReadForInvoicesAsync(db, invoiceDocEntries.Distinct().ToList(), currencies: null, dollarsOf: null, ct);
+
+    /// <summary>
+    /// The same credits with every amount in US dollars, for a caller that lists the invoices at SAP's local
+    /// figures whatever their currency.
+    /// </summary>
+    /// <remarks>
+    /// A memo counts at the dollars SAP booked it at. A till credit SAP does not hold yet, on a foreign invoice,
+    /// is converted at that invoice's own ratio of its two totals, so one that gives back the whole invoice comes
+    /// to the whole of its dollar total. One that cannot be converted keeps its number, counts no money and is
+    /// named in <see cref="SaleCredit.UncountedNumbers"/>: its figure read as dollars would be many times what
+    /// was given back. A dollar invoice's credits count exactly as <see cref="ForInvoicesAsync"/> counts them.
+    /// </remarks>
+    /// <param name="db">Where the memo projection and the till credits are.</param>
+    /// <param name="invoices">The invoices, read with <c>DocTotalFc</c>.</param>
+    /// <param name="ct">Cancels the read.</param>
+    public static Task<Dictionary<int, SaleCredit>> ForInvoicesInDollarsAsync(
+        ApplicationDbContext db,
+        IEnumerable<Invoice> invoices,
+        CancellationToken ct)
+    {
+        var byDocEntry = invoices
+            .DistinctBy(invoice => invoice.DocEntry)
+            .ToDictionary(invoice => invoice.DocEntry);
+
+        return ReadForInvoicesAsync(db, byDocEntry.Keys.ToList(), currencies: null, dollarsOf: byDocEntry, ct);
+    }
 
     /// <summary>
     /// The same credits with every amount in its invoice's own currency, for a caller that lists the invoices
@@ -117,13 +152,14 @@ public static class SaleCredits
             .DistinctBy(invoice => invoice.DocEntry)
             .ToDictionary(invoice => invoice.DocEntry, invoice => invoice.Currency);
 
-        return ReadForInvoicesAsync(db, currencies.Keys.ToList(), currencies, ct);
+        return ReadForInvoicesAsync(db, currencies.Keys.ToList(), currencies, dollarsOf: null, ct);
     }
 
     private static async Task<Dictionary<int, SaleCredit>> ReadForInvoicesAsync(
         ApplicationDbContext db,
         List<int> entries,
         IReadOnlyDictionary<int, string?>? currencies,
+        IReadOnlyDictionary<int, Invoice>? dollarsOf,
         CancellationToken ct)
     {
         if (entries.Count == 0)
@@ -171,7 +207,7 @@ public static class SaleCredits
             if (credit.SapDocEntry is { } memo && memosByInvoice[docEntry].Contains(memo))
                 continue;
 
-            parts.Add(new CreditPart(
+            var part = new CreditPart(
                 docEntry,
                 null,
                 credit.Amount,
@@ -179,10 +215,38 @@ public static class SaleCredits
                 TillCreditLines(credit.PlanJson, saleLines[credit.SaleId].ToList(), perSaleInvoice: credit.SaleInvoice is not null))
             {
                 InDocumentCurrency = currencies is null || SameCurrency(credit.Currency, currencies[docEntry])
-            });
+            };
+
+            parts.Add(dollarsOf is null ? part : InDollars(part, credit.Currency, dollarsOf[docEntry]));
         }
 
         return Summarise(parts);
+    }
+
+    /// <summary>
+    /// A till credit in US dollars, at the rate of the invoice it is against; with no money and
+    /// <see cref="CreditPart.Uncounted"/> set when it is in a currency that invoice gives no rate for.
+    /// </summary>
+    /// <remarks>
+    /// Nothing on a dollar invoice is converted, whatever the credit says: a credit is in its sale's currency,
+    /// and a sale SAP holds as a dollar invoice was made in dollars.
+    /// </remarks>
+    private static CreditPart InDollars(CreditPart part, string? currency, Invoice invoice)
+    {
+        if (CurrencyTaxCodes.IsUsd(invoice.DocCurrency) || CurrencyTaxCodes.IsUsd(currency))
+            return part;
+
+        if (!SameCurrency(currency, invoice.DocCurrency) || invoice.DocTotal <= 0m || invoice.DocTotalFc <= 0m)
+            return part with { Amount = 0m, Lines = [], Uncounted = true };
+
+        return part with
+        {
+            Amount = Dollars(part.Amount),
+            Lines = part.Lines.Select(line => line with { Amount = Dollars(line.Amount) }).ToList()
+        };
+
+        decimal Dollars(decimal amount) =>
+            Math.Round(amount * invoice.DocTotal / invoice.DocTotalFc, 2, MidpointRounding.AwayFromZero);
     }
 
     /// <summary>
@@ -606,7 +670,8 @@ public static class SaleCredits
                         .ToList())
                 {
                     Lines = document.SelectMany(part => part.Lines).ToList(),
-                    IsInDocumentCurrency = document.All(part => part.InDocumentCurrency)
+                    IsInDocumentCurrency = document.All(part => part.InDocumentCurrency),
+                    UncountedNumbers = document.Where(part => part.Uncounted).Select(part => part.Number).ToList()
                 });
 
     /// <param name="Invoice">The document the credit is against: an invoice DocEntry or a sale id.</param>
@@ -619,6 +684,9 @@ public static class SaleCredits
     {
         /// <summary>Whether the amounts are in the currency they were asked for in.</summary>
         public bool InDocumentCurrency { get; init; } = true;
+
+        /// <summary>Whether the credit's money was left out because it could not be stated in dollars.</summary>
+        public bool Uncounted { get; init; }
     }
 
     /// <summary>One SAP memo's lines against one invoice, in both of the currencies SAP booked them in.</summary>

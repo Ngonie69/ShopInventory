@@ -252,11 +252,17 @@ public sealed class GetVanSalesOrderHistoryHandler(
             cancellationToken);
 
         // Credits are raised in the office, never on the handset, so this is the only way the van learns
-        // that an invoice it sold has been given back — and its day's takings with it.
-        var creditByDocEntry = await SaleCredits.ForInvoicesAsync(
-            db,
-            invoices.Select(invoice => invoice.DocEntry),
-            cancellationToken);
+        // that an invoice it sold has been given back — and its day's takings with it. In dollars, for
+        // the amounts every handset reads: see MapLegacyInvoice.
+        var creditByDocEntry = await SaleCredits.ForInvoicesInDollarsAsync(db, invoices, cancellationToken);
+        LogUncountedCredits(invoices, creditByDocEntry);
+
+        // And a ZiG invoice in ZiG as well, credits included, for a handset that can show it.
+        var inOwnCurrency = (await TillInvoices.ReadAsync(
+                db,
+                invoices.Where(invoice => !CurrencyTaxCodes.IsUsd(invoice.DocCurrency)).ToList(),
+                cancellationToken))
+            .ToDictionary(invoice => invoice.DocEntry);
 
         LogInvoiceHistoryRead(userId, sapFromDate, sapToDate, read, sapElapsed, Stopwatch.GetElapsedTime(localStarted));
 
@@ -265,7 +271,8 @@ public sealed class GetVanSalesOrderHistoryHandler(
                 invoice,
                 latestFiscalByDocNum.GetValueOrDefault(invoice.DocNum),
                 saleByDocNum.GetValueOrDefault(invoice.DocNum),
-                creditByDocEntry.GetValueOrDefault(invoice.DocEntry)))
+                creditByDocEntry.GetValueOrDefault(invoice.DocEntry),
+                inOwnCurrency.GetValueOrDefault(invoice.DocEntry)))
             .OrderByDescending(order => VanSalesCompatibilityMapper.ParseLegacyDate(order.Timestamps.CreateDate) ?? DateTime.MinValue)
             .ThenByDescending(order => order.Id)
             .ToList();
@@ -384,6 +391,29 @@ public sealed class GetVanSalesOrderHistoryHandler(
             read.AddedSinceLastRead,
             localElapsed.TotalMilliseconds,
             read.ReadWholeBehind);
+    }
+
+    /// <summary>
+    /// Says which credits the handset is sent no money for, because they could not be stated in dollars. The
+    /// invoice then shows as if they had not been raised, which nobody looking at it can tell.
+    /// </summary>
+    private void LogUncountedCredits(
+        IReadOnlyCollection<Invoice> invoices,
+        IReadOnlyDictionary<int, SaleCredit> creditByDocEntry)
+    {
+        foreach (var invoice in invoices)
+        {
+            if (creditByDocEntry.TryGetValue(invoice.DocEntry, out var credit) && credit.UncountedNumbers.Count > 0)
+            {
+                logger.LogWarning(
+                    "Invoice {DocNum} in {Currency} was listed for a van without the amount of credit {CreditNumbers}, which could not be stated in US dollars: SAP gives the invoice as {DocTotal} and {DocTotalFc} in its own currency",
+                    invoice.DocNum,
+                    invoice.DocCurrency,
+                    string.Join(", ", credit.UncountedNumbers),
+                    invoice.DocTotal,
+                    invoice.DocTotalFc);
+            }
+        }
     }
 
     /// <summary>The SAP half of an invoice history, and how much of it SAP was asked for.</summary>
