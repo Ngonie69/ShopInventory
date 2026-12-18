@@ -126,6 +126,9 @@ public sealed class StockAndInvoiceWebhookEventTests
 
         var handler = new CreateGoodsReceiptPurchaseOrderHandler(
             sap,
+            // No key on the request, so the create never reaches the store.
+            StubProxy.For<ShopInventory.Common.Idempotency.IIdempotencyRequestStore>((method, _) =>
+                throw new InvalidOperationException($"{method.Name} was not expected.")),
             notifications,
             NullLogger<CreateGoodsReceiptPurchaseOrderHandler>.Instance);
 

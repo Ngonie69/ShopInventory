@@ -12,6 +12,7 @@
 @inject IJSRuntime JS
 @inject AuthenticationStateProvider AuthStateProvider
 @inject IAuditService AuditService
+@inject ILocalStorageService LocalStorage
 @implements IDisposable
 @rendermode InteractiveServer
 
@@ -110,6 +111,8 @@
         </div>
 
         <!-- ── Alerts ─────────────────────────────────────────────────── -->
+        <DraftRestoredNotice Prefix="tfm" Message="@draftNotice" Disabled="@isSubmitting"
+                             OnDiscard="DiscardRestoredDraft" OnDismiss="() => draftNotice = null" />
         @if (!string.IsNullOrEmpty(successMessage))
         {
             <div class="tfm-alert is-ok" role="status">
@@ -717,7 +720,14 @@
 
     // Stable idempotency key for this transfer entry; reused across retries so a lost-response
     // retry is deduplicated. The page navigates away on success, so each new transfer gets a fresh key.
-    private readonly string clientRequestId = Guid.NewGuid().ToString("N");
+    // Saved with the draft, so a resubmit after a reload mid-post is deduplicated too.
+    private string clientRequestId = Guid.NewGuid().ToString("N");
+
+    // Draft persistence: the form is written to the browser after each change, so a reload after
+    // the circuit is lost does not lose the transfer. See FormDraft.
+    private const string DraftForm = "inventory-transfer";
+    private FormDraftStore<TransferDraft>? draftStore;
+    private string? draftNotice;
 
     private List<WarehouseDto> cachedWarehouses = new();
     private List<NocturnePickerOption> warehouseOptions = new();
@@ -1003,11 +1013,176 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (!firstRender && draftStore is not null)
+        {
+            var draft = CurrentDraft();
+            await draftStore.SaveAsync(draft, draft.IsEmpty);
+        }
+
         if (firstRender && !_hasLoadedData)
         {
             _hasLoadedData = true;
             await LoadInitialDataAsync();
+
+            var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+            var store = new FormDraftStore<TransferDraft>(LocalStorage, Logger, DraftForm, authState.User);
+            await ApplyDraftAsync(await store.RestoreAsync());
+            store.Accept(CurrentDraft());
+            draftStore = store;
+
             StateHasChanged();
+        }
+    }
+
+    private TransferDraft CurrentDraft() => new()
+    {
+        Sources = sources.Select(w => w.WarehouseCode!).ToList(),
+        Destinations = destinations.Select(w => w.WarehouseCode!).ToList(),
+        DocDate = docDate,
+        DueDate = dueDate,
+        Comments = comments,
+        Reason = transferReason,
+        ClientRequestId = clientRequestId,
+        Lines = lines
+            .Where(l => !string.IsNullOrWhiteSpace(l.ItemCode) || !string.IsNullOrWhiteSpace(l.QuantityText))
+            .Select(l => new TransferDraft.Line
+            {
+                ItemCode = l.ItemCode,
+                Quantity = l.Quantity,
+                QuantityText = l.QuantityText,
+                UoMCode = l.UoMCode,
+                FromWarehouse = l.FromWarehouseCode,
+                ToWarehouse = l.ToWarehouseCode,
+                SourcePickedByHand = l.SourcePickedByHand
+            })
+            .ToList()
+    };
+
+    private async Task ApplyDraftAsync(FormDraft.Restored<TransferDraft>? restored)
+    {
+        if (restored is null || restored.State.IsEmpty)
+        {
+            return;
+        }
+
+        var draft = restored.State;
+        docDate = draft.DocDate ?? docDate;
+        dueDate = draft.DueDate;
+        comments = draft.Comments;
+        transferReason = draft.Reason;
+        if (!string.IsNullOrWhiteSpace(draft.ClientRequestId))
+        {
+            clientRequestId = draft.ClientRequestId;
+        }
+
+        // A warehouse no longer in the list stays unchosen, and the operator picks again. The draft's
+        // sources replace the one chosen for a stock controller, unless it saved none.
+        var restoredSources = WarehousesFor(draft.Sources);
+        if (restoredSources.Count > 0)
+        {
+            foreach (var dropped in sources.Where(w => !restoredSources.Contains(w)).ToList())
+            {
+                stockRefresh?.Cancel(dropped.WarehouseCode!);
+                stockByWarehouse.Remove(dropped.WarehouseCode!);
+            }
+
+            sources.Clear();
+            sources.AddRange(restoredSources);
+        }
+
+        destinations.Clear();
+        destinations.AddRange(WarehousesFor(draft.Destinations));
+
+        lines = (draft.Lines ?? new()).Select(saved =>
+        {
+            var product = string.IsNullOrWhiteSpace(saved.ItemCode)
+                ? null
+                : cachedProducts.FirstOrDefault(p => string.Equals(p.ItemCode, saved.ItemCode, StringComparison.OrdinalIgnoreCase));
+            return new TransferLineItem
+            {
+                SelectedProduct = product,
+                ItemCode = saved.ItemCode,
+                Quantity = saved.Quantity,
+                QuantityText = saved.QuantityText,
+                UoMCode = saved.UoMCode ?? (string.IsNullOrWhiteSpace(product?.UoM) ? null : product!.UoM.Trim()),
+                FromWarehouseCode = saved.FromWarehouse,
+                ToWarehouseCode = saved.ToWarehouse,
+                SourcePickedByHand = saved.SourcePickedByHand
+            };
+        }).ToList();
+        if (lines.Count == 0)
+        {
+            lines.Add(new TransferLineItem());
+        }
+
+        // Stock figures belong to the moment they were read, so they are read again. A line whose
+        // warehouse is no longer on the transfer moves to one that is, as when one is removed.
+        foreach (var source in sources.Where(w => !stockByWarehouse.ContainsKey(w.WarehouseCode!)).ToList())
+        {
+            await LoadStockForWarehouseAsync(source.WarehouseCode!);
+        }
+
+        NormalizeLineWarehouses();
+        foreach (var line in lines.Where(l => l.SelectedProduct is not null))
+        {
+            ResetStock(line);
+            ApplyStockFromCache(line);
+            QueueStockRefresh(line);
+        }
+
+        await RefreshRoutePreviewAsync();
+
+        var lineCount = lines.Count(l => !string.IsNullOrWhiteSpace(l.ItemCode));
+        draftNotice = FormDraft.RestoredNotice("transfer", lineCount, restored.SavedAt);
+        Logger.LogInformation("Restored an inventory transfer draft with {LineCount} lines from {From} to {To}",
+            lineCount, string.Join(",", sources.Select(w => w.WarehouseCode)), string.Join(",", destinations.Select(w => w.WarehouseCode)));
+    }
+
+    private List<WarehouseDto> WarehousesFor(List<string>? codes) =>
+        (codes ?? new())
+            .Select(FindWarehouse)
+            .OfType<WarehouseDto>()
+            .DistinctBy(w => w.WarehouseCode, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+    private async Task DiscardRestoredDraft()
+    {
+        draftNotice = null;
+        ClearForm();
+        clientRequestId = Guid.NewGuid().ToString("N");
+        // As a fresh page would: a stock controller's own warehouse is chosen for them again.
+        await PreselectAssignedWarehouseAsync();
+    }
+
+    /// <summary>What Create Inventory Transfer keeps of a half-entered transfer. See FormDraft.</summary>
+    public sealed class TransferDraft
+    {
+        public List<string>? Sources { get; set; } = new();
+        public List<string>? Destinations { get; set; } = new();
+        public DateTime? DocDate { get; set; }
+        public DateTime? DueDate { get; set; }
+        public string? Comments { get; set; }
+        public string? Reason { get; set; }
+        public string? ClientRequestId { get; set; }
+        public List<Line>? Lines { get; set; } = new();
+
+        // The sources alone are not an entry: a stock controller's is chosen for them.
+        [System.Text.Json.Serialization.JsonIgnore]
+        public bool IsEmpty =>
+            (Destinations is null || Destinations.Count == 0)
+            && (Lines is null || Lines.Count == 0)
+            && string.IsNullOrWhiteSpace(Comments)
+            && string.IsNullOrWhiteSpace(Reason);
+
+        public sealed class Line
+        {
+            public string? ItemCode { get; set; }
+            public decimal Quantity { get; set; }
+            public string? QuantityText { get; set; }
+            public string? UoMCode { get; set; }
+            public string? FromWarehouse { get; set; }
+            public string? ToWarehouse { get; set; }
+            public bool SourcePickedByHand { get; set; }
         }
     }
 
@@ -1679,6 +1854,13 @@
                     successMessage = $"Transfer #{transfer?.DocNum} created successfully! Redirecting…";
                     Logger.LogInformation("Inventory transfer created: DocNum={DocNum}, DocEntry={DocEntry}",
                         transfer?.DocNum, transfer?.DocEntry);
+                }
+
+                if (draftStore is not null)
+                {
+                    var store = draftStore;
+                    draftStore = null;
+                    await store.ClearAsync();
                 }
 
                 await AuditService.LogAsync(AuditActions.CreateTransfer, "InventoryTransfer",
