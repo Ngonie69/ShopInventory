@@ -154,6 +154,41 @@ public sealed class MobileOrderCurrencyTests : IDisposable
         Assert.Equal("ZIG", (await ReloadAsync(created.Id)).Currency);
     }
 
+    /// <summary>
+    /// The office's own conversion takes no currency from its caller: the invoice is in the order's, at the
+    /// order's prices. The van's route is the one that can disagree (VanSalesConversionCurrencyTests).
+    /// </summary>
+    [Theory]
+    [InlineData("ZIG")]
+    [InlineData("USD")]
+    public async Task An_order_converted_on_the_web_is_invoiced_in_its_own_currency(string currency)
+    {
+        var order = new SalesOrderEntity
+        {
+            OrderNumber = "SO-WEB",
+            CardCode = ZigAccount,
+            Currency = currency,
+            Source = SalesOrderSource.Web,
+            Status = SalesOrderStatus.Approved,
+            SAPDocEntry = 501,
+            SAPDocNum = 9001,
+            DocTotal = 240m,
+            RowVersion = BitConverter.GetBytes(1L),
+            Lines = { new SalesOrderLineEntity { ItemCode = "ITEM-1", Quantity = 2m, UnitPrice = 120m, LineTotal = 240m, UoMCode = "EA" } }
+        };
+        _context.SalesOrders.Add(order);
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        var invoice = await CreateService().ConvertToInvoiceAsync(order.Id, Rep);
+
+        Assert.Equal(currency, invoice!.DocCurrency);
+        Assert.Equal(240m, invoice.DocTotal);
+        var stored = await _context.Invoices.AsNoTracking().Include(i => i.DocumentLines).SingleAsync();
+        Assert.Equal(currency, stored.DocCurrency);
+        Assert.Equal(120m, Assert.Single(stored.DocumentLines).UnitPrice);
+    }
+
     private void SeedPartner(string cardCode, string currency)
     {
         _context.BusinessPartnerPriceProfiles.Add(new BusinessPartnerPriceProfileEntity

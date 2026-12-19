@@ -11,8 +11,14 @@ namespace ShopInventory.Features.DesktopIntegration.Commands.ConvertSalesOrderTo
 /// already signed — the way a direct van sale is. Set by the van route, whose rep is at the counter waiting
 /// for the receipt to print. Other callers leave it off and the queue signs the invoice later.
 /// </param>
+/// <param name="RefuseOtherCurrency">
+/// Whether to refuse a request whose currency is not the order's, instead of invoicing in the request's. Set
+/// by the van route, whose handset says USD whatever the order is in. Other callers leave it off: the
+/// currency they send is one they chose.
+/// </param>
 public sealed record ConvertSalesOrderToInvoiceCommand(
     ConvertSalesOrderToInvoiceRequest Request,
     string? CreatedBy,
-    bool SignBeforeAnswering = false
+    bool SignBeforeAnswering = false,
+    bool RefuseOtherCurrency = false
 ) : IRequest<ErrorOr<ConvertSalesOrderToInvoiceResponseDto>>;

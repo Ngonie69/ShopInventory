@@ -215,6 +215,15 @@ otherwise be surprised.
 
 ### Changed
 
+- **A van converting a sales order is refused when it names a currency the order is not in.**
+  `POST /api/vansales/order/convert-to-invoice` answers `400`
+  `DesktopIntegration.ConversionCurrencyMismatch` and reserves, signs and queues nothing. The handset says
+  USD on every conversion and sends the order's own prices, so a ZiG order at 120.00 was signed with ZIMRA
+  and invoiced at USD 120.00. The office has to invoice a ZiG order on a van's account. A blank `currency`
+  is still read as USD, an order with no currency is USD, and a handset that sends `ZiG` for a ZiG order is
+  accepted. Dollar orders, `POST /api/DesktopIntegration/sales-orders/convert-to-invoice` and
+  `POST /api/SalesOrder/{id}/convert-to-invoice` are unchanged.
+
 - **Every staff page now calls the API as the signed-in user for as long as it stays open.** The
   access token is renewed as each request leaves, on the one client all pages share, so it no longer
   depends on the page having navigated. Until now a page that stayed open kept sending the token its
