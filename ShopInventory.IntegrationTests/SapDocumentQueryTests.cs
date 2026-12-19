@@ -132,6 +132,16 @@ public class SapDocumentQueryTests(SapClientFixture fixture)
             cardCode, FromDate, ToDate, includeDocumentLines: true));
     }
 
+    [SapFact]
+    public async Task The_paged_invoice_reads_are_accepted()
+    {
+        var cardCode = (await TakeCustomerCodesAsync(1)).First();
+
+        await ShouldBeAccepted(() => fixture.Client.GetPagedInvoicesByOffsetAsync(0, 5, CancellationToken.None));
+        await ShouldBeAccepted(() => fixture.Client.GetPagedInvoicesByOffsetAsync(
+            0, 5, cardCode: cardCode, fromDate: FromDate, toDate: ToDate, includeDocumentLines: true, afterDocEntry: 0));
+    }
+
     /// <summary>
     /// Whether <c>Invoices</c> accepts the foreign tax and paid amounts. Nothing selects them yet: once this
     /// has passed, the till's customer reads can, and a ZiG invoice's tax on the list is then SAP's own

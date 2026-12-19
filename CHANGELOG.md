@@ -32,6 +32,18 @@ otherwise be surprised.
   credit raised shows the memo's number with nothing credited. **Deploy this, and let that finish, before
   giving any shop a ZiG account.**
 
+- **`POST /api/vansales/order/history` sends a ZiG invoice in US dollars and in ZiG, and says which is which.**
+  New on a ZiG invoice: `doc_currency` (`"ZiG"`), `doc_price`, `doc_gross` and `doc_credited`, and on each line
+  `doc_price`, `doc_price_total`, `doc_credited_quantity` and `doc_credited_amount`. All are in ZiG, and all are
+  absent on a dollar invoice and on a ZiG one with any amount that could not be stated in ZiG. **A handset
+  release has to read them before a rep sees ZiG**; until then a phone goes on showing dollars. The existing
+  fields stay in dollars and are now consistent. A ZiG invoice
+  already went out at SAP's dollar totals, but under `currency: "ZiG"`, with each line's `price` in ZiG, and
+  with a credit SAP did not hold yet added to `credited` in ZiG. Now `price` agrees with `price_total`, such a
+  credit is converted at the invoice's own rate, and `currency` is `"USD"`. A credit that cannot be converted
+  keeps its number in `credit_notes`, adds nothing to `credited`, and is logged as a warning. Dollar invoices
+  are unchanged.
+
 - **Split payments at the shop till: `payments` on `POST /api/DesktopIntegration/sales`, `payments` on
   every sale in `GET /api/DesktopIntegration/sales`, and `GET /api/DesktopIntegration/sales/payment-options`.**
   A shop till sale may be paid with 2–20 tenders: header `paymentMethod: "Split"`, `paymentReference:

@@ -572,13 +572,27 @@ public static partial class VanSalesCompatibilityMapper
     ///
     /// <para><see cref="VanSalesLegacyOrderDto.Id"/> stays the SAP DocEntry either way — see the
     /// remarks on <see cref="VanSalesLegacyOrderDto.SaleNumber"/> for why it cannot be the sale id.</para>
+    ///
+    /// <para>A ZiG invoice goes out twice over. The amounts every handset reads are in US dollars, and
+    /// <see cref="VanSalesLegacyOrderDto.Currency"/> says so: handsets up to 2.1.6 write "$" on all of them, add
+    /// every invoice into one takings figure and print "TOTAL USD", whatever currency they are sent. So
+    /// <paramref name="credit"/> has to come from <see cref="SaleCredits.ForInvoicesInDollarsAsync"/>. The same
+    /// amounts in ZiG go beside them in the <c>doc_</c> fields, from <paramref name="inOwnCurrency"/>: the
+    /// invoice as <see cref="TillInvoices.ReadAsync"/> states it, or null when it has none to send.</para>
     /// </remarks>
     public static VanSalesLegacyOrderDto MapLegacyInvoice(
         Invoice invoice,
         DesktopFiscalTransactionEntity? fiscalTransaction,
         PerSaleInvoiceSaleFacts? sale = null,
-        SaleCredit? credit = null)
+        SaleCredit? credit = null,
+        InvoiceDto? inOwnCurrency = null)
     {
+        if (inOwnCurrency?.AmountsCurrency is null)
+        {
+            inOwnCurrency = null;
+        }
+
+        var ownLines = (inOwnCurrency?.Lines ?? []).ToLookup(line => line.LineNum);
         var lines = (invoice.DocumentLines ?? new List<InvoiceLine>())
             .OrderBy(line => line.LineNum)
             .ToList();
@@ -590,7 +604,7 @@ public static partial class VanSalesCompatibilityMapper
         var netTotal = Math.Max(invoice.DocTotal - invoice.VatSum, 0m);
         var creditedByLine = SaleCredits.ByInvoiceLine(
             credit,
-            lines.Select(line => (line.LineNum, line.ItemCode, line.Quantity, LegacyLineTotal(line))).ToList());
+            lines.Select(line => (line.LineNum, line.ItemCode, line.Quantity, LegacyLineTotal(invoice, line))).ToList());
         var isFiscalized = sale is not null ||
             (fiscalTransaction is not null &&
              (string.Equals(fiscalTransaction.Status, "Success", StringComparison.OrdinalIgnoreCase) ||
@@ -608,7 +622,7 @@ public static partial class VanSalesCompatibilityMapper
                 ?? invoice.CardCode
                 ?? invoice.DocNum.ToString(CultureInfo.InvariantCulture),
             Type = "INV",
-            Currency = invoice.DocCurrency ?? "USD",
+            Currency = CurrencyTaxCodes.IsUsd(invoice.DocCurrency) ? invoice.DocCurrency ?? "USD" : "USD",
             Item = lines.Count,
             Units = lines.Sum(line => RoundLegacyQuantity(line.Quantity)),
             Price = ToLegacyDouble(netTotal),
@@ -636,6 +650,10 @@ public static partial class VanSalesCompatibilityMapper
             SaleNumber = sale?.SaleId is { } saleId ? DesktopSaleNumber.Format(saleId) : string.Empty,
             Credited = ToLegacyDouble(credit?.Amount ?? 0m),
             CreditNotes = string.Join(", ", credit?.Numbers ?? []),
+            DocCurrency = inOwnCurrency?.AmountsCurrency,
+            DocPrice = ToLegacyDouble(inOwnCurrency is null ? null : Math.Max(inOwnCurrency.DocTotal - inOwnCurrency.VatSum, 0m)),
+            DocGross = ToLegacyDouble(inOwnCurrency?.DocTotal),
+            DocCredited = ToLegacyDouble(inOwnCurrency is null ? null : inOwnCurrency.CreditedAmount ?? 0m),
             Status = isFiscalized ? 2 : 0,
             Timestamps = new VanSalesLegacyTimestampsDto
             {
@@ -646,8 +664,8 @@ public static partial class VanSalesCompatibilityMapper
             Pod = new VanSalesLegacyPodDto(),
             OrderItems = lines.Select(line =>
             {
-                var unitPrice = line.UnitPrice > 0m ? line.UnitPrice : line.Price;
                 var credited = creditedByLine.GetValueOrDefault(line.LineNum);
+                var own = ownLines[line.LineNum].FirstOrDefault();
 
                 return new VanSalesLegacyOrderItemDto
                 {
@@ -655,10 +673,14 @@ public static partial class VanSalesCompatibilityMapper
                     Name = line.ItemDescription ?? line.ItemCode ?? string.Empty,
                     Code = line.ItemCode ?? string.Empty,
                     Quantity = RoundLegacyQuantity(line.Quantity),
-                    Price = ToLegacyDouble(unitPrice),
-                    PriceTotal = ToLegacyDouble(LegacyLineTotal(line)),
+                    Price = ToLegacyDouble(LegacyUnitPrice(invoice, line)),
+                    PriceTotal = ToLegacyDouble(LegacyLineTotal(invoice, line)),
                     CreditedQuantity = ToLegacyDouble(credited?.Quantity ?? 0m),
-                    CreditedAmount = ToLegacyDouble(credited?.Amount ?? 0m)
+                    CreditedAmount = ToLegacyDouble(credited?.Amount ?? 0m),
+                    DocPrice = ToLegacyDouble(own?.UnitPrice),
+                    DocPriceTotal = ToLegacyDouble(own?.LineTotal),
+                    DocCreditedQuantity = ToLegacyDouble(own is null ? null : own.CreditedQuantity ?? 0m),
+                    DocCreditedAmount = ToLegacyDouble(own is null ? null : own.CreditedAmount ?? 0m)
                 };
             }).ToList(),
             FiscalizedText = isFiscalized ? "Fiscalised" : "Not Fiscalised",
@@ -666,11 +688,28 @@ public static partial class VanSalesCompatibilityMapper
         };
     }
 
-    /// <summary>A line's net total, or its price times its quantity when SAP sent no total.</summary>
-    private static decimal LegacyLineTotal(InvoiceLine line)
+    /// <summary>
+    /// A line's net total in US dollars, or on a dollar invoice its price times its quantity when SAP sent no
+    /// total. On a foreign one that product would be in the invoice's currency, so SAP's figure stands.
+    /// </summary>
+    private static decimal LegacyLineTotal(Invoice invoice, InvoiceLine line) =>
+        line.LineTotal > 0m || !CurrencyTaxCodes.IsUsd(invoice.DocCurrency)
+            ? line.LineTotal
+            : LegacyUnitPrice(invoice, line) * line.Quantity;
+
+    /// <summary>
+    /// A line's net price each, in US dollars. SAP keeps a price in the currency the line was priced in, so a
+    /// foreign invoice's is worked out from the dollar line total sent beside it, to the four places the
+    /// handset shows.
+    /// </summary>
+    private static decimal LegacyUnitPrice(Invoice invoice, InvoiceLine line)
     {
-        var unitPrice = line.UnitPrice > 0m ? line.UnitPrice : line.Price;
-        return line.LineTotal > 0m ? line.LineTotal : unitPrice * line.Quantity;
+        if (CurrencyTaxCodes.IsUsd(invoice.DocCurrency))
+            return line.UnitPrice > 0m ? line.UnitPrice : line.Price;
+
+        return line.Quantity == 0m
+            ? 0m
+            : Math.Round(line.LineTotal / line.Quantity, 4, MidpointRounding.AwayFromZero);
     }
 
     public static VanSalesLegacyInventoryOrderDto MapLegacyTransferRequest(
@@ -1052,6 +1091,9 @@ public static partial class VanSalesCompatibilityMapper
     {
         return Convert.ToInt32(decimal.Round(value, 0, MidpointRounding.AwayFromZero));
     }
+
+    private static double? ToLegacyDouble(decimal? value) =>
+        value is { } amount ? ToLegacyDouble(amount) : null;
 
     private static double ToLegacyDouble(decimal value)
     {

@@ -41,6 +41,8 @@ public class SapSelectClauseTests
         { "PurchaseInvoiceSelect", "Document" },
         { "CustomerInvoiceSelect", "Document" },
         { "CustomerInvoiceWithLinesSelect", "Document" },
+        { "PagedInvoiceSelect", "Document" },
+        { "PagedInvoiceWithLinesSelect", "Document" },
         { "CreditNoteSelect", "Document" },
         { "CreditNoteVersionSelect", "Document" },
         { "QuotationSelect", "Document" },
@@ -92,6 +94,15 @@ public class SapSelectClauseTests
 
         Assert.Equal(fields.Distinct(StringComparer.Ordinal).Count(), fields.Count);
     }
+
+    /// <summary>Without it a ZiG invoice has no rate, and its amounts cannot be moved between its currencies.</summary>
+    [Theory]
+    [InlineData("CustomerInvoiceSelect")]
+    [InlineData("CustomerInvoiceWithLinesSelect")]
+    [InlineData("PagedInvoiceSelect")]
+    [InlineData("PagedInvoiceWithLinesSelect")]
+    public void The_till_and_van_invoice_reads_ask_for_the_total_in_the_invoices_own_currency(string constantName) =>
+        Assert.Contains("DocTotalFc", FieldsOf(ReadConstant(constantName)));
 
     [Fact]
     public void Document_type_is_shared_by_every_marketing_document_set()
