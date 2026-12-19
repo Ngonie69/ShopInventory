@@ -133,7 +133,10 @@ public sealed class ConvertVanSalesSalesOrderToInvoiceHandler(
                 command.UserId.ToString(),
                 // Signed in the request, as a direct van sale is: the rep is at the counter and the slip
                 // prints off the receipt this answers with. Queued unsigned, it had none to print.
-                SignBeforeAnswering: true),
+                SignBeforeAnswering: true,
+                // The handset says USD whatever the order is in, with the order's own prices. A ZiG order at
+                // 120.00 was signed and invoiced at USD 120.00.
+                RefuseOtherCurrency: true),
             cancellationToken);
 
         if (result.IsError)

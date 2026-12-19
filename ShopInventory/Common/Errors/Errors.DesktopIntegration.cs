@@ -82,6 +82,19 @@ public static partial class Errors
                 "The invoice could not be fiscalised, so it was not raised and nothing was charged: " +
                 (string.IsNullOrWhiteSpace(reason) ? "the fiscal device refused the receipt." : reason));
 
+        /// <summary>
+        /// A van asked to invoice an order in a currency the order is not in. Nothing was held or signed.
+        /// </summary>
+        /// <remarks>
+        /// Worded to read as a plain refusal on the handset, which looks for "already", "duplicate" and the
+        /// device's phrases above to mean something else.
+        /// </remarks>
+        public static Error ConversionCurrencyMismatch(string? orderNumber, string orderCurrency, string requestCurrency) =>
+            Error.Failure(
+                "DesktopIntegration.ConversionCurrencyMismatch",
+                $"Sales order {orderNumber} is in {orderCurrency}, and this invoice was sent in {requestCurrency}. " +
+                $"No invoice was raised. Ask the office to invoice this order in {orderCurrency}.");
+
         // One sales order is converted once, whatever reference the attempt carries. The handset reads
         // these by their wording too (KefalosVanSales ConversionOutcome): "already in progress" keeps its
         // reference and sends the rep to Invoice History; "already been converted" reads as invoiced.

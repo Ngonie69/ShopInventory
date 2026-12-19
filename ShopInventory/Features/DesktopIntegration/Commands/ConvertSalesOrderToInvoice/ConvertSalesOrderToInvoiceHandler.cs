@@ -187,6 +187,18 @@ public sealed class ConvertSalesOrderToInvoiceHandler(
             if (!order.Lines.Any())
                 return Errors.DesktopIntegration.ValidationFailed("Sales order has no line items");
 
+            // Before anything is held or signed, and after the replays above: a conversion that was already
+            // signed is answered with its receipt, whatever the order says now.
+            if (command.RefuseOtherCurrency
+                && CurrencyMismatch(order, request) is { } mismatch)
+            {
+                logger.LogWarning(
+                    "Sales order {OrderNumber} conversion {ExternalRef} refused: the order is in {OrderCurrency} " +
+                    "and the request in {RequestCurrency}",
+                    order.OrderNumber, externalRef, order.Currency, request.DocCurrency);
+                return mismatch;
+            }
+
             logger.LogInformation(
                 "Converting sales order {OrderNumber} (ID: {OrderId}) to invoice: {ExternalRef}",
                 order.OrderNumber, order.Id, externalRef);
@@ -443,6 +455,35 @@ public sealed class ConvertSalesOrderToInvoiceHandler(
                 catch (Exception ex) { logger.LogWarning(ex, "Failed to release the sales order's conversion claim"); }
             }
         }
+    }
+
+    /// <summary>
+    /// The refusal of a request that names a currency the order is not in, or null when they agree.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Refused, not corrected.</b> The handset says USD on every conversion and sends the lines at
+    /// whatever price it shows: the order's own prices for the order's lines, its dollar catalogue's for any
+    /// the rep added. Putting the order's currency on them would be right for the first and sell the second
+    /// for a fraction of its price, and nothing in the request tells them apart. The rep has also already
+    /// confirmed, and taken payment on, a total the screen calls US dollars. Converting at a rate would
+    /// invoice a price nobody agreed.</para>
+    ///
+    /// <para>Compared as SAP's codes, since an order is stored as <c>ZIG</c> or <c>ZiG</c> depending on
+    /// whether SAP has answered for it. An order with no currency is USD, as the handset's order list
+    /// shows it.</para>
+    /// </remarks>
+    private static Error? CurrencyMismatch(SalesOrderDto order, ConvertSalesOrderToInvoiceRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.DocCurrency))
+            return null;
+
+        var orderCurrency = SapCurrencyCodes.ToSapCode(
+            string.IsNullOrWhiteSpace(order.Currency) ? "USD" : order.Currency);
+        var requestCurrency = SapCurrencyCodes.ToSapCode(request.DocCurrency);
+
+        return string.Equals(orderCurrency, requestCurrency, StringComparison.Ordinal)
+            ? null
+            : Errors.DesktopIntegration.ConversionCurrencyMismatch(order.OrderNumber, orderCurrency, requestCurrency);
     }
 
     /// <summary>What <see cref="ClaimOrderAsync"/> decided.</summary>
