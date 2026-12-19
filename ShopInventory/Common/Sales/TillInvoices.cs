@@ -7,7 +7,7 @@ namespace ShopInventory.Common.Sales;
 
 /// <summary>
 /// SAP invoices as the shop till reads them: every amount in the invoice's own currency, with what has been
-/// credited back on it.
+/// credited back on it. The van history sends a ZiG invoice's ZiG amounts from here too, beside its dollars.
 /// </summary>
 /// <remarks>
 /// <para>

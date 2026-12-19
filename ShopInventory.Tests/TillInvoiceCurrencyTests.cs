@@ -281,11 +281,11 @@ public sealed class TillInvoiceCurrencyTests : IDisposable
     // ---- The van handset ----------------------------------------------------------------------------
 
     [Fact]
-    public async Task The_van_history_still_nets_a_memo_against_the_dollar_totals_it_lists()
+    public async Task The_van_history_still_lists_the_invoice_and_its_memo_in_dollars()
     {
         await SeedMemo(lineTotalFc: 400m, vatFc: 62m);
 
-        var credits = await SaleCredits.ForInvoicesAsync(_context, [DocEntry], CancellationToken.None);
+        var credits = await SaleCredits.ForInvoicesInDollarsAsync(_context, [ZigInvoice()], CancellationToken.None);
         var row = VanSalesCompatibilityMapper.MapLegacyInvoice(ZigInvoice(), null, null, credits[DocEntry]);
 
         Assert.Equal((92.40, 14.44), (row.Gross, row.Credited));

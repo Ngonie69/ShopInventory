@@ -3080,6 +3080,12 @@ public partial class SAPServiceLayerClient : ISAPServiceLayerClient
     private const string CustomerInvoiceSelect = "$select=DocEntry,DocNum,DocDate,DocDueDate,CardCode,CardName,NumAtCard,Comments,DocCurrency,DocTotal,DocTotalFc,PaidToDate,VatSum,DiscountPercent,TotalDiscount,Address,Address2,DocumentStatus,Cancelled,U_Van_saleorder";
     private const string CustomerInvoiceWithLinesSelect = CustomerInvoiceSelect + ",DocumentLines";
 
+    // The paged invoice lists, and the van handset's invoice history. DocTotalFc gives that history a ZiG
+    // invoice's rate (Common.Sales.SaleCredits.ForInvoicesInDollarsAsync); VatSumFc and PaidToDateFC are left
+    // out for the reason given above.
+    private const string PagedInvoiceSelect = "$select=DocEntry,DocNum,DocDate,DocDueDate,CardCode,CardName,NumAtCard,Comments,DocCurrency,DocTotal,DocTotalFc,VatSum,DiscountPercent,TotalDiscount,Address,Address2,DocumentStatus,Cancelled,U_Van_saleorder";
+    private const string PagedInvoiceWithLinesSelect = PagedInvoiceSelect + ",DocumentLines";
+
     /// <summary>Invoice header fields, plus lines when the caller needs them.</summary>
     private const string InvoiceHeaderSelectFields = "DocEntry,DocNum,DocDate,DocDueDate,CardCode,CardName,NumAtCard,Comments,DocCurrency,DocTotal,PaidToDate,VatSum,DiscountPercent,TotalDiscount,Address,Address2,DocumentStatus,Cancelled";
 
@@ -3470,10 +3476,7 @@ public partial class SAPServiceLayerClient : ISAPServiceLayerClient
             filters.Add($"DocEntry gt {after}");
 
         var filterClause = filters.Count > 0 ? $"$filter={string.Join(" and ", filters)}&" : "";
-        var selectFields = "DocEntry,DocNum,DocDate,DocDueDate,CardCode,CardName,NumAtCard,Comments,DocCurrency,DocTotal,VatSum,DiscountPercent,TotalDiscount,Address,Address2,DocumentStatus,Cancelled,U_Van_saleorder";
-        if (includeDocumentLines)
-            selectFields += ",DocumentLines";
-        var selectClause = $"$select={selectFields}";
+        var selectClause = includeDocumentLines ? PagedInvoiceWithLinesSelect : PagedInvoiceSelect;
 
         // Lines multiply the rows behind each invoice, so they are asked for in smaller bites. The
         // same 100 GetInvoiceHeadersByDateRangeAsync uses for the same reason.
