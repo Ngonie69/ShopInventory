@@ -166,7 +166,7 @@ public sealed class DesktopSalesAnalysisTests : IDisposable
     {
         // ZWG was only ever paid in cash. A report that left Swipe and EcoCash out would be silent where
         // it should say "none".
-        var zwg = (await AnalyseAsAdmin()).Value.Currencies.Single(c => c.Currency == "ZWG");
+        var zwg = (await AnalyseAsAdmin()).Value.Currencies.Single(c => c.Currency == "ZIG");
 
         AssertMethod(zwg, TenderTypes.Cash, count: 1, total: 100m);
         AssertMethod(zwg, TenderTypes.Swipe, count: 0, total: 0m);
@@ -230,7 +230,7 @@ public sealed class DesktopSalesAnalysisTests : IDisposable
 
         Assert.Equal(TenderTypes.Cash, result.PaymentMethod);
         Assert.Equal(75m, Dollars(result).TotalAmount); // "Cash", "cash" and the other shop's "Cash"
-        Assert.Equal(100m, result.Currencies.Single(c => c.Currency == "ZWG").TotalAmount);
+        Assert.Equal(100m, result.Currencies.Single(c => c.Currency == "ZIG").TotalAmount);
     }
 
     [Fact]
@@ -265,7 +265,7 @@ public sealed class DesktopSalesAnalysisTests : IDisposable
         Assert.Equal(77m, usd.PreviousTotalAmount);
 
         // ZWG sold nothing before, which is a zero rather than a missing section.
-        Assert.Equal(0m, result.Currencies.Single(c => c.Currency == "ZWG").PreviousTotalAmount);
+        Assert.Equal(0m, result.Currencies.Single(c => c.Currency == "ZIG").PreviousTotalAmount);
     }
 
     [Fact]
@@ -288,8 +288,41 @@ public sealed class DesktopSalesAnalysisTests : IDisposable
     {
         var result = (await AnalyseAsAdmin()).Value;
 
-        Assert.Equal(new[] { "USD", "ZWG" }, result.Currencies.Select(c => c.Currency));
-        Assert.Equal(100m, result.Currencies.Single(c => c.Currency == "ZWG").TotalAmount);
+        Assert.Equal(new[] { "USD", "ZIG" }, result.Currencies.Select(c => c.Currency));
+        Assert.Equal(100m, result.Currencies.Single(c => c.Currency == "ZIG").TotalAmount);
+    }
+
+    [Fact]
+    public async Task ZiG_sent_as_ZWG_and_as_ZiG_is_one_section_and_the_old_dollar_is_another()
+    {
+        // The shop tills sell ZiG to the shop's ZiG account, and spell it as their build does: "ZWG"
+        // (F-ZWG, seeded), "ZiG" or "zig". ZWL is the retired Zimbabwe dollar, not ZiG.
+        _context.DesktopSales.AddRange(
+            Sale("F-ZIG-1", TenderTypes.Ecocash, 250m, Day2, utcHour: 9, currency: "ZiG", paymentReference: "MP1",
+                lines: [("MILK", 2, 221.24m)]),
+            Sale("F-ZIG-2", TenderTypes.Cash, 50m, Day2, utcHour: 9, currency: "zig ", lines: [("MILK", 1, 44.25m)]),
+            Sale("F-ZWL", TenderTypes.Cash, 9m, Day2, utcHour: 9, currency: "ZWL"));
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        var result = (await AnalyseAsAdmin()).Value;
+
+        Assert.Equal(new[] { "USD", "ZIG", "ZWL" }, result.Currencies.Select(c => c.Currency));
+
+        var zig = result.Currencies.Single(c => c.Currency == "ZIG");
+        Assert.Equal(3, zig.SalesCount);
+        Assert.Equal(400m, zig.TotalAmount);
+        AssertMethod(zig, TenderTypes.Cash, count: 2, total: 150m);
+        AssertMethod(zig, TenderTypes.Ecocash, count: 1, total: 250m);
+        Assert.Equal(400m, zig.ByDay.Sum(d => d.TotalAmount));
+        Assert.Equal(400m, zig.ByHour.Sum(h => h.TotalAmount));
+        Assert.Equal(400m, zig.ByWarehouse.Single().TotalAmount);
+        var milk = zig.TopItems.Single(item => item.ItemCode == "MILK");
+        Assert.Equal(3m, milk.Quantity);
+        Assert.Equal(2, milk.SalesCount);
+
+        Assert.Equal(9m, result.Currencies.Single(c => c.Currency == "ZWL").TotalAmount);
+        Assert.Equal(140m, Dollars(result).TotalAmount);
     }
 
     [Fact]
@@ -518,7 +551,7 @@ public sealed class DesktopSalesAnalysisTests : IDisposable
         Assert.Equal(50m, machipisa.TotalAmount);
 
         // Its ZWG sales are its own row in the ZWG section, never added to the dollars.
-        var zwg = result.Value.Currencies.Single(c => c.Currency == "ZWG").ByBusinessPartner.Single();
+        var zwg = result.Value.Currencies.Single(c => c.Currency == "ZIG").ByBusinessPartner.Single();
         Assert.Equal((FarmPartnerName, 100m), (zwg.Label, zwg.TotalAmount));
     }
 
@@ -636,7 +669,7 @@ public sealed class DesktopSalesAnalysisTests : IDisposable
         Assert.Equal(1, usd.FullyCreditedSalesCount);
 
         // The other currency's sales were not credited, and no credit crosses into it.
-        var zwg = result.Value.Currencies.Single(c => c.Currency == "ZWG");
+        var zwg = result.Value.Currencies.Single(c => c.Currency == "ZIG");
         Assert.Equal(0m, zwg.CreditedAmount);
         Assert.Equal(100m, zwg.NetOfCredits);
     }

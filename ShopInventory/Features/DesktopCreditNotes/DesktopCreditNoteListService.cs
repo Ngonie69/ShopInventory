@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using ShopInventory.Common.Sales;
 using ShopInventory.Data;
+using ShopInventory.Features.DesktopIntegration.Queries.GetManagementSalesReport;
 using ShopInventory.Models;
 using ShopInventory.Models.Entities;
 using ShopInventory.Services;
@@ -310,7 +311,8 @@ public sealed class DesktopCreditNoteListService(
             sapCounts,
             statusCounts,
             amounts
-                .GroupBy(a => string.IsNullOrWhiteSpace(a.Currency) ? "USD" : a.Currency.Trim().ToUpperInvariant())
+                // One total per currency: a ZiG till sale is "ZWG" or "ZiG" as its till sent it.
+                .GroupBy(a => string.IsNullOrWhiteSpace(a.Currency) ? "USD" : ManagementSalesRollup.CurrencyKey(a.Currency))
                 .ToDictionary(g => g.Key, g => g.Sum(a => a.Amount)),
             warehouses,
             pendingApproval);

@@ -1,4 +1,5 @@
 using ShopInventory.Common.Sales;
+using ShopInventory.Features.DesktopIntegration.Queries.GetManagementSalesReport;
 
 namespace ShopInventory.Features.SalesTracker.Queries.GetSalesTracker;
 
@@ -631,7 +632,7 @@ internal static class SalesTrackerBuilder
         DateTime month, DateTime day, List<SalesTrackerOutlet> outlets, SalesTrackerFacts facts) =>
         facts.Takings
             .Where(fact => !IsDollars(fact.Currency) && fact.Date.Date >= month && fact.Date.Date <= day)
-            .GroupBy(fact => (fact.Business, fact.Outlet, Currency: fact.Currency!.Trim().ToUpperInvariant()))
+            .GroupBy(fact => (fact.Business, fact.Outlet, Currency: ManagementSalesRollup.CurrencyKey(fact.Currency)))
             .Select(group => new SalesTrackerCurrencyAmount(
                 outlets.FirstOrDefault(outlet => outlet.Business == group.Key.Business && outlet.Code == group.Key.Outlet)?.Label
                     ?? Name(group.Key.Business, group.Key.Outlet, facts),

@@ -246,6 +246,6 @@ public sealed class GetCounterMonthOnMonthHandler(ApplicationDbContext db, IAudi
             .ToList();
     }
 
-    private static string CurrencyKey(string? currency) =>
-        string.IsNullOrWhiteSpace(currency) ? "Not recorded" : currency.Trim().ToUpperInvariant();
+    /// <summary>One key per currency, ZWG and ZiG alike; see <see cref="GetManagementSalesReport.ManagementSalesRollup.CurrencyKey"/>.</summary>
+    private static string CurrencyKey(string? currency) => GetManagementSalesReport.ManagementSalesRollup.CurrencyKey(currency);
 }
