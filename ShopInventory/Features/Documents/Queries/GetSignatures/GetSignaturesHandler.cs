@@ -7,6 +7,7 @@ using ShopInventory.Services;
 namespace ShopInventory.Features.Documents.Queries.GetSignatures;
 
 public sealed class GetSignaturesHandler(
+    DocumentAttachmentAccessService accessService,
     IDocumentService documentService,
     ILogger<GetSignaturesHandler> logger
 ) : IRequestHandler<GetSignaturesQuery, ErrorOr<DocumentSignatureListResponseDto>>
@@ -15,6 +16,14 @@ public sealed class GetSignaturesHandler(
         GetSignaturesQuery query,
         CancellationToken cancellationToken)
     {
+        // The list names files and people, so it is held to the same access as the document itself.
+        var access = await accessService.AuthorizeEntityAccessAsync(
+            query.DocumentType, query.DocumentId, isWriteOperation: false, cancellationToken);
+        if (access.IsError)
+        {
+            return access.Errors;
+        }
+
         try
         {
             var result = await documentService.GetSignaturesAsync(query.DocumentType, query.DocumentId, cancellationToken);

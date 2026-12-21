@@ -11,6 +11,27 @@ public class SecuritySettings
     public List<ApiKeyConfig> ApiKeys { get; set; } = new();
 
     /// <summary>
+    /// The only routes a key may be used on, by the key's name. A key with no entry here is held to its
+    /// roles alone. By name, not on the key's own entry, because a rotation runs two keys under one name
+    /// at different positions in <see cref="ApiKeys"/>.
+    /// </summary>
+    public Dictionary<string, List<string>> ApiKeyRoutes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Whether the key named <paramref name="keyName"/> may be used on <paramref name="path"/>.
+    /// </summary>
+    public bool KeyMayCall(string keyName, string? path)
+    {
+        var routes = ApiKeyRoutes
+            .Where(entry => string.Equals(entry.Key, keyName, StringComparison.OrdinalIgnoreCase))
+            .Select(entry => entry.Value)
+            .FirstOrDefault();
+
+        return routes is not { Count: > 0 } || routes.Any(route =>
+            string.Equals(route.Trim().Trim('/'), path?.Trim('/'), StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
     /// Allowed origins for CORS
     /// </summary>
     public List<string> AllowedOrigins { get; set; } = new();

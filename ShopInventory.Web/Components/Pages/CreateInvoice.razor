@@ -93,7 +93,7 @@
         {
             <div class="sfm-alert is-err" role="alert">
                 <i class="ph-fill ph-warning-octagon"></i>
-                <div class="sfm-alert-bd">@((MarkupString)errorMessage)</div>
+                <div class="sfm-alert-bd" style="white-space: pre-line">@errorMessage</div>
                 <button type="button" class="sfm-alert-x" @onclick="() => errorMessage = null" aria-label="Dismiss">
                     <i class="ph ph-x"></i>
                 </button>

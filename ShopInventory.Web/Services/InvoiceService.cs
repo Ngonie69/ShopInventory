@@ -426,10 +426,11 @@ public class InvoiceService : IInvoiceService
     }
 
     /// <summary>
-    /// Attempts to parse a batch validation error response into a user-friendly HTML message.
+    /// Attempts to parse a batch validation error response into a user-friendly message, one line per item.
+    /// Plain text: the page shows it as text, with its line breaks kept.
     /// Returns null if the response is not a batch validation error.
     /// </summary>
-    private string? TryParseBatchValidationError(string errorContent)
+    internal string? TryParseBatchValidationError(string errorContent)
     {
         try
         {
@@ -444,8 +445,7 @@ public class InvoiceService : IInvoiceService
                 return null;
 
             var sb = new System.Text.StringBuilder();
-            sb.Append("<strong>Some items don't have enough stock to complete this invoice:</strong>");
-            sb.Append("<ul style='margin:8px 0 4px 0; padding-left:20px;'>");
+            sb.Append("Some items don't have enough stock to complete this invoice:");
 
             foreach (var err in errorsArray.EnumerateArray())
             {
@@ -455,20 +455,13 @@ public class InvoiceService : IInvoiceService
                 var available = err.TryGetProperty("availableQuantity", out var aq) ? aq.GetDecimal() : 0;
                 var suggestion = err.TryGetProperty("suggestedAction", out var sa) ? sa.GetString() : null;
 
-                sb.Append("<li style='margin-bottom:6px;'>");
-                sb.Append($"<strong>{System.Net.WebUtility.HtmlEncode(itemCode)}</strong>");
+                sb.Append($"\n\u2022 {itemCode}");
 
                 if (!string.IsNullOrEmpty(warehouse))
-                    sb.Append($" (warehouse: {System.Net.WebUtility.HtmlEncode(warehouse)})");
+                    sb.Append($" (warehouse: {warehouse})");
 
-                sb.Append($" &mdash; You requested <strong>{requested:G29}</strong>");
-
-                if (available > 0)
-                    sb.Append($", but only <strong>{available:G29}</strong> is available");
-                else
-                    sb.Append(", but <strong>none</strong> is available");
-
-                sb.Append('.');
+                sb.Append($": you requested {requested:G29}");
+                sb.Append(available > 0 ? $", but only {available:G29} is available." : ", but none is available.");
 
                 // Show suggested action in friendly terms
                 if (!string.IsNullOrEmpty(suggestion))
@@ -477,14 +470,11 @@ public class InvoiceService : IInvoiceService
                     var friendlySuggestion = suggestion
                         .Replace("Reduce quantity to ", "Try reducing the quantity to ")
                         .Replace(" or transfer more stock", ", or ask for a stock transfer.");
-                    sb.Append($"<br/><em style='color:#666; font-size:0.92em;'>{System.Net.WebUtility.HtmlEncode(friendlySuggestion)}</em>");
+                    sb.Append($" {friendlySuggestion}");
                 }
-
-                sb.Append("</li>");
             }
 
-            sb.Append("</ul>");
-            sb.Append("<span style='font-size:0.92em; color:#666;'>Please adjust the quantities and try again.</span>");
+            sb.Append("\nPlease adjust the quantities and try again.");
 
             return sb.ToString();
         }

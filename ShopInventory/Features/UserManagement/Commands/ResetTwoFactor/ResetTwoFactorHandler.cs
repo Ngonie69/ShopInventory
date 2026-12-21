@@ -3,12 +3,14 @@ using MediatR;
 using Microsoft.AspNetCore.Http;
 using ShopInventory.Common.Errors;
 using ShopInventory.Common.Security;
+using ShopInventory.Data;
 using ShopInventory.Models;
 using ShopInventory.Services;
 
 namespace ShopInventory.Features.UserManagement.Commands.ResetTwoFactor;
 
 public sealed class ResetTwoFactorHandler(
+    ApplicationDbContext context,
     IHttpContextAccessor httpContextAccessor,
     ICallerAccountReader callerAccounts,
     IUserManagementService userManagementService,
@@ -37,6 +39,11 @@ public sealed class ResetTwoFactorHandler(
             {
                 return Errors.UserManagement.PodOperatorCanOnlyManageDrivers;
             }
+        }
+
+        if (await AccountEditLimits.CheckTargetAsync(context, caller.Value, command.Id, cancellationToken) is { } refusal)
+        {
+            return refusal;
         }
 
         var result = await userManagementService.ResetTwoFactorAsync(command.Id);
