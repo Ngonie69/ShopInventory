@@ -43,6 +43,27 @@ public sealed class ReadGateTests
             DesktopReadsWithoutAGate.Keys.Order(StringComparer.Ordinal),
             ReadsWithoutAGate(typeof(DesktopIntegrationController)));
 
+    /// <summary>
+    /// The sync reads left open say whether SAP answers and how healthy the sync is. Anything that lists
+    /// records names its roles.
+    /// </summary>
+    [Fact]
+    public void The_sync_reads_without_a_gate_are_health_only() =>
+        Assert.Equal(
+            ["CheckSapConnection", "GetHealthSummary", "GetSapAvailability"],
+            ReadsWithoutAGate(typeof(SyncController)));
+
+    [Fact]
+    public void The_queue_status_and_the_queue_list_admit_the_same_roles()
+    {
+        var status = Roles(typeof(SyncController), "queue/status");
+
+        Assert.Equal(Roles(typeof(SyncController), "queue/items"), status);
+        Assert.Equal(status, Roles(typeof(SyncController), "queue"));
+        // The one page that shows it.
+        Assert.Empty(ShopInventory.Web.Data.UserRoles.SystemSetupRoles.Split(',', StringSplitOptions.TrimEntries).Except(status));
+    }
+
     /// <summary>The same document must not be easier to read on the desktop route than on the main one.</summary>
     [Theory]
     [InlineData("invoices/by-docnum/{docNum:int}", "by-docnum/{docNum:int}")]

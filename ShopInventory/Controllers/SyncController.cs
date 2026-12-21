@@ -84,6 +84,7 @@ public class SyncController(IMediator mediator) : ApiControllerBase
     /// </summary>
     [HttpGet("queue")]
     [HttpGet("queue/status")]
+    [Authorize(Roles = "Admin,ApiUser,Cashier,StockController,Manager")]
     [ProducesResponseType(typeof(OfflineQueueStatusDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetQueueStatus(CancellationToken cancellationToken)
     {
