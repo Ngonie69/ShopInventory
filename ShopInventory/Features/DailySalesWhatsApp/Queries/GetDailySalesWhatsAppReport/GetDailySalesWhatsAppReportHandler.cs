@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using ShopInventory.Common.Sales;
 using ShopInventory.Data;
 using ShopInventory.Features.DailySalesWhatsApp.Queries.GetDailySalesWhatsAppSettings;
+using ShopInventory.Features.DesktopIntegration.Queries.GetManagementSalesReport;
 using ShopInventory.Features.VanSalesReports.Queries.GetVanDailyTruckReport;
 using ShopInventory.Models;
 using ShopInventory.Models.Entities;
@@ -213,8 +214,9 @@ public sealed class GetDailySalesWhatsAppReportHandler(
         var dollars = takings.Where(group => IsDollars(group.Currency)).ToList();
         var other = OtherCurrencies(takings.Select(group => ((string?)group.Currency, group.Total)));
 
+        // Counted as the total is added up, in dollars: the ZiG sales are in neither.
         return new DailySalesWhatsAppShop(
-            warehouse, heading, lines, dollars.Sum(group => group.Total), takings.Sum(group => group.Count), other);
+            warehouse, heading, lines, dollars.Sum(group => group.Total), dollars.Sum(group => group.Count), other);
     }
 
     /// <summary>Every shop, vending, and the two together, each by tender.</summary>
@@ -415,34 +417,57 @@ public sealed class GetDailySalesWhatsAppReportHandler(
     }
 
     /// <summary>
-    /// One block of the counter section. The four till tenders are always listed, a zero included, so the
-    /// reader sees that nothing came in by EcoCash rather than wondering whether it was left out; any other
-    /// tender — a sale with none recorded, a legacy "Transfer" — is listed only when it has money on it.
+    /// One block of the counter section: its dollars by tender, then each other currency by tender.
     /// </summary>
+    /// <remarks>
+    /// The sale count is the dollar sales, as the total beside it is the dollars: counting a shop's ZiG
+    /// sales into it gave a count no figure in the block added up to. Each other currency carries its own
+    /// count and its own tender split, so a shop's ZiG till day reads as its dollar day does.
+    /// </remarks>
     internal static DailySalesWhatsAppCounter Counter(
         string label, List<string> warehouses, IReadOnlyCollection<Takings> takings, string? businessPartnerCode = null)
     {
         var dollars = takings.Where(cell => IsDollars(cell.Currency)).ToList();
-        var byTender = dollars
-            .GroupBy(cell => TenderLabel(cell.PaymentMethod), StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.Sum(cell => cell.Total), StringComparer.Ordinal);
-
-        var tenders = Tenders
-            .Select(tender => new DailySalesWhatsAppTenderAmount(tender, byTender.GetValueOrDefault(tender)))
-            .Concat(byTender
-                .Where(pair => !Tenders.Contains(pair.Key, StringComparer.Ordinal) && pair.Value != 0m)
-                .OrderBy(pair => pair.Key, StringComparer.Ordinal)
-                .Select(pair => new DailySalesWhatsAppTenderAmount(pair.Key, pair.Value)))
+        var other = OtherCurrencies(takings.Select(cell => (cell.Currency, cell.Total)));
+        var otherTenders = other
+            .Select(amount =>
+            {
+                var cells = takings
+                    .Where(cell => !IsDollars(cell.Currency) && ManagementSalesRollup.CurrencyKey(cell.Currency) == amount.Currency)
+                    .ToList();
+                return new DailySalesWhatsAppCurrencyTenders(amount.Currency, cells.Sum(cell => cell.SalesCount), TenderSplit(cells));
+            })
             .ToList();
 
         return new DailySalesWhatsAppCounter(
             label,
             warehouses,
             dollars.Sum(cell => cell.Total),
-            takings.Sum(cell => cell.SalesCount),
-            tenders,
-            OtherCurrencies(takings.Select(cell => (cell.Currency, cell.Total))),
+            dollars.Sum(cell => cell.SalesCount),
+            TenderSplit(dollars),
+            other,
+            otherTenders,
             businessPartnerCode);
+    }
+
+    /// <summary>
+    /// Takings in one currency by tender. The four till tenders are always listed, a zero included, so the
+    /// reader sees that nothing came in by EcoCash rather than wondering whether it was left out; any other
+    /// tender — a sale with none recorded, a legacy "Transfer" — is listed only when it has money on it.
+    /// </summary>
+    private static List<DailySalesWhatsAppTenderAmount> TenderSplit(IEnumerable<Takings> cells)
+    {
+        var byTender = cells
+            .GroupBy(cell => TenderLabel(cell.PaymentMethod), StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.Sum(cell => cell.Total), StringComparer.Ordinal);
+
+        return Tenders
+            .Select(tender => new DailySalesWhatsAppTenderAmount(tender, byTender.GetValueOrDefault(tender)))
+            .Concat(byTender
+                .Where(pair => !Tenders.Contains(pair.Key, StringComparer.Ordinal) && pair.Value != 0m)
+                .OrderBy(pair => pair.Key, StringComparer.Ordinal)
+                .Select(pair => new DailySalesWhatsAppTenderAmount(pair.Key, pair.Value)))
+            .ToList();
     }
 
     /// <summary>
@@ -459,7 +484,7 @@ public sealed class GetDailySalesWhatsAppReportHandler(
     private static List<DailySalesWhatsAppCurrencyAmount> OtherCurrencies(IEnumerable<(string? Currency, decimal Total)> takings) =>
         takings
             .Where(cell => !IsDollars(cell.Currency) && cell.Total != 0m)
-            .GroupBy(cell => cell.Currency!.Trim().ToUpperInvariant())
+            .GroupBy(cell => ManagementSalesRollup.CurrencyKey(cell.Currency))
             .Select(group => new DailySalesWhatsAppCurrencyAmount(group.Key, group.Sum(cell => cell.Total)))
             .Where(amount => amount.Amount != 0m)
             .OrderBy(amount => amount.Currency, StringComparer.Ordinal)

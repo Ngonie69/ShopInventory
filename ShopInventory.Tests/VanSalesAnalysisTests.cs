@@ -76,6 +76,24 @@ public sealed class VanSalesAnalysisTests : IDisposable
             usd.BySource.Select(row => (row.Key, row.TotalAmount)).OrderBy(row => row.Key));
     }
 
+    [Fact]
+    public async Task ZiG_sent_as_ZWG_and_as_ZiG_is_one_section()
+    {
+        AddOfflineSale("OFF-USD", total: 40m);
+        AddOfflineSale("OFF-ZWG", total: 1000m, currency: "ZWG");
+        AddOfflineSale("OFF-ZIG", total: 500m, currency: "ZiG", paymentMethod: "Ecocash", paymentReference: "MP1");
+        await _context.SaveChangesAsync();
+
+        var result = await AnalyseAsync();
+
+        Assert.Equal(["USD", "ZIG"], result.Currencies.Select(section => section.Currency));
+        var zig = result.Currencies.Single(section => section.Currency == "ZIG");
+        Assert.Equal((2, 1500m), (zig.SalesCount, zig.TotalAmount));
+        // The lines follow their sales into the one section.
+        Assert.Equal((2m, 1500m), (zig.TopItems.Single().Quantity, zig.TopItems.Single().NetAmount));
+        Assert.Equal(40m, Usd(result).TotalAmount);
+    }
+
     /// <summary>
     /// An online van sale's receipt row carries a sale already counted as its reservation. Adding it in
     /// would count the money twice.
@@ -345,7 +363,8 @@ public sealed class VanSalesAnalysisTests : IDisposable
         string sourceSystem = "KefalosVanSales",
         string? paymentMethod = "Cash",
         string? paymentReference = null,
-        DateTime? receiptDate = null)
+        DateTime? receiptDate = null,
+        string currency = "USD")
     {
         _context.DesktopSales.Add(new DesktopSaleEntity
         {
@@ -358,7 +377,7 @@ public sealed class VanSalesAnalysisTests : IDisposable
             DocDate = docDate ?? Day,
             TotalAmount = total,
             VatAmount = vat,
-            Currency = "USD",
+            Currency = currency,
             WarehouseCode = Van,
             PaymentMethod = paymentMethod,
             PaymentReference = paymentReference,

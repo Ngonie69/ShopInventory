@@ -161,7 +161,30 @@ public sealed class SalesTrackerTests : IDisposable
         Assert.Equal(1250m, tracker.ShopsTotal.Day.Actual);
         Assert.Equal(1325m, tracker.GrandTotal.MonthToDate.Actual);
         Assert.Equal("COR011", tracker.Vending[^1].Code);
-        Assert.Equal([new SalesTrackerCurrencyAmount("Kefalos Factory Shop", "ZWG", 9999m)], tracker.OtherCurrencies);
+        Assert.Equal([new SalesTrackerCurrencyAmount("Kefalos Factory Shop", "ZIG", 9999m)], tracker.OtherCurrencies);
+    }
+
+    [Fact]
+    public void ZiG_however_the_till_spelt_it_is_one_amount_beside_the_dollars()
+    {
+        var takings = new List<SalesTrackerTakingsFact>
+        {
+            Shop(Tuesday, "KEFSHOP", 1000m),
+            Shop(Tuesday, "KEFSHOP", 2500m, currency: "ZWG"),
+            Shop(Tuesday, "KEFSHOP", 4000m, currency: "ZiG"),
+            Shop(Tuesday, "KEFSHOP", 30m, currency: "ZWL")
+        };
+
+        var tracker = SalesTrackerBuilder.Build(Tuesday, Facts(takings), DateTime.UtcNow);
+
+        Assert.Equal(1000m, tracker.ShopsTotal.Day.Actual);
+        // ZWL is the old Zimbabwe dollar, not ZiG, and keeps its own line.
+        Assert.Equal(
+            [
+                new SalesTrackerCurrencyAmount("Kefalos Factory Shop", "ZIG", 6500m),
+                new SalesTrackerCurrencyAmount("Kefalos Factory Shop", "ZWL", 30m)
+            ],
+            tracker.OtherCurrencies);
     }
 
     // ── Vending productivity ───────────────────────────────────────────────────────────────
@@ -492,7 +515,7 @@ public sealed class SalesTrackerTests : IDisposable
         var bulawayo = tracker.Vending.Single(outlet => outlet.Code == "COR008");
         Assert.Equal(500m, bulawayo.Day.Actual);
         Assert.Equal(2000m, tracker.GrandTotal.MonthToDate.Actual);
-        Assert.Equal([new SalesTrackerCurrencyAmount("Kefalos Factory Shop", "ZWG", 5000m)], tracker.OtherCurrencies);
+        Assert.Equal([new SalesTrackerCurrencyAmount("Kefalos Factory Shop", "ZIG", 5000m)], tracker.OtherCurrencies);
 
         var productivity = tracker.Productivity.Single(row => row.Code == "COR008");
         Assert.Equal((2, 2, 250m), (productivity.ActiveVendors, productivity.VendorsOnDay, productivity.AveragePerVendorOnDay!.Value));

@@ -232,6 +232,48 @@ public sealed class DesktopSalesReviewTests : IDisposable
     }
 
     [Fact]
+    public async Task ZiG_sales_do_not_crowd_the_dollar_large_sales_out_and_are_one_section()
+    {
+        // A dollar day with one trade-size sale.
+        for (var i = 0; i < 20; i++)
+        {
+            Add(Sale(10m, From, SmallShop));
+        }
+
+        Add(Sale(400m, To, SmallShop, cardCode: "TRADE001"));
+
+        // The same till's ZiG day, sent as "ZWG" by one build and "ZiG" by another: more ordinary ZiG
+        // sales than the slice of largest sales holds, every one of them a bigger number than any
+        // dollar sale, and one ZiG trade-size sale.
+        DesktopSaleEntity InZig(decimal total, string currency)
+        {
+            var sale = Sale(total, From, SmallShop, cardCode: "COR014");
+            sale.Currency = currency;
+            return sale;
+        }
+
+        for (var i = 0; i < GetDesktopSalesReviewHandler.LargeSaleLimit * 11; i++)
+        {
+            Add(InZig(1000m, i % 2 == 0 ? "ZWG" : "ZiG"));
+        }
+
+        Add(InZig(20000m, "ZiG"));
+
+        var review = await RunAsync();
+        var shops = review.Businesses.Single(b => b.Business == SaleBusinesses.Shops);
+
+        Assert.Equal(["USD", "ZIG"], shops.Currencies.Select(c => c.Currency));
+
+        var usd = Dollars(review);
+        var trade = Assert.Single(usd.LargeSales);
+        Assert.Equal((400m, "TRADE001"), (trade.TotalAmount, trade.CustomerCode));
+
+        var zig = shops.Currencies.Single(c => c.Currency == "ZIG");
+        Assert.Equal(GetDesktopSalesReviewHandler.LargeSaleLimit * 11 + 1, zig.Headline.SalesCount);
+        Assert.Equal(20000m, Assert.Single(zig.LargeSales).TotalAmount);
+    }
+
+    [Fact]
     public async Task The_best_sellers_carry_a_cumulative_share_and_a_Pareto_class()
     {
         Add(Sale(90m, From, FactoryShop, lines: [("A", 1, 90m)]));

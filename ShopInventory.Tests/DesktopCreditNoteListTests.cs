@@ -101,6 +101,23 @@ public sealed class DesktopCreditNoteListTests : IDisposable
     }
 
     [Fact]
+    public async Task A_ZiG_credit_is_one_total_however_the_till_spelt_its_sale()
+    {
+        var usd = await GivenSaleAsync("INV1", "KEFGRS", SaleSourceSystems.ShopTill);
+        var zwg = await GivenSaleAsync("INV2", "KEFGRS", SaleSourceSystems.ShopTill, currency: "ZWG");
+        var zig = await GivenSaleAsync("INV3", "KEFGRS", SaleSourceSystems.ShopTill, currency: "ZiG");
+        await GivenCreditAsync(usd, amount: 23.10m);
+        await GivenCreditAsync(zwg, amount: 500m);
+        await GivenCreditAsync(zig, amount: 250m);
+
+        var result = await Service().ListAsync(_admin, new DesktopCreditNoteListQuery(), default);
+
+        Assert.Equal(["USD", "ZIG"], result.TotalsByCurrency.Keys.Order());
+        Assert.Equal(23.10m, result.TotalsByCurrency["USD"]);
+        Assert.Equal(750m, result.TotalsByCurrency["ZIG"]);
+    }
+
+    [Fact]
     public async Task Search_finds_a_credit_by_its_sale_reference_or_sap_invoice_number()
     {
         var target = await GivenSaleAsync("INV1753", "KEFGRS", SaleSourceSystems.ShopTill, sapDocNum: 777347);

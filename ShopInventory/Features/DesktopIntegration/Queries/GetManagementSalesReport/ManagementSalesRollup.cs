@@ -237,8 +237,27 @@ internal static class ManagementSalesRollup
 
     // ── Arithmetic ─────────────────────────────────────────────────────────────────────────────────
 
-    public static string CurrencyKey(string? currency) =>
-        string.IsNullOrWhiteSpace(currency) ? NotRecorded : currency.Trim().ToUpperInvariant();
+    /// <summary>The key a report files a sale's money under.</summary>
+    /// <remarks>
+    /// One key per currency, however the sale spelt it. A shop till sends ZiG as <c>ZWG</c> (its ISO code)
+    /// on some builds and <c>ZiG</c> on others, and upper-casing alone made those two buckets, "ZWG" and
+    /// "ZIG", so a shop's ZiG day was split across two sections. Both are <see cref="Zig"/>, the spelling
+    /// the Web labels as ZiG. <c>ZWL</c>, the old Zimbabwe dollar, is another currency and keeps its own.
+    /// Every other code is trimmed and upper-cased; a blank one is <see cref="NotRecorded"/>.
+    /// </remarks>
+    public static string CurrencyKey(string? currency)
+    {
+        if (string.IsNullOrWhiteSpace(currency))
+        {
+            return NotRecorded;
+        }
+
+        var upper = currency.Trim().ToUpperInvariant();
+        return upper is "ZWG" or "ZIG" ? Zig : upper;
+    }
+
+    /// <summary>The key every spelling of Zimbabwe Gold is filed under; see <see cref="CurrencyKey"/>.</summary>
+    public const string Zig = "ZIG";
 
     /// <summary>Null when there was nothing before, rather than an infinite rise.</summary>
     public static decimal? Change(decimal now, decimal before) =>
