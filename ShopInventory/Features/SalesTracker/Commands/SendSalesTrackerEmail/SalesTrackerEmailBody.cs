@@ -208,7 +208,7 @@ internal static class SalesTrackerEmailBody
             + "for the centre to make its target. A vendor-day is one vendor selling on one day; invoices is the number of invoices done.</p>");
         html.Append(TableOpen());
         html.Append(HeaderRow(
-            "CENTRE", "VENDORS ON FILE",
+            "CENTRE",
             tracker.IsFinal ? "VENDORS LAST DAY" : $"VENDORS {D(tracker.AsOf, "d MMM").ToUpperInvariant()}",
             "AVERAGE EACH", "NEEDED EACH",
             "VENDORS / DAY", "AVERAGE VENDOR-DAY", "TARGET VENDOR-DAY", tracker.IsFinal ? "" : "NEEDED FROM HERE"));
@@ -218,7 +218,6 @@ internal static class SalesTrackerEmailBody
             var isTotal = row.Code.Length == 0;
             html.Append(RowOpen(isTotal));
             html.Append($"<td>{E(row.Label)}</td>");
-            html.Append(Right(row.ActiveVendors.ToString("N0", Invariant), Faint));
             html.Append(Right(row.VendorsOnDay.ToString("N0", Invariant)));
             html.Append(Right(MoneyOrDash(row.AveragePerVendorOnDay)));
             html.Append(Right(MoneyOrDash(row.RequiredPerVendorOnDay), Faint));
