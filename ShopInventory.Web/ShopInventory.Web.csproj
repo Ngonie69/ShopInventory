@@ -26,6 +26,9 @@
          copy kept by hand would be a second policy waiting to drift. -->
     <Compile Include="..\ShopInventory\Common\Security\PasswordPolicy.cs" Link="Common\Security\PasswordPolicy.cs" />
     <Compile Include="..\ShopInventory\Common\Security\CommonPasswords.cs" Link="Common\Security\CommonPasswords.cs" />
+    <!-- The business partners no POD is chased for: the POD upload page and the POD Excel report
+         refuse the API's own list rather than keeping hand copies that had already drifted from it. -->
+    <Compile Include="..\ShopInventory\Common\Pods\PodExclusions.cs" Link="Common\Pods\PodExclusions.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- ApiErrorResponse is internal and holds the log sanitizers. A sanitizer nobody can test is
