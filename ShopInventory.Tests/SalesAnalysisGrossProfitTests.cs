@@ -320,7 +320,7 @@ public sealed class SalesAnalysisGrossProfitTests : IDisposable
         Assert.Null(partner.IndividualSales.Single(sale => sale.ExternalReferenceId == "S3").GrossProfit);
 
         var email = ShopInventory.Services.EndOfDayConsolidationService.BuildReportHtml(report);
-        Assert.Contains("<strong>Gross profit</strong></td><td>24.00 (17.1%) on 2 of 3 sales", email);
+        Assert.Contains("<strong>Gross profit USD</strong></td><td>24.00 (17.1%) on 2 of 3 sales", email);
         Assert.Contains("-6.00 (-15.0%) loss", email);
         Assert.Contains("<em>not in SAP yet</em>", email);
 
@@ -336,6 +336,37 @@ public sealed class SalesAnalysisGrossProfitTests : IDisposable
             await File.WriteAllTextAsync(Path.Combine(fixtureDir, "end-of-day-report.json"), JsonSerializer.Serialize(report, web));
             await File.WriteAllTextAsync(Path.Combine(fixtureDir, "end-of-day-email.html"), email);
         }
+    }
+
+    /// <summary>
+    /// On a day in USD and ZiG each currency's gross profit is its own sales' invoices', and the email
+    /// states each apart: one figure adding ZiG profit to dollar profit is no amount of anything.
+    /// </summary>
+    [Fact]
+    public async Task The_end_of_day_report_states_each_currencys_profit_apart()
+    {
+        var zigSale = CounterSale("Z1", 502, [("MILK", 4, 4000m)]);
+        zigSale.Currency = "ZWG";
+        zigSale.CardCode = "COR013";
+        _context.DesktopSales.AddRange(CounterSale("S1", 501, [("BREAD", 10, 100m)]), zigSale);
+        await _context.SaveChangesAsync();
+        _costs.Lines.Add(new SaleInvoiceLineCost(501, "BREAD", Shop, 10m, 100m, 30m));
+        _costs.Lines.Add(new SaleInvoiceLineCost(502, "MILK", Shop, 4m, 4000m, 1000m));
+
+        var result = await new ShopInventory.Features.DesktopIntegration.Queries.GenerateEndOfDayReport.GenerateEndOfDayReportHandler(
+                _context, new RecordingAuditService(), _costs)
+            .Handle(new ShopInventory.Features.DesktopIntegration.Queries.GenerateEndOfDayReport.GenerateEndOfDayReportQuery(Day), CancellationToken.None);
+
+        Assert.False(result.IsError, result.IsError ? result.FirstError.Description : null);
+        var totals = result.Value.CurrencyTotals;
+        Assert.Equal(2, totals.Count);
+        Assert.Equal(("USD", 30m, 100m, 1, 30.0m), (totals[0].Currency, totals[0].GrossProfit, totals[0].CostedNetAmount, totals[0].CostedSalesCount, totals[0].MarginPercent));
+        Assert.Equal((1000m, 4000m, 1, 25.0m), (totals[1].GrossProfit, totals[1].CostedNetAmount, totals[1].CostedSalesCount, totals[1].MarginPercent));
+
+        var email = ShopInventory.Services.EndOfDayConsolidationService.BuildReportHtml(result.Value);
+        Assert.Contains("<strong>Gross profit USD</strong></td><td>30.00 (30.0%)</td>", email);
+        Assert.Contains("<strong>Gross profit ZiG</strong></td><td>1,000.00 (25.0%)</td>", email);
+        Assert.DoesNotContain("1,030.00", email);
     }
 
     [Fact]

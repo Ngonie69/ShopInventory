@@ -108,26 +108,35 @@ public class EndOfDayConsolidationService
         sb.AppendLine("<h3>Summary</h3>");
         sb.AppendLine("<table border='1' cellpadding='8' cellspacing='0' style='border-collapse: collapse;'>");
         sb.AppendLine("<tr><td><strong>Total Sales</strong></td><td>{0}</td></tr>".Replace("{0}", report.TotalSalesCount.ToString()));
-        sb.AppendLine("<tr><td><strong>Total Amount</strong></td><td>{0:N2}</td></tr>".Replace("{0:N2}", report.TotalSalesAmount.ToString("N2")));
-        sb.AppendLine("<tr><td><strong>Total VAT</strong></td><td>{0:N2}</td></tr>".Replace("{0:N2}", report.TotalVatAmount.ToString("N2")));
-        sb.AppendLine("<tr><td><strong>Total Paid</strong></td><td>{0:N2}</td></tr>".Replace("{0:N2}", report.TotalAmountPaid.ToString("N2")));
 
-        // Stated only when something was credited: a day with no credits has nothing to correct.
-        if (report.TotalCreditedAmount > 0)
+        // The money a currency at a time: the tills sell in ZiG as well as USD, and one sum across the
+        // two is no amount of anything. Each row is named with its currency even on a dollars-only day,
+        // so a ZiG figure can never be read as dollars.
+        foreach (var total in report.CurrencyTotals)
         {
-            sb.AppendLine($"<tr><td><strong>Credited</strong></td><td>{report.TotalCreditedAmount:N2} on {report.CreditedSalesCount} sale(s)</td></tr>");
-            sb.AppendLine($"<tr><td><strong>Net of credits</strong></td><td>{report.TotalNetOfCredits:N2}</td></tr>");
-        }
+            var currency = CurrencyLabel(total.Currency);
+            var ofSales = report.CurrencyTotals.Count > 1 ? $" on {total.SalesCount} sale(s)" : "";
+            sb.AppendLine($"<tr><td><strong>Total Amount {currency}</strong></td><td>{total.TotalSalesAmount:N2}{ofSales}</td></tr>");
+            sb.AppendLine($"<tr><td><strong>Total VAT {currency}</strong></td><td>{total.TotalVatAmount:N2}</td></tr>");
+            sb.AppendLine($"<tr><td><strong>Total Paid {currency}</strong></td><td>{total.TotalAmountPaid:N2}</td></tr>");
 
-        // SAP's booked profit on what has been posted; a consolidated invoice posted a moment ago has not
-        // been costed yet, so the line says how much of the day it covers.
-        if (report.Margin is { Available: true })
-        {
-            sb.AppendLine($"<tr><td><strong>Gross profit</strong></td><td>{GrossProfitText(report.GrossProfit, report.MarginPercent)}"
-                + (report.GrossProfit is not null && report.CostedSalesCount < report.TotalSalesCount
-                    ? $" on {report.CostedSalesCount} of {report.TotalSalesCount} sales"
-                    : "")
-                + "</td></tr>");
+            // Stated only when something was credited: a day with no credits has nothing to correct.
+            if (total.TotalCreditedAmount > 0)
+            {
+                sb.AppendLine($"<tr><td><strong>Credited {currency}</strong></td><td>{total.TotalCreditedAmount:N2} on {total.CreditedSalesCount} sale(s)</td></tr>");
+                sb.AppendLine($"<tr><td><strong>Net of credits {currency}</strong></td><td>{total.TotalNetOfCredits:N2}</td></tr>");
+            }
+
+            // SAP's booked profit on what has been posted; a consolidated invoice posted a moment ago has
+            // not been costed yet, so the line says how much of the currency's sales it covers.
+            if (report.Margin is { Available: true })
+            {
+                sb.AppendLine($"<tr><td><strong>Gross profit {currency}</strong></td><td>{GrossProfitText(total.GrossProfit, total.MarginPercent)}"
+                    + (total.GrossProfit is not null && total.CostedSalesCount < total.SalesCount
+                        ? $" on {total.CostedSalesCount} of {total.SalesCount} sales"
+                        : "")
+                    + "</td></tr>");
+            }
         }
 
         sb.AppendLine("<tr><td><strong>Posted Invoices</strong></td><td>{0}</td></tr>".Replace("{0}", report.PostedInvoiceCount.ToString()));
@@ -140,7 +149,7 @@ public class EndOfDayConsolidationService
         sb.AppendLine("<h3>Business Partner Summary</h3>");
         sb.AppendLine("<table border='1' cellpadding='8' cellspacing='0' style='border-collapse: collapse;'>");
         var costed = report.Margin is { Available: true };
-        sb.AppendLine("<tr style='background: #f0f0f0;'><th>Customer</th><th>Sales</th><th>Amount</th><th>Credited</th><th>Net of credits</th>"
+        sb.AppendLine("<tr style='background: #f0f0f0;'><th>Customer</th><th>Sales</th><th>Currency</th><th>Amount</th><th>Credited</th><th>Net of credits</th>"
             + (costed ? "<th>Gross profit</th>" : "")
             + "<th>Paid</th><th>SAP Invoice</th><th>Payment</th></tr>");
 
@@ -149,7 +158,7 @@ public class EndOfDayConsolidationService
             var invoiceInfo = bp.ConsolidatedInvoice?.SapDocNum?.ToString() ?? "<em>Not posted</em>";
             var paymentInfo = bp.IncomingPayment?.SapDocNum?.ToString() ?? "-";
 
-            sb.AppendLine($"<tr><td>{bp.CardCode} — {bp.CardName}</td><td>{bp.SalesCount}</td>"
+            sb.AppendLine($"<tr><td>{bp.CardCode} — {bp.CardName}</td><td>{bp.SalesCount}</td><td>{CurrencyLabel(bp.Currency)}</td>"
                 + $"<td>{bp.TotalAmount:N2}</td><td>{Credited(bp.CreditedAmount)}</td><td>{bp.NetOfCredits:N2}</td>"
                 + (costed ? $"<td>{GrossProfitText(bp.GrossProfit, bp.MarginPercent)}</td>" : "")
                 + $"<td>{bp.TotalPaid:N2}</td>"
@@ -162,12 +171,12 @@ public class EndOfDayConsolidationService
         {
             sb.AppendLine("<h3 style='color: red;'>⚠ Unposted Sales</h3>");
             sb.AppendLine("<table border='1' cellpadding='8' cellspacing='0' style='border-collapse: collapse;'>");
-            sb.AppendLine("<tr style='background: #ffe0e0;'><th>Reference</th><th>Customer</th><th>Amount</th><th>Fiscal Receipt</th><th>Status</th><th>Reason</th></tr>");
+            sb.AppendLine("<tr style='background: #ffe0e0;'><th>Reference</th><th>Customer</th><th>Currency</th><th>Amount</th><th>Fiscal Receipt</th><th>Status</th><th>Reason</th></tr>");
 
             foreach (var sale in report.UnpostedSales)
             {
                 sb.AppendLine($"<tr><td>{sale.ExternalReferenceId}</td><td>{sale.CardCode} — {sale.CardName}</td>"
-                    + $"<td>{sale.Amount:N2}</td><td>{sale.FiscalReceiptNumber ?? "-"}</td>"
+                    + $"<td>{CurrencyLabel(sale.Currency)}</td><td>{sale.Amount:N2}</td><td>{sale.FiscalReceiptNumber ?? "-"}</td>"
                     + $"<td>{sale.ConsolidationStatus}</td><td>{sale.Reason}</td></tr>");
             }
             sb.AppendLine("</table>");
@@ -177,7 +186,8 @@ public class EndOfDayConsolidationService
         sb.AppendLine("<h3>Detailed Sales by Business Partner</h3>");
         foreach (var bp in report.BusinessPartnerSummaries)
         {
-            sb.AppendLine($"<h4>{bp.CardCode} — {bp.CardName}</h4>");
+            // The currency in the heading: every amount in the table below is in it.
+            sb.AppendLine($"<h4>{bp.CardCode} — {bp.CardName} ({CurrencyLabel(bp.Currency)})</h4>");
             sb.AppendLine("<table border='1' cellpadding='6' cellspacing='0' style='border-collapse: collapse; font-size: 0.9em;'>");
             sb.AppendLine("<tr style='background: #f8f8f8;'><th>Reference</th><th>Amount</th><th>VAT</th>"
                 + (costed ? "<th>Gross profit</th>" : "")
@@ -215,6 +225,15 @@ public class EndOfDayConsolidationService
         var text = profit.ToString("N2") + (marginPercent is { } margin ? $" ({margin:0.0}%)" : "");
         return profit < 0 ? $"<span style='color: #b42318;'>{text} loss</span>" : text;
     }
+
+    /// <summary>
+    /// A currency as the email writes it: "ZiG" for the till's ZiG, however it was keyed; anything else as
+    /// given, and "-" for none.
+    /// </summary>
+    private static string CurrencyLabel(string? currency) =>
+        string.IsNullOrWhiteSpace(currency)
+            ? "-"
+            : currency.Trim().ToUpperInvariant() is "ZIG" or "ZWG" ? "ZiG" : currency.Trim();
 
     /// <summary>A credited amount, or a dash where nothing was: a column of zeros hides the one that is not.</summary>
     private static string Credited(decimal amount) => amount > 0 ? amount.ToString("N2") : "-";

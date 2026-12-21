@@ -1,3 +1,4 @@
+using System.Globalization;
 using ShopInventory.Features.DesktopIntegration.Queries.GetManagementSalesReport;
 using ErrorOr;
 using MediatR;
@@ -55,13 +56,21 @@ public sealed class GenerateEndOfDayReportHandler(
             outcome.IsError
                 ? $"Refused the end-of-day report for {reportDate:yyyy-MM-dd}."
                 : $"Read the end-of-day report for {reportDate:yyyy-MM-dd}: "
-                    + $"{outcome.Value.TotalSalesCount} sale(s), {outcome.Value.TotalSalesAmount:0.00} "
-                    + $"incl. {outcome.Value.TotalVatAmount:0.00} VAT.",
+                    + $"{outcome.Value.TotalSalesCount} sale(s), {AuditMoney(outcome.Value)}.",
             !outcome.IsError,
             outcome.IsError ? outcome.FirstError.Description : null);
 
         return outcome;
     }
+
+    /// <summary>
+    /// The day's takings for the audit row, a currency at a time: "USD 100.00 incl. 13.42 VAT; ZIG 3000.00
+    /// incl. 402.60 VAT". One sum across currencies would be no amount of anything.
+    /// </summary>
+    internal static string AuditMoney(EndOfDayReportDto report) =>
+        string.Join("; ", report.CurrencyTotals.Select(total =>
+            string.Create(CultureInfo.InvariantCulture,
+                $"{total.Currency} {total.TotalSalesAmount:0.00} incl. {total.TotalVatAmount:0.00} VAT")));
 
     private async Task<ErrorOr<EndOfDayReportDto>> BuildAsync(
         DateTime reportDate,
@@ -134,6 +143,12 @@ public sealed class GenerateEndOfDayReportHandler(
             return (costed, costedSales);
         }
 
+        // The tills sell in ZiG as well as USD, and a till spells ZiG as it was sent. Every sum of money
+        // below is taken inside one currency, keyed the way the management reports key it.
+        static string CurrencyOf(DesktopSaleEntity sale) => ManagementSalesRollup.CurrencyKey(sale.Currency);
+
+        // The top-level sums are every currency added together. They stay for older readers and say so
+        // on the DTO; nothing should show them as money.
         var report = new EndOfDayReportDto
         {
             ReportDate = reportDate,
@@ -153,12 +168,45 @@ public sealed class GenerateEndOfDayReportHandler(
         report.CostedNetAmount = dayMargin?.Revenue;
         report.CostedSalesCount = dayCosted;
 
-        // Group by BP
-        var groups = allSales.GroupBy(s => s.CardCode);
+        // The day's money, one currency at a time. A sale's gross profit is its own invoice's, so a
+        // currency's is only its own sales' invoices. A consolidated invoice is raised per customer in
+        // the currency of that customer's sales, so it falls in one currency too.
+        report.CurrencyTotals = ManagementSalesRollup.InCurrencyOrder(
+                allSales.GroupBy(CurrencyOf).Select(group =>
+                {
+                    var sales = group.ToList();
+                    var credited = sales
+                        .Select(s => credits.GetValueOrDefault(s.Id))
+                        .OfType<CreditedSale>()
+                        .ToList();
+                    var (currencyMargin, currencyCosted) = CostOf(sales);
+
+                    return new EndOfDayCurrencyTotalDto
+                    {
+                        Currency = group.Key,
+                        SalesCount = sales.Count,
+                        TotalSalesAmount = sales.Sum(s => s.TotalAmount),
+                        TotalVatAmount = sales.Sum(s => s.VatAmount),
+                        TotalAmountPaid = sales.Sum(s => s.AmountPaid),
+                        TotalCreditedAmount = credited.Sum(credit => credit.CreditedAmount),
+                        CreditedSalesCount = credited.Count,
+                        FullyCreditedSalesCount = credited.Count(credit => credit.IsFullyCredited),
+                        GrossProfit = currencyMargin?.GrossProfit,
+                        CostedNetAmount = currencyMargin?.Revenue,
+                        CostedSalesCount = currencyCosted
+                    };
+                }),
+                total => total.Currency)
+            .ToList();
+
+        // One row per customer and currency. A ZiG till sale goes to the shop's ZiG account, so a
+        // customer is nearly always in one currency; one that is not gets a row for each rather than a
+        // row that adds the two together.
+        var groups = allSales.GroupBy(s => (s.CardCode, Currency: CurrencyOf(s)));
 
         foreach (var group in groups)
         {
-            var cardCode = group.Key;
+            var cardCode = group.Key.CardCode;
             var sales = group.ToList();
             consolidations.TryGetValue(cardCode, out var consolidation);
 
@@ -166,6 +214,7 @@ public sealed class GenerateEndOfDayReportHandler(
             {
                 CardCode = cardCode,
                 CardName = sales.First().CardName,
+                Currency = group.Key.Currency,
                 SalesCount = sales.Count,
                 TotalAmount = sales.Sum(s => s.TotalAmount),
                 TotalVat = sales.Sum(s => s.VatAmount),
@@ -178,6 +227,7 @@ public sealed class GenerateEndOfDayReportHandler(
                     CostedSalesCount = margin.ForInvoices([s.SapDocEntry]) is null ? 0 : 1,
                     SaleId = s.Id,
                     ExternalReferenceId = s.ExternalReferenceId,
+                    Currency = group.Key.Currency,
                     Amount = s.TotalAmount,
                     VatAmount = s.VatAmount,
                     FiscalReceiptNumber = s.FiscalReceiptNumber,
@@ -244,6 +294,7 @@ public sealed class GenerateEndOfDayReportHandler(
                 ExternalReferenceId = s.ExternalReferenceId,
                 CardCode = s.CardCode,
                 CardName = s.CardName,
+                Currency = CurrencyOf(s),
                 Amount = s.TotalAmount,
                 FiscalReceiptNumber = s.FiscalReceiptNumber,
                 ConsolidationStatus = s.ConsolidationStatus.ToString(),
@@ -251,8 +302,12 @@ public sealed class GenerateEndOfDayReportHandler(
             };
         }).ToList();
 
+        // Customers, not rows: a customer split across two currencies still has one consolidated invoice.
         report.PostedInvoiceCount = report.BusinessPartnerSummaries
-            .Count(bp => bp.ConsolidatedInvoice?.SapDocNum != null);
+            .Where(bp => bp.ConsolidatedInvoice?.SapDocNum != null)
+            .Select(bp => bp.CardCode)
+            .Distinct(StringComparer.Ordinal)
+            .Count();
         report.UnpostedInvoiceCount = report.UnpostedSales.Count;
 
         return report;
