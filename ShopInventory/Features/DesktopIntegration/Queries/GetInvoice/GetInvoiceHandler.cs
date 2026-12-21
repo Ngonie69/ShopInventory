@@ -23,9 +23,14 @@ public sealed class GetInvoiceHandler(
         if (!sapSettings.Value.Enabled)
             return Errors.DesktopIntegration.SapDisabled;
 
+        var scope = await InvoiceReadScope.ResolveAsync(db, query.Caller, cancellationToken);
+        if (scope.IsError)
+            return scope.Errors;
+
         var invoice = await sapClient.GetInvoiceByDocEntryAsync(query.DocEntry, cancellationToken);
 
-        if (invoice == null)
+        // Another account's invoice answers as one that is not there, which is how the till reads both.
+        if (invoice == null || !scope.Value.Allows(invoice.CardCode))
             return Errors.DesktopIntegration.InvoiceNotFound(query.DocEntry);
 
         // The till's invoice panel draws these lines, and lets the cashier narrow them to the ones the

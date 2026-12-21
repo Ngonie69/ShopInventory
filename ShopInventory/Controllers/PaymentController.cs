@@ -58,6 +58,7 @@ public class PaymentController(IMediator mediator) : ApiControllerBase
     /// Check payment status
     /// </summary>
     [HttpGet("{id}/status")]
+    [RequirePermission(Permission.ViewPayments, Permission.CreatePayments)]
     [SwaggerOperation(Summary = "Check payment status", Description = "Retrieves the current status of a payment transaction")]
     [SwaggerResponse(200, "Payment status retrieved", typeof(PaymentStatusResponse))]
     [SwaggerResponse(404, "Transaction not found")]
@@ -71,6 +72,7 @@ public class PaymentController(IMediator mediator) : ApiControllerBase
     /// Get payment transactions
     /// </summary>
     [HttpGet("transactions")]
+    [RequirePermission(Permission.ViewPayments, Permission.CreatePayments)]
     [SwaggerOperation(Summary = "Get transactions", Description = "Retrieves payment transaction history with filtering")]
     [SwaggerResponse(200, "Transactions retrieved", typeof(PaymentTransactionListResponse))]
     public async Task<IActionResult> GetTransactions(

@@ -1,3 +1,4 @@
+using ErrorOr;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -94,6 +95,7 @@ using ShopInventory.Features.Prices.Commands.SyncItemPricesForPriceList;
 using ShopInventory.Features.Prices.Commands.SyncPriceLists;
 using ShopInventory.Services;
 using System.Security.Claims;
+using ShopInventory.Common.Errors;
 using ShopInventory.Common.Security;
 using ShopInventory.Features.DesktopIntegration;
 
@@ -138,6 +140,7 @@ public class DesktopIntegrationController(
     /// Get reservation details
     /// </summary>
     [HttpGet("reservations/{reservationId}")]
+    [RequirePermission(Permission.ViewInvoices)]
     public async Task<IActionResult> GetReservation(
         string reservationId,
         CancellationToken cancellationToken)
@@ -150,6 +153,7 @@ public class DesktopIntegrationController(
     /// Find a reservation by the caller's own reference
     /// </summary>
     [HttpGet("reservations/by-reference/{externalReferenceId}")]
+    [RequirePermission(Permission.ViewInvoices)]
     public async Task<IActionResult> GetReservationByReference(
         string externalReferenceId,
         CancellationToken cancellationToken)
@@ -162,6 +166,7 @@ public class DesktopIntegrationController(
     /// List reservations
     /// </summary>
     [HttpGet("reservations")]
+    [RequirePermission(Permission.ViewInvoices)]
     public async Task<IActionResult> ListReservations(
         [FromQuery] string? sourceSystem = null,
         [FromQuery] string? status = null,
@@ -225,6 +230,7 @@ public class DesktopIntegrationController(
     /// One item's stock
     /// </summary>
     [HttpGet("stock/{warehouseCode}/{itemCode}")]
+    [RequirePermission(Permission.ViewStock, Permission.ViewInventory)]
     public async Task<IActionResult> GetAvailableStock(
         string warehouseCode,
         string itemCode,
@@ -238,6 +244,7 @@ public class DesktopIntegrationController(
     /// A warehouse's stock (itemCodes, comma-separated)
     /// </summary>
     [HttpGet("stock/{warehouseCode}")]
+    [RequirePermission(Permission.ViewStock, Permission.ViewInventory)]
     public async Task<IActionResult> GetAvailableStockBulk(
         string warehouseCode,
         [FromQuery] string? itemCodes = null,
@@ -251,6 +258,7 @@ public class DesktopIntegrationController(
     /// List the batches available for one item in one warehouse
     /// </summary>
     [HttpGet("stock/{warehouseCode}/{itemCode}/batches")]
+    [RequirePermission(Permission.ViewStock, Permission.ViewInventory)]
     public async Task<IActionResult> GetAvailableBatches(
         string warehouseCode,
         string itemCode,
@@ -264,6 +272,7 @@ public class DesktopIntegrationController(
     /// Validate stock availability for a set of lines
     /// </summary>
     [HttpPost("stock/validate")]
+    [RequirePermission(Permission.ViewStock, Permission.ViewInventory)]
     public async Task<IActionResult> ValidateStockAvailability(
         [FromBody] ValidateStockRequest request,
         CancellationToken cancellationToken)
@@ -321,6 +330,7 @@ public class DesktopIntegrationController(
     /// Check queue status by the caller's own reference
     /// </summary>
     [HttpGet("queue/{externalReference}")]
+    [RequirePermission(Permission.ViewInvoices)]
     public async Task<IActionResult> GetQueueStatus(
         string externalReference,
         CancellationToken cancellationToken)
@@ -333,6 +343,7 @@ public class DesktopIntegrationController(
     /// Check queue status by reservation
     /// </summary>
     [HttpGet("queue/by-reservation/{reservationId}")]
+    [RequirePermission(Permission.ViewInvoices)]
     public async Task<IActionResult> GetQueueStatusByReservation(
         string reservationId,
         CancellationToken cancellationToken)
@@ -345,6 +356,7 @@ public class DesktopIntegrationController(
     /// List invoices waiting to post to SAP
     /// </summary>
     [HttpGet("queue")]
+    [RequirePermission(Permission.ViewInvoices)]
     public async Task<IActionResult> GetPendingQueue(
         [FromQuery] string? sourceSystem = null,
         [FromQuery] int limit = 100,
@@ -358,6 +370,7 @@ public class DesktopIntegrationController(
     /// Queue entries needing a human look
     /// </summary>
     [HttpGet("queue/review")]
+    [RequirePermission(Permission.ViewInvoices)]
     public async Task<IActionResult> GetInvoicesRequiringReview(
         [FromQuery] int limit = 50,
         CancellationToken cancellationToken = default)
@@ -370,6 +383,7 @@ public class DesktopIntegrationController(
     /// Invoice queue counts
     /// </summary>
     [HttpGet("queue/stats")]
+    [RequirePermission(Permission.ViewInvoices)]
     public async Task<IActionResult> GetQueueStats(CancellationToken cancellationToken)
     {
         var result = await mediator.Send(new GetQueueStatsQuery(), cancellationToken);
@@ -407,13 +421,27 @@ public class DesktopIntegrationController(
 
     #region Invoice Retrieval
 
+    // The two reads a till makes carry no role gate: InvoiceReadScope limits each caller to the
+    // accounts it sells as. The rest are the office's, on InvoiceController's roles.
+    private async Task<ErrorOr<CallerAccount>> ReadInvoiceCallerAsync(CancellationToken cancellationToken)
+    {
+        var caller = await callerAccounts.ReadAsync(User, cancellationToken);
+        return !caller.IsError && caller.Value.IsServiceCaller && !ApiKeyServiceCaller.IsServiceCall(User)
+            ? Errors.DesktopSales.SalesReadNotPermitted
+            : caller;
+    }
+
     /// <summary>
     /// One invoice
     /// </summary>
     [HttpGet("invoices/{docEntry:int}")]
     public async Task<IActionResult> GetInvoice(int docEntry, CancellationToken cancellationToken)
     {
-        var result = await mediator.Send(new GetInvoiceQuery(docEntry), cancellationToken);
+        var caller = await ReadInvoiceCallerAsync(cancellationToken);
+        if (caller.IsError)
+            return Problem(caller.Errors);
+
+        var result = await mediator.Send(new GetInvoiceQuery(docEntry, caller.Value), cancellationToken);
         return result.Match(value => Ok(value), errors => Problem(errors));
     }
 
@@ -421,6 +449,7 @@ public class DesktopIntegrationController(
     /// One invoice by DocNum
     /// </summary>
     [HttpGet("invoices/by-docnum/{docNum:int}")]
+    [Authorize(Roles = "Admin,ApiUser,Cashier,StockController,Manager")]
     public async Task<IActionResult> GetInvoiceByDocNum(int docNum, CancellationToken cancellationToken)
     {
         var result = await mediator.Send(new GetInvoiceByDocNumQuery(docNum), cancellationToken);
@@ -431,6 +460,7 @@ public class DesktopIntegrationController(
     /// One credit note by DocNum
     /// </summary>
     [HttpGet("credit-notes/by-docnum/{docNum:int}")]
+    [Authorize(Roles = "Admin,ApiUser,Cashier,StockController,Manager")]
     public async Task<IActionResult> GetCreditNoteByDocNum(int docNum, CancellationToken cancellationToken)
     {
         var result = await mediator.Send(new GetCreditNoteByDocNumQuery(docNum), cancellationToken);
@@ -447,7 +477,12 @@ public class DesktopIntegrationController(
         [FromQuery] DateTime? toDate = null,
         CancellationToken cancellationToken = default)
     {
-        var result = await mediator.Send(new GetInvoicesByCustomerQuery(cardCode, fromDate, toDate), cancellationToken);
+        var caller = await ReadInvoiceCallerAsync(cancellationToken);
+        if (caller.IsError)
+            return Problem(caller.Errors);
+
+        var result = await mediator.Send(
+            new GetInvoicesByCustomerQuery(cardCode, caller.Value, fromDate, toDate), cancellationToken);
         return result.Match(value => Ok(value), errors => Problem(errors));
     }
 
@@ -455,6 +490,7 @@ public class DesktopIntegrationController(
     /// Invoices between two dates (fromDate, toDate, both required)
     /// </summary>
     [HttpGet("invoices/date-range")]
+    [Authorize(Roles = "Admin,ApiUser,Cashier,StockController,Manager")]
     public async Task<IActionResult> GetInvoicesByDateRange(
         [FromQuery] DateTime fromDate,
         [FromQuery] DateTime toDate,
@@ -468,6 +504,7 @@ public class DesktopIntegrationController(
     /// Invoices, paginated
     /// </summary>
     [HttpGet("invoices/paged")]
+    [Authorize(Roles = "Admin,ApiUser,Cashier,StockController,Manager")]
     public async Task<IActionResult> GetPagedInvoices(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
@@ -481,6 +518,7 @@ public class DesktopIntegrationController(
     /// An invoice as a PDF
     /// </summary>
     [HttpGet("invoices/{docEntry:int}/pdf")]
+    [Authorize(Roles = "Admin,ApiUser,Cashier,StockController,Manager")]
     public async Task<IActionResult> DownloadInvoicePdf(
         int docEntry,
         [FromQuery] string? fiscalQrCode,
@@ -496,6 +534,7 @@ public class DesktopIntegrationController(
     /// Validate an invoice and its batch allocations. autoAllocateBatches defaults to true and allocationStrategy to FEFO
     /// </summary>
     [HttpPost("invoices/validate")]
+    [RequirePermission(Permission.CreateInvoices)]
     public async Task<IActionResult> ValidateInvoice(
         [FromBody] CreateDesktopInvoiceRequest request,
         [FromQuery] bool autoAllocateBatches = true,
@@ -561,6 +600,7 @@ public class DesktopIntegrationController(
     /// Validate before posting
     /// </summary>
     [HttpPost("transfers/validate")]
+    [RequirePermission(Permission.ViewStock, Permission.ViewInventory)]
     public async Task<IActionResult> ValidateTransfer(
         [FromBody] CreateDesktopTransferRequest request,
         CancellationToken cancellationToken)
@@ -577,6 +617,7 @@ public class DesktopIntegrationController(
     /// One transfer
     /// </summary>
     [HttpGet("transfers/{docEntry:int}")]
+    [RequirePermission(Permission.ViewStock, Permission.ViewInventory)]
     public async Task<IActionResult> GetTransfer(int docEntry, CancellationToken cancellationToken)
     {
         var result = await mediator.Send(new GetTransferQuery(docEntry), cancellationToken);
@@ -587,6 +628,7 @@ public class DesktopIntegrationController(
     /// A warehouse's transfers, the last 90 days unless fromDate / toDate say otherwise
     /// </summary>
     [HttpGet("transfers/warehouse/{warehouseCode}")]
+    [RequirePermission(Permission.ViewStock, Permission.ViewInventory)]
     public async Task<IActionResult> GetTransfersByWarehouse(
         string warehouseCode,
         [FromQuery] DateTime? fromDate,
@@ -601,6 +643,7 @@ public class DesktopIntegrationController(
     /// List a warehouse's transfers between two dates
     /// </summary>
     [HttpGet("transfers/warehouse/{warehouseCode}/date-range")]
+    [RequirePermission(Permission.ViewStock, Permission.ViewInventory)]
     public async Task<IActionResult> GetTransfersByDateRange(
         string warehouseCode,
         [FromQuery] DateTime fromDate,
@@ -617,6 +660,7 @@ public class DesktopIntegrationController(
     /// List a warehouse's transfers, paginated
     /// </summary>
     [HttpGet("transfers/warehouse/{warehouseCode}/paged")]
+    [RequirePermission(Permission.ViewStock, Permission.ViewInventory)]
     public async Task<IActionResult> GetPagedTransfers(
         string warehouseCode,
         [FromQuery] int page = 1,
@@ -659,6 +703,7 @@ public class DesktopIntegrationController(
     /// snapshot the till sells from does not list items it holds none of.
     /// </remarks>
     [HttpGet("transfer-requests/items")]
+    [RequirePermission(Permission.ViewStock, Permission.ViewInventory)]
     public async Task<IActionResult> GetTransferRequestItems(CancellationToken cancellationToken)
     {
         var result = await mediator.Send(new GetTransferRequestItemsQuery(), cancellationToken);
@@ -669,6 +714,7 @@ public class DesktopIntegrationController(
     /// One request
     /// </summary>
     [HttpGet("transfer-requests/{docEntry:int}")]
+    [RequirePermission(Permission.ViewStock, Permission.ViewInventory)]
     public async Task<IActionResult> GetTransferRequest(int docEntry, CancellationToken cancellationToken)
     {
         var result = await mediator.Send(new GetTransferRequestQuery(docEntry), cancellationToken);
@@ -679,6 +725,7 @@ public class DesktopIntegrationController(
     /// A warehouse's requests: those raised in the last 90 days (or since fromDate), and every one still open
     /// </summary>
     [HttpGet("transfer-requests/warehouse/{warehouseCode}")]
+    [RequirePermission(Permission.ViewStock, Permission.ViewInventory)]
     public async Task<IActionResult> GetTransferRequestsByWarehouse(
         string warehouseCode,
         [FromQuery] DateTime? fromDate,
@@ -692,6 +739,7 @@ public class DesktopIntegrationController(
     /// Requests, paginated
     /// </summary>
     [HttpGet("transfer-requests/paged")]
+    [RequirePermission(Permission.ViewStock, Permission.ViewInventory)]
     public async Task<IActionResult> GetPagedTransferRequests(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
@@ -756,6 +804,7 @@ public class DesktopIntegrationController(
     /// Get a queued transfer's status by the caller's own reference
     /// </summary>
     [HttpGet("transfer-queue/{externalReference}")]
+    [RequirePermission(Permission.ViewStock, Permission.ViewInventory)]
     public async Task<IActionResult> GetTransferQueueStatus(
         string externalReference,
         CancellationToken cancellationToken)
@@ -768,6 +817,7 @@ public class DesktopIntegrationController(
     /// List transfers waiting to post to SAP
     /// </summary>
     [HttpGet("transfer-queue")]
+    [RequirePermission(Permission.ViewStock, Permission.ViewInventory)]
     public async Task<IActionResult> GetPendingTransferQueue(
         [FromQuery] string? sourceSystem = null,
         [FromQuery] int limit = 100,
@@ -781,6 +831,7 @@ public class DesktopIntegrationController(
     /// Queued transfers needing a human look
     /// </summary>
     [HttpGet("transfer-queue/review")]
+    [RequirePermission(Permission.ViewStock, Permission.ViewInventory)]
     public async Task<IActionResult> GetTransfersRequiringReview(
         [FromQuery] int limit = 50,
         CancellationToken cancellationToken = default)
@@ -793,6 +844,7 @@ public class DesktopIntegrationController(
     /// Transfer queue counts
     /// </summary>
     [HttpGet("transfer-queue/stats")]
+    [RequirePermission(Permission.ViewStock, Permission.ViewInventory)]
     public async Task<IActionResult> GetTransferQueueStats(CancellationToken cancellationToken)
     {
         var result = await mediator.Send(new GetTransferQueueStatsQuery(), cancellationToken);
@@ -925,6 +977,7 @@ public class DesktopIntegrationController(
     /// Get local stock for a warehouse from today's snapshot (including transfer adjustments).
     /// </summary>
     [HttpGet("stock/{warehouseCode}/local")]
+    [RequirePermission(Permission.ViewStock, Permission.ViewInventory)]
     public async Task<IActionResult> GetLocalStock(
         string warehouseCode,
         [FromQuery] DateTime? snapshotDate,
@@ -942,6 +995,7 @@ public class DesktopIntegrationController(
     /// The literal segment outranks <c>stock/{warehouseCode}/{itemCode}</c>, as <c>local</c> does.
     /// </remarks>
     [HttpGet("stock/{warehouseCode}/transfer-adjustments")]
+    [RequirePermission(Permission.ViewStock, Permission.ViewInventory)]
     public async Task<IActionResult> GetTransferAdjustments(
         string warehouseCode,
         [FromQuery] DateTime fromDate,
@@ -962,6 +1016,7 @@ public class DesktopIntegrationController(
     /// The literal segment outranks <c>stock/{warehouseCode}/{itemCode}</c>, as <c>local</c> does.
     /// </remarks>
     [HttpGet("stock/{warehouseCode}/credit-returns")]
+    [RequirePermission(Permission.ViewStock, Permission.ViewInventory)]
     public async Task<IActionResult> GetCreditReturns(
         string warehouseCode,
         [FromQuery] DateTime fromDate,
@@ -1633,6 +1688,7 @@ public class DesktopIntegrationController(
     /// Get available price lists from SAP.
     /// </summary>
     [HttpGet("prices/pricelists")]
+    [RequirePermission(Permission.ViewProducts)]
     public async Task<IActionResult> GetPriceLists(
         [FromQuery] bool? forceRefresh = null,
         CancellationToken cancellationToken = default)
@@ -1697,6 +1753,7 @@ public class DesktopIntegrationController(
     /// Uses the cached sync path. Use the sync endpoint for explicit refreshes.
     /// </summary>
     [HttpGet("prices/pricelists/{priceListNum:int}")]
+    [RequirePermission(Permission.ViewProducts)]
     public async Task<IActionResult> GetPricesByPriceList(
         int priceListNum,
         [FromQuery] bool? forceRefresh = null,
@@ -1731,6 +1788,7 @@ public class DesktopIntegrationController(
     /// Get the price for a single item from a specific price list.
     /// </summary>
     [HttpGet("prices/pricelists/{priceListNum:int}/items/{itemCode}")]
+    [RequirePermission(Permission.ViewProducts)]
     public async Task<IActionResult> GetItemPriceFromList(
         int priceListNum,
         string itemCode,
@@ -1755,6 +1813,7 @@ public class DesktopIntegrationController(
     /// Nothing syncs either on a schedule.
     /// </remarks>
     [HttpGet("prices/business-partner/{cardCode}")]
+    [RequirePermission(Permission.ViewProducts)]
     public async Task<IActionResult> GetPricesByBusinessPartner(
         string cardCode,
         CancellationToken cancellationToken = default)

@@ -99,6 +99,7 @@ public class InventoryTransferController(IMediator mediator, ICallerAccountReade
     /// raised, both inclusive.
     /// </summary>
     [HttpGet("pending")]
+    [RequirePermission(Permission.ViewStock, Permission.ViewInventory)]
     [ProducesResponseType(typeof(PendingInventoryTransferListResponseDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetPendingInventoryTransfers(
         [FromQuery] string? status = null,
@@ -124,6 +125,7 @@ public class InventoryTransferController(IMediator mediator, ICallerAccountReade
     /// One held transfer, posting status included
     /// </summary>
     [HttpGet("pending/{id:guid}")]
+    [RequirePermission(Permission.ViewStock, Permission.ViewInventory)]
     [ProducesResponseType(typeof(PendingInventoryTransferDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetPendingInventoryTransfer(Guid id, CancellationToken cancellationToken)
@@ -294,6 +296,7 @@ public class InventoryTransferController(IMediator mediator, ICallerAccountReade
     /// days unless fromDate / toDate say otherwise
     /// </summary>
     [HttpGet("{warehouseCode}")]
+    [RequirePermission(Permission.ViewStock, Permission.ViewInventory)]
     [ProducesResponseType(typeof(InventoryTransferListResponseDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetInventoryTransfersByWarehouse(
         string warehouseCode,
@@ -309,6 +312,7 @@ public class InventoryTransferController(IMediator mediator, ICallerAccountReade
     /// List a warehouse's inventory transfers, paginated
     /// </summary>
     [HttpGet("{warehouseCode}/paged")]
+    [RequirePermission(Permission.ViewStock, Permission.ViewInventory)]
     [ProducesResponseType(typeof(InventoryTransferListResponseDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetPagedInventoryTransfers(
         string warehouseCode, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken cancellationToken = default)
@@ -321,6 +325,7 @@ public class InventoryTransferController(IMediator mediator, ICallerAccountReade
     /// A warehouse's transfers on one date
     /// </summary>
     [HttpGet("{warehouseCode}/date/{date}")]
+    [RequirePermission(Permission.ViewStock, Permission.ViewInventory)]
     [ProducesResponseType(typeof(InventoryTransferDateResponseDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetInventoryTransfersByDate(string warehouseCode, string date, CancellationToken cancellationToken)
     {
@@ -332,6 +337,7 @@ public class InventoryTransferController(IMediator mediator, ICallerAccountReade
     /// A warehouse's transfers between two dates
     /// </summary>
     [HttpGet("{warehouseCode}/daterange")]
+    [RequirePermission(Permission.ViewStock, Permission.ViewInventory)]
     [ProducesResponseType(typeof(InventoryTransferDateResponseDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetInventoryTransfersByDateRange(
         string warehouseCode, [FromQuery] string fromDate, [FromQuery] string toDate,
@@ -345,6 +351,7 @@ public class InventoryTransferController(IMediator mediator, ICallerAccountReade
     /// Get one transfer's details
     /// </summary>
     [HttpGet("detail/{docEntry:int}")]
+    [RequirePermission(Permission.ViewStock, Permission.ViewInventory)]
     [ProducesResponseType(typeof(InventoryTransferDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetInventoryTransferByDocEntry(int docEntry, CancellationToken cancellationToken)
@@ -473,6 +480,7 @@ public class InventoryTransferController(IMediator mediator, ICallerAccountReade
     /// awaiting a decision.
     /// </summary>
     [HttpGet("request-edits")]
+    [RequirePermission(Permission.ViewStock, Permission.ViewInventory)]
     [ProducesResponseType(typeof(PendingTransferRequestEditListResponseDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetPendingRequestEdits(
         [FromQuery] string? status = null,
@@ -494,6 +502,7 @@ public class InventoryTransferController(IMediator mediator, ICallerAccountReade
     /// One held change
     /// </summary>
     [HttpGet("request-edits/{id:guid}")]
+    [RequirePermission(Permission.ViewStock, Permission.ViewInventory)]
     [ProducesResponseType(typeof(PendingTransferRequestEditDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetPendingRequestEdit(Guid id, CancellationToken cancellationToken)
@@ -550,6 +559,7 @@ public class InventoryTransferController(IMediator mediator, ICallerAccountReade
     /// One transfer request
     /// </summary>
     [HttpGet("request/{docEntry:int}")]
+    [RequirePermission(Permission.ViewStock, Permission.ViewInventory)]
     [ProducesResponseType(typeof(InventoryTransferRequestDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetTransferRequestByDocEntry(int docEntry, CancellationToken cancellationToken)
@@ -562,6 +572,7 @@ public class InventoryTransferController(IMediator mediator, ICallerAccountReade
     /// A warehouse's transfer requests: those raised in the last 90 days (or since fromDate), and every one still open
     /// </summary>
     [HttpGet("requests/{warehouseCode}")]
+    [RequirePermission(Permission.ViewStock, Permission.ViewInventory)]
     [ProducesResponseType(typeof(TransferRequestListResponseDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetTransferRequestsByWarehouse(
         string warehouseCode,
@@ -583,6 +594,7 @@ public class InventoryTransferController(IMediator mediator, ICallerAccountReade
     /// keep their defaults. For lists that show only numbers, warehouses and dates, or a count.
     /// </summary>
     [HttpGet("requests")]
+    [RequirePermission(Permission.ViewStock, Permission.ViewInventory)]
     [ProducesResponseType(typeof(TransferRequestListResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> GetPagedTransferRequests(

@@ -34,6 +34,7 @@ public class SyncController(IMediator mediator) : ApiControllerBase
     /// Get sync status dashboard
     /// </summary>
     [HttpGet("status")]
+    [Authorize(Roles = "Admin,ApiUser,Cashier,StockController,Manager")]
     [ProducesResponseType(typeof(SyncStatusDashboardDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetSyncStatus(CancellationToken cancellationToken)
     {
@@ -94,6 +95,7 @@ public class SyncController(IMediator mediator) : ApiControllerBase
     /// Get queued transaction items
     /// </summary>
     [HttpGet("queue/items")]
+    [Authorize(Roles = "Admin,ApiUser,Cashier,StockController,Manager")]
     [ProducesResponseType(typeof(List<QueuedTransactionDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetQueuedItems(CancellationToken cancellationToken)
     {
@@ -105,6 +107,7 @@ public class SyncController(IMediator mediator) : ApiControllerBase
     /// Get cache sync status
     /// </summary>
     [HttpGet("cache-status")]
+    [Authorize(Roles = "Admin,ApiUser,Cashier,StockController,Manager")]
     [ProducesResponseType(typeof(List<CacheSyncStatusDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetCacheStatus(CancellationToken cancellationToken)
     {
@@ -116,6 +119,7 @@ public class SyncController(IMediator mediator) : ApiControllerBase
     /// Get connection logs
     /// </summary>
     [HttpGet("logs")]
+    [Authorize(Roles = "Admin,ApiUser,Cashier,StockController,Manager")]
     [ProducesResponseType(typeof(List<ConnectionLogDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetConnectionLogs([FromQuery] int count = 50, CancellationToken cancellationToken = default)
     {

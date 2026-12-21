@@ -109,9 +109,6 @@ ALLOWLIST = {
     "DELETE api/Notification/{id}": "scoped to the caller's own audience (user and role) by ICallerAccountReader",
 
     # --- a POST that only reads --------------------------------------------------------------------
-    "POST api/DesktopIntegration/stock/validate": READ,
-    "POST api/DesktopIntegration/invoices/validate": READ,
-    "POST api/DesktopIntegration/transfers/validate": READ,
     "POST api/Stock/warehouse/{warehouseCode}/sales": READ,
 
 }

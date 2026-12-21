@@ -30,6 +30,7 @@ public class PriceController(IMediator mediator) : ApiControllerBase
     /// Get cached prices (as of the last catalogue sync from Settings → Data Sync)
     /// </summary>
     [HttpGet("cached")]
+    [RequirePermission(Permission.ViewProducts, Permission.CreateSalesOrders)]
     public async Task<IActionResult> GetCachedPrices(CancellationToken cancellationToken)
     {
         var result = await mediator.Send(new GetCachedPricesQuery(), cancellationToken);
@@ -40,6 +41,7 @@ public class PriceController(IMediator mediator) : ApiControllerBase
     /// Get all prices directly from SAP
     /// </summary>
     [HttpGet]
+    [RequirePermission(Permission.ViewProducts, Permission.CreateSalesOrders)]
     public async Task<IActionResult> GetAllPrices(CancellationToken cancellationToken)
     {
         var result = await mediator.Send(new GetAllPricesQuery(), cancellationToken);
@@ -50,6 +52,7 @@ public class PriceController(IMediator mediator) : ApiControllerBase
     /// Prices grouped by item
     /// </summary>
     [HttpGet("grouped")]
+    [RequirePermission(Permission.ViewProducts, Permission.CreateSalesOrders)]
     public async Task<IActionResult> GetGroupedPrices(CancellationToken cancellationToken)
     {
         var result = await mediator.Send(new GetGroupedPricesQuery(), cancellationToken);
@@ -60,6 +63,7 @@ public class PriceController(IMediator mediator) : ApiControllerBase
     /// Prices for one item
     /// </summary>
     [HttpGet("{itemCode}")]
+    [RequirePermission(Permission.ViewProducts, Permission.CreateSalesOrders)]
     public async Task<IActionResult> GetPriceByItemCode(string itemCode, CancellationToken cancellationToken)
     {
         var result = await mediator.Send(new GetPriceByItemCodeQuery(itemCode), cancellationToken);
@@ -70,6 +74,7 @@ public class PriceController(IMediator mediator) : ApiControllerBase
     /// Prices in one currency
     /// </summary>
     [HttpGet("currency/{currency}")]
+    [RequirePermission(Permission.ViewProducts, Permission.CreateSalesOrders)]
     public async Task<IActionResult> GetPricesByCurrency(string currency, CancellationToken cancellationToken)
     {
         var result = await mediator.Send(new GetPricesByCurrencyQuery(currency), cancellationToken);
@@ -80,6 +85,7 @@ public class PriceController(IMediator mediator) : ApiControllerBase
     /// The price lists
     /// </summary>
     [HttpGet("pricelists")]
+    [RequirePermission(Permission.ViewProducts, Permission.CreateSalesOrders)]
     public async Task<IActionResult> GetPriceLists([FromQuery] bool? forceRefresh = null, CancellationToken cancellationToken = default)
     {
         if (forceRefresh == true)
@@ -141,6 +147,7 @@ public class PriceController(IMediator mediator) : ApiControllerBase
     /// Items on one price list
     /// </summary>
     [HttpGet("pricelists/{priceListNum:int}/items")]
+    [RequirePermission(Permission.ViewProducts, Permission.CreateSalesOrders)]
     public async Task<IActionResult> GetPricesByPriceList(
         int priceListNum,
         [FromQuery] bool? forceRefresh = null,
@@ -173,6 +180,7 @@ public class PriceController(IMediator mediator) : ApiControllerBase
     /// One item's price on one list
     /// </summary>
     [HttpGet("pricelists/{priceListNum:int}/items/{itemCode}")]
+    [RequirePermission(Permission.ViewProducts, Permission.CreateSalesOrders)]
     public async Task<IActionResult> GetItemPriceFromList(int priceListNum, string itemCode, CancellationToken cancellationToken)
     {
         var result = await mediator.Send(new GetItemPriceFromListQuery(priceListNum, itemCode), cancellationToken);
@@ -183,6 +191,7 @@ public class PriceController(IMediator mediator) : ApiControllerBase
     /// Customer-specific pricing
     /// </summary>
     [HttpGet("businesspartner/{cardCode}")]
+    [RequirePermission(Permission.ViewProducts, Permission.CreateSalesOrders)]
     public async Task<IActionResult> GetPricesByBusinessPartner(
         string cardCode,
         [FromQuery] bool? forceRefresh = null,

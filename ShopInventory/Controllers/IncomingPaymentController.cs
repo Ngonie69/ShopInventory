@@ -70,6 +70,7 @@ public class IncomingPaymentController(IMediator mediator) : ApiControllerBase
     /// Gets queue status for a deferred incoming payment
     /// </summary>
     [HttpGet("queue/{externalReference}")]
+    [RequirePermission(Permission.ViewPayments, Permission.CreatePayments)]
     [ProducesResponseType(typeof(IncomingPaymentQueueStatusDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetIncomingPaymentQueueStatus(
@@ -117,6 +118,7 @@ public class IncomingPaymentController(IMediator mediator) : ApiControllerBase
     /// Gets all incoming payments with pagination
     /// </summary>
     [HttpGet]
+    [RequirePermission(Permission.ViewPayments, Permission.CreatePayments)]
     [ProducesResponseType(typeof(IncomingPaymentListResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status500InternalServerError)]
     public async Task<IActionResult> GetIncomingPayments(
@@ -132,6 +134,7 @@ public class IncomingPaymentController(IMediator mediator) : ApiControllerBase
     /// Gets a specific incoming payment by DocEntry
     /// </summary>
     [HttpGet("{docEntry:int}")]
+    [RequirePermission(Permission.ViewPayments, Permission.CreatePayments)]
     [ProducesResponseType(typeof(IncomingPaymentDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status500InternalServerError)]
@@ -147,6 +150,7 @@ public class IncomingPaymentController(IMediator mediator) : ApiControllerBase
     /// Gets an incoming payment by DocNum
     /// </summary>
     [HttpGet("docnum/{docNum:int}")]
+    [RequirePermission(Permission.ViewPayments, Permission.CreatePayments)]
     [ProducesResponseType(typeof(IncomingPaymentDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status500InternalServerError)]
@@ -162,6 +166,7 @@ public class IncomingPaymentController(IMediator mediator) : ApiControllerBase
     /// Gets incoming payments for a specific customer
     /// </summary>
     [HttpGet("customer/{cardCode}")]
+    [RequirePermission(Permission.ViewPayments, Permission.CreatePayments)]
     [ProducesResponseType(typeof(IncomingPaymentDateResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status500InternalServerError)]
@@ -179,6 +184,7 @@ public class IncomingPaymentController(IMediator mediator) : ApiControllerBase
     /// Gets incoming payments within a date range
     /// </summary>
     [HttpGet("daterange")]
+    [RequirePermission(Permission.ViewPayments, Permission.CreatePayments)]
     [ProducesResponseType(typeof(IncomingPaymentDateResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status500InternalServerError)]
@@ -195,6 +201,7 @@ public class IncomingPaymentController(IMediator mediator) : ApiControllerBase
     /// Gets today's incoming payments
     /// </summary>
     [HttpGet("today")]
+    [RequirePermission(Permission.ViewPayments, Permission.CreatePayments)]
     [ProducesResponseType(typeof(IncomingPaymentDateResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status500InternalServerError)]
     public async Task<IActionResult> GetTodaysIncomingPayments(CancellationToken cancellationToken = default)

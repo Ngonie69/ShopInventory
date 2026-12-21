@@ -3,6 +3,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using ShopInventory.Common.Sales;
+using ShopInventory.Common.Security;
 using ShopInventory.Configuration;
 using ShopInventory.Data;
 using ShopInventory.DTOs;
@@ -362,7 +363,7 @@ public sealed class TillInvoiceCurrencyTests : IDisposable
         });
 
         var result = await new GetInvoiceHandler(sap, Options.Create(new SAPSettings { Enabled = true }), _context)
-            .Handle(new GetInvoiceQuery(invoice.DocEntry), CancellationToken.None);
+            .Handle(new GetInvoiceQuery(invoice.DocEntry, CallerAccount.ServiceCaller), CancellationToken.None);
 
         Assert.False(result.IsError);
         return result.Value;
@@ -379,7 +380,7 @@ public sealed class TillInvoiceCurrencyTests : IDisposable
         var result = await new GetInvoicesByCustomerHandler(
                 sap, Options.Create(new SAPSettings { Enabled = true }), _context)
             .Handle(
-                new GetInvoicesByCustomerQuery("COR013", dated ? Day : null, dated ? Day : null),
+                new GetInvoicesByCustomerQuery("COR013", CallerAccount.ServiceCaller, dated ? Day : null, dated ? Day : null),
                 CancellationToken.None);
 
         Assert.False(result.IsError);
