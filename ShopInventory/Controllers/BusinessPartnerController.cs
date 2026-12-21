@@ -1,3 +1,5 @@
+using ShopInventory.Models;
+using ShopInventory.Authentication;
 using ErrorOr;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -15,6 +17,14 @@ namespace ShopInventory.Controllers;
 
 [Route("api/[controller]")]
 [Authorize(Policy = "ApiAccess")]
+[RequirePermission(
+    Permission.ViewCustomers,
+    // The people below pick a customer without holding the customer pages: an order, a merchandiser's
+    // account, a check-in, a user's assignments.
+    Permission.CreateSalesOrders,
+    Permission.CreateMerchandiserAccounts,
+    Permission.ManageTimesheets,
+    Permission.EditUsers)]
 public class BusinessPartnerController(IMediator mediator) : ApiControllerBase
 {
     /// <summary>

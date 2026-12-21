@@ -20,6 +20,7 @@ public class GLAccountController(IMediator mediator) : ApiControllerBase
     /// Get all G/L accounts from SAP
     /// </summary>
     [HttpGet]
+    [RequirePermission(Permission.ViewReports, Permission.CreatePayments)]
     public async Task<IActionResult> GetGLAccounts(CancellationToken cancellationToken)
     {
         var result = await mediator.Send(new GetGLAccountsQuery(), cancellationToken);
@@ -30,6 +31,7 @@ public class GLAccountController(IMediator mediator) : ApiControllerBase
     /// Filter by type
     /// </summary>
     [HttpGet("type/{accountType}")]
+    [RequirePermission(Permission.ViewReports, Permission.CreatePayments)]
     public async Task<IActionResult> GetGLAccountsByType(string accountType, CancellationToken cancellationToken)
     {
         var result = await mediator.Send(new GetGLAccountsByTypeQuery(accountType), cancellationToken);
@@ -40,6 +42,7 @@ public class GLAccountController(IMediator mediator) : ApiControllerBase
     /// Get specific account
     /// </summary>
     [HttpGet("{accountCode}")]
+    [RequirePermission(Permission.ViewReports, Permission.CreatePayments)]
     public async Task<IActionResult> GetGLAccountByCode(string accountCode, CancellationToken cancellationToken)
     {
         var result = await mediator.Send(new GetGLAccountByCodeQuery(accountCode), cancellationToken);

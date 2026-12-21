@@ -23,6 +23,13 @@ public sealed class GetInvoicesByCustomerHandler(
         if (!sapSettings.Value.Enabled)
             return Errors.DesktopIntegration.SapDisabled;
 
+        var scope = await InvoiceReadScope.ResolveAsync(db, query.Caller, cancellationToken);
+        if (scope.IsError)
+            return scope.Errors;
+
+        if (!scope.Value.Allows(query.CardCode))
+            return Errors.DesktopSales.SalesPartnerOutsideScope(query.CardCode, scope.Value.PartnerCodes!);
+
         Models.Invoice[] invoices;
         if (query.FromDate.HasValue && query.ToDate.HasValue)
         {
