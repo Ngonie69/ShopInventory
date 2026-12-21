@@ -471,15 +471,12 @@
                                             <tr class="@(isTotal ? "str-total" : null)">
                                                 <td>
                                                     <div class="vs-primary">@row.Label</div>
-                                                    <div class="str-sub">@(isTotal ? $"{row.ActiveVendors.ToString("N0", Invariant)} vendors on file" : $"{row.Code} · {row.ActiveVendors.ToString("N0", Invariant)} vendors on file")</div>
-                                                </td>
-                                                <td class="str-r">
-                                                    <div>@row.VendorsOnDay.ToString("N0", Invariant) of @row.ActiveVendors.ToString("N0", Invariant)</div>
-                                                    @if (row.ActiveVendors > 0)
+                                                    @if (!isTotal)
                                                     {
-                                                        <span class="str-meter"><i style="width: @SalesTrackerView.Width(row.VendorsOnDay * 100m / row.ActiveVendors)"></i></span>
+                                                        <div class="str-sub">@row.Code</div>
                                                     }
                                                 </td>
+                                                <td class="str-r">@row.VendorsOnDay.ToString("N0", Invariant)</td>
                                                 <td class="str-r"><span class="str-pct @SalesTrackerView.ToneAgainst(row.AveragePerVendorOnDay, row.RequiredPerVendorOnDay)">@Money(row.AveragePerVendorOnDay)</span></td>
                                                 <td class="str-r str-quiet">@Money(row.RequiredPerVendorOnDay)</td>
                                                 <td class="str-r">@(row.AverageVendorsPerDay is { } perDay ? perDay.ToString("0.#", Invariant) : "—")</td>
