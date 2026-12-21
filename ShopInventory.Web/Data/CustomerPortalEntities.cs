@@ -125,9 +125,24 @@ public class CustomerPortalUser
     public string? PreviousPasswordHashes { get; set; }
 
     /// <summary>
-    /// Account status (Active, Suspended, Locked)
+    /// Account status (Active, Pending, Suspended, Locked)
     /// </summary>
     public string Status { get; set; } = "Active";
+
+    /// <summary>
+    /// <see cref="Status"/> for an account that signed itself up and that no member of staff has
+    /// approved. It is never active.
+    /// </summary>
+    public const string PendingStatus = "Pending";
+
+    /// <summary>Signed up on the portal and still waiting for staff to approve it.</summary>
+    public bool IsAwaitingApproval => !IsActive && Status == PendingStatus;
+
+    /// <summary>
+    /// The status that goes with <see cref="IsActive"/> after an edit, an unlock or a password reset.
+    /// An account still waiting for approval keeps waiting; only making it active approves it.
+    /// </summary>
+    public string SettledStatus => IsActive ? "Active" : IsAwaitingApproval ? PendingStatus : "Suspended";
 
     /// <summary>
     /// Account structure type: "Single" = all transactions on one CardCode,
