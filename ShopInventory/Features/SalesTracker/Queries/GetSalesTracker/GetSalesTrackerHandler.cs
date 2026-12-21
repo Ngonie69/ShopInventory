@@ -196,12 +196,6 @@ public sealed class GetSalesTrackerHandler(ApplicationDbContext db, TimeProvider
                 group => group.OrderByDescending(vendor => vendor.IsActive).Select(vendor => $"{vendor.Name} {vendor.Surname}".Trim()).First(),
                 StringComparer.Ordinal);
 
-        var onFile = vendorsOnFile
-            .Where(vendor => vendor.IsActive && !string.IsNullOrWhiteSpace(vendor.Code))
-            .Select(vendor => new SalesTrackerVendorOnFile(
-                Key(vendor.AssignedBusinessPartnerCode), Key(vendor.Code), $"{vendor.Name} {vendor.Surname}".Trim()))
-            .ToList();
-
         var unitsTargets = (await db.ProductLineMonthTargets
                 .AsNoTracking()
                 .Where(target => target.Month == month)
@@ -211,7 +205,7 @@ public sealed class GetSalesTrackerHandler(ApplicationDbContext db, TimeProvider
 
         return new SalesTrackerFacts(
             targets, takings, lines, productLinesName, products, shopNames, partnerNames, activeVendors, vendorNames, itemNames,
-            onFile, unitsTargets);
+            UnitsTargets: unitsTargets);
     }
 
     /// <summary>Each item sold named as the item master names it, else as a sale line described it.</summary>

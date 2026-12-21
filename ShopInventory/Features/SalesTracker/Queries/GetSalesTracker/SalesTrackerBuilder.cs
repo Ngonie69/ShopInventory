@@ -24,12 +24,6 @@ internal sealed record SalesTrackerUnitsTargetFact(string Outlet, string ItemCod
 internal sealed record SalesTrackerTakingsFact(
     DateTime Date, string Business, string Outlet, string? Vendor, string? VendorName, string? Currency, decimal Total, int Invoices = 1);
 
-/// <summary>An active vendor on file under a vending centre.</summary>
-/// <param name="Outlet">The centre's business partner, upper-cased.</param>
-/// <param name="Code">The vendor's route customer code, upper-cased.</param>
-/// <param name="Name">The vendor's name.</param>
-internal sealed record SalesTrackerVendorOnFile(string Outlet, string Code, string Name);
-
 /// <summary>One outlet's sales of one product on one day in one currency, before VAT.</summary>
 internal sealed record SalesTrackerLineFact(
     DateTime Date, string Business, string Outlet, string ItemCode, string? Currency, decimal Quantity, decimal NetValue);
@@ -45,7 +39,6 @@ internal sealed record SalesTrackerLineFact(
 /// <param name="ProductLinesName">The heading for the tracked products.</param>
 /// <param name="Products">The tracked products, in order.</param>
 /// <param name="ItemNames">An item's name by code, for the top products; the code stands in for one missing.</param>
-/// <param name="VendorsOnFile">Every active vendor on file, so one who has not sold is listed too.</param>
 /// <param name="UnitsTargets">The month's units targets for the followed products, by shop and product.</param>
 internal sealed record SalesTrackerFacts(
     IReadOnlyList<SalesTrackerTargetFact> Targets,
@@ -58,7 +51,6 @@ internal sealed record SalesTrackerFacts(
     IReadOnlyDictionary<string, int> ActiveVendors,
     IReadOnlyDictionary<string, string> VendorNames,
     IReadOnlyDictionary<string, string>? ItemNames = null,
-    IReadOnlyList<SalesTrackerVendorOnFile>? VendorsOnFile = null,
     IReadOnlyList<SalesTrackerUnitsTargetFact>? UnitsTargets = null);
 
 /// <summary>
@@ -285,7 +277,6 @@ internal static class SalesTrackerBuilder
     {
         var mine = dollars.Where(fact => fact.Business == SaleBusinesses.Vending).ToList();
         var targetDays = VendorTargetDays(day);
-        var onFile = facts.VendorsOnFile ?? [];
 
         // One row per vendor per day, a settlement that nets to nothing left out.
         var vendorDays = mine
@@ -320,13 +311,9 @@ internal static class SalesTrackerBuilder
                     })
                     .ToList();
 
-                // A vendor on file who has not sold this month is as absent as can be: listed, with no days.
-                var idle = onFile
-                    .Where(vendor => vendor.Outlet == outlet.Code && !sold.Any(seller => seller.Code == vendor.Code))
-                    .GroupBy(vendor => vendor.Code, StringComparer.Ordinal)
-                    .Select(group => new SalesTrackerVendor(group.Key, VendorName(group.Key, group.First().Name, facts), 0, 0m, 0m, 0m));
-
-                var vendors = sold.Concat(idle)
+                // Only vendors who sold this month. One on file who has not may well have left without being
+                // deactivated, and listing them, every day missed, made the centres look worse than they are.
+                var vendors = sold
                     .OrderByDescending(vendor => vendor.MonthToDate)
                     .ThenByDescending(vendor => vendor.DaysTraded)
                     .ThenBy(vendor => vendor.Name, StringComparer.OrdinalIgnoreCase)

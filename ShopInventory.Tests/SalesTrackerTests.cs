@@ -182,10 +182,7 @@ public sealed class SalesTrackerTests : IDisposable
 
         var tracker = SalesTrackerBuilder.Build(
             Tuesday,
-            Facts(takings, activeVendors: new() { ["COR008"] = 12 }, vendorNames: new() { ["VMB001"] = "Tendai Moyo" }) with
-            {
-                VendorsOnFile = [new("COR008", "VMB001", "Tendai Moyo"), new("COR008", "VMB009", "Rudo Ncube"), new("COR006", "VMG001", "Elsewhere")]
-            },
+            Facts(takings, activeVendors: new() { ["COR008"] = 12 }, vendorNames: new() { ["VMB001"] = "Tendai Moyo", ["VMB009"] = "Rudo Ncube" }),
             DateTime.UtcNow);
 
         var bulawayo = tracker.Productivity[0];
@@ -213,10 +210,8 @@ public sealed class SalesTrackerTests : IDisposable
         // Five of the eight days so far, rounded down.
         Assert.Equal(5, bulawayo.VendorTargetDays);
 
-        // A vendor on file who has not sold is listed, with no days; one under another centre is not.
-        Assert.Equal(["VMB001", "VMB002", "VMB003", "VMB009"], bulawayo.Vendors.Select(vendor => vendor.Code));
-        var idle = bulawayo.Vendors[^1];
-        Assert.Equal(("Rudo Ncube", 0, 0m), (idle.Name, idle.DaysTraded, idle.MonthToDate));
+        // Only vendors who sold are listed: VMB009 is on file with a name but has not sold, and may have left.
+        Assert.Equal(["VMB001", "VMB002", "VMB003"], bulawayo.Vendors.Select(vendor => vendor.Code));
 
         // Each day: its vendors, invoices and average, and the average to the end of it.
         Assert.Equal(8, bulawayo.Days.Count);
@@ -407,7 +402,6 @@ public sealed class SalesTrackerTests : IDisposable
         };
         var facts = Facts(takings, lines) with
         {
-            VendorsOnFile = [new("COR008", "VMB001", "Tendai Moyo"), new("COR008", "VMB009", "Rudo Ncube")],
             UnitsTargets = [new("KEFSHOP", "ICS024", 310m)]
         };
         var tracker = SalesTrackerBuilder.Build(Tuesday, facts, DateTime.UtcNow);
@@ -430,11 +424,11 @@ public sealed class SalesTrackerTests : IDisposable
         Assert.Contains("Vendor's month", productivity);
         Assert.Contains("Cortina Bulawayo Vending", productivity);
 
-        // Each centre on its own, with an absent vendor's days missed: five target days by the 8th.
+        // Each centre on its own, each vendor who sold with their days missed: five target days by the 8th, one sold.
         var vendors = workbook.Worksheet("Vendors");
         Assert.Contains("CORTINA BULAWAYO VENDING · COR008", Text(vendors));
-        var idle = vendors.CellsUsed().Single(cell => cell.GetString() == "Rudo Ncube").WorksheetRow();
-        Assert.Equal((5, 0, 5), (idle.Cell(3).GetValue<int>(), idle.Cell(4).GetValue<int>(), idle.Cell(5).GetValue<int>()));
+        var seller = vendors.Column(1).CellsUsed().Single(cell => cell.GetString() == "VMB001").WorksheetRow();
+        Assert.Equal((5, 1, 4), (seller.Cell(3).GetValue<int>(), seller.Cell(4).GetValue<int>(), seller.Cell(5).GetValue<int>()));
         Assert.Equal(["Code", "Vendor", "Target days", "Days sold", "Days missed", "Tue 8 Dec", "Target to date", "To date", "Average a day"],
             vendors.Row(5).Cells(1, 9).Select(cell => cell.GetString()));
 

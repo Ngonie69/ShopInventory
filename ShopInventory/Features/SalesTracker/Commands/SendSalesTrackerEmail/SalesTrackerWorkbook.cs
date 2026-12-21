@@ -520,7 +520,7 @@ internal static class SalesTrackerWorkbook
         TitleBar(sheet, lastCol, $"VENDORS · {labels.Period.ToUpperInvariant()}", labels.Stamp);
         var centres = tracker.Productivity.Where(centre => centre.Code.Length > 0).ToList();
         var targetDays = centres.Count > 0 ? centres[0].VendorTargetDays : SalesTrackerBuilder.VendorTargetDays(tracker.AsOf);
-        Note(sheet, 2, lastCol, $"Every vendor on file and every vendor who sold, each centre on its own, best month first. A vendor works at least "
+        Note(sheet, 2, lastCol, $"Every vendor who sold this month, each centre on its own, best month first. A vendor works at least "
             + $"{SalesTrackerBuilder.VendorWorkingDaysPerWeek} days a week with two days off, so by {labels.DayShort} each should have sold on {targetDays} "
             + $"of the {tracker.AsOf.Day} days: five of every seven, rounded down. Days missed is how far short of that a vendor is; a vendor who started "
             + "after the 1st is counted from the 1st. Target to date is the target vendor-day over the target days; sales to date are green at it or above, "
@@ -541,7 +541,7 @@ internal static class SalesTrackerWorkbook
             if (centre.Vendors.Count == 0)
             {
                 Row(sheet, row, lastCol, leftThrough: 2, Band.None);
-                Faded(sheet.Cell(row++, 2), "No vendor on file or selling");
+                Faded(sheet.Cell(row++, 2), "No vendor has sold this month");
                 Spacer(sheet, row++);
                 continue;
             }
