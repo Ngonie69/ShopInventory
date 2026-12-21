@@ -1550,23 +1550,44 @@ public class DesktopSaleLineDto
 }
 
 // End of Day Report DTOs
+
+/// <summary>
+/// The day's sales, and the money on them, as the API reports them.
+/// </summary>
+/// <remarks>
+/// The tills sell in ZiG as well as USD. The top-level money fields are every currency added together
+/// and kept only for older readers: show <see cref="CurrencyTotals"/> instead.
+/// </remarks>
 public class EndOfDayReportDto
 {
     public DateTime ReportDate { get; set; }
     public DateTime GeneratedAt { get; set; }
     public int TotalSalesCount { get; set; }
+
+    /// <summary>All currencies added together; do not show as money. See <see cref="CurrencyTotals"/>.</summary>
     public decimal TotalSalesAmount { get; set; }
+
+    /// <summary>All currencies added together; do not show as money. See <see cref="CurrencyTotals"/>.</summary>
     public decimal TotalVatAmount { get; set; }
+
+    /// <summary>All currencies added together; do not show as money. See <see cref="CurrencyTotals"/>.</summary>
     public decimal TotalAmountPaid { get; set; }
 
     /// <summary>
     /// What has been credited back on the day's sales, tax-inclusive like <see cref="TotalSalesAmount"/>.
-    /// Counted against the day of the sale, not the day the credit was raised.
+    /// Counted against the day of the sale, not the day the credit was raised. All currencies added
+    /// together; do not show as money.
     /// </summary>
     public decimal TotalCreditedAmount { get; set; }
 
-    /// <summary><see cref="TotalSalesAmount"/> less <see cref="TotalCreditedAmount"/>, as the API states it.</summary>
+    /// <summary>
+    /// <see cref="TotalSalesAmount"/> less <see cref="TotalCreditedAmount"/>, as the API states it. All
+    /// currencies added together; do not show as money.
+    /// </summary>
     public decimal TotalNetOfCredits { get; set; }
+
+    /// <summary>The day's money, one entry per currency: USD first, then by name. Empty from an older API.</summary>
+    public List<EndOfDayCurrencyTotalDto> CurrencyTotals { get; set; } = new();
 
     /// <summary>How many of the day's sales have had anything credited back.</summary>
     public int CreditedSalesCount { get; set; }
@@ -1579,10 +1600,13 @@ public class EndOfDayReportDto
     public List<BPSummaryDto> BusinessPartnerSummaries { get; set; } = new();
     public List<UnpostedSaleDto> UnpostedSales { get; set; } = new();
 
-    /// <summary>SAP's booked gross profit on the posted sales here; null when none is costed yet.</summary>
+    /// <summary>
+    /// SAP's booked gross profit on the posted sales here; null when none is costed yet. All currencies
+    /// added together; do not show as money.
+    /// </summary>
     public decimal? GrossProfit { get; set; }
 
-    /// <summary>The value before VAT <see cref="GrossProfit"/> was measured on.</summary>
+    /// <summary>The value before VAT <see cref="GrossProfit"/> was measured on; all currencies added together.</summary>
     public decimal? CostedNetAmount { get; set; }
 
     /// <summary>How many of the sales <see cref="GrossProfit"/> was measured on.</summary>
@@ -1595,10 +1619,44 @@ public class EndOfDayReportDto
     public ShopInventory.Web.Features.Reports.Queries.GetManagementSalesReport.ManagementMarginStatus? Margin { get; set; }
 }
 
+/// <summary>The day's money in one currency. Mirrors the API's <c>EndOfDayCurrencyTotalDto</c>.</summary>
+public class EndOfDayCurrencyTotalDto
+{
+    /// <summary>The currency, as the API keys it: "USD", "ZIG".</summary>
+    public string Currency { get; set; } = string.Empty;
+
+    public int SalesCount { get; set; }
+    public decimal TotalSalesAmount { get; set; }
+    public decimal TotalVatAmount { get; set; }
+    public decimal TotalAmountPaid { get; set; }
+    public decimal TotalCreditedAmount { get; set; }
+
+    /// <summary><see cref="TotalSalesAmount"/> less <see cref="TotalCreditedAmount"/>, as the API states it.</summary>
+    public decimal TotalNetOfCredits { get; set; }
+
+    public int CreditedSalesCount { get; set; }
+    public int FullyCreditedSalesCount { get; set; }
+
+    /// <summary>SAP's booked gross profit on these sales; null when none is costed yet.</summary>
+    public decimal? GrossProfit { get; set; }
+
+    /// <summary>The value before VAT <see cref="GrossProfit"/> was measured on.</summary>
+    public decimal? CostedNetAmount { get; set; }
+
+    /// <summary>How many of these sales <see cref="GrossProfit"/> was measured on.</summary>
+    public int CostedSalesCount { get; set; }
+
+    /// <summary><see cref="GrossProfit"/> as a percentage of <see cref="CostedNetAmount"/>, as the API states it.</summary>
+    public decimal? MarginPercent { get; set; }
+}
+
 public class BPSummaryDto
 {
     public string CardCode { get; set; } = string.Empty;
     public string? CardName { get; set; }
+
+    /// <summary>The currency every amount on this row is in; blank from an older API.</summary>
+    public string Currency { get; set; } = string.Empty;
     public int SalesCount { get; set; }
     public decimal TotalAmount { get; set; }
     public decimal TotalVat { get; set; }
@@ -1629,6 +1687,10 @@ public class UnpostedSaleDto
     public string ExternalReferenceId { get; set; } = string.Empty;
     public string CardCode { get; set; } = string.Empty;
     public string? CardName { get; set; }
+
+    /// <summary>The currency <see cref="Amount"/> is in; blank from an older API.</summary>
+    public string Currency { get; set; } = string.Empty;
+
     public decimal Amount { get; set; }
     public string? FiscalReceiptNumber { get; set; }
     public string ConsolidationStatus { get; set; } = string.Empty;

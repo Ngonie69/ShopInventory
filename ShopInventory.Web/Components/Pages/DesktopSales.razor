@@ -227,31 +227,40 @@
                    `TotalSalesAmount` is subtotal + VAT — see
                    CreateDesktopSaleHandler — so the subtraction is exact.
                    What customers handed over is not stated: it includes the
-                   change, and read beside Takings it looks like a mismatch. *@
-                <div class="ops-ds-aside ops-ds-aside-ruled">
-                    <span>Net <b>@Money(report.TotalSalesAmount - report.TotalVatAmount)</b></span>
-                    <span>VAT <b>@Money(report.TotalVatAmount)</b></span>
-                    <span>Takings <b>@Money(report.TotalSalesAmount)</b></span>
-                </div>
+                   change, and read beside Takings it looks like a mismatch.
+                   One line per currency: the tills sell in ZiG as well as
+                   USD, and one sum across the two is no amount of anything. *@
+                @foreach (var day in dayCurrencies)
+                {
+                    <div class="ops-ds-aside ops-ds-aside-ruled">
+                        <span>Net <b>@Money(day.TotalSalesAmount - day.TotalVatAmount, day.Currency)</b></span>
+                        <span>VAT <b>@Money(day.TotalVatAmount, day.Currency)</b></span>
+                        <span>Takings <b>@Money(day.TotalSalesAmount, day.Currency)</b></span>
+                    </div>
+                }
 
                 @* SAP's booked profit on what has been posted so far: a consolidated day is costed a few
-                   minutes after it posts, so the line says how much of the day it covers. *@
+                   minutes after it posts, so the line says how much of the day it covers. Each
+                   currency's profit is its own sales' — a ZiG margin is not a dollar one. *@
                 @if (report.Margin is { Available: true } && report.TotalSalesCount > 0)
                 {
-                    <div class="ops-ds-aside">
-                        @if (report.GrossProfit is { } dayGp)
-                        {
-                            <span>
-                                Gross profit <b class="gpx-value @GrossProfitFormat.Tone(dayGp)">@GrossProfitFormat.Money(dayGp)</b>
-                                @(report.MarginPercent is { } dayMargin ? $" · {GrossProfitFormat.Percent(dayMargin)} margin" : "")
-                                @(GrossProfitFormat.Base(report.CostedNetAmount, GrossProfitFormat.PartOf(report.CostedSalesCount, report.TotalSalesCount)) is { } dayPart ? $" · {dayPart}" : "")
-                            </span>
-                        }
-                        else
-                        {
-                            <span>Gross profit <b>not in SAP yet</b></span>
-                        }
-                    </div>
+                    foreach (var day in dayCurrencies)
+                    {
+                        <div class="ops-ds-aside">
+                            @if (day.GrossProfit is { } dayGp)
+                            {
+                                <span>
+                                    Gross profit <b class="gpx-value @GrossProfitFormat.Tone(dayGp)">@($"{CurrencyLabel(day.Currency)} {GrossProfitFormat.Money(dayGp)}".TrimStart())</b>
+                                    @(day.MarginPercent is { } dayMargin ? $" · {GrossProfitFormat.Percent(dayMargin)} margin" : "")
+                                    @(GrossProfitFormat.Base(day.CostedNetAmount, GrossProfitFormat.PartOf(day.CostedSalesCount, day.SalesCount)) is { } dayPart ? $" · {dayPart}" : "")
+                                </span>
+                            }
+                            else
+                            {
+                                <span>Gross profit@(dayCurrencies.Count > 1 ? $" {CurrencyLabel(day.Currency)}" : "") <b>not in SAP yet</b></span>
+                            }
+                        </div>
+                    }
                 }
 
                 @* A second line, not three more figures on the first: Net + VAT = Takings is one
@@ -259,14 +268,14 @@
                    as five numbers that do not add up. Takings stays what was rung up — a credited
                    sale is a correction to the day, not a smaller sale — and nothing is drawn on a
                    day with no credits, which is nearly all of them. *@
-                @if (report.TotalCreditedAmount > 0)
+                @foreach (var day in dayCurrencies.Where(d => d.TotalCreditedAmount > 0))
                 {
                     <div class="ops-ds-aside ops-ds-aside-credits">
                         <span>
-                            Credited back <b>&minus; @Money(report.TotalCreditedAmount)</b>
-                            on @report.CreditedSalesCount @(report.CreditedSalesCount == 1 ? "sale" : "sales")@(report.FullyCreditedSalesCount > 0 ? $", {report.FullyCreditedSalesCount} in full" : "")
+                            Credited back <b>&minus; @Money(day.TotalCreditedAmount, day.Currency)</b>
+                            on @day.CreditedSalesCount @(day.CreditedSalesCount == 1 ? "sale" : "sales")@(day.FullyCreditedSalesCount > 0 ? $", {day.FullyCreditedSalesCount} in full" : "")
                         </span>
-                        <span>Net of credits <b>@Money(report.TotalNetOfCredits)</b></span>
+                        <span>Net of credits <b>@Money(day.TotalNetOfCredits, day.Currency)</b></span>
                     </div>
                 }
             </div>
@@ -280,8 +289,16 @@
                     <span class="ops-ds-card-label">Value on the device</span>
                 </div>
 
+                @* A figure per currency, dollars first: one sum would add ZiG to dollars. *@
                 <div class="ops-ds-value">
-                    <b>@Money(awaitingValue)</b>
+                    @if (awaitingByCurrency.Count == 0)
+                    {
+                        <b>@Money(0m, currencyCode)</b>
+                    }
+                    @foreach (var (currency, total) in awaitingByCurrency)
+                    {
+                        <b>@Money(total, currency.Length > 0 ? currency : currencyCode)</b>
+                    }
                 </div>
                 <div class="ops-ds-aside">
                     <span>not yet in the back office · @report.UnpostedInvoiceCount awaiting close</span>
@@ -309,11 +326,12 @@
                                 <span class="ops-ds-break-name" title="@partner.Title">
                                     @partner.Label
                                 </span>
+                                @* The bar against the largest in the row's own currency. *@
                                 <span class="ops-ds-break-track">
                                     <span class="ops-ds-break-fill"
-                                          style="width:@Percent(partner.TotalAmount, topPartnerMax)"></span>
+                                          style="width:@Percent(partner.TotalAmount, TopPartnerMax(partner.Currency))"></span>
                                 </span>
-                                <span class="ops-ds-break-val">@Money(partner.TotalAmount)</span>
+                                <span class="ops-ds-break-val">@Money(partner.TotalAmount, PartnerCurrency(partner))</span>
                             </div>
                         }
                     }
@@ -535,7 +553,7 @@
     {
         <div class="ops-ds-selbar">
             <span class="ops-ds-selbar-count">@selected.Count selected</span>
-            <span class="ops-ds-selbar-value">@Money(selectedValue)</span>
+            <span class="ops-ds-selbar-value">@MoneyOf(sales.Where(s => selected.Contains(s.ExternalReferenceId)))</span>
             <span class="ops-ds-selbar-gap"></span>
             @* Each button names its own count, because a selection can hold both kinds: a sale that
                fiscalised and waits for SAP, and one whose fiscalisation failed. Neither button acts on
@@ -822,7 +840,7 @@
                     <dt>Awaiting close</dt>
                     <dd>@(report?.UnpostedInvoiceCount ?? 0)</dd>
                     <dt>Value listed</dt>
-                    <dd>@Money(awaitingValue)</dd>
+                    <dd>@awaitingText</dd>
                     <dt>Already consolidated</dt>
                     <dd>@consolidatedCount</dd>
                     <dt>Posting date</dt>
@@ -1422,7 +1440,7 @@
                     <dt>Sales selected</dt>
                     <dd>@selectedPostable.Count</dd>
                     <dt>Value selected</dt>
-                    <dd>@Money(selectedPostable.Sum(s => s.TotalAmount))</dd>
+                    <dd>@MoneyOf(selectedPostable)</dd>
                     <dt>Posting date</dt>
                     <dd>@DateTime.Today.ToString("dd.MM.yyyy")</dd>
                 </dl>
@@ -1491,7 +1509,7 @@
                     <dt>Sales selected</dt>
                     <dd>@selectedRetryable.Count</dd>
                     <dt>Value selected</dt>
-                    <dd>@Money(selectedRetryable.Sum(s => s.TotalAmount))</dd>
+                    <dd>@MoneyOf(selectedRetryable)</dd>
                 </dl>
 
                 @if (selected.Count - selectedRetryable.Count is > 0 and var others)
@@ -1878,9 +1896,6 @@
 
     private bool allSelectableSelected =>
         selectableOnPage.Count > 0 && selectableOnPage.All(s => selected.Contains(s.ExternalReferenceId));
-
-    private decimal selectedValue =>
-        sales.Where(s => selected.Contains(s.ExternalReferenceId)).Sum(s => s.TotalAmount);
 
     // One notice for everything this page does itself; the Snackbar is left to
     // the push events, which arrive while the user is looking elsewhere.
@@ -3081,8 +3096,6 @@
 
     private void CloseConsolidate() => showConsolidate = false;
 
-    private decimal awaitingValue => DesktopSalesDaySummary.AwaitingValue(report);
-
     // The day the summary card and the dialog describe. The run closes this day, so the dialog's
     // figures and the run always describe the same day.
     private DateTime? consolidationDate => report?.ReportDate.Date;
@@ -3202,7 +3215,20 @@
 
     private List<DesktopSalesDaySummary.PartnerValue> topPartners => DesktopSalesDaySummary.OnDevice(report);
 
-    private decimal topPartnerMax => topPartners.Count > 0 ? topPartners.Max(b => b.TotalAmount) : 0m;
+    // Bars are compared within a currency only: a ZiG amount is twenty-odd times its dollar worth.
+    private decimal TopPartnerMax(string currency) =>
+        topPartners.Where(p => p.Currency == currency).Select(p => p.TotalAmount).DefaultIfEmpty(0m).Max();
+
+    // A row from an API that sent no currency borrows the page's, as the whole card used to.
+    private string PartnerCurrency(DesktopSalesDaySummary.PartnerValue partner) =>
+        partner.Currency.Length > 0 ? partner.Currency : currencyCode;
+
+    // The day's money a currency at a time; see DesktopSalesDaySummary.Currencies.
+    private List<EndOfDayCurrencyTotalDto> dayCurrencies => DesktopSalesDaySummary.Currencies(report, currencyCode);
+
+    private string awaitingText => DesktopSalesDaySummary.AwaitingText(report, currencyCode);
+
+    private List<(string Currency, decimal Total)> awaitingByCurrency => DesktopSalesDaySummary.AwaitingByCurrency(report);
 
     // ── Text ─────────────────────────────────────────────────────────────
 
@@ -3241,15 +3267,26 @@
 
     // ── Formatting ───────────────────────────────────────────────────────
 
-    // The report carries no currency of its own, so its figures borrow the one
-    // the loaded sales are in. With nothing loaded the amount stands alone
-    // rather than being labelled with a guess.
+    // Only for a report from an older API, which states no currencies: its figures
+    // borrow the one the loaded sales are in. With nothing loaded the amount stands
+    // alone rather than being labelled with a guess. The report states each
+    // currency itself now, and every figure on the page is labelled with its own.
     private string currencyCode => sales.FirstOrDefault()?.Currency ?? "";
 
-    private string Money(decimal value) => Money(value, currencyCode);
+    // "ZiG" for either spelling the tills send; anything else as it came.
+    private static string CurrencyLabel(string? code) => SaleCurrency.Label(code);
 
     private static string Money(decimal value, string? code) =>
-        string.IsNullOrEmpty(code) ? value.ToString("N2") : $"{code} {value.ToString("N2")}";
+        string.IsNullOrWhiteSpace(code) ? value.ToString("N2") : $"{CurrencyLabel(code)} {value.ToString("N2")}";
+
+    // A set of sales' value, a currency at a time: "USD 120.00 · ZiG 3,000.00".
+    private static string MoneyOf(IEnumerable<DesktopSaleDto> picked)
+    {
+        var parts = SaleCurrency.Totals(picked, s => s.Currency, s => s.TotalAmount, blank: string.Empty)
+            .Select(t => Money(t.Total, t.Currency))
+            .ToList();
+        return parts.Count == 0 ? Money(0m, null) : string.Join(" · ", parts);
+    }
 
     private static string Percent(int part, int whole) =>
         whole <= 0 ? "0%" : ((double)part / whole * 100).ToString("0.##", CultureInfo.InvariantCulture) + "%";
