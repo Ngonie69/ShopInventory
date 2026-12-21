@@ -98,10 +98,10 @@ public sealed class ItemTaxGroupStampingTests : IDisposable
     }
 
     [Fact]
-    public void A_usd_sale_charges_the_usd_group_where_the_master_holds_the_zig_one()
+    public void A_usd_sale_charges_the_usd_group_where_the_master_holds_the_zwl_one()
     {
-        // O1 is 15.5% output VAT for ZiG, and most of the catalogue carries it in the item master.
-        // On a USD sale it would post USD tax to the ZiG VAT account; O01 is the USD group.
+        // O1 is SAP's "15.5% Output VAT ZWL", the retired Zimbabwe dollar's group, and most of the
+        // catalogue still carries it in the item master. O01 is the USD group.
         var code = CreateDesktopSaleHandler.TaxCodeFor(
             new CreateDesktopSaleLineRequest { ItemCode = "BUT001" },
             Master(("BUT001", "O1")),
@@ -110,26 +110,45 @@ public sealed class ItemTaxGroupStampingTests : IDisposable
         Assert.Equal("O01", code);
     }
 
-    [Fact]
-    public void A_zig_sale_keeps_the_masters_zig_group()
+    [Theory]
+    [InlineData("ZWG")]
+    [InlineData("ZiG")]
+    [InlineData("zig")]
+    public void A_zig_sale_charges_the_zig_group_where_the_master_holds_the_zwl_one(string currency)
     {
+        // Invoice 842436, the first ZiG till sale (COR013, 21 Dec 2026), posted its VAT under O1 -
+        // "15.5% Output VAT ZWL", tax account 805000 - because O1 was passed through as if it were
+        // the ZiG group. O8 is "15.5% Output VAT ZiG".
         var code = CreateDesktopSaleHandler.TaxCodeFor(
             new CreateDesktopSaleLineRequest { ItemCode = "BUT001" },
             Master(("BUT001", "O1")),
+            currency);
+
+        Assert.Equal("O8", code);
+    }
+
+    [Theory]
+    [InlineData("O0")]
+    [InlineData("O3")]
+    public void A_zig_sale_keeps_an_exempt_or_zero_rated_group(string group)
+    {
+        var code = CreateDesktopSaleHandler.TaxCodeFor(
+            new CreateDesktopSaleLineRequest { ItemCode = "CHE011" },
+            Master(("CHE011", group)),
             "ZWG");
 
-        Assert.Equal("O1", code);
+        Assert.Equal(group, code);
     }
 
     [Fact]
-    public void A_sale_that_names_no_currency_is_recorded_as_zig_and_keeps_o1()
+    public void A_sale_that_names_no_currency_is_recorded_as_zig_and_charges_o8()
     {
         // The till's long-standing default. The currency the lines are charged in has to be the one
         // the sale is recorded and posted in, or the invoice and its lines disagree.
         var request = new CreateDesktopSaleRequest();
 
         Assert.Equal("ZWG", CreateDesktopSaleHandler.SaleCurrency(request));
-        Assert.Equal("O1", CreateDesktopSaleHandler.TaxCodeFor(
+        Assert.Equal("O8", CreateDesktopSaleHandler.TaxCodeFor(
             new CreateDesktopSaleLineRequest { ItemCode = "BUT001" },
             Master(("BUT001", "O1")),
             CreateDesktopSaleHandler.SaleCurrency(request)));

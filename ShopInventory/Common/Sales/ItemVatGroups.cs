@@ -80,7 +80,8 @@ public static class ItemVatGroups
     /// <summary>
     /// The tax code one line is charged and declared under: the item master first, and what the caller
     /// already had only where the master has no answer — then put in the sale's own currency, because
-    /// the master's <c>O1</c> is the ZiG group. See <see cref="CurrencyTaxCodes"/>.
+    /// the master's <c>O1</c> is the retired ZWL group: <c>O01</c> on a USD sale, <c>O8</c> on a ZiG one.
+    /// See <see cref="CurrencyTaxCodes"/>.
     /// </summary>
     public static string? TaxCodeFor(
         string? itemCode,

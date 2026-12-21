@@ -1618,15 +1618,18 @@ public partial class SAPServiceLayerClient : ISAPServiceLayerClient
                 Quantity = line.Quantity,
                 UnitPrice = line.UnitPrice,
                 WarehouseCode = line.WarehouseCode,
-                // O01 in place of the item master's O1 on a USD document - O1 is the ZiG group, and
-                // copied onto a USD line it posts USD tax to the ZiG VAT account. See CurrencyTaxCodes.
+                // The document's own standard-rated group in place of the item master's O1, which is the
+                // retired ZWL group: O01 on a USD document, O8 on a ZiG one. See CurrencyTaxCodes.
                 TaxCode = CurrencyTaxCodes.ForCurrency(line.TaxCode, request.DocCurrency),
-                // Where the line's tax actually lives on this company: SAP does not read TaxCode, so a
-                // group sent only there loses to the customer card's own. Every van card carries O8,
-                // 15.5% ZiG, whose tax account is locked to ZiG, and a USD van sale was refused with
-                // -1250000090 after its receipt had been signed. Local-currency (USD) documents only:
-                // a ZiG customer's card is right for a ZiG document.
-                VatGroup = docCurrency is null ? CurrencyTaxCodes.ForCurrency(line.TaxCode, request.DocCurrency) : null,
+                // Where the line's tax actually lives on this company: a group sent only as TaxCode
+                // loses to the customer card's own, and with no group on the card SAP falls back to
+                // the item's. Every van card carries O8, 15.5% ZiG, whose tax account is locked to
+                // ZiG, and a USD van sale was refused with -1250000090 after its receipt had been
+                // signed - so a USD line is always pinned. A ZiG line is pinned only to O8: the shop
+                // ZiG cards were opened with no group, and the first ZiG till sale (842436 on COR013,
+                // 21 Dec 2026) fell back to the item's O1. Other groups on a ZiG document are still
+                // left to the card, as they always were.
+                VatGroup = VatGroupToPin(line.TaxCode, request.DocCurrency, docCurrency),
                 DiscountPercent = line.DiscountPercent,
                 UoMCode = line.UoMCode,
                 AccountCode = line.AccountCode,
@@ -1883,6 +1886,23 @@ public partial class SAPServiceLayerClient : ISAPServiceLayerClient
 
         // USD is the company's local currency, so it is left for SAP to fill in.
         return CurrencyTaxCodes.IsUsd(currency) ? null : SapCurrencyCodes.ToSapCode(currency);
+    }
+
+    /// <summary>
+    /// The VAT group an A/R invoice line is pinned to, or null to leave it to the customer card. Every
+    /// line on a local-currency (USD) document; on a ZiG document only a standard-rated line, pinned to
+    /// <see cref="CurrencyTaxCodes.ZigStandard"/>. Any other document is left to the card.
+    /// </summary>
+    internal static string? VatGroupToPin(string? taxCode, string? requestCurrency, string? docCurrency)
+    {
+        var code = CurrencyTaxCodes.ForCurrency(taxCode, requestCurrency);
+        if (docCurrency is null)
+            return code;
+
+        return CurrencyTaxCodes.IsZig(requestCurrency)
+               && string.Equals(code, CurrencyTaxCodes.ZigStandard, StringComparison.OrdinalIgnoreCase)
+            ? CurrencyTaxCodes.ZigStandard
+            : null;
     }
 
     private static DateOnly GetCurrentSapBusinessDate()
