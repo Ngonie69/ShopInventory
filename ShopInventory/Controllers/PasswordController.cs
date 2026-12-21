@@ -2,6 +2,7 @@ using System.Security.Claims;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using ShopInventory.DTOs;
 using ShopInventory.Features.Password.Commands.ChangePassword;
 using ShopInventory.Features.Password.Commands.CompleteReset;
@@ -24,6 +25,7 @@ public class PasswordController(IMediator mediator) : ApiControllerBase
     /// </summary>
     [HttpPost("reset/request")]
     [AllowAnonymous]
+    [EnableRateLimiting("auth")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> RequestReset([FromBody] PasswordResetRequest request, CancellationToken cancellationToken)
     {
@@ -37,6 +39,7 @@ public class PasswordController(IMediator mediator) : ApiControllerBase
     /// </summary>
     [HttpGet("reset/validate")]
     [AllowAnonymous]
+    [EnableRateLimiting("auth")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> ValidateToken([FromQuery] string token, CancellationToken cancellationToken)
@@ -52,6 +55,7 @@ public class PasswordController(IMediator mediator) : ApiControllerBase
     /// </summary>
     [HttpPost("reset/complete")]
     [AllowAnonymous]
+    [EnableRateLimiting("auth")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> CompleteReset([FromBody] PasswordResetCompleteRequest request, CancellationToken cancellationToken)

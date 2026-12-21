@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Reflection;
 using ErrorOr;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
@@ -10,6 +11,7 @@ using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.ApplicationParts;
 using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using ShopInventory.Configuration;
@@ -58,6 +60,19 @@ public sealed class AuthRateLimitPipelineTests
             Assert.NotEqual(HttpStatusCode.TooManyRequests, (await SignInAsync(http, apiKey: "key-one")).StatusCode);
 
         Assert.Equal(HttpStatusCode.TooManyRequests, (await SignInAsync(http, apiKey: "key-two")).StatusCode);
+    }
+
+    [Fact]
+    public void Every_anonymous_password_route_uses_the_auth_limit()
+    {
+        var anonymous = typeof(PasswordController)
+            .GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
+            .Where(method => method.GetCustomAttribute<AllowAnonymousAttribute>() is not null)
+            .ToList();
+
+        Assert.NotEmpty(anonymous);
+        Assert.All(anonymous, method => Assert.Equal(
+            ApiRateLimiting.AuthPolicy, method.GetCustomAttribute<EnableRateLimitingAttribute>()?.PolicyName));
     }
 
     [Fact]

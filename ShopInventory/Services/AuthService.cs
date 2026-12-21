@@ -197,15 +197,20 @@ public class AuthService : IAuthService
             return null;
         }
 
-        // Clear failed attempts on successful login
         ClearFailedAttempts(ipAddress, request.Username);
-        user.FailedLoginAttempts = 0;
-        user.LockoutEnd = null;
 
         // If 2FA is enabled, issue a challenge token instead of a real JWT.
         if (user.TwoFactorEnabled)
         {
-            await _dbContext.SaveChangesAsync();
+            // Half a sign-in. The account's count is shared with the code step, which clears it once a
+            // code is accepted. Only a lockout that has run its course starts the count again here.
+            if (user.LockoutEnd.HasValue)
+            {
+                user.FailedLoginAttempts = 0;
+                user.LockoutEnd = null;
+                await _dbContext.SaveChangesAsync();
+            }
+
             var challengeToken = _pendingStore.CreateChallenge(user.Id);
             _logger.LogInformation("User {Username} passed password check; 2FA challenge issued from IP: {IpAddress}",
                 user.Username, ipAddress);
@@ -216,6 +221,8 @@ public class AuthService : IAuthService
             };
         }
 
+        user.FailedLoginAttempts = 0;
+        user.LockoutEnd = null;
         user.LastLoginAt = DateTime.UtcNow;
         return await IssueLoginResponseAsync(user, ipAddress, CancellationToken.None);
     }

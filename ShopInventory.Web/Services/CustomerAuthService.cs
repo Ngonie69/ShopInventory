@@ -169,17 +169,7 @@ public class CustomerAuthService : ICustomerAuthService
 
             if (!passwordValid)
             {
-                user.FailedLoginAttempts++;
-
-                if (user.FailedLoginAttempts >= MaxFailedAttempts)
-                {
-                    user.LockedUntil = DateTime.UtcNow.AddMinutes(LockoutDurationMinutes);
-                    user.Status = "Locked";
-                    _logger.LogWarning("Account {CardCode} locked due to {Attempts} failed attempts from IP {IP}",
-                        cardCode, user.FailedLoginAttempts, ipAddress);
-                }
-
-                await dbContext.SaveChangesAsync();
+                await RecordFailedAttemptAsync(dbContext, user, ipAddress);
                 await LogSecurityEventAsync(dbContext, cardCode, "FailedLogin", ipAddress, userAgent, false,
                     $"Invalid password. Attempt {user.FailedLoginAttempts}/{MaxFailedAttempts}");
                 await IncrementRateLimitAsync(dbContext, ipAddress, "login");
@@ -268,27 +258,38 @@ public class CustomerAuthService : ICustomerAuthService
                 };
             }
 
-            // Verify the code
-            if (!VerifyTwoFactorCode(session.Value.CodeHash, request.Code))
-            {
-                await LogSecurityEventAsync(dbContext, session.Value.CardCode, "Failed2FA", ipAddress, userAgent, false, "Invalid code");
-                return new CustomerLoginResponse
-                {
-                    Success = false,
-                    Message = "Invalid verification code"
-                };
-            }
-
-            // Get the user and complete login
             var user = await dbContext.Set<CustomerPortalUser>()
                 .FirstOrDefaultAsync(u => u.CardCode == session.Value.CardCode);
 
-            if (user == null)
+            // The account may have been locked or suspended since the password step.
+            if (user == null || !user.IsActive || user.Status != "Active")
             {
+                await ClearTwoFactorSessionAsync(dbContext, request.TwoFactorToken);
                 return new CustomerLoginResponse
                 {
                     Success = false,
-                    Message = "User not found"
+                    Message = "Invalid or expired two-factor session"
+                };
+            }
+
+            // A wrong code counts like a wrong password, and the attempt that locks the account ends
+            // the session with it.
+            if (!VerifyTwoFactorCode(session.Value.CodeHash, request.Code))
+            {
+                var locked = await RecordFailedAttemptAsync(dbContext, user, ipAddress);
+                if (locked)
+                {
+                    await ClearTwoFactorSessionAsync(dbContext, request.TwoFactorToken);
+                }
+
+                await LogSecurityEventAsync(dbContext, user.CardCode, "Failed2FA", ipAddress, userAgent, false,
+                    $"Invalid code. Attempt {user.FailedLoginAttempts}/{MaxFailedAttempts}");
+                return new CustomerLoginResponse
+                {
+                    Success = false,
+                    Message = locked
+                        ? "Account locked due to multiple failed attempts"
+                        : "Invalid verification code"
                 };
             }
 
@@ -543,9 +544,17 @@ public class CustomerAuthService : ICustomerAuthService
                 return (false, "User not found");
             }
 
+            if (user.LockedUntil > DateTime.UtcNow)
+            {
+                return (false, "Too many failed attempts. Please try again later.");
+            }
+
+            ClearExpiredLockout(user);
+
             // Verify current password
             if (!VerifyPassword(request.CurrentPassword, user.PasswordHash))
             {
+                await RecordFailedAttemptAsync(dbContext, user, ipAddress);
                 await LogSecurityEventAsync(dbContext, cardCode, "PasswordChangeAttempt", ipAddress, null, false, "Invalid current password");
                 return (false, "Current password is incorrect");
             }
@@ -991,6 +1000,26 @@ public class CustomerAuthService : ICustomerAuthService
         }
 
         return secret;
+    }
+
+    /// <summary>
+    /// Counts a wrong password or code against the account. True when this attempt locked it.
+    /// </summary>
+    private async Task<bool> RecordFailedAttemptAsync(WebAppDbContext dbContext, CustomerPortalUser user, string ipAddress)
+    {
+        user.FailedLoginAttempts++;
+
+        var locked = user.FailedLoginAttempts >= MaxFailedAttempts;
+        if (locked)
+        {
+            user.LockedUntil = DateTime.UtcNow.AddMinutes(LockoutDurationMinutes);
+            user.Status = "Locked";
+            _logger.LogWarning("Account {CardCode} locked due to {Attempts} failed attempts from IP {IP}",
+                user.CardCode, user.FailedLoginAttempts, ipAddress);
+        }
+
+        await dbContext.SaveChangesAsync();
+        return locked;
     }
 
     private static bool ClearExpiredLockout(CustomerPortalUser user)
