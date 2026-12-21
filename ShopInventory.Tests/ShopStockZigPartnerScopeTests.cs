@@ -271,6 +271,45 @@ public sealed class ShopStockZigPartnerScopeTests : IDisposable
         Assert.Equal(one with { WarehouseCode = "KEFBYO" }, one.Narrow("KEFBYO").Value);
     }
 
+    // ---- The analysis (the shop-stock dashboard card and Shop Sales) ---------------------------------
+
+    [Fact]
+    public async Task The_analysis_shows_a_stock_users_shop_in_dollars_and_in_zig()
+    {
+        var stockUser = await AddStockUser("COR011");
+
+        var result = await Analyse(stockUser, cardCode: null);
+
+        Assert.False(result.IsError);
+        // Still titled with the account on the user.
+        Assert.Equal("COR011", result.Value.CardCode);
+        var byCurrency = result.Value.Currencies.ToDictionary(c => c.Currency, c => c.SalesCount);
+        Assert.Equal(2, byCurrency.Count);
+        Assert.Equal(1, byCurrency["USD"]);
+        Assert.Equal(1, byCurrency["ZIG"]);
+    }
+
+    [Fact]
+    public async Task The_analysis_narrowed_to_the_zig_account_shows_only_zig()
+    {
+        var stockUser = await AddStockUser("COR011");
+
+        var result = await Analyse(stockUser, cardCode: "COR013");
+
+        Assert.False(result.IsError);
+        Assert.Equal("ZIG", Assert.Single(result.Value.Currencies).Currency);
+    }
+
+    [Fact]
+    public async Task The_analysis_refuses_another_shops_zig_account()
+    {
+        var stockUser = await AddStockUser("COR011");
+
+        var result = await Analyse(stockUser, cardCode: "COR014");
+
+        Assert.True(result.IsError);
+    }
+
     // ---- Harness ----------------------------------------------------------------------------------
 
     private static string[] References(DesktopSalesListResult result) =>
@@ -331,6 +370,15 @@ public sealed class ShopStockZigPartnerScopeTests : IDisposable
         _context.ChangeTracker.Clear();
         return id;
     }
+
+    private Task<ErrorOr.ErrorOr<ShopInventory.Features.DesktopIntegration.Queries.GetDesktopSalesAnalysis.DesktopSalesAnalysisResult>> Analyse(
+        Guid callerId, string? cardCode) =>
+        new ShopInventory.Features.DesktopIntegration.Queries.GetDesktopSalesAnalysis.GetDesktopSalesAnalysisHandler(
+                _context, new RecordingAuditService())
+            .Handle(
+                new ShopInventory.Features.DesktopIntegration.Queries.GetDesktopSalesAnalysis.GetDesktopSalesAnalysisQuery(
+                    callerId, Day, Day, CardCode: cardCode),
+                CancellationToken.None);
 
     private Task<ErrorOr.ErrorOr<DesktopSalesListResult>> List(
         Guid callerId, string? cardCode, bool includeFacets = false) =>

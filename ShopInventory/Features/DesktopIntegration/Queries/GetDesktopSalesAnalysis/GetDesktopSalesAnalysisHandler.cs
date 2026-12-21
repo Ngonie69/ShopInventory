@@ -104,8 +104,9 @@ public sealed class GetDesktopSalesAnalysisHandler(
             .Include(user => user.Shop)
             .FirstOrDefaultAsync(user => user.Id == request.CallerUserId, cancellationToken);
 
-        // The partner-aware form: a ShopStock account reads the one business partner on its account.
-        var scope = DesktopSalesReadScopeResolver.ResolveForPartnerReads(caller);
+        // The partner-aware form: a ShopStock account reads the business partner on its account and, when
+        // that is a shop's account, the shop's other selling account - its ZiG sales are invoiced there.
+        var scope = await DesktopSalesReadScopeResolver.ResolveForPartnerReadsAsync(db, caller, cancellationToken);
         if (scope.IsError)
         {
             return scope.Errors;
@@ -118,6 +119,16 @@ public sealed class GetDesktopSalesAnalysisHandler(
         {
             return partner.Errors;
         }
+
+        // What the sales are filtered on: the shop's US dollar and ZiG accounts together for a stock user
+        // who named neither. The result still names the one partner above, which the page titles with.
+        var partners = scope.Value.NarrowPartners(request.CardCode);
+        if (partners.IsError)
+        {
+            return partners.Errors;
+        }
+
+        var cardCodes = partners.Value;
 
         var readScope = scope.Value.Narrow(request.WarehouseCode);
         if (readScope.IsError)
@@ -155,9 +166,9 @@ public sealed class GetDesktopSalesAnalysisHandler(
             scoped = scoped.InBusiness(request.Business);
 
             // Inside the warehouse scope, never instead of it: the partner narrows what the caller may read.
-            if (cardCode is not null)
+            if (cardCodes.Count > 0)
             {
-                scoped = scoped.Where(s => s.CardCode == cardCode);
+                scoped = scoped.Where(s => cardCodes.Contains(s.CardCode));
             }
 
             return warehouse is null ? scoped : scoped.Where(s => s.WarehouseCode == warehouse);
