@@ -286,7 +286,6 @@ public sealed class ManagerRoleScopeTests
         ["PushNotificationController.TestPush"] = "a test push to the manager's own handset",
         ["VanSalesCompatibilityController.ChangePassword"] = "the handset user's own password",
         // Reads sent as a POST because the question is a body.
-        ["DesktopIntegrationController.ValidateInvoice"] = "checks an invoice, raises nothing",
         ["DesktopIntegrationController.ValidateStockAvailability"] = "checks stock, raises nothing",
         ["DesktopIntegrationController.ValidateTransfer"] = "checks a transfer, raises nothing",
         ["StockController.GetSalesInWarehousePost"] = "reads a warehouse's sales",

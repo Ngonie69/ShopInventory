@@ -21,6 +21,19 @@ public sealed class WashBayTransferAccessTests
     };
 
     /// <summary>
+    /// The office's lookups of invoices and credit notes, which sit on the same controller as the desktop
+    /// transfers. No transfer page calls them, and the wash bay has no invoice page.
+    /// </summary>
+    private static readonly string[] OfficeDocumentReads =
+    [
+        nameof(DesktopIntegrationController.GetInvoiceByDocNum),
+        nameof(DesktopIntegrationController.GetInvoicesByDateRange),
+        nameof(DesktopIntegrationController.GetPagedInvoices),
+        nameof(DesktopIntegrationController.DownloadInvoicePdf),
+        nameof(DesktopIntegrationController.GetCreditNoteByDocNum)
+    ];
+
+    /// <summary>
     /// An action a stock controller may call and the wash bay may not is a button the wash bay sees on
     /// the transfers page that submits into a 403.
     /// </summary>
@@ -32,6 +45,7 @@ public sealed class WashBayTransferAccessTests
             .GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
             .Select(action => (action, roles: Roles(action)))
             .Where(item => item.roles.Contains(ApplicationRoles.StockController))
+            .Where(item => !OfficeDocumentReads.Contains(item.action.Name))
             .ToList();
 
         Assert.NotEmpty(gated);
