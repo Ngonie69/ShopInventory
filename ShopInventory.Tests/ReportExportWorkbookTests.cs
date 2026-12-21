@@ -553,6 +553,46 @@ public class ReportExportWorkbookTests
     }
 
     /// <summary>
+    /// A day in USD and ZiG: a row of cards per currency, each naming it, and one totals row for ZiG
+    /// however the till spelt it. The day's cards used to state one Total Amount adding the two together.
+    /// </summary>
+    [Fact]
+    public void A_day_in_USD_and_ZiG_has_cards_and_a_totals_row_per_currency()
+    {
+        var sales = new List<DesktopSaleDto>
+        {
+            new() { ExternalReferenceId = "R1", CardCode = "COR007", DocDate = From, Currency = "USD", TotalAmount = 100m, AmountPaid = 100m },
+            new() { ExternalReferenceId = "R2", CardCode = "COR013", DocDate = From, Currency = "ZWG", TotalAmount = 3000m, AmountPaid = 3000m },
+            new() { ExternalReferenceId = "R3", CardCode = "MAC013", DocDate = From, Currency = "ZiG", TotalAmount = 1500m, AmountPaid = 1500m },
+        };
+        var report = new EndOfDayReportDto
+        {
+            ReportDate = From, TotalSalesCount = 3, TotalSalesAmount = 4600m, TotalVatAmount = 616m,
+            CurrencyTotals =
+            [
+                new() { Currency = "USD", SalesCount = 1, TotalSalesAmount = 100m, TotalVatAmount = 13.42m },
+                new() { Currency = "ZIG", SalesCount = 2, TotalSalesAmount = 4500m, TotalVatAmount = 603.90m, TotalCreditedAmount = 500m, TotalNetOfCredits = 4000m },
+            ],
+        };
+
+        using var workbook = Open(_service.ExportDesktopSalesToExcel(sales, report, From, To));
+        var sheet = workbook.Worksheet("Shop & Vending Sales");
+        decimal Card(string label) =>
+            sheet.Cell(sheet.CellsUsed().Single(c => c.GetString() == label).Address.RowNumber - 1,
+                sheet.CellsUsed().Single(c => c.GetString() == label).Address.ColumnNumber).GetValue<decimal>();
+
+        Assert.Equal(100m, Card("Total Amount USD"));
+        Assert.Equal(4500m, Card("Total Amount ZiG"));
+        Assert.Equal(500m, Card("Credited ZiG"));
+        Assert.DoesNotContain(sheet.CellsUsed(), c => c.GetString() is "Total Amount" or "Credited USD");
+        Assert.DoesNotContain(sheet.CellsUsed(), c => c.DataType == XLDataType.Number && c.GetValue<decimal>() == 4600m);
+
+        // One ZiG totals row for "ZWG" and "ZiG" alike.
+        var totalRows = sheet.CellsUsed().Where(c => c.GetString().StartsWith("Total (", StringComparison.Ordinal)).ToList();
+        Assert.Equal(2, totalRows.Count);
+    }
+
+    /// <summary>
     /// Van Sales Orders exports the invoice each order became, as the page resolved it from SAP, and the
     /// status the page shows beside it. The invoice is a number, and blank on an order not yet invoiced.
     /// </summary>

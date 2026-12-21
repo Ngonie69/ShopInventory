@@ -4,6 +4,7 @@ using ShopInventory.Common.Sales;
 using ShopInventory.Data;
 using ShopInventory.Features.DesktopIntegration.Queries.GenerateEndOfDayReport;
 using ShopInventory.Models.Entities;
+using ShopInventory.Web.Common;
 using ShopInventory.Web.Features.DesktopSalesDay;
 using WebDtos = ShopInventory.Web.Services;
 
@@ -86,7 +87,7 @@ public sealed class DesktopSalesDaySummaryTests : IDisposable
         Assert.Equal(0, Lane(lanes, "Awaiting close"));
 
         // And the card beside it no longer names a customer under a headline of zero.
-        Assert.Equal(0m, DesktopSalesDaySummary.AwaitingValue(report));
+        Assert.Empty(DesktopSalesDaySummary.AwaitingByCurrency(report));
         Assert.Empty(DesktopSalesDaySummary.OnDevice(report));
     }
 
@@ -131,7 +132,7 @@ public sealed class DesktopSalesDaySummaryTests : IDisposable
         var report = await MirrorAsync();
         var onDevice = DesktopSalesDaySummary.OnDevice(report);
 
-        Assert.Equal(140m, DesktopSalesDaySummary.AwaitingValue(report));
+        Assert.Equal(140m, Assert.Single(DesktopSalesDaySummary.AwaitingByCurrency(report)).Total);
         Assert.Equal(140m, onDevice.Sum(p => p.TotalAmount));
 
         Assert.Collection(onDevice,
@@ -258,6 +259,162 @@ public sealed class DesktopSalesDaySummaryTests : IDisposable
         Assert.Equal(75m, mirrored.BusinessPartnerSummaries.Single().NetOfCredits);
     }
 
+    // --- A day in USD and ZiG ---
+    //
+    // From 2026-12-21 the shop tills sell in ZiG as well as USD, on the shop's ZiG account. The report
+    // summed every sale into one total, and the page labelled it with the currency of whichever sale
+    // loaded first, so a ZiG sale of 3,000 read as USD 3,000.00 of takings.
+    //
+    // The ZiG sales below are all spelt "ZWG", and the ZiG key is read from ManagementSalesRollup itself,
+    // so these hold whether or not CurrencyKey has yet learnt to fold "ZiG" into "ZWG".
+
+    private static readonly string ZigKey =
+        ShopInventory.Features.DesktopIntegration.Queries.GetManagementSalesReport.ManagementSalesRollup.CurrencyKey("ZWG");
+
+    /// <summary>
+    /// Each currency's sales, VAT, takings and credits are totalled from that currency's sales alone,
+    /// USD first; and each customer, sale and unposted row says which currency it is in.
+    /// </summary>
+    [Fact]
+    public async Task A_day_in_USD_and_ZiG_is_totalled_a_currency_at_a_time()
+    {
+        AddSale("COR007", "TILL-20260910-0001", 10m, DesktopSaleConsolidationStatus.Consolidated, sapDocNum: 90001);
+        AddSale("COR007", "TILL-20260910-0002", 20m, DesktopSaleConsolidationStatus.Pending);
+        AddSale("COR013", "TILL-20260910-0003", 3000m, DesktopSaleConsolidationStatus.Pending, currency: "ZWG");
+        AddSale("MAC013", "TILL-20260910-0004", 1500m, DesktopSaleConsolidationStatus.Consolidated, sapDocNum: 90004, currency: "ZWG");
+        await _context.SaveChangesAsync();
+        await SaleCreditSeed.TillCreditAsync(_context, await SaleId("TILL-20260910-0003"), 500m);
+
+        var report = await BuildReportAsync();
+
+        Assert.Equal(["USD", ZigKey], report.CurrencyTotals.Select(c => c.Currency));
+
+        var usd = report.CurrencyTotals[0];
+        Assert.Equal((2, 30m, 30m, 0m, 0), (usd.SalesCount, usd.TotalSalesAmount, usd.TotalAmountPaid, usd.TotalCreditedAmount, usd.CreditedSalesCount));
+        Assert.Equal(Math.Round(10m * 15.5m / 115.5m, 2) + Math.Round(20m * 15.5m / 115.5m, 2), usd.TotalVatAmount);
+
+        var zig = report.CurrencyTotals[1];
+        Assert.Equal((2, 4500m, 4500m, 500m, 1), (zig.SalesCount, zig.TotalSalesAmount, zig.TotalAmountPaid, zig.TotalCreditedAmount, zig.CreditedSalesCount));
+        Assert.Equal(4000m, zig.TotalNetOfCredits);
+
+        // The old fields are still there, and still the two added together: which is why nothing shows them.
+        Assert.Equal(4530m, report.TotalSalesAmount);
+
+        Assert.Equal(
+            [("COR007", "USD", 30m), ("COR013", ZigKey, 3000m), ("MAC013", ZigKey, 1500m)],
+            report.BusinessPartnerSummaries.Select(bp => (bp.CardCode, bp.Currency, bp.TotalAmount)));
+        Assert.All(
+            report.BusinessPartnerSummaries,
+            bp => Assert.All(bp.IndividualSales, sale => Assert.Equal(bp.Currency, sale.Currency)));
+        Assert.Equal(
+            [("COR007", "USD", 20m), ("COR013", ZigKey, 3000m)],
+            report.UnpostedSales.Select(s => (s.CardCode, s.Currency, s.Amount)).OrderBy(s => s.CardCode));
+    }
+
+    /// <summary>The audit row states the day's money a currency at a time, not one sum of both.</summary>
+    [Fact]
+    public async Task The_audit_row_states_each_currencys_takings()
+    {
+        AddSale("COR007", "TILL-20260910-0001", 100m, DesktopSaleConsolidationStatus.Pending);
+        AddSale("COR013", "TILL-20260910-0002", 3000m, DesktopSaleConsolidationStatus.Pending, currency: "ZWG");
+        await _context.SaveChangesAsync();
+
+        var audit = new RecordingAuditService();
+        var result = await new GenerateEndOfDayReportHandler(_context, audit)
+            .Handle(new GenerateEndOfDayReportQuery(Day), CancellationToken.None);
+
+        Assert.False(result.IsError);
+        var details = Assert.Single(audit.Entries).Details;
+        Assert.Contains("2 sale(s), USD 100.00 incl. 13.42 VAT; " + ZigKey + " 3000.00 incl. 402.60 VAT.", details);
+        Assert.DoesNotContain("3100.00", details);
+    }
+
+    /// <summary>
+    /// The nightly email names a currency on every money row and column, and never states the day as one
+    /// sum of the two.
+    /// </summary>
+    [Fact]
+    public async Task The_nightly_email_states_each_currency_apart()
+    {
+        AddSale("COR007", "TILL-20260910-0001", 100m, DesktopSaleConsolidationStatus.Pending);
+        AddSale("COR013", "TILL-20260910-0002", 3000m, DesktopSaleConsolidationStatus.Pending, currency: "ZWG");
+        await _context.SaveChangesAsync();
+
+        var email = ShopInventory.Services.EndOfDayConsolidationService.BuildReportHtml(await BuildReportAsync());
+
+        Assert.Contains("<strong>Total Amount USD</strong></td><td>100.00 on 1 sale(s)", email);
+        Assert.Contains("<strong>Total Amount ZiG</strong></td><td>3,000.00 on 1 sale(s)", email);
+        Assert.DoesNotContain("3,100.00", email);
+        Assert.Contains("<td>COR013 — COR013</td><td>1</td><td>ZiG</td><td>3,000.00</td>", email);
+        Assert.Contains("<h4>COR007 — COR007 (USD)</h4>", email);
+    }
+
+    /// <summary>
+    /// The device card: one headline per currency, and the customers on it with dollars first — a ZiG
+    /// account's 3,000 is not a bigger sale than a dollar customer's 20.
+    /// </summary>
+    [Fact]
+    public async Task The_device_card_states_each_currency_and_lists_dollars_first()
+    {
+        AddSale("COR007", "TILL-20260910-0001", 20m, DesktopSaleConsolidationStatus.Pending);
+        AddSale("SPA059", "TILL-20260910-0002", 30m, DesktopSaleConsolidationStatus.Failed);
+        AddSale("COR013", "TILL-20260910-0003", 3000m, DesktopSaleConsolidationStatus.Pending, currency: "ZWG");
+        AddSale("MAC013", "TILL-20260910-0004", 1500m, DesktopSaleConsolidationStatus.Pending, currency: "ZWG");
+        await _context.SaveChangesAsync();
+
+        var report = await MirrorAsync();
+
+        Assert.Equal([("USD", 50m), ("ZIG", 4500m)], DesktopSalesDaySummary.AwaitingByCurrency(report));
+        Assert.Equal("USD 50.00 · ZiG 4,500.00", DesktopSalesDaySummary.AwaitingText(report));
+
+        Assert.Equal(
+            [("SPA059", "USD", 30m), ("COR007", "USD", 20m), ("COR013", "ZIG", 3000m), ("MAC013", "ZIG", 1500m)],
+            DesktopSalesDaySummary.OnDevice(report).Select(p => (p.CardCode, p.Currency, p.TotalAmount)));
+
+        // Up to `take` of each currency, so the ZiG accounts cannot crowd the dollar ones off, nor the reverse.
+        Assert.Equal(
+            ["SPA059", "COR013"],
+            DesktopSalesDaySummary.OnDevice(report, take: 1).Select(p => p.CardCode));
+
+        Assert.Equal(["USD", "ZIG"], DesktopSalesDaySummary.Currencies(report).Select(c => SaleCurrency.Key(c.Currency)));
+    }
+
+    /// <summary>
+    /// An API that still keys "ZWG" and "ZiG" apart sends two ZiG entries; the page shows them as one line.
+    /// </summary>
+    [Fact]
+    public void Two_spellings_of_ZiG_from_the_API_are_one_line_on_the_page()
+    {
+        var report = new WebDtos.EndOfDayReportDto
+        {
+            TotalSalesCount = 4,
+            CurrencyTotals =
+            [
+                new() { Currency = "ZWG", SalesCount = 1, TotalSalesAmount = 3000m, TotalVatAmount = 402.60m, GrossProfit = 600m, CostedNetAmount = 2597.40m, CostedSalesCount = 1 },
+                new() { Currency = "USD", SalesCount = 2, TotalSalesAmount = 30m, TotalVatAmount = 4.03m },
+                new() { Currency = "ZIG", SalesCount = 1, TotalSalesAmount = 1500m, TotalVatAmount = 201.30m }
+            ]
+        };
+
+        var lines = DesktopSalesDaySummary.Currencies(report);
+
+        Assert.Equal(["USD", "ZIG"], lines.Select(c => c.Currency));
+        var zig = lines[1];
+        Assert.Equal((2, 4500m, 603.90m, 600m, 1), (zig.SalesCount, zig.TotalSalesAmount, zig.TotalVatAmount, zig.GrossProfit, zig.CostedSalesCount));
+    }
+
+    /// <summary>A report from an API before the split states no currencies; the card still draws one line.</summary>
+    [Fact]
+    public void A_report_with_no_currencies_is_one_line_in_the_pages_currency()
+    {
+        var report = new WebDtos.EndOfDayReportDto { TotalSalesCount = 2, TotalSalesAmount = 150m, TotalVatAmount = 20m };
+
+        var line = Assert.Single(DesktopSalesDaySummary.Currencies(report, "USD"));
+
+        Assert.Equal(("USD", 150m, 20m), (line.Currency, line.TotalSalesAmount, line.TotalVatAmount));
+        Assert.Empty(DesktopSalesDaySummary.Currencies(new WebDtos.EndOfDayReportDto(), "USD"));
+    }
+
     // --- Harness ---
 
     private Task<int> SaleId(string reference) =>
@@ -293,11 +450,24 @@ public sealed class DesktopSalesDaySummaryTests : IDisposable
             TotalAmountPaid = report.TotalAmountPaid,
             PostedInvoiceCount = report.PostedInvoiceCount,
             UnpostedInvoiceCount = report.UnpostedInvoiceCount,
+            CurrencyTotals = report.CurrencyTotals
+                .Select(c => new WebDtos.EndOfDayCurrencyTotalDto
+                {
+                    Currency = c.Currency,
+                    SalesCount = c.SalesCount,
+                    TotalSalesAmount = c.TotalSalesAmount,
+                    TotalVatAmount = c.TotalVatAmount,
+                    TotalAmountPaid = c.TotalAmountPaid,
+                    TotalCreditedAmount = c.TotalCreditedAmount,
+                    TotalNetOfCredits = c.TotalNetOfCredits
+                })
+                .ToList(),
             BusinessPartnerSummaries = report.BusinessPartnerSummaries
                 .Select(bp => new WebDtos.BPSummaryDto
                 {
                     CardCode = bp.CardCode,
                     CardName = bp.CardName,
+                    Currency = bp.Currency,
                     SalesCount = bp.SalesCount,
                     TotalAmount = bp.TotalAmount,
                     TotalVat = bp.TotalVat,
@@ -311,6 +481,7 @@ public sealed class DesktopSalesDaySummaryTests : IDisposable
                     ExternalReferenceId = s.ExternalReferenceId,
                     CardCode = s.CardCode,
                     CardName = s.CardName,
+                    Currency = s.Currency,
                     Amount = s.Amount,
                     FiscalReceiptNumber = s.FiscalReceiptNumber,
                     ConsolidationStatus = s.ConsolidationStatus,
@@ -330,7 +501,8 @@ public sealed class DesktopSalesDaySummaryTests : IDisposable
         decimal total,
         DesktopSaleConsolidationStatus status,
         int? sapDocNum = null,
-        DateTime? day = null)
+        DateTime? day = null,
+        string currency = "USD")
     {
         var posted = status == DesktopSaleConsolidationStatus.Consolidated;
 
@@ -345,7 +517,7 @@ public sealed class DesktopSalesDaySummaryTests : IDisposable
             TotalAmount = total,
             VatAmount = Math.Round(total * 15.5m / 115.5m, 2),
             AmountPaid = total,
-            Currency = "USD",
+            Currency = currency,
             PaymentMethod = "Cash",
             WarehouseCode = "01",
             CreatedBy = "till",
