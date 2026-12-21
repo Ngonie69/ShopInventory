@@ -256,6 +256,10 @@ public sealed class DailySalesWhatsAppTests : IDisposable
             InnBucks: $0.00
             Swipe: $2,000.00
             _Plus ZIG 3,000.00, not in the total_
+            Cash: ZIG 3,000.00
+            EcoCash: ZIG 0.00
+            InnBucks: ZIG 0.00
+            Swipe: ZIG 0.00
 
             *Other Shop: $1,000.00*
             Cash: $0.00
@@ -280,6 +284,10 @@ public sealed class DailySalesWhatsAppTests : IDisposable
             Swipe: $2,000.00
             Not recorded: $1.00
             _Plus ZIG 3,000.00, not in the total_
+            Cash: ZIG 3,000.00
+            EcoCash: ZIG 0.00
+            InnBucks: ZIG 0.00
+            Swipe: ZIG 0.00
             """.ReplaceLineEndings("\n"),
             message);
     }
@@ -325,6 +333,74 @@ public sealed class DailySalesWhatsAppTests : IDisposable
     }
 
     [Fact]
+    public async Task ZiG_is_split_by_tender_like_the_dollars_and_counted_apart_from_them()
+    {
+        // The shop tills sell ZiG from 21 December, spelt "ZWG" or "ZiG" as each build sends it. The
+        // factory shop already sold ZiG 3,000 in cash; a quiet shop sells only ZiG.
+        AddShopSale(Wednesday, "KEFSHOP", 1000m, currency: "ZWG", tender: TenderTypes.Innbucks, cardCode: "COR014");
+        AddShopSale(Wednesday, "QUISHOP", 1500m, currency: "ZWG", cardCode: "MAC013");
+        AddShopSale(Wednesday, "QUISHOP", 700m, currency: "ZiG", tender: "ecocash", cardCode: "MAC013");
+        AddShopSale(Wednesday, "QUISHOP", 300m, currency: "zig", tender: TenderTypes.Swipe, cardCode: "MAC013");
+        _context.SaveChanges();
+        await SaveAsync(shop: "KEFSHOP", productRows: [Row("200ml drinking yogurt", "YOG200")]);
+
+        var report = await ReportAsync();
+        _output.WriteLine(report.Message);
+
+        // The shop table counts the dollar sales its total adds up, and its ZiG is one amount.
+        Assert.Equal((5446.16m, 3), (report.Shop!.Total, report.Shop.SalesCount));
+        Assert.Equal([new DailySalesWhatsAppCurrencyAmount("ZIG", 4000m)], report.Shop.OtherCurrencies);
+
+        var kefalos = report.Counters.Shops.Single(shop => shop.Label == "Kefalos Factory Shop");
+        Assert.Equal(3, kefalos.SalesCount);
+        Assert.Equal([new DailySalesWhatsAppCurrencyAmount("ZIG", 4000m)], kefalos.OtherCurrencies);
+        var kefalosZig = Assert.Single(kefalos.OtherCurrencyTenders);
+        Assert.Equal(("ZIG", 2), (kefalosZig.Currency, kefalosZig.SalesCount));
+        Assert.Equal(
+            [("Cash", 3000m), ("EcoCash", 0m), ("InnBucks", 1000m), ("Swipe", 0m)],
+            kefalosZig.Tenders.Select(tender => (tender.Tender, tender.Amount)));
+
+        // A shop that sold only ZiG is not "No sales recorded": it has no dollar sales, and its ZiG
+        // takings are stated by tender under the zeros.
+        var quiet = report.Counters.Shops.Single(shop => shop.Label == "Quiet Shop");
+        Assert.Equal((0m, 0), (quiet.Total, quiet.SalesCount));
+        Assert.Equal(3, Assert.Single(quiet.OtherCurrencyTenders).SalesCount);
+        Assert.Contains(
+            """
+            *Quiet Shop: $0.00*
+            Cash: $0.00
+            EcoCash: $0.00
+            InnBucks: $0.00
+            Swipe: $0.00
+            _Plus ZIG 2,500.00, not in the total_
+            Cash: ZIG 1,500.00
+            EcoCash: ZIG 700.00
+            InnBucks: ZIG 0.00
+            Swipe: ZIG 300.00
+
+            """.ReplaceLineEndings("\n"),
+            report.Message);
+
+        // The grand total: dollars as before, and every shop's ZiG on one line and split.
+        var total = report.Counters.Total;
+        Assert.Equal(7445.16m, total.Total);
+        Assert.Equal([new DailySalesWhatsAppCurrencyAmount("ZIG", 6500m)], total.OtherCurrencies);
+        var totalZig = Assert.Single(total.OtherCurrencyTenders);
+        Assert.Equal(5, totalZig.SalesCount);
+        Assert.Equal(6500m, totalZig.Tenders.Sum(tender => tender.Amount));
+        Assert.EndsWith(
+            """
+            _Plus ZIG 6,500.00, not in the total_
+            Cash: ZIG 4,500.00
+            EcoCash: ZIG 700.00
+            InnBucks: ZIG 1,000.00
+            Swipe: ZIG 300.00
+            """.ReplaceLineEndings("\n"),
+            report.Message);
+        Assert.DoesNotContain("ZWG", report.Message);
+    }
+
+    [Fact]
     public async Task Vending_is_listed_one_business_partner_at_a_time()
     {
         // A second depot sells twice, one sale with no tender; its older sales carried a former name.
@@ -345,7 +421,7 @@ public sealed class DailySalesWhatsAppTests : IDisposable
 
         Assert.Equal(
             [
-                ("Chitungwiza Vending", "VND004", 0m, 0), ("Glen View Vending", "VND002", 2003.5m, 3),
+                ("Chitungwiza Vending", "VND004", 0m, 0), ("Glen View Vending", "VND002", 2003.5m, 2),
                 ("Mbare Vending Depot", "VND001", 999m, 1), ("VND003", "VND003", 0m, 0)
             ],
             counters.VendingPartners.Select(partner => (partner.Label, partner.BusinessPartnerCode, partner.Total, partner.SalesCount)));
@@ -374,6 +450,10 @@ public sealed class DailySalesWhatsAppTests : IDisposable
             Swipe: $0.00
             Not recorded: $3.50
             _Plus ZIG 100.00, not in the total_
+            Cash: ZIG 100.00
+            EcoCash: ZIG 0.00
+            InnBucks: ZIG 0.00
+            Swipe: ZIG 0.00
 
             *Vending - Mbare Vending Depot: $999.00*
             Cash: $999.00

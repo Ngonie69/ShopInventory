@@ -3,6 +3,7 @@ using ClosedXML.Excel.Drawings;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Spreadsheet;
 using ShopInventory.Web.Common;
+using ShopInventory.Web.Features.DesktopSalesDay;
 using ShopInventory.Web.Features.Reports.Queries.GetDesktopSalesAnalysis;
 using ShopInventory.Web.Features.Reports.Queries.GetItemVolumeSalesReport;
 using ShopInventory.Web.Features.Reports.Queries.GetMerchandiserPurchaseOrderReport;
@@ -3248,10 +3249,15 @@ public partial class ReportExportService : IReportExportService
     private static readonly XLColor PodRed = XLColor.FromHtml("#C62828");
     private static readonly XLColor PodProductBlue = XLColor.FromHtml("#1565C0");
     private static readonly XLColor PodCratePurple = XLColor.FromHtml("#6A1B9A");
+    // The report's own exclusions on top of the API's POD list (Common/Pods/PodExclusions.cs, compiled
+    // into this project too). The API already leaves that list's partners out of the status report it
+    // hands over, so folding it in changes nothing for those rows; it keeps this set from falling behind
+    // it, as it had for the shops' accounts (CIS006, COR011 and every ZiG one were never here).
     private static readonly HashSet<string> PodExcelExcludedBusinessPartnerCodes = new(
         Enumerable.Range(1, 20).Select(number => $"VAN{number:000}")
             .Concat(Enumerable.Range(1, 7).Select(number => $"TEA{number:000}"))
             .Concat(Enumerable.Range(30, 7).Select(number => $"PRO{number:000}"))
+            .Concat(ShopInventory.Web.Common.Pods.PodExclusions.ExcludedCardCodes)
             .Concat([
                 "COR006",
                 "COR007",
@@ -8082,37 +8088,57 @@ public partial class ReportExportService : IReportExportService
 
         var row = WriteReportHeader(ws, title, cols, fromDate, toDate);
 
-        // KPI cards
+        // KPI cards. The money is a row of cards per currency, each label naming it: the tills sell in
+        // ZiG as well as USD, and one card adding the two together is no amount of anything. A report
+        // from an older API states no currencies; its one row is labelled with the sales' currency, or
+        // left bare as before when there are none.
         if (report != null)
         {
-            WriteKpiCard(ws, row, 1, "Total Sales", report.TotalSalesCount, FormatCount);
-            WriteKpiCard(ws, row, 2, "Total Amount", report.TotalSalesAmount, FormatMoney);
-            WriteKpiCard(ws, row, 3, "Total VAT", report.TotalVatAmount, FormatMoney);
-            WriteKpiCard(ws, row, 4, "Posted", report.PostedInvoiceCount, FormatCount, SuccessGreen);
-
-            // Only when something was credited: Total Amount stays what was rung up, and these two
-            // say what came off it and what is left.
-            if (report.TotalCreditedAmount > 0)
+            var currencies = DesktopSalesDaySummary.Currencies(report, sales.FirstOrDefault()?.Currency);
+            if (currencies.Count == 0)
             {
-                WriteKpiCard(ws, row, 5, "Credited", report.TotalCreditedAmount, FormatMoney);
-                WriteKpiCard(ws, row, 6, "Net of Credits", report.TotalNetOfCredits, FormatMoney);
+                currencies = [new EndOfDayCurrencyTotalDto()];
             }
 
-            // SAP's booked profit on the day's posted sales, after whatever cards came before it.
-            if (report.Margin is { Available: true })
+            for (var i = 0; i < currencies.Count; i++)
             {
-                var gpCol = report.TotalCreditedAmount > 0 ? 7 : 5;
-                if (report.GrossProfit is { } dayProfit)
-                {
-                    WriteKpiCard(ws, row, gpCol, "Gross Profit", dayProfit, FormatSignedMoney, dayProfit < 0 ? DangerRed : SuccessGreen);
-                }
-                else
-                {
-                    WriteKpiCard(ws, row, gpCol, "Gross Profit", "Not in SAP yet");
-                }
-            }
+                var day = currencies[i];
+                var suffix = string.IsNullOrWhiteSpace(day.Currency) ? "" : " " + SaleCurrency.Label(day.Currency);
 
-            row += 3;
+                // The day's counts are stated once, on the first row.
+                if (i == 0)
+                {
+                    WriteKpiCard(ws, row, 1, "Total Sales", report.TotalSalesCount, FormatCount);
+                    WriteKpiCard(ws, row, 4, "Posted", report.PostedInvoiceCount, FormatCount, SuccessGreen);
+                }
+
+                WriteKpiCard(ws, row, 2, "Total Amount" + suffix, day.TotalSalesAmount, FormatMoney);
+                WriteKpiCard(ws, row, 3, "Total VAT" + suffix, day.TotalVatAmount, FormatMoney);
+
+                // Only when something was credited: Total Amount stays what was rung up, and these two
+                // say what came off it and what is left.
+                if (day.TotalCreditedAmount > 0)
+                {
+                    WriteKpiCard(ws, row, 5, "Credited" + suffix, day.TotalCreditedAmount, FormatMoney);
+                    WriteKpiCard(ws, row, 6, "Net of Credits" + suffix, day.TotalNetOfCredits, FormatMoney);
+                }
+
+                // SAP's booked profit on the currency's posted sales, after whatever cards came before it.
+                if (report.Margin is { Available: true })
+                {
+                    var gpCol = day.TotalCreditedAmount > 0 ? 7 : 5;
+                    if (day.GrossProfit is { } dayProfit)
+                    {
+                        WriteKpiCard(ws, row, gpCol, "Gross Profit" + suffix, dayProfit, FormatSignedMoney, dayProfit < 0 ? DangerRed : SuccessGreen);
+                    }
+                    else
+                    {
+                        WriteKpiCard(ws, row, gpCol, "Gross Profit" + suffix, "Not in SAP yet");
+                    }
+                }
+
+                row += 3;
+            }
         }
 
         // Column headers. Date and Currency were both missing: the report is
@@ -8175,15 +8201,16 @@ public partial class ReportExportService : IReportExportService
 
         row = FinishTable(ws, headerRow, dataStart, row, cols, "No shop or vending sales fell in this period.");
 
-        // One totals row per currency. Desktop sales arrive in both USD and ZWG, so a
-        // single sum down the Amount column would add two currencies together.
+        // One totals row per currency. Desktop sales arrive in both USD and ZiG, so a
+        // single sum down the Amount column would add two currencies together. The tills
+        // spell ZiG "ZWG" or "ZiG"; both are one currency and one row.
         row = WriteCurrencyTotals(
             ws,
             row,
             cols,
             currencyColumn: 6,
             labelColumn: 5,
-            sales.GroupBy(sale => string.IsNullOrWhiteSpace(sale.Currency) ? "-" : sale.Currency.Trim()),
+            sales.GroupBy(sale => SaleCurrency.Label(SaleCurrency.Key(sale.Currency, "-"))),
             (sheet, totalRow, group) =>
             {
                 sheet.Cell(totalRow, 7).Value = group.Sum(sale => sale.TotalAmount);

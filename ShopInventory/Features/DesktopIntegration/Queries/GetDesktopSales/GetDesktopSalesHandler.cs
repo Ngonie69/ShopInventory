@@ -58,8 +58,9 @@ public sealed class GetDesktopSalesHandler(
             .Include(user => user.Shop)
             .FirstOrDefaultAsync(user => user.Id == request.CallerUserId, cancellationToken);
 
-        // The partner-aware form: a ShopStock account reads the one business partner on its account.
-        var scope = DesktopSalesReadScopeResolver.ResolveForPartnerReads(caller);
+        // The partner-aware form: a ShopStock account reads the business partner on its account, and,
+        // when that is a shop's account, the shop's other one with it — its ZiG sales are invoiced there.
+        var scope = await DesktopSalesReadScopeResolver.ResolveForPartnerReadsAsync(db, caller, cancellationToken);
         if (scope.IsError)
         {
             return scope.Errors;
@@ -92,7 +93,7 @@ public sealed class GetDesktopSalesHandler(
         // in order to be any use. Folding them into one would either leak another shop's counts or count
         // only the chip already pressed.
         var scopeWarehouse = scope.Value.WarehouseCode;
-        var scopePartner = scope.Value.PartnerCode;
+        var scopePartners = scope.Value.PartnerCodes.ToList();
         var warehouses = narrowed.Value;
 
         var sources = Combine(request.SourceSystem, request.SourceSystems);
@@ -113,8 +114,8 @@ public sealed class GetDesktopSalesHandler(
                 q = q.Where(s => s.WarehouseCode == scopeWarehouse);
 
             // Part of the scope, not the filter, so the facet counts never reach another partner's sales.
-            if (scopePartner is not null)
-                q = q.Where(s => s.CardCode == scopePartner);
+            if (scopePartners.Count > 0)
+                q = q.Where(s => scopePartners.Contains(s.CardCode));
 
             if (request.FromDate.HasValue)
                 q = q.Where(s => s.DocDate >= request.FromDate.Value.Date);

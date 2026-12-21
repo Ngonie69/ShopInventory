@@ -2,6 +2,7 @@ using System.Globalization;
 using MediatR;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
+using ShopInventory.Web.Common;
 using ShopInventory.Web.Data;
 using ShopInventory.Web.Features.LiveTransactions.Queries.GetLiveTransactionFeed;
 using ShopInventory.Web.Models;
@@ -586,12 +587,17 @@ public partial class LiveTransactions : IAsyncDisposable
         return new FiscalBreakdown(fiscalised, inFlight, waiting, refused);
     }
 
+    /// <summary>
+    /// The events' amounts a currency at a time: USD first, then the rest by name, with the tills' two
+    /// spellings of ZiG ("ZWG", "ZiG") as one total.
+    /// </summary>
+    /// <remarks>
+    /// Never ordered by amount. A ZiG total is twenty-odd times its dollar worth, and the summary and the
+    /// location rows show only the first two or three, so ranking by size pushed USD off them the day the
+    /// tills began selling in ZiG.
+    /// </remarks>
     private static IEnumerable<(string Currency, decimal Total)> TotalsByCurrency(IEnumerable<LiveTransactionEventModel> events) =>
-        events
-            .Where(e => e.Amount is not null)
-            .GroupBy(e => string.IsNullOrWhiteSpace(e.Currency) ? "—" : e.Currency!.ToUpperInvariant())
-            .Select(g => (g.Key, g.Sum(e => e.Amount!.Value)))
-            .OrderByDescending(t => t.Item2);
+        SaleCurrency.Totals(events, e => e.Currency, e => e.Amount);
 
     private int CountFor(Filter filter) => _events.Values.Count(e => Matches(e, filter));
 
@@ -880,8 +886,9 @@ public partial class LiveTransactions : IAsyncDisposable
             ? $"{(int)span.TotalMinutes} min"
             : $"{(int)span.TotalHours} h {span.Minutes} min";
 
+    // "ZiG" for either spelling the tills send.
     private static string Money(decimal amount, string? currency) =>
-        $"{(string.IsNullOrWhiteSpace(currency) ? string.Empty : currency.ToUpperInvariant() + " ")}{amount.ToString("N2", CultureInfo.InvariantCulture)}";
+        SaleCurrency.Money(amount, string.IsNullOrWhiteSpace(currency) ? currency : currency.ToUpperInvariant());
 
     private static string Percent(int part, int whole) =>
         whole == 0 ? "0" : (part * 100.0 / whole).ToString("0.###", CultureInfo.InvariantCulture);

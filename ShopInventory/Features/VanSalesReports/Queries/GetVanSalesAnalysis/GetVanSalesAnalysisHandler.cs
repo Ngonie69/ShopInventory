@@ -430,8 +430,8 @@ public sealed class GetVanSalesAnalysisHandler(
 
     private static string Tender(VanSaleFact sale) => TenderTypes.ReportingName(sale.PaymentMethod);
 
-    private static string CurrencyKey(string? currency) =>
-        string.IsNullOrWhiteSpace(currency) ? "Not recorded" : currency.Trim().ToUpperInvariant();
+    /// <summary>One key per currency, ZWG and ZiG alike; see <see cref="ManagementSalesRollup.CurrencyKey"/>.</summary>
+    private static string CurrencyKey(string? currency) => ManagementSalesRollup.CurrencyKey(currency);
 
     private static decimal Share(decimal part, decimal whole) =>
         whole == 0 ? 0 : Math.Round(part / whole * 100m, 1, MidpointRounding.AwayFromZero);

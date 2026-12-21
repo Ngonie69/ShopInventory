@@ -104,13 +104,14 @@ public static class DailySalesWhatsAppMessage
     }
 
     /// <summary>
-    /// A shop, vending or the total: its dollar takings in the heading, then one line per tender. A block
-    /// with no sales says so in one line instead of four zeros.
+    /// A shop, vending or the total: its dollar takings in the heading, then one line per tender, then any
+    /// other currency and its own tenders, "Cash: ZIG 3,000.00". A block with no sales in any currency
+    /// says so in one line instead of four zeros.
     /// </summary>
     private static void AppendCounter(StringBuilder text, string label, DailySalesWhatsAppCounter counter)
     {
         text.Append(Bold($"{Plain(label)}: {Money(counter.Total)}")).Append('\n');
-        if (counter.SalesCount == 0)
+        if (counter.SalesCount == 0 && counter.OtherCurrencies.Count == 0)
         {
             text.Append("No sales recorded.").Append('\n');
             return;
@@ -122,6 +123,13 @@ public static class DailySalesWhatsAppMessage
         }
 
         AppendOther(text, counter.OtherCurrencies);
+        foreach (var currency in counter.OtherCurrencyTenders)
+        {
+            foreach (var tender in currency.Tenders)
+            {
+                text.Append(Plain(tender.Tender)).Append(": ").Append(Amount(currency.Currency, tender.Amount)).Append('\n');
+            }
+        }
     }
 
     /// <summary>"Wednesday 28.10.2026", as the office's sheet dates it.</summary>
@@ -139,9 +147,12 @@ public static class DailySalesWhatsAppMessage
             return;
         }
 
-        var amounts = string.Join(", ", other.Select(amount => $"{amount.Currency} {amount.Amount.ToString("#,0.00", Invariant)}"));
+        var amounts = string.Join(", ", other.Select(amount => Amount(amount.Currency, amount.Amount)));
         text.Append(Italic($"Plus {amounts}, not in the total")).Append('\n');
     }
+
+    /// <summary>"ZIG 3,000.00": money in a currency other than dollars, its code first.</summary>
+    private static string Amount(string currency, decimal amount) => $"{currency} {amount.ToString("#,0.00", Invariant)}";
 
     private static string Bold(string text) => $"*{text}*";
 

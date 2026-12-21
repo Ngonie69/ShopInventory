@@ -304,6 +304,16 @@ public static partial class Errors
             Error.Forbidden("DesktopSales.SalesPartnerOutsideScope",
                 $"This account can only read sales for business partner '{assigned}', not '{requested}'.");
 
+        /// <summary>
+        /// <see cref="SalesPartnerOutsideScope(string, string)"/> for a caller confined to a shop's two
+        /// accounts, its US dollar one and its ZiG one, which names both.
+        /// </summary>
+        public static Error SalesPartnerOutsideScope(string requested, IReadOnlyList<string> assigned) =>
+            assigned.Count == 1
+                ? SalesPartnerOutsideScope(requested, assigned[0])
+                : Error.Forbidden("DesktopSales.SalesPartnerOutsideScope",
+                    $"This account can only read sales for business partners {string.Join(" and ", assigned.Select(code => $"'{code}'"))}, not '{requested}'.");
+
         // --- Posting a sale to SAP on request ---
         //
         // The manual and bulk levers on the desktop sales console. Every one of these is a refusal to

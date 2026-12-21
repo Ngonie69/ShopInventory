@@ -35,6 +35,75 @@ public sealed class PodExclusionTests
     }
 
     /// <summary>
+    /// Each shop's till sales consolidate at end of day into one SAP invoice per selling account, and
+    /// from 2026-12-21 that is two accounts a shop: its US dollar one and its ZiG one. Neither invoice is
+    /// delivered, so neither may be chased for a POD. COR012 is Graniteside's retired ZiG account.
+    /// </summary>
+    [Theory]
+    [InlineData("CIS006")]
+    [InlineData("COR011")]
+    [InlineData("COR013")]
+    [InlineData("COR007")]
+    [InlineData("COR014")]
+    [InlineData("COR012")]
+    [InlineData("MAC009")]
+    [InlineData("MAC013")]
+    [InlineData(" cor013 ")]
+    public void Both_of_each_shops_selling_accounts_are_excluded(string cardCode)
+    {
+        Assert.True(PodExclusions.IsExcludedCardCode(cardCode));
+        Assert.True(ShopInventory.Web.Common.Pods.PodExclusions.IsExcludedCardCode(cardCode));
+    }
+
+    /// <summary>
+    /// The Web compiles the API's own file rather than holding a copy, so the POD upload page cannot
+    /// come to disagree with the API about which partners it refuses. This holds it to that.
+    /// </summary>
+    [Fact]
+    public void The_web_refuses_exactly_the_partners_the_api_refuses()
+    {
+        Assert.True(PodExclusions.ExcludedCardCodes.SetEquals(
+            ShopInventory.Web.Common.Pods.PodExclusions.ExcludedCardCodes));
+        Assert.Equal(
+            PodExclusions.ExcludedCardNameFragments,
+            ShopInventory.Web.Common.Pods.PodExclusions.ExcludedCardNameFragments);
+    }
+
+    /// <summary>
+    /// The POD workbook's own exclusions sit on top of the API's list, so a shop's consolidated invoice
+    /// that reached the Web by any route (a cached snapshot, a linked credit note) still falls out of it.
+    /// </summary>
+    [Theory]
+    [InlineData("COR011")]
+    [InlineData("COR013")]
+    [InlineData("COR014")]
+    [InlineData("MAC013")]
+    [InlineData("CIS006")]
+    public void The_pod_workbook_drops_a_shops_consolidated_invoice(string cardCode)
+    {
+        var report = new ShopInventory.Web.Models.PodUploadStatusReport
+        {
+            Items = [WebItem(7001, "SPA059 USD"), WebItem(7002, cardCode)]
+        };
+
+        var scoped = ShopInventory.Web.Services.ReportExportService.ApplyPodReportingScope(report);
+
+        Assert.Equal([7001], scoped.Items.Select(item => item.DocNum));
+    }
+
+    private static ShopInventory.Web.Models.PodUploadStatusItem WebItem(int docNum, string cardCode) => new()
+    {
+        DocEntry = docNum,
+        DocNum = docNum,
+        DocDate = "2026-12-21",
+        CardCode = cardCode,
+        CardName = "Till sales",
+        DocTotal = 100m,
+        DocCurrency = "USD",
+        CreatedLocation = "Cheeseman"
+    };
+
+    /// <summary>
     /// The POD list runs on PostgreSQL, so an untranslatable predicate would only fail at request
     /// time. Rendering the SQL proves both halves of the exclusion survive translation.
     /// </summary>

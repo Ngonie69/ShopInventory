@@ -225,6 +225,28 @@ otherwise be surprised.
   and no fiscal receipt changes: only the ledger the VAT lands in. **ZiG invoices already posted under `O1`
   are not corrected by this change; finance decides how to move them.**
 
+- **Sales reports file ZiG under one currency key, `ZIG`, and state the counters' day per currency.** A shop
+  till sends ZiG as `ZWG` on some builds and `ZiG` on others, and the reports upper-cased it into two sections.
+  Every report keyed by currency (management report, item analysis, desktop sales analysis and review, van
+  sales analysis, counter month-on-month, sales tracker, daily WhatsApp, credit-note list) now files both as
+  `ZIG`; `ZWL` keeps its own key. **A caller that matched a section on `"ZWG"` must match `"ZIG"`.**
+  `GET /api/DesktopIntegration/end-of-day/report` adds `currencyTotals` (count, total, VAT, paid, credited and
+  gross profit per currency, USD first) and a `currency` on each partner, sale and unposted sale; partners are
+  grouped by card code and currency. The top-level `totalSalesAmount`, `totalVatAmount`, `totalAmountPaid`,
+  `totalCreditedAmount` and `grossProfit` are kept but add every currency together: do not show them as money.
+  The nightly end-of-day email and the Shop & Vending Sales page show one line per currency. The daily
+  WhatsApp report's `salesCount` now counts the dollar sales its figures describe, and each other currency
+  carries its own count and tender split. The desktop sales review ranks its large sales within each currency.
+
+- **A ShopStock account reads both of its shop's selling accounts.** From 2026-12-21 a shop's ZiG till sales
+  are invoiced to the shop's ZiG account, so a stock user given the US dollar account saw half the takings.
+  `GET /api/DesktopIntegration/sales` and the sales analysis now read the user's partner and, when that is a
+  shop's account, the shop's other one; naming either narrows to it, and naming any other is still refused.
+
+- **The shops' ZiG accounts are excluded from POD tracking** (COR013, COR014, MAC013 and the retired COR012),
+  as their US dollar accounts already were. The POD upload page and the POD Excel report now use the API's
+  list, which also adds COR011 and CIS006 to the Web's copies.
+
 - **A van converting a sales order is refused when it names a currency the order is not in.**
   `POST /api/vansales/order/convert-to-invoice` answers `400`
   `DesktopIntegration.ConversionCurrencyMismatch` and reserves, signs and queues nothing. The handset says

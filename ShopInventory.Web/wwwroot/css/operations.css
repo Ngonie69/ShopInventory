@@ -3635,6 +3635,12 @@
     color: var(--ops-ink-2);
 }
 
+/* A day in two currencies has a line for each; the rule is drawn once, above the first. */
+.ops-ds .ops-ds-aside-ruled + .ops-ds-aside-ruled {
+    padding-top: 0;
+    border-top: 0;
+}
+
 .ops-ds .ops-ds-split {
     height: 1px;
     background: var(--ops-rule);

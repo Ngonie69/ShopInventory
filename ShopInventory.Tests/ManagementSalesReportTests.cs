@@ -142,9 +142,31 @@ public sealed class ManagementSalesReportTests : IDisposable
 
         var report = await RunAsync();
 
-        Assert.Equal(["USD", "ZWG"], report.Currencies.Select(c => c.Currency));
+        Assert.Equal(["USD", "ZIG"], report.Currencies.Select(c => c.Currency));
         Assert.Equal(100m, report.Currencies[0].Summary.TotalAmount);
         Assert.Equal(4000m, report.Currencies[1].Summary.TotalAmount);
+    }
+
+    [Fact]
+    public async Task ZiG_is_one_currency_however_the_till_spelt_it()
+    {
+        // A day of dollars beside ZiG sent as "ZWG" and as "ZiG", with ZiG sold the period before too.
+        Add(Vend(100m, From, lines: [("CONE", 10, 88.50m)]));
+        Add(Vend(4000m, From, currency: "ZWG", lines: [("CONE", 20, 3539.82m)]));
+        Add(Vend(2500m, To, currency: "ZiG", lines: [("CONE", 10, 2212.39m)]));
+        Add(Vend(1000m, PreviousDay, currency: "ZiG"));
+
+        var report = await RunAsync();
+
+        Assert.Equal(["USD", "ZIG"], report.Currencies.Select(c => c.Currency));
+        var zig = report.Currencies[1];
+        Assert.Equal(6500m, zig.Summary.TotalAmount);
+        Assert.Equal(1000m, zig.Summary.PreviousTotalAmount);
+        Assert.Equal(6500m, zig.ByDay.Sum(day => day.TotalAmount));
+        Assert.Equal(6500m, zig.ByDepot.Single().TotalAmount);
+        var cone = zig.ByItem.Single(item => item.ItemCode == "CONE");
+        Assert.Equal(5752.21m, cone.NetAmount);
+        Assert.Equal(100m, report.Currencies[0].Summary.TotalAmount);
     }
 
     // ---- The breakdowns ---------------------------------------------------------------------------

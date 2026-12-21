@@ -51,6 +51,9 @@ public sealed class GetDesktopSalesReviewHandler(ApplicationDbContext db, IMedia
     /// <summary>The most large sales the review lists per currency.</summary>
     public const int LargeSaleLimit = 10;
 
+    /// <summary>How many of each currency's largest sales are read before they are set against their shop's average.</summary>
+    private const int LargeSaleCandidates = LargeSaleLimit * 10;
+
     /// <summary>Items whose realised price at one shop is at least this far above another's are listed.</summary>
     public const decimal PriceSpreadPercent = DesktopSalesReviewFindings.PriceSpreadPercent;
 
@@ -314,34 +317,57 @@ public sealed class GetDesktopSalesReviewHandler(ApplicationDbContext db, IMedia
             .ToList();
     }
 
+    /// <remarks>
+    /// Ranked inside each currency. One ranking of every sale by its total put ZiG sales — around
+    /// twenty-five ZiG to the dollar — above every dollar sale, so a ZiG day filled the slice and left
+    /// the dollar section with no large sales at all. The ranking is run per spelling the database holds
+    /// ("ZWG" and "ZiG" are both ZiG) and folded onto each currency's key here, which still keeps a
+    /// currency's largest: they are among the largest of whichever spelling each was stored under.
+    /// </remarks>
     private static async Task<List<LargeCandidate>> LargestCandidatesAsync(
-        IQueryable<DesktopSaleEntity> sales, CancellationToken cancellationToken) =>
-        (await sales
-            .OrderByDescending(s => s.TotalAmount)
-            .ThenBy(s => s.Id)
-            .Take(LargeSaleLimit * 10)
-            .Select(s => new
-            {
-                s.Id,
-                s.Currency,
-                DocDate = s.PostingDate ?? s.DocDate,
-                s.WarehouseCode,
-                s.PaymentMethod,
-                s.CardCode,
-                s.TotalAmount,
-                Quantity = s.Lines.Sum(line => line.Quantity),
-            })
-            .ToListAsync(cancellationToken))
-        .Select(s => new LargeCandidate(
-            s.Id,
-            CurrencyKey(s.Currency),
-            s.DocDate.Date,
-            s.WarehouseCode ?? string.Empty,
-            TenderTypes.ReportingName(s.PaymentMethod),
-            string.IsNullOrWhiteSpace(s.CardCode) ? null : s.CardCode.Trim(),
-            s.TotalAmount,
-            s.Quantity))
-        .ToList();
+        IQueryable<DesktopSaleEntity> sales, CancellationToken cancellationToken)
+    {
+        var spellings = await sales.Select(s => s.Currency).Distinct().ToListAsync(cancellationToken);
+
+        var candidates = new List<LargeCandidate>();
+        foreach (var spelling in spellings)
+        {
+            candidates.AddRange((await sales
+                    .Where(s => s.Currency == spelling)
+                    .OrderByDescending(s => s.TotalAmount)
+                    .ThenBy(s => s.Id)
+                    .Take(LargeSaleCandidates)
+                    .Select(s => new
+                    {
+                        s.Id,
+                        s.Currency,
+                        DocDate = s.PostingDate ?? s.DocDate,
+                        s.WarehouseCode,
+                        s.PaymentMethod,
+                        s.CardCode,
+                        s.TotalAmount,
+                        Quantity = s.Lines.Sum(line => line.Quantity),
+                    })
+                    .ToListAsync(cancellationToken))
+                .Select(s => new LargeCandidate(
+                    s.Id,
+                    CurrencyKey(s.Currency),
+                    s.DocDate.Date,
+                    s.WarehouseCode ?? string.Empty,
+                    TenderTypes.ReportingName(s.PaymentMethod),
+                    string.IsNullOrWhiteSpace(s.CardCode) ? null : s.CardCode.Trim(),
+                    s.TotalAmount,
+                    s.Quantity)));
+        }
+
+        return candidates
+            .GroupBy(c => c.Currency, StringComparer.Ordinal)
+            .SelectMany(currency => currency
+                .OrderByDescending(c => c.TotalAmount)
+                .ThenBy(c => c.Id)
+                .Take(LargeSaleCandidates))
+            .ToList();
+    }
 
     /// <summary>
     /// The business partner each shop's walk-in sales are booked to, by warehouse.

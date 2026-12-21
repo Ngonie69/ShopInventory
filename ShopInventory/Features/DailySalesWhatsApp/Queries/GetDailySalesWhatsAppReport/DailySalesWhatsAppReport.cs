@@ -32,6 +32,7 @@ public sealed record DailySalesWhatsAppVanLine(
 /// <remarks><list type="table">
 /// <item><term>Lines</term><description>Units sold per product row, before any credit note — what the till rang up, in any currency.</description></item>
 /// <item><term>Total</term><description>Every dollar sale at the shop that day, VAT included — every item, not only the rows listed.</description></item>
+/// <item><term>SalesCount</term><description>The dollar sales <c>Total</c> adds up; a sale in another currency is in none of them.</description></item>
 /// <item><term>OtherCurrencies</term><description>The shop's takings in any other currency, in none of the dollar figures.</description></item>
 /// </list></remarks>
 public sealed record DailySalesWhatsAppShop(
@@ -61,8 +62,9 @@ public sealed record DailySalesWhatsAppCounters(
 /// <remarks><list type="table">
 /// <item><term>Total</term><description>Every dollar sale, VAT included, before any credit note — what the tills rang up.</description></item>
 /// <item><term>Tenders</term><description>That total by how it was paid: Cash, EcoCash, InnBucks and Swipe always, in that order, then any other tender with money on it, such as "Not recorded".</description></item>
-/// <item><term>SalesCount</term><description>Sales in any currency.</description></item>
+/// <item><term>SalesCount</term><description>The dollar sales <c>Total</c> adds up; a sale in another currency is counted in <c>OtherCurrencyTenders</c> instead.</description></item>
 /// <item><term>OtherCurrencies</term><description>Takings in any other currency, in none of the dollar figures.</description></item>
+/// <item><term>OtherCurrencyTenders</term><description>Each of <c>OtherCurrencies</c> by how it was paid, in the same order, with its own sale count.</description></item>
 /// <item><term>BusinessPartnerCode</term><description>A vending partner block's SAP account; null on every other block.</description></item>
 /// </list></remarks>
 public sealed record DailySalesWhatsAppCounter(
@@ -72,8 +74,16 @@ public sealed record DailySalesWhatsAppCounter(
     int SalesCount,
     List<DailySalesWhatsAppTenderAmount> Tenders,
     List<DailySalesWhatsAppCurrencyAmount> OtherCurrencies,
+    List<DailySalesWhatsAppCurrencyTenders> OtherCurrencyTenders,
     string? BusinessPartnerCode = null);
 
+/// <summary>A block's takings in one currency other than dollars, by tender, as the dollars are split.</summary>
+/// <param name="Currency">The currency, as <see cref="DailySalesWhatsAppCurrencyAmount.Currency"/> names it: "ZIG" for ZiG however the till spelt it.</param>
+/// <param name="SalesCount">The sales in this currency.</param>
+/// <param name="Tenders">Cash, EcoCash, InnBucks and Swipe always, then any other tender with money on it, in this currency; they add up to its amount.</param>
+public sealed record DailySalesWhatsAppCurrencyTenders(
+    string Currency, int SalesCount, List<DailySalesWhatsAppTenderAmount> Tenders);
+
 /// <param name="Tender">As the message prints it: "Cash", "EcoCash", "InnBucks", "Swipe", or another recorded tender.</param>
-/// <param name="Amount">US dollars, VAT included.</param>
+/// <param name="Amount">VAT included: US dollars, except in <see cref="DailySalesWhatsAppCurrencyTenders"/>, where it is that currency.</param>
 public sealed record DailySalesWhatsAppTenderAmount(string Tender, decimal Amount);

@@ -56,11 +56,12 @@ public sealed class VanSalesAccountTests
         }
 
         // The accounts POD excludes for its own reasons are untouched. The count
-        // is the whole list — 27 POD-only codes and the 13 van accounts — and is
-        // here so a code cannot go missing in a rearrangement without saying so.
+        // is the whole list — 31 POD-only codes (8 of them the shops' own US dollar
+        // and ZiG accounts) and the 13 van accounts — and is here so a code cannot
+        // go missing in a rearrangement without saying so.
         Assert.True(PodExclusions.IsExcludedCardCode("CIS006"));
         Assert.True(PodExclusions.IsExcludedCardCode("CAS004(FCA)"));
         Assert.True(PodExclusions.IsExcludedCardCode("TEA007"));
-        Assert.Equal(40, PodExclusions.ExcludedCardCodes.Count);
+        Assert.Equal(44, PodExclusions.ExcludedCardCodes.Count);
     }
 }

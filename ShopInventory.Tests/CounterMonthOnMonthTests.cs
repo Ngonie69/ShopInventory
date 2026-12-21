@@ -255,6 +255,36 @@ public sealed class CounterMonthOnMonthTests : IDisposable
     }
 
     [Fact]
+    public async Task ZiG_sent_as_ZWG_and_as_ZiG_is_one_currency_beside_the_dollars()
+    {
+        // The factory shop's till sells ZiG from 21 December; its builds spell it "ZWG" or "ZiG".
+        static DesktopSaleEntity InZig(DesktopSaleEntity sale, string currency)
+        {
+            sale.Currency = currency;
+            return sale;
+        }
+
+        _context.DesktopSales.AddRange(
+            InZig(Sale("Z1", "KEFSHOP", new DateTime(2026, 10, 6), "Cash", 575m, ("ICS024", 2, 500m)), "ZWG"),
+            InZig(Sale("Z2", "KEFSHOP", new DateTime(2026, 10, 7), "cash", 287.5m, ("ics024", 1, 250m)), "ZiG"),
+            InZig(Sale("Z3", "KEFSHOP", new DateTime(2026, 10, 7), "Ecocash", 115m, ("COK007", 10, 100m)), "zig"));
+        await _context.SaveChangesAsync();
+
+        var result = await Read();
+        var october = result.Tenders.Where(t => t.Month == October && t.WarehouseCode == "KEFSHOP").ToList();
+
+        Assert.Equal(["USD", "ZIG"], october.Select(t => t.Currency).Distinct().Order());
+        var zigCash = october.Single(t => t.Currency == "ZIG" && t.Tender == TenderTypes.Cash);
+        Assert.Equal((2, 862.5m), (zigCash.Sales, zigCash.Gross));
+        Assert.Equal(115m, october.Single(t => t.Currency == "ZIG" && t.Tender == TenderTypes.Ecocash).Gross);
+        // The dollars are untouched by the ZiG day.
+        Assert.Equal(57.5m, october.Single(t => t.Currency == "USD" && t.Tender == TenderTypes.Cash).Gross);
+
+        var zigVanilla = result.Items.Single(i => i.Month == October && i.Currency == "ZIG" && i.ItemCode == "ICS024");
+        Assert.Equal((3m, 750m), (zigVanilla.Quantity, zigVanilla.NetValue));
+    }
+
+    [Fact]
     public async Task A_credit_comes_off_the_item_and_is_stated_on_its_tender()
     {
         var saleId = await _context.DesktopSales.Where(s => s.ExternalReferenceId == "S3").Select(s => s.Id).SingleAsync();
