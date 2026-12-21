@@ -176,7 +176,8 @@ public sealed class VendingSalesListTests : IDisposable
         var section = VendingSalesDigest.Section(month, currency);
 
         Assert.Equal("USD", currency);
-        Assert.Equal(["ZWG 700.00"], VendingSalesDigest.OtherCurrencies(month, currency));
+        // Stored as the till sent it, "ZWG"; reported under the one ZiG key.
+        Assert.Equal(["ZIG 700.00"], VendingSalesDigest.OtherCurrencies(month, currency));
 
         var depots = new List<VendingDepotModel>
         {
