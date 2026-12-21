@@ -13,6 +13,7 @@ namespace ShopInventory.Web.Components.Pages;
 public partial class CustomerPortalManagement : ComponentBase
 {
     private const string StatusActive = "active";
+    private const string StatusPending = "pending";
     private const string StatusInactive = "inactive";
     private const string StatusLocked = "locked";
     private const string FilterAll = "all";
@@ -26,6 +27,7 @@ public partial class CustomerPortalManagement : ComponentBase
     [
         (FilterAll, "All"),
         (StatusActive, "Active"),
+        (StatusPending, "Pending"),
         (StatusInactive, "Inactive"),
         (StatusLocked, "Locked")
     ];
@@ -139,6 +141,7 @@ public partial class CustomerPortalManagement : ComponentBase
 
     private int TotalCount => accounts.Count;
     private int ActiveCount => CountOf(StatusActive);
+    private int PendingCount => CountOf(StatusPending);
     private int InactiveCount => CountOf(StatusInactive);
     private int LockedCount => CountOf(StatusLocked);
 
@@ -147,23 +150,26 @@ public partial class CustomerPortalManagement : ComponentBase
 
     private int CountOf(string status) => accounts.Count(a => StatusOf(a) == status);
 
-    // The three statuses are exclusive and a locked account is locked whatever
-    // its IsActive flag says, so the three figures always sum to the total.
+    // The four statuses are exclusive and a locked account is locked whatever
+    // its IsActive flag says, so the four figures always sum to the total.
     private static string StatusOf(CustomerPortalUser account) =>
         account.LockedUntil.HasValue && account.LockedUntil > DateTime.UtcNow ? StatusLocked
         : account.IsActive ? StatusActive
+        : account.IsAwaitingApproval ? StatusPending
         : StatusInactive;
 
     private static int StatusRank(CustomerPortalUser account) => StatusOf(account) switch
     {
         StatusActive => 0,
-        StatusInactive => 1,
-        _ => 2
+        StatusPending => 1,
+        StatusInactive => 2,
+        _ => 3
     };
 
     private static string StatusLabel(string status) => status switch
     {
         StatusActive => "Active",
+        StatusPending => "Pending",
         StatusInactive => "Inactive",
         _ => "Locked"
     };
@@ -339,12 +345,25 @@ public partial class CustomerPortalManagement : ComponentBase
                 : $"Access suspended for {existing.CardCode}.";
         });
 
+    // An online request opens here, once staff have compared the email given with the one SAP holds.
+    private Task ApproveAccount(CustomerPortalUser account) =>
+        UpdateAccount(account, existing =>
+        {
+            existing.IsActive = true;
+            existing.Status = existing.SettledStatus;
+            return $"Portal access approved for {existing.CardCode}.";
+        });
+
+    private bool EmailMatchesSap(CustomerPortalUser account) =>
+        !string.IsNullOrWhiteSpace(selectedPartner?.Email) &&
+        string.Equals(selectedPartner.Email.Trim(), account.Email?.Trim(), StringComparison.OrdinalIgnoreCase);
+
     private Task UnlockAccount(CustomerPortalUser account) =>
         UpdateAccount(account, existing =>
         {
             existing.LockedUntil = null;
             existing.FailedLoginAttempts = 0;
-            existing.Status = existing.IsActive ? "Active" : "Suspended";
+            existing.Status = existing.SettledStatus;
             return $"Account {existing.CardCode} unlocked.";
         });
 
@@ -548,7 +567,7 @@ public partial class CustomerPortalManagement : ComponentBase
                 existing.IsActive = form.IsActive;
                 existing.TwoFactorEnabled = form.TwoFactorEnabled;
                 existing.ReceiveStatements = form.ReceiveStatements;
-                existing.Status = form.IsActive ? "Active" : "Suspended";
+                existing.Status = existing.SettledStatus;
                 existing.UpdatedAt = DateTime.UtcNow;
 
                 await db.SaveChangesAsync();
@@ -642,7 +661,7 @@ public partial class CustomerPortalManagement : ComponentBase
                 existing.MustChangePassword = false;
                 existing.PasswordResetToken = null;
                 existing.PasswordResetTokenExpiry = null;
-                existing.Status = existing.IsActive ? "Active" : "Suspended";
+                existing.Status = existing.SettledStatus;
 
                 await db.SaveChangesAsync();
                 successMessage = $"Password reset for {existing.CardCode}.";

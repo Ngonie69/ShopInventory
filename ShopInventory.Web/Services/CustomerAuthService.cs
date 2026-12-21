@@ -105,7 +105,13 @@ public class CustomerAuthService : ICustomerAuthService
             _logger.LogInformation("Looking up user with identifier: '{Identifier}'", cardCode);
 
             var user = await dbContext.Set<CustomerPortalUser>()
-                .FirstOrDefaultAsync(u => u.CardCode == cardCode || u.Email == cardCode);
+                .Where(u => u.CardCode == cardCode || u.Email == cardCode)
+                // Several accounts can share an email address. An exact code comes first, then an
+                // active account ahead of one still waiting for approval.
+                .OrderByDescending(u => u.CardCode == cardCode)
+                .ThenByDescending(u => u.IsActive)
+                .ThenBy(u => u.Id)
+                .FirstOrDefaultAsync();
 
             if (user == null)
             {
@@ -713,7 +719,7 @@ public class CustomerAuthService : ICustomerAuthService
             user.PasswordExpiresAt = DateTime.UtcNow.AddDays(90);
             user.FailedLoginAttempts = 0;
             user.LockedUntil = null;
-            user.Status = "Active";
+            user.Status = user.SettledStatus; // A reset does not approve or restore an account.
             user.UpdatedAt = DateTime.UtcNow;
 
             await dbContext.SaveChangesAsync();
@@ -862,14 +868,26 @@ public class CustomerAuthService : ICustomerAuthService
     }
 
     /// <summary>
-    /// Register a new customer for portal access
+    /// Ask for portal access. The account cannot sign in until staff approve it.
     /// </summary>
+    /// <remarks>
+    /// Staff approve it on the Customer portal accounts page, where the email given here is shown
+    /// beside the one SAP holds.
+    /// </remarks>
     public async Task<bool> RegisterCustomerAsync(string cardCode, string email, string password, string ipAddress)
     {
         await using var dbContext = await _dbContextFactory.CreateDbContextAsync();
 
         try
         {
+            if (await IsRateLimitedAsync(dbContext, ipAddress, "register"))
+            {
+                _logger.LogWarning("Portal registration rate limited for IP {IP}", ipAddress);
+                return false;
+            }
+
+            await IncrementRateLimitAsync(dbContext, ipAddress, "register");
+
             // Check if customer exists in SAP
             var customerInfo = await GetCustomerInfoFromSAPAsync(cardCode);
             if (customerInfo == null)
@@ -877,6 +895,9 @@ public class CustomerAuthService : ICustomerAuthService
                 _logger.LogWarning("Registration attempted for non-existent customer {CardCode}", cardCode);
                 return false;
             }
+
+            // SAP's own spelling, so a code typed in another case is still the same account.
+            cardCode = customerInfo.CardCode;
 
             // Check if already registered
             var existingUser = await dbContext.Set<CustomerPortalUser>()
@@ -902,20 +923,20 @@ public class CustomerAuthService : ICustomerAuthService
                 CardName = customerInfo.CardName,
                 Email = email,
                 PasswordHash = HashPassword(password),
-                IsActive = true,
+                IsActive = false,
                 TwoFactorEnabled = false,
                 ReceiveStatements = true,
                 CreatedAt = DateTime.UtcNow,
                 PasswordExpiresAt = DateTime.UtcNow.AddDays(90),
-                Status = "Active"
+                Status = CustomerPortalUser.PendingStatus
             };
 
             dbContext.Set<CustomerPortalUser>().Add(user);
             await dbContext.SaveChangesAsync();
 
-            await LogSecurityEventAsync(dbContext, cardCode, "Registration", ipAddress, null, true, "Customer registered");
+            await LogSecurityEventAsync(dbContext, cardCode, "Registration", ipAddress, null, true, "Asked for access; waiting for approval");
 
-            _logger.LogInformation("Customer {CardCode} registered for portal access", cardCode);
+            _logger.LogInformation("Customer {CardCode} asked for portal access; waiting for approval", cardCode);
 
             return true;
         }

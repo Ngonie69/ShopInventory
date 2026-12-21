@@ -31,10 +31,10 @@
 
         <div class="signin-pitch">
             <div class="signin-eyebrow">Request access</div>
-            <h1>Register once, and the account is open.</h1>
+            <h1>Ask once, and we set you up.</h1>
             <p>
-                You need the customer code from your invoice or statement. Everything on the
-                account is available the moment the registration goes through.
+                You need the customer code from your invoice or statement. We check each
+                request before the account opens, to keep your records private.
             </p>
             <ul class="signin-points">
                 <li>Statements and invoices, downloadable any time</li>
@@ -59,10 +59,10 @@
     <section class="signin-panel">
         <div class="signin-form">
             <span class="signin-tag">Customer portal</span>
-            <h2>@(isRegistered ? "You're registered" : "Request access")</h2>
+            <h2>@(isRegistered ? "Request received" : "Request access")</h2>
             <p class="signin-sub">
                 @(isRegistered
-                    ? "The account is ready to sign in to."
+                    ? "We check each request before the account opens."
                     : "Enter your customer code and choose a password.")
             </p>
 
@@ -74,7 +74,7 @@
                         <circle cx="12" cy="12" r="9" />
                         <path d="M8.4 12.2l2.5 2.5 4.7-5" />
                     </svg>
-                    <span>Registration successful. You can now sign in.</span>
+                    <span>Thank you. You can sign in once our team has approved your account.</span>
                 </div>
 
                 <a href="/customer-portal/login" class="signin-submit">
@@ -191,11 +191,11 @@
                         @if (isLoading)
                         {
                             <span class="signin-spinner"></span>
-                            <span>Creating account&hellip;</span>
+                            <span>Sending request&hellip;</span>
                         }
                         else
                         {
-                            <span>Create account</span>
+                            <span>Request access</span>
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                  stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M5 12h12" />
@@ -255,7 +255,7 @@
             }
             else
             {
-                errorMessage = "Registration failed. Please check your customer code is valid and not already registered.";
+                errorMessage = "We could not take your request. Check that your customer code is correct and not already registered, or try again in a few minutes.";
             }
         }
         catch (Exception ex)

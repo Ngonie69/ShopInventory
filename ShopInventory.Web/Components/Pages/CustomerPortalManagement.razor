@@ -146,6 +146,11 @@
                     <div class="cpa-sum-note">Can sign in today</div>
                 </div>
                 <div class="cpa-sum-cell">
+                    <div class="cpa-sum-num @(PendingCount > 0 ? "cpa-sum-num-lead" : "")">@PendingCount</div>
+                    <div class="cpa-sum-label">Pending</div>
+                    <div class="cpa-sum-note">Waiting for approval</div>
+                </div>
+                <div class="cpa-sum-cell">
                     <div class="cpa-sum-num">@InactiveCount</div>
                     <div class="cpa-sum-label">Inactive</div>
                     <div class="cpa-sum-note">Access suspended</div>
@@ -360,6 +365,32 @@
                             </div>
                         </div>
 
+                        @if (status == StatusPending)
+                        {
+                            <div class="cpa-side-section">
+                                <div class="cpa-side-label">Asked for access online</div>
+                                <div class="cpa-facts" style="padding:0; border:0">
+                                    <div>
+                                        <div class="cpa-fact-label">Email given</div>
+                                        <div class="cpa-fact-value">@Dash(selected.Email)</div>
+                                    </div>
+                                    <div>
+                                        <div class="cpa-fact-label">Email in SAP</div>
+                                        <div class="cpa-fact-value">@Dash(selectedPartner?.Email)</div>
+                                    </div>
+                                </div>
+                                <p class="cpa-switch-note" style="margin:0">
+                                    @(EmailMatchesSap(selected)
+                                        ? "The emails match, but the address was not checked. Confirm the request with the customer first."
+                                        : "The emails do not match. Call the customer on a number you already have before approving.")
+                                </p>
+                                <button type="button" class="cpa-btn cpa-btn-primary cpa-btn-block" disabled="@isSaving"
+                                        @onclick="() => ApproveAccount(selected)">
+                                    Approve access
+                                </button>
+                            </div>
+                        }
+
                         <div class="cpa-side-section">
                             <div class="cpa-side-label">Access</div>
                             <label class="cpa-switch">
@@ -429,7 +460,7 @@
                                         Unlock account
                                     </button>
                                 }
-                                else
+                                else if (status != StatusPending)
                                 {
                                     <button type="button" class="cpa-btn cpa-btn-ghost cpa-btn-sm" disabled="@isSaving"
                                             @onclick="() => ToggleSuspended(selected)">
