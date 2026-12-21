@@ -72,6 +72,12 @@ public sealed class CreateUserHandler(
             }
         }
 
+        if (await AccountEditLimits.CheckChangeAsync(
+                context, currentUserId.Value, target: null, request.Role, request.Permissions, cancellationToken) is { } refusal)
+        {
+            return refusal;
+        }
+
         if (await context.Users.WhereUsernameOrEmailMatches(request.Username).AnyAsync(cancellationToken))
         {
             return Errors.UserManagement.DuplicateUsername;

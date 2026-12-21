@@ -12,13 +12,16 @@ using ShopInventory.Features.Documents.Commands.CreateSignature;
 using ShopInventory.Features.Documents.Commands.EmailDocument;
 using ShopInventory.Features.Documents.Commands.GenerateAndDownloadDocument;
 using ShopInventory.Features.Documents.Commands.GenerateDocument;
+using ShopInventory.Features.Documents.Queries.GetAttachments;
+using ShopInventory.Features.Documents.Queries.GetDocumentHistory;
+using ShopInventory.Features.Documents.Queries.GetSignatures;
 using ShopInventory.Models;
 using ShopInventory.Services;
 
 namespace ShopInventory.Tests;
 
 /// <summary>
-/// Generating, downloading, emailing and signing a document ask <see cref="DocumentAttachmentAccessService"/>
+/// Generating, downloading, emailing and signing a document, and listing what hangs off it, ask <see cref="DocumentAttachmentAccessService"/>
 /// about the entity in the request before <see cref="IDocumentService"/> is reached.
 /// </summary>
 /// <remarks>
@@ -38,10 +41,13 @@ public sealed class DocumentGenerationAccessTests
         Generate,
         Download,
         Email,
-        Sign
+        Sign,
+        ListAttachments,
+        ListSignatures,
+        ReadHistory
     }
 
-    private static bool IsRead(DocumentAction action) => action is DocumentAction.Generate or DocumentAction.Download;
+    private static bool IsRead(DocumentAction action) => action is not (DocumentAction.Email or DocumentAction.Sign);
 
     // Signing is judged as a read of the entity, but a manager, who is read-only, signs nothing.
     private static bool MaySign(string role, DocumentAction action) =>
@@ -125,6 +131,19 @@ public sealed class DocumentGenerationAccessTests
         }
     }
 
+    // Without a document named, the history is every document's.
+    [Theory]
+    [InlineData(ApplicationRoles.Admin, true)]
+    [InlineData(ApplicationRoles.Manager, true)]
+    [InlineData(ApplicationRoles.Cashier, false)]
+    [InlineData(ApplicationRoles.Driver, false)]
+    [InlineData(null, true)]
+    public async Task The_whole_history_is_for_admins_and_managers(string? role, bool admitted)
+    {
+        Assert.Equal(admitted, (await RunAsync(DocumentAction.ReadHistory, role, "Invoice", entityId: null)).Admitted);
+        Assert.Equal(admitted, (await RunAsync(DocumentAction.ReadHistory, role, documentType: null, InvoiceId)).Admitted);
+    }
+
     [Fact]
     public async Task A_refusal_is_forbidden_and_never_reaches_the_document_service()
     {
@@ -165,8 +184,8 @@ public sealed class DocumentGenerationAccessTests
     private static async Task<Outcome> RunAsync(
         DocumentAction action,
         string? role,
-        string documentType,
-        int entityId,
+        string? documentType,
+        int? entityId,
         string[]? permissions = null,
         bool withWebKey = false)
     {
@@ -225,6 +244,15 @@ public sealed class DocumentGenerationAccessTests
                 case nameof(IDocumentService.CreateSignatureAsync):
                     serviceCalled = true;
                     return Task.FromResult(new DocumentSignatureDto());
+                case nameof(IDocumentService.GetAttachmentsAsync):
+                    serviceCalled = true;
+                    return Task.FromResult(new DocumentAttachmentListResponseDto());
+                case nameof(IDocumentService.GetSignaturesAsync):
+                    serviceCalled = true;
+                    return Task.FromResult(new DocumentSignatureListResponseDto());
+                case nameof(IDocumentService.GetDocumentHistoryAsync):
+                    serviceCalled = true;
+                    return Task.FromResult(new DocumentHistoryListResponseDto());
                 default:
                     throw new InvalidOperationException($"IDocumentService.{method.Name} was not expected to be called.");
             }
@@ -242,7 +270,7 @@ public sealed class DocumentGenerationAccessTests
             documentService,
             NullLogger<DocumentAttachmentAccessService>.Instance);
 
-        var generateRequest = new GenerateDocumentRequest { DocumentType = documentType, EntityId = entityId };
+        var generateRequest = new GenerateDocumentRequest { DocumentType = documentType ?? "", EntityId = entityId ?? 0 };
         IErrorOr result = action switch
         {
             DocumentAction.Generate => await new GenerateDocumentHandler(
@@ -254,13 +282,22 @@ public sealed class DocumentGenerationAccessTests
             DocumentAction.Email => await new EmailDocumentHandler(
                     accessService, documentService, NullLogger<EmailDocumentHandler>.Instance)
                 .Handle(new EmailDocumentCommand(
-                    new EmailDocumentRequest { DocumentType = documentType, EntityId = entityId, RecipientEmail = "customer@example.com" },
+                    new EmailDocumentRequest { DocumentType = documentType!, EntityId = entityId!.Value, RecipientEmail = "customer@example.com" },
                     Guid.Empty), CancellationToken.None),
             DocumentAction.Sign => await new CreateSignatureHandler(
                     accessService, documentService, NullLogger<CreateSignatureHandler>.Instance)
                 .Handle(new CreateSignatureCommand(
-                    new CreateSignatureRequest { DocumentType = documentType, DocumentId = entityId, SignerName = "Signer", SignatureData = "data:," },
+                    new CreateSignatureRequest { DocumentType = documentType!, DocumentId = entityId!.Value, SignerName = "Signer", SignatureData = "data:," },
                     null, "127.0.0.1", "test"), CancellationToken.None),
+            DocumentAction.ListAttachments => await new GetAttachmentsHandler(
+                    accessService, documentService, NullLogger<GetAttachmentsHandler>.Instance)
+                .Handle(new GetAttachmentsQuery(documentType!, entityId!.Value), CancellationToken.None),
+            DocumentAction.ListSignatures => await new GetSignaturesHandler(
+                    accessService, documentService, NullLogger<GetSignaturesHandler>.Instance)
+                .Handle(new GetSignaturesQuery(documentType!, entityId!.Value), CancellationToken.None),
+            DocumentAction.ReadHistory => await new GetDocumentHistoryHandler(
+                    accessService, documentService, NullLogger<GetDocumentHistoryHandler>.Instance)
+                .Handle(new GetDocumentHistoryQuery(documentType, entityId, 1, 20), CancellationToken.None),
             _ => throw new ArgumentOutOfRangeException(nameof(action))
         };
 

@@ -84,6 +84,12 @@ public sealed class UpdateUserHandler(
             }
         }
 
+        if (await AccountEditLimits.CheckChangeAsync(
+                context, currentUserId.Value, user, command.Request.Role, command.Request.Permissions, cancellationToken) is { } refusal)
+        {
+            return refusal;
+        }
+
         if (command.Request.Username != null)
         {
             var requestedUsername = command.Request.Username.Trim();

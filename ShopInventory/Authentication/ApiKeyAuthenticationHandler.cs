@@ -58,6 +58,15 @@ public class ApiKeyAuthenticationHandler : AuthenticationHandler<ApiKeyAuthentic
             return AuthenticateResult.Fail("Invalid API key");
         }
 
+        // Refused as a key, not as a request: a user token sent with it still speaks for its user.
+        var security = Context.RequestServices.GetRequiredService<IOptions<SecuritySettings>>().Value;
+        if (!security.KeyMayCall(keyConfig.Name, Request.Path.Value))
+        {
+            _logger.LogWarning("API key {KeyName} refused on {Path}: not one of its routes",
+                keyConfig.Name, Request.Path.Value);
+            return AuthenticateResult.Fail("This API key is not accepted on this route.");
+        }
+
         // Create claims for API key authentication
         var claims = new List<Claim>
         {

@@ -64,6 +64,21 @@ public sealed class UpdateUserPermissionsHandler(
             }
         }
 
+        var target = await context.Users
+            .AsNoTracking()
+            .FirstOrDefaultAsync(user => user.Id == command.Id, cancellationToken);
+
+        if (target is null)
+        {
+            return Errors.UserManagement.NotFound(command.Id);
+        }
+
+        if (await AccountEditLimits.CheckChangeAsync(
+                context, currentUserId.Value, target, requestedRole: null, command.Request.Permissions, cancellationToken) is { } refusal)
+        {
+            return refusal;
+        }
+
         var result = await userManagementService.UpdateUserPermissionsAsync(command.Id, command.Request);
         if (!result.IsSuccess)
         {

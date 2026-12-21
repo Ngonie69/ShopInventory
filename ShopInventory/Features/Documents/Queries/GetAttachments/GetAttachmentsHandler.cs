@@ -7,6 +7,7 @@ using ShopInventory.Services;
 namespace ShopInventory.Features.Documents.Queries.GetAttachments;
 
 public sealed class GetAttachmentsHandler(
+    DocumentAttachmentAccessService accessService,
     IDocumentService documentService,
     ILogger<GetAttachmentsHandler> logger
 ) : IRequestHandler<GetAttachmentsQuery, ErrorOr<DocumentAttachmentListResponseDto>>
@@ -15,6 +16,14 @@ public sealed class GetAttachmentsHandler(
         GetAttachmentsQuery query,
         CancellationToken cancellationToken)
     {
+        // The list names files and people, so it is held to the same access as the document itself.
+        var access = await accessService.AuthorizeEntityAccessAsync(
+            query.EntityType, query.EntityId, isWriteOperation: false, cancellationToken);
+        if (access.IsError)
+        {
+            return access.Errors;
+        }
+
         try
         {
             var result = await documentService.GetAttachmentsAsync(query.EntityType, query.EntityId, cancellationToken);

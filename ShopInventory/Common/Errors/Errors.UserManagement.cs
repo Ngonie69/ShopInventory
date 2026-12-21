@@ -48,6 +48,21 @@ public static partial class Errors
                 "UserManagement.PodOperatorCannotAssignCustomPermissionsOnUpdate",
                 "POD operators cannot assign custom permissions when updating driver accounts.");
 
+        public static readonly Error OnlyAdminManagesAdmins =
+            Error.Forbidden(
+                "UserManagement.OnlyAdminManagesAdmins",
+                "Only an administrator can create, change or remove an account with full access.");
+
+        public static readonly Error CannotChangeOwnRole =
+            Error.Forbidden(
+                "UserManagement.CannotChangeOwnRole",
+                "You cannot change the role on your own account.");
+
+        public static readonly Error CannotGrantPermissionNotHeld =
+            Error.Forbidden(
+                "UserManagement.CannotGrantPermissionNotHeld",
+                "You can only give an account permissions that you hold yourself.");
+
         public static Error UpdateFailed(string message) =>
             Error.Failure("UserManagement.UpdateFailed", message);
 

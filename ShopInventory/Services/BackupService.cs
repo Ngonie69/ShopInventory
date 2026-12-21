@@ -117,7 +117,8 @@ public class BackupService : IBackupService
             {
                 WriteIndented = true,
                 PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-                ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles
+                ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles,
+                TypeInfoResolver = BackupExportContract.Resolver
             };
 
             // Export each table to JSON
@@ -126,13 +127,6 @@ public class BackupService : IBackupService
             await File.WriteAllTextAsync(
                 Path.Combine(tempDir, "users.json"),
                 JsonSerializer.Serialize(users, jsonOptions),
-                cancellationToken);
-
-            // Refresh Tokens
-            var refreshTokens = await _context.RefreshTokens.AsNoTracking().ToListAsync(cancellationToken);
-            await File.WriteAllTextAsync(
-                Path.Combine(tempDir, "refresh_tokens.json"),
-                JsonSerializer.Serialize(refreshTokens, jsonOptions),
                 cancellationToken);
 
             // Webhooks
@@ -165,6 +159,11 @@ public class BackupService : IBackupService
 
             // System Configs
             var systemConfigs = await _context.SystemConfigs.AsNoTracking().ToListAsync(cancellationToken);
+            foreach (var config in systemConfigs.Where(BackupExportContract.HoldsSecret))
+            {
+                config.Value = null;
+            }
+
             await File.WriteAllTextAsync(
                 Path.Combine(tempDir, "system_configs.json"),
                 JsonSerializer.Serialize(systemConfigs, jsonOptions),
@@ -197,6 +196,7 @@ public class BackupService : IBackupService
                 CreatedAt = DateTime.UtcNow,
                 DatabaseVersion = "1.0",
                 ApplicationVersion = "1.0.0",
+                LeftOut = BackupExportContract.LeftOut,
                 Tables = Directory.GetFiles(tempDir, "*.json").Select(Path.GetFileNameWithoutExtension).ToList()
             };
             await File.WriteAllTextAsync(
