@@ -3248,10 +3248,15 @@ public partial class ReportExportService : IReportExportService
     private static readonly XLColor PodRed = XLColor.FromHtml("#C62828");
     private static readonly XLColor PodProductBlue = XLColor.FromHtml("#1565C0");
     private static readonly XLColor PodCratePurple = XLColor.FromHtml("#6A1B9A");
+    // The report's own exclusions on top of the API's POD list (Common/Pods/PodExclusions.cs, compiled
+    // into this project too). The API already leaves that list's partners out of the status report it
+    // hands over, so folding it in changes nothing for those rows; it keeps this set from falling behind
+    // it, as it had for the shops' accounts (CIS006, COR011 and every ZiG one were never here).
     private static readonly HashSet<string> PodExcelExcludedBusinessPartnerCodes = new(
         Enumerable.Range(1, 20).Select(number => $"VAN{number:000}")
             .Concat(Enumerable.Range(1, 7).Select(number => $"TEA{number:000}"))
             .Concat(Enumerable.Range(30, 7).Select(number => $"PRO{number:000}"))
+            .Concat(ShopInventory.Web.Common.Pods.PodExclusions.ExcludedCardCodes)
             .Concat([
                 "COR006",
                 "COR007",
