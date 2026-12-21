@@ -7,6 +7,10 @@ TransferEventListener (IIS site on `10.10.10.9`, port 5050) calls the API with i
 get HTTP 401. The listener keeps the lines queued, but no transfer reaches the tills until the key is
 replaced.
 
+Those are the only two routes the key is accepted on. They are listed by the key's name in
+`Security:ApiKeyRoutes` in `ShopInventory/appsettings.json`, so a rotated key is covered with no extra
+step. If the listener is to call another route, add it there first.
+
 The `api-keys` check on `/api/health` turns **Degraded** 14 days before a key expires. It turns
 **Unhealthy** once a key has expired. The Web shows this as "System degraded: api-keys". A deploy
 does not cause it.
