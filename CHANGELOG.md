@@ -215,6 +215,16 @@ otherwise be surprised.
 
 ### Changed
 
+- **ZiG invoices post their standard-rated VAT under `O8`, not `O1`.** SAP names `O1` "15.5% Output VAT
+  ZWL" (the retired Zimbabwe dollar, tax account 805000); `O8` is "15.5% Output VAT ZiG" (805650). Most of
+  the item master still carries `O1`, and a ZiG document passed it through, so the first ZiG till sale
+  (invoice 842436 on COR013, 21 Dec 2026) booked its VAT to the ZWL account. On a ZiG document any
+  standard-rated group (`O1`, `O01`, `O8`) now becomes `O8` and is pinned as the line's `VatGroup`; on a USD
+  document `O8` now becomes `O01` as `O1` already did. Exempt and zero-rated groups, and documents in other
+  currencies, are unchanged. The rate is 15.5% throughout and `O1`/`O8` share FDMS tax id 515, so no total
+  and no fiscal receipt changes: only the ledger the VAT lands in. **ZiG invoices already posted under `O1`
+  are not corrected by this change; finance decides how to move them.**
+
 - **A van converting a sales order is refused when it names a currency the order is not in.**
   `POST /api/vansales/order/convert-to-invoice` answers `400`
   `DesktopIntegration.ConversionCurrencyMismatch` and reserves, signs and queues nothing. The handset says

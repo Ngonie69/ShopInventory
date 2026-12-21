@@ -5,23 +5,36 @@ namespace ShopInventory.Common.Sales;
 /// </summary>
 /// <remarks>
 /// SAP's item master records one VAT group per item, and for most of the catalogue — butter, cheese,
-/// cream, yoghurt, ice cream — that group is <c>O1</c>, 15.5% output VAT for ZiG. Copied straight onto a
-/// USD sale it posts USD tax to the ZiG VAT control account. The rate is the same 15.5% either way, so
-/// nothing refuses it and no total changes: the VAT simply lands in the wrong ledger. On a USD document
-/// the group is <c>O01</c>, 15.5% output VAT for USD.
+/// cream, yoghurt, ice cream — that group is <c>O1</c>. SAP names <c>O1</c> "15.5% Output VAT ZWL": it is
+/// the old Zimbabwe dollar's group, posting to tax account 805000, and right for no document this company
+/// raises today. Each live currency has its own standard-rated group:
+/// <list type="bullet">
+/// <item><c>O01</c>, "15.5% Output VAT USD", tax account 805600, on a USD document.</item>
+/// <item><c>O8</c>, "15.5% Output VAT ZiG", tax account 805650, on a ZiG document.</item>
+/// </list>
+/// The rate is 15.5% in all three, so a document on the wrong group is refused by nothing and no total
+/// changes: the VAT simply lands in the wrong ledger. That is how the first ZiG till sale, invoice
+/// 842436 on COR013 on 21 December 2026, posted its VAT under <c>O1</c> — this class used to call
+/// <c>O1</c> the ZiG group and passed it through unchanged on ZiG documents.
 ///
 /// <para>
-/// Only the substitution the business has asked for. Exempt and zero-rated groups are the same in every
+/// Only the standard-rated groups are swapped. Exempt and zero-rated groups are the same in every
 /// currency and pass through untouched, as does every code on a document in any other currency.
 /// </para>
 /// </remarks>
 public static class CurrencyTaxCodes
 {
-    /// <summary>Standard-rated output VAT, ZiG.</summary>
-    public const string ZigStandard = "O1";
+    /// <summary>Standard-rated output VAT, ZiG ("15.5% Output VAT ZiG").</summary>
+    public const string ZigStandard = "O8";
 
-    /// <summary>Standard-rated output VAT, USD.</summary>
+    /// <summary>Standard-rated output VAT, USD ("15.5% Output VAT USD").</summary>
     public const string UsdStandard = "O01";
+
+    /// <summary>
+    /// Standard-rated output VAT for the retired Zimbabwe dollar ("15.5% Output VAT ZWL"). Still on
+    /// most of the item master, so it arrives on lines and is replaced by the document's own group.
+    /// </summary>
+    public const string ZwlStandard = "O1";
 
     /// <summary>
     /// Whether a document in this currency is a USD one. Blank counts: SAP posts a document that names
@@ -31,12 +44,33 @@ public static class CurrencyTaxCodes
         => string.IsNullOrWhiteSpace(currency)
            || string.Equals(currency.Trim(), "USD", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Whether a document in this currency is a ZiG one, however the currency is spelled.</summary>
+    public static bool IsZig(string? currency)
+        => !string.IsNullOrWhiteSpace(currency)
+           && string.Equals(SapCurrencyCodes.ToSapCode(currency), SapCurrencyCodes.Zig, StringComparison.Ordinal);
+
     /// <summary>
-    /// The tax code to charge on a document in <paramref name="currency"/>: <c>O01</c> in place of
-    /// <c>O1</c> on a USD document, and the code unchanged everywhere else.
+    /// The tax code to charge on a document in <paramref name="currency"/>: any standard-rated group
+    /// (<c>O1</c>, <c>O01</c>, <c>O8</c>) becomes <c>O01</c> on a USD document and <c>O8</c> on a ZiG one.
+    /// Every other code, and every code on a document in another currency, is returned unchanged.
     /// </summary>
     public static string? ForCurrency(string? taxCode, string? currency)
-        => IsUsd(currency) && string.Equals(taxCode?.Trim(), ZigStandard, StringComparison.OrdinalIgnoreCase)
-            ? UsdStandard
-            : taxCode;
+    {
+        if (!IsStandard(taxCode))
+            return taxCode;
+
+        if (IsUsd(currency))
+            return UsdStandard;
+
+        return IsZig(currency) ? ZigStandard : taxCode;
+    }
+
+    /// <summary>Whether this code is one of the 15.5% standard-rated groups, in any currency.</summary>
+    public static bool IsStandard(string? taxCode)
+    {
+        var code = taxCode?.Trim();
+        return string.Equals(code, ZwlStandard, StringComparison.OrdinalIgnoreCase)
+               || string.Equals(code, UsdStandard, StringComparison.OrdinalIgnoreCase)
+               || string.Equals(code, ZigStandard, StringComparison.OrdinalIgnoreCase);
+    }
 }

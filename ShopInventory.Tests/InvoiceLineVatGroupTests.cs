@@ -45,14 +45,28 @@ public sealed class InvoiceLineVatGroupTests
     [Theory]
     [InlineData("ZiG")]
     [InlineData("ZWG")]
-    public async Task A_zig_invoice_line_is_left_to_the_customer_card(string currency)
+    public async Task A_zig_invoice_line_on_the_usd_group_is_posted_under_the_zig_group(string currency)
     {
-        // The item master's groups are the USD ones. A ZiG customer's card carries the ZiG group, and
-        // pinning the item's would post ZiG tax to a USD account — the same refusal the other way round.
+        // Pinning the USD group on a ZiG document would post ZiG tax to a USD account - the same
+        // refusal the other way round - so the standard-rated group becomes O8 and is pinned.
         var sap = new DocumentServiceLayer();
 
         await CreateClient(sap).CreateInvoiceAsync(Invoice(currency, taxCode: "O01"));
 
+        Assert.Equal("O8", sap.PostedLineProperty(lineIndex: 0, "TaxCode"));
+        Assert.Equal("O8", sap.PostedLineProperty(lineIndex: 0, "VatGroup"));
+    }
+
+    [Theory]
+    [InlineData("ZiG", "O0")]
+    [InlineData("ZWG", "O3")]
+    public async Task A_zig_invoice_line_on_another_group_is_still_left_to_the_customer_card(string currency, string group)
+    {
+        var sap = new DocumentServiceLayer();
+
+        await CreateClient(sap).CreateInvoiceAsync(Invoice(currency, taxCode: group));
+
+        Assert.Equal(group, sap.PostedLineProperty(lineIndex: 0, "TaxCode"));
         Assert.Null(sap.PostedLineProperty(lineIndex: 0, "VatGroup"));
     }
 
@@ -61,7 +75,7 @@ public sealed class InvoiceLineVatGroupTests
     [InlineData(" usd ")]
     public async Task A_usd_invoice_line_on_the_zig_group_is_posted_under_the_usd_group(string currency)
     {
-        // O1 is 15.5% output VAT for ZiG and is what the item master holds for most of the catalogue.
+        // O1 is the retired ZWL group and is what the item master holds for most of the catalogue.
         // Whatever sent it - the till, a handset, the consolidation - a USD invoice posts O01.
         var sap = new DocumentServiceLayer();
 
@@ -71,15 +85,32 @@ public sealed class InvoiceLineVatGroupTests
         Assert.Equal("O01", sap.PostedLineProperty(lineIndex: 0, "VatGroup"));
     }
 
-    [Fact]
-    public async Task A_zig_invoice_line_keeps_the_zig_group()
+    [Theory]
+    [InlineData("ZiG")]
+    [InlineData("ZWG")]
+    public async Task A_zig_invoice_line_on_the_zwl_group_is_posted_under_the_zig_group(string currency)
     {
+        // Invoice 842436, the first ZiG till sale (COR013, 21 Dec 2026): the item master's O1 went
+        // out as TaxCode with no VatGroup, the shop's ZiG card had no group of its own, and SAP posted
+        // the line under O1 - "15.5% Output VAT ZWL", tax account 805000 - instead of O8.
         var sap = new DocumentServiceLayer();
 
-        await CreateClient(sap).CreateInvoiceAsync(Invoice("ZiG", taxCode: "O1"));
+        await CreateClient(sap).CreateInvoiceAsync(Invoice(currency, taxCode: "O1"));
 
-        Assert.Equal("O1", sap.PostedLineProperty(lineIndex: 0, "TaxCode"));
-        Assert.Null(sap.PostedLineProperty(lineIndex: 0, "VatGroup"));
+        Assert.Equal("O8", sap.PostedLineProperty(lineIndex: 0, "TaxCode"));
+        Assert.Equal("O8", sap.PostedLineProperty(lineIndex: 0, "VatGroup"));
+    }
+
+    [Theory]
+    [InlineData("USD", "O8", "O01")]
+    [InlineData("ZiG", "O8", "O8")]
+    [InlineData("ZWG", "O01", "O8")]
+    [InlineData("ZiG", "O0", "O0")]
+    [InlineData("ZAR", "O1", "O1")]
+    [InlineData("ZWL", "O1", "O1")]
+    public void Standard_rated_groups_follow_the_document_currency(string currency, string group, string expected)
+    {
+        Assert.Equal(expected, ShopInventory.Common.Sales.CurrencyTaxCodes.ForCurrency(group, currency));
     }
 
     [Fact]
