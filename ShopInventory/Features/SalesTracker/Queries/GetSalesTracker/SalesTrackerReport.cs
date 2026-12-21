@@ -104,7 +104,7 @@ public sealed record SalesTrackerDay(
 /// <item><term>AveragePerVendorDay</term><description>Sales to date over vendor-days: a vendor's average day.</description></item>
 /// <item><term>TargetPerVendorDay</term><description>The daily target over the average vendors a day: the average day each vendor needs.</description></item>
 /// <item><term>RequiredPerVendorDay</term><description>What is still to sell per trading day, over the average vendors a day: the average day each vendor needs from here.</description></item>
-/// <item><term>Vendors</term><description>Every vendor on file and every vendor who sold this month, best month first.</description></item>
+/// <item><term>Vendors</term><description>Every vendor who sold this month, best month first.</description></item>
 /// <item><term>ContributionPercent</term><description>The centre's part of the vending target, which management sets from each centre's part of the previous month's sales.</description></item>
 /// <item><term>InvoicesOnDay</term><description>Dollar invoices on the day.</description></item>
 /// <item><term>InvoicesToDate</term><description>Dollar invoices over the month so far.</description></item>
