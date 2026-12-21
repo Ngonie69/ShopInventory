@@ -19,7 +19,7 @@
       patched build. Test-only, and removable once EF references it directly.
     -->
     <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="3.53.3" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <!-- Fido2 brings System.Formats.Cbor 9.0.0, which has CVE-2026-118747. The API and Web use the copy in the ASP.NET Core shared framework instead; this project does not, so it pins the fix. -->
     <PackageReference Include="System.Formats.Cbor" Version="10.0.16" />
     <!-- Microsoft.AspNetCore.Components.Forms 10.0.1 brings Microsoft.Extensions.Validation 10.0.1, which has CVE-2026-136568 (GHSA-rqwp-67g9-2w53). The Web uses the copy in the ASP.NET Core shared framework; this project does not, so it pins the fix. -->
