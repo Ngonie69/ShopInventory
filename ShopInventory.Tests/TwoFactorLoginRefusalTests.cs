@@ -30,6 +30,7 @@ namespace ShopInventory.Tests;
 public sealed class TwoFactorLoginRefusalTests : IDisposable
 {
     private const string Ip = "10.10.11.40";
+    private const string Password = "Slate-Orchard-418!";
     private const int MaxAttempts = 3;
     private const int LockoutMinutes = 15;
 
@@ -53,7 +54,7 @@ public sealed class TwoFactorLoginRefusalTests : IDisposable
         {
             Id = _userId,
             Username = "tendai.admin",
-            PasswordHash = "not-a-real-hash",
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword(Password, 4),
             Role = ApplicationRoles.Admin,
             IsActive = true,
             TwoFactorEnabled = true,
@@ -147,6 +148,67 @@ public sealed class TwoFactorLoginRefusalTests : IDisposable
     }
 
     [Fact]
+    public async Task Entering_the_password_again_does_not_restart_the_count_of_wrong_codes()
+    {
+        for (var attempt = 1; attempt <= MaxAttempts; attempt++)
+        {
+            await CompleteAsync(await PasswordStepAsync(), WrongCode());
+        }
+
+        Assert.Null(await CreateAuthService().AuthenticateAsync(SignIn(Password), Ip));
+        ShouldRefuse(
+            await CompleteAsync(_pendingStore.CreateChallenge(_userId), CurrentCode()),
+            Errors.Auth.TwoFactorLockedOut(LockoutMinutes));
+    }
+
+    [Fact]
+    public async Task A_finished_sign_in_clears_the_count()
+    {
+        await CompleteAsync(await PasswordStepAsync(), WrongCode());
+        Assert.False((await CompleteAsync(await PasswordStepAsync(), CurrentCode())).IsError);
+
+        Assert.Equal(0, (await StoredUserAsync()).FailedLoginAttempts);
+    }
+
+    [Fact]
+    public async Task A_lockout_that_has_run_its_course_gives_a_full_set_of_attempts()
+    {
+        var user = await _context.Users.SingleAsync(u => u.Id == _userId);
+        user.FailedLoginAttempts = MaxAttempts;
+        user.LockoutEnd = DateTime.UtcNow.AddMinutes(-1);
+        await _context.SaveChangesAsync();
+
+        ShouldRefuse(await CompleteAsync(await PasswordStepAsync(), WrongCode()), Errors.Auth.TwoFactorCodeInvalid);
+        Assert.Equal(1, (await StoredUserAsync()).FailedLoginAttempts);
+    }
+
+    [Fact]
+    public async Task Wrong_passwords_when_turning_two_factor_off_count_towards_the_lockout()
+    {
+        for (var attempt = 1; attempt <= MaxAttempts; attempt++)
+        {
+            Assert.False((await NewTwoFactorService().DisableTwoFactorAsync(_userId, $"guess-{attempt}", CurrentCode())).IsSuccess);
+        }
+
+        Assert.False((await NewTwoFactorService().DisableTwoFactorAsync(_userId, Password, CurrentCode())).IsSuccess);
+
+        var stored = await StoredUserAsync();
+        Assert.True(stored.TwoFactorEnabled);
+        Assert.True(stored.LockoutEnd > DateTime.UtcNow);
+    }
+
+    [Fact]
+    public async Task A_locked_account_cannot_replace_its_backup_codes()
+    {
+        var user = await _context.Users.SingleAsync(u => u.Id == _userId);
+        user.LockoutEnd = DateTime.UtcNow.AddMinutes(5);
+        await _context.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => NewTwoFactorService().RegenerateBackupCodesAsync(_userId, CurrentCode()));
+    }
+
+    [Fact]
     public async Task A_wrong_backup_code_says_so()
     {
         var codes = await NewTwoFactorService().RegenerateBackupCodesAsync(_userId, CurrentCode());
@@ -175,6 +237,19 @@ public sealed class TwoFactorLoginRefusalTests : IDisposable
 
         ShouldRefuse(await CompleteAsync(challenge, CurrentCode()), Errors.Auth.TwoFactorChallengeExpired);
     }
+
+    private static ShopInventory.DTOs.AuthLoginRequest SignIn(string password) =>
+        new() { Username = "tendai.admin", Password = password };
+
+    /// <summary>Gets past the password with the real service, and answers with the challenge.</summary>
+    private async Task<string> PasswordStepAsync()
+    {
+        var response = await CreateAuthService().AuthenticateAsync(SignIn(Password), Ip);
+        Assert.True(response?.RequiresTwoFactor);
+        return response!.TwoFactorToken!;
+    }
+
+    private Task<User> StoredUserAsync() => _context.Users.AsNoTracking().SingleAsync(u => u.Id == _userId);
 
     private static void ShouldRefuse(ErrorOr<ShopInventory.DTOs.AuthLoginResponse> result, Error expected)
     {

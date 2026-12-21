@@ -163,10 +163,15 @@ public class TwoFactorService : ITwoFactorService
             return ServiceResult.Failure("Two-factor authentication is not enabled");
         }
 
-        // Verify password
+        if (IsLockedOut(user))
+        {
+            return LockedOut(user);
+        }
+
+        // A password check like sign-in's, so a wrong one counts towards the same lockout.
         if (!BCrypt.Net.BCrypt.Verify(password, user.PasswordHash))
         {
-            return ServiceResult.Failure("Invalid password");
+            return await RecordFailedTwoFactorAttemptAsync(user, ServiceResult.Failure("Invalid password"));
         }
 
         if (!TryGetSecret(user, out var secret, out var requiresSecretMigration))
@@ -208,7 +213,7 @@ public class TwoFactorService : ITwoFactorService
             return ServiceResult.Failure("Two-factor authentication is not enabled", TwoFactorFailureReason.NotEnabled);
         }
 
-        if (user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTime.UtcNow)
+        if (IsLockedOut(user))
         {
             return LockedOut(user);
         }
@@ -267,6 +272,11 @@ public class TwoFactorService : ITwoFactorService
         if (!user.TwoFactorEnabled || string.IsNullOrEmpty(user.TwoFactorSecret))
         {
             throw new InvalidOperationException("Two-factor authentication is not enabled");
+        }
+
+        if (IsLockedOut(user))
+        {
+            throw new InvalidOperationException(LockedOut(user).Message);
         }
 
         if (!TryGetSecret(user, out var secret, out var requiresSecretMigration))
@@ -391,7 +401,7 @@ public class TwoFactorService : ITwoFactorService
     }
 
     /// <summary>
-    /// Counts a wrong code against the account and answers with <paramref name="failure"/>, or with
+    /// Counts a wrong code or password against the account and answers with <paramref name="failure"/>, or with
     /// the lockout when this was the attempt that locked it, so the caller hears about the lockout on
     /// the attempt that caused it rather than on the next one.
     /// </summary>
@@ -413,6 +423,9 @@ public class TwoFactorService : ITwoFactorService
         await _context.SaveChangesAsync();
         return lockedNow ? LockedOut(user) : failure;
     }
+
+    private static bool IsLockedOut(User user) =>
+        user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTime.UtcNow;
 
     private static ServiceResult LockedOut(User user)
     {

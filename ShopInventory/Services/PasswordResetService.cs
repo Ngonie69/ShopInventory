@@ -250,17 +250,7 @@ public class PasswordResetService : IPasswordResetService
         // Verify current password
         if (!BCrypt.Net.BCrypt.Verify(currentPassword, user.PasswordHash))
         {
-            user.FailedLoginAttempts++;
-            if (user.FailedLoginAttempts >= _securitySettings.MaxFailedLoginAttempts)
-            {
-                user.LockoutEnd = DateTime.UtcNow.AddMinutes(_securitySettings.LockoutDurationMinutes);
-                _logger.LogWarning(
-                    "User {UserId} locked out after {AttemptCount} failed attempts, the last a password change",
-                    userId,
-                    user.FailedLoginAttempts);
-            }
-
-            await _context.SaveChangesAsync();
+            await RecordWrongPasswordAsync(user, "password change");
             return ServiceResult.Failure(CurrentPasswordIncorrect);
         }
 
@@ -320,10 +310,23 @@ public class PasswordResetService : IPasswordResetService
             ? null
             : request.Email.Trim();
 
-        // Verify current password
+        // The same rules as a password change: a password check that counts towards the lockout.
+        if (!user.IsActive)
+        {
+            _logger.LogWarning("Credentials update refused for inactive user {UserId}", userId);
+            return ServiceResult<UpdateCredentialsResponse>.Failure(CurrentPasswordIncorrect);
+        }
+
+        if (user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTime.UtcNow)
+        {
+            _logger.LogWarning("Credentials update refused for locked-out user {UserId}", userId);
+            return ServiceResult<UpdateCredentialsResponse>.Failure(AccountLockedOut);
+        }
+
         if (!BCrypt.Net.BCrypt.Verify(request.CurrentPassword, user.PasswordHash))
         {
-            return ServiceResult<UpdateCredentialsResponse>.Failure("Current password is incorrect");
+            await RecordWrongPasswordAsync(await _context.Users.SingleAsync(u => u.Id == userId), "credentials update");
+            return ServiceResult<UpdateCredentialsResponse>.Failure(CurrentPasswordIncorrect);
         }
 
         var usernameChanged = !string.IsNullOrWhiteSpace(requestedUsername) &&
@@ -424,6 +427,25 @@ public class PasswordResetService : IPasswordResetService
     }
 
     #region Private Methods
+
+    /// <summary>
+    /// Counts a wrong password against a tracked account, and locks it at the limit sign-in uses.
+    /// </summary>
+    private async Task RecordWrongPasswordAsync(User user, string attempted)
+    {
+        user.FailedLoginAttempts++;
+        if (user.FailedLoginAttempts >= _securitySettings.MaxFailedLoginAttempts)
+        {
+            user.LockoutEnd = DateTime.UtcNow.AddMinutes(_securitySettings.LockoutDurationMinutes);
+            _logger.LogWarning(
+                "User {UserId} locked out after {AttemptCount} failed attempts, the last a {Attempted}",
+                user.Id,
+                user.FailedLoginAttempts,
+                attempted);
+        }
+
+        await _context.SaveChangesAsync();
+    }
 
     private static string GenerateResetToken()
     {

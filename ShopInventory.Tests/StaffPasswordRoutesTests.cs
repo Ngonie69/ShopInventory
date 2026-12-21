@@ -175,6 +175,24 @@ public sealed class StaffPasswordRoutesTests : IDisposable
     }
 
     [Fact]
+    public async Task Wrong_passwords_when_updating_credentials_count_towards_the_sign_in_lockout()
+    {
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            var wrong = await ResetService().UpdateCredentialsAsync(_user.Id, Update($"guess-{attempt}"));
+            Assert.Equal(PasswordResetService.CurrentPasswordIncorrect, wrong.Message);
+        }
+
+        var result = await ResetService().UpdateCredentialsAsync(_user.Id, Update(Original));
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(PasswordResetService.AccountLockedOut, result.Message);
+
+        static UpdateCredentialsRequest Update(string password) =>
+            new() { CurrentPassword = password, Username = "renamed.account" };
+    }
+
+    [Fact]
     public async Task A_deactivated_account_cannot_change_its_password_and_is_answered_as_a_wrong_one()
     {
         _user.IsActive = false;
