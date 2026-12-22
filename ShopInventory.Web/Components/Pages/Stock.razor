@@ -26,13 +26,13 @@
    rules are deliberately left alone: deleting them because this page stopped
    calling them would have silently restyled /local-stock and its siblings. *@
 
-<div class="ops ops-stk">
+<div class="ops ops-stk nmb-page">
 
     <div class="ops-hero">
         <div class="ops-hero-text">
-            <div class="ops-kicker">Inventory</div>
+            <div class="ops-kicker nmb-wide">Inventory</div>
             <h1>Stock Monitoring</h1>
-            <p>
+            <p class="nmb-wide">
                 On-hand, committed and available quantities for one warehouse, straight from SAP.
                 Available already includes what is on order.
             </p>
@@ -77,7 +77,7 @@
         @* Low and out-of-stock take their family only when the count is not
            zero — a permanently red figure would say something is wrong on a
            day when nothing is. *@
-        <div class="ops-figures">
+        <div class="ops-figures nmb-stats">
             <div class="ops-figure ops-fam-accent">
                 <div class="ops-figure-head"><span class="ops-figure-rule"></span>Total SKUs</div>
                 <div class="ops-figure-num">@totalItems</div>
@@ -114,57 +114,74 @@
             }
         </div>
 
-        <div class="ops-filters">
-            <div class="ops-field ops-field-lead">
-                <label class="ops-label" for="stk-warehouse">Warehouse</label>
-                @if (isLoadingWarehouses)
-                {
-                    <div class="ops-loading">
-                        <span class="ops-spin"></span>
-                        <p>Loading warehouses&hellip;</p>
-                    </div>
-                }
-                else
-                {
-                    <NocturneSelect Id="stk-warehouse" Class="nsel-block" Options="WarehouseSelectOptions"
-                                    @bind-Value="selectedWarehouseCode" Disabled="isWarehouseLocked"
-                                    Caption="Warehouse" AriaLabel="Warehouse"
-                                    Placeholder="Select a warehouse" />
-                    @if (isWarehouseLocked)
-                    {
-                        <small>Fixed to the warehouse on your account.</small>
-                    }
-                }
-            </div>
-            <div class="ops-field">
-                <label class="ops-label" for="stk-status">Stock status</label>
-                <NocturneSelect Id="stk-status" Class="nsel-block" Options="StockFilterOptions"
-                                @bind-Value="stockFilter" Caption="Filter by stock status"
-                                AriaLabel="Filter by stock status" />
-            </div>
-            <div class="ops-field">
-                <label class="ops-label" for="stk-threshold">Low threshold</label>
-                <input id="stk-threshold" type="number" class="ops-input" min="1" max="1000"
-                       @bind="lowStockThreshold" />
-            </div>
-            <div class="ops-field">
-                <label class="ops-label" for="stk-search">Search item</label>
-                <div class="ops-search">
-                    <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
-                    <input id="stk-search" type="search" class="ops-input" placeholder="Code, name or barcode"
-                           @bind="searchTerm" @bind:event="oninput" @onkeypress="OnSearchKeyPress" />
+        <NocturneFilterSheet Title="Filter stock" ApplyText="Show items" @bind-Open="filterSheetOpen"
+                             ActiveCount="@(stockFilter == "all" ? 0 : 1)" OnClear="ClearSheetFilters">
+            <Lead>
+                <NocturneSelect Id="stk-warehouse-lead" Class="nsel-block" Options="WarehouseSelectOptions"
+                                @bind-Value="selectedWarehouseCode" OnChanged="RefreshStock"
+                                Disabled="@(isWarehouseLocked || isLoadingWarehouses)"
+                                Caption="Warehouse" AriaLabel="Warehouse"
+                                Placeholder="@(isLoadingWarehouses ? "Loading warehouses…" : "Select a warehouse")" />
+                <div class="nfs-search">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg>
+                    <input class="nfs-search-input" type="search" placeholder="Code, name or barcode"
+                           aria-label="Search items" @bind="searchTerm" @bind:event="oninput" />
                 </div>
-            </div>
-            <div class="ops-filter-actions">
-                <button type="button" class="ops-btn ops-btn-primary" @onclick="LoadStock"
-                        disabled="@(string.IsNullOrEmpty(selectedWarehouseCode))">
-                    <i class="ph ph-magnifying-glass" aria-hidden="true"></i>Load
-                </button>
-                <button type="button" class="ops-btn ops-btn-ghost" @onclick="ClearFilters">
-                    <i class="ph ph-x-circle" aria-hidden="true"></i>Clear
-                </button>
-            </div>
-        </div>
+            </Lead>
+            <ChildContent>
+                <div class="ops-filters">
+                    <div class="ops-field ops-field-lead nmb-wide">
+                        <label class="ops-label" for="stk-warehouse">Warehouse</label>
+                        @if (isLoadingWarehouses)
+                        {
+                            <div class="ops-loading">
+                                <span class="ops-spin"></span>
+                                <p>Loading warehouses&hellip;</p>
+                            </div>
+                        }
+                        else
+                        {
+                            <NocturneSelect Id="stk-warehouse" Class="nsel-block" Options="WarehouseSelectOptions"
+                                            @bind-Value="selectedWarehouseCode" Disabled="isWarehouseLocked"
+                                            Caption="Warehouse" AriaLabel="Warehouse"
+                                            Placeholder="Select a warehouse" />
+                            @if (isWarehouseLocked)
+                            {
+                                <small>Fixed to the warehouse on your account.</small>
+                            }
+                        }
+                    </div>
+                    <div class="ops-field">
+                        <label class="ops-label" for="stk-status">Stock status</label>
+                        <NocturneSelect Id="stk-status" Class="nsel-block" Options="StockFilterOptions"
+                                        @bind-Value="stockFilter" Caption="Filter by stock status"
+                                        AriaLabel="Filter by stock status" />
+                    </div>
+                    <div class="ops-field">
+                        <label class="ops-label" for="stk-threshold">Low threshold</label>
+                        <input id="stk-threshold" type="number" class="ops-input" min="1" max="1000"
+                               @bind="lowStockThreshold" />
+                    </div>
+                    <div class="ops-field nmb-wide">
+                        <label class="ops-label" for="stk-search">Search item</label>
+                        <div class="ops-search">
+                            <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
+                            <input id="stk-search" type="search" class="ops-input" placeholder="Code, name or barcode"
+                                   @bind="searchTerm" @bind:event="oninput" @onkeypress="OnSearchKeyPress" />
+                        </div>
+                    </div>
+                    <div class="ops-filter-actions nmb-wide">
+                        <button type="button" class="ops-btn ops-btn-primary" @onclick="LoadStock"
+                                disabled="@(string.IsNullOrEmpty(selectedWarehouseCode))">
+                            <i class="ph ph-magnifying-glass" aria-hidden="true"></i>Load
+                        </button>
+                        <button type="button" class="ops-btn ops-btn-ghost" @onclick="ClearFilters">
+                            <i class="ph ph-x-circle" aria-hidden="true"></i>Clear
+                        </button>
+                    </div>
+                </div>
+            </ChildContent>
+        </NocturneFilterSheet>
 
         @if (isLoading)
         {
@@ -197,7 +214,7 @@
         else
         {
             <div class="ops-scroll ops-tall">
-                <table class="ops-table mobile-card-table">
+                <table class="ops-table nmb-list nmb-figures">
                     <thead>
                         <tr>
                             <th class="ops-mid">Status</th>
@@ -234,18 +251,18 @@
                                           title="@(item.Available <= 0 ? "Out of stock"
                                                 : item.Available < lowStockThreshold ? "Low stock" : "Healthy")"></span>
                                 </td>
-                                <td data-label="Item code"><span class="ops-code">@item.ItemCode</span></td>
-                                <td data-label="Item name" class="ops-name">@item.ItemName</td>
-                                <td data-label="On hand" class="ops-num">
+                                <td data-label="Item code" class="nmb-ref"><span class="ops-code">@item.ItemCode</span></td>
+                                <td data-label="Item name" class="ops-name nmb-title">@item.ItemName</td>
+                                <td data-label="On hand" class="ops-num nmb-kv">
                                     <span class="ops-qty">@item.InStock.ToString("N0")</span>
                                 </td>
-                                <td data-label="Committed" class="ops-num">
+                                <td data-label="Committed" class="ops-num nmb-kv">
                                     <span class="ops-qty">@item.Committed.ToString("N0")</span>
                                 </td>
-                                <td data-label="On order" class="ops-num">
+                                <td data-label="On order" class="ops-num nmb-kv">
                                     <span class="ops-qty">@item.Ordered.ToString("N0")</span>
                                 </td>
-                                <td data-label="Available" class="ops-num">
+                                <td data-label="Available" class="ops-num nmb-kv">
                                     <span class="ops-qty @family">@item.Available.ToString("N0")</span>
                                 </td>
                                 <td data-label="UoM"><span class="ops-unit">@item.UoM</span></td>
@@ -262,13 +279,13 @@
 
             @if (hasMore || currentPage > 1)
             {
-                <div class="ops-foot">
+                <div class="ops-foot nmb-foot">
                     <span class="ops-foot-info">Page @currentPage</span>
                     <div class="ops-pages">
                         <button type="button" class="ops-step" disabled="@(currentPage == 1)" @onclick="PreviousPage">
                             <i class="ph ph-caret-left" aria-hidden="true"></i>Previous
                         </button>
-                        <span class="ops-page-now">@currentPage</span>
+                        <span class="ops-page-now nmb-wide">@currentPage</span>
                         <button type="button" class="ops-step" disabled="@(!hasMore)" @onclick="NextPage">
                             Next<i class="ph ph-caret-right" aria-hidden="true"></i>
                         </button>
@@ -283,10 +300,10 @@
    for why it carries `.ops-overlay` itself. *@
 @if (showWarehouseDetails && selectedWarehouse != null)
 {
-    <div class="ops-overlay ops-overlay-right" @onclick="() => showWarehouseDetails = false">
-        <aside class="ops-drawer" role="dialog" aria-modal="true" aria-label="Warehouse details"
+    <div class="ops-overlay ops-overlay-right nmb-overlay" @onclick="() => showWarehouseDetails = false">
+        <aside class="ops-drawer nmb-drawer" role="dialog" aria-modal="true" aria-label="Warehouse details"
                @onclick:stopPropagation="true">
-            <div class="ops-drawer-head">
+            <div class="ops-drawer-head nmb-drawer-head">
                 <h2>Warehouse details</h2>
                 <button type="button" class="ops-x" aria-label="Close"
                         @onclick="() => showWarehouseDetails = false">
@@ -294,8 +311,8 @@
                 </button>
             </div>
 
-            <div class="ops-drawer-body">
-                <div class="ops-defs">
+            <div class="ops-drawer-body nmb-drawer-body">
+                <div class="ops-defs nmb-facts">
                     <div>
                         <div class="ops-def-k">Code</div>
                         <div class="ops-def-v">@selectedWarehouse.WarehouseCode</div>
@@ -327,8 +344,8 @@
                 </div>
             </div>
 
-            <div class="ops-drawer-foot">
-                <button type="button" class="ops-btn ops-btn-ghost"
+            <div class="ops-drawer-foot nmb-drawer-foot">
+                <button type="button" class="ops-btn ops-btn-ghost nmb-wide"
                         @onclick="() => showWarehouseDetails = false">Close</button>
             </div>
         </aside>
@@ -357,6 +374,7 @@
     private WarehouseDto? selectedWarehouse;
     private string selectedWarehouseCode = "";
     private string searchTerm = "";
+    private bool filterSheetOpen;
     private string stockFilter = "all";
     private bool isLoading = false;
     private bool isLoadingWarehouses = true;
@@ -511,6 +529,13 @@
         selectedWarehouseCode = "";
         stockItems = new();
         currentPage = 1;
+    }
+
+    /// <summary>The phone sheet's Clear. The warehouse stands outside the sheet, so it stays picked.</summary>
+    private void ClearSheetFilters()
+    {
+        searchTerm = "";
+        stockFilter = "all";
     }
 
     private void ShowLowStockAlerts()

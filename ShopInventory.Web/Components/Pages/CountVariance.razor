@@ -13,14 +13,14 @@
    and one table. The count picker is a NocturnePicker because a company keeps thousands of counts;
    see the nocturne-dropdowns-and-dates skill. *@
 
-<div class="cvr">
+<div class="cvr nmb-page">
 
     <header class="cvr-head">
         <div class="cvr-shell cvr-head-row">
             <div>
-                <div class="cvr-crumb">Inventory · Stock counts</div>
+                <div class="cvr-crumb nmb-wide">Inventory · Stock counts</div>
                 <h1 class="cvr-title">Count variance</h1>
-                <p class="cvr-sub">
+                <p class="cvr-sub nmb-wide">
                     What an SAP inventory count came up short or over, valued at the price the stock
                     sells for on the van sales price list, excluding VAT.
                 </p>
@@ -150,7 +150,7 @@
                 </div>
             }
 
-            <section class="cvr-figures" aria-label="Totals">
+            <section class="cvr-figures nmb-stats" aria-label="Totals">
                 <div class="cvr-figure">
                     <div class="cvr-figure-l">Net variance</div>
                     <div class="cvr-figure-n @Tone(totals.NetValue)">@Money(totals.NetValue, signed: true)</div>
@@ -176,7 +176,7 @@
             </section>
 
             <div class="cvr-toolbar">
-                <div class="cvr-chips" role="group" aria-label="Show lines">
+                <div class="cvr-chips nmb-chips" role="group" aria-label="Show lines">
                     @foreach (var chip in LineFilterChips)
                     {
                         var key = chip.Key;
@@ -197,7 +197,7 @@
             var visible = VisibleLines.ToList();
 
             <section class="cvr-table-wrap" aria-label="Count lines">
-                <table class="cvr-table">
+                <table class="cvr-table nmb-list nmb-figures">
                     <thead>
                         <tr>
                             <th scope="col">Row</th>
@@ -219,10 +219,10 @@
                         {
                             <tr>
                                 <td class="cvr-row-n">@line.RowNumber</td>
-                                <td class="cvr-code">@line.ItemCode</td>
-                                <td class="cvr-desc" title="@line.ItemDescription">@line.ItemDescription</td>
-                                <td class="num cvr-mute">@Quantity(line.InWarehouseQuantity)</td>
-                                <td class="num">
+                                <td class="cvr-code nmb-ref">@line.ItemCode</td>
+                                <td class="cvr-desc nmb-title" title="@line.ItemDescription">@line.ItemDescription</td>
+                                <td class="num cvr-mute nmb-kv" data-label="In whse">@Quantity(line.InWarehouseQuantity)</td>
+                                <td class="num nmb-kv" data-label="Counted">
                                     @if (line.CountedQuantity is { } counted)
                                     {
                                         @Quantity(counted)
@@ -232,13 +232,13 @@
                                         <span class="cvr-chip is-neutral">Not counted</span>
                                     }
                                 </td>
-                                <td class="num cvr-strong @(line.CountedQuantity is null ? "is-flat" : Tone(line.Variance))">
+                                <td class="num cvr-strong nmb-kv @(line.CountedQuantity is null ? "is-flat" : Tone(line.Variance))" data-label="Variance">
                                     @(line.CountedQuantity is null ? "—" : Quantity(line.Variance, signed: true))
                                 </td>
-                                <td class="num @(line.SellingPrice is null ? "is-flat" : null)">
+                                <td class="num nmb-kv @(line.SellingPrice is null ? "is-flat" : null)" data-label="Price">
                                     @(line.SellingPrice is { } price ? price.ToString("#,##0.00", System.Globalization.CultureInfo.InvariantCulture) : "—")
                                 </td>
-                                <td class="num">
+                                <td class="num nmb-figure">
                                     <span class="cvr-value">
                                         @if (line.SellingPrice is null)
                                         {
@@ -256,16 +256,16 @@
                         <tr>
                             <td></td>
                             <td>Total</td>
-                            <td class="cvr-mute">
+                            <td class="cvr-mute nmb-title">
                                 @(lineFilter == "all" ? Plural(visible.Count, "line") : $"{Plural(visible.Count, "line")} shown of {totals.LineCount}")
                             </td>
-                            <td class="num cvr-mute">@Quantity(visible.Sum(line => line.InWarehouseQuantity))</td>
-                            <td class="num">@Quantity(visible.Sum(line => line.CountedQuantity ?? 0m))</td>
+                            <td class="num cvr-mute nmb-kv" data-label="In whse">@Quantity(visible.Sum(line => line.InWarehouseQuantity))</td>
+                            <td class="num nmb-kv" data-label="Counted">@Quantity(visible.Sum(line => line.CountedQuantity ?? 0m))</td>
                             @{ var shownVariance = visible.Sum(line => line.Variance); }
-                            <td class="num @Tone(shownVariance)">@Quantity(shownVariance, signed: true)</td>
+                            <td class="num nmb-kv @Tone(shownVariance)" data-label="Variance">@Quantity(shownVariance, signed: true)</td>
                             <td></td>
                             @{ var shownValue = visible.Sum(line => line.VarianceValue ?? 0m); }
-                            <td class="num @Tone(shownValue)">@Money(shownValue, signed: true)</td>
+                            <td class="num nmb-figure @Tone(shownValue)">@Money(shownValue, signed: true)</td>
                         </tr>
                     </tfoot>
                 </table>
@@ -357,7 +357,7 @@
                 </div>
             }
 
-            <section class="cvr-figures" aria-label="Fleet totals">
+            <section class="cvr-figures nmb-stats" aria-label="Fleet totals">
                 <div class="cvr-figure">
                     <div class="cvr-figure-l">Net variance, all vans</div>
                     <div class="cvr-figure-n @Tone(ft.NetValue)">@Money(ft.NetValue, signed: true)</div>
@@ -383,7 +383,7 @@
             </section>
 
             <div class="cvr-toolbar">
-                <div class="cvr-chips" role="group" aria-label="Show">
+                <div class="cvr-chips nmb-chips" role="group" aria-label="Show">
                     <button type="button" class="cvr-filter @(fleetTab == "vans" ? "is-on" : null)" aria-pressed="@(fleetTab == "vans" ? "true" : "false")"
                             @onclick="@(() => SetFleetTab("vans"))">By van <span class="cvr-filter-n">@fleet.Vans.Count</span></button>
                     <button type="button" class="cvr-filter @(fleetTab == "items" ? "is-on" : null)" aria-pressed="@(fleetTab == "items" ? "true" : "false")"
@@ -396,7 +396,7 @@
             @if (fleetTab == "vans")
             {
                 <section class="cvr-table-wrap" aria-label="Vans">
-                    <table class="cvr-table">
+                    <table class="cvr-table nmb-list nmb-figures">
                         <thead>
                             <tr>
                                 <th scope="col">Van</th>
@@ -418,12 +418,12 @@
                             {
                                 var row = van;
                                 <tr>
-                                    <td class="cvr-code">
-                                        <button type="button" class="cvr-link" @onclick="() => OpenVanCountAsync(row)"
+                                    <td class="cvr-code nmb-title">
+                                        <button type="button" class="cvr-link nmb-opens" @onclick="() => OpenVanCountAsync(row)"
                                                 title="Open count @row.Document.DocumentNumber">@row.WarehouseCode</button>
                                     </td>
-                                    <td class="cvr-desc">@(row.RepName ?? "—")</td>
-                                    <td class="cvr-count">
+                                    <td class="cvr-desc nmb-ref">@(row.RepName ?? "—")</td>
+                                    <td class="cvr-count nmb-state">
                                         No. @row.Document.DocumentNumber
                                         <span class="cvr-mute">· @(row.Document.CountDate is { } d ? FormatDay(d) : "no date")</span>
                                         @if (row.Document.IsOpen)
@@ -437,11 +437,11 @@
                                             </span>
                                         }
                                     </td>
-                                    <td class="num cvr-mute">@row.Totals.LineCount</td>
-                                    <td class="num @Tone(row.Totals.ShortValue)">@Money(row.Totals.ShortValue, signed: true)</td>
-                                    <td class="num @Tone(row.Totals.OverValue)">@Money(row.Totals.OverValue, signed: true)</td>
-                                    <td class="num cvr-strong @Tone(row.Totals.NetValue)">@Money(row.Totals.NetValue, signed: true)</td>
-                                    <td class="num">
+                                    <td class="num cvr-mute nmb-kv" data-label="Lines">@row.Totals.LineCount</td>
+                                    <td class="num nmb-kv @Tone(row.Totals.ShortValue)" data-label="Short">@Money(row.Totals.ShortValue, signed: true)</td>
+                                    <td class="num nmb-kv @Tone(row.Totals.OverValue)" data-label="Over">@Money(row.Totals.OverValue, signed: true)</td>
+                                    <td class="num cvr-strong nmb-figure @Tone(row.Totals.NetValue)">@Money(row.Totals.NetValue, signed: true)</td>
+                                    <td class="num @(row.Totals.UnvaluedVarianceLines > 0 || row.Totals.NotCountedLines > 0 ? "nmb-state" : null)">
                                         @if (row.Totals.UnvaluedVarianceLines > 0 || row.Totals.NotCountedLines > 0)
                                         {
                                             <span class="cvr-value">
@@ -465,13 +465,13 @@
                         </tbody>
                         <tfoot>
                             <tr>
-                                <td>Total</td>
-                                <td class="cvr-mute">@Plural(fleet.Vans.Count, "van")</td>
+                                <td class="nmb-title">Total</td>
+                                <td class="cvr-mute nmb-ref">@Plural(fleet.Vans.Count, "van")</td>
                                 <td></td>
-                                <td class="num cvr-mute">@ft.LineCount</td>
-                                <td class="num @Tone(ft.ShortValue)">@Money(ft.ShortValue, signed: true)</td>
-                                <td class="num @Tone(ft.OverValue)">@Money(ft.OverValue, signed: true)</td>
-                                <td class="num @Tone(ft.NetValue)">@Money(ft.NetValue, signed: true)</td>
+                                <td class="num cvr-mute nmb-kv" data-label="Lines">@ft.LineCount</td>
+                                <td class="num nmb-kv @Tone(ft.ShortValue)" data-label="Short">@Money(ft.ShortValue, signed: true)</td>
+                                <td class="num nmb-kv @Tone(ft.OverValue)" data-label="Over">@Money(ft.OverValue, signed: true)</td>
+                                <td class="num nmb-figure @Tone(ft.NetValue)">@Money(ft.NetValue, signed: true)</td>
                                 <td class="num cvr-mute">@(ft.UnvaluedVarianceLines > 0 ? Plural(ft.UnvaluedVarianceLines, "line") : "—")</td>
                             </tr>
                         </tfoot>
@@ -481,7 +481,7 @@
             else if (fleetTab == "items")
             {
                 <section class="cvr-table-wrap" aria-label="Items across the vans">
-                    <table class="cvr-table">
+                    <table class="cvr-table nmb-list nmb-figures">
                         <thead>
                             <tr>
                                 <th scope="col">Item</th>
@@ -503,17 +503,17 @@
                             @foreach (var item in fleet.Items)
                             {
                                 <tr>
-                                    <td class="cvr-code">@item.ItemCode</td>
-                                    <td class="cvr-desc" title="@item.ItemDescription">@item.ItemDescription</td>
-                                    <td class="num @(item.VansShort > 0 ? null : "is-flat")">@item.VansShort</td>
-                                    <td class="num @(item.VansOver > 0 ? null : "is-flat")">@item.VansOver</td>
-                                    <td class="num @(item.ShortQuantity > 0 ? "is-bad" : "is-flat")">@Quantity(item.ShortQuantity)</td>
-                                    <td class="num @(item.OverQuantity > 0 ? "is-good" : "is-flat")">@Quantity(item.OverQuantity)</td>
-                                    <td class="num cvr-strong @Tone(item.NetQuantity)">@Quantity(item.NetQuantity, signed: true)</td>
-                                    <td class="num @(item.SellingPrice is null ? "is-flat" : null)">
+                                    <td class="cvr-code nmb-ref">@item.ItemCode</td>
+                                    <td class="cvr-desc nmb-title" title="@item.ItemDescription">@item.ItemDescription</td>
+                                    <td class="num nmb-kv @(item.VansShort > 0 ? null : "is-flat")" data-label="Vans short">@item.VansShort</td>
+                                    <td class="num nmb-kv @(item.VansOver > 0 ? null : "is-flat")" data-label="Vans over">@item.VansOver</td>
+                                    <td class="num nmb-kv @(item.ShortQuantity > 0 ? "is-bad" : "is-flat")" data-label="Units short">@Quantity(item.ShortQuantity)</td>
+                                    <td class="num nmb-kv @(item.OverQuantity > 0 ? "is-good" : "is-flat")" data-label="Units over">@Quantity(item.OverQuantity)</td>
+                                    <td class="num cvr-strong nmb-kv @Tone(item.NetQuantity)" data-label="Net units">@Quantity(item.NetQuantity, signed: true)</td>
+                                    <td class="num nmb-kv @(item.SellingPrice is null ? "is-flat" : null)" data-label="Price">
                                         @(item.SellingPrice is { } price ? price.ToString("#,##0.00", System.Globalization.CultureInfo.InvariantCulture) : "—")
                                     </td>
-                                    <td class="num">
+                                    <td class="num nmb-figure">
                                         @if (item.NetValue is { } value)
                                         {
                                             <span class="cvr-strong @Tone(value)">@Money(value, signed: true)</span>
@@ -532,7 +532,7 @@
             else
             {
                 <section class="cvr-table-wrap" aria-label="Vans with no count">
-                    <table class="cvr-table">
+                    <table class="cvr-table nmb-list">
                         <thead>
                             <tr>
                                 <th scope="col">Van</th>
@@ -547,8 +547,8 @@
                             @foreach (var van in fleet.VansNotCounted)
                             {
                                 <tr>
-                                    <td class="cvr-code">@van.WarehouseCode</td>
-                                    <td class="cvr-desc">@(van.RepName ?? "—")</td>
+                                    <td class="cvr-code nmb-title">@van.WarehouseCode</td>
+                                    <td class="cvr-desc nmb-ref">@(van.RepName ?? "—")</td>
                                 </tr>
                             }
                         </tbody>

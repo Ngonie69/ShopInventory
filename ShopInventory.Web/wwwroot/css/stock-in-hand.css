@@ -445,3 +445,129 @@
     .sih .sih-sheet-body,
     .sih .sih-sheet-foot { padding-inline: var(--dsh-s6); }
 }
+
+/* ── Phone ─────────────────────────────────────────────────────────────
+   The shared pieces are in nocturne-mobile.css (nmb-); this is what only this page has. */
+
+@media (max-width: 699.98px) {
+    .sih .sih-neg { --nmb-tone: var(--noct-fam-bad); }
+    .sih .sih-pos { --nmb-tone: var(--noct-fam-good); }
+    .sih .sih-out { --nmb-tone: var(--noct-fam-info); }
+    .sih .sih-mute { --nmb-tone: var(--dsh-mute-3); }
+
+    .sih .dsh-head-meta {
+        width: 100%;
+        margin: 0;
+        justify-content: stretch;
+        gap: 8px;
+    }
+
+    .sih .dsh-head-meta > .nsel {
+        flex: 1 1 100%;
+    }
+
+    .sih .dsh-head-meta > .dsh-btn {
+        flex: 1;
+        padding-inline: 8px;
+        border-color: var(--dsh-divider);
+    }
+
+    .sih .sih-moment {
+        gap: 12px;
+        padding: 0;
+        border: 0;
+        background: none;
+    }
+
+    .sih .sih-presets {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        flex: 1 1 100%;
+        gap: 8px;
+    }
+
+    .sih .sih-preset {
+        align-items: flex-start;
+        justify-content: flex-start;
+        padding-inline: 12px;
+        text-align: left;
+    }
+
+    .sih .sih-banner > svg {
+        flex: none;
+        margin-top: 2px;
+    }
+
+    .sih .sih-pick {
+        flex: 1 1 100%;
+    }
+
+    .sih .sih-pick-row {
+        flex-wrap: nowrap;
+    }
+
+    .sih .sih-pick-row > .ndf {
+        flex: 1 1 150px;
+        min-width: 0;
+    }
+
+    .sih .sih-pick-row > .nsel {
+        flex: 0 1 104px;
+        min-width: 0;
+    }
+
+    .sih .sih-tools {
+        padding: 0 14px 12px;
+    }
+
+    .sih .sih-search {
+        flex-basis: 100%;
+        min-height: 44px;
+    }
+
+    .sih .sih-search input {
+        height: 42px;
+        font-size: 16px;
+    }
+
+    .sih .sih-item {
+        min-height: 0;
+    }
+
+    .sih .sih-item-code,
+    .sih .sih-pick-label,
+    .sih .sih-switch-sub {
+        font-size: 13px;
+    }
+
+    .sih .sih-onhand:not(.sih-neg) {
+        font-weight: 600;
+    }
+
+    .sih .sih-sheet-opt {
+        width: 100%;
+    }
+
+    .sih .sih-chip {
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+    .sih .sih-sheet-sum {
+        flex: 1 1 100%;
+    }
+
+    .sih .sih-sheet-foot .dsh-btn {
+        flex: 1;
+    }
+
+    .sih .sih-detail-head,
+    .sih .sih-span,
+    .sih .sih-ledger {
+        padding-inline: 16px;
+    }
+
+    .sih .sih-ledger-row {
+        font-size: 14px;
+    }
+}

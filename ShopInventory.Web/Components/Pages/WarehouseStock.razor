@@ -15,11 +15,11 @@
    not read anywhere in the app. On hand leads: SAP's committed is shown for reference only, because in
    these warehouses it runs far above on hand for most items (see SalesWarehouseStock). *@
 
-<div class="dsh wst">
+<div class="dsh wst nmb-page nmb-titled">
 
-    <header class="dsh-head">
+    <header class="dsh-head nmb-head">
         <div class="dsh-head-inner">
-            <nav class="dsh-crumbs" aria-label="Breadcrumb">
+            <nav class="dsh-crumbs nmb-wide" aria-label="Breadcrumb">
                 <span>Sales</span>
                 <span class="dsh-crumb-sep" aria-hidden="true">/</span>
                 <span class="dsh-crumb-now" aria-current="page">Warehouse stock</span>
@@ -39,13 +39,13 @@
         </div>
     </header>
 
-    <div class="dsh-body">
+    <div class="dsh-body nmb-body">
 
-        <section class="dsh-hero">
+        <section class="dsh-hero nmb-name">
             <div>
-                <div class="dsh-kicker">Dispatch &amp; CM warehouses</div>
+                <div class="dsh-kicker nmb-wide">Dispatch &amp; CM warehouses</div>
                 <h1>Warehouse stock</h1>
-                <p>
+                <p class="nmb-wide">
                     What each dispatch and CM warehouse has on hand, from SAP. Committed is SAP's quantity
                     on open sales orders, shown for reference.
                 </p>
@@ -123,7 +123,7 @@
                             <input type="text" placeholder="Item name or code" value="@search"
                                    @oninput="e => search = e.Value?.ToString() ?? string.Empty" />
                         </label>
-                        <div class="wst-chips" role="group" aria-label="Show">
+                        <div class="wst-chips nmb-chips" role="group" aria-label="Show">
                             @foreach (var filter in Filters)
                             {
                                 var isOn = view == filter.Key;
@@ -149,7 +149,7 @@
                     else
                     {
                         <div class="dsh-scroll">
-                            <table class="dsh-table wst-table">
+                            <table class="dsh-table wst-table nmb-list nmb-figures">
                                 <thead>
                                     <tr>
                                         <th scope="col">Item</th>
@@ -165,16 +165,16 @@
                                         var isSelected = string.Equals(row.Item.Code, selectedCode, StringComparison.OrdinalIgnoreCase);
                                         var where = WhereFor(row.Item).ToList();
                                         <tr class="@(isSelected ? "is-on" : null)" @key="row.Item.Code">
-                                            <td>
-                                                <button type="button" class="wst-item" aria-pressed="@(isSelected ? "true" : "false")"
-                                                        @onclick="() => SelectAsync(row.Item.Code)">
+                                            <td class="nmb-title">
+                                                <button type="button" class="wst-item nmb-opens" aria-pressed="@(isSelected ? "true" : "false")"
+                                                        @onclick="() => OpenItemAsync(row.Item.Code)">
                                                     <span class="wst-item-name">@row.Item.Name</span>
                                                     <span class="wst-item-code">@row.Item.Code@(string.IsNullOrWhiteSpace(row.Item.UoM) ? null : $" · {row.Item.UoM}")</span>
                                                 </button>
                                             </td>
-                                            <td class="dsh-money wst-onhand @QtyClass(row.Figures.OnHand)">@Qty(row.Figures.OnHand)</td>
-                                            <td class="dsh-money wst-mute">@(row.Figures.Committed == 0 ? "—" : Qty(row.Figures.Committed))</td>
-                                            <td><span class="wst-status @StatusClass(row.Figures.Status)">@StatusLabel(row.Figures.Status)</span></td>
+                                            <td data-label="On hand" class="dsh-money nmb-kv wst-onhand @QtyClass(row.Figures.OnHand)">@Qty(row.Figures.OnHand)</td>
+                                            <td class="dsh-money wst-mute nmb-kv" data-label="Committed">@(row.Figures.Committed == 0 ? "—" : Qty(row.Figures.Committed))</td>
+                                            <td class="nmb-kv" data-label="Status"><span class="wst-status @StatusClass(row.Figures.Status)">@StatusLabel(row.Figures.Status)</span></td>
                                             <td>
                                                 @if (where.Count == 0)
                                                 {
@@ -204,7 +204,13 @@
                     </p>
                 </section>
 
-                <aside class="dsh-panel wst-detail" id="wst-detail" aria-labelledby="wst-detail-heading">
+                <aside class="dsh-panel wst-detail nmb-side @(detailOpen && Selected is not null ? "is-open" : null)" id="wst-detail" aria-labelledby="wst-detail-heading">
+                    <div class="nmb-only nmb-side-head">
+                        <span>An item everywhere</span>
+                        <button type="button" aria-label="Close" @onclick="() => detailOpen = false">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+                        </button>
+                    </div>
                     @if (Selected is not { } item)
                     {
                         <header class="dsh-panel-head">

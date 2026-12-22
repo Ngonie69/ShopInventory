@@ -959,7 +959,7 @@
     justify-content: flex-end;
 }
 
-.mox .mox-iconbtn {
+:is(.mox, .mox-overlay) .mox-iconbtn {
     display: grid;
     place-items: center;
     width: 27px;
@@ -973,31 +973,31 @@
     transition: background-color .14s, color .14s;
 }
 
-.mox .mox-iconbtn:hover:not(:disabled) {
+:is(.mox, .mox-overlay) .mox-iconbtn:hover:not(:disabled) {
     background: var(--mox-press);
     color: var(--mox-ink);
 }
 
-.mox .mox-iconbtn:disabled {
+:is(.mox, .mox-overlay) .mox-iconbtn:disabled {
     opacity: .4;
     cursor: not-allowed;
 }
 
-.mox .mox-iconbtn.is-accent {
+:is(.mox, .mox-overlay) .mox-iconbtn.is-accent {
     color: var(--mox-accent);
 }
 
-.mox .mox-iconbtn.is-accent:hover:not(:disabled) {
+:is(.mox, .mox-overlay) .mox-iconbtn.is-accent:hover:not(:disabled) {
     background: rgba(var(--mox-accent-rgb), .16);
     color: var(--mox-accent-text);
 }
 
-.mox .mox-iconbtn.is-bad:hover:not(:disabled) {
+:is(.mox, .mox-overlay) .mox-iconbtn.is-bad:hover:not(:disabled) {
     background: var(--mox-bad-bg);
     color: var(--mox-bad);
 }
 
-.mox .mox-iconbtn svg {
+:is(.mox, .mox-overlay) .mox-iconbtn svg {
     display: block;
     width: 15px;
     height: 15px;
@@ -1888,5 +1888,103 @@
 @media (max-width: 420px) {
     .mox-rcl-grid {
         grid-template-columns: 1fr;
+    }
+}
+
+/* ── Phone ─────────────────────────────────────────────────────────────── */
+/* What is this page's own. Everything marked nmb- or nfs- in the markup is
+   nocturne-mobile.css's, and so is the 699.98px. */
+
+@media (min-width: 700px) {
+    /* Always in the page, for a phone's filter sheet; the toolbar's button folds it. */
+    .mox-filters.is-folded {
+        display: none;
+    }
+}
+
+@media (max-width: 699.98px) {
+    .mox-title {
+        font-size: 22px;
+    }
+
+    .mox-head-actions {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .mox-head .mox-head-actions {
+        display: contents;
+    }
+
+    .mox-head .mox-viewtabs {
+        order: 1;
+        margin: 0;
+    }
+
+    .mox .mox-viewtabs .mox-tab {
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+    .mox-stat-value {
+        margin-top: 4px;
+        font-size: 22px;
+    }
+
+    /* The search, the tabs and the list are one card on a desktop. Here the first
+       two sit on the page itself, as they do on every other list. */
+    .mox-card {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+        overflow: visible;
+        border-radius: 0;
+        background: none;
+        box-shadow: none;
+    }
+
+    .mox-tablewrap {
+        overflow: hidden;
+        border-radius: var(--mox-r-md);
+        background: var(--mox-surface);
+        box-shadow: var(--mox-shadow-sm);
+    }
+
+    .mox-foot.mox-foot.nmb-foot.nmb-foot {
+        padding: 0;
+        border: 0;
+    }
+
+    .mox-sync {
+        margin-left: 6px;
+        font-size: 13px;
+    }
+
+    .mox-older {
+        display: grid;
+        gap: 8px;
+        text-align: center;
+        font-size: 13px;
+        color: var(--mox-mute-2);
+    }
+
+    .mox-pickbar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .mox-pickbar .mox-selcount {
+        margin-right: auto;
+        font-size: 14px;
+    }
+
+    .mox .mox-pickbar .mox-btn.nmb-cta.nmb-cta.nmb-cta {
+        width: auto;
+        padding-inline: 28px;
+    }
+
+    .mox-status {
+        font-size: 13px;
     }
 }

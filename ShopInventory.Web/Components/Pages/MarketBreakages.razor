@@ -14,17 +14,17 @@
    buttons draw their glyph inline so a font that fails to load cannot leave them reading as dead
    controls. *@
 
-<div class="mbk">
+<div class="mbk nmb-page">
 
-    <header class="mbk-head">
+    <header class="mbk-head nmb-head">
         <div class="mbk-shell">
             <div class="mbk-titles">
-                <span class="mbk-mark" aria-hidden="true">
+                <span class="mbk-mark nmb-wide" aria-hidden="true">
                     <svg viewBox="0 0 24 24" focusable="false"><path d="M21 8l-9-5-9 5 9 5 9-5z" /><path d="M3 8v8l9 5 9-5V8" /><path d="M12 13v8" /></svg>
                 </span>
                 <div class="mbk-titles-text">
                     <h1 class="mbk-title">Market Breakages</h1>
-                    <p class="mbk-sub">Count what came off the van, then move it to returns in SAP.</p>
+                    <p class="mbk-sub nmb-wide">Count what came off the van, then move it to returns in SAP.</p>
                 </div>
             </div>
             <div class="mbk-head-actions">
@@ -41,7 +41,7 @@
                     }
                 </label>
                 @* Both export what the list is showing — this tab, this search — across every page. *@
-                <button type="button" class="mbk-btn mbk-btn-secondary" @onclick="() => ExportAsync(MarketBreakageExportFormat.Excel)"
+                <button type="button" class="mbk-btn mbk-btn-secondary mbk-export" @onclick="() => ExportAsync(MarketBreakageExportFormat.Excel)"
                         disabled="@(!CanExport)" title="Download these reports as an Excel workbook" aria-label="Export to Excel">
                     @if (exporting == MarketBreakageExportFormat.Excel)
                     {
@@ -53,7 +53,7 @@
                     }
                     <span>Excel</span>
                 </button>
-                <button type="button" class="mbk-btn mbk-btn-secondary" @onclick="() => ExportAsync(MarketBreakageExportFormat.Pdf)"
+                <button type="button" class="mbk-btn mbk-btn-secondary mbk-export" @onclick="() => ExportAsync(MarketBreakageExportFormat.Pdf)"
                         disabled="@(!CanExport)" title="Download these reports as a PDF" aria-label="Export to PDF">
                     @if (exporting == MarketBreakageExportFormat.Pdf)
                     {
@@ -80,7 +80,7 @@
         </div>
     </header>
 
-    <div class="mbk-body">
+    <div class="mbk-body nmb-body">
 
         @if (!string.IsNullOrEmpty(errorMessage))
         {
@@ -185,7 +185,7 @@
 
             @if (TotalPages > 1)
             {
-                <div class="mbk-foot">
+                <div class="mbk-foot nmb-foot">
                     <span class="mbk-foot-range">@RangeLabel</span>
                     <div class="mbk-pager">
                         <button type="button" class="mbk-btn mbk-btn-secondary mbk-btn-icon" title="Previous page"
@@ -210,11 +210,11 @@
        overlay's height, which stays under the snackbar that announces a decision. *@
     @if (drawerOpen && detailId is int openId)
     {
-        <div class="ops-overlay ops-overlay-right mbk-overlay" @onclick="CloseDrawer">
-            <aside class="ops-drawer ops-ds-drawer mbk-drawer" role="dialog" aria-modal="true" aria-label="Report @openId" tabindex="-1"
+        <div class="ops-overlay ops-overlay-right mbk-overlay nmb-overlay" @onclick="CloseDrawer">
+            <aside class="ops-drawer ops-ds-drawer mbk-drawer nmb-drawer" role="dialog" aria-modal="true" aria-label="Report @openId" tabindex="-1"
                    @ref="drawerElement" @onkeydown="OnDrawerKeyDown" @onclick:stopPropagation="true">
 
-                <div class="ops-drawer-head ops-ds-dhead">
+                <div class="ops-drawer-head ops-ds-dhead nmb-drawer-head">
                     <div class="ops-ds-dhead-id">
                         <span class="ops-kicker">Market breakage</span>
                         <span class="ops-ds-dhead-no">Report #@openId</span>
@@ -233,6 +233,15 @@
                                 disabled="@(NextId is null || isSubmitting)" @onclick="() => PickAsync(NextId!.Value)">
                             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6" /></svg>
                         </button>
+                        @if (detail is not null)
+                        {
+                            <div class="nmb-only">
+                                <button type="button" class="ops-icon-btn" title="Print" aria-label="Print" @onclick="PrintAsync"
+                                        disabled="@isSubmitting">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 9V3h10v6" /><rect x="3" y="9" width="18" height="8" rx="2" /><path d="M7 14h10v7H7z" /></svg>
+                                </button>
+                            </div>
+                        }
                         <button type="button" class="ops-icon-btn" title="Close" aria-label="Close" @onclick="CloseDrawer">
                             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" /></svg>
                         </button>
@@ -250,7 +259,7 @@
 
                 @if (detail is null)
                 {
-                    <div class="ops-drawer-body">
+                    <div class="ops-drawer-body nmb-drawer-body">
                         @if (isLoadingDetail)
                         {
                             <div class="mbk-skel" style="width:48%;height:22px"></div>
@@ -268,7 +277,7 @@
                 }
                 else
                 {
-                    <div class="ops-drawer-body">
+                    <div class="ops-drawer-body nmb-drawer-body">
 
                         <div class="ops-ds-headline">
                             <b>@UnitsText(HeadlineUnits)</b>
@@ -311,7 +320,7 @@
                             </div>
                         }
 
-                        <div class="ops-defs">
+                        <div class="ops-defs nmb-facts">
                             <div>
                                 <div class="ops-def-k">Rep</div>
                                 <div class="ops-def-v">@detail.ReportedByName</div>
@@ -404,8 +413,8 @@
                                 }
                             </div>
                             @* Scrolls sideways on its own at phone width, so the drawer's body never does. *@
-                            <div class="mbk-dscroll">
-                            <table class="ops-table">
+                            <div class="mbk-dscroll nmb-lines">
+                            <table class="ops-table nmb-list @(CanConfirm ? "nmb-entry" : null)">
                                 <thead>
                                     <tr>
                                         <th>Item</th>
@@ -426,7 +435,7 @@
                                         var name = string.IsNullOrWhiteSpace(line.ItemDescription) ? line.ItemCode : line.ItemDescription;
                                         var added = IsAdded(line);
                                         <tr @key="line.Id" class="@(added ? "mbk-row-added" : null)">
-                                            <td>
+                                            <td class="nmb-title">
                                                 <span class="mbk-dline">
                                                     <span class="mbk-dline-tags">
                                                         <span class="ops-code mbk-dcode">@line.ItemCode</span>
@@ -455,15 +464,15 @@
                                             @if (added)
                                             {
                                                 @* Nothing reported, rather than a zero that reads as a count of nothing. *@
-                                                <td class="ops-num"><span class="ops-sub" title="Not on the rep's report">—</span></td>
+                                                <td class="ops-num nmb-ref nmb-kv" data-label="Reported"><span class="ops-sub" title="Not on the rep's report">—</span></td>
                                             }
                                             else
                                             {
-                                                <td class="ops-num">@QuantityDisplay.Format(line.ReportedQuantity)</td>
+                                                <td class="ops-num nmb-ref nmb-kv" data-label="Reported">@QuantityDisplay.Format(line.ReportedQuantity)</td>
                                             }
                                             @if (CanConfirm)
                                             {
-                                                <td class="ops-num">
+                                                <td class="ops-num nmb-when nmb-kv" data-label="In @VanText">
                                                     @if (StockFor(line.ItemCode) is { Available: decimal available } stock)
                                                     {
                                                         var vanShort = NeedsMoreThanVanHolds(line.ItemCode);
@@ -482,8 +491,8 @@
                                                         <span class="ops-sub" title="@(stockError ?? "SAP did not answer")">—</span>
                                                     }
                                                 </td>
-                                                <td class="ops-mid">
-                                                    <span class="mbk-stepper @(counted is null ? "is-uncounted" : "")">
+                                                <td class="ops-mid nmb-qty">
+                                                    <span class="mbk-stepper nmb-stepper @(counted is null ? "is-uncounted" : "")">
                                                         <button type="button" class="mbk-step" aria-label="One fewer @name"
                                                                 disabled="@(isSubmitting || counted <= 0)" @onclick="() => StepCount(line, -1)">
                                                             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14" /></svg>
@@ -500,9 +509,9 @@
                                             }
                                             else
                                             {
-                                                <td class="ops-num">@(counted is decimal value ? QuantityDisplay.Format(value) : "—")</td>
+                                                <td class="ops-num nmb-figure nmb-kv" data-label="Counted">@(counted is decimal value ? QuantityDisplay.Format(value) : "—")</td>
                                             }
-                                            <td class="ops-num">
+                                            <td class="ops-num nmb-state nmb-kv" data-label="Difference">
                                                 <span class="ops-qty @DiffFamily(counted, line.ReportedQuantity)">@(counted is null && !CanConfirm ? "—" : DiffLabel(counted, line.ReportedQuantity))</span>
                                             </td>
                                         </tr>
@@ -614,12 +623,12 @@
                         }
                     </div>
 
-                    <div class="ops-drawer-foot">
-                        <button type="button" class="ops-btn ops-btn-ghost" @onclick="CloseDrawer" disabled="@isSubmitting">Close</button>
+                    <div class="ops-drawer-foot nmb-drawer-foot">
+                        <button type="button" class="ops-btn ops-btn-ghost nmb-wide" @onclick="CloseDrawer" disabled="@isSubmitting">Close</button>
                         @if (CanConfirm || CanReject)
                         {
                             @* Undecided, so it prints stamped DRAFT with the counts typed so far. *@
-                            <button type="button" class="ops-btn ops-btn-ghost" @onclick="PrintAsync"
+                            <button type="button" class="ops-btn ops-btn-ghost nmb-wide" @onclick="PrintAsync"
                                     disabled="@isSubmitting" title="Print or save as PDF, stamped DRAFT">
                                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 9V3h10v6" /><rect x="3" y="9" width="18" height="8" rx="2" /><path d="M7 14h10v7H7z" /></svg>
                                 Print draft
@@ -637,7 +646,7 @@
                             }
                             @if (CanConfirm)
                             {
-                                <button type="button" class="ops-btn ops-btn-primary mbk-dconfirm" @onclick="ConfirmAsync"
+                                <button type="button" class="ops-btn ops-btn-primary mbk-dconfirm nmb-cta" @onclick="ConfirmAsync"
                                         disabled="@(isSubmitting || !CanSubmitCount)">
                                     @if (isSubmitting && submittingAction == "confirm")
                                     {
@@ -653,13 +662,13 @@
                             @if (detail.Status == MarketBreakageStatus.Transferred)
                             {
                                 @* The slip that goes with the stock into returns, signed on both sides. *@
-                                <button type="button" class="ops-btn ops-btn-primary" @onclick="PrintAsync"
+                                <button type="button" class="ops-btn ops-btn-primary nmb-cta" @onclick="PrintAsync"
                                         title="Print the return slip for this transfer">
                                     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 9V3h10v6" /><rect x="3" y="9" width="18" height="8" rx="2" /><path d="M7 14h10v7H7z" /></svg>
                                     Return slip
                                 </button>
                             }
-                            <span class="ops-ds-foot-why">@DoneLabel</span>
+                            <span class="ops-ds-foot-why nmb-say">@DoneLabel</span>
                         }
                     </div>
                 }

@@ -1071,3 +1071,75 @@
         display: none;
     }
 }
+
+/* ── Phone ─────────────────────────────────────────────────────────────
+   The shared pieces are in nocturne-mobile.css (nmb-); this is what only this page has. */
+
+@media (max-width: 699.98px) {
+    .mbk-title {
+        font-size: 22px;
+    }
+
+    .mbk-head-actions {
+        gap: 8px;
+    }
+
+    .mbk-search {
+        flex-basis: 100%;
+        height: 44px;
+    }
+
+    .mbk .mbk-search-clear {
+        width: 44px;
+        height: 42px;
+        margin-right: -8px;
+    }
+
+    .mbk .mbk-tab {
+        padding: 0 10px;
+    }
+
+    .mbk-row-summary,
+    .mbk-row-age,
+    .mbk-row-rep,
+    .mbk-tag {
+        font-size: 13px;
+    }
+
+    .mbk .mbk-export {
+        flex: 1;
+    }
+
+    .mbk .mbk-remove {
+        width: 44px;
+        height: 44px;
+        margin: -8px -8px -8px 0;
+    }
+
+    .mbk .mbk-remove svg {
+        width: 16px;
+        height: 16px;
+    }
+
+    .mbk-dline-tags {
+        flex-wrap: wrap;
+    }
+
+    .mbk-reason,
+    .mbk-added {
+        font-size: 12px;
+    }
+
+    .mbk-stocknote {
+        font-size: 13px;
+    }
+
+    /* A line's name wraps in the list; the column's own width is the table's. */
+    .mbk-dscroll .ops-table td:first-child {
+        min-width: 0;
+    }
+
+    .mbk-dblock-head .ops-btn {
+        margin: -8px 0 6px;
+    }
+}

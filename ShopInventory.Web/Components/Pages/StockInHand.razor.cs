@@ -297,6 +297,15 @@ public partial class StockInHand
         }
     }
 
+    /// <summary>On a phone the item's panel is a page of its own over the list, up while this is set.</summary>
+    private bool detailOpen;
+
+    private Task OpenItemAsync(string itemCode)
+    {
+        detailOpen = true;
+        return SelectAsync(itemCode);
+    }
+
     private async Task SelectAsync(string itemCode)
     {
         selectedCode = itemCode;

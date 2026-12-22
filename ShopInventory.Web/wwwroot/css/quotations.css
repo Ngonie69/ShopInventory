@@ -1970,3 +1970,113 @@
         grid-template-columns: 1fr;
     }
 }
+
+/* ── Phone ─────────────────────────────────────────────────────────────── */
+/* What is this page's own. Everything marked nmb- or nfs- in the markup is
+   nocturne-mobile.css's, and so is the 699.98px. */
+
+@media (max-width: 699.98px) {
+    .qtn-head h1 {
+        font-size: 22px;
+    }
+
+    .qtn-head-actions {
+        width: auto;
+    }
+
+    .qtn-head-actions .qtn-btn {
+        flex: none;
+    }
+
+    .qtn .qtn-seg-opt,
+    .qtn .qtn-tool {
+        height: 44px;
+        font-size: 14px;
+    }
+
+    .qtn .qtn-step {
+        width: 44px;
+        height: 44px;
+    }
+
+    .qtn .qtn-open {
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: none;
+        font: inherit;
+    }
+
+    .qtn-overlay .qtn-btn-bad {
+        color: var(--noct-fam-bad);
+        border-color: var(--noct-fam-bad);
+    }
+
+    .qtn-foot-primary {
+        display: contents;
+    }
+
+    /* Repricing: one line at a time, each box under its own name. */
+    .qtn-modal-scrim {
+        padding: 8px;
+    }
+
+    .qtn-lines.qtn-edit {
+        display: block;
+        min-width: 0;
+    }
+
+    .qtn-edit > thead {
+        display: none;
+    }
+
+    .qtn-edit > tbody {
+        display: block;
+    }
+
+    .qtn-edit > tbody > tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        padding: 14px 0;
+        border-bottom: 1px solid var(--qtn-rule);
+    }
+
+    .qtn-edit > tbody > tr > td {
+        display: block;
+        padding: 0;
+        border: 0;
+    }
+
+    .qtn-edit > tbody > tr > td:nth-child(-n + 2),
+    .qtn-edit > tbody > tr > td:nth-child(n + 7) {
+        grid-column: 1 / -1;
+    }
+
+    .qtn-edit > tbody > tr > td[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        margin-bottom: 4px;
+        font-size: 13px;
+        font-weight: 400;
+        color: var(--qtn-mute-2);
+        text-align: left;
+    }
+
+    .qtn-edit > tbody > tr > td.qtn-lines-total {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        font-size: 15px;
+    }
+
+    .qtn-edit > tbody > tr > td:last-child:not(:has(button)) {
+        display: none;
+    }
+
+    .qtn-totals {
+        width: 100%;
+        min-width: 0;
+        font-size: 14px;
+    }
+}

@@ -16,7 +16,7 @@
    Icon-only buttons draw their glyph inline so a font that fails to load cannot leave them reading
    as dead controls. Every picker is a Nocturne control; see the nocturne-dropdowns-and-dates skill. *@
 
-<div class="swo">
+<div class="swo nmb-page">
 
     <header class="swo-head">
         <div class="swo-shell">
@@ -29,7 +29,7 @@
                         </svg>
                         <h1 class="swo-title">Stock write-offs</h1>
                     </div>
-                    <p class="swo-sub">
+                    <p class="swo-sub nmb-wide">
                         Stock that can't be sold, counted and issued out of its warehouse in SAP so the
                         books stop carrying it.
                     </p>
@@ -44,7 +44,7 @@
                     }
                     else if (catalogueSyncedAt is DateTime synced)
                     {
-                        <span class="swo-synced">Catalogue synced @ToCatShort(synced)</span>
+                        <span class="swo-synced nmb-wide">Catalogue synced @ToCatShort(synced)</span>
                     }
                 </div>
             </div>
@@ -64,7 +64,7 @@
         </div>
     </header>
 
-    <div class="swo-shell swo-body @(selected is null && canPostWriteOffs ? "is-compose" : "is-detail")">
+    <div class="swo-shell swo-body @(string.IsNullOrEmpty(statusFilter) ? null : "is-listing") @(selected is null && canPostWriteOffs ? "is-compose" : "is-detail")">
 
         @* ── History ────────────────────────────────────────────────────────── *@
         <aside class="swo-queue" aria-label="Recent write-offs">
@@ -141,7 +141,13 @@
         @if (selected is not null)
         {
             @* ── One write-off ─────────────────────────────────────────────── *@
-            <main class="swo-card swo-detail" aria-label="@($"Write-off {selected.Id}")">
+            <main class="swo-card swo-detail nmb-side is-open" aria-label="@($"Write-off {selected.Id}")">
+                <div class="nmb-only nmb-side-head">
+                    <span>Write-off #@selected.Id</span>
+                    <button type="button" aria-label="Close" @onclick="StartNew">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+                    </button>
+                </div>
                 <div class="swo-card-head">
                     <div>
                         <div class="swo-card-title-row">
@@ -261,7 +267,7 @@
                     }
                 </ol>
 
-                <table class="swo-lines swo-lines-detail">
+                <table class="swo-lines swo-lines-detail nmb-list">
                     <thead>
                         <tr>
                             <th scope="col" class="swo-col-n">Line</th>
@@ -275,15 +281,15 @@
                         {
                             <tr>
                                 <td class="swo-col-n">@(line.LineNum + 1)</td>
-                                <td>
+                                <td class="nmb-title">
                                     <span class="swo-item-code">@line.ItemCode</span>
                                     @if (!string.IsNullOrWhiteSpace(line.ItemDescription))
                                     {
                                         <span class="swo-item-name">@line.ItemDescription</span>
                                     }
                                 </td>
-                                <td class="swo-batch-cell">@(line.BatchNumber ?? line.SerialNumber ?? "—")</td>
-                                <td class="swo-num swo-qty-cell">
+                                <td class="swo-batch-cell nmb-ref">@(line.BatchNumber ?? line.SerialNumber ?? "—")</td>
+                                <td class="swo-num swo-qty-cell nmb-figure">
                                     @line.Quantity.ToString("0.###")
                                     @if (!string.IsNullOrWhiteSpace(line.UoMCode))
                                     {
@@ -591,7 +597,7 @@
                         </div>
                     </div>
 
-                    <table class="swo-lines swo-lines-draft">
+                    <table class="swo-lines swo-lines-draft nmb-list nmb-entry">
                         <thead>
                             <tr>
                                 <th scope="col">Item</th>
@@ -611,17 +617,17 @@
                             @foreach (var line in draft)
                             {
                                 <tr>
-                                    <td>
+                                    <td class="nmb-title">
                                         <span class="swo-item-code">@line.ItemCode</span>
                                         @if (!string.IsNullOrWhiteSpace(line.ItemDescription))
                                         {
                                             <span class="swo-item-name">@line.ItemDescription</span>
                                         }
                                     </td>
-                                    <td class="swo-batch-cell">@(line.BatchNumber ?? "—")</td>
-                                    <td class="swo-col-exp swo-exp-cell @(line.ExpirySoon ? "is-soon" : "")">@(line.ExpiryText ?? "—")</td>
-                                    <td class="swo-num swo-qty-cell">@line.Quantity.ToString("0.###")</td>
-                                    <td class="swo-num">
+                                    <td class="swo-batch-cell nmb-ref nmb-kv" data-label="Batch">@(line.BatchNumber ?? "—")</td>
+                                    <td class="swo-col-exp swo-exp-cell nmb-when nmb-kv @(line.ExpirySoon ? "is-soon" : "")" data-label="Expires">@(line.ExpiryText ?? "—")</td>
+                                    <td class="swo-num swo-qty-cell nmb-qty">@line.Quantity.ToString("0.###")</td>
+                                    <td class="swo-num nmb-drop">
                                         <button type="button" class="swo-icon-btn"
                                                 aria-label="@($"Remove {line.ItemCode} {line.BatchNumber}".TrimEnd())"
                                                 @onclick="() => RemoveLine(line)">

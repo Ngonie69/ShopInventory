@@ -15,19 +15,19 @@
    they were raised, the route as the headline, and a filter panel whose every choice SAP applies. The
    kind switch, row tags and request drawer follow the "SAP-Held Transfer Requests" canvas. *@
 
-<div class="sta">
+<div class="sta nmb-page">
 
-    <header class="sta-head">
+    <header class="sta-head nmb-head">
         <div class="sta-shell">
-            <div class="sta-q-mark" aria-hidden="true"><i class="ph ph-seal-check"></i></div>
+            <div class="sta-q-mark nmb-wide" aria-hidden="true"><i class="ph ph-seal-check"></i></div>
             <div class="sta-titles">
                 <h1 class="sta-title">SAP-Held Transfers</h1>
-                <p class="sta-sub">Transfers and transfer requests keyed in SAP Business One and held by its approval procedure. Approve the ones waiting at your SAP stage; add the approved ones, which posts the document in SAP.</p>
+                <p class="sta-sub nmb-wide">Transfers and transfer requests keyed in SAP Business One and held by its approval procedure. Approve the ones waiting at your SAP stage; add the approved ones, which posts the document in SAP.</p>
             </div>
             <div class="sta-head-actions">
                 @* Which queue: the approved drafts waiting to be added, or the drafts still waiting for SAP's
                    approval. The kind switch's look, because it is the same kind of choice. *@
-                <div class="sta-kind" role="group" aria-label="Which queue">
+                <div class="sta-kind sta-kind-view" role="group" aria-label="Which queue">
                     <button type="button" class="sta-kind-opt @(!awaitingApproval ? "is-on" : "")"
                             aria-pressed="@(!awaitingApproval ? "true" : "false")" disabled="@isLoading"
                             @onclick="() => SetViewAsync(false)">
@@ -39,7 +39,7 @@
                         <i class="ph ph-hourglass-medium" aria-hidden="true"></i><span>Waiting for approval</span>
                     </button>
                 </div>
-                <button type="button" class="sta-btn sta-btn-secondary sta-btn-lg" @onclick="RefreshAsync" disabled="@isLoading">
+                <button type="button" class="sta-btn sta-btn-secondary sta-btn-lg sta-refresh" @onclick="RefreshAsync" disabled="@isLoading">
                     @if (isLoading)
                     {
                         <span class="sta-spin" aria-hidden="true"></span>
@@ -52,10 +52,10 @@
                 </button>
             </div>
         </div>
-        <div class="sta-rule"></div>
+        <div class="sta-rule nmb-wide"></div>
     </header>
 
-    <div class="sta-body">
+    <div class="sta-body nmb-body">
 
         @if (!string.IsNullOrEmpty(errorMessage))
         {
@@ -148,7 +148,7 @@
                     }
                 </button>
 
-                <span class="sta-q-range" aria-live="polite">
+                <span class="sta-q-range nmb-wide" aria-live="polite">
                     @if (isLoading)
                     {
                         <span>Reading SAP…</span>
@@ -178,7 +178,16 @@
 
             @if (filtersOpen)
             {
+                @* On a phone the panel is a sheet that rises from the bottom, as every other filter bar's is;
+                   the scrim and the heading are drawn there alone. *@
+                <div class="nfs-scrim" @onclick="ToggleFilters"></div>
                 <div id="sta-filter-panel" class="sta-f">
+                    <div class="nfs-head">
+                        <h2>Filter held drafts</h2>
+                        <button type="button" class="nfs-close" aria-label="Close filters" @onclick="ToggleFilters">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+                        </button>
+                    </div>
                     <div class="sta-f-grid">
                         <fieldset class="sta-f-group">
                             <legend>From warehouse</legend>
@@ -258,8 +267,8 @@
             }
             else if (ActiveFilters.Count > 0)
             {
-                <div class="sta-f-active">
-                    <span class="sta-f-active-label">Filtered by</span>
+                <div class="sta-f-active nmb-chips">
+                    <span class="sta-f-active-label nmb-wide">Filtered by</span>
                     @foreach (var active in ActiveFilters)
                     {
                         <button type="button" class="sta-f-chip is-on is-sm" aria-label="Remove filter @active.Label"
@@ -338,14 +347,14 @@
                                         <span class="sta-q-comment-text" title="@RowComments(draft)">@RowComments(draft)</span>
                                     }
                                 </div>
-                                <div class="sta-q-stack">
+                                <div class="sta-q-stack sta-q-who">
                                     <span class="sta-q-main">@(draft.OriginatorName ?? draft.OriginatorUserCode ?? "—")</span>
                                     @if (!string.IsNullOrWhiteSpace(draft.OriginatorName) && !string.IsNullOrWhiteSpace(draft.OriginatorUserCode))
                                     {
                                         <span class="sta-q-sub">@draft.OriginatorUserCode</span>
                                     }
                                 </div>
-                                <div class="sta-q-stack">
+                                <div class="sta-q-stack sta-q-stage">
                                     <span class="sta-q-main">@(draft.StageName ?? (draft.StageCode is int stageCode ? $"Stage {stageCode}" : "—"))</span>
                                     @if (!string.IsNullOrWhiteSpace(draft.TemplateName))
                                     {
@@ -394,7 +403,7 @@
                 }
             }
 
-            <div class="sta-q-foot">
+            <div class="sta-q-foot nmb-foot">
                 <span class="sta-q-foot-range" aria-live="polite">
                     @if (totalCount > 0)
                     {
@@ -435,7 +444,7 @@
                             </svg>
                         </button>
                     </nav>
-                    <span class="sta-q-pagepill">Page <strong>@currentPage</strong> of <strong>@TotalPages</strong></span>
+                    <span class="sta-q-pagepill nmb-wide">Page <strong>@currentPage</strong> of <strong>@TotalPages</strong></span>
                 </div>
             </div>
         </section>
@@ -444,9 +453,9 @@
 
 @if (detailEntry is not null)
 {
-    <div class="sta-overlay">
+    <div class="sta-overlay nmb-overlay">
         <div class="sta-scrim" @onclick="CloseDetail"></div>
-        <aside class="sta-drawer" aria-label="@(DetailIsRequest ? "Held request details" : "Held transfer details")">
+        <aside class="sta-drawer nmb-drawer" aria-label="@(DetailIsRequest ? "Held request details" : "Held transfer details")">
             <div class="sta-d-head">
                 <div class="sta-d-titlerow">
                     <h2 class="sta-drawer-title">@(DetailIsRequest ? "Request draft" : "Draft") @(detail?.Draft.DraftNum.ToString() ?? detailEntry.ToString())</h2>
@@ -482,7 +491,7 @@
                     </div>
                 }
             </div>
-            <div class="sta-drawer-body">
+            <div class="sta-drawer-body nmb-drawer-body">
                 @if (isLoadingDetail)
                 {
                     <div class="sta-note">Reading the draft from SAP…</div>
@@ -540,7 +549,7 @@
                         </div>
                     }
 
-                    <dl class="sta-grid sta-d-facts">
+                    <dl class="sta-grid sta-d-facts nmb-facts">
                         <div>
                             <dt class="sta-dt">Raised by</dt>
                             <dd class="sta-dd">@(detail.Draft.OriginatorName ?? detail.Draft.OriginatorUserCode ?? "—")</dd>
@@ -757,7 +766,7 @@
             }
             else
             {
-            <div class="sta-drawer-foot @(showAddConfirm ? "is-confirming" : "")">
+            <div class="sta-drawer-foot nmb-drawer-foot @(showAddConfirm ? "is-confirming" : "")">
                 @if (showAddConfirm && detail is not null)
                 {
                     <div class="sta-d-confirm" role="alertdialog" aria-label="Confirm add">
@@ -777,14 +786,14 @@
                             }
                             @if (OpenLinkedRequests.Count > 0)
                             {
-                                <span>Transfer request #@string.Join(", #", OpenLinkedRequests) is closed with it.</span>
+                                <span> Transfer request #@string.Join(", #", OpenLinkedRequests) is closed with it.</span>
                             }
                             This cannot be undone.
                         </div>
                         <div class="sta-d-confirm-actions">
                             <button type="button" class="sta-btn sta-btn-secondary sta-btn-lg" @onclick="CloseAddConfirm"
                                     disabled="@isSubmitting">Back</button>
-                            <button type="button" class="sta-btn sta-btn-primary sta-btn-lg" @onclick="AddAsync" disabled="@isSubmitting">
+                            <button type="button" class="sta-btn sta-btn-primary sta-btn-lg nmb-cta" @onclick="AddAsync" disabled="@isSubmitting">
                                 @if (isSubmitting)
                                 {
                                     <span class="sta-spin" aria-hidden="true"></span>
@@ -796,20 +805,20 @@
                 }
                 else if (detail is not null && DetailIsWaiting)
                 {
-                    <span class="sta-d-foot-note">Decided in SAP Business One by the stage's approvers.</span>
+                    <span class="sta-d-foot-note nmb-say">Decided in SAP Business One by the stage's approvers.</span>
                     <button type="button" class="sta-btn sta-btn-secondary sta-btn-lg" @onclick="CloseDetail">Close</button>
                 }
                 else if (detail is not null && !detail.Draft.CanAdd)
                 {
-                    <span class="sta-d-foot-note">Fix the draft in SAP Business One, then refresh to add it.</span>
+                    <span class="sta-d-foot-note nmb-say">Fix the draft in SAP Business One, then refresh to add it.</span>
                     <button type="button" class="sta-btn sta-btn-secondary sta-btn-lg" @onclick="CloseDetail">Close</button>
                 }
                 else
                 {
-                    <button type="button" class="sta-btn sta-btn-secondary sta-btn-lg" @onclick="CloseDetail" disabled="@isSubmitting">Close</button>
+                    <button type="button" class="sta-btn sta-btn-secondary sta-btn-lg nmb-wide" @onclick="CloseDetail" disabled="@isSubmitting">Close</button>
                     @if (detail?.Draft.CanAdd == true)
                     {
-                        <button type="button" class="sta-btn sta-btn-primary sta-btn-lg" @onclick="OpenAddConfirm" disabled="@isSubmitting">
+                        <button type="button" class="sta-btn sta-btn-primary sta-btn-lg nmb-cta" @onclick="OpenAddConfirm" disabled="@isSubmitting">
                             <i class="ph ph-plus" aria-hidden="true"></i>
                             <span>@(DetailIsRequest ? "Add request" : "Add transfer")</span>
                         </button>

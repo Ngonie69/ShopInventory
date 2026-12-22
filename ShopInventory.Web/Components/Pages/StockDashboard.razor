@@ -22,11 +22,11 @@
    Built on the dashboard kit shared with the administrator's, cashier's and
    sales-rep pages — wwwroot/css/dashboard.css carries both palettes. *@
 
-<div class="dsh">
+<div class="dsh dsh-front nmb-page nmb-titled">
 
-    <header class="dsh-head">
+    <header class="dsh-head nmb-head">
         <div class="dsh-head-inner">
-            <nav class="dsh-crumbs" aria-label="Breadcrumb">
+            <nav class="dsh-crumbs nmb-wide" aria-label="Breadcrumb">
                 <span>Inventory</span>
                 <span class="dsh-crumb-sep" aria-hidden="true">/</span>
                 <span class="dsh-crumb-now" aria-current="page">Stock</span>
@@ -55,16 +55,18 @@
 
                 @* Raising a transfer is the stock controller's; a manager reads this dashboard. *@
                 <AuthorizeView Roles="@UserRoles.InventoryTransferRoles" Context="createTransferCtx">
-                    <a class="dsh-btn dsh-btn-primary dsh-btn-lg" href="/inventory-transfer/create">
-                        <DashIcon Name="plus-circle" Size="15" />
-                        Create transfer
-                    </a>
+                    <div class="nmb-actionbar">
+                        <a class="dsh-btn dsh-btn-primary dsh-btn-lg nmb-cta" href="/inventory-transfer/create">
+                            <DashIcon Name="plus-circle" Size="15" />
+                            Create transfer
+                        </a>
+                    </div>
                 </AuthorizeView>
             </div>
         </div>
     </header>
 
-    <div class="dsh-body">
+    <div class="dsh-body nmb-body">
 
         @if (warehouse is null)
         {
@@ -74,11 +76,11 @@
         }
         else
         {
-            <section class="dsh-hero">
+            <section class="dsh-hero nmb-name">
                 <div>
                     <div class="dsh-kicker">@WarehouseLabel</div>
                     <h1>@GreetingText, @GreetingName</h1>
-                    <p>
+                    <p class="nmb-wide">
                         What this warehouse holds, and what is queued against it.
                         Stock is counted in items, not quantities — the warehouse holds
                         crates, kilograms and eaches, which do not add up.
@@ -92,7 +94,7 @@
 
             @* Item counts throughout. A quantity column summed across items would
                be adding crates to kilograms to eaches. *@
-            <section class="dsh-stats" aria-label="What the warehouse holds">
+            <section class="dsh-stats nmb-stats" aria-label="What the warehouse holds">
                 <StatCard Label="In stock"
                           Value="@Figure(inStockItems)"
                           ValueLabel="Items with stock on hand"
@@ -114,7 +116,7 @@
                           Icon="clipboard-check" />
             </section>
 
-            <section class="dsh-stats" aria-label="Queued against this warehouse">
+            <section class="dsh-stats nmb-stats" aria-label="Queued against this warehouse">
                 <StatCard Label="Awaiting approval"
                           Value="@Figure(pendingTransferCount)"
                           ValueLabel="Transfers needing a decision"
@@ -163,7 +165,7 @@
                     else if (pendingTransfers is { Count: > 0 })
                     {
                         <div class="dsh-scroll">
-                            <table class="dsh-table">
+                            <table class="dsh-table nmb-list">
                                 <thead>
                                     <tr>
                                         <th scope="col">Draft</th>
@@ -177,11 +179,11 @@
                                     @foreach (var transfer in pendingTransfers)
                                     {
                                         <tr>
-                                            <td class="dsh-doc">@(transfer.DraftNumber ?? "—")</td>
-                                            <td class="dsh-name" title="@Route(transfer)">@Route(transfer)</td>
-                                            <td class="dsh-name" title="@transfer.CreatedByName">@transfer.CreatedByName</td>
-                                            <td class="dsh-money">@transfer.LineCount</td>
-                                            <td class="dsh-when">@Age(transfer.CreatedAtUtc)</td>
+                                            <td class="dsh-doc nmb-ref">@(transfer.DraftNumber ?? "—")</td>
+                                            <td class="dsh-name nmb-title" title="@Route(transfer)">@Route(transfer)</td>
+                                            <td class="dsh-name nmb-state" title="@transfer.CreatedByName">@transfer.CreatedByName</td>
+                                            <td data-label="Lines" class="dsh-money nmb-when nmb-kv">@transfer.LineCount</td>
+                                            <td data-label="Waiting" class="dsh-when nmb-figure nmb-kv">@Age(transfer.CreatedAtUtc)</td>
                                         </tr>
                                     }
                                 </tbody>
@@ -216,7 +218,7 @@
                     else if (movements is { Count: > 0 })
                     {
                         <div class="dsh-scroll">
-                            <table class="dsh-table">
+                            <table class="dsh-table nmb-list">
                                 <thead>
                                     <tr>
                                         <th scope="col">Doc #</th>
@@ -229,14 +231,14 @@
                                     @foreach (var movement in movements)
                                     {
                                         <tr>
-                                            <td class="dsh-doc">TR-@movement.DocNum</td>
-                                            <td>
+                                            <td class="dsh-doc nmb-ref">TR-@movement.DocNum</td>
+                                            <td class="nmb-figure">
                                                 <span class="dsh-tag @(movement.IsInbound ? "dsh-tag-ok" : null)">
                                                     @(movement.IsInbound ? "In" : "Out")
                                                 </span>
                                             </td>
-                                            <td class="dsh-name" title="@movement.Counterpart">@movement.Counterpart</td>
-                                            <td class="dsh-when">@movement.When</td>
+                                            <td class="dsh-name nmb-title" title="@movement.Counterpart">@movement.Counterpart</td>
+                                            <td class="dsh-when nmb-when">@movement.When</td>
                                         </tr>
                                     }
                                 </tbody>

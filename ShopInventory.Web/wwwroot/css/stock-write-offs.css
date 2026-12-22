@@ -1771,3 +1771,124 @@
         animation: none;
     }
 }
+
+/* ── Phone ─────────────────────────────────────────────────────────────
+   The shared pieces are in nocturne-mobile.css (nmb-); this is what only this page has. */
+
+@media (max-width: 699.98px) {
+    .swo.nmb-page {
+        --swo-gutter: 0px;
+    }
+
+    .swo-head {
+        padding-top: 0;
+    }
+
+    .swo-title-icon {
+        display: none;
+    }
+
+    .swo-tabs {
+        margin: 8px 0 0;
+    }
+
+    .swo-tab {
+        flex: 1 0 auto;
+        padding: 6px 10px 8px;
+    }
+
+    .swo-tab-n {
+        font-size: 18px;
+    }
+
+    .swo-tab-l,
+    .swo-row-id,
+    .swo-row-meta {
+        font-size: 13px;
+    }
+
+    .swo-body {
+        gap: 16px;
+        padding-top: 12px;
+    }
+
+    /* A status was picked: the list it asks for comes before the form. */
+    .swo-body.is-compose.is-listing {
+        grid-template-areas: "queue" "main";
+    }
+
+    .swo-queue-head .nsel {
+        --nsel-h: 44px;
+        max-width: 220px;
+    }
+
+    .swo .swo-chip {
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+    .swo .swo-detail.nmb-side .swo-card-head {
+        flex-direction: column;
+    }
+
+    .swo .swo-detail.nmb-side > :not(.nmb-side-head) {
+        margin: 20px 16px 0;
+    }
+
+    .swo .swo-detail.nmb-side .swo-card-title {
+        display: none;
+    }
+
+    .swo-lines.nmb-list {
+        border: 1px solid var(--swo-rule);
+        border-radius: var(--swo-r-md);
+    }
+
+    .swo .swo-detail.nmb-side > .swo-lines {
+        width: auto;
+    }
+
+    .swo .swo-lines.nmb-list tfoot td {
+        border: 0;
+    }
+
+    .swo .swo-lines.nmb-entry .swo-qty-cell {
+        font-size: 15px;
+    }
+
+    .swo-item-name {
+        font-size: 14px;
+        font-weight: 400;
+    }
+
+    /* Four short facts, two to a line. */
+    .swo .swo-facts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .swo .swo-facts > .swo-fact {
+        padding: 12px 14px;
+        border-bottom: 0;
+    }
+
+    .swo .swo-facts > .swo-fact:nth-child(odd) {
+        border-right: 1px solid var(--swo-rule);
+    }
+
+    .swo .swo-facts > .swo-fact:nth-child(-n + 2) {
+        border-bottom: 1px solid var(--swo-rule);
+    }
+
+    .swo-fact-v {
+        font-size: 18px;
+    }
+
+    .swo .swo-lines.nmb-list .nmb-title {
+        overflow: visible;
+        white-space: normal;
+    }
+
+    .swo-decide-actions .swo-btn {
+        flex: 1;
+    }
+}

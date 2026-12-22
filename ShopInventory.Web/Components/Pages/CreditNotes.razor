@@ -28,16 +28,16 @@
    inline rather than from the Phosphor font: the glyph is their whole label,
    so a font that fails to load would leave them reading as dead controls. *@
 
-<div class="cnx">
+<div class="cnx nmb-page">
 
-    <header class="cnx-head">
+    <header class="cnx-head nmb-head">
         <div class="cnx-shell">
             <div class="cnx-titles">
                 <div class="cnx-titles-row">
-                    <i class="ph ph-receipt" aria-hidden="true"></i>
+                    <i class="ph ph-receipt nmb-wide" aria-hidden="true"></i>
                     <h1 class="cnx-title">@(IsVanSalesView ? "Van Sales Credit Notes" : "Credit Notes")</h1>
                 </div>
-                <p class="cnx-sub">
+                <p class="cnx-sub nmb-wide">
                     @(IsVanSalesView
                         ? "Credit notes raised against van sales invoices"
                         : "Customer credits and adjustments")
@@ -48,16 +48,18 @@
                 @* A manager reads credit notes here; raising, approving, cancelling and duplicating
                    them stay with the invoicing roles. *@
                 <AuthorizeView Roles="@UserRoles.InvoicingRoles" Context="createAuth">
-                    <a class="cnx-btn cnx-btn-primary" href="/credit-notes/create">
-                        <i class="ph ph-plus" aria-hidden="true"></i>New credit note
-                    </a>
+                    <div class="nmb-actionbar">
+                        <a class="cnx-btn cnx-btn-primary nmb-cta" href="/credit-notes/create">
+                            <i class="ph ph-plus" aria-hidden="true"></i>New credit note
+                        </a>
+                    </div>
                 </AuthorizeView>
             </div>
         </div>
-        <div class="cnx-rule"></div>
+        <div class="cnx-rule nmb-wide"></div>
     </header>
 
-    <div class="cnx-body">
+    <div class="cnx-body nmb-body">
 
         @if (!string.IsNullOrEmpty(errorMessage))
         {
@@ -73,8 +75,20 @@
             </div>
         }
 
+        <NocturneFilterSheet Title="Filter credit notes" ApplyText="Show credit notes" @bind-Open="filtersOpen"
+                             ActiveCount="ActiveFilterCount" Busy="isLoading"
+                             OnApply="ApplyFilters" OnClear="ClearFilter">
+            <Lead>
+                <div class="nfs-search">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg>
+                    <input class="nfs-search-input" type="search" placeholder="Credit note number" aria-label="Credit note number"
+                           autocomplete="off" enterkeyhint="search"
+                           @bind="creditNoteNumberFilter" @bind:event="oninput" @onkeydown="HandleFilterKeyDown" />
+                </div>
+            </Lead>
+            <ChildContent>
         <section class="cnx-filters">
-            <div class="cnx-field" style="width:132px">
+            <div class="cnx-field nmb-wide" style="width:132px">
                 <label for="cnx-f-number">Credit note #</label>
                 <input id="cnx-f-number" class="cnx-input cnx-input-num" type="text" placeholder="CN-001"
                        @bind="creditNoteNumberFilter" @bind:event="oninput" @onkeydown="HandleFilterKeyDown" />
@@ -98,15 +112,15 @@
                                 OnChanged="ApplyFilters" Caption="Filter by fiscal state"
                                 AriaLabel="Filter by fiscal state" Placeholder="All fiscal states" />
             </div>
-            <div class="cnx-field" style="width:134px">
+            <div class="cnx-field nmb-half" style="width:134px">
                 <label for="cnx-f-from">From date</label>
                 <NocturneDateField Id="cnx-f-from" @bind-Date="fromDate" />
             </div>
-            <div class="cnx-field" style="width:134px">
+            <div class="cnx-field nmb-half" style="width:134px">
                 <label for="cnx-f-to">To date</label>
                 <NocturneDateField Id="cnx-f-to" @bind-Date="toDate" />
             </div>
-            <div class="cnx-filter-actions">
+            <div class="cnx-filter-actions nmb-wide">
                 @if (FiltersActive)
                 {
                     <button type="button" class="cnx-btn cnx-btn-ghost" @onclick="ClearFilter">Clear</button>
@@ -116,10 +130,20 @@
                 </button>
             </div>
         </section>
+            </ChildContent>
+        </NocturneFilterSheet>
+
+        <div class="nmb-tabs" role="group" aria-label="Status">
+            @foreach (var tab in StatusTabs)
+            {
+                <button type="button" aria-pressed="@((statusFilter ?? string.Empty) == tab.Value ? "true" : "false")"
+                        disabled="@isLoading" @onclick="() => PickStatusTab(tab.Value)">@tab.Label</button>
+            }
+        </div>
 
         <section class="cnx-card">
 
-            <div class="cnx-toolbar">
+            <div class="cnx-toolbar nmb-wide">
                 @if (SelectedCreditNoteCount > 0)
                 {
                     <span class="cnx-selected">
@@ -154,7 +178,7 @@
             </div>
 
             <div class="cnx-tablewrap">
-                <table class="cnx-table">
+                <table class="cnx-table nmb-list">
                     <thead>
                         <tr>
                             <th>
@@ -189,7 +213,7 @@
                         {
                             @for (var skeletonRow = 0; skeletonRow < 8; skeletonRow++)
                             {
-                                <tr>
+                                <tr class="nmb-loading">
                                     @for (var skeletonCell = 0; skeletonCell < 11; skeletonCell++)
                                     {
                                         <td><div class="cnx-skel"></div></td>
@@ -212,30 +236,30 @@
                                                    @onchange="args => ToggleCreditNoteSelection(note, args)" />
                                         }
                                     </td>
-                                    <td>
-                                        <button type="button" class="cnx-link" @onclick="() => ViewCreditNote(note)">
+                                    <td class="nmb-ref">
+                                        <button type="button" class="cnx-link nmb-opens" @onclick="() => ViewCreditNote(note)">
                                             @FormatCreditNoteNumber(note.CreditNoteNumber)
                                         </button>
                                     </td>
-                                    <td>
+                                    <td class="nmb-title">
                                         <span class="cnx-cust">
                                             <span class="cnx-cust-name">@note.CardName</span>
                                             <span class="cnx-cust-code">@note.CardCode</span>
                                         </span>
                                     </td>
-                                    <td class="cnx-date">@note.CreditNoteDate.ToString("dd MMM yyyy")</td>
+                                    <td class="cnx-date nmb-when">@note.CreditNoteDate.ToString("dd MMM yyyy")</td>
                                     <td><span class="cnx-tag">@note.TypeName</span></td>
-                                    <td>
+                                    <td class="nmb-state">
                                         <span class="cnx-status">
                                             <span class="cnx-dot @GetStatusDotClass(note.Status)" aria-hidden="true"></span>
                                             <span class="cnx-status-text @(note.Status == CreditNoteStatus.Applied ? "is-applied" : "")">@note.StatusName</span>
                                         </span>
                                     </td>
-                                    <td class="cnx-fiscal">@note.FiscalizationStatus</td>
+                                    <td class="cnx-fiscal nmb-note">@note.FiscalizationStatus</td>
                                     <td>
                                         <span class="cnx-reason" title="@note.Reason">@(string.IsNullOrWhiteSpace(note.Reason) ? "—" : note.Reason)</span>
                                     </td>
-                                    <td class="cnx-num">@note.DocTotal.ToString("N2")</td>
+                                    <td class="cnx-num nmb-figure">@note.DocTotal.ToString("N2")</td>
                                     <td class="cnx-num">
                                         <span class="cnx-bal @(HasOpenBalance(note) ? "is-open" : "")">
                                             @(HasOpenBalance(note) ? note.Balance.ToString("N2") : "—")
@@ -303,7 +327,7 @@
                 </div>
             }
 
-            <div class="cnx-foot">
+            <div class="cnx-foot nmb-foot">
                 <span class="cnx-foot-range">@RangeLabel</span>
                 <div class="cnx-pager">
                     <button type="button" class="cnx-btn cnx-btn-secondary cnx-btn-icon" title="Previous page"
@@ -329,10 +353,10 @@
 {
     var fiscalQrCodeImageSrc = FiscalQrCode.ToImageSource(selectedCreditNote.FiscalQrCode);
 
-    <div class="cnx-overlay">
+    <div class="cnx-overlay nmb-overlay">
         <div class="cnx-scrim" @onclick="CloseCreditNoteDetails"></div>
-        <aside class="cnx-drawer" aria-label="Credit note details">
-            <div class="cnx-drawer-head">
+        <aside class="cnx-drawer nmb-drawer" aria-label="Credit note details">
+            <div class="cnx-drawer-head nmb-drawer-head">
                 <h2 class="cnx-drawer-title">
                     <i class="ph ph-receipt" aria-hidden="true"></i>
                     @FormatCreditNoteNumber(selectedCreditNote.CreditNoteNumber)
@@ -344,9 +368,25 @@
                     </svg>
                 </button>
             </div>
-            <div class="cnx-drawer-body">
-                <div class="cnx-grid">
-                    <div>
+            <div class="cnx-drawer-body nmb-drawer-body">
+                <div class="nmb-only">
+                    <div class="nmb-lead">
+                        <span class="cnx-status">
+                            <span class="cnx-dot @GetStatusDotClass(selectedCreditNote.Status)" aria-hidden="true"></span>
+                            <span class="cnx-status-text @(selectedCreditNote.Status == CreditNoteStatus.Applied ? "is-applied" : "")">@selectedCreditNote.StatusName</span>
+                        </span>
+                        <div class="nmb-lead-total">@selectedCreditNote.Currency @selectedCreditNote.DocTotal.ToString("N2")</div>
+                        <div class="nmb-lead-name">@selectedCreditNote.CardName</div>
+                        <div class="nmb-lead-code">@selectedCreditNote.CardCode</div>
+                        @if (HasOpenBalance(selectedCreditNote))
+                        {
+                            <div class="nmb-lead-code">Balance @selectedCreditNote.Balance.ToString("N2")</div>
+                        }
+                    </div>
+                </div>
+
+                <div class="cnx-grid nmb-facts">
+                    <div class="nmb-wide">
                         <div class="cnx-dt">Customer</div>
                         <div class="cnx-dd">@selectedCreditNote.CardCode — @selectedCreditNote.CardName</div>
                     </div>
@@ -358,7 +398,7 @@
                         <div class="cnx-dt">Type</div>
                         <div class="cnx-dd"><span class="cnx-tag">@selectedCreditNote.TypeName</span></div>
                     </div>
-                    <div>
+                    <div class="nmb-wide">
                         <div class="cnx-dt">Status</div>
                         <div class="cnx-dd">
                             <span class="cnx-status">
@@ -371,7 +411,7 @@
                         <div class="cnx-dt">Fiscal status</div>
                         <div class="cnx-dd">@selectedCreditNote.FiscalizationStatus</div>
                     </div>
-                    <div>
+                    <div class="nmb-wide">
                         <div class="cnx-dt">Currency</div>
                         <div class="cnx-dd">@selectedCreditNote.Currency</div>
                     </div>
@@ -429,7 +469,7 @@
                         }
                         else if (selectedSourceInvoice != null)
                         {
-                            <div class="cnx-grid">
+                            <div class="cnx-grid nmb-facts">
                                 <div>
                                     <div class="cnx-dt">Invoice #</div>
                                     <div class="cnx-dd">@selectedSourceInvoice.DocNum</div>
@@ -491,39 +531,41 @@
                 {
                     <div>
                         <div class="cnx-sect"><i class="ph ph-list-bullets" aria-hidden="true"></i>Credit note lines</div>
-                        <table class="cnx-lines">
-                            <thead>
-                                <tr>
-                                    <th>Item</th>
-                                    <th>Description</th>
-                                    <th class="cnx-num">Qty</th>
-                                    <th class="cnx-num">Unit price</th>
-                                    <th class="cnx-num">Total</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var line in selectedCreditNote.Lines)
-                                {
+                        <div class="cnx-linescroll nmb-lines">
+                            <table class="cnx-lines nmb-list">
+                                <thead>
                                     <tr>
-                                        <td><span class="cnx-cust-name">@line.ItemCode</span></td>
-                                        <td>@line.ItemDescription</td>
-                                        <td class="cnx-num">@QuantityDisplay.Format(line.Quantity)</td>
-                                        <td class="cnx-num">@line.UnitPrice.ToString("N2")</td>
-                                        <td class="cnx-num">@line.LineTotal.ToString("N2")</td>
+                                        <th>Item</th>
+                                        <th>Description</th>
+                                        <th class="cnx-num">Qty</th>
+                                        <th class="cnx-num">Unit price</th>
+                                        <th class="cnx-num">Total</th>
                                     </tr>
-                                }
-                            </tbody>
-                            <tfoot>
-                                <tr>
-                                    <td colspan="4" class="cnx-num">Subtotal</td>
-                                    <td class="cnx-num">@selectedCreditNote.SubTotal.ToString("N2")</td>
-                                </tr>
-                                <tr>
-                                    <td colspan="4" class="cnx-num">Tax</td>
-                                    <td class="cnx-num">@selectedCreditNote.TaxAmount.ToString("N2")</td>
-                                </tr>
-                            </tfoot>
-                        </table>
+                                </thead>
+                                <tbody>
+                                    @foreach (var line in selectedCreditNote.Lines)
+                                    {
+                                        <tr>
+                                            <td class="nmb-ref"><span class="cnx-cust-name">@line.ItemCode</span></td>
+                                            <td class="nmb-title">@line.ItemDescription</td>
+                                            <td class="cnx-num nmb-when">@QuantityDisplay.Format(line.Quantity)<span class="nmb-only">&nbsp;at @line.UnitPrice.ToString("N2")</span></td>
+                                            <td class="cnx-num">@line.UnitPrice.ToString("N2")</td>
+                                            <td class="cnx-num nmb-figure">@line.LineTotal.ToString("N2")</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                                <tfoot>
+                                    <tr>
+                                        <td colspan="4" class="cnx-num">Subtotal</td>
+                                        <td class="cnx-num">@selectedCreditNote.SubTotal.ToString("N2")</td>
+                                    </tr>
+                                    <tr>
+                                        <td colspan="4" class="cnx-num">Tax</td>
+                                        <td class="cnx-num">@selectedCreditNote.TaxAmount.ToString("N2")</td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
 
                         <div class="cnx-total" style="margin-top:var(--cnx-s4)">
                             <span class="cnx-total-label">Total</span>
@@ -531,9 +573,57 @@
                         </div>
                     </div>
                 }
+
+                @* What the row's own buttons and the selection bar offer on a desktop, for this one
+                   note. Gated on the row that was opened, as they are: the document read from SAP
+                   behind it carries a status of its own. *@
+                @if (openedRow is { } row)
+                {
+                    <div class="nmb-only">
+                        <div class="nmb-more">
+                            @if (canEditCreditNotes && CanDuplicateCreditNote(row))
+                            {
+                                <button type="button" class="cnx-btn cnx-btn-secondary"
+                                        @onclick="() => OpenForOneNote(row, OpenDuplicateCancelledModal)">Duplicate</button>
+                            }
+                            @if (canEditCreditNotes && CanCancelCreditNote(row))
+                            {
+                                <button type="button" class="cnx-btn cnx-btn-bad"
+                                        @onclick="() => OpenForOneNote(row, OpenBulkCancelModal)">Cancel credit note</button>
+                            }
+                            @if (row.Status == CreditNoteStatus.Draft || row.Status == CreditNoteStatus.Cancelled)
+                            {
+                                <AuthorizeView Roles="Admin" Context="phoneDeleteAccess">
+                                    @if (deleteAskedFor == row.Id)
+                                    {
+                                        <div class="nmb-ask" role="group" aria-label="Confirm delete">
+                                            <p>Delete @FormatCreditNoteNumber(row.CreditNoteNumber)? It cannot be brought back.</p>
+                                            <button type="button" class="cnx-btn cnx-btn-secondary"
+                                                    @onclick="() => deleteAskedFor = null">Keep it</button>
+                                            <button type="button" class="cnx-btn cnx-btn-bad"
+                                                    @onclick="() => DeleteCreditNote(row.Id)">Delete</button>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <button type="button" class="cnx-btn cnx-btn-bad"
+                                                @onclick="() => deleteAskedFor = row.Id">Delete credit note</button>
+                                    }
+                                </AuthorizeView>
+                            }
+                        </div>
+                    </div>
+                }
             </div>
-            <div class="cnx-drawer-foot">
-                <button type="button" class="cnx-btn cnx-btn-secondary" @onclick="CloseCreditNoteDetails">Close</button>
+            <div class="cnx-drawer-foot nmb-drawer-foot">
+                @if (openedRow is { Status: CreditNoteStatus.Pending } pending)
+                {
+                    <AuthorizeView Roles="@UserRoles.InvoicingRoles" Context="phoneApproveAccess">
+                        <button type="button" class="cnx-btn cnx-btn-primary nmb-cta nmb-only"
+                                @onclick="() => ApproveCreditNote(pending.Id)">Approve</button>
+                    </AuthorizeView>
+                }
+                <button type="button" class="cnx-btn cnx-btn-secondary nmb-wide" @onclick="CloseCreditNoteDetails">Close</button>
             </div>
         </aside>
     </div>
@@ -543,9 +633,9 @@
 <AuthorizeView Roles="@UserRoles.InvoicingRoles" Context="bulkCancelAuth">
     @if (showBulkCancelModal)
     {
-        <div class="cnx-overlay">
+        <div class="cnx-overlay nmb-overlay">
             <div class="cnx-dialog-wrap" @onclick="CloseBulkCancelModal">
-                <div class="cnx-dialog" role="dialog" aria-modal="true" aria-label="Cancel credit notes"
+                <div class="cnx-dialog nmb-dialog" role="dialog" aria-modal="true" aria-label="Cancel credit notes"
                      @onclick:stopPropagation="true">
                     <h2 class="cnx-dialog-title"><i class="ph ph-prohibit" aria-hidden="true"></i>Cancel credit notes</h2>
                     <div class="cnx-dialog-body">
@@ -562,7 +652,7 @@
                                       placeholder="Optional cancellation note"></textarea>
                         </div>
                     </div>
-                    <div class="cnx-dialog-actions">
+                    <div class="cnx-dialog-actions nmb-dialog-foot">
                         <button type="button" class="cnx-btn cnx-btn-secondary" @onclick="CloseBulkCancelModal"
                                 disabled="@isBulkCancelling">Close</button>
                         <button type="button" class="cnx-btn cnx-btn-bad" @onclick="BulkCancelSelectedAsync"
@@ -583,9 +673,9 @@
 <AuthorizeView Roles="@UserRoles.InvoicingRoles" Context="duplicateAuth">
     @if (showDuplicateCancelledModal)
     {
-        <div class="cnx-overlay">
+        <div class="cnx-overlay nmb-overlay">
             <div class="cnx-dialog-wrap" @onclick="CloseDuplicateCancelledModal">
-                <div class="cnx-dialog" role="dialog" aria-modal="true" aria-label="Duplicate cancelled credit notes"
+                <div class="cnx-dialog nmb-dialog" role="dialog" aria-modal="true" aria-label="Duplicate cancelled credit notes"
                      @onclick:stopPropagation="true">
                     <h2 class="cnx-dialog-title"><i class="ph ph-copy" aria-hidden="true"></i>Duplicate cancelled</h2>
                     <div class="cnx-dialog-body">
@@ -602,10 +692,10 @@
                                       placeholder="Optional reason for the replacement credit notes"></textarea>
                         </div>
                     </div>
-                    <div class="cnx-dialog-actions">
+                    <div class="cnx-dialog-actions nmb-dialog-foot">
                         <button type="button" class="cnx-btn cnx-btn-secondary" @onclick="CloseDuplicateCancelledModal"
                                 disabled="@isDuplicatingCancelled">Close</button>
-                        <button type="button" class="cnx-btn cnx-btn-primary" @onclick="DuplicateCancelledSelectedAsync"
+                        <button type="button" class="cnx-btn cnx-btn-primary nmb-cta" @onclick="DuplicateCancelledSelectedAsync"
                                 disabled="@(isDuplicatingCancelled || SelectedCancelledCreditNoteCount == 0)">
                             @if (isDuplicatingCancelled)
                             {
@@ -657,6 +747,15 @@
     // results table, so the swatch in the menu and the dot in the row cannot
     // drift apart. Written out rather than walked off the enum: the order here
     // is the lifecycle, which is not the order the values were declared in.
+    // The quick filters a phone shows above the list. The rest are in the filter sheet.
+    private static readonly NocturneSelectOption<string>[] StatusTabs =
+    [
+        new(string.Empty, "All"),
+        new(((int)CreditNoteStatus.Pending).ToString(), "Pending"),
+        new(((int)CreditNoteStatus.Approved).ToString(), "Approved"),
+        new(((int)CreditNoteStatus.Applied).ToString(), "Applied")
+    ];
+
     private static readonly NocturneSelectOption<string>[] StatusFilterOptions =
     [
         new(string.Empty, "All statuses", "neutral") { RuleAfter = true },
@@ -681,6 +780,9 @@
     private string? creditNoteNumberFilter;
     private string? customerFilter;
     private string? statusFilter;
+    private bool filtersOpen;
+    private CreditNoteDto? openedRow;
+    private int? deleteAskedFor;
     private string? fiscalStatusFilter;
     private DateTime? fromDate;
     private DateTime? toDate;
@@ -1020,8 +1122,37 @@
         appliedToDate = toDate?.Date;
     }
 
+    /// <summary>
+    /// The filters a phone keeps in its sheet that differ from the page's defaults. The number is not
+    /// counted: its box stays on the page.
+    /// </summary>
+    private int ActiveFilterCount =>
+        (string.IsNullOrWhiteSpace(customerFilter) ? 0 : 1)
+        + (string.IsNullOrEmpty(statusFilter) ? 0 : 1)
+        + (string.IsNullOrEmpty(fiscalStatusFilter) ? 0 : 1)
+        + (fromDate?.Date == DefaultFromDate && toDate?.Date == DateTime.Today ? 0 : 1);
+
+    private Task PickStatusTab(string status)
+    {
+        statusFilter = status;
+        return ApplyFilters();
+    }
+
+    /// <summary>
+    /// Opens a dialog that works on the selection for the one note in the drawer. A phone draws no
+    /// checkboxes, so there the selection is always this.
+    /// </summary>
+    private void OpenForOneNote(CreditNoteDto note, Action openDialog)
+    {
+        ClearSelection();
+        SetCreditNoteSelection(note, true);
+        CloseCreditNoteDetails();
+        openDialog();
+    }
+
     private async Task ApplyFilters()
     {
+        filtersOpen = false;
         SyncAppliedFilters();
         // A selection made under other filters may name notes these leave out; bulk actions act on it.
         ClearSelection();
@@ -1065,6 +1196,8 @@
         var requestKey = GetCreditNoteSelectionKey(note);
 
         selectedCreditNote = note;
+        openedRow = note;
+        deleteAskedFor = null;
         selectedSourceInvoice = null;
         isLoadingSourceInvoice = false;
         isLoadingDetail = true;
@@ -1126,6 +1259,8 @@
     private void CloseCreditNoteDetails()
     {
         selectedCreditNote = null;
+        openedRow = null;
+        deleteAskedFor = null;
         selectedSourceInvoice = null;
         isLoadingSourceInvoice = false;
         isLoadingDetail = false;
@@ -1155,6 +1290,11 @@
         }
 
         Snackbar.Add("Credit note approved.", Severity.Success);
+        if (openedRow?.Id == id)
+        {
+            CloseCreditNoteDetails();
+        }
+
         await LoadCreditNotes();
     }
 
@@ -1168,6 +1308,11 @@
         }
 
         Snackbar.Add("Credit note deleted.", Severity.Success);
+        if (openedRow?.Id == id)
+        {
+            CloseCreditNoteDetails();
+        }
+
         await LoadCreditNotes();
     }
 

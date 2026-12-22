@@ -25,14 +25,14 @@
 
 <div class="sox nmb-page">
 
-    <header class="sox-head">
+    <header class="sox-head nmb-head">
         <div class="sox-shell">
             <div class="sox-titles">
                 <div class="sox-titles-row">
-                    <i class="ph ph-shopping-cart" aria-hidden="true"></i>
+                    <i class="ph ph-shopping-cart nmb-wide" aria-hidden="true"></i>
                     <h1 class="sox-title">Sales Orders</h1>
                 </div>
-                <p class="sox-sub">Track order status and fulfilment</p>
+                <p class="sox-sub nmb-wide">Track order status and fulfilment</p>
             </div>
             <div class="sox-head-actions">
                 <span class="sox-count">@totalCount.ToString("N0") orders</span>
@@ -47,10 +47,10 @@
                 </AuthorizeView>
             </div>
         </div>
-        <div class="sox-rule"></div>
+        <div class="sox-rule nmb-wide"></div>
     </header>
 
-    <div class="sox-body">
+    <div class="sox-body nmb-body">
 
         @if (!string.IsNullOrEmpty(errorMessage))
         {
@@ -401,7 +401,7 @@
                 </div>
             }
 
-            <div class="sox-foot">
+            <div class="sox-foot nmb-foot">
                 <span class="sox-foot-range">@RangeLabel</span>
                 <span class="sox-pagesize nmb-wide">
                     <span>Rows</span>
@@ -430,17 +430,17 @@
 @if (selectedOrder != null)
 {
     var rejectedNote = GetRejectedNote(selectedOrder);
-    <div class="sox-overlay">
+    <div class="sox-overlay nmb-overlay">
         <div class="sox-scrim" @onclick="CloseDrawer"></div>
-        <aside class="sox-drawer" aria-label="Sales order detail">
-            <div class="sox-drawer-head">
+        <aside class="sox-drawer nmb-drawer" aria-label="Sales order detail">
+            <div class="sox-drawer-head nmb-drawer-head">
                 <h2 class="sox-drawer-title">
                     <i class="ph ph-shopping-cart" aria-hidden="true"></i>
                     @selectedOrder.OrderNumber
                 </h2>
                 @* The foot's Edit and Print, moved up on a phone so the foot is left to the decision. *@
                 <span class="nmb-only">
-                    <span class="sox-head-tools">
+                    <span class="nmb-tools">
                         <AuthorizeView Roles="@UserRoles.SalesOrderEditRoles" Context="phoneEditAccess">
                             @if (SalesOrderActions.CanEdit(selectedOrder))
                             {
@@ -457,9 +457,9 @@
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
                 </button>
             </div>
-            <div class="sox-drawer-body">
+            <div class="sox-drawer-body nmb-drawer-body">
                 <div class="nmb-only">
-                    <div class="sox-lead">
+                    <div class="nmb-lead">
                         <div class="sox-status-wrap">
                             <span class="sox-status">
                                 <span class="sox-dot @GetStatusDotClass(selectedOrder.Status)" aria-hidden="true"></span>
@@ -470,12 +470,12 @@
                                 <span class="sox-tag">Posting to SAP</span>
                             }
                         </div>
-                        <div class="sox-lead-total">@selectedOrder.Currency @selectedOrder.DocTotal.ToString("N2")</div>
-                        <div class="sox-lead-name">@selectedOrder.CardName</div>
-                        <div class="sox-lead-code">@selectedOrder.CardCode</div>
+                        <div class="nmb-lead-total">@selectedOrder.Currency @selectedOrder.DocTotal.ToString("N2")</div>
+                        <div class="nmb-lead-name">@selectedOrder.CardName</div>
+                        <div class="nmb-lead-code">@selectedOrder.CardCode</div>
                     </div>
                 </div>
-                <div class="sox-grid">
+                <div class="sox-grid nmb-facts">
                     <div class="nmb-wide">
                         <div class="sox-dt">Customer</div>
                         <div class="sox-dd">@selectedOrder.CardCode — @selectedOrder.CardName</div>
@@ -566,7 +566,7 @@
                 {
                     <div>
                         <div class="sox-sect"><i class="ph ph-list-bullets" aria-hidden="true"></i>Order lines</div>
-                        <div class="sox-linescroll">
+                        <div class="sox-linescroll nmb-lines">
                             <table class="sox-lines nmb-list">
                                 <thead>
                                     <tr>
@@ -613,7 +613,7 @@
                    phone's rows have no icons, so this is where they are — behind the same gates as
                    there. Delete asks first: a row's bin is aimed at, this is under a thumb. *@
                 <div class="nmb-only">
-                    <div class="sox-more">
+                    <div class="nmb-more">
                         @if (selectedOrder.Status == SalesOrderStatus.Approved && selectedOrder.InvoiceId == null)
                         {
                             <AuthorizeView Roles="Admin,Cashier" Context="phoneConvertAccess">
@@ -639,7 +639,7 @@
                                     {
                                         @if (deleteAskedFor == selectedOrder.Id)
                                         {
-                                            <div class="sox-ask" role="group" aria-label="Confirm delete">
+                                            <div class="nmb-ask" role="group" aria-label="Confirm delete">
                                                 <p>Delete @selectedOrder.OrderNumber? It cannot be brought back.</p>
                                                 <button type="button" class="sox-btn sox-btn-secondary" disabled="@IsOrderActionBusy(selectedOrder.Id)"
                                                         @onclick="() => deleteAskedFor = null">Keep it</button>
@@ -659,7 +659,7 @@
                     </div>
                 </div>
             </div>
-            <div class="sox-drawer-foot">
+            <div class="sox-drawer-foot nmb-drawer-foot">
                 <AuthorizeView Roles="@UserRoles.SalesOrderEditRoles" Context="drawerActionsAccess">
                     @if (SalesOrderActions.CanEdit(selectedOrder))
                     {
@@ -732,9 +732,9 @@
 <AuthorizeView Roles="@UserRoles.SalesOrderEditRoles" Context="approvalModalAccess">
     @if (approvalOrder != null)
     {
-        <div class="sox-overlay">
+        <div class="sox-overlay nmb-overlay">
             <div class="sox-dialog-wrap" @onclick="CloseApprovalModal">
-                <div class="sox-dialog" role="dialog" aria-modal="true" aria-labelledby="sox-approve-title"
+                <div class="sox-dialog nmb-dialog" role="dialog" aria-modal="true" aria-labelledby="sox-approve-title"
                      @onclick:stopPropagation="true">
                     <h2 class="sox-dialog-title" id="sox-approve-title">
                         <i class="ph ph-check-circle" aria-hidden="true"></i>Approve sales order
@@ -851,12 +851,12 @@
                             </div>
                         }
                     </div>
-                    <div class="sox-dialog-actions">
+                    <div class="sox-dialog-actions nmb-dialog-foot">
                         <button type="button" class="sox-btn sox-btn-secondary" @onclick="CloseApprovalModal"
                                 disabled="@IsOrderActionBusy(approvalOrder.Id, OrderActionType.Approve)">
                             Cancel
                         </button>
-                        <button type="button" class="sox-btn sox-btn-primary" @onclick="ConfirmApproval"
+                        <button type="button" class="sox-btn sox-btn-primary nmb-cta" @onclick="ConfirmApproval"
                                 disabled="@IsOrderActionBusy(approvalOrder.Id, OrderActionType.Approve)">
                             @if (IsOrderActionBusy(approvalOrder.Id, OrderActionType.Approve))
                             {
@@ -878,9 +878,9 @@
 <AuthorizeView Roles="@UserRoles.SalesOrderEditRoles" Context="rejectModalAccess">
     @if (showRejectModal)
     {
-        <div class="sox-overlay">
+        <div class="sox-overlay nmb-overlay">
             <div class="sox-dialog-wrap" @onclick="CloseRejectModal">
-                <div class="sox-dialog" role="dialog" aria-modal="true" aria-labelledby="sox-reject-title"
+                <div class="sox-dialog nmb-dialog" role="dialog" aria-modal="true" aria-labelledby="sox-reject-title"
                      @onclick:stopPropagation="true">
                     <h2 class="sox-dialog-title" id="sox-reject-title">
                         <i class="ph ph-prohibit" aria-hidden="true"></i>Reject sales order
@@ -900,7 +900,7 @@
                             <div class="sox-err">@rejectReasonError</div>
                         }
                     </div>
-                    <div class="sox-dialog-actions">
+                    <div class="sox-dialog-actions nmb-dialog-foot">
                         <button type="button" class="sox-btn sox-btn-secondary" @onclick="CloseRejectModal"
                                 disabled="@isRejecting">Cancel</button>
                         <button type="button" class="sox-btn sox-btn-bad" @onclick="ConfirmRejectOrder"
@@ -922,9 +922,9 @@
 <AuthorizeView Roles="Admin,Cashier" Context="convertModalAccess">
     @if (convertOrder != null)
     {
-        <div class="sox-overlay">
+        <div class="sox-overlay nmb-overlay">
             <div class="sox-dialog-wrap" @onclick="CloseConvertDialog">
-                <div class="sox-dialog" role="dialog" aria-modal="true" aria-labelledby="sox-convert-title"
+                <div class="sox-dialog nmb-dialog" role="dialog" aria-modal="true" aria-labelledby="sox-convert-title"
                      @onclick:stopPropagation="true">
                     <h2 class="sox-dialog-title" id="sox-convert-title">
                         <i class="ph ph-receipt" aria-hidden="true"></i>Convert to invoice
@@ -948,10 +948,10 @@
                         </div>
                         <div class="sox-note">This raises a customer invoice for the order. It cannot be undone here.</div>
                     </div>
-                    <div class="sox-dialog-actions">
+                    <div class="sox-dialog-actions nmb-dialog-foot">
                         <button type="button" class="sox-btn sox-btn-secondary" @onclick="CloseConvertDialog"
                                 disabled="@isConverting">Cancel</button>
-                        <button type="button" class="sox-btn sox-btn-primary" @onclick="ConfirmConvertToInvoice"
+                        <button type="button" class="sox-btn sox-btn-primary nmb-cta" @onclick="ConfirmConvertToInvoice"
                                 disabled="@isConverting">
                             @if (isConverting)
                             {

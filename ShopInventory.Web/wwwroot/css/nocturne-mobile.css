@@ -5,12 +5,38 @@
    treats as a phone (nocturne-shell.css), and does nothing above it. A page opts
    in piece by piece, on the markup it already has:
 
-     nmb-page       on the page root: finger-sized fields and dropdowns
+     nmb-page       on the page root: finger-sized fields, buttons and dropdowns
+     nmb-head       on the page's header: one line, no longer pinned
+     nmb-body       on the page's body: edge to edge, clear of the pinned action
+     nmb-titled     on the root, where the title (nmb-name) is in the body under a bar
+                    of controls: the title comes first
+     nmb-chips      on a row of filter chips: finger-tall, and it scrolls sideways
+     nmb-side       on a panel beside the list: a page of its own over it while is-open,
+                    with nmb-side-head to name and close it
+     nmb-stats      on a row of figures: two small tiles (nmb-wide drops the rest)
      nmb-list       on a table: each row becomes a tappable three-line entry
+       nmb-figures  with it, for rows that are mostly numbers: three labelled to a line
+       nmb-entry    with it, for lines being counted: the box at the right of each
+       nmb-kv       on a cell that needs its heading beside it, read from data-label
+       --nmb-tone   set by the page on a cell whose colour says something, such as a
+                    shortfall: the list's own colour gives way to it
+     nmb-stepper    round a count with its one-more and one-fewer buttons
+     nmb-foot       on a list's footer: the range at one end, the pager at the other
      nmb-tabs       a row of quick filters
      nmb-actionbar  round the page's main action: pins it to the bottom edge
      nmb-only       drawn on a phone alone
      nmb-wide       drawn everywhere but a phone
+
+     nmb-overlay    on a drawer's or a dialog's overlay: what nmb-page is to a page
+     nmb-drawer     the drawer, with -head -tools -body -foot: the full screen
+     nmb-lead       the first thing in it: state, -total, -name, -code
+     nmb-facts      its grid of labelled values, two to a row
+     nmb-lines      round its table of lines, which is an nmb-list itself
+     nmb-more       the actions that sit in the row on a desktop
+     nmb-ask        a question before one that cannot be undone
+     nmb-say        a sentence in its footer, on a line above the buttons
+     nmb-dock       a decision at the end of its body, held in reach at the bottom
+     nmb-dialog     a dialog, with -foot for its buttons
 
    and NocturneFilterSheet.razor, under `nfs-`, which folds a filter bar away.
 
@@ -58,7 +84,8 @@
     /* ── Page ──────────────────────────────────────────────────────────── */
     /* 44px is the smallest target a finger hits reliably, and 16px the smallest
        type iOS will focus without zooming the page. */
-    .nmb-page.nmb-page {
+    .nmb-page.nmb-page,
+    .nmb-overlay.nmb-overlay {
         --ndf-h: 44px;
         --ndf-pad-x: 12px;
         --ndf-fs: 16px;
@@ -80,31 +107,211 @@
         padding-right: 0 !important;
     }
 
-    .nmb-page .ndf .ndf-input.ndf-input {
+    /* Every Nocturne sheet names its buttons and boxes the same way, so one rule
+       sizes them all. NocturneSelect's button takes its size from the tokens above. */
+    :is(.nmb-page, .nmb-overlay) :is(button, a):is([class*="-btn"], [class*="-iconbtn"]):not(.nsel-btn) {
+        min-height: 44px;
+        font-size: 15px;
+    }
+
+    :is(.nmb-page, .nmb-overlay) :is(button, a):is([class*="-btn-icon"], [class*="-icon-btn"], [class*="-iconbtn"]):not(.nsel-btn) {
+        width: 44px;
+        min-width: 44px;
+    }
+
+    :is(.nmb-page, .nmb-overlay) :is(input, select, textarea)[class*="-input"]:not(.ndf-input) {
+        font-size: 16px;
+    }
+
+    :is(.nmb-page, .nmb-overlay) :is(input, select)[class*="-input"]:not(.ndf-input) {
+        min-height: 44px;
+    }
+
+    :is(.nmb-page, .nmb-overlay) input[type="checkbox"][class*="-check"] {
+        width: 22px;
+        height: 22px;
+    }
+
+    .nmb-page [class*="-field"] > label {
+        font-size: 13px;
+    }
+
+    /* The header: a title and a count on one line, over a list that wants the room. */
+    .nmb-head.nmb-head.nmb-head {
+        position: static;
+        /* A blur here would make the header, not the screen, the box .nmb-actionbar pins to. */
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        background: none;
+        border-bottom: 0;
+    }
+
+    .nmb-head.nmb-head.nmb-head > :first-child {
+        flex-flow: row wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 10px 12px;
+        padding: 0 0 14px;
+    }
+
+    .nmb-head.nmb-head.nmb-head [class*="-count"] {
+        font-size: 13px;
+    }
+
+    .nmb-body.nmb-body.nmb-body {
+        gap: 12px;
+        padding: 0 0 72px;
+    }
+
+    .nmb-stats.nmb-stats.nmb-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .nmb-stats.nmb-stats.nmb-stats > * {
+        padding: 10px 14px;
+    }
+
+    :is(.nmb-page, .nmb-overlay) .ndf .ndf-input.ndf-input {
         padding-right: 46px;
     }
 
-    .nmb-page .ndf .ndf-cal.ndf-cal {
+    :is(.nmb-page, .nmb-overlay) .ndf .ndf-cal.ndf-cal {
         top: 0;
         right: 0;
         width: 44px;
         height: 44px;
     }
 
-    .nmb-page .ndf .ndf-step,
-    .nmb-page .ndf .ndf-act {
+    :is(.nmb-page, .nmb-overlay) .ndf .ndf-step,
+    :is(.nmb-page, .nmb-overlay) .ndf .ndf-act {
         min-width: 44px;
         min-height: 44px;
     }
 
-    .nmb-page .ndf .ndf-day {
+    :is(.nmb-page, .nmb-overlay) .ndf .ndf-day {
         min-height: 40px;
         font-size: 15px;
     }
 
-    .nmb-page .nsel .nsel-item {
+    :is(.nmb-page, .nmb-overlay) .nsel .nsel-item {
         min-height: 44px;
         font-size: 15px;
+    }
+
+    :is(.nmb-page, .nmb-overlay) .npick .npick-item {
+        min-height: 44px;
+        font-size: 15px;
+    }
+
+    .nmb-page.nmb-titled {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding-bottom: 72px;
+    }
+
+    .nmb-titled > .nmb-body.nmb-body.nmb-body {
+        display: contents;
+    }
+
+    .nmb-titled > .nmb-body > * {
+        order: 2;
+    }
+
+    .nmb-titled > .nmb-head {
+        order: 1;
+    }
+
+    .nmb-titled > .nmb-body > .nmb-name {
+        order: 0;
+    }
+
+    .nmb-titled > .nmb-head.nmb-head.nmb-head > :first-child {
+        padding: 0;
+    }
+
+    .nmb-name.nmb-name h1 {
+        margin: 0;
+        font-size: 22px;
+        font-weight: 600;
+        line-height: 1.3;
+    }
+
+    .nmb-chips.nmb-chips.nmb-chips {
+        flex-wrap: nowrap;
+        gap: 6px;
+        max-width: 100%;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .nmb-chips.nmb-chips.nmb-chips > button {
+        flex: none;
+        height: auto;
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+    /* Beside the list on a desktop; here it would be below the last row of it. */
+    .nmb-side.nmb-side.nmb-side:not(.is-open) {
+        display: none;
+    }
+
+    .nmb-side.nmb-side.nmb-side.is-open {
+        position: fixed;
+        inset: var(--kf-topbar-h, 54px) 0 0;
+        z-index: 1400;
+        display: block;
+        width: auto;
+        max-height: none;
+        padding: 0 0 calc(24px + env(safe-area-inset-bottom));
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        border: 0;
+        border-radius: 0;
+        background: var(--noct-bg);
+    }
+
+    .nmb-side > .nmb-side-head.nmb-side-head.nmb-side-head.nmb-side-head {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 4px 4px 4px 16px;
+        border-bottom: 1px solid var(--noct-divider);
+        background: var(--noct-bg);
+        font-size: 17px;
+        font-weight: 600;
+    }
+
+    .nmb-side-head > button {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        border: 0;
+        border-radius: var(--noct-r-md);
+        background: transparent;
+        color: var(--noct-ink-2);
+    }
+
+    .nmb-side-head > button svg {
+        width: 20px;
+        height: 20px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+    }
+
+    :is(.nmb-page, .nmb-overlay) .npick .npick-clear {
+        right: 24px;
+        width: 44px;
+        height: 44px;
     }
 
     /* ── Filter sheet ──────────────────────────────────────────────────── */
@@ -280,6 +487,32 @@
         gap: 16px 10px;
         margin: 0;
         padding: 0;
+        border: 0;
+        background: none;
+        box-shadow: none;
+    }
+
+    .nfs-body > * + * {
+        margin-top: 16px;
+    }
+
+    /* A dropdown over the search box: what the list is of, then what to find in it. */
+    .nfs-bar:has(> .nsel + .nfs-search) {
+        flex-wrap: wrap;
+    }
+
+    .nfs-bar > .nsel:has(+ .nfs-search) {
+        flex-basis: 100%;
+    }
+
+    .nfs-bar > .nsel + .nfs-search {
+        flex-basis: 140px;
+    }
+
+    /* A dropdown standing where the search box usually does. */
+    .nfs-bar > .nsel {
+        flex: 1 1 auto;
+        min-width: 0;
     }
 
     /* Page sheets size filter fields with inline widths for the desktop row. */
@@ -369,6 +602,7 @@
 
     .nmb-tabs button {
         flex: 1 0 auto;
+        min-width: 44px;
         height: 44px;
         padding: 0 10px;
         border: 1px solid var(--noct-field-edge);
@@ -392,15 +626,20 @@
            state   note
 
        A cell says which it is with a class; one that says nothing is left out.
-       What is left out must be reachable by opening the row. */
+       What is left out must be reachable by opening the row. A row that can be
+       picked keeps its checkbox, in a cell marked nmb-pick, down its left side.
 
-    table.nmb-list.nmb-list {
+       A list drawn as a grid of divs with table roles works the same way, with
+       nmb-row on its rows. */
+
+    :is(table, [role="table"]).nmb-list.nmb-list {
         display: block;
         min-width: 0;
         font-size: 14px;
     }
 
-    table.nmb-list.nmb-list > thead {
+    table.nmb-list.nmb-list > thead,
+    .nmb-list.nmb-list.nmb-list > [role="row"]:not(.nmb-row) {
         display: none;
     }
 
@@ -408,7 +647,7 @@
         display: block;
     }
 
-    table.nmb-list.nmb-list > tbody > tr {
+    :is(table.nmb-list.nmb-list > tbody > tr, .nmb-list.nmb-list > .nmb-row) {
         position: relative;
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto;
@@ -423,11 +662,11 @@
         background: none;
     }
 
-    table.nmb-list.nmb-list > tbody > tr:last-child {
+    :is(table.nmb-list.nmb-list > tbody > tr, .nmb-list.nmb-list > .nmb-row):last-child {
         border-bottom: 0;
     }
 
-    table.nmb-list.nmb-list > tbody > tr > td {
+    :is(table.nmb-list.nmb-list > tbody > tr, .nmb-list.nmb-list > .nmb-row) > :is(td, [role="cell"]) {
         display: none;
         width: auto;
         min-width: 0;
@@ -436,10 +675,10 @@
         font-size: 13px;
         line-height: 1.5;
         text-align: left;
-        color: var(--noct-mute-2);
+        color: var(--nmb-tone, var(--noct-mute-2));
     }
 
-    table.nmb-list.nmb-list > tbody > tr > td.nmb-title {
+    :is(table.nmb-list.nmb-list > tbody > tr, .nmb-list.nmb-list > .nmb-row) > .nmb-title {
         display: block;
         grid-area: title;
         overflow: hidden;
@@ -450,40 +689,88 @@
         font-weight: 600;
     }
 
-    table.nmb-list.nmb-list > tbody > tr > td.nmb-figure {
+    :is(table.nmb-list.nmb-list > tbody > tr, .nmb-list.nmb-list > .nmb-row) > .nmb-figure {
         display: block;
         grid-area: figure;
         text-align: right;
-        color: var(--noct-ink);
+        color: var(--nmb-tone, var(--noct-ink));
         font-size: 15px;
         font-weight: 600;
         white-space: nowrap;
         font-variant-numeric: tabular-nums;
     }
 
-    table.nmb-list.nmb-list > tbody > tr > td.nmb-ref {
+    :is(table.nmb-list.nmb-list > tbody > tr, .nmb-list.nmb-list > .nmb-row) > .nmb-ref {
         display: block;
         grid-area: ref;
     }
 
-    table.nmb-list.nmb-list > tbody > tr > td.nmb-when,
-    table.nmb-list.nmb-list > tbody > tr > td.nmb-note {
+    :is(table.nmb-list.nmb-list > tbody > tr, .nmb-list.nmb-list > .nmb-row) > .nmb-when,
+    :is(table.nmb-list.nmb-list > tbody > tr, .nmb-list.nmb-list > .nmb-row) > .nmb-note {
         display: block;
         text-align: right;
         white-space: nowrap;
     }
 
-    table.nmb-list.nmb-list > tbody > tr > td.nmb-when {
+    :is(table.nmb-list.nmb-list > tbody > tr, .nmb-list.nmb-list > .nmb-row) > .nmb-when {
         grid-area: when;
     }
 
-    table.nmb-list.nmb-list > tbody > tr > td.nmb-state {
+    :is(table.nmb-list.nmb-list > tbody > tr, .nmb-list.nmb-list > .nmb-row) > .nmb-state {
         display: block;
         grid-area: state;
     }
 
-    table.nmb-list.nmb-list > tbody > tr > td.nmb-note {
+    :is(table.nmb-list.nmb-list > tbody > tr, .nmb-list.nmb-list > .nmb-row) > .nmb-note {
         grid-area: note;
+    }
+
+    :is(table.nmb-list.nmb-list > tbody > tr, .nmb-list.nmb-list > .nmb-row):has(> .nmb-pick) {
+        grid-template-columns: 30px minmax(0, 1fr) auto;
+        grid-template-areas:
+            "pick title figure"
+            "pick ref when"
+            "pick state note";
+    }
+
+    /* Above the stretch of nmb-opens, and as wide as a finger: the cell runs out
+       over the row's own padding. */
+    :is(table.nmb-list.nmb-list > tbody > tr, .nmb-list.nmb-list > .nmb-row) > .nmb-pick {
+        position: relative;
+        z-index: 1;
+        display: block;
+        grid-area: pick;
+        align-self: stretch;
+        margin: -12px 0 -12px -14px;
+    }
+
+    .nmb-pick > label {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 100%;
+        min-height: 44px;
+        margin: 0;
+    }
+
+    /* The customer's name fills the title; their code is in the drawer. */
+    :is(table.nmb-list.nmb-list > tbody > tr, .nmb-list.nmb-list > .nmb-row) > .nmb-title [class*="-cust"] {
+        display: block;
+        min-width: 0;
+        max-width: none;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font: inherit;
+    }
+
+    :is(table.nmb-list.nmb-list > tbody > tr, .nmb-list.nmb-list > .nmb-row) > .nmb-title :is([class*="-cust-code"], [class*="-cust-meta"]) {
+        display: none;
+    }
+
+    /* A row that is one message across the whole table, such as "nothing found". */
+    :is(table.nmb-list.nmb-list > tbody > tr, .nmb-list.nmb-list > .nmb-row):has(> td[colspan]),
+    :is(table.nmb-list.nmb-list > tbody > tr, .nmb-list.nmb-list > .nmb-row) > td[colspan] {
+        display: block;
     }
 
     /* The button that opens the row, stretched over all of it. The row itself
@@ -516,16 +803,16 @@
     }
 
     /* A placeholder row while the list loads: two bars stand for the entry. */
-    table.nmb-list.nmb-list > tbody > tr.nmb-loading {
+    :is(table.nmb-list.nmb-list > tbody > tr, .nmb-list.nmb-list > .nmb-row).nmb-loading {
         display: block;
     }
 
-    table.nmb-list.nmb-list > tbody > tr.nmb-loading > td:nth-child(-n + 2) {
+    :is(table.nmb-list.nmb-list > tbody > tr, .nmb-list.nmb-list > .nmb-row).nmb-loading > :nth-child(-n + 2) {
         display: block;
         padding: 6px 0;
     }
 
-    table.nmb-list.nmb-list > tbody > tr.nmb-loading > td:nth-child(2) {
+    :is(table.nmb-list.nmb-list > tbody > tr, .nmb-list.nmb-list > .nmb-row).nmb-loading > :nth-child(2) {
         width: 60%;
     }
 
@@ -547,6 +834,405 @@
         display: block;
         padding: 3px 0;
         font-size: 14px;
+    }
+
+    table.nmb-list.nmb-list > tfoot > tr > td:empty {
+        display: none;
+    }
+
+    /* A cell whose number means nothing without its heading. */
+    .nmb-list .nmb-kv::before {
+        content: attr(data-label) "\00a0";
+        color: var(--noct-mute-3);
+        font-weight: 400;
+    }
+
+    /* Rows that are mostly numbers, and open nothing: the name and the figure that
+       matters most, then the rest three to a line, each under its own heading. */
+    :is(table.nmb-figures.nmb-list > :is(tbody, tfoot) > tr, .nmb-figures.nmb-list > .nmb-row) {
+        display: grid;
+        grid-template-columns: repeat(var(--nmb-cols, 3), minmax(auto, 1fr));
+        grid-template-areas: none;
+        gap: 6px 12px;
+        align-items: start;
+    }
+
+    :is(table.nmb-figures.nmb-list > :is(tbody, tfoot) > tr, .nmb-figures.nmb-list > .nmb-row) > .nmb-title.nmb-title {
+        grid-area: 1 / 1 / auto / -1;
+        min-width: 0;
+        overflow: visible;
+        white-space: normal;
+        line-height: 1.35;
+    }
+
+    :is(table.nmb-figures.nmb-list > :is(tbody, tfoot) > tr, .nmb-figures.nmb-list > .nmb-row) > .nmb-figure.nmb-figure {
+        display: block;
+        grid-area: 1 / -2;
+        min-width: min-content;
+        text-align: right;
+        font-size: 15px;
+        font-weight: 600;
+        white-space: nowrap;
+        line-height: 1.35;
+    }
+
+    :is(table.nmb-figures.nmb-list > :is(tbody, tfoot) > tr, .nmb-figures.nmb-list > .nmb-row):has(> .nmb-figure) > .nmb-title.nmb-title {
+        grid-column-end: -2;
+    }
+
+    :is(table.nmb-figures.nmb-list > :is(tbody, tfoot) > tr, .nmb-figures.nmb-list > .nmb-row) > .nmb-ref.nmb-ref {
+        grid-area: 2 / 1 / auto / -1;
+    }
+
+    :is(table.nmb-figures.nmb-list > :is(tbody, tfoot) > tr, .nmb-figures.nmb-list > .nmb-row) > .nmb-state.nmb-state {
+        display: block;
+        grid-area: auto / 1 / auto / -1;
+        text-align: left;
+    }
+
+    /* Only what is marked: the other cells of a total stay out, as they do in a row. */
+    table.nmb-figures.nmb-list > tfoot > tr > td:not([class*="nmb-"]) {
+        display: none;
+    }
+
+    :is(table.nmb-figures.nmb-list > :is(tbody, tfoot) > tr, .nmb-figures.nmb-list > .nmb-row) > .nmb-kv.nmb-kv {
+        display: block;
+        grid-area: auto;
+        min-width: min-content;
+        text-align: left;
+        white-space: normal;
+        color: var(--nmb-tone, var(--noct-ink-2));
+        font-size: 14px;
+        line-height: 1.35;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .nmb-figures.nmb-list .nmb-kv::before {
+        content: attr(data-label);
+        display: block;
+        font-size: 12px;
+    }
+
+    table.nmb-figures.nmb-list > tfoot {
+        padding: 12px 14px;
+        border-top: 1px solid var(--noct-divider);
+    }
+
+    table.nmb-figures.nmb-list > tfoot > tr > td {
+        padding: 0;
+        border: 0;
+    }
+
+    /* Lines being counted or changed. The name runs over the top, what is known
+       stands under it, and the box to type in is at the right thumb. */
+    table.nmb-entry.nmb-entry.nmb-list.nmb-list > tbody > tr {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            "title title"
+            "ref qty"
+            "when qty"
+            "state qty"
+            "note qty";
+        gap: 2px 12px;
+        align-items: center;
+    }
+
+    table.nmb-entry.nmb-entry.nmb-list.nmb-list > tbody > tr:has(> .nmb-drop) {
+        grid-template-areas:
+            "title drop"
+            "ref qty"
+            "when qty"
+            "state qty"
+            "note qty";
+    }
+
+    table.nmb-entry.nmb-entry.nmb-list.nmb-list > tbody > tr > :is(.nmb-when, .nmb-note) {
+        text-align: left;
+    }
+
+    table.nmb-entry.nmb-entry.nmb-list.nmb-list > tbody > tr > .nmb-qty {
+        display: block;
+        grid-area: qty;
+        align-self: start;
+        margin-top: 4px;
+        text-align: right;
+    }
+
+    table.nmb-entry.nmb-entry.nmb-list.nmb-list > tbody > tr > .nmb-drop {
+        display: block;
+        grid-area: drop;
+        align-self: start;
+        justify-self: end;
+        margin: -4px -6px 0 0;
+    }
+
+    /* One finger's width each for fewer, the number and more. */
+    .nmb-stepper.nmb-stepper.nmb-stepper {
+        height: 46px;
+    }
+
+    .nmb-stepper.nmb-stepper.nmb-stepper > button {
+        width: 44px;
+        height: 44px;
+    }
+
+    .nmb-stepper.nmb-stepper.nmb-stepper > button svg {
+        width: 18px;
+        height: 18px;
+    }
+
+    .nmb-stepper.nmb-stepper.nmb-stepper > input[type="text"] {
+        width: 60px;
+        height: 44px;
+        min-height: 0;
+        font-size: 16px;
+    }
+
+    .nmb-stepper.nmb-stepper.nmb-stepper > input[type="text"]::placeholder {
+        font-size: 14px;
+    }
+
+    .nmb-foot.nmb-foot.nmb-foot {
+        flex-wrap: nowrap;
+        justify-content: space-between;
+        padding: 8px 8px 8px 14px;
+        font-size: 13px;
+    }
+
+    .nmb-foot.nmb-foot.nmb-foot > :last-child {
+        flex: none;
+        width: auto;
+        margin-left: auto;
+    }
+
+    .nmb-foot.nmb-foot.nmb-foot span {
+        font-size: 13px;
+    }
+
+    /* ── A drawer, full screen under the top bar ───────────────────────── */
+
+    .nmb-drawer.nmb-drawer.nmb-drawer {
+        width: 100%;
+        height: calc(100vh - var(--kf-topbar-h, 54px));
+        height: calc(100dvh - var(--kf-topbar-h, 54px));
+    }
+
+    .nmb-drawer-head.nmb-drawer-head.nmb-drawer-head {
+        align-items: center;
+        gap: 0;
+        padding: 4px 4px 4px 16px;
+    }
+
+    .nmb-drawer-head.nmb-drawer-head.nmb-drawer-head.ops-ds-dhead {
+        row-gap: 6px;
+        padding-bottom: 12px;
+    }
+
+    .nmb-drawer-head .ops-ds-dhead-id {
+        padding: 6px 0;
+        gap: 2px;
+    }
+
+    .nmb-drawer-head .ops-ds-dhead-id > .ops-kicker {
+        display: none;
+    }
+
+    .nmb-drawer-head.ops-ds-dhead .ops-ds-dhead-ref {
+        font-size: 13px;
+    }
+
+    .nmb-overlay .ops-icon-btn.ops-icon-btn svg {
+        width: 20px;
+        height: 20px;
+    }
+
+    .nmb-overlay :is(.ops-sub, .ops-code, .ops-def-k, .ops-ds-headline span, .ops-ds-foot-why) {
+        font-size: 13px;
+    }
+
+    .nmb-overlay .ops-def-k {
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .nmb-overlay .ops-def-v {
+        font-size: 15px;
+    }
+
+    .nmb-drawer-head > h2 > i {
+        display: none;
+    }
+
+    .nmb-drawer-head > h2 {
+        min-width: 0;
+        margin-right: auto;
+    }
+
+    .nmb-tools {
+        display: flex;
+    }
+
+    .nmb-tools.nmb-tools.nmb-tools > button {
+        padding: 0 10px;
+        border-color: transparent;
+        color: var(--noct-accent-text);
+    }
+
+    .nmb-drawer-body.nmb-drawer-body.nmb-drawer-body {
+        gap: 20px;
+        padding: 16px;
+        overscroll-behavior: contain;
+    }
+
+    .nmb-lead-total {
+        margin-top: 6px;
+        font-size: 26px;
+        font-weight: 600;
+        line-height: 1.2;
+        letter-spacing: -.02em;
+        font-variant-numeric: tabular-nums;
+        overflow-wrap: anywhere;
+    }
+
+    .nmb-lead-name {
+        margin-top: 4px;
+        font-size: 16px;
+        font-weight: 500;
+    }
+
+    .nmb-lead-code {
+        font-size: 13px;
+        color: var(--noct-mute-2);
+    }
+
+    .nmb-facts.nmb-facts.nmb-facts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px 12px;
+    }
+
+    .nmb-facts.nmb-facts.nmb-facts > * {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .nmb-facts.nmb-facts.nmb-facts [class*="-dd"] {
+        font-size: 15px;
+        overflow-wrap: anywhere;
+    }
+
+    .nmb-lines.nmb-lines.nmb-lines {
+        overflow: visible;
+        border: 1px solid var(--noct-divider);
+        border-radius: var(--noct-r-md);
+    }
+
+    /* Wrapped, not cut: a line opens nothing, so this is the only place its
+       name is written out. */
+    .nmb-lines table.nmb-list.nmb-list.nmb-list > tbody > tr > td.nmb-title {
+        overflow: visible;
+        white-space: normal;
+        font-weight: 500;
+    }
+
+    .nmb-more {
+        display: grid;
+        gap: 8px;
+    }
+
+    .nmb-more:empty {
+        display: none;
+    }
+
+    .nmb-ask {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        padding: 12px;
+        border: 1px solid rgba(var(--noct-fam-bad-rgb), .35);
+        border-radius: var(--noct-r-md);
+        background: rgba(var(--noct-fam-bad-rgb), .1);
+    }
+
+    .nmb-ask p {
+        grid-column: 1 / -1;
+        margin: 0;
+        color: var(--noct-fam-bad);
+    }
+
+    .nmb-drawer-foot.nmb-drawer-foot.nmb-drawer-foot,
+    .nmb-dialog-foot.nmb-dialog-foot.nmb-dialog-foot {
+        flex-wrap: nowrap;
+        gap: 10px;
+    }
+
+    .nmb-drawer-foot.nmb-drawer-foot.nmb-drawer-foot {
+        padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    }
+
+    .nmb-drawer-foot.nmb-drawer-foot.nmb-drawer-foot button,
+    .nmb-dialog-foot.nmb-dialog-foot.nmb-dialog-foot button {
+        flex: 1;
+        min-height: 48px;
+        justify-content: center;
+    }
+
+    .nmb-drawer-foot.nmb-drawer-foot.nmb-drawer-foot button.nmb-cta,
+    .nmb-dialog-foot.nmb-dialog-foot.nmb-dialog-foot button.nmb-cta {
+        flex: 2;
+    }
+
+    /* Three to choose between do not fit abreast: the main one takes the line below. */
+    .nmb-drawer-foot.nmb-drawer-foot.nmb-drawer-foot:has(> button:not(.nmb-wide) ~ button:not(.nmb-wide) ~ button:not(.nmb-wide)) {
+        flex-wrap: wrap;
+    }
+
+    .nmb-drawer-foot.nmb-drawer-foot.nmb-drawer-foot:has(> button:not(.nmb-wide) ~ button:not(.nmb-wide) ~ button:not(.nmb-wide)) > button:last-of-type {
+        flex-basis: 100%;
+    }
+
+    .nmb-drawer-foot.nmb-drawer-foot.nmb-drawer-foot:has(> .nmb-say) {
+        flex-wrap: wrap;
+    }
+
+    .nmb-drawer-foot.nmb-drawer-foot.nmb-drawer-foot > .nmb-say {
+        order: -1;
+        flex: 1 1 100%;
+        margin: 0;
+        font-size: 13px;
+    }
+
+    /* A decision whose buttons end the body, under what is being decided. They
+       stay on screen while the rest scrolls beneath. */
+    .nmb-dock.nmb-dock.nmb-dock {
+        position: sticky;
+        bottom: -16px;
+        z-index: 2;
+        display: flex;
+        flex-wrap: nowrap;
+        gap: 10px;
+        margin: 4px -16px -16px;
+        padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+        border-top: 1px solid var(--noct-divider);
+        background: var(--noct-surface);
+    }
+
+    .nmb-dock.nmb-dock.nmb-dock > button {
+        flex: 1;
+        min-height: 48px;
+        justify-content: center;
+    }
+
+    .nmb-dock.nmb-dock.nmb-dock > button.nmb-cta {
+        flex: 2;
+    }
+
+    /* Nothing to decide: what is left is in the head. */
+    .nmb-drawer-foot.nmb-drawer-foot.nmb-drawer-foot:not(:has(button:not(.nmb-wide))) {
+        display: none;
+    }
+
+    .nmb-dialog.nmb-dialog.nmb-dialog {
+        padding: 16px;
     }
 
     /* ── The page's main action ────────────────────────────────────────── */
@@ -574,6 +1260,28 @@
 
     .nmb-actionbar .nmb-cta.nmb-cta.nmb-cta {
         width: 100%;
+    }
+
+    /* Two of them stand side by side, the main one last and wider. */
+    .nmb-actionbar:has(> :nth-child(2)) {
+        display: flex;
+        gap: 10px;
+    }
+
+    .nmb-actionbar:has(> :nth-child(2)) > * {
+        flex: 2;
+        min-width: 0;
+        min-height: 48px;
+        justify-content: center;
+    }
+
+    .nmb-actionbar:has(> :nth-child(2)) > .nmb-cta {
+        flex: 3;
+    }
+
+    /* Someone who may only look has no action to pin. */
+    .nmb-actionbar:not(:has(:is(button, a):not(.nmb-wide))) {
+        display: none;
     }
 }
 

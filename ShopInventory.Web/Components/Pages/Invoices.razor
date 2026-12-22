@@ -26,16 +26,16 @@
    the glyph is their whole label, so a font that fails to load would leave them
    reading as dead controls. *@
 
-<div class="ivx">
+<div class="ivx nmb-page">
 
-    <header class="ivx-head">
+    <header class="ivx-head nmb-head">
         <div class="ivx-shell">
             <div class="ivx-titles">
                 <div class="ivx-titles-row">
-                    <i class="ph ph-receipt" aria-hidden="true"></i>
+                    <i class="ph ph-receipt nmb-wide" aria-hidden="true"></i>
                     <h1 class="ivx-title">Invoices</h1>
                 </div>
-                <p class="ivx-sub">
+                <p class="ivx-sub nmb-wide">
                     View and manage web-created sales invoices
                 </p>
             </div>
@@ -43,16 +43,18 @@
                 <span class="ivx-count">@totalCount.ToString("N0") invoices</span>
                 @* A manager opens the page to read; raising an invoice stays with the invoicing roles. *@
                 <AuthorizeView Roles="@UserRoles.InvoicingRoles" Context="createAuth">
-                    <a class="ivx-btn ivx-btn-primary" href="/invoices/create">
-                        <i class="ph ph-plus" aria-hidden="true"></i>Create invoice
-                    </a>
+                    <div class="nmb-actionbar">
+                        <a class="ivx-btn ivx-btn-primary nmb-cta" href="/invoices/create">
+                            <i class="ph ph-plus" aria-hidden="true"></i>Create invoice
+                        </a>
+                    </div>
                 </AuthorizeView>
             </div>
         </div>
-        <div class="ivx-rule"></div>
+        <div class="ivx-rule nmb-wide"></div>
     </header>
 
-    <div class="ivx-body">
+    <div class="ivx-body nmb-body">
 
         @if (!string.IsNullOrEmpty(errorMessage))
         {
@@ -69,30 +71,30 @@
            not shown here at all: the API records both in the fiscal transaction log. *@
 
         @* Over every invoice the filters match: SAP adds them up, or the fiscal scan does. *@
-        <section class="ivx-stats" aria-label="Invoice totals">
-            <div class="ivx-stat">
-                <span class="ivx-stat-mark" aria-hidden="true"><i class="ph ph-receipt"></i></span>
+        <section class="ivx-stats nmb-stats" aria-label="Invoice totals">
+            <div class="ivx-stat nmb-wide">
+                <span class="ivx-stat-mark nmb-wide" aria-hidden="true"><i class="ph ph-receipt"></i></span>
                 <div>
                     <div class="ivx-stat-value">@Figure(summary?.Count)</div>
                     <div class="ivx-stat-label">Invoices</div>
                 </div>
             </div>
             <div class="ivx-stat">
-                <span class="ivx-stat-mark" aria-hidden="true"><i class="ph ph-coins"></i></span>
+                <span class="ivx-stat-mark nmb-wide" aria-hidden="true"><i class="ph ph-coins"></i></span>
                 <div>
                     <div class="ivx-stat-value">@Figure(summary?.Total)</div>
                     <div class="ivx-stat-label">Total value</div>
                 </div>
             </div>
-            <div class="ivx-stat">
-                <span class="ivx-stat-mark is-quiet" aria-hidden="true"><i class="ph ph-users-three"></i></span>
+            <div class="ivx-stat nmb-wide">
+                <span class="ivx-stat-mark is-quiet nmb-wide" aria-hidden="true"><i class="ph ph-users-three"></i></span>
                 <div>
                     <div class="ivx-stat-value">@Figure(summary?.Customers)</div>
                     <div class="ivx-stat-label">Unique customers</div>
                 </div>
             </div>
             <div class="ivx-stat">
-                <span class="ivx-stat-mark is-quiet" aria-hidden="true"><i class="ph ph-percent"></i></span>
+                <span class="ivx-stat-mark is-quiet nmb-wide" aria-hidden="true"><i class="ph ph-percent"></i></span>
                 <div>
                     <div class="ivx-stat-value">@Figure(summary?.Vat)</div>
                     <div class="ivx-stat-label">Total VAT</div>
@@ -100,6 +102,18 @@
             </div>
         </section>
 
+        <NocturneFilterSheet Title="Filter invoices" ApplyText="Show invoices" @bind-Open="filtersOpen"
+                             ActiveCount="ActiveFilterCount" Busy="isLoading"
+                             OnApply="ApplyFilter" OnClear="ClearFilter">
+            <Lead>
+                <div class="nfs-search">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg>
+                    <input class="nfs-search-input" type="search" placeholder="Search invoices" aria-label="Search invoices"
+                           autocomplete="off" enterkeyhint="search"
+                           @bind="_searchString" @bind:event="oninput" @bind:after="OnSearchChanged" />
+                </div>
+            </Lead>
+            <ChildContent>
         <section class="ivx-filters">
             <div class="ivx-field" style="width:140px">
                 <label for="ivx-f-doc">Doc number</label>
@@ -120,15 +134,15 @@
                                 OnChanged="ApplyFilter" Caption="Filter by fiscal status"
                                 AriaLabel="Filter by fiscal status" Placeholder="All fiscal states" />
             </div>
-            <div class="ivx-field" style="width:140px">
+            <div class="ivx-field nmb-half" style="width:140px">
                 <label for="ivx-f-from">From date</label>
                 <NocturneDateField Id="ivx-f-from" @bind-Date="fromDate" />
             </div>
-            <div class="ivx-field" style="width:140px">
+            <div class="ivx-field nmb-half" style="width:140px">
                 <label for="ivx-f-to">To date</label>
                 <NocturneDateField Id="ivx-f-to" @bind-Date="toDate" />
             </div>
-            <div class="ivx-filter-actions">
+            <div class="ivx-filter-actions nmb-wide">
                 <button type="button" class="ivx-btn ivx-btn-ghost" @onclick="ClearFilter" disabled="@isLoading">
                     Clear
                 </button>
@@ -137,6 +151,16 @@
                 </button>
             </div>
         </section>
+            </ChildContent>
+        </NocturneFilterSheet>
+
+        <div class="nmb-tabs" role="group" aria-label="Fiscal status">
+            @foreach (var tab in FiscalTabs)
+            {
+                <button type="button" aria-pressed="@((fiscalStatusFilter ?? string.Empty) == tab.Value ? "true" : "false")"
+                        disabled="@isLoading" @onclick="() => PickFiscalTab(tab.Value)">@tab.Label</button>
+            }
+        </div>
 
         <section class="ivx-card">
 
@@ -148,7 +172,7 @@
                     ? $"Select all {knownCount:N0} not fiscalised"
                     : "Select all not fiscalised";
             }
-            <div class="ivx-toolbar">
+            <div class="ivx-toolbar nmb-wide">
                 @if (selectedForFiscalisation.Count > 0)
                 {
                     <span class="ivx-range">@selectedForFiscalisation.Count.ToString("N0") selected</span>
@@ -190,8 +214,13 @@
                 </div>
             </div>
 
+            @if (scanLimitReached)
+            {
+                <p class="ivx-scan nmb-only">Newest @ScanLimit.ToString("N0") matches checked. Narrow the dates or the customer to check the rest.</p>
+            }
+
             <div class="ivx-tablewrap">
-                <table class="ivx-table">
+                <table class="ivx-table nmb-list">
                     <thead>
                         <tr>
                             <th style="width:34px">
@@ -219,7 +248,7 @@
                         {
                             @for (var skeletonRow = 0; skeletonRow < 8; skeletonRow++)
                             {
-                                <tr>
+                                <tr class="nmb-loading">
                                     @for (var skeletonCell = 0; skeletonCell < 10; skeletonCell++)
                                     {
                                         <td><div class="ivx-skel"></div></td>
@@ -242,20 +271,20 @@
                                                    @onchange="e => ToggleSelection(invoice, e)" />
                                         }
                                     </td>
-                                    <td>
-                                        <button type="button" class="ivx-link" @onclick="() => ViewInvoice(invoice.DocEntry)">
+                                    <td class="nmb-ref">
+                                        <button type="button" class="ivx-link nmb-opens" @onclick="() => ViewInvoice(invoice.DocEntry)">
                                             #@invoice.DocNum
                                         </button>
                                     </td>
-                                    <td>
+                                    <td class="nmb-title">
                                         <span class="ivx-cust">
                                             <span class="ivx-cust-name">@invoice.CardName</span>
                                             <span class="ivx-cust-code">@invoice.CardCode</span>
                                         </span>
                                     </td>
-                                    <td class="ivx-date">@FormatDate(invoice.DocDate)</td>
-                                    <td class="ivx-date">@FormatDate(invoice.DocDueDate)</td>
-                                    <td>
+                                    <td class="ivx-date nmb-when">@FormatDate(invoice.DocDate)</td>
+                                    <td class="ivx-date nmb-note"><span class="nmb-only">Due&nbsp;</span>@FormatDate(invoice.DocDueDate)</td>
+                                    <td class="nmb-state">
                                         @if (unresolvedDocEntries.Contains(invoice.DocEntry))
                                         {
                                             <span class="ivx-fiscal"
@@ -276,7 +305,7 @@
                                     </td>
                                     <td class="ivx-curr">@invoice.DocCurrency</td>
                                     <td class="ivx-num">@invoice.VatSum.ToString("N2")</td>
-                                    <td class="ivx-num">@invoice.DocTotal.ToString("N2")</td>
+                                    <td class="ivx-num nmb-figure"><span class="nmb-only">@invoice.DocCurrency&nbsp;</span>@invoice.DocTotal.ToString("N2")</td>
                                     <td>
                                         <span class="ivx-rowactions">
                                             @if (CanFiscalize(invoice) || IsInvoiceFiscalizeBusy(invoice.DocEntry))
@@ -325,9 +354,9 @@
                 </div>
             }
 
-            <div class="ivx-foot">
+            <div class="ivx-foot nmb-foot">
                 <span class="ivx-foot-range">@RangeLabel</span>
-                <span class="ivx-pagesize">
+                <span class="ivx-pagesize nmb-wide">
                     <span>Rows</span>
                     <NocturneSelect Class="nsel-sm nsel-end nsel-up" Options="PageSizeSelectOptions"
                                     @bind-Value="_pageSize" OnChanged="OnPageSizeChanged"
@@ -354,19 +383,41 @@
 @if (selectedInvoice != null && !showCreateCreditNoteModal && !showExistingCreditNotesModal)
 {
     var fiscalQrCodeImageSrc = BuildFiscalQrCodeImageSrc(selectedInvoice.FiscalQrCode);
-    <div class="ivx-overlay">
+    <div class="ivx-overlay nmb-overlay">
         <div class="ivx-scrim" @onclick="CloseModal"></div>
-        <aside class="ivx-drawer" aria-label="Invoice detail">
-            <div class="ivx-drawer-head">
+        <aside class="ivx-drawer nmb-drawer" aria-label="Invoice detail">
+            <div class="ivx-drawer-head nmb-drawer-head">
                 <h2 class="ivx-drawer-title">
                     <i class="ph ph-receipt" aria-hidden="true"></i>Invoice #@selectedInvoice.DocNum
                 </h2>
+                <span class="nmb-only">
+                    <span class="nmb-tools">
+                        <button type="button" class="ivx-btn ivx-btn-ghost" disabled="@isPdfLoading"
+                                aria-label="Download PDF" @onclick="DownloadInvoicePdf">@(isPdfLoading ? "Preparing…" : "PDF")</button>
+                        <button type="button" class="ivx-btn ivx-btn-ghost" disabled="@isPdfLoading"
+                                @onclick="PrintInvoicePdf">Print</button>
+                    </span>
+                </span>
                 <button type="button" class="ivx-btn ivx-btn-ghost ivx-btn-icon" title="Close"
                         aria-label="Close details" @onclick="CloseModal">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
                 </button>
             </div>
-            <div class="ivx-drawer-body">
+            <div class="ivx-drawer-body nmb-drawer-body">
+                <div class="nmb-only">
+                    <div class="nmb-lead">
+                        <span class="ivx-fiscal" title="@GetFiscalTitle(selectedInvoice)">
+                            <span class="ivx-dot @GetFiscalDotClass(selectedInvoice)" aria-hidden="true"></span>
+                            <span class="ivx-fiscal-text @GetFiscalTextClass(selectedInvoice)">
+                                @(unresolvedDocEntries.Contains(selectedInvoice.DocEntry) ? "Unresolved" : GetFiscalStatusText(selectedInvoice))
+                            </span>
+                        </span>
+                        <div class="nmb-lead-total">@selectedInvoice.DocCurrency @selectedInvoice.DocTotal.ToString("N2")</div>
+                        <div class="nmb-lead-name">@selectedInvoice.CardName</div>
+                        <div class="nmb-lead-code">@selectedInvoice.CardCode</div>
+                    </div>
+                </div>
+
 
                 @if (existingCreditNotes?.HasExistingCreditNotes == true)
                 {
@@ -387,12 +438,12 @@
                     </div>
                 }
 
-                <div class="ivx-grid">
-                    <div>
+                <div class="ivx-grid nmb-facts">
+                    <div class="nmb-wide">
                         <div class="ivx-dt">Customer</div>
                         <div class="ivx-dd">@selectedInvoice.CardName</div>
                     </div>
-                    <div>
+                    <div class="nmb-wide">
                         <div class="ivx-dt">Customer code</div>
                         <div class="ivx-dd">@selectedInvoice.CardCode</div>
                     </div>
@@ -408,11 +459,11 @@
                         <div class="ivx-dt">Doc entry</div>
                         <div class="ivx-dd">@selectedInvoice.DocEntry</div>
                     </div>
-                    <div>
+                    <div class="nmb-wide">
                         <div class="ivx-dt">Currency</div>
                         <div class="ivx-dd">@selectedInvoice.DocCurrency</div>
                     </div>
-                    <div>
+                    <div class="nmb-wide">
                         <div class="ivx-dt">Fiscal status</div>
                         <div class="ivx-dd">
                             <span class="ivx-fiscal" title="@GetFiscalTitle(selectedInvoice)">
@@ -468,8 +519,8 @@
                 {
                     <div>
                         <div class="ivx-sect"><i class="ph ph-list-bullets" aria-hidden="true"></i>Invoice lines</div>
-                        <div class="ivx-linescroll">
-                            <table class="ivx-lines">
+                        <div class="ivx-linescroll nmb-lines">
+                            <table class="ivx-lines nmb-list">
                                 <thead>
                                     <tr>
                                         <th>#</th>
@@ -487,15 +538,15 @@
                                     {
                                         <tr>
                                             <td>@line.LineNum</td>
-                                            <td><span class="ivx-cust-name">@line.ItemCode</span></td>
-                                            <td>@line.ItemDescription</td>
-                                            <td>@line.WarehouseCode</td>
-                                            <td class="ivx-num">@QuantityDisplay.Format(line.Quantity, line.UoMCode)</td>
+                                            <td class="nmb-ref"><span class="ivx-cust-name">@line.ItemCode</span></td>
+                                            <td class="nmb-title">@line.ItemDescription</td>
+                                            <td class="nmb-state">@line.WarehouseCode</td>
+                                            <td class="ivx-num nmb-when">@QuantityDisplay.Format(line.Quantity, line.UoMCode)<span class="nmb-only">&nbsp;at @line.UnitPrice.ToString("N2")</span></td>
                                             <td class="ivx-num">@line.UnitPrice.ToString("N2")</td>
                                             @* Up to six decimals so a special-price discount reads the same here as in
                                                SAP (5.714286%), without the trailing zeros a six-scale decimal prints raw *@
-                                            <td class="ivx-num">@line.DiscountPercent.ToString("0.0####")%</td>
-                                            <td class="ivx-num">@line.LineTotal.ToString("N2")</td>
+                                            <td class="ivx-num @(line.DiscountPercent == 0 ? null : "nmb-note")">@line.DiscountPercent.ToString("0.0####")%<span class="nmb-only">&nbsp;off</span></td>
+                                            <td class="ivx-num nmb-figure">@line.LineTotal.ToString("N2")</td>
                                         </tr>
                                     }
                                 </tbody>
@@ -521,9 +572,18 @@
                                       DocNum="@selectedInvoice.DocNum"
                                       CardCode="@selectedInvoice.CardCode"
                                       CardName="@selectedInvoice.CardName" />
+
+                <div class="nmb-only">
+                    <div class="nmb-more">
+                        <AuthorizeView Roles="Admin" Context="phoneCancelAuth">
+                            <button type="button" class="ivx-btn ivx-btn-bad" @onclick="OpenCancelInvoiceModal"
+                                    disabled="@IsSelectedInvoiceFullyCredited()">Cancel invoice</button>
+                        </AuthorizeView>
+                    </div>
+                </div>
             </div>
-            <div class="ivx-drawer-foot">
-                <button type="button" class="ivx-btn ivx-btn-secondary" disabled="@isPdfLoading" @onclick="DownloadInvoicePdf">
+            <div class="ivx-drawer-foot nmb-drawer-foot">
+                <button type="button" class="ivx-btn ivx-btn-secondary nmb-wide" disabled="@isPdfLoading" @onclick="DownloadInvoicePdf">
                     @if (isPdfLoading)
                     {
                         <span class="ivx-spin" aria-hidden="true"></span>
@@ -534,7 +594,7 @@
                         <span>Download PDF</span>
                     }
                 </button>
-                <button type="button" class="ivx-btn ivx-btn-secondary" disabled="@isPdfLoading" @onclick="PrintInvoicePdf">
+                <button type="button" class="ivx-btn ivx-btn-secondary nmb-wide" disabled="@isPdfLoading" @onclick="PrintInvoicePdf">
                     Print
                 </button>
                 <AuthorizeView Roles="@UserRoles.InvoicingRoles" Context="creditNoteAuth">
@@ -548,12 +608,19 @@
                    Admin carries; the page also admits Cashier and Manager, so the role gate here is
                    what keeps them from meeting a button the API will refuse. *@
                 <AuthorizeView Roles="Admin" Context="cancelAuth">
-                    <button type="button" class="ivx-btn ivx-btn-bad" @onclick="OpenCancelInvoiceModal"
+                    <button type="button" class="ivx-btn ivx-btn-bad nmb-wide" @onclick="OpenCancelInvoiceModal"
                             disabled="@IsSelectedInvoiceFullyCredited()">
                         <i class="ph ph-prohibit" aria-hidden="true"></i>Cancel invoice
                     </button>
                 </AuthorizeView>
-                <button type="button" class="ivx-btn ivx-btn-secondary" @onclick="CloseModal">Close</button>
+                @if (CanFiscalize(selectedInvoice) || IsInvoiceFiscalizeBusy(selectedInvoice.DocEntry))
+                {
+                    <AuthorizeView Roles="@UserRoles.InvoicingRoles" Context="phoneFiscaliseAuth">
+                        <button type="button" class="ivx-btn ivx-btn-primary nmb-cta nmb-only" disabled="@IsFiscalisingAny"
+                                @onclick="() => FiscalizeInvoiceAsync(selectedInvoice)">@(IsInvoiceFiscalizeBusy(selectedInvoice.DocEntry) ? "Fiscalising…" : "Fiscalise")</button>
+                    </AuthorizeView>
+                }
+                <button type="button" class="ivx-btn ivx-btn-secondary nmb-wide" @onclick="CloseModal">Close</button>
             </div>
         </aside>
     </div>
@@ -561,9 +628,9 @@
 
 @if (showExistingCreditNotesModal && existingCreditNotes != null)
 {
-    <div class="ivx-overlay">
+    <div class="ivx-overlay nmb-overlay">
         <div class="ivx-dialog-wrap" @onclick="() => showExistingCreditNotesModal = false">
-            <div class="ivx-dialog is-wide" role="dialog" aria-modal="true" aria-labelledby="ivx-cnlist-title"
+            <div class="ivx-dialog is-wide nmb-dialog" role="dialog" aria-modal="true" aria-labelledby="ivx-cnlist-title"
                  @onclick:stopPropagation="true">
                 <div class="ivx-dialog-head">
                     <h2 class="ivx-dialog-title" id="ivx-cnlist-title">
@@ -580,8 +647,8 @@
                         <span class="ivx-dt">Active total credited</span>
                         @GetActiveCreditedAmount().ToString("N2") @selectedInvoice?.DocCurrency
                     </div>
-                    <div class="ivx-linescroll">
-                        <table class="ivx-lines">
+                    <div class="ivx-linescroll nmb-lines">
+                        <table class="ivx-lines nmb-list">
                             <thead>
                                 <tr>
                                     <th>Credit note #</th>
@@ -596,24 +663,24 @@
                                 @foreach (var creditNote in existingCreditNotes.CreditNotes)
                                 {
                                     <tr>
-                                        <td><span class="ivx-cust-name">@creditNote.CreditNoteNumber</span></td>
-                                        <td class="ivx-date">@creditNote.CreditNoteDate.ToString("dd MMM yyyy")</td>
-                                        <td><span class="ivx-tag">@creditNote.TypeName</span></td>
-                                        <td>
+                                        <td class="nmb-title"><span class="ivx-cust-name">@creditNote.CreditNoteNumber</span></td>
+                                        <td class="ivx-date nmb-when">@creditNote.CreditNoteDate.ToString("dd MMM yyyy")</td>
+                                        <td class="nmb-ref"><span class="ivx-tag">@creditNote.TypeName</span></td>
+                                        <td class="nmb-state">
                                             <span class="ivx-fiscal">
                                                 <span class="ivx-dot @GetCreditNoteDotClass(creditNote.Status)" aria-hidden="true"></span>
                                                 <span class="ivx-fiscal-text">@creditNote.StatusName</span>
                                             </span>
                                         </td>
-                                        <td>@TruncateText(creditNote.Reason, 30)</td>
-                                        <td class="ivx-num">@creditNote.DocTotal.ToString("N2")</td>
+                                        <td class="nmb-note">@TruncateText(creditNote.Reason, 30)</td>
+                                        <td class="ivx-num nmb-figure">@creditNote.DocTotal.ToString("N2")</td>
                                     </tr>
                                 }
                             </tbody>
                         </table>
                     </div>
                 </div>
-                <div class="ivx-dialog-actions">
+                <div class="ivx-dialog-actions nmb-dialog-foot">
                     <button type="button" class="ivx-btn ivx-btn-secondary"
                             @onclick="() => showExistingCreditNotesModal = false">Close</button>
                 </div>
@@ -626,9 +693,9 @@
 <AuthorizeView Roles="@UserRoles.InvoicingRoles" Context="creditNoteModalAuth">
     @if (showCreateCreditNoteModal && selectedInvoice != null)
     {
-        <div class="ivx-overlay">
+        <div class="ivx-overlay nmb-overlay">
             <div class="ivx-dialog-wrap">
-                <div class="ivx-dialog is-wide" role="dialog" aria-modal="true" aria-labelledby="ivx-cnnew-title"
+                <div class="ivx-dialog is-wide nmb-dialog" role="dialog" aria-modal="true" aria-labelledby="ivx-cnnew-title"
                      @onclick:stopPropagation="true">
 
                     @if (isCreatingCreditNote)
@@ -685,8 +752,15 @@
 
                         <div>
                             <div class="ivx-sect"><i class="ph ph-list-checks" aria-hidden="true"></i>Select items to credit</div>
-                            <div class="ivx-linescroll">
-                                <table class="ivx-cnlines">
+                            <div class="nmb-only">
+                                <label class="ivx-pickall">
+                                    <input class="ivx-check" type="checkbox" @bind="selectAllLines"
+                                           @bind:after="ToggleAllLines" disabled="@isCreatingCreditNote" />
+                                    <span>Select all lines</span>
+                                </label>
+                            </div>
+                            <div class="ivx-linescroll nmb-lines">
+                                <table class="ivx-cnlines nmb-list">
                                     <thead>
                                         <tr>
                                             <th style="width:34px">
@@ -708,23 +782,25 @@
                                             @foreach (var line in creditNoteLines)
                                             {
                                                 <tr class="@(line.IsSelected ? null : "is-off")">
-                                                    <td>
-                                                        <input class="ivx-check" type="checkbox"
-                                                               aria-label="Credit @line.ItemCode" @bind="line.IsSelected"
-                                                               disabled="@isCreatingCreditNote" />
+                                                    <td class="nmb-pick">
+                                                        <label>
+                                                            <input class="ivx-check" type="checkbox"
+                                                                   aria-label="Credit @line.ItemCode" @bind="line.IsSelected"
+                                                                   disabled="@isCreatingCreditNote" />
+                                                        </label>
                                                     </td>
-                                                    <td><span class="ivx-cust-name">@line.ItemCode</span></td>
-                                                    <td>@line.ItemDescription</td>
-                                                    <td class="ivx-num">@line.OriginalQuantity</td>
-                                                    <td class="ivx-num">
-                                                        <input class="ivx-input ivx-qty" type="number" min="0"
+                                                    <td class="nmb-ref"><span class="ivx-cust-name">@line.ItemCode</span></td>
+                                                    <td class="nmb-title">@line.ItemDescription</td>
+                                                    <td class="ivx-num nmb-when">@line.OriginalQuantity<span class="nmb-only">&nbsp;at @line.UnitPrice.ToString("N2")</span></td>
+                                                    <td class="ivx-num nmb-note">
+                                                        <span class="nmb-only">Credit&nbsp;</span><input class="ivx-input ivx-qty" type="number" min="0"
                                                                max="@line.OriginalQuantity" step="0.01"
                                                                aria-label="Credit quantity for @line.ItemCode"
                                                                @bind="line.CreditQuantity"
                                                                disabled="@(!line.IsSelected || isCreatingCreditNote)" />
                                                     </td>
                                                     <td class="ivx-num">@line.UnitPrice.ToString("N2")</td>
-                                                    <td class="ivx-num">
+                                                    <td class="ivx-num nmb-figure">
                                                         @((line.IsSelected ? line.CreditQuantity * line.UnitPrice : 0).ToString("N2"))
                                                     </td>
                                                 </tr>
@@ -741,10 +817,10 @@
                             </div>
                         </div>
                     </div>
-                    <div class="ivx-dialog-actions">
+                    <div class="ivx-dialog-actions nmb-dialog-foot">
                         <button type="button" class="ivx-btn ivx-btn-secondary" disabled="@isCreatingCreditNote"
                                 @onclick="() => showCreateCreditNoteModal = false">Cancel</button>
-                        <button type="button" class="ivx-btn ivx-btn-primary" @onclick="CreateCreditNote"
+                        <button type="button" class="ivx-btn ivx-btn-primary nmb-cta" @onclick="CreateCreditNote"
                                 disabled="@(isCreatingCreditNote || string.IsNullOrWhiteSpace(creditNoteReason) || !HasSelectedLines())">
                             @if (isCreatingCreditNote)
                             {
@@ -767,9 +843,9 @@
 <AuthorizeView Roles="Admin" Context="cancelModalAuth">
     @if (showCancelInvoiceModal && selectedInvoice != null)
     {
-        <div class="ivx-overlay">
+        <div class="ivx-overlay nmb-overlay">
             <div class="ivx-dialog-wrap">
-                <div class="ivx-dialog" role="dialog" aria-modal="true" aria-labelledby="ivx-cancel-title"
+                <div class="ivx-dialog nmb-dialog" role="dialog" aria-modal="true" aria-labelledby="ivx-cancel-title"
                      @onclick:stopPropagation="true">
 
                     @if (isCancellingInvoice)
@@ -860,7 +936,7 @@
                                       disabled="@isCancellingInvoice"></textarea>
                         </div>
                     </div>
-                    <div class="ivx-dialog-actions">
+                    <div class="ivx-dialog-actions nmb-dialog-foot">
                         <button type="button" class="ivx-btn ivx-btn-secondary" disabled="@isCancellingInvoice"
                                 @onclick="CloseCancelInvoiceModal">Keep invoice</button>
                         <button type="button" class="ivx-btn ivx-btn-bad" @onclick="CancelInvoice"
@@ -886,9 +962,9 @@
 <AuthorizeView Roles="@UserRoles.InvoicingRoles" Context="bulkFiscaliseAuth">
     @if (showBulkFiscaliseDialog)
     {
-        <div class="ivx-overlay">
+        <div class="ivx-overlay nmb-overlay">
             <div class="ivx-dialog-wrap">
-                <div class="ivx-dialog" role="dialog" aria-modal="true" aria-labelledby="ivx-bulkfiscal-title"
+                <div class="ivx-dialog nmb-dialog" role="dialog" aria-modal="true" aria-labelledby="ivx-bulkfiscal-title"
                      @onclick:stopPropagation="true">
 
                     @if (isBulkFiscalising)
@@ -933,7 +1009,7 @@
                             @BulkTotalsLabel
                         </div>
                     </div>
-                    <div class="ivx-dialog-actions">
+                    <div class="ivx-dialog-actions nmb-dialog-foot">
                         <button type="button" class="ivx-btn ivx-btn-secondary" disabled="@isBulkFiscalising"
                                 @onclick="CloseBulkFiscaliseDialog">Cancel</button>
                         <button type="button" class="ivx-btn ivx-btn-primary" disabled="@isBulkFiscalising"
@@ -949,7 +1025,7 @@
 
 @if (!string.IsNullOrEmpty(creditNoteMessage))
 {
-    <div class="ivx-overlay">
+    <div class="ivx-overlay nmb-overlay">
         <div class="ivx-toast @(creditNoteSuccess ? null : "is-bad")" role="status">
             <i class="ph @(creditNoteSuccess ? "ph-check-circle" : "ph-warning-octagon")" aria-hidden="true"></i>
             <div class="ivx-toast-body">@creditNoteMessage</div>
@@ -966,6 +1042,14 @@
 
     private static readonly NocturneSelectOption<int>[] PageSizeSelectOptions =
         PageSizeOptions.Select(s => new NocturneSelectOption<int>(s, s.ToString())).ToArray();
+
+    // The quick filters a phone shows above the list.
+    private static readonly NocturneSelectOption<string>[] FiscalTabs =
+    [
+        new(string.Empty, "All"),
+        new("Fiscalised", "Fiscalised"),
+        new("Not Fiscalised", "Not fiscalised")
+    ];
 
     private static readonly NocturneSelectOption<string>[] FiscalFilterOptions =
     [
@@ -1026,6 +1110,7 @@
     // The page on screen; the API pages.
     private int displayPage = 1;
     private string _searchString = string.Empty;
+    private bool filtersOpen;
 
     /// <summary>
     /// Opens the page filtered to one invoice, with its detail open. Mobile Orders links here from the
@@ -1276,6 +1361,22 @@
         displayPage = 1;
         await LoadInvoices();
         StateHasChanged();
+    }
+
+    /// <summary>
+    /// The filters set in the sheet a phone opens. The search is not counted: its box stays on the
+    /// page.
+    /// </summary>
+    private int ActiveFilterCount =>
+        (docNumSearch.HasValue ? 1 : 0)
+        + (string.IsNullOrWhiteSpace(customerCode) ? 0 : 1)
+        + (string.IsNullOrEmpty(fiscalStatusFilter) ? 0 : 1)
+        + (fromDate.HasValue || toDate.HasValue ? 1 : 0);
+
+    private Task PickFiscalTab(string status)
+    {
+        fiscalStatusFilter = status;
+        return ApplyFilter();
     }
 
     private async Task ApplyFilter()
