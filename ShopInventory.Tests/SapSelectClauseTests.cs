@@ -41,6 +41,7 @@ public class SapSelectClauseTests
         { "PurchaseInvoiceSelect", "Document" },
         { "CustomerInvoiceSelect", "Document" },
         { "CustomerInvoiceWithLinesSelect", "Document" },
+        { "PodInvoiceHeaderSelect", "Document" },
         { "PagedInvoiceSelect", "Document" },
         { "PagedInvoiceWithLinesSelect", "Document" },
         { "CreditNoteSelect", "Document" },

@@ -71,9 +71,6 @@ public static class MobileOrderDocumentBuilder
             <head>
             <meta charset="utf-8">
             <title>{Html(documentTitle)} — {Html(OrganisationName)}</title>
-            <link rel="preconnect" href="https://fonts.googleapis.com">
-            <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-            <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
             <style>{DocumentStyles}</style>
             </head>
             <body>
@@ -394,7 +391,27 @@ public static class MobileOrderDocumentBuilder
     // ── Styles ──────────────────────────────────────────────────────────────────
 
     /// <summary>Shared with <see cref="MarketBreakageDocumentBuilder"/>, so the two printed documents read as one family.</summary>
+    /// <remarks>
+    /// Inter is declared here rather than linked: printReportHtml opens the print dialog after 300 ms, and a
+    /// stylesheet still on its way would leave the page blank. The addresses resolve against the page printing it.
+    /// </remarks>
     internal const string DocumentStyles = """
+        @font-face {
+          font-family: "Inter";
+          font-weight: 400 600;
+          font-display: swap;
+          src: url("/lib/fonts/inter-v21-latin-ext.woff2") format("woff2");
+          unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+        }
+
+        @font-face {
+          font-family: "Inter";
+          font-weight: 400 600;
+          font-display: swap;
+          src: url("/lib/fonts/inter-v21-latin.woff2") format("woff2");
+          unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+        }
+
         :root {
           --mod-ground: #f3f5fe;      /* Nocturne neutral-100 */
           --mod-line: #cfd3e5;        /* neutral-300 */

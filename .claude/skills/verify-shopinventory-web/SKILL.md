@@ -168,8 +168,8 @@ Proof standards for this app:
 **Things a headless screenshot lies about**, most inherited from
 `.claude/skills/nocturne-dropdowns-and-dates/references/verifying.md`:
 
-- **Icon glyphs that have not arrived.** Bootstrap Icons is a webfont from
-  jsDelivr (`App.razor`), so a shot taken before it lands renders every
+- **Icon glyphs that have not arrived.** Bootstrap Icons is a webfont
+  (`wwwroot/lib/bootstrap-icons`), so a shot taken before it lands renders every
   `<i class="bi …">` as an empty box — indistinguishable from an icon name that
   does not exist. Do not go hunting for the wrong class name: ask the page with
   `document.fonts.check('16px "bootstrap-icons"')`, and wait on

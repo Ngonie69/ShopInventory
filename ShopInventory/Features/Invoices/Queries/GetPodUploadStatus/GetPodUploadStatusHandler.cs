@@ -614,8 +614,10 @@ public sealed class GetPodUploadStatusHandler(
         }
 
         var excludedCardCodes = PodExclusions.ExcludedCardCodes.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // Without lines, like the invoices they join: GetCrateInvoiceDocEntriesFromSapAsync finds the crate
+        // invoices among them with one query, and asking SAP for the lines here cost about 70 ms each.
         var linkedInvoicesByDocEntry = missingDocEntries.Count > 0
-            ? await sapClient.GetInvoiceHeadersByDocEntriesAsync(missingDocEntries, cancellationToken)
+            ? await sapClient.GetPodInvoiceHeadersAsync(missingDocEntries, cancellationToken)
             : [];
         var linkedInvoicesByDocNum = missingDocNums.Count > 0
             ? await sapClient.GetInvoicesByDocNumsAsync(missingDocNums, cancellationToken)

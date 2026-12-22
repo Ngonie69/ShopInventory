@@ -199,7 +199,17 @@ public interface ISAPServiceLayerClient
     Task UpdateInvoiceFieldsAsync(
         int docEntry, IReadOnlyDictionary<string, string> fields, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The named invoices with their lines. SAP takes about 70 ms an invoice to read lines, so a caller
+    /// that only needs the header asks <see cref="GetPodInvoiceHeadersAsync"/> instead.
+    /// </summary>
     Task<List<Invoice>> GetInvoiceHeadersByDocEntriesAsync(IEnumerable<int> docEntries, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The named invoices as the POD report lists them, and no lines: the same header fields
+    /// <see cref="GetInvoiceHeadersByDateRangeAsync"/> reads for the invoices inside the report's dates.
+    /// </summary>
+    Task<List<Invoice>> GetPodInvoiceHeadersAsync(IEnumerable<int> docEntries, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// What sending an invoice to its customer needs to know about it, and no lines: who it is for,
