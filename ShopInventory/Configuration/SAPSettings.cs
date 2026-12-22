@@ -185,6 +185,7 @@ public class SAPSettings
         ["WHS_BATCHES"] = new() { MaxConcurrentReads = 2 },
         ["DSK_INV_COST_RANGE"] = new() { MaxConcurrentReads = 2 },
         ["STOCK_QTY"] = new() { MaxConcurrentReads = 2 },
+        ["VAN_INV_LINES"] = new() { MaxConcurrentReads = 2 },
     };
 
     /// <summary>

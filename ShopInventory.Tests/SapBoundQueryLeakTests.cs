@@ -237,6 +237,48 @@ public class SapBoundQueryLeakTests
         Assert.Empty(sap.ExecutedQueries);
     }
 
+    [Fact]
+    public async Task Every_van_shares_one_invoice_lines_object_and_its_lines_come_back_by_invoice()
+    {
+        var sap = new RecordingServiceLayer
+        {
+            Rows = """
+                [
+                  {"DocEntry":10,"LineNum":0,"ItemCode":"MOZ","Dscription":"Mozzarella 1kg","Quantity":"3.000000","PriceBefDi":"8.000000","Price":"7.500000","LineTotal":"22.500000","TotalFrgn":"0.000000"},
+                  {"DocEntry":10,"LineNum":1,"ItemCode":"FET","Dscription":"Feta 500g","Quantity":"2.000000","PriceBefDi":"5.000000","Price":"5.000000","LineTotal":"10.000000","TotalFrgn":"0.000000"},
+                  {"DocEntry":12,"LineNum":0,"ItemCode":"MOZ","Dscription":"Mozzarella 1kg","Quantity":"10.000000","PriceBefDi":"200.000000","Price":"200.000000","LineTotal":"66.670000","TotalFrgn":"2000.000000"}
+                ]
+                """
+        };
+        var client = CreateClient(sap);
+
+        var lines = await client.GetVanInvoiceLinesAsync("VAN009", 10, 12);
+        await client.GetVanInvoiceLinesAsync("VAN004", 40, 90);
+
+        Assert.Equal(["VAN_INV_LINES"], sap.CreatedCodes);
+        Assert.Contains("cardCode='VAN009'", sap.ExecutedQueries[0], StringComparison.Ordinal);
+        Assert.Contains("docEntryStart='10'", sap.ExecutedQueries[0], StringComparison.Ordinal);
+        Assert.Contains("docEntryEnd='12'", sap.ExecutedQueries[0], StringComparison.Ordinal);
+
+        Assert.Equal([10, 12], lines.Keys);
+        Assert.Equal([(0, "MOZ"), (1, "FET")], lines[10].Select(line => (line.LineNum, line.ItemCode!)));
+        var first = lines[10][0];
+        Assert.Equal(("Mozzarella 1kg", 3m, 8m, 7.5m, 22.5m), (first.ItemDescription, first.Quantity, first.UnitPrice, first.Price, first.LineTotal));
+        Assert.Equal((66.67m, 2000m), (lines[12][0].LineTotal, lines[12][0].RowTotalFC));
+    }
+
+    /// <summary>A join is what this SAP is slow on, and a bare decimal is what a worker can hang on.</summary>
+    [Fact]
+    public void The_invoice_lines_statement_reads_one_table_and_every_amount_as_text()
+    {
+        var sql = SAPServiceLayerClient.VanInvoiceLinesSql;
+
+        Assert.DoesNotContain("JOIN", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.All(
+            new[] { "Quantity", "PriceBefDi", "Price", "LineTotal", "TotalFrgn" },
+            column => Assert.Contains($"LEFT(T0.\"{column}\", 40) AS \"{column}\"", sql));
+    }
+
     private static SAPServiceLayerClient CreateClient(RecordingServiceLayer sap)
     {
         var httpClient = new HttpClient(sap)

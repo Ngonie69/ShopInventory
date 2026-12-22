@@ -665,7 +665,8 @@ hand at 10:44.
 `SAPStuckReadHandler`, outside the breaker and `SAPConcurrencyHandler`) lets at most
 `SAP:ReadFamilies:<family>:MaxConcurrentReads` (2) reads of each family reach SAP at once, from one
 process-wide `SapReadFamilyGate`. The families are `STK_ITEMS`, `WHS_BATCHES`, `DSK_INV_COST_RANGE`
-and `STOCK_QTY`; a query code belongs to a family when it is the name or starts with the name and an
+and `STOCK_QTY`, joined on 2026-12-22 by `VAN_INV_LINES` (a van's invoice lines, which fall back to the
+documents when refused); a query code belongs to a family when it is the name or starts with the name and an
 underscore. `0`, or leaving a family out, turns its limit off.
 
 - **A read SAP is presumed to be still working on keeps its slot** for the §7b hold
