@@ -1,0 +1,42 @@
+@inject IJSRuntime JS
+@inject ILogger<NavFinder> Logger
+
+@* "Find a page" at the head of the phone's menu: an administrator's runs to 17
+   sections, which on a phone is several screens of scrolling.
+
+   The matching is done in the browser, over the links the menu has already drawn
+   for this user (navFinder in app.js). NavMenu's rows are markup rather than a
+   list, each inside the role gates that decide it, so filtering what was rendered
+   is what keeps this from needing a second copy of the menu and its gates. It
+   marks rows with a data attribute, which Blazor neither sets nor clears. *@
+
+<div class="kf-nav-finder">
+    <label class="visually-hidden" for="nav-finder">Find a page</label>
+    <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
+    <input id="nav-finder" type="search" placeholder="Find a page" autocomplete="off" enterkeyhint="go" />
+</div>
+<p id="nav-finder-none" class="kf-nav-finder-none" role="status" hidden>No page matches that.</p>
+
+@code {
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            await JS.InvokeVoidAsync("navFinder.init", "nav-finder", "nav-finder-none");
+        }
+        catch (JSException ex)
+        {
+            // The menu still works without it. A browser holding an older app.js must not lose
+            // its circuit over a search box.
+            Logger.LogWarning(ex, "Could not start the menu's page finder");
+        }
+    }
+
+    // Drawn once: a later render would put the status line's `hidden` back over the script's.
+    protected override bool ShouldRender() => false;
+}

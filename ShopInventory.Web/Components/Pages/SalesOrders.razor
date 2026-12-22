@@ -23,7 +23,7 @@
    the glyph is their whole label, so a font that fails to load would leave them
    reading as dead controls. *@
 
-<div class="sox">
+<div class="sox nmb-page">
 
     <header class="sox-head">
         <div class="sox-shell">
@@ -38,9 +38,11 @@
                 <span class="sox-count">@totalCount.ToString("N0") orders</span>
                 <AuthorizeView Roles="Admin,Cashier" Context="createAccess">
                     <Authorized>
-                        <a class="sox-btn sox-btn-primary" href="/sales-orders/create">
-                            <i class="ph ph-plus" aria-hidden="true"></i>New sales order
-                        </a>
+                        <div class="nmb-actionbar">
+                            <a class="sox-btn sox-btn-primary nmb-cta" href="/sales-orders/create">
+                                <i class="ph ph-plus" aria-hidden="true"></i>New sales order
+                            </a>
+                        </div>
                     </Authorized>
                 </AuthorizeView>
             </div>
@@ -67,7 +69,7 @@
            first tile, which reads the server's count, is a true total. *@
         @if (orders?.Any() == true)
         {
-            <section class="sox-stats" aria-label="Order counts">
+            <section class="sox-stats nmb-wide" aria-label="Order counts">
                 <div class="sox-stat">
                     <span class="sox-stat-mark" aria-hidden="true"><i class="ph ph-shopping-cart"></i></span>
                     <div>
@@ -101,45 +103,67 @@
             </section>
         }
 
-        <section class="sox-filters">
-            <div class="sox-field" style="width:150px">
-                <label for="sox-f-number">Order number</label>
-                <input id="sox-f-number" class="sox-input sox-input-num" type="text" placeholder="e.g. SO-001"
-                       @bind="orderNumberFilter" @bind:event="oninput" @onkeydown="HandleFilterKeyDown" />
-            </div>
-            <div class="sox-field" style="width:190px">
-                <label for="sox-f-customer">Customer</label>
-                <input id="sox-f-customer" class="sox-input" type="text" placeholder="Customer code"
-                       @bind="customerFilter" @bind:event="oninput" @onkeydown="HandleFilterKeyDown" />
-            </div>
-            <div class="sox-field" style="width:160px">
-                <label for="sox-f-status">Status</label>
-                <NocturneSelect Id="sox-f-status" Class="nsel-block" TValue="string"
-                                Options="StatusFilterOptions" @bind-Value="statusFilter"
-                                Caption="Filter by status" AriaLabel="Filter by status"
-                                Placeholder="All statuses" />
-            </div>
-            <div class="sox-field" style="width:140px">
-                <label for="sox-f-from">From date</label>
-                <NocturneDateField Id="sox-f-from" @bind-Date="fromDate" />
-            </div>
-            <div class="sox-field" style="width:140px">
-                <label for="sox-f-to">To date</label>
-                <NocturneDateField Id="sox-f-to" @bind-Date="toDate" />
-            </div>
-            <div class="sox-filter-actions">
-                <button type="button" class="sox-btn sox-btn-ghost" @onclick="ClearFilter" disabled="@isLoading">
-                    Clear
-                </button>
-                <button type="button" class="sox-btn sox-btn-secondary" @onclick="ApplyFilter" disabled="@isLoading">
-                    <i class="ph ph-magnifying-glass" aria-hidden="true"></i>@(isLoading ? "Searching…" : "Search")
-                </button>
-            </div>
-        </section>
+        <NocturneFilterSheet Title="Filter sales orders" ApplyText="Show orders" @bind-Open="filtersOpen"
+                             ActiveCount="ActiveFilterCount" Busy="isLoading"
+                             OnApply="ApplyFilter" OnClear="ClearFilter">
+            <Lead>
+                <div class="nfs-search">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg>
+                    <input class="nfs-search-input" type="search" placeholder="Order number" aria-label="Order number"
+                           autocomplete="off" enterkeyhint="search"
+                           @bind="orderNumberFilter" @bind:event="oninput" @onkeydown="HandleFilterKeyDown" />
+                </div>
+            </Lead>
+            <ChildContent>
+            <section class="sox-filters">
+                <div class="sox-field nmb-wide" style="width:150px">
+                    <label for="sox-f-number">Order number</label>
+                    <input id="sox-f-number" class="sox-input sox-input-num" type="text" placeholder="e.g. SO-001"
+                           @bind="orderNumberFilter" @bind:event="oninput" @onkeydown="HandleFilterKeyDown" />
+                </div>
+                <div class="sox-field" style="width:190px">
+                    <label for="sox-f-customer">Customer</label>
+                    <input id="sox-f-customer" class="sox-input" type="text" placeholder="Customer code"
+                           @bind="customerFilter" @bind:event="oninput" @onkeydown="HandleFilterKeyDown" />
+                </div>
+                <div class="sox-field" style="width:160px">
+                    <label for="sox-f-status">Status</label>
+                    <NocturneSelect Id="sox-f-status" Class="nsel-block" TValue="string"
+                                    Options="StatusFilterOptions" @bind-Value="statusFilter"
+                                    Caption="Filter by status" AriaLabel="Filter by status"
+                                    Placeholder="All statuses" />
+                </div>
+                <div class="sox-field nmb-half" style="width:140px">
+                    <label for="sox-f-from">From date</label>
+                    <NocturneDateField Id="sox-f-from" @bind-Date="fromDate" />
+                </div>
+                <div class="sox-field nmb-half" style="width:140px">
+                    <label for="sox-f-to">To date</label>
+                    <NocturneDateField Id="sox-f-to" @bind-Date="toDate" />
+                </div>
+                <div class="sox-filter-actions nmb-wide">
+                    <button type="button" class="sox-btn sox-btn-ghost" @onclick="ClearFilter" disabled="@isLoading">
+                        Clear
+                    </button>
+                    <button type="button" class="sox-btn sox-btn-secondary" @onclick="ApplyFilter" disabled="@isLoading">
+                        <i class="ph ph-magnifying-glass" aria-hidden="true"></i>@(isLoading ? "Searching…" : "Search")
+                    </button>
+                </div>
+            </section>
+            </ChildContent>
+        </NocturneFilterSheet>
+
+        <div class="nmb-tabs" role="group" aria-label="Status">
+            @foreach (var tab in StatusTabs)
+            {
+                <button type="button" aria-pressed="@((statusFilter ?? string.Empty) == tab.Value ? "true" : "false")"
+                        disabled="@isLoading" @onclick="() => PickStatusTab(tab.Value)">@tab.Label</button>
+            }
+        </div>
 
         <section class="sox-card">
 
-            <div class="sox-toolbar">
+            <div class="sox-toolbar nmb-wide">
                 <span class="sox-range">@RangeLabel</span>
                 <span class="sox-hint">
                     <i class="ph ph-cursor-click" aria-hidden="true"></i>Open an order for its lines and actions
@@ -147,7 +171,7 @@
             </div>
 
             <div class="sox-tablewrap">
-                <table class="sox-table">
+                <table class="sox-table nmb-list">
                     <thead>
                         <tr>
                             <th>Doc entry</th>
@@ -167,7 +191,7 @@
                         {
                             @for (var skeletonRow = 0; skeletonRow < 8; skeletonRow++)
                             {
-                                <tr>
+                                <tr class="nmb-loading">
                                     @for (var skeletonCell = 0; skeletonCell < 10; skeletonCell++)
                                     {
                                         <td><div class="sox-skel"></div></td>
@@ -181,23 +205,24 @@
                             {
                                 <tr @key="order.Id" class="@(IsOrderActionBusy(order.Id) ? "is-busy" : null)">
                                     <td class="sox-docentry">@(order.SAPDocEntry?.ToString() ?? order.Id.ToString())</td>
-                                    <td>
-                                        <button type="button" class="sox-link" disabled="@IsOrderActionBusy(order.Id)"
+                                    <td class="nmb-ref">
+                                        <button type="button" class="sox-link nmb-opens" disabled="@IsOrderActionBusy(order.Id)"
                                                 @onclick="async () => await ViewOrder(order)">
                                             @(order.SAPDocNum?.ToString() ?? order.OrderNumber)
                                         </button>
                                     </td>
-                                    <td>
+                                    <td class="nmb-title">
                                         <span class="sox-cust">
                                             <span class="sox-cust-name">@order.CardName</span>
                                             <span class="sox-cust-code">@order.CardCode</span>
                                         </span>
                                     </td>
                                     <td class="sox-date">@order.OrderDate.ToString("dd MMM yyyy")</td>
-                                    <td class="sox-date @(order.DeliveryDate.HasValue ? null : "is-unset")">
-                                        @(order.DeliveryDate?.ToString("dd MMM yyyy") ?? "—")
+                                    <td class="sox-date nmb-when @(order.DeliveryDate.HasValue ? null : "is-unset")">
+                                        <span class="nmb-wide">@(order.DeliveryDate?.ToString("dd MMM yyyy") ?? "—")</span>
+                                        <span class="nmb-only">@(order.DeliveryDate is { } due ? $"Deliver {due:dd MMM}" : "No delivery date")</span>
                                     </td>
-                                    <td>
+                                    <td class="nmb-state">
                                         <span class="sox-status-wrap">
                                             <span class="sox-status">
                                                 <span class="sox-dot @GetStatusDotClass(order.Status)" aria-hidden="true"></span>
@@ -218,8 +243,8 @@
                                         </span>
                                     </td>
                                     <td class="sox-curr">@order.Currency</td>
-                                    <td class="sox-num">@order.DocTotal.ToString("N2")</td>
-                                    <td>
+                                    <td class="sox-num nmb-figure"><span class="nmb-only">@order.Currency&nbsp;</span>@order.DocTotal.ToString("N2")</td>
+                                    <td class="nmb-note">
                                         @if (order.IsSynced)
                                         {
                                             <span class="sox-sync">
@@ -229,7 +254,7 @@
                                         else
                                         {
                                             <span class="sox-sync is-pending">
-                                                <span class="sox-pip" aria-hidden="true"></span>Pending
+                                                <span class="sox-pip" aria-hidden="true"></span><span class="nmb-wide">Pending</span><span class="nmb-only">Not synced</span>
                                             </span>
                                         }
                                     </td>
@@ -378,7 +403,7 @@
 
             <div class="sox-foot">
                 <span class="sox-foot-range">@RangeLabel</span>
-                <span class="sox-pagesize">
+                <span class="sox-pagesize nmb-wide">
                     <span>Rows</span>
                     <NocturneSelect Class="nsel-sm nsel-end nsel-up" Options="PageSizeSelectOptions"
                                     @bind-Value="pageSize" OnChanged="OnPageSizeChanged"
@@ -413,14 +438,45 @@
                     <i class="ph ph-shopping-cart" aria-hidden="true"></i>
                     @selectedOrder.OrderNumber
                 </h2>
+                @* The foot's Edit and Print, moved up on a phone so the foot is left to the decision. *@
+                <span class="nmb-only">
+                    <span class="sox-head-tools">
+                        <AuthorizeView Roles="@UserRoles.SalesOrderEditRoles" Context="phoneEditAccess">
+                            @if (SalesOrderActions.CanEdit(selectedOrder))
+                            {
+                                <button type="button" class="sox-btn sox-btn-ghost" disabled="@IsOrderActionBusy(selectedOrder.Id)"
+                                        @onclick="() => NavigateToEdit(selectedOrder.Id)">Edit</button>
+                            }
+                        </AuthorizeView>
+                        <button type="button" class="sox-btn sox-btn-ghost" disabled="@isPdfLoading"
+                                @onclick="PrintSalesOrderPdf">@(isPdfLoading ? "Preparing…" : "Print")</button>
+                    </span>
+                </span>
                 <button type="button" class="sox-btn sox-btn-ghost sox-btn-icon" title="Close"
                         aria-label="Close details" @onclick="CloseDrawer">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
                 </button>
             </div>
             <div class="sox-drawer-body">
+                <div class="nmb-only">
+                    <div class="sox-lead">
+                        <div class="sox-status-wrap">
+                            <span class="sox-status">
+                                <span class="sox-dot @GetStatusDotClass(selectedOrder.Status)" aria-hidden="true"></span>
+                                <span class="sox-status-text @GetStatusTextClass(selectedOrder.Status)">@selectedOrder.StatusName</span>
+                            </span>
+                            @if (selectedOrder.IsPostingToSap)
+                            {
+                                <span class="sox-tag">Posting to SAP</span>
+                            }
+                        </div>
+                        <div class="sox-lead-total">@selectedOrder.Currency @selectedOrder.DocTotal.ToString("N2")</div>
+                        <div class="sox-lead-name">@selectedOrder.CardName</div>
+                        <div class="sox-lead-code">@selectedOrder.CardCode</div>
+                    </div>
+                </div>
                 <div class="sox-grid">
-                    <div>
+                    <div class="nmb-wide">
                         <div class="sox-dt">Customer</div>
                         <div class="sox-dd">@selectedOrder.CardCode — @selectedOrder.CardName</div>
                     </div>
@@ -432,7 +488,7 @@
                         <div class="sox-dt">Delivery date</div>
                         <div class="sox-dd">@(selectedOrder.DeliveryDate?.ToString("dd MMM yyyy") ?? "Not set")</div>
                     </div>
-                    <div>
+                    <div class="nmb-wide">
                         <div class="sox-dt">Status</div>
                         <div class="sox-dd">
                             <span class="sox-status">
@@ -447,7 +503,7 @@
                             }
                         </div>
                     </div>
-                    <div>
+                    <div class="nmb-wide">
                         <div class="sox-dt">Currency</div>
                         <div class="sox-dd">@selectedOrder.Currency</div>
                     </div>
@@ -511,7 +567,7 @@
                     <div>
                         <div class="sox-sect"><i class="ph ph-list-bullets" aria-hidden="true"></i>Order lines</div>
                         <div class="sox-linescroll">
-                            <table class="sox-lines">
+                            <table class="sox-lines nmb-list">
                                 <thead>
                                     <tr>
                                         <th>Item</th>
@@ -525,11 +581,11 @@
                                     @foreach (var line in selectedOrder.Lines)
                                     {
                                         <tr>
-                                            <td><span class="sox-cust-name">@line.ItemCode</span></td>
-                                            <td>@line.ItemDescription</td>
-                                            <td class="sox-num">@QuantityDisplay.Format(line.Quantity, line.UoMCode)</td>
+                                            <td class="nmb-ref"><span class="sox-cust-name">@line.ItemCode</span></td>
+                                            <td class="nmb-title">@line.ItemDescription</td>
+                                            <td class="sox-num nmb-when">@QuantityDisplay.Format(line.Quantity, line.UoMCode)<span class="nmb-only">&nbsp;at @line.UnitPrice.ToString("N2")</span></td>
                                             <td class="sox-num">@line.UnitPrice.ToString("N2")</td>
-                                            <td class="sox-num">@line.LineTotal.ToString("N2")</td>
+                                            <td class="sox-num nmb-figure">@line.LineTotal.ToString("N2")</td>
                                         </tr>
                                     }
                                 </tbody>
@@ -552,12 +608,62 @@
                         </div>
                     </div>
                 }
+
+                @* What a row's icons do on a desktop, where the drawer has never carried them. A
+                   phone's rows have no icons, so this is where they are — behind the same gates as
+                   there. Delete asks first: a row's bin is aimed at, this is under a thumb. *@
+                <div class="nmb-only">
+                    <div class="sox-more">
+                        @if (selectedOrder.Status == SalesOrderStatus.Approved && selectedOrder.InvoiceId == null)
+                        {
+                            <AuthorizeView Roles="Admin,Cashier" Context="phoneConvertAccess">
+                                <button type="button" class="sox-btn sox-btn-secondary" disabled="@IsOrderActionBusy(selectedOrder.Id)"
+                                        @onclick="() => OpenConvertDialog(selectedOrder)">Convert to invoice</button>
+                            </AuthorizeView>
+                        }
+                        @if (!selectedOrder.IsSynced)
+                        {
+                            <AuthorizeView Roles="@UserRoles.SalesOrderEditRoles" Context="phoneWorkAccess">
+                                @if (SalesOrderActions.CanCancel(selectedOrder))
+                                {
+                                    <button type="button" class="sox-btn sox-btn-secondary" disabled="@IsOrderActionBusy(selectedOrder.Id)"
+                                            @onclick="() => CancelOrder(selectedOrder.Id)">Cancel order</button>
+                                }
+                                @if (SalesOrderActions.CanRestoreToDraft(selectedOrder))
+                                {
+                                    <button type="button" class="sox-btn sox-btn-secondary" disabled="@IsOrderActionBusy(selectedOrder.Id)"
+                                            @onclick="() => RestoreOrderToDraft(selectedOrder.Id)">Back to draft</button>
+                                }
+                                <AuthorizeView Roles="Admin" Context="phoneDeleteAccess">
+                                    @if (SalesOrderActions.CanDelete(selectedOrder))
+                                    {
+                                        @if (deleteAskedFor == selectedOrder.Id)
+                                        {
+                                            <div class="sox-ask" role="group" aria-label="Confirm delete">
+                                                <p>Delete @selectedOrder.OrderNumber? It cannot be brought back.</p>
+                                                <button type="button" class="sox-btn sox-btn-secondary" disabled="@IsOrderActionBusy(selectedOrder.Id)"
+                                                        @onclick="() => deleteAskedFor = null">Keep it</button>
+                                                <button type="button" class="sox-btn sox-btn-bad" disabled="@IsOrderActionBusy(selectedOrder.Id)"
+                                                        @onclick="() => DeleteOrder(selectedOrder.Id)">Delete order</button>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <button type="button" class="sox-btn sox-btn-bad" disabled="@IsOrderActionBusy(selectedOrder.Id)"
+                                                    @onclick="() => deleteAskedFor = selectedOrder.Id">Delete order</button>
+                                        }
+                                    }
+                                </AuthorizeView>
+                            </AuthorizeView>
+                        }
+                    </div>
+                </div>
             </div>
             <div class="sox-drawer-foot">
                 <AuthorizeView Roles="@UserRoles.SalesOrderEditRoles" Context="drawerActionsAccess">
                     @if (SalesOrderActions.CanEdit(selectedOrder))
                     {
-                        <button type="button" class="sox-btn sox-btn-secondary"
+                        <button type="button" class="sox-btn sox-btn-secondary nmb-wide"
                                 disabled="@IsOrderActionBusy(selectedOrder.Id)"
                                 @onclick="() => NavigateToEdit(selectedOrder.Id)">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z"></path></svg>Edit
@@ -581,7 +687,7 @@
                     }
                     @if (SalesOrderActions.CanApprove(selectedOrder))
                     {
-                        <button type="button" class="sox-btn sox-btn-primary"
+                        <button type="button" class="sox-btn sox-btn-primary nmb-cta"
                                 disabled="@IsOrderActionBusy(selectedOrder.Id)"
                                 @onclick="() => OpenApprovalModal(selectedOrder)">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"></path></svg>Review &amp; approve
@@ -589,7 +695,7 @@
                     }
                     @if (selectedOrder.Status == SalesOrderStatus.Approved && !selectedOrder.IsSynced && !selectedOrder.IsPostingToSap)
                     {
-                        <button type="button" class="sox-btn sox-btn-primary"
+                        <button type="button" class="sox-btn sox-btn-primary nmb-cta"
                                 disabled="@IsOrderActionBusy(selectedOrder.Id)"
                                 @onclick="() => PostOrderToSAP(selectedOrder.Id)">
                             @if (IsOrderActionBusy(selectedOrder.Id, OrderActionType.PostToSap))
@@ -604,7 +710,7 @@
                         </button>
                     }
                 </AuthorizeView>
-                <button type="button" class="sox-btn sox-btn-secondary" disabled="@isPdfLoading"
+                <button type="button" class="sox-btn sox-btn-secondary nmb-wide" disabled="@isPdfLoading"
                         @onclick="PrintSalesOrderPdf">
                     @if (isPdfLoading)
                     {
@@ -616,7 +722,7 @@
                         <span>Print</span>
                     }
                 </button>
-                <button type="button" class="sox-btn sox-btn-secondary" @onclick="CloseDrawer">Close</button>
+                <button type="button" class="sox-btn sox-btn-secondary nmb-wide" @onclick="CloseDrawer">Close</button>
             </div>
         </aside>
     </div>
@@ -884,6 +990,16 @@
         new(((int)SalesOrderStatus.Rejected).ToString(), "Rejected", "bad")
     ];
 
+    // The quick filters a phone shows above the list: the statuses an order spends its life in. The
+    // rest are in the filter sheet.
+    private static readonly NocturneSelectOption<string>[] StatusTabs =
+    [
+        new(string.Empty, "All"),
+        new(((int)SalesOrderStatus.Pending).ToString(), "Pending"),
+        new(((int)SalesOrderStatus.Approved).ToString(), "Approved"),
+        new(((int)SalesOrderStatus.Fulfilled).ToString(), "Fulfilled")
+    ];
+
     private List<SalesOrderDto>? orders;
     private SalesOrderDto? selectedOrder;
     private SalesOrderDto? approvalOrder;
@@ -915,6 +1031,10 @@
     private string? sourceFilter = "";
     private DateTime? fromDate;
     private DateTime? toDate;
+
+    // Phone only: the filter sheet, and the order whose Delete has been pressed once.
+    private bool filtersOpen;
+    private int? deleteAskedFor;
 
     // Pagination — the server pages this list, so a page change is a refetch.
     private int currentPage = 1;
@@ -953,7 +1073,7 @@
         using var pageReads = PageReads.Bind(PageLifetime);
         pageSize = AppSettings.PageSize;
         // Default date range to current month so SAP queries are always date-filtered
-        fromDate = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+        fromDate = DefaultFromDate;
         toDate = DateTime.Today;
         await LoadOrders();
         await AuditService.LogAsync(AuditActions.ViewSalesOrders, "SalesOrder", null);
@@ -1030,8 +1150,26 @@
         }
     }
 
+    private static DateTime DefaultFromDate => new(DateTime.Today.Year, DateTime.Today.Month, 1);
+
+    /// <summary>
+    /// The filters a phone keeps in its sheet that are set to something. Order number is not
+    /// counted: its box stays on the page.
+    /// </summary>
+    private int ActiveFilterCount =>
+        (string.IsNullOrWhiteSpace(customerFilter) ? 0 : 1)
+        + (string.IsNullOrEmpty(statusFilter) ? 0 : 1)
+        + (fromDate == DefaultFromDate && toDate == DateTime.Today ? 0 : 1);
+
+    private Task PickStatusTab(string status)
+    {
+        statusFilter = status;
+        return ApplyFilter();
+    }
+
     private async Task ApplyFilter()
     {
+        filtersOpen = false;
         currentPage = 1;
         await LoadOrders();
     }
@@ -1041,7 +1179,7 @@
         orderNumberFilter = null;
         customerFilter = null;
         statusFilter = null;
-        fromDate = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+        fromDate = DefaultFromDate;
         toDate = DateTime.Today;
         currentPage = 1;
         await LoadOrders();
@@ -1075,6 +1213,8 @@
         if (!TryBeginOrderAction(order.Id, OrderActionType.View))
             return;
 
+        deleteAskedFor = null;
+
         // Show drawer immediately with list data (header info)
         selectedOrder = order;
         StateHasChanged();
@@ -1102,6 +1242,7 @@
 
     private void CloseDrawer()
     {
+        deleteAskedFor = null;
         selectedOrder = null;
     }
 
@@ -1591,6 +1732,8 @@
             {
                 Snackbar.Add("Order deleted successfully.", Severity.Success);
                 await AuditService.LogAsync(AuditActions.DeleteSalesOrder, "SalesOrder", id.ToString());
+                if (selectedOrder?.Id == id)
+                    CloseDrawer();
                 await LoadOrders();
             }
             else

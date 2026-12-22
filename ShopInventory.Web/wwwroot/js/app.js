@@ -169,6 +169,66 @@ window.dashboardSearch = {
     }
 };
 
+// The menu's "Find a page" box (NavFinder.razor). Works on the links NavMenu drew, so it can only
+// find a page this user can open. State is held in data attributes: Blazor owns `class` and `hidden`
+// on these elements and would write over either.
+window.navFinder = {
+    init: function (inputId, emptyId) {
+        const input = document.getElementById(inputId);
+        const empty = document.getElementById(emptyId);
+        const menu = input && input.closest('.mud-drawer') && input.closest('.mud-drawer').querySelector('.nav-sidebar');
+        if (!menu) {
+            return;
+        }
+
+        const show = function (element, visible) {
+            element.toggleAttribute('data-find-miss', !visible);
+        };
+
+        const run = function () {
+            const words = input.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+            const finding = words.length > 0;
+            menu.toggleAttribute('data-finding', finding);
+
+            let hits = 0;
+            menu.querySelectorAll('.nav-group-items').forEach(function (group) {
+                const heading = document.getElementById(group.getAttribute('aria-labelledby'));
+                const section = heading ? heading.textContent.toLowerCase() : '';
+                let groupHits = 0;
+                group.querySelectorAll('a.snav-link').forEach(function (link) {
+                    const text = section + ' ' + link.textContent.toLowerCase();
+                    const hit = words.every(function (word) { return text.includes(word); });
+                    show(link, hit);
+                    groupHits += hit ? 1 : 0;
+                });
+                if (heading) {
+                    show(heading, groupHits > 0);
+                }
+                hits += groupHits;
+            });
+            if (empty) {
+                empty.hidden = !finding || hits > 0;
+            }
+        };
+
+        input.addEventListener('input', run);
+        input.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter' && input.value.trim()) {
+                const first = menu.querySelector('a.snav-link:not([data-find-miss])');
+                if (first) {
+                    first.click();
+                }
+            }
+        });
+        menu.addEventListener('click', function (event) {
+            if (event.target.closest('a.snav-link') && input.value) {
+                input.value = '';
+                run();
+            }
+        });
+    }
+};
+
 window.dashboardProfile = {
     detailsId: null,
     pointerHandler: null,

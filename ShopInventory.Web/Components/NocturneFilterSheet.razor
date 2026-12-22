@@ -1,0 +1,145 @@
+@* A page's filter bar, folded away on a phone.
+
+   Above 700px this component is not there: its wrappers are `display: contents`
+   and its own controls are hidden, so the page's filter section lays out exactly
+   as it did. Below that the section moves into a sheet that rises from the bottom
+   of the screen, opened by a button that says how many filters are set.
+
+   One copy of the controls serves both. A second, phone-only set would mean two
+   inputs bound to one field and two elements with one id.
+
+   Lead is what stays on the page beside the button on a phone — a search box,
+   usually. It is not drawn on a desktop, where the filter section has it already;
+   mark the section's own copy `nmb-wide` so the sheet does not repeat it.
+
+   Styles are in wwwroot/css/nocturne-mobile.css under `nfs-`. *@
+
+<div class="nfs @(Open ? "is-open" : null)">
+    <div class="nfs-bar">
+        @Lead
+        <button type="button" class="nfs-open" @ref="_opener" aria-haspopup="dialog"
+                aria-expanded="@(Open ? "true" : "false")" @onclick="OpenAsync">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"></path></svg>
+            <span>Filters</span>
+            @if (ActiveCount > 0)
+            {
+                <span class="nfs-count"><span class="visually-hidden">, set: </span>@ActiveCount</span>
+            }
+        </button>
+    </div>
+
+    @if (Open)
+    {
+        <div class="nfs-scrim" @onclick="CloseAsync"></div>
+    }
+
+    <div class="nfs-panel" @ref="_panel" tabindex="-1" role="@(Open ? "dialog" : null)"
+         aria-modal="@(Open ? "true" : null)" aria-label="@(Open ? Title : null)" @onkeydown="OnKeyDownAsync">
+        <div class="nfs-head">
+            <h2>@Title</h2>
+            <button type="button" class="nfs-close" aria-label="Close filters" @onclick="CloseAsync">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+            </button>
+        </div>
+        <div class="nfs-body">
+            @ChildContent
+        </div>
+        <div class="nfs-foot">
+            <button type="button" class="nfs-clear" disabled="@Busy" @onclick="ClearAsync">Clear</button>
+            <button type="button" class="nfs-apply" disabled="@Busy" @onclick="ApplyAsync">@ApplyText</button>
+        </div>
+    </div>
+</div>
+
+@code {
+    /// <summary>The page's filter section, as it stands on a desktop.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Drawn beside the button on a phone, and nowhere else.</summary>
+    [Parameter]
+    public RenderFragment? Lead { get; set; }
+
+    /// <summary>
+    /// Whether the sheet is up. Bind it when a filter can be applied from inside the page's own
+    /// section — Enter in a text box — so the page can put the sheet away.
+    /// </summary>
+    [Parameter]
+    public bool Open { get; set; }
+
+    [Parameter]
+    public EventCallback<bool> OpenChanged { get; set; }
+
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "Filters";
+
+    [Parameter]
+    public string ApplyText { get; set; } = "Show results";
+
+    /// <summary>How many filters differ from the page's defaults.</summary>
+    [Parameter]
+    public int ActiveCount { get; set; }
+
+    [Parameter]
+    public bool Busy { get; set; }
+
+    [Parameter]
+    public EventCallback OnApply { get; set; }
+
+    [Parameter]
+    public EventCallback OnClear { get; set; }
+
+    private ElementReference _opener;
+    private ElementReference _panel;
+    private bool _wasOpen;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_wasOpen == Open)
+        {
+            return;
+        }
+
+        // Into the sheet when it opens, so Escape reaches it, and back to the button when it
+        // shuts, however it was shut.
+        _wasOpen = Open;
+        try
+        {
+            await (Open ? _panel : _opener).FocusAsync(preventScroll: true);
+        }
+        catch (JSException)
+        {
+            // The page moved on before this render committed; there is nothing to focus.
+        }
+    }
+
+    private Task OpenAsync() => SetOpenAsync(true);
+
+    private Task CloseAsync() => SetOpenAsync(false);
+
+    private async Task ApplyAsync()
+    {
+        await CloseAsync();
+        await OnApply.InvokeAsync();
+    }
+
+    private async Task ClearAsync()
+    {
+        await CloseAsync();
+        await OnClear.InvokeAsync();
+    }
+
+    private Task OnKeyDownAsync(KeyboardEventArgs args) =>
+        Open && args.Key == "Escape" ? CloseAsync() : Task.CompletedTask;
+
+    private async Task SetOpenAsync(bool open)
+    {
+        if (Open == open)
+        {
+            return;
+        }
+
+        Open = open;
+        await OpenChanged.InvokeAsync(open);
+    }
+}
