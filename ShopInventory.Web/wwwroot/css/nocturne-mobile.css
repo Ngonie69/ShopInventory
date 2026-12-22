@@ -1,0 +1,591 @@
+/* ==========================================================================
+   Nocturne on a phone — the pieces every staff page shares
+
+   Everything here takes effect at 699.98px and below, the width the shell itself
+   treats as a phone (nocturne-shell.css), and does nothing above it. A page opts
+   in piece by piece, on the markup it already has:
+
+     nmb-page       on the page root: finger-sized fields and dropdowns
+     nmb-list       on a table: each row becomes a tappable three-line entry
+     nmb-tabs       a row of quick filters
+     nmb-actionbar  round the page's main action: pins it to the bottom edge
+     nmb-only       drawn on a phone alone
+     nmb-wide       drawn everywhere but a phone
+
+   and NocturneFilterSheet.razor, under `nfs-`, which folds a filter bar away.
+
+   Restyling the markup rather than drawing a second, phone-only copy is the point:
+   a second copy means every action wired twice, and the two drift.
+
+   Colours come straight from nocturne-tokens.css, so both schemes follow the root
+   and there is no dark block here. This sheet is last in the late bundle because
+   it has to land after the page sheets it adjusts. Selectors that contend with one
+   repeat their own class to out-specify it; a page sheet's `.sox .sox-btn` is two
+   classes deep.
+   ========================================================================== */
+
+/* ── Off, until a phone ────────────────────────────────────────────────── */
+
+.nfs,
+.nfs-panel,
+.nfs-body {
+    display: contents;
+}
+
+.nfs-bar,
+.nfs-head,
+.nfs-foot,
+.nfs-scrim,
+.nmb-tabs,
+.nmb-only.nmb-only.nmb-only {
+    display: none;
+}
+
+.nmb-actionbar {
+    display: contents;
+}
+
+@media (max-width: 699.98px) {
+
+    .nmb-wide.nmb-wide.nmb-wide {
+        display: none;
+    }
+
+    .nmb-only.nmb-only.nmb-only {
+        display: revert;
+    }
+
+    /* ── Page ──────────────────────────────────────────────────────────── */
+    /* 44px is the smallest target a finger hits reliably, and 16px the smallest
+       type iOS will focus without zooming the page. */
+    .nmb-page.nmb-page {
+        --ndf-h: 44px;
+        --ndf-pad-x: 12px;
+        --ndf-fs: 16px;
+        --nsel-h: 44px;
+        --nsel-pad-x: 12px;
+        --nsel-fs: 16px;
+    }
+
+    /* The page to the edges: the shell's container otherwise shows its own ground
+       as a frame round the page's, and spends 18px a side on it. */
+    html body .staff-container.kf-container:has(> .nmb-page) {
+        padding: 14px 16px 0 !important;
+        background: var(--noct-bg);
+    }
+
+    /* app.css insets every page wrapper a little further on a phone. */
+    html body .kf-container > .nmb-page.nmb-page {
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+    }
+
+    .nmb-page .ndf .ndf-input.ndf-input {
+        padding-right: 46px;
+    }
+
+    .nmb-page .ndf .ndf-cal.ndf-cal {
+        top: 0;
+        right: 0;
+        width: 44px;
+        height: 44px;
+    }
+
+    .nmb-page .ndf .ndf-step,
+    .nmb-page .ndf .ndf-act {
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    .nmb-page .ndf .ndf-day {
+        min-height: 40px;
+        font-size: 15px;
+    }
+
+    .nmb-page .nsel .nsel-item {
+        min-height: 44px;
+        font-size: 15px;
+    }
+
+    /* ── Filter sheet ──────────────────────────────────────────────────── */
+
+    .nfs {
+        display: block;
+    }
+
+    .nfs-bar {
+        display: flex;
+        gap: 8px;
+    }
+
+    .nfs-search {
+        flex: 1 1 auto;
+        min-width: 0;
+        position: relative;
+    }
+
+    .nfs-search svg {
+        position: absolute;
+        top: 50%;
+        left: 12px;
+        width: 18px;
+        height: 18px;
+        transform: translateY(-50%);
+        fill: none;
+        stroke: var(--noct-mute-2);
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        pointer-events: none;
+    }
+
+    .nfs-bar .nfs-search input.nfs-search-input {
+        width: 100%;
+        height: 44px;
+        margin: 0;
+        padding: 0 12px 0 38px;
+        border: 1px solid var(--noct-field-edge);
+        border-radius: var(--noct-r-md);
+        background: var(--noct-surface);
+        color: var(--noct-ink);
+        font: 400 16px/1.3 'Inter', system-ui, sans-serif;
+        appearance: none;
+        -webkit-appearance: none;
+    }
+
+    .nfs-bar .nfs-search input.nfs-search-input::placeholder {
+        color: var(--noct-mute-2);
+        -webkit-text-fill-color: var(--noct-mute-2);
+        opacity: 1;
+    }
+
+    .nfs button {
+        font-family: 'Inter', system-ui, sans-serif;
+    }
+
+    .nfs-open {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        height: 44px;
+        padding: 0 13px;
+        border: 1px solid var(--noct-field-edge);
+        border-radius: var(--noct-r-md);
+        background: var(--noct-surface);
+        color: var(--noct-ink-2);
+        font-size: 14px;
+        font-weight: 500;
+    }
+
+    .nfs-open svg,
+    .nfs-close svg {
+        width: 18px;
+        height: 18px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+    }
+
+    .nfs-count {
+        min-width: 20px;
+        height: 20px;
+        padding: 0 6px;
+        border-radius: 10px;
+        background: var(--noct-box);
+        color: var(--noct-on-box);
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 20px;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* Under the top bar, like every overlay in this app: the page container is a
+       stacking context, so nothing inside it can cover the bar. */
+    .nfs-scrim {
+        display: block;
+        position: fixed;
+        inset: var(--kf-topbar-h, 54px) 0 0;
+        z-index: 9998;
+        background: var(--noct-scrim);
+    }
+
+    .nfs-panel {
+        display: none;
+    }
+
+    .nfs.is-open .nfs-panel {
+        position: fixed;
+        inset: auto 0 0;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        max-height: calc(100vh - var(--kf-topbar-h, 54px) - 12px);
+        max-height: calc(100dvh - var(--kf-topbar-h, 54px) - 12px);
+        border-radius: var(--noct-r-lg) var(--noct-r-lg) 0 0;
+        background: var(--noct-surface);
+        color: var(--noct-ink);
+        box-shadow: var(--noct-shadow-pop);
+        font-family: 'Inter', system-ui, sans-serif;
+        animation: nfs-rise .18s ease-out;
+    }
+
+    .nfs-panel:focus {
+        outline: none;
+    }
+
+    .nfs-head {
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 10px 6px 2px 16px;
+    }
+
+    .nfs-head h2 {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 600;
+        line-height: 1.3;
+        letter-spacing: -.01em;
+    }
+
+    .nfs-close {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        border: 0;
+        border-radius: var(--noct-r-md);
+        background: transparent;
+        color: var(--noct-ink-2);
+    }
+
+    .nfs-body {
+        display: block;
+        flex: 0 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 8px 16px 20px;
+    }
+
+    /* The page's own section, stacked: one field to a row, unless it asks for
+       half of one with nmb-half (a pair of dates). */
+    .nfs-body > * {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px 10px;
+        margin: 0;
+        padding: 0;
+    }
+
+    /* Page sheets size filter fields with inline widths for the desktop row. */
+    .nfs-body > * > * {
+        grid-column: 1 / -1;
+        width: auto !important;
+        min-width: 0;
+    }
+
+    .nfs-body > * > .nmb-half {
+        grid-column: auto;
+    }
+
+    /* A menu or a calendar opens in the flow and pushes the sheet taller. Hung
+       off its field as it is on a desktop, it would be cut off by the sheet's
+       own scroll. Relative rather than static, to stay above its veil. */
+    .nfs-body .nsel .nsel-menu.nsel-menu,
+    .nfs-body .ndf .ndf-pop {
+        position: relative;
+        inset: auto;
+        width: 100%;
+        max-width: none;
+        margin-top: 6px;
+        animation: none;
+    }
+
+    .nfs-body .ndf,
+    .nfs-body .nsel {
+        display: flex;
+        flex-wrap: wrap;
+    }
+
+    .nfs-body .nsel .nsel-btn {
+        flex: 1 0 100%;
+    }
+
+    .nfs-body > * > .nmb-half:has(.ndf-open) {
+        grid-column: 1 / -1;
+    }
+
+    .nfs-foot {
+        flex: none;
+        display: grid;
+        grid-template-columns: 1fr 2fr;
+        gap: 10px;
+        padding: 12px 16px calc(14px + env(safe-area-inset-bottom));
+        border-top: 1px solid var(--noct-divider);
+    }
+
+    .nfs-clear,
+    .nfs-apply {
+        height: 48px;
+        border: 1px solid var(--noct-field-edge);
+        border-radius: var(--noct-r-md);
+        background: transparent;
+        color: var(--noct-ink-2);
+        font-size: 15px;
+        font-weight: 500;
+    }
+
+    .nfs-apply {
+        border-color: transparent;
+        background: var(--noct-box);
+        color: var(--noct-on-box);
+        font-weight: 600;
+    }
+
+    .nfs button:disabled {
+        opacity: .5;
+    }
+
+    .nfs button:focus-visible,
+    .nfs-bar .nfs-search input.nfs-search-input:focus-visible,
+    .nmb-tabs button:focus-visible {
+        outline: 2px solid var(--noct-accent);
+        outline-offset: 2px;
+    }
+
+    /* ── Quick filters ─────────────────────────────────────────────────── */
+
+    .nmb-tabs {
+        display: flex;
+        gap: 6px;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .nmb-tabs button {
+        flex: 1 0 auto;
+        height: 44px;
+        padding: 0 10px;
+        border: 1px solid var(--noct-field-edge);
+        border-radius: var(--noct-r-md);
+        background: var(--noct-surface);
+        color: var(--noct-mute);
+        font: 500 14px/1 'Inter', system-ui, sans-serif;
+    }
+
+    .nmb-tabs button[aria-pressed="true"] {
+        border-color: var(--noct-accent);
+        background: rgba(var(--noct-accent-rgb), .13);
+        color: var(--noct-accent-text);
+    }
+
+    /* ── A table as a list ─────────────────────────────────────────────── */
+    /* Each row is a small grid of the cells that identify it:
+
+           title   figure
+           ref     when
+           state   note
+
+       A cell says which it is with a class; one that says nothing is left out.
+       What is left out must be reachable by opening the row. */
+
+    table.nmb-list.nmb-list {
+        display: block;
+        min-width: 0;
+        font-size: 14px;
+    }
+
+    table.nmb-list.nmb-list > thead {
+        display: none;
+    }
+
+    table.nmb-list.nmb-list > tbody {
+        display: block;
+    }
+
+    table.nmb-list.nmb-list > tbody > tr {
+        position: relative;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            "title figure"
+            "ref when"
+            "state note";
+        gap: 3px 12px;
+        align-items: baseline;
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--noct-rule);
+        background: none;
+    }
+
+    table.nmb-list.nmb-list > tbody > tr:last-child {
+        border-bottom: 0;
+    }
+
+    table.nmb-list.nmb-list > tbody > tr > td {
+        display: none;
+        width: auto;
+        min-width: 0;
+        padding: 0;
+        border: 0;
+        font-size: 13px;
+        line-height: 1.5;
+        text-align: left;
+        color: var(--noct-mute-2);
+    }
+
+    table.nmb-list.nmb-list > tbody > tr > td.nmb-title {
+        display: block;
+        grid-area: title;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--noct-ink);
+        font-size: 15px;
+        font-weight: 600;
+    }
+
+    table.nmb-list.nmb-list > tbody > tr > td.nmb-figure {
+        display: block;
+        grid-area: figure;
+        text-align: right;
+        color: var(--noct-ink);
+        font-size: 15px;
+        font-weight: 600;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+    }
+
+    table.nmb-list.nmb-list > tbody > tr > td.nmb-ref {
+        display: block;
+        grid-area: ref;
+    }
+
+    table.nmb-list.nmb-list > tbody > tr > td.nmb-when,
+    table.nmb-list.nmb-list > tbody > tr > td.nmb-note {
+        display: block;
+        text-align: right;
+        white-space: nowrap;
+    }
+
+    table.nmb-list.nmb-list > tbody > tr > td.nmb-when {
+        grid-area: when;
+    }
+
+    table.nmb-list.nmb-list > tbody > tr > td.nmb-state {
+        display: block;
+        grid-area: state;
+    }
+
+    table.nmb-list.nmb-list > tbody > tr > td.nmb-note {
+        grid-area: note;
+    }
+
+    /* The button that opens the row, stretched over all of it. The row itself
+       stays inert, so there is one target with one name. Static, because app.css
+       positions every button and the stretch would stop at the button's own box. */
+    .nmb-list .nmb-opens.nmb-opens {
+        position: static;
+        color: inherit;
+        font-weight: 500;
+        text-decoration: none;
+    }
+
+    .nmb-list .nmb-opens.nmb-opens::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+    }
+
+    .nmb-list .nmb-opens.nmb-opens:active::after {
+        background: var(--noct-press);
+    }
+
+    .nmb-list .nmb-opens.nmb-opens:focus-visible {
+        outline: none;
+    }
+
+    .nmb-list .nmb-opens.nmb-opens:focus-visible::after {
+        outline: 2px solid var(--noct-accent);
+        outline-offset: -2px;
+    }
+
+    /* A placeholder row while the list loads: two bars stand for the entry. */
+    table.nmb-list.nmb-list > tbody > tr.nmb-loading {
+        display: block;
+    }
+
+    table.nmb-list.nmb-list > tbody > tr.nmb-loading > td:nth-child(-n + 2) {
+        display: block;
+        padding: 6px 0;
+    }
+
+    table.nmb-list.nmb-list > tbody > tr.nmb-loading > td:nth-child(2) {
+        width: 60%;
+    }
+
+    /* Totals under a list of lines. The label cell spans the desktop columns;
+       here the two cells sit at either end. */
+    table.nmb-list.nmb-list > tfoot {
+        display: block;
+        padding: 8px 14px;
+    }
+
+    table.nmb-list.nmb-list > tfoot > tr {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        background: none;
+    }
+
+    table.nmb-list.nmb-list > tfoot > tr > td {
+        display: block;
+        padding: 3px 0;
+        font-size: 14px;
+    }
+
+    /* ── The page's main action ────────────────────────────────────────── */
+
+    .nmb-actionbar {
+        position: fixed;
+        inset: auto 0 0;
+        z-index: 29;
+        display: block;
+        padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+        border-top: 1px solid var(--noct-divider);
+        background: var(--noct-surface);
+    }
+
+    .nmb-actionbar .nmb-cta.nmb-cta.nmb-cta,
+    .nmb-cta.nmb-cta.nmb-cta.nmb-cta {
+        height: 48px;
+        border-color: transparent;
+        background: var(--noct-box);
+        color: var(--noct-on-box);
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: 0;
+    }
+
+    .nmb-actionbar .nmb-cta.nmb-cta.nmb-cta {
+        width: 100%;
+    }
+}
+
+@keyframes nfs-rise {
+    from {
+        transform: translateY(24px);
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .nfs.is-open .nfs-panel {
+        animation: none;
+    }
+}

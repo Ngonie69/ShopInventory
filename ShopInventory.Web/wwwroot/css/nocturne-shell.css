@@ -1209,4 +1209,224 @@ html body .kf-drawer .kf-sidebar-scroll .nav-section-toggle:focus-visible {
         margin-left: 0;
         padding-left: 0;
     }
+
+    /* A finger's worth of target for every control in the band. */
+    .kf-topbar .kf-icon-button,
+    .kf-topbar .kf-notification-button,
+    .kf-topbar .kf-theme-toggle {
+        flex: 0 0 44px;
+        height: 44px;
+        width: 44px;
+    }
+
+    .kf-topbar .kf-icon-button .ph,
+    .kf-topbar .kf-menu-toggle .ph {
+        font-size: 21px;
+    }
+
+    .kf-theme-toggle__icon {
+        height: 21px;
+        width: 21px;
+    }
+
+    .kf-notification-count {
+        right: 5px;
+        top: 5px;
+    }
+
+    .kf-topbar__actions {
+        gap: 0;
+    }
+
+    .kf-topbar__brand {
+        align-items: center;
+        display: inline-flex;
+        height: 44px;
+        justify-content: center;
+        min-width: 44px;
+    }
+
+    .kf-profile-menu > summary {
+        height: 44px;
+        justify-content: center;
+        padding: 0 8px;
+    }
+
+    .kf-profile-dropdown > a,
+    .kf-profile-dropdown > button {
+        font-size: 15px;
+        min-height: 44px;
+    }
+
+    /* The search field folds to its icon and opens across the band when it takes
+       focus. The input is there all along, clear and filling the icon's box, so
+       the tap that opens it is the tap that focuses it: focus moved by script
+       would not raise the keyboard on iOS. */
+    .kf-topbar {
+        position: relative;
+    }
+
+    .kf-search-shell {
+        flex: 0 0 44px;
+        margin-left: auto;
+        width: 44px;
+    }
+
+    .kf-topbar__actions {
+        margin-left: 0;
+    }
+
+    .kf-search-shell .kf-search {
+        background: transparent;
+        border: 0;
+        height: 44px;
+        justify-content: center;
+        padding: 0;
+        position: relative;
+    }
+
+    .kf-search > .ph {
+        color: var(--kfn-text-2);
+        font-size: 21px;
+    }
+
+    .kf-topbar .kf-search input {
+        cursor: pointer;
+        font-size: 16px;
+        height: 100%;
+        inset: 0;
+        opacity: 0;
+        position: absolute;
+        width: 100%;
+    }
+
+    .kf-search-shell:focus-within {
+        inset: 5px 8px;
+        max-width: none;
+        position: absolute;
+        width: auto;
+        z-index: 2;
+    }
+
+    .kf-search-shell:focus-within .kf-search {
+        background: var(--kfn-chrome);
+        border: 1px solid var(--kfn-accent-line);
+        gap: 10px;
+        padding: 0 12px;
+    }
+
+    .kf-topbar .kf-search-shell:focus-within input {
+        cursor: text;
+        opacity: 1;
+        position: static;
+    }
+}
+
+/* ---- The temporary drawer -----------------------------------
+   MainLayout draws this one up to MudBlazor's Md, so it is what a tablet gets as
+   well as a phone, and both are worked by finger. The desktop column keeps its
+   32px rows and the width the topbar's lead cell is matched to. */
+html body .staff-drawer-mobile.kf-drawer {
+    width: min(88vw, 320px) !important;
+}
+
+/* The drawer's own width less its border, or it scrolls sideways by the border. */
+html body .staff-drawer-mobile.kf-drawer .mud-drawer-content {
+    width: 100% !important;
+}
+
+html body .staff-drawer-mobile .mud-drawer-content,
+html body .staff-drawer-mobile .kf-sidebar-scroll {
+    overflow-x: hidden;
+}
+
+.kf-sidebar-brand .kf-sidebar-close {
+    flex: 0 0 44px;
+    height: 44px;
+    margin-right: -4px;
+    width: 44px;
+}
+
+.kf-nav-finder {
+    flex: none;
+    padding: 12px 12px 0;
+    position: relative;
+}
+
+.kf-nav-finder .ph {
+    color: var(--kfn-muted);
+    font-size: 18px;
+    left: 24px;
+    line-height: 1;
+    pointer-events: none;
+    position: absolute;
+    top: 25px;
+}
+
+/* Two classes and the element, to out-specify app.css's `.dark-theme input`. */
+.kf-drawer .kf-nav-finder input {
+    appearance: none;
+    -webkit-appearance: none;
+    background: var(--kfn-ground);
+    background-color: var(--kfn-ground);
+    border: 1px solid var(--kfn-line-strong);
+    border-radius: 8px;
+    color: var(--kfn-text);
+    font-family: inherit;
+    font-size: 16px;
+    height: 44px;
+    padding: 0 12px 0 38px;
+    width: 100%;
+}
+
+.kf-drawer .kf-nav-finder input::placeholder {
+    -webkit-text-fill-color: var(--kfn-muted);
+    color: var(--kfn-muted);
+    opacity: 1;
+}
+
+.kf-drawer .kf-nav-finder input:focus-visible {
+    outline: 2px solid var(--kfn-accent);
+    outline-offset: 1px;
+}
+
+.kf-nav-finder-none {
+    color: var(--kfn-text-3);
+    font-size: 14px;
+    margin: 0;
+    padding: 16px;
+}
+
+html body .staff-drawer-mobile .kf-sidebar-scroll .nav-section-toggle.nav-section-toggle {
+    color: var(--kfn-text) !important;
+    font-size: 14px !important;
+    letter-spacing: 0 !important;
+    min-height: 44px !important;
+    padding: 0 8px !important;
+    text-transform: none !important;
+}
+
+html body .staff-drawer-mobile .kf-sidebar-scroll .nav-section-label.admin-label.admin-label {
+    margin-top: 4px !important;
+}
+
+html body .staff-drawer-mobile .kf-sidebar-scroll .nav-section-caret.nav-section-caret {
+    font-size: 14px !important;
+}
+
+html body .staff-drawer-mobile .kf-sidebar-scroll .snav-link.snav-link {
+    align-items: center !important;
+    display: flex !important;
+    font-size: 15px !important;
+    min-height: 44px !important;
+}
+
+/* While the finder has something in it, every group is open to be looked through
+   and only what matched is drawn. */
+html body .kf-drawer .kf-sidebar-scroll .nav-sidebar[data-finding] .nav-group-items[hidden] {
+    display: flex !important;
+}
+
+html body .kf-drawer .kf-sidebar-scroll .nav-sidebar[data-finding] [data-find-miss] {
+    display: none !important;
 }

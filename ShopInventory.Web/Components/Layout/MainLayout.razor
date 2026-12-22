@@ -39,7 +39,7 @@
                     <i class="ph ph-x" aria-hidden="true"></i>
                 </button>
             </div>
-            <Sidebar />
+            <Sidebar ShowFinder="true" />
         </MudDrawer>
     }
     else
@@ -183,6 +183,8 @@
 
     protected override async Task OnInitializedAsync()
     {
+        NavigationManager.LocationChanged += OnLocationChanged;
+
         // Resolve the breakpoint before the first render rather than in OnAfterRender.
         // MudBlazor counts everything up to 1279.98px as MdAndDown, while the shell's
         // own media query only drops the drawer indent below 960px — so between those
@@ -600,8 +602,22 @@
         await InvokeAsync(StateHasChanged);
     }
 
+    // The temporary drawer lies over the page, so it has to go once a link in it has been followed.
+    // The desktop column is part of the page and stays.
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs args)
+    {
+        if (!_mobileDrawerOpen)
+        {
+            return;
+        }
+
+        _mobileDrawerOpen = false;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
     public async ValueTask DisposeAsync()
     {
+        NavigationManager.LocationChanged -= OnLocationChanged;
         ThemeService.OnThemeChanged -= OnThemeChanged;
         L.OnLanguageChanged -= OnLanguageChanged;
         NotificationHub.OnNotificationReceived -= OnRealTimeNotification;

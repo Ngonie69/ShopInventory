@@ -1,3 +1,16 @@
+@if (ShowFinder)
+{
+    <NavFinder />
+}
 <div class="kf-sidebar-scroll">
     <NavMenu />
 </div>
+
+@code {
+    /// <summary>
+    /// Whether to head the menu with "Find a page". The temporary drawer does; the desktop column
+    /// is on screen all the time and beside a search box of its own.
+    /// </summary>
+    [Parameter]
+    public bool ShowFinder { get; set; }
+}

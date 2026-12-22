@@ -194,6 +194,9 @@
     <!-- Gross profit cells and notes (GrossProfitCells), shared by every sales report. Own gpx-
          prefix, on nocturne-tokens.css. -->
     <StaffStylesheetLate Include="wwwroot/css/gross-profit.css" />
+    <!-- The phone layouts the staff pages share: the filter sheet, tables as lists, the pinned action.
+         Last on purpose — it adjusts the page sheets above. A new page sheet goes above this line. -->
+    <StaffStylesheetLate Include="wwwroot/css/nocturne-mobile.css" />
   </ItemGroup>
 
   <UsingTask TaskName="ConcatenateStylesheets" TaskFactory="RoslynCodeTaskFactory"
