@@ -12,7 +12,7 @@ namespace ShopInventory.IntegrationTests;
 /// with no base document, or that <c>PriceBefDi</c> is the Service Layer's <c>UnitPrice</c>. Read only, apart
 /// from the one query object (<c>VAN_INV_LINES</c>) the app itself uses.
 ///
-/// <para><c>VAN_CARD_CODES</c> names the vans, comma separated; name one that sells in ZiG.
+/// <para><c>scripts/Compare-VanInvoiceLines.ps1</c> runs it. <c>VAN_CARD_CODES</c> names the vans, comma separated; name one that sells in ZiG.
 /// <c>VAN_DAYS</c> is how many days back to read (7).</para>
 /// </remarks>
 [Collection("SAP")]
@@ -25,6 +25,7 @@ public class SapVanInvoiceLinesTests(SapClientFixture fixture, ITestOutputHelper
             .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         var days = int.TryParse(Environment.GetEnvironmentVariable("VAN_DAYS"), out var asked) ? asked : 7;
         var compared = 0;
+        var inOtherCurrencies = 0;
         var differences = new List<string>();
 
         foreach (var van in vans)
@@ -51,6 +52,7 @@ public class SapVanInvoiceLinesTests(SapClientFixture fixture, ITestOutputHelper
             foreach (var invoice in documents)
             {
                 compared++;
+                inOtherCurrencies += invoice.DocCurrency == "USD" ? 0 : 1;
                 var expected = Shown(invoice.DocumentLines);
                 var actual = Shown(queried.GetValueOrDefault(invoice.DocEntry));
                 if (!expected.SequenceEqual(actual))
@@ -58,6 +60,12 @@ public class SapVanInvoiceLinesTests(SapClientFixture fixture, ITestOutputHelper
                     differences.Add($"{van} invoice {invoice.DocNum}:\n  document {string.Join(" | ", expected)}\n  query    {string.Join(" | ", actual)}");
                 }
             }
+        }
+
+        output.WriteLine($"compared {compared} invoices, {inOtherCurrencies} not in USD, {differences.Count} different");
+        if (inOtherCurrencies == 0)
+        {
+            output.WriteLine("None was in ZiG, so the ZiG amounts are still unproven. Name a customer invoiced in ZiG.");
         }
 
         differences.Take(10).ToList().ForEach(output.WriteLine);

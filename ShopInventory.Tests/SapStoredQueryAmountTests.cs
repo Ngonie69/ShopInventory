@@ -94,11 +94,12 @@ public class SapStoredQueryAmountTests
         // A total, as the reports select them.
         Assert.Contains(statements, statement => statement.Sql.Contains("LEFT(SUM(T1.\"GrssProfit\"), 40) AS \"GrossProfit\"", StringComparison.Ordinal));
         // Every statement Convert-SapAmountsToText.py converted: 25 with a decimal column and 17 with a
-        // total. Then ITEMSET_BATCHES_V1, a sale's batches in one read, and REPBUD_INV_NET and REPBUD_RIN_NET,
-        // the rep budgets' invoice and credit-note totals, all written that way from the start.
+        // total. Then ITEMSET_BATCHES_V1, a sale's batches in one read, REPBUD_INV_NET and REPBUD_RIN_NET,
+        // the rep budgets' invoice and credit-note totals, and VAN_INV_LINES, a van's invoice lines, all
+        // written that way from the start.
         // One more is one more statement selecting an amount the right way; fewer means a statement was
         // lost to the scan.
-        Assert.Equal(45, statements.Count(statement => statement.Items.Any(item => item.Kind == ItemKind.Text)));
+        Assert.Equal(46, statements.Count(statement => statement.Items.Any(item => item.Kind == ItemKind.Text)));
     }
 
     [Theory]
