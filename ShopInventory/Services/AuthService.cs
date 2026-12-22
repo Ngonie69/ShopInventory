@@ -93,7 +93,7 @@ public class AuthService : IAuthService
     private readonly SecuritySettings _securitySettings;
     private readonly ILogger<AuthService> _logger;
 
-    // Pre-built dictionary for O(1) API key lookups instead of O(n) linear scan
+    // The active keys by their stored form (ApiKeyHash), so a caller's key is hashed and looked up.
     private readonly Dictionary<string, ApiKeyConfig> _apiKeyLookup;
 
     // One for the process: this service is scoped, and the counts have to outlive a request.
@@ -130,11 +130,27 @@ public class AuthService : IAuthService
         _apiKeyLookup = new Dictionary<string, ApiKeyConfig>();
         foreach (var keyConfig in _securitySettings.ApiKeys.Where(static k => k.IsActive && !string.IsNullOrEmpty(k.Key)))
         {
-            if (!_apiKeyLookup.TryAdd(keyConfig.Key, keyConfig))
+            if (ApiKeyHash.FromConfiguration(keyConfig.Key) is not { } stored)
+            {
+                _logger.LogWarning("The API key configured for {KeyName} starts with sha256: and is not a SHA-256 value; it is not accepted", keyConfig.Name);
+            }
+            else if (!_apiKeyLookup.TryAdd(stored, keyConfig))
             {
                 _logger.LogWarning("Duplicate active API key configuration found for {KeyName}; ignoring duplicate entry", keyConfig.Name);
             }
         }
+    }
+
+    /// <summary>
+    /// Refuses a sign-in that never reached the password check in the time a wrong password takes. Checking
+    /// a password is slow on purpose, so an answer without one says the account does not exist, or is
+    /// disabled or locked.
+    /// </summary>
+    private static async Task<AuthLoginResponse?> RefuseAsWrongPasswordAsync(string password)
+    {
+        UserPasswords.VerifyAgainstNoAccount(password);
+        await Task.Delay(Random.Shared.Next(100, 500));
+        return null;
     }
 
     public async Task<AuthLoginResponse?> AuthenticateAsync(AuthLoginRequest request, string ipAddress)
@@ -156,16 +172,17 @@ public class AuthService : IAuthService
             RecordFailedAttempt(ipAddress, request.Username);
             _logger.LogWarning("Failed login attempt for unknown user: {Username} from IP: {IpAddress}",
                 request.Username, ipAddress);
-            await Task.Delay(Random.Shared.Next(100, 500)); // Timing attack mitigation
-            return null;
+            return await RefuseAsWrongPasswordAsync(request.Password);
         }
 
         // Check if user account is active
         if (!user.IsActive)
         {
+            // Counted as for a name nobody has, or the count running out would tell the two apart.
+            RecordFailedAttempt(ipAddress, request.Username);
             _logger.LogWarning("Login attempt for inactive user: {Username} from IP: {IpAddress}",
                 request.Username, ipAddress);
-            return null;
+            return await RefuseAsWrongPasswordAsync(request.Password);
         }
 
         // Check if user account is locked
@@ -173,7 +190,7 @@ public class AuthService : IAuthService
         {
             _logger.LogWarning("Login attempt for locked user: {Username} from IP: {IpAddress}",
                 request.Username, ipAddress);
-            return null;
+            return await RefuseAsWrongPasswordAsync(request.Password);
         }
 
         // Verify password using BCrypt (timing-safe)
@@ -485,7 +502,7 @@ public class AuthService : IAuthService
 
     public ApiKeyConfig? ValidateApiKey(string apiKey)
     {
-        if (!_apiKeyLookup.TryGetValue(apiKey, out var keyConfig))
+        if (!_apiKeyLookup.TryGetValue(ApiKeyHash.Of(apiKey), out var keyConfig))
         {
             return null;
         }

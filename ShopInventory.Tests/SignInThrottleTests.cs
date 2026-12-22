@@ -265,6 +265,59 @@ public sealed class LoginLockoutAcrossAccountsTests : IDisposable
         Assert.False(string.IsNullOrEmpty(other.Value.AccessToken));
     }
 
+    /// <summary>
+    /// An unknown, a disabled and a locked account go through the password check like any other, so the time
+    /// the refusal takes does not tell them apart. BCrypt refuses a null password by throwing, which shows it
+    /// was reached without measuring time.
+    /// </summary>
+    [Theory]
+    [InlineData("nobody")]
+    [InlineData("chipo")]
+    [InlineData("disabled")]
+    [InlineData("locked")]
+    public async Task Every_refused_name_is_put_through_the_password_check(string username)
+    {
+        await ChangeAsync("chipo", username, user =>
+        {
+            user.IsActive = username != "disabled";
+            user.LockoutEnd = username == "locked" ? DateTime.UtcNow.AddHours(1) : null;
+        });
+
+        await Assert.ThrowsAsync<ArgumentNullException>(() => CreateAuthService().AuthenticateAsync(
+            new ShopInventory.DTOs.AuthLoginRequest { Username = username, Password = null! }, ShopAddress));
+    }
+
+    [Fact]
+    public async Task A_disabled_account_is_counted_out_like_a_name_nobody_has()
+    {
+        await ChangeAsync("chipo", "disabled", user => user.IsActive = false);
+
+        foreach (var username in new[] { "nobody", "disabled" })
+        {
+            var answers = new List<string>();
+            for (var attempt = 0; attempt < 6; attempt++)
+            {
+                answers.Add((await SignInAsync(username, WrongPassword)).FirstError.Code);
+            }
+
+            Assert.All(answers.Take(5), code => Assert.Equal(Errors.Auth.InvalidCredentials.Code, code));
+            Assert.Equal(Errors.Auth.LockedOut.Code, answers[5]);
+        }
+    }
+
+    private async Task ChangeAsync(string username, string newName, Action<User> change)
+    {
+        if (newName == "nobody")
+        {
+            return;
+        }
+
+        var user = await _context.Users.SingleAsync(user => user.Username == username);
+        user.Username = newName;
+        change(user);
+        await _context.SaveChangesAsync();
+    }
+
     private Task<ErrorOr.ErrorOr<ShopInventory.DTOs.AuthLoginResponse>> SignInAsync(string username, string password) =>
         new LoginHandler(
                 CreateAuthService(),

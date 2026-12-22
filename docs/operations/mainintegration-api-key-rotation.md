@@ -1,7 +1,7 @@
 # Rotating the MainIntegration API key
 
-ShopInventory.Web calls the API with the key named `MainIntegration` (roles Admin and ApiUser). The
-Web sends it as `X-API-Key` on every call. Once the key's `ExpiresAt` passes, the API refuses it:
+ShopInventory.Web calls the API with the key named `MainIntegration` (role ApiUser, and only the
+routes listed below). The Web sends it as `X-API-Key` on every call. Once the key's `ExpiresAt` passes, the API refuses it:
 - Signed-in pages keep working, because the user's token is sent beside the key and authorises the call.
   The API still logs `Invalid API key attempt from IP: ::1` on every one of those calls.
 - The Web's own background work sends the key alone and gets HTTP 401. That includes the POD report,
@@ -51,7 +51,7 @@ Check this with `Inspect` before each rotation. It only reads.
 ## Why there is no gap
 
 `AuthService.ValidateApiKey` finds a key by its value, not by its name. So two keys named
-`MainIntegration` both work, both with Admin and ApiUser. The rate limiter and the `api-keys` check
+`MainIntegration` both work, both with the role ApiUser and the same routes. The rate limiter and the `api-keys` check
 accept both. `ShopInventory.Tests/MainIntegrationKeyRotationTests.cs` tests this against the shipped
 `appsettings.json`.
 
@@ -127,6 +127,28 @@ refuse the Web.
 
 `RetireOldKey` checks that a retired key is refused, and that check is itself logged as a loopback
 refusal. A later `Inspect` counts it.
+
+## Keeping only the key's hash on the API
+
+`HashKey` replaces the key in every API `web.config` with its SHA-256 (`sha256:` and 64 hex digits). The
+API can check a key against that, and a copy of the file no longer gives the key away. The Web keeps the
+plain key, because it has to send it.
+
+- Run it once, when no rotation is under way. It refuses if an API slot's build cannot read hashed keys.
+- The live API restarts once, and the step checks that the Web's key is still accepted. If it is refused,
+  the backups go back.
+- **The backups it leaves still hold the plain key.** Delete them once the step has succeeded.
+- `AddKey` writes the next key in the plain, so run `HashKey` again after each rotation's `RetireOldKey`.
+
+## What the key may call
+
+The key sent alone reaches only the GET routes in `Security:ApiKeyRoutes:MainIntegration` in
+`ShopInventory/appsettings.json`: what the Web's report emails and the customer portal read. Pages a
+person is signed in to are judged by that person's token.
+
+A new background job may need another route. The refusal is a warning in the API log that ends "not one of
+its routes". Add the route in `appsettings.json`. To fix a server at once, set
+`Security__ApiKeyRoutes__MainIntegration__<next free number>` in the live API's `web.config`.
 
 ## Alongside the TransferEventListener rotation
 

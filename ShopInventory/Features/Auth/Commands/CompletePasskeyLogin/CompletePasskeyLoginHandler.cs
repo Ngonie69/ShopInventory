@@ -15,6 +15,7 @@ namespace ShopInventory.Features.Auth.Commands.CompletePasskeyLogin;
 public sealed class CompletePasskeyLoginHandler(
     ApplicationDbContext dbContext,
     IPasskeyOperationStore operationStore,
+    PasskeyRelyingParty relyingParty,
     IAuthService authService,
     IAuditService auditService,
     ILogger<CompletePasskeyLoginHandler> logger
@@ -54,7 +55,7 @@ public sealed class CompletePasskeyLoginHandler(
             return Errors.Auth.LockedOut;
         }
 
-        var fidoOrError = PasskeyRelyingParty.Create(request.Origin, request.RpId);
+        var fidoOrError = relyingParty.Create(request.Origin, request.RpId);
         if (fidoOrError.IsError)
         {
             return fidoOrError.Errors;

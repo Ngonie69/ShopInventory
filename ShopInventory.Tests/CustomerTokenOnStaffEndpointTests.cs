@@ -134,8 +134,8 @@ public sealed class CustomerTokenOnStaffEndpointTests
                 ValidateLifetime = true,
                 ValidateIssuerSigningKey = true,
                 ValidIssuer = Jwt.Issuer,
-                ValidAudience = Jwt.Audience,
-                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(Jwt.SecretKey))
+                ValidAudience = VanSalesCustomerTokenKey.Audience(Jwt),
+                IssuerSigningKey = VanSalesCustomerTokenKey.SigningKey(Jwt)
             },
             out _);
     }

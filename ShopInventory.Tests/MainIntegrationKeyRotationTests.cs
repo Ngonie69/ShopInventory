@@ -43,8 +43,7 @@ public sealed class MainIntegrationKeyRotationTests
         variables["Security:ApiKeys:0:ExpiresAt"] = NewExpiry;
         variables["Security:ApiKeys:3:Name"] = "MainIntegration";
         variables["Security:ApiKeys:3:Key"] = OldKey;
-        variables["Security:ApiKeys:3:Roles:0"] = "Admin";
-        variables["Security:ApiKeys:3:Roles:1"] = "ApiUser";
+        variables["Security:ApiKeys:3:Roles:0"] = "ApiUser";
         variables["Security:ApiKeys:3:IsActive"] = "true";
         variables["Security:ApiKeys:3:ExpiresAt"] = OldExpiry;
         return variables;
@@ -88,7 +87,7 @@ public sealed class MainIntegrationKeyRotationTests
 
         Assert.Equal("MainIntegration", settings.ApiKeys[0].Name);
         Assert.Equal(OldKey, settings.ApiKeys[0].Key);
-        Assert.Equal(["Admin", "ApiUser"], settings.ApiKeys[0].Roles);
+        Assert.Equal(["ApiUser"], settings.ApiKeys[0].Roles);
     }
 
     [Fact]
@@ -106,8 +105,8 @@ public sealed class MainIntegrationKeyRotationTests
         Assert.NotNull(current);
         Assert.Equal("MainIntegration", old!.Name);
         Assert.Equal("MainIntegration", current!.Name);
-        Assert.Equal(["Admin", "ApiUser"], old.Roles);
-        Assert.Equal(["Admin", "ApiUser"], current.Roles);
+        Assert.Equal(["ApiUser"], old.Roles);
+        Assert.Equal(["ApiUser"], current.Roles);
         Assert.NotNull(service.ValidateApiKey(ListenerKey));
     }
 
@@ -128,7 +127,7 @@ public sealed class MainIntegrationKeyRotationTests
         var service = AuthServiceFor(settings);
 
         Assert.Null(service.ValidateApiKey(OldKey));
-        Assert.Equal(["Admin", "ApiUser"], service.ValidateApiKey(NewKey)!.Roles);
+        Assert.Equal(["ApiUser"], service.ValidateApiKey(NewKey)!.Roles);
 
         var result = await CheckAsync(settings);
         var mainIntegration = ((string[])result.Data["apiKeys"]).Where(summary => summary.StartsWith("MainIntegration|", StringComparison.Ordinal)).ToList();

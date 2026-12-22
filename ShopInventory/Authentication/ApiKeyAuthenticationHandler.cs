@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
+using ShopInventory.Common.Security;
 using ShopInventory.Configuration;
 using ShopInventory.Services;
 using System.Security.Claims;
@@ -44,7 +45,8 @@ public class ApiKeyAuthenticationHandler : AuthenticationHandler<ApiKeyAuthentic
         // A key never stands in for a user token that was sent and did not validate. The request is
         // then the user's, not the key's, and a user whose token failed is unauthenticated: the caller
         // gets the 401 that tells it to renew the token (the Web's ApiTokenAuthentication waits on it).
-        if (await BearerTokenFailedAsync())
+        var bearer = await AuthenticateBearerAsync();
+        if (bearer?.Failure is not null)
         {
             return AuthenticateResult.Fail("A bearer token was sent and did not validate. The API key is not counted in its place.");
         }
@@ -60,10 +62,15 @@ public class ApiKeyAuthenticationHandler : AuthenticationHandler<ApiKeyAuthentic
 
         // Refused as a key, not as a request: a user token sent with it still speaks for its user.
         var security = Context.RequestServices.GetRequiredService<IOptions<SecuritySettings>>().Value;
-        if (!security.KeyMayCall(keyConfig.Name, Request.Path.Value))
+        if (!security.KeyMayCall(keyConfig.Name, Request.Method, Request.Path.Value))
         {
-            _logger.LogWarning("API key {KeyName} refused on {Path}: not one of its routes",
-                keyConfig.Name, Request.Path.Value);
+            // The Web sends its key beside the signed-in user's token on every call, so with a user there
+            // this is the normal case. A key calling alone where it may not is what an operator must see.
+            _logger.Log(bearer?.Succeeded == true ? LogLevel.Debug : LogLevel.Warning,
+                "API key {KeyName} refused on {Method} {Path}: not one of its routes",
+                keyConfig.Name,
+                SensitiveDataSanitizer.SanitizeIdentifierForLog(Request.Method),
+                SensitiveDataSanitizer.SanitizeIdentifierForLog(Request.Path.Value));
             return AuthenticateResult.Fail("This API key is not accepted on this route.");
         }
 
@@ -94,24 +101,23 @@ public class ApiKeyAuthenticationHandler : AuthenticationHandler<ApiKeyAuthentic
     }
 
     /// <summary>
-    /// Whether the request carried a bearer token that the JWT bearer scheme refused: expired, signed
-    /// with another secret, or not a JWT at all. A request with no token answers false.
+    /// What the JWT bearer scheme makes of the request. A failure is a token it refused: expired, signed
+    /// with another secret, or not a JWT at all. A request with no token is neither success nor failure.
     /// </summary>
     /// <remarks>
     /// Asks the bearer scheme itself rather than reading the Authorization header, so a hub's query-string
     /// token counts as well (see HubAccessToken). The bearer handler is per request and caches its result,
     /// so this does not validate the token a second time.
     /// </remarks>
-    private async Task<bool> BearerTokenFailedAsync()
+    private async Task<AuthenticateResult?> AuthenticateBearerAsync()
     {
         var schemes = Context.RequestServices.GetRequiredService<IAuthenticationSchemeProvider>();
         if (await schemes.GetSchemeAsync(AuthenticationSchemes.Jwt) is null)
         {
-            return false;
+            return null;
         }
 
-        var bearer = await Context.AuthenticateAsync(AuthenticationSchemes.Jwt);
-        return bearer.Failure is not null;
+        return await Context.AuthenticateAsync(AuthenticationSchemes.Jwt);
     }
 
 }
@@ -130,4 +136,7 @@ public static class AuthenticationSchemes
 {
     public const string ApiKey = "ApiKey";
     public const string Jwt = "Bearer";
+
+    /// <summary>Van sales customers' own tokens, which are not staff tokens. See <see cref="ApiJwtBearer"/>.</summary>
+    public const string VanSalesCustomer = "VanSalesCustomer";
 }

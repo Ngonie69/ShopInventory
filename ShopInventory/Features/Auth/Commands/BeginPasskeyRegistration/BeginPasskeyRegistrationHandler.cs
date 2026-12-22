@@ -17,6 +17,7 @@ namespace ShopInventory.Features.Auth.Commands.BeginPasskeyRegistration;
 public sealed class BeginPasskeyRegistrationHandler(
     ApplicationDbContext dbContext,
     IPasskeyOperationStore operationStore,
+    PasskeyRelyingParty relyingParty,
     ILogger<BeginPasskeyRegistrationHandler> logger
 ) : IRequestHandler<BeginPasskeyRegistrationCommand, ErrorOr<PasskeyRegistrationOptionsResponse>>
 {
@@ -33,7 +34,7 @@ public sealed class BeginPasskeyRegistrationHandler(
             return Errors.Auth.UserNotFound;
         }
 
-        var fidoOrError = PasskeyRelyingParty.Create(request.Origin, request.RpId);
+        var fidoOrError = relyingParty.Create(request.Origin, request.RpId);
         if (fidoOrError.IsError)
         {
             return fidoOrError.Errors;

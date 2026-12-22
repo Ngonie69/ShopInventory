@@ -25,6 +25,8 @@
                     the old key is refused and the Web's is not, and that api-keys shows one
                     MainIntegration key with the new expiry. Restores the backups if the Web is
                     refused.
+      HashKey       Replaces the key in every API web.config with its SHA-256. Restarts the live API
+                    once. Restores the backups if the Web's key is then refused.
 
     Every web.config is backed up beside itself (web.config.bak-<time>) before it is saved. Key values
     are only ever shown as a short SHA-256 fingerprint.
@@ -36,7 +38,7 @@
     The runbook is docs/operations/mainintegration-api-key-rotation.md.
 
 .PARAMETER Step
-    Inspect, AddKey, SwitchWeb or RetireOldKey.
+    Inspect, AddKey, SwitchWeb, RetireOldKey or HashKey.
 
 .PARAMETER ExpiresAt
     The new key's expiry (ISO-8601, UTC). From a checkout it is read from appsettings.json and must
@@ -57,7 +59,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true, Position = 0)]
-    [ValidateSet('Inspect', 'AddKey', 'SwitchWeb', 'RetireOldKey')]
+    [ValidateSet('Inspect', 'AddKey', 'SwitchWeb', 'RetireOldKey', 'HashKey')]
     [string]$Step,
 
     [Parameter(Position = 1)]
@@ -104,9 +106,57 @@ function Get-Fingerprint {
     param([string]$Value)
 
     if ([string]::IsNullOrEmpty($Value)) { return '(none)' }
+    $stored = Get-StoredKey $Value
+    return $stored.Substring(0, [Math]::Min(15, $stored.Length))
+}
+
+# The SHA-256 form the API keeps a key in and compares with (ShopInventory's ApiKeyHash).
+function Get-KeyHash {
+    param([string]$Value)
+
     $sha = [System.Security.Cryptography.SHA256]::Create()
     try { $hash = $sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($Value)) } finally { $sha.Dispose() }
-    return 'sha256:' + (-join ($hash[0..3] | ForEach-Object { $_.ToString('x2') }))
+    return 'sha256:' + (-join ($hash | ForEach-Object { $_.ToString('x2') }))
+}
+
+# The same form for a configured value, which may be the hash already.
+function Get-StoredKey {
+    param([string]$Value)
+
+    if ([string]::IsNullOrEmpty($Value)) { return '' }
+    if ($Value.Trim() -like 'sha256:*') { return $Value.Trim().ToLowerInvariant() }
+    return Get-KeyHash $Value
+}
+
+# A slot may hold a key as its hash, and its caller holds the key itself. Where the two belong together
+# the entry's Key becomes the caller's value, so the steps compare and probe real keys. Stored keeps
+# what the file says.
+function Resolve-HashedKeys {
+    param($Sites, [string[]]$CallerKeys)
+
+    foreach ($site in @($Sites)) {
+        foreach ($entry in @($site.Keys)) {
+            if ($entry.Stored -notlike 'sha256:*') { continue }
+            foreach ($callerKey in @($CallerKeys)) {
+                if (-not [string]::IsNullOrEmpty($callerKey) -and (Get-KeyHash $callerKey) -ceq (Get-StoredKey $entry.Stored)) { $entry.Key = $callerKey }
+            }
+        }
+    }
+}
+
+# Whether the build in a slot understands a hashed key: AuthService's own message about one is in it.
+# A build from before that would refuse the caller.
+function Test-SlotReadsHashedKeys {
+    param([string]$Folder)
+
+    $dll = Join-Path $Folder 'ShopInventory.dll'
+    if (-not (Test-Path -LiteralPath $dll)) { return $false }
+    $bytes = [IO.File]::ReadAllBytes($dll)
+    foreach ($offset in 0, 1) {
+        $text = [Text.Encoding]::Unicode.GetString($bytes, $offset, $bytes.Length - $offset)
+        if ($text.IndexOf('is not a SHA-256 value', [StringComparison]::Ordinal) -ge 0) { return $true }
+    }
+    return $false
 }
 
 # Windows PowerShell 5.1 leaves JSON dates as strings, PowerShell 7 makes them DateTime, and a
@@ -326,6 +376,7 @@ function Get-MergedApiKeys {
             Index     = $i
             Name      = $merged.Name
             Key       = $merged.Key
+            Stored    = $merged.Key
             KeySource = $merged.KeySource
             ExpiresAt = $merged.ExpiresAt
             IsActive  = ($merged.IsActive -ne 'false')
@@ -732,7 +783,7 @@ function Show-Inventory {
             if ($k.Name -eq $KeyName -and $k.Usable -and $k.Key -ceq $liveWeb.Key) { $mark = '  <- the live Web uses this one' }
             if ($k.Name -eq $KeyName -and $k.Index -eq $Index) { $mark += '  (the deploy stamps this index''s ExpiresAt)' }
             $fp = if ($k.Name -eq $KeyName) { Get-Fingerprint $k.Key } elseif ($k.Key) { '(set)' } else { '(none)' }
-            $source = if ($k.KeySource) { $k.KeySource } else { '-' }
+            $source = if (-not $k.KeySource) { '-' } elseif ($k.Stored -like 'sha256:*') { "$($k.KeySource), hashed" } else { $k.KeySource }
             Write-Host ("    [{0}] {1,-22} key {2,-17} from {3,-27} expires {4,-21} active {5}  roles {6}{7}" -f `
                     $k.Index, $k.Name, $fp, $source, $k.ExpiresAt, $k.IsActive, ($k.Roles -join ','), $mark) -ForegroundColor Gray
         }
@@ -765,6 +816,7 @@ function Invoke-Inspect {
 
     $liveApi = @($ApiSites | Where-Object IsLive)[0]
     $liveWeb = @($WebSites | Where-Object IsLive)[0]
+    Resolve-HashedKeys -Sites $ApiSites -CallerKeys @($WebSites | ForEach-Object Key)
     $liveKeys = @(Get-KeyEntries -Site $liveApi)
     Show-Inventory -ApiSites $ApiSites -WebSites $WebSites -Index $Index
 
@@ -833,6 +885,7 @@ function Invoke-AddKey {
 
     $liveApi = @($ApiSites | Where-Object IsLive)[0]
     $liveWeb = @($WebSites | Where-Object IsLive)[0]
+    Resolve-HashedKeys -Sites $ApiSites -CallerKeys @($WebSites | ForEach-Object Key)
     $liveKeys = @(Get-KeyEntries -Site $liveApi)
 
     if ($liveKeys.Count -ne 1) {
@@ -868,7 +921,7 @@ function Invoke-AddKey {
     foreach ($site in $ApiSites) {
         $from = "Security__ApiKeys__${spare}__"
         Set-EnvironmentVariable -Config $site.Config -Name "${from}Name" -Value $KeyName
-        Set-EnvironmentVariable -Config $site.Config -Name "${from}Key" -Value $oldKey.Key
+        Set-EnvironmentVariable -Config $site.Config -Name "${from}Key" -Value $oldKey.Stored
         for ($r = 0; $r -lt $oldKey.Roles.Count; $r++) {
             Set-EnvironmentVariable -Config $site.Config -Name "${from}Roles__$r" -Value $oldKey.Roles[$r]
         }
@@ -907,6 +960,7 @@ function Invoke-SwitchWeb {
 
     $liveApi = @($ApiSites | Where-Object IsLive)[0]
     $liveWeb = @($WebSites | Where-Object IsLive)[0]
+    Resolve-HashedKeys -Sites $ApiSites -CallerKeys @($WebSites | ForEach-Object Key)
     $liveKeys = @(Get-KeyEntries -Site $liveApi)
     $newest = Get-IndexedKey -Site $liveApi -Index $Index
 
@@ -923,6 +977,7 @@ function Invoke-SwitchWeb {
     }
     $probe = Test-KeyAccepted -ApiKey $newest.Key
     if ($probe -ne 200) { throw "The live API answers $probe to the new key. Nothing was changed." }
+    if ($newest.Stored -like 'sha256:*') { throw 'The new key is stored as a hash, so it cannot be given to the Web. Nothing was changed.' }
 
     $logFolder = Join-Path $liveApi.Folder 'logs'
     $before = @(Get-WebRefusalsToday -Folder $logFolder)
@@ -973,6 +1028,7 @@ function Invoke-RetireOldKey {
 
     $liveApi = @($ApiSites | Where-Object IsLive)[0]
     $liveWeb = @($WebSites | Where-Object IsLive)[0]
+    Resolve-HashedKeys -Sites $ApiSites -CallerKeys @($WebSites | ForEach-Object Key)
     $newest = Get-IndexedKey -Site $liveApi -Index $Index
 
     if ($null -eq $newest) {
@@ -1076,6 +1132,60 @@ function Invoke-RetireOldKey {
     }
 }
 
+# Replaces the key in every API web.config with its SHA-256, so the file no longer holds a usable key.
+# The caller keeps the key itself: it has to send it.
+function Invoke-HashKey {
+    param($ApiSites, $WebSites)
+
+    $liveApi = @($ApiSites | Where-Object IsLive)[0]
+    $callerKey = [string](@($WebSites | Where-Object IsLive)[0].Key)
+    Resolve-HashedKeys -Sites $ApiSites -CallerKeys $callerKey
+
+    if ([string]::IsNullOrEmpty($callerKey)) { throw 'The caller has no key configured. Run Inspect. Nothing was changed.' }
+    $toSave = @()
+    foreach ($site in $ApiSites) {
+        $keys = @($site.Keys | Where-Object { $_.Name -eq $KeyName -and $_.Usable })
+        if ($keys.Count -ne 1 -or $keys[0].Key -cne $callerKey) {
+            throw "$($site.Site) does not hold exactly one $KeyName key, the one its caller uses. Finish the rotation first, or run Inspect. Nothing was changed."
+        }
+        if (-not (Test-SlotReadsHashedKeys -Folder $site.Folder)) {
+            throw "The build in $($site.Site) cannot read a hashed key and would refuse the caller if traffic went to it. Deploy again first. Nothing was changed."
+        }
+        if ($keys[0].Stored -like 'sha256:*') { continue }
+        if ($keys[0].KeySource -ne 'web.config') {
+            throw "$($site.Site)'s key comes from $($keys[0].KeySource), not web.config; this script edits web.config only. Nothing was changed."
+        }
+        $toSave += [pscustomobject]@{ Site = $site; Index = $keys[0].Index }
+    }
+    if ($toSave.Count -eq 0) {
+        Write-Host 'Every slot already holds the hash. Nothing to do.' -ForegroundColor Green
+        return
+    }
+
+    $saved = @()
+    $savedAtUtc = $null
+    foreach ($item in $toSave) {
+        Set-EnvironmentVariable -Config $item.Site.Config -Name "Security__ApiKeys__$($item.Index)__Key" -Value (Get-KeyHash $callerKey)
+        if ($item.Site.IsLive) { $savedAtUtc = [DateTime]::UtcNow }
+        $backup = Save-WebConfig -Config $item.Site.Config -Path $item.Site.Path
+        $saved += [pscustomobject]@{ Path = $item.Site.Path; Backup = $backup.Backup }
+    }
+    $health = if ($null -eq $savedAtUtc) { Get-ApiHealth } else { Wait-ApiRestart -SavedAtUtc $savedAtUtc }
+
+    $status = Invoke-Probe -Url "$ApiBase$ProbePath" -ApiKey $callerKey
+    Write-Host "  GET $ProbePath : the caller's key $status (200 = accepted)" -ForegroundColor Gray
+    if ($status -ne 200) {
+        Write-Warning "The API answers $status to the caller's key. Putting the API web.configs back."
+        foreach ($item in $saved) { Copy-Item -LiteralPath $item.Backup -Destination $item.Path -Force }
+        $null = Wait-ApiRestart -SavedAtUtc ([DateTime]::UtcNow.AddSeconds(-1))
+        throw 'HashKey was undone: the API refused the caller''s key, so the plain key is back. Run Inspect.'
+    }
+    $null = Show-ApiKeysCheck -Health $health
+    Write-Host "HashKey done: the API's web.configs hold the hash of $(Get-Fingerprint $callerKey), not the key." -ForegroundColor Green
+    Write-Host '  The backups beside them still hold the key. Delete them once the caller has been seen working:' -ForegroundColor Yellow
+    foreach ($item in $saved) { Write-Host "    $($item.Backup)" -ForegroundColor Yellow }
+}
+
 # ══ From a laptop: run the step on the server ═════════════════════════════════════════════════════
 if (-not [string]::IsNullOrWhiteSpace($ComputerName)) {
     if (-not [string]::IsNullOrWhiteSpace($ExpiresAt) -or $KeyIndex -ge 0) {
@@ -1155,4 +1265,5 @@ switch ($Step) {
     'AddKey' { Invoke-AddKey -ApiSites $apiSites -WebSites $webSites -Index $KeyIndex -ExpiresAt $ExpiresAt }
     'SwitchWeb' { Invoke-SwitchWeb -ApiSites $apiSites -WebSites $webSites -Index $KeyIndex -WatchSeconds $WatchSeconds }
     'RetireOldKey' { Invoke-RetireOldKey -ApiSites $apiSites -WebSites $webSites -Index $KeyIndex -ExpiresAt $ExpiresAt -WatchSeconds $WatchSeconds }
+    'HashKey' { Invoke-HashKey -ApiSites $apiSites -WebSites $webSites }
 }

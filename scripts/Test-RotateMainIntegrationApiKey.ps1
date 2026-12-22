@@ -14,9 +14,11 @@
 #   - the step order (Inspect, AddKey, SwitchWeb, RetireOldKey) ends with one MainIntegration key at
 #     the index the deploy stamps, carrying main's expiry, and the Web on it, restarting the API twice
 #     and the Web once;
-#   - the old key keeps its name, both roles and its expiry while it waits at the spare index;
+#   - the old key keeps its name, role and expiry while it waits at the spare index;
 #   - each step refuses to run out of order and changes nothing when it refuses;
 #   - SwitchWeb and RetireOldKey put the backups back when the Web's key is refused;
+#   - HashKey leaves the API holding only the key's SHA-256, puts the key back if the API refuses it,
+#     and a rotation that starts from a hashed key ends the same way;
 #   - no key value is ever printed;
 #   - the script's reading of appsettings.json gives the index and date Update-Production.ps1 stamps.
 
@@ -66,6 +68,7 @@ $script:ApiRestarts = 0
 $script:WebRestarts = 0
 $script:WebSendsKey = $OldKey
 $script:RogueRefusal = $false
+$script:RefuseProbes = $false
 
 function New-FakeWebConfig {
     param([string]$Folder, [string]$Dll, [hashtable]$Variables)
@@ -89,6 +92,14 @@ $($lines -join "`r`n")
 "@ | Set-Content -LiteralPath (Join-Path $Folder 'web.config') -Encoding UTF8
 }
 
+# A slot's build, as far as HashKey reads it: the message a build that knows hashed keys carries, at an
+# odd offset as a compiler may leave it.
+function Set-FakeBuild {
+    param([string]$Folder, [bool]$ReadsHashes)
+    $text = if ($ReadsHashes) { 'the key is not a SHA-256 value' } else { 'an older build' }
+    [IO.File]::WriteAllBytes((Join-Path $Folder 'ShopInventory.dll'), [byte[]](@(7) + [Text.Encoding]::Unicode.GetBytes($text) + @(7, 7)))
+}
+
 function Initialize-FakeServer {
     param([string]$OldExpiresAt, [string]$WebKey = $OldKey)
 
@@ -108,6 +119,7 @@ function Initialize-FakeServer {
         }
         Set-Content -LiteralPath (Join-Path $folder 'appsettings.json') -Value $apiJson -Encoding UTF8
         New-Item -ItemType Directory -Path (Join-Path $folder 'logs') -Force | Out-Null
+        Set-FakeBuild -Folder $folder -ReadsHashes $true
         Set-Content -LiteralPath (Join-Path $folder "logs\shopinventory-api-$(Get-Date -Format yyyyMMdd).log") -Value '[INF] Starting ShopInventory API' -Encoding UTF8
 
         $webFolder = Join-Path $root "ShopInventory-Web-$slot"
@@ -151,14 +163,14 @@ function Add-ApiLogLine {
 function Test-FakeApiAccepts {
     param([string]$ApiKey)
     $now = [DateTime]::UtcNow
-    return @(Get-LiveApi).Keys | Where-Object { $_.Usable -and $_.Key -ceq $ApiKey -and (ConvertTo-UtcDate $_.ExpiresAt) -gt $now } | Select-Object -First 1
+    return @(Get-LiveApi).Keys | Where-Object { $_.Usable -and (Get-StoredKey $_.Key) -ceq (Get-KeyHash $ApiKey) -and (ConvertTo-UtcDate $_.ExpiresAt) -gt $now } | Select-Object -First 1
 }
 
 function Invoke-Probe {
     param([string]$Url, [string]$ApiKey)
 
     if ($Url -like '*/health/deploy-ready') { return 200 }
-    if ($null -ne (Test-FakeApiAccepts -ApiKey $ApiKey)) { return 200 }
+    if (-not $script:RefuseProbes -and $null -ne (Test-FakeApiAccepts -ApiKey $ApiKey)) { return 200 }
     Add-ApiLogLine 'Invalid API key attempt from IP: ::1'
     return 401
 }
@@ -329,8 +341,8 @@ try {
             Assert-That ((Get-Variable-From $folder "Security__ApiKeys__${Index}__ExpiresAt") -ceq $MainExpiresAt) "$folder's new expiry differs from main's"
             Assert-That ((Get-Variable-From $folder 'Security__ApiKeys__3__Key') -ceq $OldKey) "$folder lacks the old key at index 3"
             Assert-That ((Get-Variable-From $folder 'Security__ApiKeys__3__Name') -ceq 'MainIntegration') "$folder's old key lost its name"
-            Assert-That ((Get-Variable-From $folder 'Security__ApiKeys__3__Roles__0') -ceq 'Admin') "$folder's old key lost Admin"
-            Assert-That ((Get-Variable-From $folder 'Security__ApiKeys__3__Roles__1') -ceq 'ApiUser') "$folder's old key lost ApiUser"
+            Assert-That ((Get-Variable-From $folder 'Security__ApiKeys__3__Roles__0') -ceq 'ApiUser') "$folder's old key lost ApiUser"
+            Assert-That ($null -eq (Get-Variable-From $folder 'Security__ApiKeys__3__Roles__1')) "$folder's old key gained a role"
             Assert-That ((Get-Variable-From $folder 'Security__ApiKeys__3__ExpiresAt') -ceq $MainExpiresAt) "$folder's old key's expiry changed"
             Assert-That ((Get-Variable-From $folder 'Security__ApiKeys__2__Key') -ceq $TelKey) "$folder's TransferEventListener key changed"
             Assert-That (@(Get-ChildItem -LiteralPath $folder -Filter 'web.config.bak-*').Count -eq 1) "$folder has no backup"
@@ -340,7 +352,7 @@ try {
         }
         $merged = @((Get-LiveApi).Keys | Where-Object { $_.Name -eq 'MainIntegration' -and $_.Usable })
         Assert-That ($merged.Count -eq 2) "the live API binds $($merged.Count) MainIntegration keys"
-        Assert-That (@($merged | Where-Object { ($_.Roles -join ',') -eq 'Admin,ApiUser' }).Count -eq 2) 'a MainIntegration key lost a role'
+        Assert-That (@($merged | Where-Object { ($_.Roles -join ',') -eq 'ApiUser' }).Count -eq 2) 'a MainIntegration key lost a role'
     }
 
     Check 'AddKey refuses a second run' {
@@ -442,9 +454,72 @@ try {
         Assert-That ((Get-TreeHash) -eq $before) 'a web.config changed'
     }
 
+    # ── The key kept as its hash ──
+    Initialize-FakeServer -OldExpiresAt $MainExpiresAt
+    $oldHash = Get-KeyHash $OldKey
+
+    Check 'HashKey refuses while a slot runs a build that cannot read a hash' {
+        Set-FakeBuild -Folder $green -ReadsHashes $false
+        $before = Get-TreeHash
+        $failure = Invoke-Step { Invoke-HashKey -ApiSites (Get-ApiSites) -WebSites (Get-WebSites) }
+        Set-FakeBuild -Folder $green -ReadsHashes $true
+        Assert-That ($failure -match 'ShopInventory-API-Green cannot read') "HashKey: $failure"
+        Assert-That ((Get-TreeHash) -eq $before) 'a web.config changed'
+    }
+
+    Check 'HashKey puts the key back when the API refuses it' {
+        $before = Get-TreeHash
+        $script:RefuseProbes = $true
+        $failure = Invoke-Step { Invoke-HashKey -ApiSites (Get-ApiSites) -WebSites (Get-WebSites) }
+        $script:RefuseProbes = $false
+        Assert-That ($failure -match 'undone') "HashKey: $failure"
+        Assert-That ((Get-TreeHash) -eq $before) 'a web.config is not as it was'
+    }
+
+    Check 'HashKey leaves the API the hash and the Web the key' {
+        $script:ApiRestarts = 0
+        $failure = Invoke-Step { Invoke-HashKey -ApiSites (Get-ApiSites) -WebSites (Get-WebSites) }
+        Assert-That ($null -eq $failure) $failure
+        Assert-That ($script:ApiRestarts -eq 1) "API restarted $($script:ApiRestarts) times"
+        foreach ($folder in $blue, $green) {
+            Assert-That ((Get-Variable-From $folder "Security__ApiKeys__${Index}__Key") -ceq $oldHash) "$folder does not hold the hash"
+            Assert-That ((Get-Variable-From $folder 'Security__ApiKeys__2__Key') -ceq $TelKey) "$folder's TransferEventListener key changed"
+        }
+        foreach ($folder in $webBlue, $webGreen) { Assert-That ((Get-Variable-From $folder 'ApiSettings__ApiKey') -ceq $OldKey) "$folder was changed" }
+        Assert-That ((Test-KeyAccepted -ApiKey $OldKey) -eq 200) 'the API refuses the key'
+        Assert-That ((Test-KeyAccepted -ApiKey $oldHash) -eq 401) 'the API accepts the hash as a key'
+        $again = Invoke-Step { Invoke-HashKey -ApiSites (Get-ApiSites) -WebSites (Get-WebSites) }
+        Assert-That ($null -eq $again -and $script:ApiRestarts -eq 1) "a second HashKey did something: $again"
+    }
+
+    Check 'a rotation from a hashed key ends on one new key, which can be hashed too' {
+        Initialize-FakeServer -OldExpiresAt $MainExpiresAt
+        $failure = Invoke-Step { Invoke-HashKey -ApiSites (Get-ApiSites) -WebSites (Get-WebSites) }
+        Assert-That ($null -eq $failure) "HashKey: $failure"
+        $failure = Invoke-Step { Invoke-Inspect -ApiSites (Get-ApiSites) -WebSites (Get-WebSites) -Index $Index -ExpiresAt $MainExpiresAt }
+        Assert-That ($null -eq $failure) "Inspect: $failure"
+        $failure = Invoke-Step { Invoke-AddKey -ApiSites (Get-ApiSites) -WebSites (Get-WebSites) -Index $Index -ExpiresAt $MainExpiresAt }
+        Assert-That ($null -eq $failure) "AddKey: $failure"
+        $script:NewKey2 = Get-Variable-From $blue "Security__ApiKeys__${Index}__Key"
+        Assert-That ((Get-Variable-From $blue 'Security__ApiKeys__3__Key') -ceq $oldHash) 'AddKey wrote the old key back in plain text'
+        $early = Invoke-Step { Invoke-HashKey -ApiSites (Get-ApiSites) -WebSites (Get-WebSites) }
+        Assert-That ($early -match 'Finish the rotation first') "HashKey in the middle: $early"
+        $failure = Invoke-Step { Invoke-SwitchWeb -ApiSites (Get-ApiSites) -WebSites (Get-WebSites) -Index $Index -WatchSeconds $WatchSeconds }
+        Assert-That ($null -eq $failure) "SwitchWeb: $failure"
+        $failure = Invoke-Step { Invoke-RetireOldKey -ApiSites (Get-ApiSites) -WebSites (Get-WebSites) -Index $Index -ExpiresAt $MainExpiresAt -WatchSeconds $WatchSeconds }
+        Assert-That ($null -eq $failure) "RetireOldKey: $failure"
+        $failure = Invoke-Step { Invoke-HashKey -ApiSites (Get-ApiSites) -WebSites (Get-WebSites) }
+        Assert-That ($null -eq $failure) "HashKey: $failure"
+        foreach ($folder in $blue, $green) {
+            Assert-That ($null -eq (Get-Variable-From $folder 'Security__ApiKeys__3__Key')) "$folder still has the old key"
+            Assert-That ((Get-Variable-From $folder "Security__ApiKeys__${Index}__Key") -ceq (Get-KeyHash $script:NewKey2)) "$folder does not hold the new key's hash"
+        }
+        Assert-That ((Test-KeyAccepted -ApiKey $script:NewKey2) -eq 200 -and (Test-KeyAccepted -ApiKey $OldKey) -eq 401) 'the API does not accept the new key alone'
+    }
+
     Check 'no key value was printed' {
         $text = $script:printed.ToString()
-        foreach ($value in @($OldKey, $TelKey, $script:NewKey, ('stray-key-' + ('9' * 54))) | Where-Object { $_ }) {
+        foreach ($value in @($OldKey, $TelKey, $script:NewKey, $script:NewKey2, ('stray-key-' + ('9' * 54))) | Where-Object { $_ }) {
             Assert-That (-not $text.Contains($value)) "a key value ($(Get-Fingerprint $value)) appears in the output"
         }
     }

@@ -34,7 +34,7 @@ public static class ApiAuthorizationPolicies
                       .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme, AuthenticationSchemes.ApiKey));
 
             // Van sales customers ordering on their own phones. A separate subject from staff, so a
-            // separate policy — and JWT only, deliberately: the API key scheme authenticates
+            // separate policy and a token of their own — and no API key, deliberately: the API key scheme authenticates
             // integrations, and an integration key must not be able to act as a customer.
             //
             // The customer code claim is required as well as the role. A token with the role but no
@@ -44,7 +44,7 @@ public static class ApiAuthorizationPolicies
             options.AddPolicy("VanSalesCustomerAccess", policy =>
                 policy.RequireRole(ApplicationRoles.VanSalesCustomer)
                       .RequireClaim(VanSalesCustomerClaims.CustomerCode)
-                      .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme));
+                      .AddAuthenticationSchemes(AuthenticationSchemes.VanSalesCustomer));
         });
 
         return services;

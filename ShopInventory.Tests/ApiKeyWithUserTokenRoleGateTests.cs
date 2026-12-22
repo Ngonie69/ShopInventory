@@ -12,11 +12,14 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using ShopInventory.Authentication;
 using ShopInventory.Configuration;
 using ShopInventory.Controllers;
+using ShopInventory.Features.VanSalesCustomerAuth;
 using ShopInventory.Models;
+using ShopInventory.Models.Entities;
 using ShopInventory.Services;
 using Xunit.Abstractions;
 
@@ -50,7 +53,11 @@ public sealed partial class ApiKeyWithUserTokenRoleGateTests(ITestOutputHelper o
     private static readonly string[] WebKeyRoles = [ApplicationRoles.Admin, ApplicationRoles.ApiUser];
 
     private static readonly SymmetricSecurityKey SigningKey =
-        new(Encoding.UTF8.GetBytes("api-key-with-user-token-role-gate-tests-signing-key-0123456789"));
+        new(Encoding.UTF8.GetBytes(StaffSecret));
+
+    private const string StaffSecret = "api-key-with-user-token-role-gate-tests-signing-key-0123456789";
+
+    private static readonly JwtSettings Jwt = new() { SecretKey = StaffSecret, Issuer = Issuer, Audience = Audience };
 
     /// <summary>The customer portal signs its own tokens with a secret the API does not hold.</summary>
     private static readonly SymmetricSecurityKey PortalSigningKey =
@@ -138,8 +145,8 @@ public sealed partial class ApiKeyWithUserTokenRoleGateTests(ITestOutputHelper o
     }
 
     /// <summary>
-    /// The class-level policy is a role gate too. A van sales customer's token is refused the staff
-    /// API on its own; the key sent beside it must not carry it in.
+    /// The class-level policy is judged by the user too. A van sales customer's token is no staff token, so
+    /// it is refused as a sign-in that failed; the key sent beside it must not carry it in.
     /// </summary>
     [Fact]
     public async Task The_ApiAccess_policy_is_judged_by_the_user_as_well()
@@ -150,7 +157,7 @@ public sealed partial class ApiKeyWithUserTokenRoleGateTests(ITestOutputHelper o
         var customer = await EvaluateAsync(services, apiAccess, WebApiKey, VanSalesCustomerToken());
         var merchandiser = await EvaluateAsync(services, apiAccess, WebApiKey, UserToken(ApplicationRoles.Merchandiser));
 
-        Assert.True(customer.Result.Forbidden, "a van sales customer is not staff");
+        Assert.True(customer.Result.Challenged, "a van sales customer is not staff");
         Assert.True(merchandiser.Result.Succeeded, "a merchandiser is staff");
     }
 
@@ -534,7 +541,7 @@ public sealed partial class ApiKeyWithUserTokenRoleGateTests(ITestOutputHelper o
             .Single(method => method.Name == name);
 
     /// <summary>The authentication and authorization Program.cs registers, in the order it registers them.</summary>
-    private static ServiceProvider BuildServices()
+    private static ServiceProvider BuildServices(IReadOnlyList<string>? keyRoles = null)
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -544,24 +551,16 @@ public sealed partial class ApiKeyWithUserTokenRoleGateTests(ITestOutputHelper o
                 : throw new InvalidOperationException($"IUserManagementService.{method.Name} was not expected to be called.")));
         services.AddSingleton(StubProxy.For<IAuthService>((method, args) =>
             method.Name == nameof(IAuthService.ValidateApiKey) && (string?)args![0] == WebApiKey
-                ? new ApiKeyConfig { Key = WebApiKey, Name = "ShopInventory.Web", Roles = [.. WebKeyRoles] }
+                ? new ApiKeyConfig { Key = WebApiKey, Name = "ShopInventory.Web", Roles = [.. keyRoles ?? WebKeyRoles] }
                 : throw new InvalidOperationException($"IAuthService.{method.Name} was not expected to be called.")));
 
+        services.AddSingleton<IStaffAccountCheck>(new AccountsAsTheTokensSay());
         services.AddAuthentication(options =>
             {
                 options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
                 options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
             })
-            .AddJwtBearer(options => options.TokenValidationParameters = new TokenValidationParameters
-            {
-                ValidateIssuer = true,
-                ValidateAudience = true,
-                ValidateLifetime = true,
-                ValidateIssuerSigningKey = true,
-                ValidIssuer = Issuer,
-                ValidAudience = Audience,
-                IssuerSigningKey = SigningKey
-            })
+            .AddApiJwtBearer(Jwt)
             .AddScheme<ApiKeyAuthenticationOptions, ApiKeyAuthenticationHandler>(AuthenticationSchemes.ApiKey, _ => { });
 
         services.AddApiAuthorizationPolicies();
@@ -585,12 +584,24 @@ public sealed partial class ApiKeyWithUserTokenRoleGateTests(ITestOutputHelper o
             new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()));
     }
 
+    /// <summary>From the issuer the customer app's sign-in uses.</summary>
     private static string VanSalesCustomerToken() =>
+        new VanSalesCustomerTokenIssuer(Options.Create(Jwt), Options.Create(new VanSalesCustomerAuthSettings()))
+            .IssueAccessToken(new VanSalesCustomerAccountEntity { Id = 42, PhoneE164 = "+263772000111" }, "SPA059")
+            .AccessToken;
+
+    /// <summary>A customer's token as it was before the two were split: signed as a staff token is.</summary>
+    private static string OldVanSalesCustomerToken() =>
         Token(SigningKey, expires: null,
+            new Claim(ClaimTypes.NameIdentifier, "42"),
             new Claim(ClaimTypes.Role, ApplicationRoles.VanSalesCustomer),
-            new Claim(VanSalesCustomerClaims.AccountId, Guid.NewGuid().ToString()),
-            new Claim(VanSalesCustomerClaims.CustomerCode, "SPA059"),
-            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()));
+            new Claim(VanSalesCustomerClaims.AccountId, "42"),
+            new Claim(VanSalesCustomerClaims.CustomerCode, "SPA059"));
+
+    private sealed class AccountsAsTheTokensSay : IStaffAccountCheck
+    {
+        public Task<bool> StillMatchesAsync(ClaimsPrincipal principal, CancellationToken cancellationToken) => Task.FromResult(true);
+    }
 
     private static string Token(SymmetricSecurityKey signingKey, DateTime? expires, params Claim[] claims) =>
         new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken(

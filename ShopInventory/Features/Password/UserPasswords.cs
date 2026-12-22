@@ -237,6 +237,13 @@ public sealed class UserPasswords(
         PhoneNumber = user.PhoneNumber
     };
 
+    /// <summary>A hash of nothing anyone knows, at the cost real ones have.</summary>
+    private static readonly Lazy<string> UnusedHash = new(() =>
+        Hash(Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16))));
+
+    /// <summary>Takes the time a wrong password takes, for a sign-in with no password to check against.</summary>
+    internal static void VerifyAgainstNoAccount(string password) => BCrypt.Net.BCrypt.Verify(password, UnusedHash.Value);
+
     private static string Hash(string password) => BCrypt.Net.BCrypt.HashPassword(password, WorkFactor);
 
     /// <summary>

@@ -22,6 +22,8 @@
                       if the API refuses the new one.
       RetireOldKey    Removes the old key from every API web.config. Restarts the live API once.
                       Proves the old key is now refused, the new one accepted, and api-keys Healthy.
+      HashKey         Replaces the key in every API web.config with its SHA-256. Restarts the live API
+                      once. Restores the backups if the listener's key is then refused.
 
     Every web.config is backed up beside itself (web.config.bak-<time>) before it is saved. Key values
     are only ever shown as a short SHA-256 fingerprint.
@@ -34,7 +36,7 @@
     Windows PowerShell 5.1.
 
 .PARAMETER Step
-    Inspect, AddKey, SwitchListener or RetireOldKey.
+    Inspect, AddKey, SwitchListener, RetireOldKey or HashKey.
 
 .PARAMETER LifetimeDays
     AddKey only: days until the new key expires. AuthService's rotation policy is at most 90.
@@ -48,7 +50,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true, Position = 0)]
-    [ValidateSet('Inspect', 'AddKey', 'SwitchListener', 'RetireOldKey')]
+    [ValidateSet('Inspect', 'AddKey', 'SwitchListener', 'RetireOldKey', 'HashKey')]
     [string]$Step,
 
     [Parameter(Position = 1)]
@@ -120,9 +122,57 @@ function Get-Fingerprint {
     param([string]$Value)
 
     if ([string]::IsNullOrEmpty($Value)) { return '(none)' }
+    $stored = Get-StoredKey $Value
+    return $stored.Substring(0, [Math]::Min(15, $stored.Length))
+}
+
+# The SHA-256 form the API keeps a key in and compares with (ShopInventory's ApiKeyHash).
+function Get-KeyHash {
+    param([string]$Value)
+
     $sha = [System.Security.Cryptography.SHA256]::Create()
     try { $hash = $sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($Value)) } finally { $sha.Dispose() }
-    return 'sha256:' + (-join ($hash[0..3] | ForEach-Object { $_.ToString('x2') }))
+    return 'sha256:' + (-join ($hash | ForEach-Object { $_.ToString('x2') }))
+}
+
+# The same form for a configured value, which may be the hash already.
+function Get-StoredKey {
+    param([string]$Value)
+
+    if ([string]::IsNullOrEmpty($Value)) { return '' }
+    if ($Value.Trim() -like 'sha256:*') { return $Value.Trim().ToLowerInvariant() }
+    return Get-KeyHash $Value
+}
+
+# A slot may hold a key as its hash, and its caller holds the key itself. Where the two belong together
+# the entry's Key becomes the caller's value, so the steps compare and probe real keys. Stored keeps
+# what the file says.
+function Resolve-HashedKeys {
+    param($Sites, [string[]]$CallerKeys)
+
+    foreach ($site in @($Sites)) {
+        foreach ($entry in @($site.Keys)) {
+            if ($entry.Stored -notlike 'sha256:*') { continue }
+            foreach ($callerKey in @($CallerKeys)) {
+                if (-not [string]::IsNullOrEmpty($callerKey) -and (Get-KeyHash $callerKey) -ceq (Get-StoredKey $entry.Stored)) { $entry.Key = $callerKey }
+            }
+        }
+    }
+}
+
+# Whether the build in a slot understands a hashed key: AuthService's own message about one is in it.
+# A build from before that would refuse the caller.
+function Test-SlotReadsHashedKeys {
+    param([string]$Folder)
+
+    $dll = Join-Path $Folder 'ShopInventory.dll'
+    if (-not (Test-Path -LiteralPath $dll)) { return $false }
+    $bytes = [IO.File]::ReadAllBytes($dll)
+    foreach ($offset in 0, 1) {
+        $text = [Text.Encoding]::Unicode.GetString($bytes, $offset, $bytes.Length - $offset)
+        if ($text.IndexOf('is not a SHA-256 value', [StringComparison]::Ordinal) -ge 0) { return $true }
+    }
+    return $false
 }
 
 # Windows PowerShell 5.1 leaves JSON dates as strings, and a [datetime] cast turns "...Z" into local
@@ -302,6 +352,7 @@ function Get-MergedApiKeys {
             Index       = $i
             Name        = $merged.Name
             Key         = $merged.Key
+            Stored      = $merged.Key
             KeySource   = $merged.KeySource
             ExpiresAt   = $merged.ExpiresAt
             IsActive    = ($merged.IsActive -ne 'false')
@@ -542,7 +593,7 @@ function Show-Inventory {
             $mark = if ($k.Name -eq $KeyName -and $k.Usable -and $k.Key -ceq $Listener.Key) { '  <- the listener uses this one' } else { '' }
             $fp = if ($k.Name -eq $KeyName) { Get-Fingerprint $k.Key } elseif ($k.Key) { '(set)' } else { '(none)' }
             Write-Host ("    [{0}] {1,-22} key {2,-17} from {3,-27} expires {4,-21} active {5}  roles {6}{7}" -f `
-                    $k.Index, $k.Name, $fp, $(if ($k.KeySource) { $k.KeySource } else { '-' }), $k.ExpiresAt, $k.IsActive, ($k.Roles -join ','), $mark) -ForegroundColor Gray
+                    $k.Index, $k.Name, $fp, $(if (-not $k.KeySource) { '-' } elseif ($k.Stored -like 'sha256:*') { "$($k.KeySource), hashed" } else { $k.KeySource }), $k.ExpiresAt, $k.IsActive, ($k.Roles -join ','), $mark) -ForegroundColor Gray
         }
         if ($site.ProductionKeys.Count -gt 0) {
             Write-Host "    appsettings.Production.json has $($site.ProductionKeys.Count) Security:ApiKeys entr(y/ies)." -ForegroundColor Yellow
@@ -588,6 +639,7 @@ function Find-OtherHolders {
 function Invoke-Inspect {
     param($Sites, $Listener)
 
+    Resolve-HashedKeys -Sites $Sites -CallerKeys $Listener.Key
     $liveKeys = @(Get-LiveKeys -Sites $Sites)
     Show-Inventory -Sites $Sites -Listener $Listener
 
@@ -628,6 +680,7 @@ function Invoke-Inspect {
 function Invoke-AddKey {
     param($Sites, $Listener, [int]$LifetimeDays)
 
+    Resolve-HashedKeys -Sites $Sites -CallerKeys $Listener.Key
     $liveKeys = @(Get-LiveKeys -Sites $Sites)
     if ($liveKeys.Count -ne 1) {
         throw "The live API has $($liveKeys.Count) usable $KeyName keys; AddKey expects exactly one. Run Inspect. Nothing was changed."
@@ -679,6 +732,7 @@ function Invoke-AddKey {
 function Invoke-SwitchListener {
     param($Sites, $Listener)
 
+    Resolve-HashedKeys -Sites $Sites -CallerKeys $Listener.Key
     $liveKeys = @(Get-LiveKeys -Sites $Sites)
     $current = @($liveKeys | Where-Object { $_.Key -ceq $Listener.Key })
     if ($current.Count -ne 1) {
@@ -693,6 +747,7 @@ function Invoke-SwitchListener {
     if ($probe -ne 200) {
         throw "The live API answers $probe to the new key. Nothing was changed."
     }
+    if ($newest.Stored -like 'sha256:*') { throw 'The new key is stored as a hash, so it cannot be given to the listener. Nothing was changed.' }
 
     if ($Listener.KeySource -ne 'web.config') {
         Write-Warning "The listener's key came from $($Listener.KeySource). It now goes into web.config, which overrides it; the old value stays in that file."
@@ -749,6 +804,7 @@ function Invoke-SwitchListener {
 function Invoke-RetireOldKey {
     param($Sites, $Listener)
 
+    Resolve-HashedKeys -Sites $Sites -CallerKeys $Listener.Key
     $liveKeys = @(Get-LiveKeys -Sites $Sites)
     $current = @($liveKeys | Where-Object { $_.Key -ceq $Listener.Key })
     if ($current.Count -ne 1) {
@@ -836,6 +892,60 @@ function Invoke-RetireOldKey {
     }
 }
 
+# Replaces the key in every API web.config with its SHA-256, so the file no longer holds a usable key.
+# The caller keeps the key itself: it has to send it.
+function Invoke-HashKey {
+    param($Sites, $Listener)
+
+    $liveApi = @($Sites | Where-Object IsLive)[0]
+    $callerKey = [string]$Listener.Key
+    Resolve-HashedKeys -Sites $Sites -CallerKeys $callerKey
+
+    if ([string]::IsNullOrEmpty($callerKey)) { throw 'The caller has no key configured. Run Inspect. Nothing was changed.' }
+    $toSave = @()
+    foreach ($site in $Sites) {
+        $keys = @($site.Keys | Where-Object { $_.Name -eq $KeyName -and $_.Usable })
+        if ($keys.Count -ne 1 -or $keys[0].Key -cne $callerKey) {
+            throw "$($site.Site) does not hold exactly one $KeyName key, the one its caller uses. Finish the rotation first, or run Inspect. Nothing was changed."
+        }
+        if (-not (Test-SlotReadsHashedKeys -Folder $site.Folder)) {
+            throw "The build in $($site.Site) cannot read a hashed key and would refuse the caller if traffic went to it. Deploy again first. Nothing was changed."
+        }
+        if ($keys[0].Stored -like 'sha256:*') { continue }
+        if ($keys[0].KeySource -ne 'web.config') {
+            throw "$($site.Site)'s key comes from $($keys[0].KeySource), not web.config; this script edits web.config only. Nothing was changed."
+        }
+        $toSave += [pscustomobject]@{ Site = $site; Index = $keys[0].Index }
+    }
+    if ($toSave.Count -eq 0) {
+        Write-Host 'Every slot already holds the hash. Nothing to do.' -ForegroundColor Green
+        return
+    }
+
+    $saved = @()
+    $savedAtUtc = $null
+    foreach ($item in $toSave) {
+        Set-EnvironmentVariable -Config $item.Site.Config -Name "Security__ApiKeys__$($item.Index)__Key" -Value (Get-KeyHash $callerKey)
+        if ($item.Site.IsLive) { $savedAtUtc = [DateTime]::UtcNow }
+        $backup = Save-WebConfig -Config $item.Site.Config -Path $item.Site.Path
+        $saved += [pscustomobject]@{ Path = $item.Site.Path; Backup = $backup }
+    }
+    $health = if ($null -eq $savedAtUtc) { Get-ApiHealth } else { Wait-ApiRestart -SavedAtUtc $savedAtUtc }
+
+    $status = Invoke-Probe -Url "$ApiBase$ProbePath" -ApiKey $callerKey
+    Write-Host "  GET $ProbePath : the caller's key $status (200 = accepted)" -ForegroundColor Gray
+    if ($status -ne 200) {
+        Write-Warning "The API answers $status to the caller's key. Putting the API web.configs back."
+        foreach ($item in $saved) { Copy-Item -LiteralPath $item.Backup -Destination $item.Path -Force }
+        $null = Wait-ApiRestart -SavedAtUtc ([DateTime]::UtcNow.AddSeconds(-1))
+        throw 'HashKey was undone: the API refused the caller''s key, so the plain key is back. Run Inspect.'
+    }
+    $null = Show-ApiKeysCheck -Health $health
+    Write-Host "HashKey done: the API's web.configs hold the hash of $(Get-Fingerprint $callerKey), not the key." -ForegroundColor Green
+    Write-Host '  The backups beside them still hold the key. Delete them once the caller has been seen working:' -ForegroundColor Yellow
+    foreach ($item in $saved) { Write-Host "    $($item.Backup)" -ForegroundColor Yellow }
+}
+
 # ══ Run the step ══════════════════════════════════════════════════════════════════════════════════
 $sites = @(Get-ApiSites)
 $listener = Get-Listener
@@ -847,4 +957,5 @@ switch ($Step) {
     'AddKey' { Invoke-AddKey -Sites $sites -Listener $listener -LifetimeDays $LifetimeDays }
     'SwitchListener' { Invoke-SwitchListener -Sites $sites -Listener $listener }
     'RetireOldKey' { Invoke-RetireOldKey -Sites $sites -Listener $listener }
+    'HashKey' { Invoke-HashKey -Sites $sites -Listener $listener }
 }

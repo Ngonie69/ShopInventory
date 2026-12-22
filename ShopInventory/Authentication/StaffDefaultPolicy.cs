@@ -7,13 +7,12 @@ namespace ShopInventory.Authentication;
 /// The policy a bare <c>[Authorize]</c> means on this API: a signed-in member of staff.
 /// </summary>
 /// <remarks>
-/// Van sales customer tokens are signed with the staff key, issuer and audience, so they pass JWT
-/// validation like any staff token. Every named policy and role gate refuses them, because the
-/// customer role is in none of the staff role lists, but the framework's default policy asks only
-/// that the caller be authenticated. That let a customer token through every bare <c>[Authorize]</c>
-/// action, including the staff password change. Here the default refuses any caller carrying the
-/// customer role or the customer claims, so a bare <c>[Authorize]</c> written later is staff-only
-/// without its author having to know customers exist.
+/// Van sales customers have tokens of their own (<see cref="ApiJwtBearer"/>), which the staff scheme
+/// refuses. Until those were split, a customer's passed JWT validation like any staff token, and the
+/// framework's default policy asks only that the caller be authenticated: that let one through every bare
+/// <c>[Authorize]</c> action, including the staff password change. Here the default also refuses any caller
+/// carrying the customer role or the customer claims, so a bare <c>[Authorize]</c> stays staff-only whatever
+/// scheme authenticated the caller.
 /// </remarks>
 public static class StaffDefaultPolicy
 {

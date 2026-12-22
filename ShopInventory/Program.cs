@@ -209,6 +209,9 @@ try
         options.ForwardLimit = 1;
         options.RequireHeaderSymmetry = false;
 
+        // The names the public proxies forward for. Any other X-Forwarded-Host is ignored.
+        options.AllowedHosts = builder.Configuration.GetSection("ReverseProxy:ForwardedHosts").Get<string[]>() ?? [];
+
         foreach (var proxy in knownReverseProxies)
         {
             if (System.Net.IPAddress.TryParse(proxy, out var address))
@@ -372,66 +375,15 @@ try
         options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
         options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
     })
-    .AddJwtBearer(options =>
-    {
-        options.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidateIssuer = true,
-            ValidateAudience = true,
-            ValidateLifetime = true,
-            ValidateIssuerSigningKey = true,
-            ValidIssuer = jwtSettings.Issuer,
-            ValidAudience = jwtSettings.Audience,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.SecretKey)),
-            ClockSkew = TimeSpan.FromMinutes(1) // Reduced clock skew for tighter security
-        };
-
-        options.Events = new JwtBearerEvents
-        {
-            OnMessageReceived = context =>
-            {
-                // A hub connection cannot always send a header. See HubAccessToken.
-                var token = HubAccessToken.FromQuery(context.Request.Path, context.Request.Query);
-                if (token is not null)
-                {
-                    context.Token = token;
-                }
-
-                return Task.CompletedTask;
-            },
-            OnAuthenticationFailed = context =>
-            {
-                var logger = context.HttpContext.RequestServices.GetRequiredService<ILogger<Program>>();
-
-                if (context.Exception is SecurityTokenExpiredException expiredException)
-                {
-                    logger.LogDebug(
-                        "Expired JWT rejected for {Path}. Expired at {ExpiresUtc:O}.",
-                        context.Request.Path,
-                        expiredException.Expires);
-                    return Task.CompletedTask;
-                }
-
-                logger.LogWarning("JWT authentication failed: {Error}", context.Exception.Message);
-                return Task.CompletedTask;
-            },
-            OnTokenValidated = context =>
-            {
-                var logger = context.HttpContext.RequestServices.GetRequiredService<ILogger<Program>>();
-                var username = context.Principal?.Identity?.Name;
-                logger.LogDebug("Token validated for user: {Username}", username);
-                return Task.CompletedTask;
-            }
-        };
-    })
+    .AddApiJwtBearer(jwtSettings)
     .AddScheme<ApiKeyAuthenticationOptions, ApiKeyAuthenticationHandler>(
         AuthenticationSchemes.ApiKey, options => { });
 
+    builder.Services.AddSingleton<IStaffAccountCheck, StaffAccountCheck>();
     builder.Services.AddApiAuthorizationPolicies();
     builder.Services.AddServiceKeyAuthorizationPolicy();
 
-    // A bare [Authorize] means a member of staff: van sales customer tokens share the staff signing
-    // key and would otherwise satisfy it. See StaffDefaultPolicy.
+    // A bare [Authorize] means a member of staff. See StaffDefaultPolicy.
     builder.Services.AddStaffDefaultAuthorizationPolicy();
 
     // Configure Rate Limiting for DDoS protection.
@@ -608,6 +560,10 @@ try
 
     // Register webhook service
     builder.Services.AddScoped<IWebhookService, WebhookService>();
+    builder.Services.AddSingleton<WebhookTargets>();
+    builder.Services.AddHttpClient(WebhookTargets.HttpClientName)
+        .ConfigurePrimaryHttpMessageHandler(provider => provider.GetRequiredService<WebhookTargets>().CreateHandler());
+    builder.Services.AddSingleton<ShopInventory.Features.Auth.Passkeys.PasskeyRelyingParty>();
     // For publishing from code that cannot hold the scoped service above: the SAP client, jobs.
     builder.Services.AddSingleton<WebhookEventPublisher>();
 
