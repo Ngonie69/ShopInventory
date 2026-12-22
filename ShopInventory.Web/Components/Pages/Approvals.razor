@@ -1,0 +1,362 @@
+@page "/approvals"
+@using ShopInventory.Web.Features.Approvals
+@using ShopInventory.Web.Features.Approvals.Commands.DecideApproval
+@attribute [Authorize(Roles = UserRoles.ApprovalsInboxRoles)]
+@rendermode InteractiveServer
+
+<PageTitle>Approvals - Shop Inventory</PageTitle>
+
+@* Nocturne: one list of everything waiting on this person's decision, and the chosen request beside it.
+   wwwroot/css/approvals-inbox.css (in the staff bundle) carries both schemes. On a phone the list and the
+   request take turns: .is-open is the request's turn. *@
+
+<div class="apv @(isOpen ? "is-open" : "")">
+
+    <header class="apv-head">
+        <div class="apv-head-text">
+            <h1 class="apv-title">Approvals</h1>
+            <p class="apv-sub">Everything waiting on your decision, oldest first.</p>
+        </div>
+        <div class="apv-head-actions">
+            <span class="apv-read-at">@(IsReading ? "Reading…" : readAt is DateTime at ? $"Updated at {at:HH:mm}" : "")</span>
+            <button type="button" class="apv-btn apv-btn-quiet" disabled="@(IsReading || isBusy)" @onclick="RefreshAsync">Refresh</button>
+        </div>
+    </header>
+
+    <div class="apv-tabs" role="group" aria-label="Queue">
+        <button type="button" class="apv-tab @(tab == InboxTab.Waiting ? "is-on" : "")" aria-pressed="@BoolText(tab == InboxTab.Waiting)" @onclick="() => ShowTabAsync(InboxTab.Waiting)">
+            <span>Waiting for you</span><span class="apv-num">@LaneCount(ApprovalLane.Waiting)</span>
+        </button>
+        @if (HasApprovedLane)
+        {
+            <button type="button" class="apv-tab @(tab == InboxTab.Approved ? "is-on" : "")" aria-pressed="@BoolText(tab == InboxTab.Approved)" @onclick="() => ShowTabAsync(InboxTab.Approved)">
+                <span>Approved, not added</span><span class="apv-num">@LaneCount(ApprovalLane.Approved)</span>
+            </button>
+        }
+        <button type="button" class="apv-tab @(tab == InboxTab.Decided ? "is-on" : "")" aria-pressed="@BoolText(tab == InboxTab.Decided)" @onclick="() => ShowTabAsync(InboxTab.Decided)">
+            <span>Decided today</span><span class="apv-num">@(decided is null ? "–" : decided.Count.ToString())</span>
+        </button>
+    </div>
+
+    @if (tab != InboxTab.Decided)
+    {
+        <div class="apv-filters">
+            @if (Categories.Count > 1)
+            {
+                <div class="apv-types" role="group" aria-label="Type">
+                    <button type="button" class="apv-chip @(category is null ? "is-on" : "")" aria-pressed="@BoolText(category is null)" @onclick="() => PickCategoryAsync(null)">
+                        <span>All</span><span class="apv-num">@LaneCount(Lane)</span>
+                    </button>
+                    @foreach (var choice in Categories)
+                    {
+                        <button type="button" class="apv-chip @(category == choice ? "is-on" : "")" aria-pressed="@BoolText(category == choice)" @onclick="() => PickCategoryAsync(choice)">
+                            <span>@ApprovalSources.Label(choice)</span><span class="apv-num">@CategoryCount(choice)</span>
+                        </button>
+                    }
+                </div>
+            }
+            <div class="apv-search">
+                <label class="apv-hidden" for="apv-search">Search by name, number or person</label>
+                <input id="apv-search" type="search" class="apv-input" placeholder="Name, number or person" @bind="search" @bind:event="oninput" />
+            </div>
+        </div>
+
+        @if (FailedSources.Count > 0)
+        {
+            <div class="apv-alert" role="alert">
+                <div class="apv-alert-body">
+                    <div class="apv-strong">Some approvals could not be read</div>
+                    <div>
+                        @(FirstUpper(JoinNames(FailedSources.Select(source => source.Plural)))) are missing from this list.
+                        @(ShownItems.Count > 0 ? "Everything else is up to date and can be decided now." : "")
+                    </div>
+                </div>
+                <button type="button" class="apv-btn apv-btn-warn" disabled="@(IsReading || isBusy)" @onclick="RetryFailedAsync">Try again</button>
+            </div>
+        }
+
+        @if (TruncatedSources.Count > 0)
+        {
+            <p class="apv-note">
+                There are more @JoinNames(TruncatedSources.Select(source => source.Plural)) than this list reads, and older ones may be missing.
+                @foreach (var source in TruncatedSources.DistinctBy(source => source.FullPage))
+                {
+                    <a href="@source.FullPage">Open @source.FullPageName</a>
+                }
+            </p>
+        }
+    }
+
+    @if (notice is not null)
+    {
+        <div class="apv-notice @(noticeNeedsAttention ? "is-warn" : "")" role="status">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                @if (noticeNeedsAttention)
+                {
+                    <path d="M12 4 21 20H3Z M12 10v4 M12 17v.01"></path>
+                }
+                else
+                {
+                    <path d="M5 12.5 9.5 17 19 7"></path>
+                }
+            </svg>
+            <span>@notice</span>
+            <button type="button" class="apv-btn apv-btn-text" @onclick="() => notice = null">Dismiss</button>
+        </div>
+    }
+
+    @if (tab == InboxTab.Decided)
+    {
+        <p class="apv-note">What you decided on this page since midnight. Decisions made on a request's own page are listed there.</p>
+        @if (decidedError is not null)
+        {
+            <div class="apv-alert" role="alert"><div class="apv-alert-body">@decidedError</div></div>
+        }
+        else if (decided is null)
+        {
+            <p class="apv-note" role="status">Reading today's decisions…</p>
+        }
+        else if (decided.Count == 0)
+        {
+            <div class="apv-empty">
+                <h2>Nothing decided yet today</h2>
+                <p>Requests you approve, turn down or add here are listed on this tab until midnight.</p>
+            </div>
+        }
+        else
+        {
+            <ul class="apv-card apv-decided">
+                @foreach (var decision in decided)
+                {
+                    <li>
+                        <span class="apv-decided-text">@decision.Text</span>
+                        <span class="apv-decided-meta">@decision.Kind @decision.Reference, @decision.At.ToString("HH:mm")</span>
+                    </li>
+                }
+            </ul>
+        }
+    }
+    else if (ShownItems.Count == 0 && IsLaneLoading)
+    {
+        <div class="apv-cols" role="status" aria-label="Loading approvals">
+            <div class="apv-card apv-list">
+                @for (var row = 0; row < 6; row++)
+                {
+                    <div class="apv-bone-row"><span class="apv-bone is-a"></span><span class="apv-bone is-b"></span><span class="apv-bone is-c"></span></div>
+                }
+            </div>
+            <div class="apv-card apv-bone-pane">
+                <span class="apv-bone is-a"></span><span class="apv-bone is-b"></span><span class="apv-bone is-block"></span>
+                <span class="apv-note">Reading approvals from SAP and ShopInventory…</span>
+            </div>
+        </div>
+    }
+    else if (ShownItems.Count == 0)
+    {
+        @if (LaneItems.Count > 0)
+        {
+            <div class="apv-empty">
+                <h2>No request matches</h2>
+                <p>Nothing here fits this type and search. <button type="button" class="apv-btn apv-btn-text" @onclick="ClearFiltersAsync">Show everything</button></p>
+            </div>
+        }
+        else if (FailedSources.Count == 0)
+        {
+            <div class="apv-empty">
+                <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 9.5 17 19 7"></path></svg>
+                <h2>@(tab == InboxTab.Waiting ? "Nothing is waiting on you" : "Nothing is left to add")</h2>
+                <p>@(tab == InboxTab.Waiting ? "New requests appear here when somebody asks for your approval." : "Approved credit notes and transfers wait here until they are added in SAP.")</p>
+            </div>
+        }
+    }
+    else
+    {
+        @if (IsLaneLoading)
+        {
+            <p class="apv-note" role="status">Still reading @JoinNames(LoadingSources.Select(source => source.Plural))…</p>
+        }
+
+        <div class="apv-cols">
+            <section class="apv-card apv-list" aria-label="Requests">
+                @foreach (var group in Groups)
+                {
+                    <h2 class="apv-group @(group.Late ? "is-late" : "")">@group.Label</h2>
+                    @foreach (var item in group.Items)
+                    {
+                        <button type="button" @key="item.Id" class="apv-row @(item.Id == selectedId ? "is-on" : "")"
+                                aria-current="@(item.Id == selectedId ? "true" : null)" disabled="@isBusy" @onclick="() => OpenAsync(item)">
+                            <span class="apv-row-top"><span class="apv-row-name">@item.Name</span><span class="apv-row-figure">@item.Figure</span></span>
+                            <span class="apv-row-reason">@(item.Reason ?? "No reason given")</span>
+                            <span class="apv-row-meta">
+                                <span class="apv-row-kind">@item.Kind @item.Reference</span>
+                                @if (item.CheckFirst)
+                                {
+                                    <span class="apv-flag">
+                                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 4 21 20H3Z M12 10v4 M12 17v.01"></path></svg>
+                                        Check first
+                                    </span>
+                                }
+                                <span class="apv-row-age @(group.Late ? "is-late" : "")">@AgeText(item)</span>
+                            </span>
+                        </button>
+                    }
+                }
+            </section>
+
+            <section class="apv-card apv-pane" aria-label="Request details" aria-busy="@BoolText(isDetailLoading)">
+                @if (Selected is not { } chosen)
+                {
+                    <p class="apv-pane-hint">Choose a request to see its details.</p>
+                }
+                else
+                {
+                    <div class="apv-pane-body">
+                        <button type="button" class="apv-btn apv-btn-text apv-back" @onclick="CloseRequest">Back to the list</button>
+                        <div class="apv-pane-top">
+                            <div class="apv-pane-title">
+                                <div class="apv-pane-kind">@chosen.Kind @chosen.Reference</div>
+                                <h2 tabindex="-1" @ref="paneHeading">@chosen.Name</h2>
+                                <div class="apv-pane-by">@RaisedText(chosen)</div>
+                            </div>
+                            @if (chosen.Figure.Length > 0)
+                            {
+                                <div class="apv-pane-figure">@chosen.Figure</div>
+                            }
+                        </div>
+
+                        @if (detailError is not null)
+                        {
+                            <div class="apv-alert" role="alert">
+                                <div class="apv-alert-body"><div class="apv-strong">The details could not be read</div><div>@detailError</div></div>
+                                <button type="button" class="apv-btn apv-btn-warn" @onclick="ReloadDetailAsync">Try again</button>
+                            </div>
+                        }
+                        else if (detail is null)
+                        {
+                            <div role="status" aria-label="Loading the request">
+                                <span class="apv-bone is-b"></span><span class="apv-bone is-block"></span>
+                            </div>
+                        }
+                        else
+                        {
+                            @foreach (var warning in detail.Warnings)
+                            {
+                                <div class="apv-alert" role="alert">
+                                    <div class="apv-alert-body"><div class="apv-strong">@warning.Title</div><div>@warning.Body</div></div>
+                                </div>
+                            }
+
+                            <div>
+                                <h3>Reason given</h3>
+                                <p class="apv-reason">@(string.IsNullOrWhiteSpace(detail.Reason) ? "None given." : detail.Reason)</p>
+                            </div>
+
+                            <dl class="apv-facts">
+                                @foreach (var fact in detail.Facts)
+                                {
+                                    <div><dt>@fact.Label</dt><dd>@fact.Value</dd></div>
+                                }
+                            </dl>
+
+                            @if (detail.Lines.Count > 0)
+                            {
+                                <div class="apv-lines-wrap">
+                                    <table class="apv-lines">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">@detail.FirstColumns.Item</th>
+                                                <th scope="col" class="is-num">@detail.FirstColumns.Quantity</th>
+                                                @if (detail.LastColumn is not null)
+                                                {
+                                                    <th scope="col" class="is-num">@detail.LastColumn</th>
+                                                }
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var line in detail.Lines)
+                                            {
+                                                <tr>
+                                                    <td>@line.Item</td>
+                                                    <td class="is-num">@line.Quantity</td>
+                                                    @if (detail.LastColumn is not null)
+                                                    {
+                                                        <td class="is-num">@(line.Last ?? "–")</td>
+                                                    }
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            }
+
+                            <div>
+                                <h3>Approval path</h3>
+                                <ol class="apv-path">
+                                    @foreach (var step in detail.Path)
+                                    {
+                                        <li class="@(step.Waiting ? "is-waiting" : "")"><span class="apv-dot" aria-hidden="true"></span><span class="apv-path-who">@step.Who</span><span class="apv-path-what">@step.What</span></li>
+                                    }
+                                </ol>
+                            </div>
+                        }
+                    </div>
+
+                    <div class="apv-foot">
+                        @if (actionError is not null)
+                        {
+                            <div class="apv-foot-error" role="alert">@actionError</div>
+                        }
+
+                        @if (ask == FooterAsk.TurnDown)
+                        {
+                            <label class="apv-ask-title" for="apv-reason">Why are you turning this down?</label>
+                            <textarea id="apv-reason" class="apv-input apv-textarea @(reasonMissing ? "is-bad" : "")" rows="2" maxlength="@DecideApprovalValidator.MaxReasonLength"
+                                      aria-describedby="apv-reason-help" aria-invalid="@BoolText(reasonMissing)" disabled="@isBusy"
+                                      @ref="reasonBox" @bind="reason" @bind:event="oninput"></textarea>
+                            <div class="apv-foot-row">
+                                <span id="apv-reason-help" class="apv-foot-note @(reasonMissing ? "is-bad" : "")">
+                                    @(reasonMissing ? "Enter a reason before turning this down." : $"Recorded with your decision. {DecideApprovalValidator.MaxReasonLength - (reason?.Length ?? 0)} characters left.")
+                                </span>
+                                <button type="button" class="apv-btn apv-btn-lg" disabled="@isBusy" @onclick="CancelAsk">Keep waiting</button>
+                                <button type="button" class="apv-btn apv-btn-lg apv-btn-bad" disabled="@isBusy" @onclick="TurnDownAsync">@(isBusy ? "Turning down…" : "Turn down")</button>
+                            </div>
+                        }
+                        else if (ask is FooterAsk.Approve or FooterAsk.Add && detail is not null)
+                        {
+                            <div class="apv-foot-row">
+                                <span class="apv-foot-note">@(ask == FooterAsk.Add ? detail.AddNote : detail.ApproveNote)</span>
+                                <button type="button" class="apv-btn apv-btn-lg" disabled="@isBusy" @onclick="CancelAsk">Go back</button>
+                                <button type="button" class="apv-btn apv-btn-lg apv-btn-primary" disabled="@isBusy" @onclick="ConfirmAskAsync">@ConfirmLabel</button>
+                            </div>
+                        }
+                        else
+                        {
+                            @if (detail is not null && (detail.BlockedNote ?? (tab == InboxTab.Approved ? detail.AddNote : detail.ApproveNote)) is { Length: > 0 } footNote)
+                            {
+                                <div class="apv-foot-note">@footNote</div>
+                            }
+                            <div class="apv-foot-row">
+                                <a class="apv-full" href="@Info(chosen).FullPage">Open @Info(chosen).FullPageName</a>
+                                @if (detail is not null && tab == InboxTab.Waiting)
+                                {
+                                    @if (detail.CanTurnDown)
+                                    {
+                                        <button type="button" class="apv-btn apv-btn-lg apv-btn-bad-line" disabled="@isBusy" @onclick="StartTurnDown">Turn down</button>
+                                    }
+                                    @if (detail.CanApprove)
+                                    {
+                                        <button type="button" class="apv-btn apv-btn-lg apv-btn-primary" disabled="@isBusy" @onclick="ApproveAsync">@(isBusy ? "Approving…" : detail.ApproveLabel)</button>
+                                    }
+                                }
+                                @if (detail is { CanAdd: true } && tab == InboxTab.Approved)
+                                {
+                                    <button type="button" class="apv-btn apv-btn-lg apv-btn-primary" disabled="@isBusy" @onclick="() => StartAsk(FooterAsk.Add)">@detail.AddLabel</button>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+            </section>
+        </div>
+    }
+</div>

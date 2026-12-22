@@ -10,6 +10,7 @@ using ShopInventory.Features.CreditNoteApprovals;
 using ShopInventory.Features.SapTransferApprovals;
 using ShopInventory.Features.SapTransferApprovals.Commands.DecideSapTransferApproval;
 using ShopInventory.Features.SapTransferApprovals.Queries.GetSapTransferApproval;
+using ShopInventory.Features.SapTransferApprovals.Queries.GetSapTransferApprovals;
 using ShopInventory.Models;
 using ShopInventory.Models.Entities;
 using ShopInventory.Services;
@@ -273,6 +274,54 @@ public sealed class SapTransferDecisionTests : IDisposable
         Assert.False(request.CanDecide);
         Assert.Null(request.DecideNote);
     }
+
+    /// <summary>
+    /// The approvals inbox lists only what a person may decide, so the waiting queue names the request on each
+    /// row that is theirs: by warehouse, by SAP stage, and by the permission.
+    /// </summary>
+    [Fact]
+    public async Task The_waiting_queue_names_the_request_a_caller_may_decide_and_nothing_on_the_others()
+    {
+        var washbay = await UserAsync(ApplicationRoles.WashBay);
+        var stock = await UserAsync(ApplicationRoles.StockController);
+        var stage = FixedStageScope.Stages("Factory Washbay", WashbayStage);
+
+        async Task<int?> Decidable(FakeTransferSap sap, User caller, bool awaiting = true)
+        {
+            var result = await List(sap, stage).Handle(
+                new GetSapTransferApprovalsQuery(1, 25, CallerUserId: caller.Id, Filter: new SapTransferDraftFilter { AwaitingApproval = awaiting }),
+                CancellationToken.None);
+            Assert.False(result.IsError, result.IsError ? result.FirstError.Description : null);
+            return Assert.Single(result.Value.Items).DecidableRequestCode;
+        }
+
+        Assert.Equal(98635, await Decidable(Listed(WaitingTransfer(WashbayStage)), washbay));
+        Assert.Null(await Decidable(Listed(WaitingTransfer(39)), washbay));
+        Assert.Null(await Decidable(Listed(WaitingTransfer(WashbayStage, from: "CMFC", to: "DISPYOG")), washbay));
+        Assert.Null(await Decidable(Listed(WaitingTransfer(WashbayStage)), stock));
+        Assert.Null(await Decidable(Listed(WaitingTransfer(WashbayStage)), washbay, awaiting: false));
+
+        // Decided already by the user the app decides as, which the row can only know from the approver lines.
+        var decided = Listed(WaitingTransfer(WashbayStage));
+        decided.Requests[0].ApprovalRequestLines![1].Status = SapApprovalDecisions.Approved;
+        Assert.Null(await Decidable(decided, washbay));
+    }
+
+    private static FakeTransferSap Listed(FakeTransferSap sap)
+    {
+        sap.ListDrafts = [sap.Draft];
+        sap.ListTotal = 1;
+        return sap;
+    }
+
+    private GetSapTransferApprovalsHandler List(FakeTransferSap sap, ICreditNoteApprovalStageScope scope) => new(
+        sap.AsClient(),
+        Lookups(),
+        new SapTransferApprovalAccess(_context, new TransferWarehouseAuthorizer(_context)),
+        scope,
+        new UserManagementService(_context, new MemoryCache(new MemoryCacheOptions()), NullLogger<UserManagementService>.Instance),
+        Options.Create(new SAPSettings { Enabled = true }),
+        NullLogger<GetSapTransferApprovalsHandler>.Instance);
 
     /// <summary>Draft entry 89165, PROYG 2 → WASHBAY, pending; request 98635 waiting at <paramref name="stage"/>.</summary>
     private static FakeTransferSap WaitingTransfer(

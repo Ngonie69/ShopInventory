@@ -12,6 +12,7 @@ approval and the request flow are both in scope.
 | Feature | Route(s) | File |
 |---|---|---|
 | Sign in | `/login` | [sign-in.md](sign-in.md) |
+| Approvals inbox | `/approvals` | [approvals-inbox.md](approvals-inbox.md) |
 | Inventory transfers | `/inventory-transfers`, `/inventory-transfer/create`, `/transfer-request/create` | [inventory-transfers.md](inventory-transfers.md) |
 | Factory transfers | `/factory-transfers` | [factory-transfers.md](factory-transfers.md) |
 | Credit notes | `/credit-notes`, `/credit-notes/create` | [credit-notes.md](credit-notes.md) |

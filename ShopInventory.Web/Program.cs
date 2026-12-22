@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.EntityFrameworkCore;
 using MudBlazor.Services;
 using Serilog;
+using ShopInventory.Web.Features.Approvals;
 using ShopInventory.Web.Configuration;
 using ShopInventory.Web.Behaviors;
 using ShopInventory.Web.Common.ProblemDetails;
@@ -338,6 +339,7 @@ try
     builder.Services.AddScoped<IApprovalProcessService, ApprovalProcessService>();
     builder.Services.AddScoped<ICreditNoteApprovalService, CreditNoteApprovalService>();
     builder.Services.AddScoped<ISapTransferApprovalService, SapTransferApprovalService>();
+    builder.Services.AddApprovalSources();
     builder.Services.AddScoped<IMarketBreakageService, MarketBreakageService>();
     builder.Services.AddScoped<IFactoryTransferService, FactoryTransferService>();
     builder.Services.AddScoped<IStockHistoryService, StockHistoryService>();

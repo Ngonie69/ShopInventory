@@ -56,6 +56,12 @@ public sealed class SapTransferApprovalListItemDto
 
     /// <summary>Why the row cannot be added, when it cannot.</summary>
     public string? StatusNote { get; set; }
+
+    /// <summary>
+    /// The pending approval request on this draft that the caller may decide, or null when none is
+    /// theirs. Filled only on the awaiting-approval queue; the decision itself checks it all again.
+    /// </summary>
+    public int? DecidableRequestCode { get; set; }
 }
 
 public sealed class SapTransferApprovalListResponseDto

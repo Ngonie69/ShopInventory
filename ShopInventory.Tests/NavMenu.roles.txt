@@ -224,6 +224,7 @@ Account
 ## StockController
 Overview
     Dashboard  /stock-dashboard
+    Approvals  /approvals
 Customers & Products
     Customers  /customers
     Products  /products
@@ -255,6 +256,7 @@ Account
 ## DepotController
 Overview
     Dashboard  /dashboard
+    Approvals  /approvals
 Inventory
     Stock in Hand  /stock-in-hand
     Transfers  /inventory-transfers
@@ -270,6 +272,7 @@ Account
 ## WashBay
 Overview
     Dashboard  /washbay-dashboard
+    Approvals  /approvals
 Sales
     Credit Note Approvals  /credit-notes/approvals
 Inventory
@@ -307,6 +310,7 @@ Account
 ## ShopStock
 Overview
     Dashboard  /shop-stock-dashboard
+    Approvals  /approvals
     Sales  /shop-sales
 Inventory
     Stock in Hand  /stock-in-hand
@@ -331,6 +335,7 @@ Account
 ## Admin
 Overview
     Dashboard  /dashboard
+    Approvals  /approvals
     Live transactions  /live-transactions
 Sales
     Invoices  /invoices

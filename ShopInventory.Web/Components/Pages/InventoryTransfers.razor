@@ -5153,14 +5153,8 @@ else if (pendingActionTitle is not null)
         _ => status ?? "Open"
     };
 
-    private bool IsRequestConvertible(InventoryTransferRequestDto? request)
-    {
-        if (request == null) return false;
-        var status = request.DocumentStatus?.ToLower();
-        var approvalStatus = request.ApprovalStatus?.ToLower();
-        return (status == null || status == "open" || status == "bost_open") &&
-               (approvalStatus == null || approvalStatus == "pending" || approvalStatus == "approved");
-    }
+    private static bool IsRequestConvertible(InventoryTransferRequestDto? request)
+        => TransferRequestDecisionRules.IsConvertible(request);
 
     private bool CanCurrentUserDecide(InventoryTransferRequestDto? request)
         => request is not null && request.ApprovalStages.Any(stage => CanCurrentUserDecideStage(request, stage));
@@ -5250,36 +5244,9 @@ else if (pendingActionTitle is not null)
             : null;
 
     private bool CanCurrentUserDecideStage(InventoryTransferRequestDto? request, ApprovalStageProgressModel stage)
-    {
-        if (!canDecideRequests) return false;
-        if (!IsRequestConvertible(request) || !string.Equals(stage.Status, "Pending", StringComparison.OrdinalIgnoreCase)) return false;
-        if (string.IsNullOrWhiteSpace(currentUserRole)) return false;
-        if (IsOwnRequest(request)) return false;
-        if (currentUserId.HasValue &&
-            stage.Decisions.Any(x => x.AuthorizerUserId == currentUserId.Value)) return false;
-        if (string.Equals(currentUserRole, "Admin", StringComparison.OrdinalIgnoreCase)) return true;
-        var holdsStage = (currentUserId.HasValue && stage.AuthorizerUserIds.Contains(currentUserId.Value)) ||
-                         stage.AuthorizerRoles.Contains(currentUserRole, StringComparer.OrdinalIgnoreCase);
-        return holdsStage && CoversWaitingWarehouse(stage);
-    }
+        => canDecideRequests && TransferRequestDecisionRules.CanDecideStage(request, stage, CurrentPerson);
 
-    /// <summary>
-    /// On a stage tied to one end of the transfer, whether the user is assigned to a warehouse there
-    /// that still waits — the receiving owner's stage asks each warehouse's own people, and a stock
-    /// officer elsewhere must not be offered a button the server then refuses. Mirrors
-    /// <c>InventoryTransferApprovalService.CanAdvance</c>; the server decides either way.
-    /// </summary>
-    private bool CoversWaitingWarehouse(ApprovalStageProgressModel stage)
-    {
-        var scoped = !string.Equals(stage.WarehouseScope, ApprovalWarehouseScopes.Any, StringComparison.OrdinalIgnoreCase) &&
-                     stage.ScopeWarehouses.Count > 0;
-        if (!scoped) return true;
-        var waiting = stage.WarehouseProgress.Count > 0
-            ? stage.WarehouseProgress.Where(item => string.Equals(item.Status, "Pending", StringComparison.OrdinalIgnoreCase))
-                .Select(item => item.WarehouseCode)
-            : stage.ScopeWarehouses;
-        return waiting.Any(assignedWarehouseCodes.Contains);
-    }
+    private TransferRequestDecisionRules.Person CurrentPerson => new(currentUserId, currentUserRole, assignedWarehouseCodes);
 
     private static string WarehouseProgressLabel(ApprovalWarehouseProgressModel warehouse)
         => warehouse.ConsentedByRequester ? "✓ requester's own"
@@ -5297,8 +5264,7 @@ else if (pendingActionTitle is not null)
     /// raised before that rule still waits on them, so they may approve it.
     /// </summary>
     private bool IsOwnRequest(InventoryTransferRequestDto? request)
-        => request?.OriginatorUserId is { } originator && currentUserId == originator &&
-           !string.Equals(currentUserRole, UserRoles.Admin, StringComparison.OrdinalIgnoreCase);
+        => TransferRequestDecisionRules.IsOwn(request, CurrentPerson);
 
     private string GetApprovalDisplayStatus(InventoryTransferRequestDto request)
     {

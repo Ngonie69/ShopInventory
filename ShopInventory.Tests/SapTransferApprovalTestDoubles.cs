@@ -62,8 +62,8 @@ internal sealed class FakeTransferSap
     public List<(IReadOnlyCollection<string>? Scope, SapTransferDraftFilter? Filter, int? Before)> ListReads { get; } = [];
 
     /// <summary>The drafts the list read answers with, and the count it reports.</summary>
-    public List<SAPStockTransferDraft> ListDrafts { get; init; } = [];
-    public int ListTotal { get; init; }
+    public List<SAPStockTransferDraft> ListDrafts { get; set; } = [];
+    public int ListTotal { get; set; }
 
     /// <summary>What the kind switch's extra count answers. Null means the count throws.</summary>
     public int? KindCount { get; init; } = 0;

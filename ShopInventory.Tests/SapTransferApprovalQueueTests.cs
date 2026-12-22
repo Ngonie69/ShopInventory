@@ -114,7 +114,7 @@ public sealed class SapTransferApprovalQueueTests : IDisposable
         };
 
         var result = await new GetSapTransferApprovalsHandler(
-                sap.AsClient(), new FakeSapApprovalLookups(), Access(), Options.Create(new SAPSettings { Enabled = true }),
+                sap.AsClient(), new FakeSapApprovalLookups(), Access(), FixedStageScope.EveryStage, UserManagement(), Options.Create(new SAPSettings { Enabled = true }),
                 NullLogger<GetSapTransferApprovalsHandler>.Instance)
             .Handle(new GetSapTransferApprovalsQuery(1, 25, CallerUserId: shop.Id), CancellationToken.None);
 
@@ -175,7 +175,7 @@ public sealed class SapTransferApprovalQueueTests : IDisposable
         lookups.Templates[72] = new SAPApprovalTemplate { Code = 72, Name = "CMFS transfers" };
 
         var result = await new GetSapTransferApprovalsHandler(
-                sap.AsClient(), lookups, Access(), Options.Create(new SAPSettings { Enabled = true }),
+                sap.AsClient(), lookups, Access(), FixedStageScope.EveryStage, UserManagement(), Options.Create(new SAPSettings { Enabled = true }),
                 NullLogger<GetSapTransferApprovalsHandler>.Instance)
             .Handle(new GetSapTransferApprovalsQuery(1, 2, null, "cmfc", depot.Id), CancellationToken.None);
 
@@ -210,7 +210,7 @@ public sealed class SapTransferApprovalQueueTests : IDisposable
         var sap = new FakeTransferSap(only, HeldTransfers.Request(74352, 80083)) { ListDrafts = [only], ListTotal = 1 };
 
         var result = await new GetSapTransferApprovalsHandler(
-                sap.AsClient(), new FakeSapApprovalLookups(), Access(), Options.Create(new SAPSettings { Enabled = true }),
+                sap.AsClient(), new FakeSapApprovalLookups(), Access(), FixedStageScope.EveryStage, UserManagement(), Options.Create(new SAPSettings { Enabled = true }),
                 NullLogger<GetSapTransferApprovalsHandler>.Instance)
             .Handle(new GetSapTransferApprovalsQuery(1, 25, CallerUserId: admin.Id), CancellationToken.None);
 
@@ -281,9 +281,14 @@ public sealed class SapTransferApprovalQueueTests : IDisposable
         new FakeSapApprovalLookups(),
         Access(),
         FixedStageScope.EveryStage,
-        new UserManagementService(_context, new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()), NullLogger<UserManagementService>.Instance),
+        UserManagement(),
         Options.Create(new SAPSettings { Enabled = true }),
         NullLogger<GetSapTransferApprovalHandler>.Instance);
+
+    private UserManagementService UserManagement() => new(
+        _context,
+        new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()),
+        NullLogger<UserManagementService>.Instance);
 
     private SapTransferApprovalAccess Access() => new(_context, new TransferWarehouseAuthorizer(_context));
 
