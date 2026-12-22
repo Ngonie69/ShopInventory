@@ -2728,6 +2728,18 @@ public partial class SAPServiceLayerClient : ISAPServiceLayerClient
             "$select=DocEntry,DocNum,DocDate,CardCode,CardName,DocTotal,DocCurrency,UserSign,DocumentStatus,Cancelled,DocumentLines",
             cancellationToken);
 
+    public Task<List<Invoice>> GetPodInvoiceHeadersAsync(
+        IEnumerable<int> docEntries,
+        CancellationToken cancellationToken = default) =>
+        GetInvoicesByDocEntriesAsync(docEntries, PodInvoiceHeaderSelect, cancellationToken);
+
+    /// <summary>
+    /// No DocumentLines. On 2026-12-22 the emailed POD report spent 30 of its 39 seconds reading 402
+    /// credited invoices with lines nothing went on to use; 2,727 headers beside them took about one.
+    /// </summary>
+    private const string PodInvoiceHeaderSelect =
+        "$select=DocEntry,DocNum,DocDate,CardCode,CardName,DocTotal,DocCurrency,UserSign";
+
     public Task<List<Invoice>> GetInvoiceDeliveryHeadersAsync(
         IEnumerable<int> docEntries,
         CancellationToken cancellationToken = default) =>
