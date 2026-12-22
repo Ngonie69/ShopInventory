@@ -87,9 +87,6 @@ public static class MarketBreakageDocumentBuilder
             <head>
             <meta charset="utf-8">
             <title>{Html(documentTitle)} — {Html(OrganisationName)}</title>
-            <link rel="preconnect" href="https://fonts.googleapis.com">
-            <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-            <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
             <style>{MobileOrderDocumentBuilder.DocumentStyles}{SlipStyles}</style>
             </head>
             <body>
