@@ -261,6 +261,10 @@ What to do first:
 
 ### Restoring from a nightly dump
 
+The rows of the portal's `BrowserSessions` table are not in a dump, because they are live sign-ins. After a
+restore of `ShopInventoryWeb`, everybody signs in to the portal again. The server runs its own copy of the
+dump scripts, so a change to them takes effect only once `Register-PostgresNightlyDump.ps1` is run again.
+
 1. Pick the last set from **before** the damage: the folder names under
    `C:\ShopInventoryBackups\sets` are the UTC time each dump started. Its `manifest.json` gives
    `startedUtc`. Everything written after that is not in it.

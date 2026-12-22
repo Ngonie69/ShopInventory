@@ -167,7 +167,7 @@ public sealed class BrowserSessionTests : IDisposable
     [Theory]
     [InlineData(null, true)]
     [InlineData("https://sis.kefaloscheese.com", true)]
-    [InlineData("http://10.10.10.9:5107", true)]
+    [InlineData("http://10.0.0.9:5107", true)]
     [InlineData("https://shop.kefaloscheese.com", false)]
     [InlineData("https://sis.kefaloscheese.com.example.com", false)]
     [InlineData("null", false)]
@@ -181,7 +181,7 @@ public sealed class BrowserSessionTests : IDisposable
                     ["ReverseProxy:ForwardedHosts:0"] = "sis.kefaloscheese.com"
                 }).Build()).BuildServiceProvider()
         };
-        context.Request.Host = new HostString("10.10.10.9", 5107);
+        context.Request.Host = new HostString("10.0.0.9", 5107);
         context.Request.Headers.Cookie = $"{BrowserSessionCookies.NameOf(BrowserSessionKind.Staff)}=abc";
         if (origin is not null)
         {
