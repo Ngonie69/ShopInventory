@@ -1,10 +1,12 @@
+using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Mvc;
 using ShopInventory.Web.Common.ProblemDetails;
+using ShopInventory.Web.Services;
 
 namespace ShopInventory.Web.Middleware;
 
 /// <summary>
-/// Proxies public API and Swagger requests to the backend API.
+/// Proxies public API requests, and an administrator's Swagger requests, to the backend API.
 /// Existing mobile apps call the Web origin at /api/*, so these requests must
 /// continue to reach the API even when IIS exposes only the Web site publicly.
 /// Handles two path patterns:
@@ -65,6 +67,11 @@ public class SwaggerProxyMiddleware
         try
         {
             using var requestMessage = CreateProxyRequest(context, targetUri);
+            if (targetPath.StartsWith("/swagger", StringComparison.Ordinal))
+            {
+                await SignInAsync(context, requestMessage);
+            }
+
             using var response = await httpClient.SendAsync(
                 requestMessage,
                 HttpCompletionOption.ResponseHeadersRead,
@@ -96,6 +103,21 @@ public class SwaggerProxyMiddleware
         }
     }
 
+    /// <summary>
+    /// The API shows its documentation to administrators only. A frame and the files it loads carry no
+    /// token of their own, so they go as whoever this browser is signed in as.
+    /// </summary>
+    private static async Task SignInAsync(HttpContext context, HttpRequestMessage requestMessage)
+    {
+        requestMessage.Headers.Authorization = null;
+        if (BrowserSessionCookies.Read(context.Request, BrowserSessionKind.Staff) is { } id &&
+            await context.RequestServices.GetRequiredService<BrowserSessionStore>()
+                .ReadAsync(BrowserSessionKind.Staff, id) is { } tokens)
+        {
+            requestMessage.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokens.AccessToken);
+        }
+    }
+
     private static HttpRequestMessage CreateProxyRequest(HttpContext context, Uri targetUri)
     {
         var requestMessage = new HttpRequestMessage
@@ -110,6 +132,10 @@ public class SwaggerProxyMiddleware
                 continue;
 
             if (IsForwardedHeader(header.Key))
+                continue;
+
+            // This site's cookies name sign-ins on this site. The API has no use for them.
+            if (string.Equals(header.Key, "Cookie", StringComparison.OrdinalIgnoreCase))
                 continue;
 
             if (!requestMessage.Headers.TryAddWithoutValidation(header.Key, header.Value.ToArray()))

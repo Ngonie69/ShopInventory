@@ -131,18 +131,16 @@
                     <circle cx="11" cy="11" r="7"></circle>
                     <path d="M20 20l-4.2-4.2"></path>
                 </svg>
-                @* The literal handler stops the browser submitting the form this
+                @* data-enter-stays (app.js) stops the browser submitting the form this
                    picker may be sitting in: a text input inside a <form> submits
                    it on Enter, and Enter here means "take the highlighted row".
-                   Written as an HTML attribute rather than `@onkeydown:
-                   preventDefault` because that flag is fixed at render time and
-                   would suppress every key, typing included. It cannot be
-                   `@onkeydown` either — that renders to the same attribute name,
-                   and one of the two would be dropped — so the keys themselves
-                   are read from the wrapper, which sees them bubble. *@
+                   Not `@onkeydown:preventDefault`, because that flag is fixed at
+                   render time and would suppress every key, typing included. The
+                   keys themselves are read from the wrapper, which sees them
+                   bubble. *@
                 <input class="npick-search-input" type="search" autocomplete="off" spellcheck="false"
                        placeholder="@SearchPlaceholder" aria-label="@SearchPlaceholder"
-                       onkeydown="if(event.key==='Enter')event.preventDefault()"
+                       data-enter-stays
                        @ref="_searchRef" @bind="Query" @bind:event="oninput" />
             </div>
 

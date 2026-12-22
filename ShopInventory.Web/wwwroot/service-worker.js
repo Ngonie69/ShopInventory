@@ -1,10 +1,11 @@
 // Shop Inventory Service Worker
-const CACHE_NAME = 'shop-inventory-v8';
+const CACHE_NAME = 'shop-inventory-v9';
 const OFFLINE_URL = '/offline.html';
 
 // Only cache truly static assets that rarely change
 const STATIC_ASSETS = [
     '/offline.html',
+    '/js/offline.js',
     '/manifest.json',
     '/images/icons/icon-192x192.png',
     '/images/icons/icon-512x512.png'
@@ -125,6 +126,17 @@ self.addEventListener('fetch', (event) => {
     // NEVER intercept fingerprinted assets (from @Assets[] / MapStaticAssets)
     // These must always be fetched from the server to match the current deployment
     if (isFingerprintedAsset(url.pathname)) {
+        return;
+    }
+
+    // The offline page's own script, for when there is nowhere else to get it.
+    if (url.pathname === '/js/offline.js') {
+        event.respondWith(cacheFirstStrategy(request));
+        return;
+    }
+
+    // The API documentation is for administrators: no copy of it is kept.
+    if (url.pathname.startsWith('/swagger')) {
         return;
     }
 

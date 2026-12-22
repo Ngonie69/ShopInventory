@@ -82,7 +82,7 @@ public sealed class OrderListStreamingTests
         var httpClient = Client(handler);
         var auditContext = new WebClientAuditContext();
         var authStateProvider = new CustomAuthStateProvider(
-            StubProxy.Unused<ILocalStorageService>(),
+            StubProxy.Unused<IBrowserSession>(),
             httpClient,
             NullLogger<CustomAuthStateProvider>.Instance,
             auditContext);

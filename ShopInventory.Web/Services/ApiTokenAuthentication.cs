@@ -7,9 +7,8 @@ namespace ShopInventory.Web.Services;
 /// <summary>
 /// Applies the current API access token to an <see cref="HttpClient"/>.
 ///
-/// Services must not read "authToken" out of localStorage themselves: the stored token is only as
-/// fresh as the last sign-in, so once it expires those calls are rejected with a 401 while the UI
-/// still shows the user signed in. Going through <see cref="CustomAuthStateProvider"/> renews an
+/// Services must not keep a token of their own: it is only as fresh as when they took it, so once it
+/// expires those calls are rejected with a 401 while the UI still shows the user signed in. Going through <see cref="CustomAuthStateProvider"/> renews an
 /// expired token from the refresh token first.
 ///
 /// The circuit's shared client now does this by itself as each request leaves, through
@@ -40,14 +39,11 @@ internal static class ApiTokenAuthentication
     {
         try
         {
-            var token = await authStateProvider.GetAccessTokenAsync()
-                        ?? await localStorage.GetItemAsync<string>("authToken");
-
-            return SetBearerToken(httpClient, token);
+            return SetBearerToken(httpClient, await authStateProvider.GetAccessTokenAsync());
         }
         catch (Exception ex)
         {
-            // localStorage is unavailable during prerendering - keep whatever the client already has.
+            // Keep whatever the client already has.
             logger?.LogDebug("Could not resolve the API access token: {Message}", ex.Message);
             return httpClient.DefaultRequestHeaders.Authorization?.Parameter;
         }

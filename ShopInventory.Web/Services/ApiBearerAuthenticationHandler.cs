@@ -2,30 +2,37 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
-using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
 using ShopInventory.Web.Models;
 
 namespace ShopInventory.Web.Services;
 
+/// <summary>
+/// Signs in a request for a file by the browser's session cookie, asking the API whose token it holds.
+/// </summary>
 public sealed class ApiBearerAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,
     UrlEncoder encoder,
-    IHttpClientFactory httpClientFactory) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+    IHttpClientFactory httpClientFactory,
+    BrowserSessionStore sessions) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     public const string SchemeName = "ApiBearer";
 
+    /// <summary>Where the request's own code finds the token to call the API with.</summary>
+    public const string AccessTokenItem = "ApiBearer.AccessToken";
+
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        if (!TryGetBearerToken(Request.Headers.Authorization.ToString(), out var token))
-        {
-            return AuthenticateResult.NoResult();
-        }
-
         try
         {
+            if (BrowserSessionCookies.Read(Request, BrowserSessionKind.Staff) is not { } id
+                || await sessions.ReadAsync(BrowserSessionKind.Staff, id) is not { AccessToken: var token })
+            {
+                return AuthenticateResult.NoResult();
+            }
+
             var client = httpClientFactory.CreateClient("ShopInventoryApiUser");
             using var request = new HttpRequestMessage(HttpMethod.Get, "api/auth/me");
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -57,6 +64,7 @@ public sealed class ApiBearerAuthenticationHandler(
 
             var identity = new ClaimsIdentity(claims, Scheme.Name);
             var principal = new ClaimsPrincipal(identity);
+            Context.Items[AccessTokenItem] = token;
             return AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name));
         }
         catch (OperationCanceledException) when (Context.RequestAborted.IsCancellationRequested)
@@ -82,34 +90,4 @@ public sealed class ApiBearerAuthenticationHandler(
         return Task.CompletedTask;
     }
 
-    private static bool TryGetBearerToken(string authorization, out string token)
-    {
-        token = string.Empty;
-        if (string.IsNullOrWhiteSpace(authorization) ||
-            !authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
-        token = NormalizeToken(authorization["Bearer ".Length..]);
-        return !string.IsNullOrWhiteSpace(token);
-    }
-
-    private static string NormalizeToken(string token)
-    {
-        token = token.Trim();
-        if (token.Length >= 2 && token[0] == '"' && token[^1] == '"')
-        {
-            try
-            {
-                return JsonSerializer.Deserialize<string>(token)?.Trim() ?? string.Empty;
-            }
-            catch (JsonException)
-            {
-                return token.Trim('"').Trim();
-            }
-        }
-
-        return token;
-    }
 }

@@ -1269,6 +1269,11 @@ try
     var apiVersionDescriptions = app.DescribeApiVersions();
 
     // Configure the HTTP request pipeline.
+    if (!app.Environment.IsDevelopment())
+    {
+        app.UseApiDocumentationAccess();
+    }
+
     app.UseSwagger();
     app.UseSwaggerUI(options =>
     {

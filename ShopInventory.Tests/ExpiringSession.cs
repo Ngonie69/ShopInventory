@@ -1,4 +1,5 @@
 using System.Net;
+using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using Blazored.LocalStorage;
@@ -9,7 +10,7 @@ namespace ShopInventory.Tests;
 
 /// <summary>
 /// One Blazor circuit's worth of API plumbing, signed in on an access token the API no longer
-/// accepts: the shared client, the browser's localStorage and the auth state provider over both.
+/// accepts: the shared client, the browser's session and the auth state provider over both.
 /// </summary>
 /// <remarks>
 /// For the token renewal tests of the Web's API services. A page that stays open and keeps calling
@@ -35,14 +36,14 @@ internal sealed class ExpiringSession
     {
         _api = new TokenCheckingApi(answer);
         HttpClient = new HttpClient(_api) { BaseAddress = new Uri("http://localhost:5106/") };
-        LocalStorage = BrowserStorage(new Dictionary<string, object?>
+        LocalStorage = BrowserStorage([]);
+        AuthStateProvider = new CustomAuthStateProvider(
+            BrowserSession(new Dictionary<string, object?>
         {
             ["authToken"] = StaleToken,
             ["refreshToken"] = "refresh-1",
             ["tokenExpiresAt"] = tokenExpiresAt
-        });
-        AuthStateProvider = new CustomAuthStateProvider(
-            LocalStorage,
+        }),
             HttpClient,
             NullLogger<CustomAuthStateProvider>.Instance,
             new WebClientAuditContext());
@@ -70,7 +71,48 @@ internal sealed class ExpiringSession
     public static ExpiringSession PastItsExpiry(Func<HttpRequestMessage, string>? answer = null) =>
         new(DateTime.UtcNow.AddMinutes(-5), answer ?? (_ => "{}"));
 
-    /// <summary>The browser's localStorage, as far as the auth state provider uses it.</summary>
+    /// <summary>
+    /// A browser whose staff session holds the "authToken", "refreshToken" and "tokenExpiresAt" of
+    /// <paramref name="items"/>, and writes renewals and sign-outs back to them.
+    /// </summary>
+    internal static IBrowserSession BrowserSession(Dictionary<string, object?> items) => new DictionarySession(items);
+
+    private sealed class DictionarySession(Dictionary<string, object?> items) : IBrowserSession
+    {
+        public void Attach(ClaimsPrincipal connection) => throw new NotSupportedException();
+
+        public Task<BrowserSessionTokens?> ReadAsync(BrowserSessionKind kind) =>
+            Task.FromResult(items.GetValueOrDefault("authToken") is string token
+                ? new BrowserSessionTokens(
+                    token,
+                    items.GetValueOrDefault("refreshToken") as string,
+                    items.GetValueOrDefault("tokenExpiresAt") as DateTime?)
+                : null);
+
+        public Task BeginAsync(BrowserSessionKind kind, BrowserSessionTokens tokens) => UpdateAsync(kind, tokens);
+
+        public Task UpdateAsync(BrowserSessionKind kind, BrowserSessionTokens tokens)
+        {
+            items["authToken"] = tokens.AccessToken;
+            items["refreshToken"] = tokens.RefreshToken;
+            items["tokenExpiresAt"] = tokens.ExpiresAt;
+            return Task.CompletedTask;
+        }
+
+        public Task EndAsync(BrowserSessionKind kind)
+        {
+            foreach (var key in new[] { "authToken", "refreshToken", "tokenExpiresAt" })
+            {
+                items.Remove(key);
+            }
+
+            return Task.CompletedTask;
+        }
+
+        public Task<IDisposable?> LockAsync(BrowserSessionKind kind) => Task.FromResult<IDisposable?>(null);
+    }
+
+    /// <summary>The browser's localStorage, for the services that keep a page's own settings in it.</summary>
     internal static ILocalStorageService BrowserStorage(Dictionary<string, object?> items) =>
         StubProxy.For<ILocalStorageService>((method, args) =>
         {

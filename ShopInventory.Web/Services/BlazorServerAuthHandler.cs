@@ -7,7 +7,7 @@ namespace ShopInventory.Web.Services;
 
 /// <summary>
 /// A pass-through authentication handler for Blazor Server apps.
-/// Actual authentication is handled by CustomAuthStateProvider using JWT from localStorage.
+/// Actual authentication is handled by CustomAuthStateProvider from the browser's session.
 /// This handler returns an anonymous authenticated principal to allow the HTTP request through,
 /// then Blazor's AuthorizeRouteView handles real authorization after WebSocket connection.
 /// </summary>
@@ -28,7 +28,7 @@ public class BlazorServerAuthHandler : AuthenticationHandler<AuthenticationSchem
         }
 
         // Return a successful authenticated principal to let the request through.
-        // Blazor's AuthorizeRouteView will handle real authorization using JWT from localStorage.
+        // Blazor's AuthorizeRouteView will handle real authorization once the circuit is open.
         // The authentication type must be set for IsAuthenticated to return true.
         // A Name claim is REQUIRED because the antiforgery system needs a unique Name
         // on all authenticated identities to generate tokens during SSR.
@@ -38,6 +38,13 @@ public class BlazorServerAuthHandler : AuthenticationHandler<AuthenticationSchem
             new[] { new Claim(ClaimTypes.Name, "blazor-server-user") },
             "BlazorServer");
         var principal = new ClaimsPrincipal(identity);
+
+        // A circuit cannot read cookies, so the connection it is opened on says which sessions they name.
+        if (Request.Path.StartsWithSegments("/_blazor"))
+        {
+            principal.AddIdentity(BrowserSessionCookies.Describe(Request));
+        }
+
         var ticket = new AuthenticationTicket(principal, Scheme.Name);
         return Task.FromResult(AuthenticateResult.Success(ticket));
     }

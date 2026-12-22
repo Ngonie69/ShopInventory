@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text;
-using Blazored.LocalStorage;
 using Microsoft.Extensions.Logging.Abstractions;
 using ShopInventory.Web.Services;
 
@@ -81,7 +80,7 @@ public sealed class LoginRefusalMessageTests
         };
 
         var authStateProvider = new CustomAuthStateProvider(
-            StubProxy.Unused<ILocalStorageService>(),
+            StubProxy.Unused<IBrowserSession>(),
             httpClient,
             NullLogger<CustomAuthStateProvider>.Instance,
             auditContext);

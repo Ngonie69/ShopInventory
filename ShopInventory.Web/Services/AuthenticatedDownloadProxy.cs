@@ -1,5 +1,4 @@
 using System.Net.Http.Headers;
-using System.Text.Json;
 
 namespace ShopInventory.Web.Services;
 
@@ -14,7 +13,7 @@ public sealed class AuthenticatedDownloadProxy(
         IReadOnlyCollection<string> allowedRoles,
         CancellationToken cancellationToken)
     {
-        if (!TryGetBearerToken(httpContext, out var token))
+        if (httpContext.Items[ApiBearerAuthenticationHandler.AccessTokenItem] is not string token)
         {
             return Results.Unauthorized();
         }
@@ -69,37 +68,5 @@ public sealed class AuthenticatedDownloadProxy(
                        ?? fallbackFileName;
 
         return Results.File(stream, contentType, fileName);
-    }
-
-    private static bool TryGetBearerToken(HttpContext httpContext, out string token)
-    {
-        token = string.Empty;
-        var authorization = httpContext.Request.Headers.Authorization.ToString();
-        if (string.IsNullOrWhiteSpace(authorization) ||
-            !authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
-        token = NormalizeToken(authorization["Bearer ".Length..]);
-        return !string.IsNullOrWhiteSpace(token);
-    }
-
-    private static string NormalizeToken(string token)
-    {
-        token = token.Trim();
-        if (token.Length >= 2 && token[0] == '"' && token[^1] == '"')
-        {
-            try
-            {
-                return JsonSerializer.Deserialize<string>(token)?.Trim() ?? string.Empty;
-            }
-            catch (JsonException)
-            {
-                return token.Trim('"').Trim();
-            }
-        }
-
-        return token;
     }
 }

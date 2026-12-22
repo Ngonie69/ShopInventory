@@ -8,7 +8,8 @@
     point for bad data, because the streaming standby copies a bad write within milliseconds.
 
     For each database:
-      1. pg_dump -Fc into a local staging folder (fast disk, so the dump's snapshot is held briefly).
+      1. pg_dump -Fc into a local staging folder (fast disk, so the dump's snapshot is held briefly),
+         without the rows of the portal's BrowserSessions table.
       2. pg_restore --list on the file, which proves the archive is complete and readable.
       3. SHA-256 of the file.
     Then the set is copied to -Destination, every file's hash is checked there, and only then is
@@ -178,8 +179,12 @@ SELECT 'db|' || datname || '|' || pg_database_size(datname)::text FROM pg_databa
         Write-Host ''
         Write-Host "--- $database ($([math]::Round($sizes[$database] / 1MB, 1)) MB on disk)"
         $clock = [Diagnostics.Stopwatch]::StartNew()
+        # The rows of the portal's BrowserSessions are live sign-ins, and the keys that open them are in
+        # the same database. The table itself is kept, so after a restore people only sign in again.
+        # ? stands for the capitals: a pattern is lower-cased unless quoted, and quotes do not survive.
         $dump = Invoke-PgTool -Exe $pgDump -Connection $connection -ReadOnly `
-            -Arguments @('-d', $database, '-Fc', '-Z', '6', '--no-password', '-f', $file)
+            -Arguments @('-d', $database, '-Fc', '-Z', '6', '--no-password',
+                '--exclude-table-data=public.?rowser?essions', '-f', $file)
         $clock.Stop()
         if ($dump.ExitCode -ne 0) {
             throw "pg_dump of $database failed (exit $($dump.ExitCode)): $(($dump.Output | Select-Object -Last 5) -join ' | ')"

@@ -47,7 +47,7 @@ public sealed class SignInPublishesAssignedWarehousesTests
     }
 
     private static CustomAuthStateProvider Provider() => new(
-        ExpiringSession.BrowserStorage(new Dictionary<string, object?>()),
+        ExpiringSession.BrowserSession([]),
         new HttpClient { BaseAddress = new Uri("http://localhost:5106/") },
         NullLogger<CustomAuthStateProvider>.Instance,
         new WebClientAuditContext());

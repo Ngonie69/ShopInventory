@@ -17,7 +17,7 @@ public sealed class WebhookTargetsTests
     [Theory]
     [InlineData("https://localhost/in")]
     [InlineData("https://127.0.0.1:5432/")]
-    [InlineData("https://10.10.10.6:50000/b1s/v1")]
+    [InlineData("https://10.0.0.6:50000/b1s/v1")]
     [InlineData("https://192.168.1.1/")]
     [InlineData("https://172.20.0.4/")]
     [InlineData("https://169.254.169.254/latest/meta-data")]
@@ -32,7 +32,7 @@ public sealed class WebhookTargetsTests
 
     [Fact]
     public void A_host_the_settings_name_is_accepted() =>
-        Assert.Null(Targets("10.10.10.20").WhyRefused("http://10.10.10.20:8080/in"));
+        Assert.Null(Targets("10.0.0.20").WhyRefused("http://10.0.0.20:8080/in"));
 
     /// <summary>The name gives nothing away; the address it leads to does, when the connection is opened.</summary>
     [Fact]

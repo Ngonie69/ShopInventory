@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text;
-using Blazored.LocalStorage;
 using Microsoft.Extensions.Logging.Abstractions;
 using ShopInventory.Web.Services;
 
@@ -77,7 +76,7 @@ public sealed class WebTwoFactorRefusalMessageTests
         var auditContext = new WebClientAuditContext();
         var httpClient = new HttpClient(new FixedAnswer(status, body)) { BaseAddress = new Uri("http://localhost:5106/") };
         var authStateProvider = new CustomAuthStateProvider(
-            StubProxy.Unused<ILocalStorageService>(),
+            StubProxy.Unused<IBrowserSession>(),
             httpClient,
             NullLogger<CustomAuthStateProvider>.Instance,
             auditContext);

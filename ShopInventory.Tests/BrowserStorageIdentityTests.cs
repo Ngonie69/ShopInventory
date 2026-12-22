@@ -9,12 +9,12 @@ using ShopInventory.Web.Services;
 namespace ShopInventory.Tests;
 
 /// <summary>
-/// The Web shows a user only once the API has said who the token belongs to. What the browser stores
-/// beside the token — "userInfo", its role, "tokenExpiresAt" — is never taken as who is signed in.
+/// The Web shows a user only once the API has said who the token belongs to. Nothing kept beside the
+/// token, a role or an expiry, is taken as who is signed in.
 /// </summary>
 /// <remarks>
-/// Anyone at the keyboard can write localStorage, so nothing in it is evidence of who is signed in:
-/// the token is confirmed with the API, an expiry that cannot be read is unusable, and the role comes
+/// A session can start from what a browser held in localStorage, which anyone at the keyboard can
+/// write, so nothing in one is evidence of who is signed in: the token is confirmed with the API, an expiry that cannot be read is unusable, and the role comes
 /// from the API's answer.
 /// </remarks>
 public sealed class BrowserStorageIdentityTests
@@ -158,7 +158,7 @@ public sealed class BrowserStorageIdentityTests
         Dictionary<string, object?> storage,
         HttpClient? httpClient = null) =>
         new(
-            ExpiringSession.BrowserStorage(storage),
+            ExpiringSession.BrowserSession(storage),
             httpClient ?? api.Client(),
             NullLogger<CustomAuthStateProvider>.Instance,
             new WebClientAuditContext());

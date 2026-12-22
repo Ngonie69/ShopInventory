@@ -2188,8 +2188,7 @@ new("POST", "/api/whatsapp/webhook/openwa", "Inbound messages from the bridge (a
 
     private async Task OpenSwagger()
     {
-        var swaggerUrl = _apiBaseUrl.TrimEnd('/') + "/swagger";
-        await JS.InvokeVoidAsync("window.open", swaggerUrl, "_blank");
+        await JS.InvokeVoidAsync("window.open", "/swagger", "_blank");
     }
 
     private async Task ExecuteRequest()

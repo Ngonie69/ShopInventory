@@ -1,4 +1,3 @@
-using Blazored.LocalStorage;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.Logging;
 using System.Net;
@@ -10,9 +9,13 @@ using ShopInventory.Web.Models;
 
 namespace ShopInventory.Web.Services;
 
-public class CustomAuthStateProvider : AuthenticationStateProvider
+/// <summary>
+/// Who is signed in on this circuit. The tokens are in the browser's session on the server
+/// (<see cref="IBrowserSession"/>); the browser itself holds only a cookie naming it.
+/// </summary>
+public class CustomAuthStateProvider : AuthenticationStateProvider, IHostEnvironmentAuthenticationStateProvider
 {
-    private readonly ILocalStorageService _localStorage;
+    private readonly IBrowserSession _session;
     private readonly HttpClient _httpClient;
     private readonly ILogger<CustomAuthStateProvider> _logger;
     private readonly WebClientAuditContext _clientAuditContext;
@@ -27,8 +30,7 @@ public class CustomAuthStateProvider : AuthenticationStateProvider
     private string? _cachedToken;
 
     // Who is signed in, as the API last described them: from a sign-in or refresh response, or from
-    // api/auth/me. Never read from the browser. Anyone at the keyboard can write localStorage, so a
-    // "userInfo" taken from it is whatever they typed, Admin included.
+    // api/auth/me. Never read from the browser.
     private UserInfo? _cachedUserInfo;
 
     // The api/auth/me answer for one token, shared by the callers that ask while it is in flight, so a
@@ -36,7 +38,6 @@ public class CustomAuthStateProvider : AuthenticationStateProvider
     private string? _verifyingToken;
     private Task<UserInfo?>? _verifying;
     private PasswordStandingInfo? _cachedPasswordStanding;
-    private const string PasswordStandingKey = "passwordStanding";
     private DateTime? _cachedExpiresAt;
     private DateTime? _lastRefreshFailureAt;
 
@@ -55,16 +56,28 @@ public class CustomAuthStateProvider : AuthenticationStateProvider
     }
 
     public CustomAuthStateProvider(
-        ILocalStorageService localStorage,
+        IBrowserSession session,
         HttpClient httpClient,
         ILogger<CustomAuthStateProvider> logger,
         WebClientAuditContext clientAuditContext)
     {
-        _localStorage = localStorage;
+        _session = session;
         _httpClient = httpClient;
         _logger = logger;
         _clientAuditContext = clientAuditContext;
         _anonymous = new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity()));
+    }
+
+    /// <summary>
+    /// The framework's way of giving a circuit the user its connection was opened as. Only the names of the
+    /// browser's sessions are taken from it: who is signed in is still what the API says of the token.
+    /// </summary>
+    public void SetAuthenticationState(Task<AuthenticationState> authenticationStateTask)
+    {
+        if (authenticationStateTask.IsCompletedSuccessfully)
+        {
+            _session.Attach(authenticationStateTask.Result.User);
+        }
     }
 
     public override async Task<AuthenticationState> GetAuthenticationStateAsync()
@@ -96,28 +109,26 @@ public class CustomAuthStateProvider : AuthenticationStateProvider
                 return CreateAuthState(_cachedUserInfo);
             }
 
-            // Try to get from localStorage
-            string? token = null;
+            BrowserSessionTokens? stored;
             try
             {
-                _logger.LogDebug("Attempting to read token from localStorage");
-                token = await _localStorage.GetItemAsync<string>("authToken");
-                _logger.LogDebug("Token from localStorage: {HasToken}", !string.IsNullOrWhiteSpace(token));
+                stored = await _session.ReadAsync(BrowserSessionKind.Staff);
             }
-            catch (Exception ex)
+            catch (InvalidOperationException ex)
             {
-                // localStorage not available (prerendering)
-                _logger.LogDebug("localStorage not available (likely prerendering): {Message}", ex.Message);
+                // The document render, before there is a page to ask.
+                _logger.LogDebug("No browser session to read yet: {Message}", ex.Message);
                 return _anonymous;
             }
 
-            if (string.IsNullOrWhiteSpace(token))
+            if (string.IsNullOrWhiteSpace(stored?.AccessToken))
             {
-                _logger.LogDebug("No token found, returning anonymous state");
+                _logger.LogDebug("No session found, returning anonymous state");
                 return _anonymous;
             }
 
-            var expiresAt = await ResolveExpiryAsync(token);
+            var token = stored.AccessToken;
+            var expiresAt = ExpiryOf(stored);
             _logger.LogDebug("Token expires at: {ExpiresAt}, Current UTC: {Now}", expiresAt, DateTime.UtcNow);
 
             if (!IsUsable(expiresAt))
@@ -170,16 +181,13 @@ public class CustomAuthStateProvider : AuthenticationStateProvider
 
         try
         {
-            var token = await _localStorage.GetItemAsync<string>("authToken");
-            if (!string.IsNullOrWhiteSpace(token))
+            var stored = await _session.ReadAsync(BrowserSessionKind.Staff);
+            if (!string.IsNullOrWhiteSpace(stored?.AccessToken))
             {
-                var expiresAt = await ResolveExpiryAsync(token);
-                if (IsUsable(expiresAt))
+                if (IsUsable(ExpiryOf(stored)))
                 {
-                    _cachedToken = token;
-                    _cachedExpiresAt = expiresAt;
-                    _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-                    return token;
+                    UseStoredToken(stored);
+                    return stored.AccessToken;
                 }
             }
             else if (string.IsNullOrWhiteSpace(_cachedToken))
@@ -189,8 +197,7 @@ public class CustomAuthStateProvider : AuthenticationStateProvider
         }
         catch (Exception ex)
         {
-            // localStorage is unavailable during prerendering - fall back to whatever we hold.
-            _logger.LogDebug("Could not read auth token from localStorage: {Message}", ex.Message);
+            _logger.LogDebug("Could not read the browser session: {Message}", ex.Message);
             return _cachedToken;
         }
 
@@ -222,17 +229,32 @@ public class CustomAuthStateProvider : AuthenticationStateProvider
                 return null;
             }
 
-            string? refreshToken = null;
+            BrowserSessionTokens? stored;
+            IDisposable? turn = null;
             try
             {
-                refreshToken = await _localStorage.GetItemAsync<string>("refreshToken");
+                turn = await _session.LockAsync(BrowserSessionKind.Staff);
+                stored = await _session.ReadAsync(BrowserSessionKind.Staff);
             }
             catch (Exception ex)
             {
-                _logger.LogDebug("Could not read refresh token from localStorage: {Message}", ex.Message);
+                turn?.Dispose();
+                _logger.LogDebug("Could not read the browser session: {Message}", ex.Message);
                 return null;
             }
 
+            using var _ = turn;
+
+            // Another tab of this browser may have renewed the session already.
+            if (stored is not null && IsUsable(ExpiryOf(stored)) &&
+                !string.Equals(stored.AccessToken, rejectedToken, StringComparison.Ordinal) &&
+                !string.Equals(stored.AccessToken, _cachedToken, StringComparison.Ordinal))
+            {
+                UseStoredToken(stored);
+                return stored.AccessToken;
+            }
+
+            var refreshToken = stored?.RefreshToken;
             if (string.IsNullOrWhiteSpace(refreshToken))
             {
                 _logger.LogWarning("No refresh token available, signing the user out");
@@ -246,6 +268,15 @@ public class CustomAuthStateProvider : AuthenticationStateProvider
                         _logger.LogInformation("Access token refreshed");
                         _lastRefreshFailureAt = null;
                         token = _cachedToken;
+                        break;
+
+                    // Renewed elsewhere while this was asked for: during a deploy the two sites do not
+                    // take turns with each other.
+                    case RefreshOutcome.Rejected
+                        when await _session.ReadAsync(BrowserSessionKind.Staff) is { } newer
+                             && newer.RefreshToken != refreshToken && IsUsable(ExpiryOf(newer)):
+                        UseStoredToken(newer);
+                        token = newer.AccessToken;
                         break;
 
                     case RefreshOutcome.Rejected:
@@ -294,7 +325,7 @@ public class CustomAuthStateProvider : AuthenticationStateProvider
                 var loginResponse = await response.Content.ReadFromJsonAsync<LoginResponse>();
                 if (loginResponse != null && !string.IsNullOrWhiteSpace(loginResponse.AccessToken))
                 {
-                    await StoreAuthData(loginResponse);
+                    await KeepAsync(loginResponse, _session.UpdateAsync);
                     return RefreshOutcome.Succeeded;
                 }
 
@@ -432,7 +463,7 @@ public class CustomAuthStateProvider : AuthenticationStateProvider
             // The logout route needs a valid access token, and getting one may rotate the refresh
             // token, so the refresh token is read after it.
             var accessToken = await GetAccessTokenAsync();
-            var refreshToken = await _localStorage.GetItemAsync<string>("refreshToken");
+            var refreshToken = (await _session.ReadAsync(BrowserSessionKind.Staff))?.RefreshToken;
             if (string.IsNullOrWhiteSpace(accessToken) || string.IsNullOrWhiteSpace(refreshToken))
             {
                 _logger.LogDebug("No session to revoke on the API");
@@ -468,32 +499,21 @@ public class CustomAuthStateProvider : AuthenticationStateProvider
     }
 
     /// <summary>
-    /// When the token stops being usable: its own "exp" claim, which outranks anything the browser
-    /// stored beside it. The stored tokenExpiresAt is read only for a token that carries no readable
-    /// expiry, and with neither the expiry is unknown, which <see cref="IsUsable"/> treats as unusable.
+    /// When the token stops being usable: its own "exp" claim, which outranks the expiry stored beside
+    /// it. That one is read only for a token that carries no readable expiry, and with neither the expiry
+    /// is unknown, which <see cref="IsUsable"/> treats as unusable.
     /// </summary>
-    private async Task<DateTime?> ResolveExpiryAsync(string token)
-    {
-        if (ReadExpiryFromToken(token) is { } tokenExpiry)
-        {
-            return tokenExpiry;
-        }
+    private static DateTime? ExpiryOf(BrowserSessionTokens stored) =>
+        ReadExpiryFromToken(stored.AccessToken) ?? NormalizeUtc(stored.ExpiresAt);
 
-        try
-        {
-            return NormalizeUtc(await _localStorage.GetItemAsync<DateTime?>("tokenExpiresAt"));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogDebug("Could not read token expiry from localStorage: {Message}", ex.Message);
-            return null;
-        }
+    private void UseStoredToken(BrowserSessionTokens stored)
+    {
+        _cachedToken = stored.AccessToken;
+        _cachedExpiresAt = ExpiryOf(stored);
+        _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", stored.AccessToken);
     }
 
-    /// <summary>
-    /// Reads the "exp" claim straight off the JWT so a missing or cleared tokenExpiresAt entry
-    /// cannot make an expired token look valid.
-    /// </summary>
+    /// <summary>Reads the "exp" claim straight off the JWT.</summary>
     private static DateTime? ReadExpiryFromToken(string token)
     {
         try
@@ -581,13 +601,15 @@ public class CustomAuthStateProvider : AuthenticationStateProvider
         return new AuthenticationState(user);
     }
 
-    public async Task<bool> TryRefreshToken(string refreshToken)
-        => await RequestRefreshAsync(refreshToken) == RefreshOutcome.Succeeded;
-
-    public async Task StoreAuthData(LoginResponse loginResponse)
+    /// <summary>Starts this browser's session with what a sign-in returned.</summary>
+    public Task StoreAuthData(LoginResponse loginResponse)
     {
         _logger.LogInformation("StoreAuthData called for user: {Username}", loginResponse.User?.Username);
+        return KeepAsync(loginResponse, _session.BeginAsync);
+    }
 
+    private async Task KeepAsync(LoginResponse loginResponse, Func<BrowserSessionKind, BrowserSessionTokens, Task> keep)
+    {
         // Update in-memory cache first
         _cachedToken = loginResponse.AccessToken;
         _cachedUserInfo = loginResponse.User ?? _cachedUserInfo;
@@ -597,17 +619,13 @@ public class CustomAuthStateProvider : AuthenticationStateProvider
 
         try
         {
-            _logger.LogDebug("Storing auth data to localStorage");
-            await _localStorage.SetItemAsync("authToken", loginResponse.AccessToken);
-            await _localStorage.SetItemAsync("refreshToken", loginResponse.RefreshToken);
-            await _localStorage.SetItemAsync("tokenExpiresAt", loginResponse.ExpiresAt);
-            await _localStorage.SetItemAsync("userInfo", loginResponse.User);
-            await _localStorage.SetItemAsync(PasswordStandingKey, _cachedPasswordStanding);
-            _logger.LogInformation("Auth data stored to localStorage successfully");
+            await keep(BrowserSessionKind.Staff, new BrowserSessionTokens(
+                loginResponse.AccessToken, loginResponse.RefreshToken, _cachedExpiresAt, _cachedPasswordStanding));
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to store auth data to localStorage");
+            // This page stays signed in on what it holds; the next one will ask for a sign-in.
+            _logger.LogWarning(ex, "The browser session could not be kept");
         }
 
         _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", loginResponse.AccessToken);
@@ -619,7 +637,7 @@ public class CustomAuthStateProvider : AuthenticationStateProvider
     /// </summary>
     /// <remarks>
     /// Null when nothing is known: signed out, or a session that began before the API reported it.
-    /// Read from the browser when this circuit has not seen a sign-in of its own — a second tab, or
+    /// Read from the browser's session when this circuit has not seen a sign-in of its own — a second tab, or
     /// a reconnect — so it can only be called once the page is interactive.
     /// </remarks>
     public async Task<PasswordStandingInfo?> GetPasswordStandingAsync()
@@ -631,42 +649,32 @@ public class CustomAuthStateProvider : AuthenticationStateProvider
 
         try
         {
-            _cachedPasswordStanding = await _localStorage.GetItemAsync<PasswordStandingInfo>(PasswordStandingKey);
+            _cachedPasswordStanding = (await _session.ReadAsync(BrowserSessionKind.Staff))?.PasswordStanding;
         }
         catch (Exception ex)
         {
-            _logger.LogDebug("Could not read password standing from localStorage: {Message}", ex.Message);
+            _logger.LogDebug("Could not read password standing from the browser session: {Message}", ex.Message);
         }
 
         return _cachedPasswordStanding;
     }
 
-    public async Task UpdateUserProfileAsync(string username, string? email)
+    public Task UpdateUserProfileAsync(string username, string? email)
     {
         _logger.LogInformation("Updating cached auth profile for user: {Username}", username);
 
-        // Only a user the API has already confirmed is edited. Reading one back from the browser here
-        // would bring its role along with it.
+        // Only a user the API has already confirmed is edited.
         if (_cachedUserInfo is null)
         {
             _logger.LogWarning("No confirmed user to update the profile of");
-            return;
+            return Task.CompletedTask;
         }
 
         _cachedUserInfo.Username = username;
         _cachedUserInfo.Email = email;
 
-        try
-        {
-            await _localStorage.SetItemAsync("userInfo", _cachedUserInfo);
-            _logger.LogDebug("Updated cached userInfo in localStorage");
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to update cached userInfo in localStorage");
-        }
-
         NotifyAuthenticationStateChanged(Task.FromResult(CreateAuthState(_cachedUserInfo)));
+        return Task.CompletedTask;
     }
 
     public async Task ClearAuthData()
@@ -682,16 +690,11 @@ public class CustomAuthStateProvider : AuthenticationStateProvider
 
         try
         {
-            await _localStorage.RemoveItemAsync(PasswordStandingKey);
-            await _localStorage.RemoveItemAsync("authToken");
-            await _localStorage.RemoveItemAsync("refreshToken");
-            await _localStorage.RemoveItemAsync("tokenExpiresAt");
-            await _localStorage.RemoveItemAsync("userInfo");
-            _logger.LogDebug("localStorage cleared");
+            await _session.EndAsync(BrowserSessionKind.Staff);
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to clear localStorage");
+            _logger.LogWarning(ex, "The browser session could not be ended");
         }
 
         _httpClient.DefaultRequestHeaders.Authorization = null;

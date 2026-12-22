@@ -300,7 +300,8 @@ public sealed class CircuitApiTokenHandlerTests
             }
 
             services.AddScoped<BrowserItems>();
-            services.AddScoped(circuit => ExpiringSession.BrowserStorage(circuit.GetRequiredService<BrowserItems>()));
+            services.AddScoped(circuit => ExpiringSession.BrowserSession(circuit.GetRequiredService<BrowserItems>()));
+            services.AddScoped(_ => ExpiringSession.BrowserStorage([]));
             services.AddScoped<WebClientAuditContext>();
             services.AddScoped<CustomAuthStateProvider>();
 

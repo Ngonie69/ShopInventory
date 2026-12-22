@@ -16,7 +16,7 @@
          read-only). It fails when a table the dump lists is missing from the copy, when a table
          is empty in the copy while live holds -EmptyTableFailRows or more, or when the copy holds
          under half the live rows. Other differences are rows written since the dump: reported,
-         not judged.
+         not judged. The portal's BrowserSessions is not compared: its rows are never dumped.
       4. The copy is dropped, unless -Keep.
 
     It only ever creates or drops a database whose name starts with restorecheck_, so it cannot
@@ -182,6 +182,8 @@ try {
 
             $copy = Get-TableCounts $pgBinPath $connection $target
             $live = Get-TableCounts $pgBinPath $connection $database -ReadOnly
+            # Invoke-PostgresNightlyDump.ps1 leaves these rows out on purpose: they are live sign-ins.
+            $live.Remove('public.BrowserSessions')
             $result.tables = $copy.Count
             $result.rowsInCopy = [long](($copy.Values | Measure-Object -Sum).Sum)
             $result.rowsLive = [long](($live.Values | Measure-Object -Sum).Sum)

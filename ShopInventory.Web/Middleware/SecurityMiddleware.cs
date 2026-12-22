@@ -13,6 +13,27 @@ public class SecurityHeadersMiddleware
         _next = next;
     }
 
+    private static readonly object NonceItem = new();
+
+    /// <summary>
+    /// What this response's import map has to carry to be allowed: it is the one script that can only be
+    /// written into the page.
+    /// </summary>
+    public static string? ScriptNonceOf(HttpContext? context)
+    {
+        if (context is null)
+        {
+            return null;
+        }
+
+        if (context.Items[NonceItem] is not string nonce)
+        {
+            context.Items[NonceItem] = nonce = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16));
+        }
+
+        return nonce;
+    }
+
     public async Task InvokeAsync(HttpContext context)
     {
         // Register callback to add headers just before the response is sent
@@ -42,14 +63,17 @@ public class SecurityHeadersMiddleware
         headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
 
         // Content Security Policy for Blazor Server
-        // Blazor Server requires 'unsafe-inline' for styles (MudBlazor), 'unsafe-eval' for JS interop
+        // Scripts come from this site's own files and nowhere else, so text that finds its way into a page
+        // cannot run. MudBlazor and the pages' own style blocks still need 'unsafe-inline' for styles.
+        var host = context.Request.Host.Value;
         headers["Content-Security-Policy"] =
             "default-src 'self'; " +
-            "script-src 'self' 'unsafe-inline' 'unsafe-eval'; " +  // Blazor SignalR + import maps + JS interop
+            $"script-src 'self' 'nonce-{ScriptNonceOf(context)}'; " +
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; " +
             "img-src 'self' data: blob: https:; " +
             "font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net; " +
-            "connect-src 'self' ws: wss: https://fonts.googleapis.com https://fonts.gstatic.com; " + // Blazor SignalR + Google Fonts
+            // The hosts are named for browsers that do not count a WebSocket as 'self'.
+            $"connect-src 'self' ws://{host} wss://{host} https://fonts.googleapis.com https://fonts.gstatic.com; " + // Blazor SignalR + Google Fonts
             "frame-src 'self' blob: https://www.openstreetmap.org; " +  // Blazor Server error UI + PDF previews + map embeds
             "frame-ancestors 'self'; " +
             "base-uri 'self'; " +

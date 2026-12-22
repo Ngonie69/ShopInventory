@@ -4,15 +4,12 @@ using ShopInventory.Web.Models;
 namespace ShopInventory.Web.Services;
 
 public sealed class CustomerPortalSessionService(
-    IJSRuntime jsRuntime,
+    IBrowserSession browserSession,
     ICustomerAuthService customerAuthService,
     ICustomerLinkedAccountService linkedAccountService,
     WebClientAuditContext clientAuditContext,
     ILogger<CustomerPortalSessionService> logger) : ICustomerPortalSessionService
 {
-    private const string AccessTokenKey = "customerToken";
-    private const string RefreshTokenKey = "customerRefreshToken";
-    private const string CustomerInfoKey = "customerInfo";
     private readonly SemaphoreSlim _refreshLock = new(1, 1);
 
     /// <summary>
@@ -42,7 +39,7 @@ public sealed class CustomerPortalSessionService(
     /// from scratch for every caller.
     /// </summary>
     /// <remarks>
-    /// Resolving a session is not cheap: it reads local storage over JS interop, loads the portal
+    /// Resolving a session is not cheap: it reads the browser's session, loads the portal
     /// user from the web database, and then reads the business partner from SAP through the API.
     /// Every portal page asks for it, and the layout asks for it too — the layout and the page body
     /// initialise concurrently — so a single page view paid for that whole chain twice, and paid it
@@ -103,7 +100,7 @@ public sealed class CustomerPortalSessionService(
     {
         try
         {
-            var token = await GetLocalStorageItemAsync(AccessTokenKey);
+            var token = (await browserSession.ReadAsync(BrowserSessionKind.Customer))?.AccessToken;
             var customerInfo = string.IsNullOrWhiteSpace(token)
                 ? null
                 : await customerAuthService.GetCustomerInfoFromTokenAsync(token);
@@ -193,8 +190,9 @@ public sealed class CustomerPortalSessionService(
     {
         try
         {
-            var refreshToken = await GetLocalStorageItemAsync(RefreshTokenKey);
-            var token = await GetLocalStorageItemAsync(AccessTokenKey);
+            var tokens = await browserSession.ReadAsync(BrowserSessionKind.Customer);
+            var refreshToken = tokens?.RefreshToken;
+            var token = tokens?.AccessToken;
             var customer = string.IsNullOrWhiteSpace(token)
                 ? null
                 : await customerAuthService.GetCustomerInfoFromTokenAsync(token);
@@ -225,9 +223,7 @@ public sealed class CustomerPortalSessionService(
 
         try
         {
-            await jsRuntime.InvokeVoidAsync("localStorage.removeItem", AccessTokenKey);
-            await jsRuntime.InvokeVoidAsync("localStorage.removeItem", RefreshTokenKey);
-            await jsRuntime.InvokeVoidAsync("localStorage.removeItem", CustomerInfoKey);
+            await browserSession.EndAsync(BrowserSessionKind.Customer);
         }
         catch (JSDisconnectedException)
         {
@@ -243,9 +239,11 @@ public sealed class CustomerPortalSessionService(
         await _refreshLock.WaitAsync();
         try
         {
-            // The layout and page body initialize concurrently. Re-read the access token
-            // after taking the lock so only one caller rotates the refresh token.
-            var currentToken = await GetLocalStorageItemAsync(AccessTokenKey);
+            // The layout and page body initialize concurrently, and the browser may have other tabs.
+            // Re-read the access token after taking the lock so only one caller rotates the refresh token.
+            using var turn = await browserSession.LockAsync(BrowserSessionKind.Customer);
+            var current = await browserSession.ReadAsync(BrowserSessionKind.Customer);
+            var currentToken = current?.AccessToken;
             if (!string.IsNullOrWhiteSpace(currentToken))
             {
                 var currentCustomer = await customerAuthService.GetCustomerInfoFromTokenAsync(currentToken);
@@ -255,7 +253,7 @@ public sealed class CustomerPortalSessionService(
                 }
             }
 
-            var refreshToken = await GetLocalStorageItemAsync(RefreshTokenKey);
+            var refreshToken = current?.RefreshToken;
             if (string.IsNullOrWhiteSpace(refreshToken))
             {
                 return null;
@@ -274,31 +272,17 @@ public sealed class CustomerPortalSessionService(
                 return null;
             }
 
-            await jsRuntime.InvokeVoidAsync("localStorage.setItem", AccessTokenKey, response.AccessToken);
-            await jsRuntime.InvokeVoidAsync("localStorage.setItem", RefreshTokenKey, response.RefreshToken);
+            await browserSession.UpdateAsync(
+                BrowserSessionKind.Customer,
+                new BrowserSessionTokens(response.AccessToken, response.RefreshToken));
 
-            var customer = response.Customer ??
+            return response.Customer ??
                 await customerAuthService.GetCustomerInfoFromTokenAsync(response.AccessToken);
-
-            if (customer != null)
-            {
-                await jsRuntime.InvokeVoidAsync(
-                    "localStorage.setItem",
-                    CustomerInfoKey,
-                    System.Text.Json.JsonSerializer.Serialize(customer));
-            }
-
-            return customer;
         }
         finally
         {
             _refreshLock.Release();
         }
-    }
-
-    private async Task<string?> GetLocalStorageItemAsync(string key)
-    {
-        return await jsRuntime.InvokeAsync<string?>("localStorage.getItem", key);
     }
 
     private async Task<List<LinkedAccountInfo>> GetLinkedAccountsAsync(CustomerInfo customerInfo)
