@@ -2,6 +2,7 @@ using System.Text;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using ShopInventory.Common.Security;
 using ShopInventory.Configuration;
 using ShopInventory.Features.VanSalesCustomerAuth;
 
@@ -83,12 +84,13 @@ public static class ApiJwtBearer
         {
             logger.LogDebug(
                 "Expired JWT rejected for {Path}. Expired at {ExpiresUtc:O}.",
-                context.Request.Path,
+                SensitiveDataSanitizer.SanitizeIdentifierForLog(context.Request.Path.Value),
                 expiredException.Expires);
             return Task.CompletedTask;
         }
 
-        logger.LogWarning("JWT authentication failed: {Error}", context.Exception.Message);
+        // The message can quote the token's own header, which the caller wrote.
+        logger.LogWarning("JWT authentication failed: {Error}", context.Exception.Message.ReplaceLineEndings(" "));
         return Task.CompletedTask;
     }
 }

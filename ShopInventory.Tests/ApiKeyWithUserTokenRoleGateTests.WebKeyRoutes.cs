@@ -1,3 +1,12 @@
+using System.Text;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using ShopInventory.Authentication;
+using ShopInventory.Configuration;
 using ShopInventory.Models;
 
 namespace ShopInventory.Tests;
@@ -27,5 +36,42 @@ public sealed partial class ApiKeyWithUserTokenRoleGateTests
         }
 
         Assert.Empty(refused);
+    }
+
+    /// <summary>%0A in a path arrives decoded, and a token's header is whatever its sender wrote.</summary>
+    [Fact]
+    public async Task A_caller_cannot_write_a_log_line_of_its_own()
+    {
+        await using var services = BuildServices();
+        services.GetRequiredService<IOptions<SecuritySettings>>().Value.ApiKeyRoutes["ShopInventory.Web"] = ["GET /api/Product"];
+        var log = new CapturingLogger();
+        services.GetRequiredService<ILoggerFactory>().AddProvider(new OneLog(log));
+
+        var key = Request(services);
+        key.Request.Path = "/api/invoice\n[00:00:00 INF] forged";
+        key.Request.Headers["X-API-Key"] = WebApiKey;
+        await key.AuthenticateAsync(AuthenticationSchemes.ApiKey);
+
+        static string Part(string json) => Convert.ToBase64String(Encoding.UTF8.GetBytes(json)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        var payload = $$"""{"iss":"{{Jwt.Issuer}}","aud":"{{Jwt.Audience}}","exp":4102444800}""";
+        var token = Request(services);
+        token.Request.Headers.Authorization =
+            $"Bearer {Part("""{"alg":"HS256","typ":"JWT","kid":"x\n[00:00:00 INF] forged"}""")}.{Part(payload)}.{Part("no signature")}";
+        await token.AuthenticateAsync(JwtBearerDefaults.AuthenticationScheme);
+
+        var warnings = log.AtOrAbove(LogLevel.Warning).Select(entry => entry.Message).ToList();
+        Assert.Contains(warnings, message => message.Contains("not one of its routes"));
+        Assert.Contains(warnings, message => message.StartsWith("JWT authentication failed"));
+        Assert.All(log.Entries.Where(entry => entry.Message.Contains("forged")), entry => Assert.DoesNotContain('\n', entry.Message));
+    }
+
+    private static DefaultHttpContext Request(IServiceProvider services) =>
+        new() { RequestServices = services.CreateScope().ServiceProvider, Request = { Method = "GET" } };
+
+    private sealed class OneLog(ILogger log) : ILoggerProvider
+    {
+        public ILogger CreateLogger(string categoryName) => categoryName.StartsWith("ShopInventory") ? log : Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
+
+        public void Dispose() { }
     }
 }
