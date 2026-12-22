@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
+using ShopInventory.Common.Security;
 using ShopInventory.Configuration;
 using ShopInventory.Services;
 using System.Security.Claims;
@@ -67,7 +68,9 @@ public class ApiKeyAuthenticationHandler : AuthenticationHandler<ApiKeyAuthentic
             // this is the normal case. A key calling alone where it may not is what an operator must see.
             _logger.Log(bearer?.Succeeded == true ? LogLevel.Debug : LogLevel.Warning,
                 "API key {KeyName} refused on {Method} {Path}: not one of its routes",
-                keyConfig.Name, Request.Method, Request.Path.Value);
+                keyConfig.Name,
+                SensitiveDataSanitizer.SanitizeIdentifierForLog(Request.Method),
+                SensitiveDataSanitizer.SanitizeIdentifierForLog(Request.Path.Value));
             return AuthenticateResult.Fail("This API key is not accepted on this route.");
         }
 
