@@ -580,6 +580,7 @@ try
     app.UseSimpleRateLimit();         // Rate limiting first (DDoS protection)
     app.UseWebRequestValidation();    // Block malicious requests
     app.UseWebSecurityHeaders();      // Add security headers to all responses
+    app.UseMiddleware<FontCacheMiddleware>();
 
     // Add Serilog request logging
     app.UseSerilogRequestLogging(options => options.GetLevel = RequestLogLevels.For);

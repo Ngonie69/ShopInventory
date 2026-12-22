@@ -69,11 +69,11 @@ public class SecurityHeadersMiddleware
         headers["Content-Security-Policy"] =
             "default-src 'self'; " +
             $"script-src 'self' 'nonce-{ScriptNonceOf(context)}'; " +
-            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; " +
+            "style-src 'self' 'unsafe-inline'; " +
             "img-src 'self' data: blob: https:; " +
-            "font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net; " +
+            "font-src 'self' data:; " +
             // The hosts are named for browsers that do not count a WebSocket as 'self'.
-            $"connect-src 'self' ws://{host} wss://{host} https://fonts.googleapis.com https://fonts.gstatic.com; " + // Blazor SignalR + Google Fonts
+            $"connect-src 'self' ws://{host} wss://{host}; " + // Blazor SignalR
             "frame-src 'self' blob: https://www.openstreetmap.org; " +  // Blazor Server error UI + PDF previews + map embeds
             "frame-ancestors 'self'; " +
             "base-uri 'self'; " +

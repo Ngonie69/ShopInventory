@@ -1,5 +1,5 @@
 // Shop Inventory Service Worker
-const CACHE_NAME = 'shop-inventory-v9';
+const CACHE_NAME = 'shop-inventory-v10';
 const OFFLINE_URL = '/offline.html';
 
 // Only cache truly static assets that rarely change
@@ -106,7 +106,7 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // Skip cross-origin requests (e.g., Google Fonts, CDN resources)
+    // Skip cross-origin requests (e.g., map tiles)
     // These should not be intercepted by the service worker
     if (url.origin !== self.location.origin) {
         return;
