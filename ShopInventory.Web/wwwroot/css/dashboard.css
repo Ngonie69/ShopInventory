@@ -970,3 +970,143 @@
         display: none;
     }
 }
+
+/* ── Phone ─────────────────────────────────────────────────────────────
+   The shared pieces are in nocturne-mobile.css (nmb-); this is what only this page has. */
+
+@media (max-width: 699.98px) {
+    .nmb-page .dsh-panel-head {
+        gap: 10px;
+        padding: 12px 14px;
+    }
+
+    .nmb-page .dsh-panel-icon {
+        display: none;
+    }
+
+    .nmb-page .dsh-table {
+        min-width: 0;
+    }
+
+    .nmb-stats .dsh-stat-head {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .nmb-stats :is(.dsh-stat-rule, .dsh-stat-icon) {
+        display: none;
+    }
+
+    .nmb-stats .dsh-stat-num {
+        margin-top: 2px;
+        font-size: 22px;
+    }
+
+    .nmb-stats .dsh-stat-foot {
+        margin-top: 4px;
+        padding-top: 0;
+        border-top: 0;
+    }
+
+    /* A landing page (dsh-front): the greeting, the figures, then the panels. */
+    .dsh-front .dsh-hero {
+        gap: 12px;
+    }
+
+    .dsh-front .dsh-kicker {
+        margin-bottom: 2px;
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .dsh-front .dsh-date {
+        padding: 0;
+        border: 0;
+        font-size: 13px;
+    }
+
+    .dsh-front .dsh-head-meta {
+        width: 100%;
+        margin: 0;
+    }
+
+    .dsh-front .dsh-head-meta > .nsel {
+        flex: 1;
+    }
+
+    /* No warehouse to choose between: what is left of the header is pinned below. */
+    .dsh-front > .dsh-head:not(:has(.nsel)) .dsh-head-meta {
+        display: contents;
+    }
+
+    /* Three figures to a row of two: the one the row is about takes a line. */
+    .dsh-front .nmb-stats > :first-child:nth-last-child(3) {
+        grid-column: 1 / -1;
+    }
+
+    .dsh-front .dsh-stat-sub {
+        font-size: 13px;
+        line-height: 1.4;
+    }
+
+    .dsh-front .dsh-panels {
+        gap: 12px;
+    }
+
+    .dsh-front .dsh-panel-head h2 {
+        font-size: 16px;
+    }
+
+    .dsh-front .dsh-panel-head:has(.dsh-panel-link) {
+        padding-block: 2px;
+    }
+
+    .dsh-front .dsh-panel-link {
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+    .dsh-front .dsh-panel > .dsh-quick {
+        padding: 0 14px 14px;
+    }
+
+    .dsh-front .dsh-action {
+        min-height: 56px;
+    }
+
+    /* The second figure reads on from the first rather than facing it. */
+    .dsh-front .dsh-stat-money {
+        display: flex;
+        align-items: baseline;
+        gap: 5px;
+        margin: 0;
+        text-align: left;
+    }
+
+    .dsh-front .dsh-stat-money span {
+        color: var(--dsh-mute-2);
+    }
+
+    .dsh-front .dsh-stat-money > * {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .dsh-front .dsh-table .dsh-name {
+        max-width: none;
+    }
+
+    /* These rows open nothing, so a name is written out in full. */
+    .dsh-front table.nmb-list.nmb-list > tbody > tr > td.nmb-title {
+        overflow: visible;
+        white-space: normal;
+    }
+
+    .dsh-front table.nmb-list.nmb-list > tbody > tr {
+        border-top: 1px solid var(--dsh-rule);
+        border-bottom: 0;
+    }
+}

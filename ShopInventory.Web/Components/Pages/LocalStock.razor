@@ -35,11 +35,11 @@
    (`030826`) and draws a calendar that belongs to this design, neither of which
    a native date input does. *@
 
-<div class="lst">
+<div class="lst nmb-page nmb-titled">
 
-    <header class="lst-head">
+    <header class="lst-head nmb-head">
         <div class="lst-head-inner">
-            <label class="lst-head-search">
+            <label class="lst-head-search nmb-wide">
                 <span class="visually-hidden">Search the loaded items</span>
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
                      stroke-linecap="round" aria-hidden="true">
@@ -55,7 +55,7 @@
             <div class="lst-head-meta">
                 @if (HubService.IsConnected)
                 {
-                    <span class="lst-live" title="Receiving live stock updates">
+                    <span class="lst-live nmb-wide" title="Receiving live stock updates">
                         <span class="lst-live-dot" aria-hidden="true"></span>Live
                     </span>
                 }
@@ -115,13 +115,13 @@
         </div>
     </header>
 
-    <div class="lst-body">
+    <div class="lst-body nmb-body">
 
-        <section class="lst-hero">
+        <section class="lst-hero nmb-name">
             <div>
-                <div class="lst-kicker">Operations</div>
+                <div class="lst-kicker nmb-wide">Operations</div>
                 <h1>Local stock</h1>
-                <p>The day's snapshot from SAP, adjusted as transfers and sales move stock through the warehouse.</p>
+                <p class="nmb-wide">The day's snapshot from SAP, adjusted as transfers and sales move stock through the warehouse.</p>
             </div>
         </section>
 
@@ -214,7 +214,7 @@
         {
             var outOfStock = stockResult.Items.Count(i => i.AvailableQuantity <= 0);
 
-            <section class="lst-stats">
+            <section class="lst-stats nmb-stats">
                 <div class="lst-stat lst-stat-lead">
                     <div class="lst-stat-head"><span class="lst-stat-rule" aria-hidden="true"></span>Total items</div>
                     <div class="lst-stat-num">@stockResult.Items.Count.ToString("N0")</div>
@@ -252,63 +252,80 @@
                 }
             </div>
 
-            <div class="lst-filters">
-                <label class="lst-field lst-field-warehouse">
-                    <span class="lst-label">Warehouse</span>
+            <NocturneFilterSheet Title="Snapshot" ApplyText="Load" @bind-Open="filterSheetOpen"
+                                 ActiveCount="@(snapshotDate?.Date is { } day && day != DateTime.Today ? 1 : 0)"
+                                 Busy="@(isLoading || isRefreshing)" OnApply="LoadStock" OnClear="ClearSnapshotDate">
+                <Lead>
                     <NocturneSelect Class="nsel-block" Options="WarehouseSelectOptions"
-                                    @bind-Value="selectedWarehouse" Caption="Warehouse"
-                                    AriaLabel="Warehouse" Placeholder="Select a warehouse" />
-                </label>
-                @* Not a <label>: the field carries a button and a popup, which a
-                   label would swallow the clicks of. *@
-                <div class="lst-field lst-field-date">
-                    <span class="lst-label">Snapshot date</span>
-                    <NocturneDateField @bind-Date="snapshotDate" AriaLabel="Snapshot date" />
-                </div>
-                <div class="lst-field">
-                    <span class="lst-label">&nbsp;</span>
-                    <button type="button" class="lst-btn lst-btn-primary"
-                            disabled="@(isLoading || string.IsNullOrEmpty(selectedWarehouse))" @onclick="LoadStock">
-                        Load
-                    </button>
-                </div>
-                @* Today's ledger only, and one warehouse at a time: it re-reads every item in
-                   the warehouse from SAP, which is what a goods receipt PO needs and what the
-                   hourly pass deliberately does not do. A van is not re-read: the API has the
-                   transfer listener check SAP for transfers instead, since a van's figure is its
-                   morning load plus the day's transfers. *@
-                <div class="lst-field">
-                    <span class="lst-label">&nbsp;</span>
-                    <button type="button" class="lst-btn lst-btn-quiet"
-                            title="Shops: re-read the quantities from SAP now, less till sales SAP has not received yet. Vans: pick up transfers made since the morning load. A failed snapshot is fetched again."
-                            disabled="@(isRefreshing || isLoading || string.IsNullOrEmpty(selectedWarehouse))"
-                            @onclick="RefreshFromSap">
-                        @if (isRefreshing)
-                        {
-                            <span class="lst-spin" aria-hidden="true"></span>
-                            <span>Refreshing&#8230;</span>
-                        }
-                        else
-                        {
-                            <span>Refresh quantities from SAP</span>
-                        }
-                    </button>
-                </div>
-                @* Hidden while the list could not be read: an editor with nothing to start from
-                   would save whatever was added as the whole list. *@
-                @if (canManageTracked && savedTracked.Count > 0)
-                {
-                    <div class="lst-field">
-                        <span class="lst-label">&nbsp;</span>
-                        <button type="button" class="lst-btn lst-btn-quiet"
-                                aria-expanded="@(isEditingTracked ? "true" : "false")"
-                                title="Choose which warehouses the daily snapshot covers"
-                                @onclick="ToggleTrackedEditor">
-                            <span>Tracked warehouses</span>
-                        </button>
+                                    @bind-Value="selectedWarehouse" OnChanged="LoadStock" Disabled="isLoading"
+                                    Caption="Warehouse" AriaLabel="Warehouse" Placeholder="Select a warehouse" />
+                    <div class="nfs-search">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg>
+                        <input class="nfs-search-input" type="search" aria-label="Search the loaded items"
+                               placeholder="Item code or description…" @bind="searchTerm" @bind:event="oninput" />
                     </div>
-                }
-            </div>
+                </Lead>
+                <ChildContent>
+                    <div class="lst-filters">
+                        <label class="lst-field lst-field-warehouse nmb-wide">
+                            <span class="lst-label">Warehouse</span>
+                            <NocturneSelect Class="nsel-block" Options="WarehouseSelectOptions"
+                                            @bind-Value="selectedWarehouse" Caption="Warehouse"
+                                            AriaLabel="Warehouse" Placeholder="Select a warehouse" />
+                        </label>
+                        @* Not a <label>: the field carries a button and a popup, which a
+                           label would swallow the clicks of. *@
+                        <div class="lst-field lst-field-date">
+                            <span class="lst-label">Snapshot date</span>
+                            <NocturneDateField @bind-Date="snapshotDate" AriaLabel="Snapshot date" />
+                        </div>
+                        <div class="lst-field nmb-wide">
+                            <span class="lst-label nmb-wide">&nbsp;</span>
+                            <button type="button" class="lst-btn lst-btn-primary"
+                                    disabled="@(isLoading || string.IsNullOrEmpty(selectedWarehouse))" @onclick="LoadStock">
+                                Load
+                            </button>
+                        </div>
+                        @* Today's ledger only, and one warehouse at a time: it re-reads every item in
+                           the warehouse from SAP, which is what a goods receipt PO needs and what the
+                           hourly pass deliberately does not do. A van is not re-read: the API has the
+                           transfer listener check SAP for transfers instead, since a van's figure is its
+                           morning load plus the day's transfers. *@
+                        <div class="lst-field">
+                            <span class="lst-label nmb-wide">&nbsp;</span>
+                            <button type="button" class="lst-btn lst-btn-quiet"
+                                    title="Shops: re-read the quantities from SAP now, less till sales SAP has not received yet. Vans: pick up transfers made since the morning load. A failed snapshot is fetched again."
+                                    disabled="@(isRefreshing || isLoading || string.IsNullOrEmpty(selectedWarehouse))"
+                                    @onclick="RefreshFromSapAndClose">
+                                @if (isRefreshing)
+                                {
+                                    <span class="lst-spin" aria-hidden="true"></span>
+                                    <span>Refreshing&#8230;</span>
+                                }
+                                else
+                                {
+                                    <span>Refresh quantities from SAP</span>
+                                }
+                            </button>
+                        </div>
+                        @* Hidden while the list could not be read: an editor with nothing to start from
+                           would save whatever was added as the whole list. *@
+                        @if (canManageTracked && savedTracked.Count > 0)
+                        {
+                            <div class="lst-field">
+                                <span class="lst-label nmb-wide">&nbsp;</span>
+                                <button type="button" class="lst-btn lst-btn-quiet"
+                                        aria-expanded="@(isEditingTracked ? "true" : "false")"
+                                        title="Choose which warehouses the daily snapshot covers"
+                                        @onclick="ToggleTrackedEditorAndClose">
+                                    <span>Tracked warehouses</span>
+                                </button>
+                            </div>
+                        }
+                    </div>
+                </ChildContent>
+            </NocturneFilterSheet>
+
 
             @* The whole list is staged here and saved in one call, so a half-made change never reaches
                the snapshot job. Removing a shop is the dangerous edit: once its snapshot is gone its
@@ -494,7 +511,7 @@
                 if (items.Count > 0)
                 {
                     <div class="lst-scroll">
-                        <div class="lst-grid" role="table" aria-label="Stock items">
+                        <div class="lst-grid nmb-list nmb-figures" role="table" aria-label="Stock items">
                             <div class="lst-thead" role="row">
                                 <span></span>
                                 <span role="columnheader">Item code</span>
@@ -513,7 +530,7 @@
                                 var isOpen = expandedItems.Contains(item.ItemCode);
                                 var adj = item.TransferAdjustment;
 
-                                <div class="lst-row @(opens ? "lst-row-open" : "") @(isOpen ? "lst-row-on" : "")"
+                                <div class="lst-row nmb-row @(opens ? "lst-row-open" : "") @(isOpen ? "lst-row-on" : "")"
                                      role="row" @onclick="() => { if (opens) ToggleExpand(item.ItemCode); }">
                                     <span class="lst-caretcell" role="cell">
                                         @if (opens)
@@ -525,27 +542,27 @@
                                             </svg>
                                         }
                                     </span>
-                                    <span class="lst-code" role="cell">@item.ItemCode</span>
-                                    <span class="lst-desc" role="cell">@(item.ItemDescription ?? "—")</span>
-                                    <span class="lst-n @GetQtyClass(item.AvailableQuantity)" role="cell">
+                                    <span class="lst-code nmb-ref" role="cell">@item.ItemCode</span>
+                                    <span class="lst-desc nmb-title" role="cell">@(item.ItemDescription ?? "—")</span>
+                                    <span class="lst-n nmb-kv @GetQtyClass(item.AvailableQuantity)" role="cell">
                                         <span class="lst-rl">In stock</span>@QuantityDisplay.Format(item.AvailableQuantity)
                                     </span>
-                                    <span class="lst-n lst-was" role="cell">
+                                    <span class="lst-n nmb-kv lst-was" role="cell">
                                         <span class="lst-rl">Original</span>@QuantityDisplay.Format(item.OriginalQuantity)
                                     </span>
-                                    <span class="lst-n @GetAdjClass(adj)" role="cell">
-                                        <span class="lst-rl">Adjustment</span>@(adj > 0 ? "+" : "")@QuantityDisplay.Format(Math.Abs(adj))
+                                    <span class="lst-n nmb-kv @GetAdjClass(adj)" role="cell">
+                                        <span class="lst-rl">Adjustment</span>@(adj > 0 ? "+" : "")@QuantityDisplay.Format(adj)
                                     </span>
-                                    <span class="lst-n @(item.SoldToday == 0 ? "lst-adj-nil" : "lst-sold")" role="cell">
+                                    <span class="lst-n nmb-kv @(item.SoldToday == 0 ? "lst-adj-nil" : "lst-sold")" role="cell">
                                         <span class="lst-rl">Sold today</span>@QuantityDisplay.Format(item.SoldToday)
                                     </span>
                                     @* Blank on a past snapshot: the figure is the position now, and
                                        showing it under an old date would read as that day's. *@
-                                    <span class="lst-n @(item.SoldNotInSap > 0 ? "lst-held" : "lst-adj-nil")" role="cell"
+                                    <span class="lst-n nmb-kv @(item.SoldNotInSap > 0 ? "lst-held" : "lst-adj-nil")" role="cell"
                                           title="@NotInSapHint">
                                         <span class="lst-rl">Not in SAP</span>@(item.SoldNotInSap is { } held ? QuantityDisplay.Format(held) : "—")
                                     </span>
-                                    <span class="lst-batches" role="cell">
+                                    <span class="lst-batches nmb-kv" role="cell">
                                         <span class="lst-rl">Batches</span>@item.Batches.Count
                                     </span>
                                 </div>
@@ -554,9 +571,9 @@
                                 {
                                     @foreach (var batch in item.Batches.OrderBy(b => b.ExpiryDate))
                                     {
-                                        <div class="lst-row lst-row-batch" role="row">
+                                        <div class="lst-row lst-row-batch nmb-row" role="row">
                                             <span class="lst-caretcell" role="cell"></span>
-                                            <span class="lst-batch-id" role="cell">
+                                            <span class="lst-batch-id nmb-title" role="cell">
                                                 Batch <span class="lst-batch-no">@(batch.BatchNumber ?? "N/A")</span>
                                                 @if (batch.ExpiryDate.HasValue)
                                                 {
@@ -565,10 +582,10 @@
                                                     </span>
                                                 }
                                             </span>
-                                            <span class="lst-n @GetQtyClass(batch.AvailableQuantity)" role="cell">
+                                            <span class="lst-n nmb-kv @GetQtyClass(batch.AvailableQuantity)" role="cell">
                                                 <span class="lst-rl">In stock</span>@QuantityDisplay.Format(batch.AvailableQuantity)
                                             </span>
-                                            <span class="lst-n lst-was" role="cell">
+                                            <span class="lst-n nmb-kv lst-was" role="cell">
                                                 <span class="lst-rl">Original</span>@QuantityDisplay.Format(batch.OriginalQuantity)
                                             </span>
                                         </div>
@@ -719,6 +736,28 @@
             isEditingTracked = false;
             warehouses = allWarehouses.Where(w => w.IsActive).ToList();
         }
+    }
+
+    // The snapshot date and the two buttons beside it sit in a sheet on a phone. What they start
+    // shows on the page, so the sheet goes away first.
+    private bool filterSheetOpen;
+
+    private Task RefreshFromSapAndClose()
+    {
+        filterSheetOpen = false;
+        return RefreshFromSap();
+    }
+
+    private void ToggleTrackedEditorAndClose()
+    {
+        filterSheetOpen = false;
+        ToggleTrackedEditor();
+    }
+
+    private Task ClearSnapshotDate()
+    {
+        snapshotDate = DateTime.Today;
+        return LoadStock();
     }
 
     private void ToggleTrackedEditor()

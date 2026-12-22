@@ -56,27 +56,29 @@ else if (pendingActionTitle is not null)
     </div>
 }
 
-<div class="itx">
-<div class="itx-shell">
+<div class="itx nmb-page">
+<div class="itx-shell nmb-body">
 
     <!-- ── Header ─────────────────────────────────────────── -->
     <div class="itx-head">
         <div>
-            <div class="itx-kicker">Warehousing</div>
+            <div class="itx-kicker nmb-wide">Warehousing</div>
             <h1>Inventory Transfers</h1>
-            <p>Stock movements between warehouses, vans and bonds.</p>
+            <p class="nmb-wide">Stock movements between warehouses, vans and bonds.</p>
         </div>
         <div class="itx-head-actions">
+            <div class="nmb-actionbar">
             <AuthorizeView Roles="@UserRoles.InventoryTransferRoles" Context="newRequestCtx">
                 <a href="/transfer-request/create" class="itx-btn">
                     <i class="bi bi-file-earmark-plus"></i> New request
                 </a>
             </AuthorizeView>
             <AuthorizeView Roles="@UserRoles.InventoryTransferRoles">
-                <a href="/inventory-transfer/create" class="itx-btn itx-btn-primary">
+                <a href="/inventory-transfer/create" class="itx-btn itx-btn-primary nmb-cta">
                     <i class="bi bi-plus-lg"></i> New transfer
                 </a>
             </AuthorizeView>
+            </div>
         </div>
     </div>
 
@@ -107,7 +109,7 @@ else if (pendingActionTitle is not null)
     <!-- ── Tabs ───────────────────────────────────────────── -->
     <div class="itx-tabs">
         <button type="button" class="itx-tab @(activeTabIndex == 0 ? "active" : "")" @onclick="() => SwitchTab(0)">
-            <i class="bi bi-arrow-left-right"></i>
+            <i class="bi bi-arrow-left-right nmb-wide"></i>
             Completed
             @if (totalCount > 0)
             {
@@ -115,7 +117,7 @@ else if (pendingActionTitle is not null)
             }
         </button>
         <button type="button" class="itx-tab @(activeTabIndex == 1 ? "active" : "")" @onclick="() => SwitchTab(1)">
-            <i class="bi bi-file-earmark-text"></i>
+            <i class="bi bi-file-earmark-text nmb-wide"></i>
             Requests
             @if (transferRequestCount > 0)
             {
@@ -123,7 +125,7 @@ else if (pendingActionTitle is not null)
             }
         </button>
         <button type="button" class="itx-tab @(activeTabIndex == 2 ? "active" : "")" @onclick="() => SwitchTab(2)">
-            <i class="bi bi-hourglass-split"></i>
+            <i class="bi bi-hourglass-split nmb-wide"></i>
             Awaiting approval
             @* The queue the user is expected to clear keeps the accent whichever tab is open. *@
             @if (pendingTransferCount > 0)
@@ -136,68 +138,80 @@ else if (pendingActionTitle is not null)
         @if (activeTabIndex == 0)
         {
             <!-- ══════ COMPLETED TRANSFERS ══════ -->
-            <div class="itx-toolbar">
-                <div class="itx-grow itx-field">
-                    <label for="itx-warehouse">Warehouse</label>
-                    @if (isLoadingWarehouses)
-                    {
-                        <div class="itx-loading" style="min-height:2.25rem;">
-                            <span class="itx-spin itx-spin-sm"></span>
-                            <span>Loading warehouses…</span>
+            <NocturneFilterSheet Title="Filter transfers" ApplyText="Show transfers" @bind-Open="transferSheetOpen"
+                                 ActiveCount="TransferFilterCount" Busy="isLoading"
+                                 OnApply="LoadTransfers" OnClear="ClearFilter">
+                <Lead>
+                    <NocturneSelect Id="itx-warehouse-lead" Class="nsel-block" Options="WarehouseSelectOptions"
+                                    @bind-Value="selectedWarehouseCode" OnChanged="LoadTransfers"
+                                    Caption="Warehouse" AriaLabel="Warehouse" Disabled="isLoadingWarehouses"
+                                    Placeholder="@(isLoadingWarehouses ? "Loading warehouses…" : "Pick a warehouse…")" />
+                </Lead>
+                <ChildContent>
+                    <div class="itx-toolbar">
+                        <div class="itx-grow itx-field nmb-wide">
+                            <label for="itx-warehouse">Warehouse</label>
+                            @if (isLoadingWarehouses)
+                            {
+                                <div class="itx-loading" style="min-height:2.25rem;">
+                                    <span class="itx-spin itx-spin-sm"></span>
+                                    <span>Loading warehouses…</span>
+                                </div>
+                            }
+                            else
+                            {
+                                <NocturneSelect Id="itx-warehouse" Class="nsel-block" Options="WarehouseSelectOptions"
+                                                @bind-Value="selectedWarehouseCode" Caption="Warehouse"
+                                                AriaLabel="Warehouse" Placeholder="Pick a warehouse…" />
+                            }
                         </div>
-                    }
-                    else
-                    {
-                        <NocturneSelect Id="itx-warehouse" Class="nsel-block" Options="WarehouseSelectOptions"
-                                        @bind-Value="selectedWarehouseCode" Caption="Warehouse"
-                                        AriaLabel="Warehouse" Placeholder="Pick a warehouse…" />
-                    }
-                </div>
 
-                <div class="itx-field">
-                    <label for="itx-from">From</label>
-                    <NocturneDateField Id="itx-from" @bind-Date="fromDate" />
-                </div>
-                <div class="itx-field">
-                    <label for="itx-to">To</label>
-                    <NocturneDateField Id="itx-to" @bind-Date="toDate" />
-                </div>
+                        <div class="itx-field nmb-half">
+                            <label for="itx-from">From</label>
+                            <NocturneDateField Id="itx-from" @bind-Date="fromDate" />
+                        </div>
+                        <div class="itx-field nmb-half">
+                            <label for="itx-to">To</label>
+                            <NocturneDateField Id="itx-to" @bind-Date="toDate" />
+                        </div>
 
-                <div class="itx-field">
-                    <label for="itx-product">Product</label>
-                    <input id="itx-product" class="itx-input" type="search" placeholder="Item code or name"
-                           @bind="_transferProductFilter" @bind:event="oninput" />
-                </div>
+                        <div class="itx-field">
+                            <label for="itx-product">Product</label>
+                            <input id="itx-product" class="itx-input" type="search" placeholder="Item code or name"
+                                   @bind="_transferProductFilter" @bind:event="oninput" />
+                        </div>
 
-                <div class="itx-grow itx-grow-sm itx-field">
-                    <label for="itx-find">Find in results</label>
-                    <div class="itx-search">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
-                             stroke-linecap="round" aria-hidden="true">
-                            <circle cx="11" cy="11" r="6.5"></circle>
-                            <path d="M16 16l4.5 4.5"></path>
-                        </svg>
-                        <input id="itx-find" class="itx-input" type="search" placeholder="Doc #, warehouse, comment"
-                               @bind="_transferSearchString" @bind:event="oninput" />
+                        <div class="itx-grow itx-grow-sm itx-field">
+                            <label for="itx-find">Find in results</label>
+                            <div class="itx-search">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                                     stroke-linecap="round" aria-hidden="true">
+                                    <circle cx="11" cy="11" r="6.5"></circle>
+                                    <path d="M16 16l4.5 4.5"></path>
+                                </svg>
+                                <input id="itx-find" class="itx-input" type="search" placeholder="Doc #, warehouse, comment"
+                                       @bind="_transferSearchString" @bind:event="oninput" />
+                            </div>
+                        </div>
+
+                        <div class="itx-toolbar-actions nmb-wide">
+                            <button type="button" class="itx-btn itx-btn-primary" @onclick="LoadTransfers"
+                                    disabled="@(string.IsNullOrWhiteSpace(selectedWarehouseCode) || isLoading)">
+                                @if (isLoading)
+                                {
+                                    <span class="itx-spin itx-spin-sm"></span>
+                                }
+                                else
+                                {
+                                    <i class="bi bi-search"></i>
+                                }
+                                Search
+                            </button>
+                            <button type="button" class="itx-btn itx-btn-quiet" @onclick="ClearFilter">Clear</button>
+                        </div>
                     </div>
-                </div>
-
-                <div class="itx-toolbar-actions">
-                    <button type="button" class="itx-btn itx-btn-primary" @onclick="LoadTransfers"
-                            disabled="@(string.IsNullOrWhiteSpace(selectedWarehouseCode) || isLoading)">
-                        @if (isLoading)
-                        {
-                            <span class="itx-spin itx-spin-sm"></span>
-                        }
-                        else
-                        {
-                            <i class="bi bi-search"></i>
-                        }
-                        Search
-                    </button>
-                    <button type="button" class="itx-btn itx-btn-quiet" @onclick="ClearFilter">Clear</button>
-                </div>
-            </div>
+                </ChildContent>
+            </NocturneFilterSheet>
 
             <div class="itx-panel">
 
@@ -229,7 +243,7 @@ else if (pendingActionTitle is not null)
                     <div class="itx-summary-range">@RangeLabel</div>
                 </div>
                 <div class="itx-tablewrap">
-                    <table class="itx-table">
+                    <table class="itx-table nmb-list">
                         <thead>
                             <tr>
                                 <th style="width:120px;">
@@ -257,8 +271,8 @@ else if (pendingActionTitle is not null)
                             {
                                 <tr @key="transfer.DocEntry" class="@RowClass(selectedTransfer?.DocEntry == transfer.DocEntry)"
                                     @onclick="() => ViewTransfer(transfer)">
-                                    <td><span class="itx-doc">#@transfer.DocNum</span></td>
-                                    <td>
+                                    <td class="nmb-ref"><span class="itx-doc">#@transfer.DocNum</span></td>
+                                    <td class="nmb-title">
                                         <span class="itx-route">
                                             <span class="itx-wh src">@transfer.FromWarehouse</span>
                                             <i class="bi bi-arrow-right itx-arrow"></i>
@@ -269,10 +283,10 @@ else if (pendingActionTitle is not null)
                                     @* No Status column here: everything on this tab is a stock
                                        movement SAP has already taken, so the design's status
                                        would read "Posted" on every row. *@
-                                    <td class="itx-num">@FormatDate(transfer.DocDate)</td>
-                                    <td class="itx-num">@FormatDate(transfer.DueDate)</td>
-                                    <td class="itx-col-right">
-                                        <span class="itx-wh count">@(transfer.Lines?.Count ?? 0)</span>
+                                    <td class="itx-num nmb-when">@FormatDate(transfer.DocDate)</td>
+                                    <td class="itx-num nmb-note nmb-kv" data-label="Due">@FormatDate(transfer.DueDate)</td>
+                                    <td class="itx-col-right nmb-figure">
+                                        <span class="itx-wh count">@(transfer.Lines?.Count ?? 0)</span><span class="nmb-only">@LineWord(transfer.Lines?.Count ?? 0)</span>
                                     </td>
                                     <td class="itx-col-right">
                                         <span class="itx-open">Open <i class="bi bi-chevron-right"></i></span>
@@ -295,10 +309,10 @@ else if (pendingActionTitle is not null)
                     </div>
                 }
 
-                <div class="itx-foot">
+                <div class="itx-foot nmb-foot">
                     <span>Showing @FilteredTransferCount of @totalCount · sorted by @TransferSortLabel</span>
                     <span class="itx-foot-actions">
-                        <span class="itx-page-size">
+                        <span class="itx-page-size nmb-wide">
                             <label for="itx-page-size-t">Show</label>
                             <NocturneSelect Id="itx-page-size-t" Class="nsel-sm nsel-up" Options="PageSizeSelectOptions"
                                             @bind-Value="_pageSize" OnChanged="ResetPaging"
@@ -318,7 +332,7 @@ else if (pendingActionTitle is not null)
                                 @ChevronRightGlyph
                             </button>
                         </span>
-                        <button type="button" class="itx-btn itx-btn-sm" @onclick="ExportCurrentTabCsv">
+                        <button type="button" class="itx-btn itx-btn-sm nmb-wide" @onclick="ExportCurrentTabCsv">
                             <i class="bi bi-filetype-csv"></i> Export CSV
                         </button>
                     </span>
@@ -348,101 +362,111 @@ else if (pendingActionTitle is not null)
         else if (activeTabIndex == 1)
         {
             <!-- ══════ TRANSFER REQUESTS ══════ -->
-            <div class="itx-toolbar">
-                <div class="itx-grow itx-field">
-                    <label for="itx-req-find">Find in results</label>
-                    <div class="itx-search">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
-                             stroke-linecap="round" aria-hidden="true">
-                            <circle cx="11" cy="11" r="6.5"></circle>
-                            <path d="M16 16l4.5 4.5"></path>
-                        </svg>
-                        <input id="itx-req-find" class="itx-input" type="search" placeholder="Doc #, route, requester…"
+            <NocturneFilterSheet Title="Filter requests" ApplyText="Show requests" @bind-Open="requestSheetOpen"
+                                 ActiveCount="RequestSheetFilterCount" Busy="isLoadingRequests"
+                                 OnApply="RefreshTransferRequests" OnClear="ClearRequestFilters">
+                <Lead>
+                    <div class="nfs-search">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg>
+                        <input class="nfs-search-input" type="search" placeholder="Doc #, route, requester…" aria-label="Find in requests"
                                @bind="_requestSearchString" @bind:event="oninput" />
                     </div>
-                </div>
-                <div class="itx-field">
-                    @* Asks SAP for this slice, unlike the approval filter which sifts what is loaded. *@
-                    <label for="itx-req-docs">Documents</label>
-                    <NocturneSelect TValue="string" Id="itx-req-docs" Class="nsel-block"
-                                    Options="RequestDocumentOptions" Value="@requestDocumentStatus"
-                                    ValueChanged="@(value => ChangeRequestDocumentStatus(value))"
-                                    Disabled="isLoadingRequests" Caption="Documents" AriaLabel="Documents" />
-                </div>
-                <div class="itx-field">
-                    <label for="itx-req-approval">Approval</label>
-                    <NocturneSelect Id="itx-req-approval" Class="nsel-block" Options="RequestApprovalOptions"
-                                    @bind-Value="_requestStatusFilter" OnChanged="ResetPaging"
-                                    Caption="Filter by approval state" AriaLabel="Filter by approval state"
-                                    Placeholder="Any approval state" />
-                </div>
+                </Lead>
+                <ChildContent>
+                    <div class="itx-toolbar">
+                        <div class="itx-grow itx-field nmb-wide">
+                            <label for="itx-req-find">Find in results</label>
+                            <div class="itx-search">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                                     stroke-linecap="round" aria-hidden="true">
+                                    <circle cx="11" cy="11" r="6.5"></circle>
+                                    <path d="M16 16l4.5 4.5"></path>
+                                </svg>
+                                <input id="itx-req-find" class="itx-input" type="search" placeholder="Doc #, route, requester…"
+                                       @bind="_requestSearchString" @bind:event="oninput" />
+                            </div>
+                        </div>
+                        <div class="itx-field">
+                            @* Asks SAP for this slice, unlike the approval filter which sifts what is loaded. *@
+                            <label for="itx-req-docs">Documents</label>
+                            <NocturneSelect TValue="string" Id="itx-req-docs" Class="nsel-block"
+                                            Options="RequestDocumentOptions" Value="@requestDocumentStatus"
+                                            ValueChanged="@(value => ChangeRequestDocumentStatus(value))"
+                                            Disabled="isLoadingRequests" Caption="Documents" AriaLabel="Documents" />
+                        </div>
+                        <div class="itx-field">
+                            <label for="itx-req-approval">Approval</label>
+                            <NocturneSelect Id="itx-req-approval" Class="nsel-block" Options="RequestApprovalOptions"
+                                            @bind-Value="_requestStatusFilter" OnChanged="ResetPaging"
+                                            Caption="Filter by approval state" AriaLabel="Filter by approval state"
+                                            Placeholder="Any approval state" />
+                        </div>
 
-                <div class="itx-toolbar-actions">
-                    <button type="button" class="itx-btn @(showRequestFilters || ExtraRequestFilterCount > 0 ? "is-on" : "")"
-                            @onclick="() => showRequestFilters = !showRequestFilters">
-                        <i class="bi bi-sliders"></i> Filters
-                        @if (ExtraRequestFilterCount > 0)
-                        {
-                            <span class="itx-btn-count">@ExtraRequestFilterCount</span>
-                        }
-                    </button>
-                    <button type="button" class="itx-btn itx-btn-icon" title="Reload transfer requests"
-                            aria-label="Reload transfer requests" @onclick="RefreshTransferRequests"
-                            disabled="@isLoadingRequests">
-                        <i class="bi bi-arrow-clockwise"></i>
-                    </button>
-                </div>
-            </div>
+                        <div class="itx-toolbar-actions nmb-wide">
+                            <button type="button" class="itx-btn @(showRequestFilters || ExtraRequestFilterCount > 0 ? "is-on" : "")"
+                                    @onclick="() => showRequestFilters = !showRequestFilters">
+                                <i class="bi bi-sliders"></i> Filters
+                                @if (ExtraRequestFilterCount > 0)
+                                {
+                                    <span class="itx-btn-count">@ExtraRequestFilterCount</span>
+                                }
+                            </button>
+                            <button type="button" class="itx-btn itx-btn-icon" title="Reload transfer requests"
+                                    aria-label="Reload transfer requests" @onclick="RefreshTransferRequests"
+                                    disabled="@isLoadingRequests">
+                                <i class="bi bi-arrow-clockwise"></i>
+                            </button>
+                        </div>
+                    </div>
 
-            @if (showRequestFilters)
-            {
-                <div class="itx-filters">
-                    <div class="itx-field">
-                        <label for="itx-req-from-wh">From warehouse</label>
-                        <NocturneSelect Id="itx-req-from-wh" Class="nsel-block" Options="RequestFromWarehouseSelectOptions"
-                                        @bind-Value="_requestFromWarehouseFilter" OnChanged="RequestWarehouseFilterChanged"
-                                        Caption="Filter by source" AriaLabel="Filter by source warehouse"
-                                        Placeholder="Any source" Searchable="seesEveryWarehouse"
-                                        SearchPlaceholder="Code or name…"
-                                        Footnote="@(seesEveryWarehouse ? RequestWarehouseFootnote : null)"
-                                        Disabled="isLoadingRequests" />
+                    <div class="itx-filters @(showRequestFilters ? null : "is-folded")">
+                        <div class="itx-field">
+                            <label for="itx-req-from-wh">From warehouse</label>
+                            <NocturneSelect Id="itx-req-from-wh" Class="nsel-block" Options="RequestFromWarehouseSelectOptions"
+                                            @bind-Value="_requestFromWarehouseFilter" OnChanged="RequestWarehouseFilterChanged"
+                                            Caption="Filter by source" AriaLabel="Filter by source warehouse"
+                                            Placeholder="Any source" Searchable="seesEveryWarehouse"
+                                            SearchPlaceholder="Code or name…"
+                                            Footnote="@(seesEveryWarehouse ? RequestWarehouseFootnote : null)"
+                                            Disabled="isLoadingRequests" />
+                        </div>
+                        <div class="itx-field">
+                            <label for="itx-req-to-wh">To warehouse</label>
+                            <NocturneSelect Id="itx-req-to-wh" Class="nsel-block" Options="RequestToWarehouseSelectOptions"
+                                            @bind-Value="_requestToWarehouseFilter" OnChanged="RequestWarehouseFilterChanged"
+                                            Caption="Filter by destination" AriaLabel="Filter by destination warehouse"
+                                            Placeholder="Any destination" Searchable="seesEveryWarehouse"
+                                            SearchPlaceholder="Code or name…"
+                                            Footnote="@(seesEveryWarehouse ? RequestWarehouseFootnote : null)"
+                                            Disabled="isLoadingRequests" />
+                        </div>
+                        <div class="itx-field">
+                            <label for="itx-req-requester">Requester</label>
+                            <input id="itx-req-requester" class="itx-input" type="search" placeholder="Name or email…"
+                                   @bind="_requestRequesterFilter" @bind:event="oninput" />
+                        </div>
+                        <div class="itx-field">
+                            <label for="itx-req-product">Product</label>
+                            <input id="itx-req-product" class="itx-input" type="search" placeholder="Item code or name"
+                                   @bind="_requestProductFilter" @bind:event="oninput" />
+                        </div>
+                        <div class="itx-field nmb-half">
+                            <label for="itx-req-from">From date</label>
+                            <NocturneDateField Id="itx-req-from" @bind-Date="requestFromDate" />
+                        </div>
+                        <div class="itx-field nmb-half">
+                            <label for="itx-req-to">To date</label>
+                            <NocturneDateField Id="itx-req-to" @bind-Date="requestToDate" />
+                        </div>
+                        <div class="itx-filters-foot nmb-wide">
+                            <button type="button" class="itx-btn itx-btn-sm" @onclick="ClearRequestFilters"
+                                    disabled="@(!HasActiveRequestFilters || isLoadingRequests)">
+                                Clear all filters
+                            </button>
+                        </div>
                     </div>
-                    <div class="itx-field">
-                        <label for="itx-req-to-wh">To warehouse</label>
-                        <NocturneSelect Id="itx-req-to-wh" Class="nsel-block" Options="RequestToWarehouseSelectOptions"
-                                        @bind-Value="_requestToWarehouseFilter" OnChanged="RequestWarehouseFilterChanged"
-                                        Caption="Filter by destination" AriaLabel="Filter by destination warehouse"
-                                        Placeholder="Any destination" Searchable="seesEveryWarehouse"
-                                        SearchPlaceholder="Code or name…"
-                                        Footnote="@(seesEveryWarehouse ? RequestWarehouseFootnote : null)"
-                                        Disabled="isLoadingRequests" />
-                    </div>
-                    <div class="itx-field">
-                        <label for="itx-req-requester">Requester</label>
-                        <input id="itx-req-requester" class="itx-input" type="search" placeholder="Name or email…"
-                               @bind="_requestRequesterFilter" @bind:event="oninput" />
-                    </div>
-                    <div class="itx-field">
-                        <label for="itx-req-product">Product</label>
-                        <input id="itx-req-product" class="itx-input" type="search" placeholder="Item code or name"
-                               @bind="_requestProductFilter" @bind:event="oninput" />
-                    </div>
-                    <div class="itx-field">
-                        <label for="itx-req-from">From date</label>
-                        <NocturneDateField Id="itx-req-from" @bind-Date="requestFromDate" />
-                    </div>
-                    <div class="itx-field">
-                        <label for="itx-req-to">To date</label>
-                        <NocturneDateField Id="itx-req-to" @bind-Date="requestToDate" />
-                    </div>
-                    <div class="itx-filters-foot">
-                        <button type="button" class="itx-btn itx-btn-sm" @onclick="ClearRequestFilters"
-                                disabled="@(!HasActiveRequestFilters || isLoadingRequests)">
-                            Clear all filters
-                        </button>
-                    </div>
-                </div>
-            }
+                </ChildContent>
+            </NocturneFilterSheet>
 
             <div class="itx-panel">
             @if (isLoadingRequests)
@@ -517,7 +541,7 @@ else if (pendingActionTitle is not null)
                     </button>
                 </div>
                 <div class="itx-tablewrap">
-                    <table class="itx-table">
+                    <table class="itx-table nmb-list">
                         <thead>
                             <tr>
                                 <th style="width:120px;">
@@ -548,8 +572,8 @@ else if (pendingActionTitle is not null)
                                 var requestLate = IsPastDue(request.DueDate, request.DocumentStatus);
                                 <tr @key="request.DocEntry" class="@RowClass(selectedTransferRequest?.DocEntry == request.DocEntry)"
                                     @onclick="() => ViewTransferRequest(request)">
-                                    <td><span class="itx-doc">#@request.DocNum</span></td>
-                                    <td>
+                                    <td class="nmb-ref"><span class="itx-doc">#@request.DocNum</span></td>
+                                    <td class="nmb-title">
                                         <span class="itx-route">
                                             <span class="itx-wh src">@request.FromWarehouse</span>
                                             <i class="bi bi-arrow-right itx-arrow"></i>
@@ -557,13 +581,13 @@ else if (pendingActionTitle is not null)
                                             <span class="itx-dest">@WarehouseName(request.ToWarehouse)</span>
                                         </span>
                                     </td>
-                                    <td>
+                                    <td class="nmb-state">
                                         <span class="itx-status @GetStatusCssClass(request.ApprovalStatus ?? request.DocumentStatus)">
                                             @GetApprovalDisplayStatus(request)
                                         </span>
                                     </td>
-                                    <td class="itx-num">@FormatDate(request.DocDate)</td>
-                                    <td class="itx-num">
+                                    <td class="itx-num nmb-when">@FormatDate(request.DocDate)</td>
+                                    <td class="itx-num nmb-note nmb-kv" data-label="Due">
                                         <span class="@(requestLate ? "itx-due-late" : null)">@FormatDate(request.DueDate)</span>
                                         @if (requestLate)
                                         {
@@ -571,8 +595,8 @@ else if (pendingActionTitle is not null)
                                         }
                                     </td>
                                     <td>@(request.RequesterName ?? "—")</td>
-                                    <td class="itx-col-right">
-                                        <span class="itx-wh count">@(request.Lines?.Count ?? 0)</span>
+                                    <td class="itx-col-right nmb-figure">
+                                        <span class="itx-wh count">@(request.Lines?.Count ?? 0)</span><span class="nmb-only">@LineWord(request.Lines?.Count ?? 0)</span>
                                     </td>
                                     <td class="itx-col-right">
                                         @if (CanCurrentUserDecide(request))
@@ -603,10 +627,10 @@ else if (pendingActionTitle is not null)
                     </div>
                 }
 
-                <div class="itx-foot">
+                <div class="itx-foot nmb-foot">
                     <span>Showing @FilteredRequestCount of @transferRequestCount · sorted by @RequestSortLabel</span>
                     <span class="itx-foot-actions">
-                        <span class="itx-page-size">
+                        <span class="itx-page-size nmb-wide">
                             <label for="itx-page-size-r">Show</label>
                             <NocturneSelect Id="itx-page-size-r" Class="nsel-sm nsel-up" Options="PageSizeSelectOptions"
                                             @bind-Value="_pageSize" OnChanged="ResetPaging"
@@ -626,7 +650,7 @@ else if (pendingActionTitle is not null)
                                 @ChevronRightGlyph
                             </button>
                         </span>
-                        <button type="button" class="itx-btn itx-btn-sm" @onclick="ExportCurrentTabCsv">
+                        <button type="button" class="itx-btn itx-btn-sm nmb-wide" @onclick="ExportCurrentTabCsv">
                             <i class="bi bi-filetype-csv"></i> Export CSV
                         </button>
                     </span>
@@ -683,106 +707,116 @@ else if (pendingActionTitle is not null)
         else if (activeTabIndex == 2)
         {
             <!-- ══════ DIRECT TRANSFERS AWAITING APPROVAL ══════ -->
-            <div class="itx-toolbar">
-                <div class="itx-grow itx-field">
-                    <label for="itx-pending-find">Find in results</label>
-                    <div class="itx-search">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
-                             stroke-linecap="round" aria-hidden="true">
-                            <circle cx="11" cy="11" r="6.5"></circle>
-                            <path d="M16 16l4.5 4.5"></path>
-                        </svg>
-                        <input id="itx-pending-find" class="itx-input" type="search"
-                               placeholder="Draft #, route, submitter" @bind="_pendingSearchString"
-                               @bind:event="oninput" />
+            <NocturneFilterSheet Title="Filter held transfers" ApplyText="Show transfers" @bind-Open="pendingSheetOpen"
+                                 ActiveCount="PendingSheetFilterCount" Busy="isLoadingPending"
+                                 OnApply="LoadPendingTransfersAsync" OnClear="ClearPendingFilters">
+                <Lead>
+                    <div class="nfs-search">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg>
+                        <input class="nfs-search-input" type="search" placeholder="Draft #, route, submitter" aria-label="Find in held transfers"
+                               @bind="_pendingSearchString" @bind:event="oninput" />
                     </div>
-                </div>
-                <div class="itx-field">
-                    @* Asks the API for this slice; every other control here sifts what came back. *@
-                    <label for="itx-pending-status">Status</label>
-                    <NocturneSelect TValue="string" Id="itx-pending-status" Class="nsel-block"
-                                    Options="PendingStatusOptions" Value="@pendingStatusFilter"
-                                    ValueChanged="@(value => ChangePendingStatusFilter(value))"
-                                    Disabled="isLoadingPending" Caption="Filter by status"
-                                    AriaLabel="Filter by status" />
-                </div>
-                <div class="itx-field">
-                    <label for="itx-pending-queue">Queue</label>
-                    <NocturneSelect Id="itx-pending-queue" Class="nsel-block" Options="PendingQueueOptions"
-                                    @bind-Value="_pendingQueueFilter" OnChanged="ResetPaging"
-                                    Caption="Filter by whose decision is next"
-                                    AriaLabel="Filter by whose decision is next" Placeholder="Anyone's queue" />
-                </div>
+                </Lead>
+                <ChildContent>
+                    <div class="itx-toolbar">
+                        <div class="itx-grow itx-field nmb-wide">
+                            <label for="itx-pending-find">Find in results</label>
+                            <div class="itx-search">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                                     stroke-linecap="round" aria-hidden="true">
+                                    <circle cx="11" cy="11" r="6.5"></circle>
+                                    <path d="M16 16l4.5 4.5"></path>
+                                </svg>
+                                <input id="itx-pending-find" class="itx-input" type="search"
+                                       placeholder="Draft #, route, submitter" @bind="_pendingSearchString"
+                                       @bind:event="oninput" />
+                            </div>
+                        </div>
+                        <div class="itx-field">
+                            @* Asks the API for this slice; every other control here sifts what came back. *@
+                            <label for="itx-pending-status">Status</label>
+                            <NocturneSelect TValue="string" Id="itx-pending-status" Class="nsel-block"
+                                            Options="PendingStatusOptions" Value="@pendingStatusFilter"
+                                            ValueChanged="@(value => ChangePendingStatusFilter(value))"
+                                            Disabled="isLoadingPending" Caption="Filter by status"
+                                            AriaLabel="Filter by status" />
+                        </div>
+                        <div class="itx-field">
+                            <label for="itx-pending-queue">Queue</label>
+                            <NocturneSelect Id="itx-pending-queue" Class="nsel-block" Options="PendingQueueOptions"
+                                            @bind-Value="_pendingQueueFilter" OnChanged="ResetPaging"
+                                            Caption="Filter by whose decision is next"
+                                            AriaLabel="Filter by whose decision is next" Placeholder="Anyone's queue" />
+                        </div>
 
-                <div class="itx-toolbar-actions">
-                    <button type="button" class="itx-btn @(showPendingFilters || ExtraPendingFilterCount > 0 ? "is-on" : "")"
-                            @onclick="() => showPendingFilters = !showPendingFilters">
-                        <i class="bi bi-sliders"></i> Filters
-                        @if (ExtraPendingFilterCount > 0)
-                        {
-                            <span class="itx-btn-count">@ExtraPendingFilterCount</span>
-                        }
-                    </button>
-                    <button type="button" class="itx-btn itx-btn-icon" title="Reload transfers awaiting approval"
-                            aria-label="Reload transfers awaiting approval" @onclick="LoadPendingTransfersAsync"
-                            disabled="@isLoadingPending">
-                        <i class="bi bi-arrow-clockwise"></i>
-                    </button>
-                </div>
-            </div>
+                        <div class="itx-toolbar-actions nmb-wide">
+                            <button type="button" class="itx-btn @(showPendingFilters || ExtraPendingFilterCount > 0 ? "is-on" : "")"
+                                    @onclick="() => showPendingFilters = !showPendingFilters">
+                                <i class="bi bi-sliders"></i> Filters
+                                @if (ExtraPendingFilterCount > 0)
+                                {
+                                    <span class="itx-btn-count">@ExtraPendingFilterCount</span>
+                                }
+                            </button>
+                            <button type="button" class="itx-btn itx-btn-icon" title="Reload transfers awaiting approval"
+                                    aria-label="Reload transfers awaiting approval" @onclick="LoadPendingTransfersAsync"
+                                    disabled="@isLoadingPending">
+                                <i class="bi bi-arrow-clockwise"></i>
+                            </button>
+                        </div>
+                    </div>
 
-            @if (showPendingFilters)
-            {
-                <div class="itx-filters">
-                    <div class="itx-field">
-                        <label for="itx-pending-from-wh">From warehouse</label>
-                        <NocturneSelect Id="itx-pending-from-wh" Class="nsel-block" Options="PendingFromWarehouseSelectOptions"
-                                        @bind-Value="_pendingFromWarehouseFilter" OnChanged="ResetPaging"
-                                        Caption="Filter by source" AriaLabel="Filter by source warehouse"
-                                        Placeholder="Any source" Searchable="seesEveryWarehouse"
-                                        SearchPlaceholder="Code or name…" />
+                    <div class="itx-filters @(showPendingFilters ? null : "is-folded")">
+                        <div class="itx-field">
+                            <label for="itx-pending-from-wh">From warehouse</label>
+                            <NocturneSelect Id="itx-pending-from-wh" Class="nsel-block" Options="PendingFromWarehouseSelectOptions"
+                                            @bind-Value="_pendingFromWarehouseFilter" OnChanged="ResetPaging"
+                                            Caption="Filter by source" AriaLabel="Filter by source warehouse"
+                                            Placeholder="Any source" Searchable="seesEveryWarehouse"
+                                            SearchPlaceholder="Code or name…" />
+                        </div>
+                        <div class="itx-field">
+                            <label for="itx-pending-to-wh">To warehouse</label>
+                            <NocturneSelect Id="itx-pending-to-wh" Class="nsel-block" Options="PendingToWarehouseSelectOptions"
+                                            @bind-Value="_pendingToWarehouseFilter" OnChanged="ResetPaging"
+                                            Caption="Filter by destination" AriaLabel="Filter by destination warehouse"
+                                            Placeholder="Any destination" Searchable="seesEveryWarehouse"
+                                            SearchPlaceholder="Code or name…" />
+                        </div>
+                        <div class="itx-field">
+                            <label for="itx-pending-stage">Awaiting stage</label>
+                            <NocturneSelect Id="itx-pending-stage" Class="nsel-block" Options="PendingStageSelectOptions"
+                                            @bind-Value="_pendingStageFilter" OnChanged="ResetPaging"
+                                            Caption="Filter by approval stage" AriaLabel="Filter by approval stage"
+                                            Placeholder="Any stage" />
+                        </div>
+                        <div class="itx-field">
+                            <label for="itx-pending-submitter">Requested by</label>
+                            <input id="itx-pending-submitter" class="itx-input" type="search" placeholder="Name or role"
+                                   @bind="_pendingSubmitterFilter" @bind:event="oninput" />
+                        </div>
+                        <div class="itx-field">
+                            <label for="itx-pending-product">Product</label>
+                            <input id="itx-pending-product" class="itx-input" type="search" placeholder="Item code or name"
+                                   @bind="_pendingProductFilter" @bind:event="oninput" />
+                        </div>
+                        <div class="itx-field nmb-half">
+                            <label for="itx-pending-from">Submitted from</label>
+                            <NocturneDateField Id="itx-pending-from" @bind-Date="pendingFromDate" />
+                        </div>
+                        <div class="itx-field nmb-half">
+                            <label for="itx-pending-to">Submitted to</label>
+                            <NocturneDateField Id="itx-pending-to" @bind-Date="pendingToDate" />
+                        </div>
+                        <div class="itx-filters-foot nmb-wide">
+                            <button type="button" class="itx-btn itx-btn-sm" @onclick="ClearPendingFilters"
+                                    disabled="@(!HasActivePendingFilters)">
+                                Clear all filters
+                            </button>
+                        </div>
                     </div>
-                    <div class="itx-field">
-                        <label for="itx-pending-to-wh">To warehouse</label>
-                        <NocturneSelect Id="itx-pending-to-wh" Class="nsel-block" Options="PendingToWarehouseSelectOptions"
-                                        @bind-Value="_pendingToWarehouseFilter" OnChanged="ResetPaging"
-                                        Caption="Filter by destination" AriaLabel="Filter by destination warehouse"
-                                        Placeholder="Any destination" Searchable="seesEveryWarehouse"
-                                        SearchPlaceholder="Code or name…" />
-                    </div>
-                    <div class="itx-field">
-                        <label for="itx-pending-stage">Awaiting stage</label>
-                        <NocturneSelect Id="itx-pending-stage" Class="nsel-block" Options="PendingStageSelectOptions"
-                                        @bind-Value="_pendingStageFilter" OnChanged="ResetPaging"
-                                        Caption="Filter by approval stage" AriaLabel="Filter by approval stage"
-                                        Placeholder="Any stage" />
-                    </div>
-                    <div class="itx-field">
-                        <label for="itx-pending-submitter">Requested by</label>
-                        <input id="itx-pending-submitter" class="itx-input" type="search" placeholder="Name or role"
-                               @bind="_pendingSubmitterFilter" @bind:event="oninput" />
-                    </div>
-                    <div class="itx-field">
-                        <label for="itx-pending-product">Product</label>
-                        <input id="itx-pending-product" class="itx-input" type="search" placeholder="Item code or name"
-                               @bind="_pendingProductFilter" @bind:event="oninput" />
-                    </div>
-                    <div class="itx-field">
-                        <label for="itx-pending-from">Submitted from</label>
-                        <NocturneDateField Id="itx-pending-from" @bind-Date="pendingFromDate" />
-                    </div>
-                    <div class="itx-field">
-                        <label for="itx-pending-to">Submitted to</label>
-                        <NocturneDateField Id="itx-pending-to" @bind-Date="pendingToDate" />
-                    </div>
-                    <div class="itx-filters-foot">
-                        <button type="button" class="itx-btn itx-btn-sm" @onclick="ClearPendingFilters"
-                                disabled="@(!HasActivePendingFilters)">
-                            Clear all filters
-                        </button>
-                    </div>
-                </div>
-            }
+                </ChildContent>
+            </NocturneFilterSheet>
 
             <div class="itx-panel">
             @if (isLoadingPending)
@@ -819,7 +853,7 @@ else if (pendingActionTitle is not null)
                     </div>
                 </div>
                 <div class="itx-tablewrap">
-                    <table class="itx-table">
+                    <table class="itx-table nmb-list">
                         <thead>
                             <tr>
                                 <th style="width:120px;">Draft #</th>
@@ -837,8 +871,8 @@ else if (pendingActionTitle is not null)
                             {
                                 <tr @key="pending.Id" class="@RowClass(selectedPendingTransfer?.Id == pending.Id)"
                                     @onclick="() => ViewPendingTransfer(pending)">
-                                    <td><span class="itx-doc">@DraftReference(pending)</span></td>
-                                    <td>
+                                    <td class="nmb-ref"><span class="itx-doc">@DraftReference(pending)</span></td>
+                                    <td class="nmb-title">
                                         <span class="itx-route">
                                             @foreach (var source in SourcesOf(pending))
                                             {
@@ -852,14 +886,14 @@ else if (pendingActionTitle is not null)
                                             <span class="itx-dest">@DestinationLabel(pending)</span>
                                         </span>
                                     </td>
-                                    <td>
+                                    <td class="nmb-state">
                                         <span class="itx-status @GetStatusCssClass(pending.Status)">@FormatPendingStatus(pending)</span>
                                     </td>
-                                    <td class="itx-num">@pending.CreatedAtUtc.ToLocalTime().ToString("dd MMM yyyy HH:mm")</td>
-                                    <td>@PendingStageNames(pending)</td>
+                                    <td class="itx-num nmb-when">@pending.CreatedAtUtc.ToLocalTime().ToString("dd MMM yyyy HH:mm")</td>
+                                    <td class="nmb-note">@PendingStageNames(pending)</td>
                                     <td>@pending.CreatedByName</td>
-                                    <td class="itx-col-right">
-                                        <span class="itx-wh count">@pending.LineCount</span>
+                                    <td class="itx-col-right nmb-figure">
+                                        <span class="itx-wh count">@pending.LineCount</span><span class="nmb-only">@LineWord(pending.LineCount)</span>
                                     </td>
                                     @* Row actions stop the click bubbling: the row itself opens the drawer. *@
                                     <td class="itx-col-right" @onclick:stopPropagation="true">
@@ -926,7 +960,7 @@ else if (pendingActionTitle is not null)
                     </div>
                 }
 
-                <div class="itx-foot">
+                <div class="itx-foot nmb-foot">
                     <span>Showing @FilteredPendingCount of @pendingTransfers.Count draft(s)</span>
                     <span class="itx-foot-actions">
                         <span class="itx-pager">
@@ -942,7 +976,7 @@ else if (pendingActionTitle is not null)
                                 @ChevronRightGlyph
                             </button>
                         </span>
-                        <button type="button" class="itx-btn itx-btn-sm" @onclick="ExportCurrentTabCsv">
+                        <button type="button" class="itx-btn itx-btn-sm nmb-wide" @onclick="ExportCurrentTabCsv">
                             <i class="bi bi-filetype-csv"></i> Export CSV
                         </button>
                     </span>
@@ -965,10 +999,10 @@ else if (pendingActionTitle is not null)
 @if (selectedPendingTransfer != null)
 {
     <div class="itx-scrim" @onclick="ClosePendingTransfer"></div>
-    <div class="itx-drawer">
-        <div class="itx-drawer-head">
+    <div class="itx-drawer nmb-overlay nmb-drawer">
+        <div class="itx-drawer-head nmb-drawer-head">
             <div style="flex:1;min-width:0;">
-                <div class="itx-kicker">@DrawerKicker(selectedPendingTransfer)</div>
+                <div class="itx-kicker nmb-wide">@DrawerKicker(selectedPendingTransfer)</div>
                 <h5>@DraftReference(selectedPendingTransfer)</h5>
                 <div class="itx-drawer-route">
                     @foreach (var source in SourcesOf(selectedPendingTransfer))
@@ -982,13 +1016,19 @@ else if (pendingActionTitle is not null)
                     }
                 </div>
             </div>
+            <div class="nmb-only">
+                <button type="button" class="itx-btn itx-btn-icon itx-btn-quiet" title="Print" aria-label="Print"
+                        disabled="@(isPrinting || isLoadingPendingDetail || pendingEditLines is not null)" @onclick="() => PrintPendingTransferDraft(selectedPendingTransfer)">
+                    <i class="bi bi-printer"></i>
+                </button>
+            </div>
             <button type="button" class="itx-btn itx-btn-icon" title="Close" aria-label="Close details"
                     @onclick="ClosePendingTransfer">
                 @CloseGlyph
             </button>
         </div>
-        <div class="itx-drawer-body">
-            <div class="itx-grid">
+        <div class="itx-drawer-body nmb-drawer-body">
+            <div class="itx-grid nmb-facts">
                 <div>
                     <div class="k">Status</div>
                     <div class="v">
@@ -1181,8 +1221,8 @@ else if (pendingActionTitle is not null)
                         <span>Checking stock in @string.Join(", ", SourcesOf(selectedPendingTransfer))…</span>
                     </div>
                 }
-                <div class="itx-lines-wrap">
-                    <table class="itx-lines">
+                <div class="itx-lines-wrap nmb-lines">
+                    <table class="itx-lines nmb-list nmb-entry">
                         <thead>
                             <tr>
                                 <th>Item</th>
@@ -1195,7 +1235,7 @@ else if (pendingActionTitle is not null)
                             @foreach (var line in pendingEditLines)
                             {
                                 <tr class="@(line.Removed ? "is-removed" : null)">
-                                    <td>
+                                    <td class="nmb-title">
                                         <div class="strong">@line.ItemCode</div>
                                         @if (!string.IsNullOrWhiteSpace(line.ItemName))
                                         {
@@ -1215,7 +1255,7 @@ else if (pendingActionTitle is not null)
                                             </div>
                                         }
                                     </td>
-                                    <td class="num muted">
+                                    <td class="num muted nmb-ref @(line.IsNew ? null : "nmb-kv")" data-label="Was">
                                         @if (line.IsNew)
                                         {
                                             <span class="itx-status approved">New</span>
@@ -1225,7 +1265,7 @@ else if (pendingActionTitle is not null)
                                             @QuantityDisplay.Format(line.OriginalQuantity, line.UoMCode)
                                         }
                                     </td>
-                                    <td class="num">
+                                    <td class="num nmb-qty">
                                         @if (line.Removed)
                                         {
                                             <span class="itx-status rejected">Taken out</span>
@@ -1240,7 +1280,7 @@ else if (pendingActionTitle is not null)
                                                    @oninput="e => SetPendingEditQuantity(line, e.Value?.ToString())" />
                                         }
                                     </td>
-                                    <td class="mid">
+                                    <td class="mid nmb-drop">
                                         <button type="button" class="itx-btn itx-btn-sm itx-btn-icon @(line.Removed ? null : "itx-btn-danger")"
                                                 title="@(line.Removed ? "Keep this line" : "Take this line out")"
                                                 aria-label="@(line.Removed ? "Keep this line" : "Take this line out")"
@@ -1293,8 +1333,8 @@ else if (pendingActionTitle is not null)
             }
             else
             {
-                <div class="itx-lines-wrap">
-                    <table class="itx-lines">
+                <div class="itx-lines-wrap nmb-lines">
+                    <table class="itx-lines nmb-list">
                         <thead>
                             <tr><th>Item</th><th>From</th><th>To</th><th class="num">Qty</th><th>UoM</th></tr>
                         </thead>
@@ -1302,7 +1342,7 @@ else if (pendingActionTitle is not null)
                             @foreach (var line in selectedPendingTransfer.Lines)
                             {
                                 <tr>
-                                    <td>
+                                    <td class="nmb-title">
                                         <div class="strong">@line.ItemCode</div>
                                         @{ var itemName = LineItemName(line); }
                                         @if (!string.IsNullOrWhiteSpace(itemName))
@@ -1310,10 +1350,10 @@ else if (pendingActionTitle is not null)
                                             <div class="muted">@itemName</div>
                                         }
                                     </td>
-                                    <td><span class="itx-wh src">@(line.FromWarehouseCode ?? selectedPendingTransfer.FromWarehouse)</span></td>
-                                    <td><span class="itx-wh dst">@(line.ToWarehouseCode ?? selectedPendingTransfer.ToWarehouse)</span></td>
-                                    <td class="num">@QuantityDisplay.Format(line.Quantity, line.UoMCode)</td>
-                                    <td class="muted">@(line.UoMCode ?? "—")</td>
+                                    <td class="@(PendingLinesSplit ? "nmb-ref nmb-kv" : null)" data-label="From"><span class="itx-wh src">@(line.FromWarehouseCode ?? selectedPendingTransfer.FromWarehouse)</span></td>
+                                    <td class="@(PendingLinesSplit ? "nmb-state nmb-kv" : null)" data-label="To"><span class="itx-wh dst">@(line.ToWarehouseCode ?? selectedPendingTransfer.ToWarehouse)</span></td>
+                                    <td class="num nmb-figure">@QuantityDisplay.Format(line.Quantity, line.UoMCode)</td>
+                                    <td class="muted nmb-when">@(line.UoMCode ?? "—")</td>
                                 </tr>
                             }
                         </tbody>
@@ -1334,8 +1374,8 @@ else if (pendingActionTitle is not null)
                 <textarea id="itx-pending-remarks" class="itx-input" rows="2"
                           placeholder="Optional approval or rejection remarks"
                           @bind="pendingDecisionRemarks"></textarea>
-                <div class="itx-actions">
-                    <button type="button" class="itx-btn itx-btn-primary" disabled="@isDecidingPending"
+                <div class="itx-actions nmb-dock">
+                    <button type="button" class="itx-btn itx-btn-primary nmb-cta" disabled="@isDecidingPending"
                             @onclick="@(() => DecidePendingTransferAsync(selectedPendingTransfer, ApprovedDecision))">
                         <i class="bi bi-check-lg"></i> Approve
                     </button>
@@ -1346,12 +1386,12 @@ else if (pendingActionTitle is not null)
                 </div>
             }
         </div>
-        <div class="itx-drawer-foot">
+        <div class="itx-drawer-foot nmb-drawer-foot">
         @if (pendingEditLines is not null)
         {
-            <p class="itx-note">Saving changes the draft only; post it to SAP afterwards.</p>
+            <p class="itx-note nmb-say">Saving changes the draft only; post it to SAP afterwards.</p>
             <button type="button" class="itx-btn" disabled="@isSavingPendingEdit" @onclick="CancelPendingLineEdit">Cancel</button>
-            <button type="button" class="itx-btn itx-btn-primary" disabled="@isSavingPendingEdit"
+            <button type="button" class="itx-btn itx-btn-primary nmb-cta" disabled="@isSavingPendingEdit"
                     @onclick="SavePendingLineEditAsync">
                 @if (isSavingPendingEdit)
                 {
@@ -1367,7 +1407,7 @@ else if (pendingActionTitle is not null)
         }
         else
         {
-            <button type="button" class="itx-btn itx-btn-primary"
+            <button type="button" class="itx-btn itx-btn-primary nmb-wide"
                     disabled="@(isPrinting || isLoadingPendingDetail)"
                     @onclick="() => PrintPendingTransferDraft(selectedPendingTransfer)">
                 <i class="bi bi-printer"></i> @(IsPostedToSap(selectedPendingTransfer) ? "Print Transfer" : "Print Draft")
@@ -1383,7 +1423,7 @@ else if (pendingActionTitle is not null)
             }
             @if (canWriteTransfers && CanRunSapAction(selectedPendingTransfer))
             {
-                <button type="button" class="itx-btn itx-btn-primary" disabled="@isDecidingPending"
+                <button type="button" class="itx-btn itx-btn-primary nmb-cta" disabled="@isDecidingPending"
                         title="@SapActionTitle(selectedPendingTransfer)"
                         @onclick="() => RetryPendingTransferAsync(selectedPendingTransfer)">
                     @if (pendingActionId == selectedPendingTransfer.Id)
@@ -1398,7 +1438,16 @@ else if (pendingActionTitle is not null)
                     }
                 </button>
             }
-            <button type="button" class="itx-btn" @onclick="ClosePendingTransfer">Close</button>
+            @* On a desktop this is on the row. *@
+            @if (canWriteTransfers && selectedPendingTransfer.Status == PendingTransferStatuses.AwaitingApproval
+                 && selectedPendingTransfer.CreatedByUserId == currentUserId && !selectedPendingTransfer.CanCurrentUserDecide)
+            {
+                <button type="button" class="itx-btn nmb-only" disabled="@isDecidingPending"
+                        @onclick="() => CancelPendingTransferAsync(selectedPendingTransfer)">
+                    Withdraw
+                </button>
+            }
+            <button type="button" class="itx-btn nmb-wide" @onclick="ClosePendingTransfer">Close</button>
         }
         </div>
     </div>
@@ -1408,10 +1457,10 @@ else if (pendingActionTitle is not null)
 @if (selectedTransfer != null)
 {
     <div class="itx-scrim" @onclick="CloseModal"></div>
-    <div class="itx-drawer">
-        <div class="itx-drawer-head">
+    <div class="itx-drawer nmb-overlay nmb-drawer">
+        <div class="itx-drawer-head nmb-drawer-head">
             <div style="flex:1;min-width:0;">
-                <div class="itx-kicker">Transfer</div>
+                <div class="itx-kicker nmb-wide">Transfer</div>
                 <h5>#@selectedTransfer.DocNum</h5>
                 <div class="itx-drawer-route">
                     <span class="itx-wh src">@selectedTransfer.FromWarehouse</span>
@@ -1419,13 +1468,19 @@ else if (pendingActionTitle is not null)
                     <span class="itx-wh dst">@selectedTransfer.ToWarehouse</span>
                 </div>
             </div>
+            <div class="nmb-only">
+                <button type="button" class="itx-btn itx-btn-icon itx-btn-quiet" title="Print" aria-label="Print"
+                        disabled="@(isPrinting)" @onclick="() => PrintTransferDocument(selectedTransfer)">
+                    <i class="bi bi-printer"></i>
+                </button>
+            </div>
             <button type="button" class="itx-btn itx-btn-icon" title="Close" aria-label="Close details"
                     @onclick="CloseModal">
                 @CloseGlyph
             </button>
         </div>
-        <div class="itx-drawer-body">
-            <div class="itx-grid">
+        <div class="itx-drawer-body nmb-drawer-body">
+            <div class="itx-grid nmb-facts">
                 <div>
                     <div class="k">Doc entry</div>
                     <div class="v">@selectedTransfer.DocEntry</div>
@@ -1456,8 +1511,8 @@ else if (pendingActionTitle is not null)
                 <div class="itx-section">
                     <i class="bi bi-list-check"></i> Transfer Lines (@selectedTransfer.Lines.Count)
                 </div>
-                <div class="itx-lines-wrap">
-                    <table class="itx-lines">
+                <div class="itx-lines-wrap nmb-lines">
+                    <table class="itx-lines nmb-list">
                         <thead>
                             <tr>
                                 <th>#</th>
@@ -1473,14 +1528,14 @@ else if (pendingActionTitle is not null)
                             {
                                 <tr>
                                     <td>@line.LineNum</td>
-                                    <td>
+                                    <td class="nmb-title">
                                         <div class="strong">@line.ItemCode</div>
                                         <div class="muted">@line.ItemDescription</div>
                                     </td>
-                                    <td><span class="itx-wh src">@line.FromWarehouseCode</span></td>
-                                    <td><span class="itx-wh dst">@line.ToWarehouseCode</span></td>
-                                    <td class="num">@QuantityDisplay.Format(line.Quantity, line.UoMCode)</td>
-                                    <td class="muted">@line.UoMCode</td>
+                                    <td class="@(line.FromWarehouseCode != selectedTransfer.FromWarehouse ? "nmb-ref nmb-kv" : null)" data-label="From"><span class="itx-wh src">@line.FromWarehouseCode</span></td>
+                                    <td class="@(line.ToWarehouseCode != selectedTransfer.ToWarehouse ? "nmb-state nmb-kv" : null)" data-label="To"><span class="itx-wh dst">@line.ToWarehouseCode</span></td>
+                                    <td class="num nmb-figure">@QuantityDisplay.Format(line.Quantity, line.UoMCode)</td>
+                                    <td class="muted nmb-when">@line.UoMCode</td>
                                 </tr>
                             }
                         </tbody>
@@ -1495,12 +1550,12 @@ else if (pendingActionTitle is not null)
                 </div>
             }
         </div>
-        <div class="itx-drawer-foot">
-            <button type="button" class="itx-btn itx-btn-primary" disabled="@isPrinting"
+        <div class="itx-drawer-foot nmb-drawer-foot">
+            <button type="button" class="itx-btn itx-btn-primary nmb-wide" disabled="@isPrinting"
                     @onclick="() => PrintTransferDocument(selectedTransfer)">
                 <i class="bi bi-printer"></i> Print Transfer Document
             </button>
-            <button type="button" class="itx-btn" @onclick="CloseModal">Close</button>
+            <button type="button" class="itx-btn nmb-wide" @onclick="CloseModal">Close</button>
         </div>
     </div>
 }
@@ -1509,10 +1564,10 @@ else if (pendingActionTitle is not null)
 @if (selectedTransferRequest != null)
 {
     <div class="itx-scrim" @onclick="CloseRequestModal"></div>
-    <div class="itx-drawer">
-        <div class="itx-drawer-head">
+    <div class="itx-drawer nmb-overlay nmb-drawer">
+        <div class="itx-drawer-head nmb-drawer-head">
             <div style="flex:1;min-width:0;">
-                <div class="itx-kicker">Transfer request</div>
+                <div class="itx-kicker nmb-wide">Transfer request</div>
                 <h5>#@selectedTransferRequest.DocNum</h5>
                 <div class="itx-drawer-route">
                     <span class="itx-wh src">@selectedTransferRequest.FromWarehouse</span>
@@ -1520,13 +1575,19 @@ else if (pendingActionTitle is not null)
                     <span class="itx-wh dst">@selectedTransferRequest.ToWarehouse</span>
                 </div>
             </div>
+            <div class="nmb-only">
+                <button type="button" class="itx-btn itx-btn-icon itx-btn-quiet" title="Print" aria-label="Print"
+                        disabled="@(isPrinting)" @onclick="() => PrintTransferRequestDraft(selectedTransferRequest)">
+                    <i class="bi bi-printer"></i>
+                </button>
+            </div>
             <button type="button" class="itx-btn itx-btn-icon" title="Close" aria-label="Close details"
                     @onclick="CloseRequestModal">
                 @CloseGlyph
             </button>
         </div>
-        <div class="itx-drawer-body">
-            <div class="itx-grid">
+        <div class="itx-drawer-body nmb-drawer-body">
+            <div class="itx-grid nmb-facts">
                 <div>
                     <div class="k">Status</div>
                     <div class="v">
@@ -1704,8 +1765,8 @@ else if (pendingActionTitle is not null)
                         }
                     </div>
                 </div>
-                <div class="itx-lines-wrap">
-                    <table class="itx-lines">
+                <div class="itx-lines-wrap nmb-lines">
+                    <table class="itx-lines nmb-list">
                         <thead>
                             <tr><th>#</th><th>Item</th><th class="num">Current</th><th class="num">Proposed</th></tr>
                         </thead>
@@ -1716,9 +1777,9 @@ else if (pendingActionTitle is not null)
                                     .FirstOrDefault(item => item.LineNum == line.LineNum);
                                 <tr>
                                     <td>@line.LineNum</td>
-                                    <td><div class="strong">@line.ItemCode</div></td>
-                                    <td class="num">@QuantityDisplay.Format(line.Quantity, line.UoMCode)</td>
-                                    <td class="num">
+                                    <td class="nmb-title"><div class="strong">@line.ItemCode</div></td>
+                                    <td class="num nmb-ref nmb-kv" data-label="Current">@QuantityDisplay.Format(line.Quantity, line.UoMCode)</td>
+                                    <td class="num nmb-figure">
                                         @if (proposed == null)
                                         {
                                             <span class="itx-status rejected">Removed</span>
@@ -1738,9 +1799,9 @@ else if (pendingActionTitle is not null)
                             {
                                 <tr>
                                     <td>—</td>
-                                    <td><div class="strong">@added.ItemCode</div></td>
-                                    <td class="num"><span class="itx-status approved">New</span></td>
-                                    <td class="num"><strong>@QuantityDisplay.Format(added.Quantity, added.UoMCode)</strong></td>
+                                    <td class="nmb-title"><div class="strong">@added.ItemCode</div></td>
+                                    <td class="num nmb-ref"><span class="itx-status approved">New</span></td>
+                                    <td class="num nmb-figure"><strong>@QuantityDisplay.Format(added.Quantity, added.UoMCode)</strong></td>
                                 </tr>
                             }
                         </tbody>
@@ -1891,8 +1952,8 @@ else if (pendingActionTitle is not null)
                         </div>
                     }
 
-                    <div class="itx-lines-wrap">
-                        <table class="itx-lines">
+                    <div class="itx-lines-wrap nmb-lines">
+                        <table class="itx-lines nmb-list nmb-entry">
                             <thead>
                                 <tr>
                                     <th>#</th>
@@ -1908,7 +1969,7 @@ else if (pendingActionTitle is not null)
                                 {
                                     <tr class="@(line.Removed ? "is-removed" : null)">
                                         <td>@(line.IsNew ? "—" : line.LineNum.ToString())</td>
-                                        <td>
+                                        <td class="nmb-title">
                                             <div class="strong">@line.ItemCode</div>
                                             <div class="muted">@line.ItemDescription</div>
                                             @if (IsRequestEditLineShort(line))
@@ -1929,7 +1990,7 @@ else if (pendingActionTitle is not null)
                                                 </div>
                                             }
                                         </td>
-                                        <td class="num muted">
+                                        <td class="num muted nmb-ref @(line.IsNew ? null : "nmb-kv")" data-label="Was">
                                             @if (line.IsNew)
                                             {
                                                 <span class="itx-status approved">New</span>
@@ -1939,11 +2000,11 @@ else if (pendingActionTitle is not null)
                                                 @QuantityDisplay.Format(line.OriginalQuantity, line.UoMCode)
                                             }
                                         </td>
-                                        <td class="num @(IsRequestEditLineShort(line) ? "itx-avail-short" : null)"
+                                        <td class="num nmb-when nmb-kv @(IsRequestEditLineShort(line) ? "itx-avail-short" : null)" data-label="Available"
                                             title="@(line.Available is null ? "Not read" : line.AvailableIsLive ? "Live from SAP" : "From the stock cache")">
                                             @(line.Available is { } editAvailable ? QuantityDisplay.Format(editAvailable, line.UoMCode) : "—")
                                         </td>
-                                        <td class="num">
+                                        <td class="num nmb-qty">
                                             @if (line.Removed)
                                             {
                                                 <span class="itx-status rejected">Removed</span>
@@ -1957,7 +2018,7 @@ else if (pendingActionTitle is not null)
                                                        @oninput="e => SetRequestEditQuantity(line, e.Value?.ToString())" />
                                             }
                                         </td>
-                                        <td class="mid">
+                                        <td class="mid nmb-drop">
                                             <button type="button" class="itx-btn itx-btn-sm itx-btn-icon @(line.Removed ? null : "itx-btn-danger")"
                                                     title="@(line.Removed ? "Keep this line" : "Remove this line")"
                                                     aria-label="@(line.Removed ? "Keep this line" : "Remove this line")"
@@ -2022,8 +2083,8 @@ else if (pendingActionTitle is not null)
                 }
                 else
                 {
-                    <div class="itx-lines-wrap">
-                        <table class="itx-lines">
+                    <div class="itx-lines-wrap nmb-lines">
+                        <table class="itx-lines nmb-list">
                             <thead>
                                 <tr>
                                     <th>#</th>
@@ -2044,7 +2105,7 @@ else if (pendingActionTitle is not null)
                                     var stockLine = RequestStockLine(line.LineNum);
                                     <tr>
                                         <td>@line.LineNum</td>
-                                        <td>
+                                        <td class="nmb-title">
                                             <div class="strong">@line.ItemCode</div>
                                             <div class="muted">@line.ItemDescription</div>
                                             @if (stockLine is { IsShort: true, Available: { } shortAvailable })
@@ -2054,12 +2115,12 @@ else if (pendingActionTitle is not null)
                                                 </div>
                                             }
                                         </td>
-                                        <td><span class="itx-wh src">@line.FromWarehouseCode</span></td>
-                                        <td><span class="itx-wh dst">@line.ToWarehouseCode</span></td>
-                                        <td class="num">@QuantityDisplay.Format(line.Quantity, line.UoMCode)</td>
+                                        <td class="@(line.FromWarehouseCode != selectedTransferRequest.FromWarehouse ? "nmb-ref nmb-kv" : null)" data-label="From"><span class="itx-wh src">@line.FromWarehouseCode</span></td>
+                                        <td class="@(line.ToWarehouseCode != selectedTransferRequest.ToWarehouse ? "nmb-state nmb-kv" : null)" data-label="To"><span class="itx-wh dst">@line.ToWarehouseCode</span></td>
+                                        <td class="num nmb-figure">@QuantityDisplay.Format(line.Quantity, line.UoMCode)</td>
                                         @if (ShowsRequestStock(selectedTransferRequest))
                                         {
-                                            <td class="num @(stockLine?.IsShort == true ? "itx-avail-short" : null)">
+                                            <td class="num nmb-note nmb-kv @(stockLine?.IsShort == true ? "itx-avail-short" : null)" data-label="Available">
                                                 @if (stockLine?.Available is { } available)
                                                 {
                                                     @QuantityDisplay.Format(available, line.UoMCode)
@@ -2070,7 +2131,7 @@ else if (pendingActionTitle is not null)
                                                 }
                                             </td>
                                         }
-                                        <td class="muted">@line.UoMCode</td>
+                                        <td class="muted nmb-when">@line.UoMCode</td>
                                     </tr>
                                 }
                             </tbody>
@@ -2090,17 +2151,17 @@ else if (pendingActionTitle is not null)
                 }
             }
         </div>
-        <div class="itx-drawer-foot">
+        <div class="itx-drawer-foot nmb-drawer-foot">
             @if (shortConversionToConfirm is not null && requestStock is { LinesShort: > 0 } shortStock)
             {
-                <span class="itx-note itx-note-err">
+                <span class="itx-note itx-note-err nmb-say">
                     <i class="bi bi-exclamation-octagon-fill"></i>
                     @shortStock.LinesShort @(shortStock.LinesShort == 1 ? "line has" : "lines have") insufficient stock in
                     @selectedTransferRequest.FromWarehouse. SAP will most likely refuse the transfer. Convert anyway?
                 </span>
                 @if (CanEditRequestLines(selectedTransferRequest))
                 {
-                    <button type="button" class="itx-btn itx-btn-primary" disabled="@isConverting" @onclick="EditShortRequestLines">
+                    <button type="button" class="itx-btn itx-btn-primary nmb-cta" disabled="@isConverting" @onclick="EditShortRequestLines">
                         <i class="bi bi-pencil"></i> Fix the lines
                     </button>
                 }
@@ -2116,11 +2177,11 @@ else if (pendingActionTitle is not null)
                 var canConvert = CanCurrentUserConvertRequest(selectedTransferRequest);
                 // A factory request asks nobody here: SAP's approval is the one that applies.
                 var requiresApproval = IsWarehouseScopedRole(currentUserRole) && !selectedTransferRequest.IsFactory;
-                <span class="itx-note">
+                <span class="itx-note nmb-say">
                     <i class="bi bi-info-circle"></i>
                     @RequestConversionActionNote(selectedTransferRequest)
                 </span>
-                <button type="button" class="itx-btn itx-btn-primary"
+                <button type="button" class="itx-btn itx-btn-primary nmb-cta"
                         disabled="@(isConverting || isRejecting || !canConvert)"
                         @onclick="() => ConvertRequest(selectedTransferRequest)">
                     <i class="bi @(requiresApproval ? "bi-send-check" : "bi-box-arrow-in-down")"></i>
@@ -2138,13 +2199,13 @@ else if (pendingActionTitle is not null)
             }
             @if (shortConversionToConfirm is null)
             {
-                <button type="button" class="itx-btn" disabled="@isPrinting"
+                <button type="button" class="itx-btn nmb-wide" disabled="@isPrinting"
                         title="Print this request as a draft transfer sheet"
                         @onclick="() => PrintTransferRequestDraft(selectedTransferRequest)">
                     <i class="bi bi-printer"></i> @(IsRequestConvertible(selectedTransferRequest) ? "Print Draft" : "Print")
                 </button>
             }
-            <button type="button" class="itx-btn" @onclick="CloseRequestModal">Close</button>
+            <button type="button" class="itx-btn nmb-wide" @onclick="CloseRequestModal">Close</button>
         </div>
     </div>
 }
@@ -2341,6 +2402,11 @@ else if (pendingActionTitle is not null)
     private DateTime? pendingToDate;
     private bool showPendingFilters = false;
 
+    // A phone folds each tab's filters into a sheet; these say whether it is up.
+    private bool transferSheetOpen;
+    private bool requestSheetOpen;
+    private bool pendingSheetOpen;
+
     private const string MyQueueFilter = "mine";
     private const string OthersQueueFilter = "others";
 
@@ -2462,6 +2528,13 @@ else if (pendingActionTitle is not null)
 
     // ── Row presentation ────────────────────────────────
     // The row whose drawer is open carries the accent edge, so the two read as one thing.
+    private static string LineWord(int count) => count == 1 ? " line" : " lines";
+
+    /// <summary>Whether the held draft's lines move between more than one pair of warehouses.</summary>
+    private bool PendingLinesSplit =>
+        selectedPendingTransfer is { } pending
+        && (SourcesOf(pending).Count > 1 || DestinationsOf(pending).Count > 1);
+
     private static string RowClass(bool isOpen) => isOpen ? "itx-row-click itx-row-open" : "itx-row-click";
 
     // ── Inline glyphs ───────────────────────────────────
@@ -2659,6 +2732,21 @@ else if (pendingActionTitle is not null)
         (string.IsNullOrWhiteSpace(_requestProductFilter) ? 0 : 1) +
         (requestFromDate.HasValue ? 1 : 0) +
         (requestToDate.HasValue ? 1 : 0);
+
+    // What the phone's filter button counts. The search box stays on the page beside it.
+    private int TransferFilterCount =>
+        (fromDate.HasValue ? 1 : 0) +
+        (toDate.HasValue ? 1 : 0) +
+        (string.IsNullOrWhiteSpace(_transferProductFilter) ? 0 : 1) +
+        (string.IsNullOrWhiteSpace(_transferSearchString) ? 0 : 1);
+
+    private int RequestSheetFilterCount =>
+        ExtraRequestFilterCount +
+        (string.IsNullOrWhiteSpace(_requestStatusFilter) ? 0 : 1);
+
+    private int PendingSheetFilterCount =>
+        ExtraPendingFilterCount +
+        (string.IsNullOrWhiteSpace(_pendingQueueFilter) ? 0 : 1);
 
     private bool HasActivePendingFilters =>
         !string.IsNullOrWhiteSpace(_pendingSearchString) ||
@@ -3807,6 +3895,7 @@ else if (pendingActionTitle is not null)
         fromDate = null;
         toDate = null;
         _transferSearchString = null;
+        _transferProductFilter = null;
         currentPage = 1;
         transferPage = 1;
         transfers = null;

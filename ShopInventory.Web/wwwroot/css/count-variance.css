@@ -762,3 +762,105 @@
         animation-duration: 2.4s;
     }
 }
+
+/* ── Phone ─────────────────────────────────────────────────────────────
+   The shared pieces are in nocturne-mobile.css (nmb-); this is what only this page has. */
+
+@media (max-width: 699.98px) {
+    .cvr .is-bad { --nmb-tone: var(--noct-fam-bad); }
+    .cvr .is-good { --nmb-tone: var(--noct-fam-good); }
+    .cvr .is-flat { --nmb-tone: var(--cvr-faint); }
+
+    .cvr-shell {
+        padding: 0;
+    }
+
+    .cvr-head {
+        padding: 0 0 12px;
+        border: 0;
+    }
+
+    .cvr-head-row,
+    .cvr-head-row > div {
+        align-items: stretch;
+        gap: 10px;
+        width: 100%;
+    }
+
+    .cvr-title {
+        margin: 0;
+    }
+
+    .cvr-modes {
+        display: flex;
+        margin-top: 8px;
+    }
+
+    .cvr-seg button {
+        flex: 1;
+        height: 44px;
+        font-size: 14px;
+    }
+
+    .cvr-toolbar > * {
+        width: 100%;
+    }
+
+    .cvr-body {
+        padding-top: 0;
+        padding-bottom: 72px;
+    }
+
+    .cvr-run {
+        padding: 14px;
+    }
+
+    .cvr-run .cvr-run-btn {
+        height: 48px;
+        font-size: 15px;
+    }
+
+    .cvr-label {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .cvr .cvr-find-clear {
+        right: 0;
+        width: 44px;
+        height: 44px;
+    }
+
+    .cvr .cvr-find .cvr-find-input {
+        padding-right: 44px;
+    }
+
+    .cvr-figure-n {
+        font-size: 19px;
+    }
+
+    .cvr-table-wrap {
+        overflow: visible;
+    }
+
+    .cvr-table.nmb-list tbody td,
+    .cvr-table.nmb-list tfoot td {
+        max-width: none;
+        border: 0;
+        background: none;
+    }
+
+    .cvr-table .nmb-figure .cvr-value {
+        flex-direction: row-reverse;
+    }
+
+    /* Four figures to a line of one count; the value may run across two of them. */
+    [aria-label="Count lines"] > .cvr-table {
+        --nmb-cols: 4;
+    }
+
+    .cvr-table .nmb-state .cvr-chip {
+        font-size: 12px;
+    }
+}

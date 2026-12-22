@@ -236,6 +236,15 @@ public partial class WarehouseStock : IDisposable
         Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("warehouse", code), replace: true);
     }
 
+    /// <summary>On a phone the item's panel is a page of its own over the list, up while this is set.</summary>
+    private bool detailOpen;
+
+    private Task OpenItemAsync(string itemCode)
+    {
+        detailOpen = true;
+        return SelectAsync(itemCode);
+    }
+
     private async Task SelectAsync(string itemCode)
     {
         if (string.Equals(selectedCode, itemCode, StringComparison.OrdinalIgnoreCase)) return;

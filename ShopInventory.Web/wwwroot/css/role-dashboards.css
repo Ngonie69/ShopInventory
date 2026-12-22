@@ -312,3 +312,69 @@
     outline: 2px solid var(--dsh-accent);
     outline-offset: 3px;
 }
+
+/* — Phone. The shared pieces are in nocturne-mobile.css (nmb-) and the landing pages' own in
+     dashboard.css (dsh-front). — */
+
+@media (max-width: 699.98px) {
+    .dsh-front .rdb-hero-split {
+        gap: 12px;
+    }
+
+    /* Wrapped, both halves would ask for their desktop width as a height. */
+    .dsh-front .rdb-hero-split > * {
+        flex: 1 1 100%;
+    }
+
+    .dsh-front .rdb-sih {
+        padding: 14px;
+    }
+
+    .dsh-front .rdb-sih .rdb-node-kicker {
+        font-size: 14px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .dsh-front .rdb-sih-num strong {
+        font-size: 30px;
+    }
+
+    .dsh-front .rdb-sih-legend {
+        gap: 4px 16px;
+    }
+
+    .dsh-front .nmb-stats > .rdb-stat-link.rdb-stat-link.rdb-stat-link {
+        padding: 0;
+    }
+
+    .dsh-front .nmb-stats > .rdb-stat-link .dsh-stat {
+        padding: 10px 14px;
+    }
+
+    .dsh-front .rdb-cover {
+        grid-template-columns: 48px auto;
+        gap: 8px;
+    }
+
+    .dsh-front .rdb-note {
+        padding: 10px 14px 12px;
+        font-size: 13px;
+    }
+
+    /* Two actions of a length: each as wide as its words, so neither is cut. */
+    .dsh-front.dsh-front .nmb-actionbar:has(> :nth-child(2)) > .dsh-btn {
+        flex: 1 1 auto;
+        width: auto;
+        min-width: min-content;
+        padding-inline: 10px;
+    }
+
+    .dsh-front .nmb-actionbar .dsh-btn-ghost {
+        border-color: var(--dsh-field-edge);
+    }
+
+    .dsh-front .nmb-actionbar:has(> :nth-child(2)) svg {
+        display: none;
+    }
+}

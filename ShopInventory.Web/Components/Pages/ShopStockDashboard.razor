@@ -16,11 +16,11 @@
    Built on the dashboard kit (dashboard.css) plus role-dashboards.css. Drawn in the "Dispatch &
    Shop Stock Dashboards" design canvas. *@
 
-<div class="dsh">
+<div class="dsh dsh-front nmb-page nmb-titled">
 
-    <header class="dsh-head">
+    <header class="dsh-head nmb-head">
         <div class="dsh-head-inner">
-            <nav class="dsh-crumbs" aria-label="Breadcrumb">
+            <nav class="dsh-crumbs nmb-wide" aria-label="Breadcrumb">
                 <span>@NameFor(warehouse)</span>
                 <span class="dsh-crumb-sep" aria-hidden="true">/</span>
                 <span class="dsh-crumb-now" aria-current="page">Dashboard</span>
@@ -40,22 +40,24 @@
                     @(loadedAt is { } stamp ? $"Read at {stamp:HH:mm}" : "Reading…")
                 </span>
 
-                <AuthorizeView Roles="@UserRoles.InventoryTransferRoles" Context="returnCtx">
-                    <a class="dsh-btn dsh-btn-ghost" href="/inventory-transfer/create">
-                        <DashIcon Name="swap" Size="15" />
-                        Return to dispatch
-                    </a>
-                </AuthorizeView>
+                <div class="nmb-actionbar">
+                    <AuthorizeView Roles="@UserRoles.InventoryTransferRoles" Context="returnCtx">
+                        <a class="dsh-btn dsh-btn-ghost" href="/inventory-transfer/create">
+                            <DashIcon Name="swap" Size="15" />
+                            Return to dispatch
+                        </a>
+                    </AuthorizeView>
 
-                <a class="dsh-btn dsh-btn-primary dsh-btn-lg" href="@StockInHandHref">
-                    <DashIcon Name="box" Size="15" />
-                    Stock in hand
-                </a>
+                    <a class="dsh-btn dsh-btn-primary dsh-btn-lg nmb-cta" href="@StockInHandHref">
+                        <DashIcon Name="box" Size="15" />
+                        Stock in hand
+                    </a>
+                </div>
             </div>
         </div>
     </header>
 
-    <div class="dsh-body">
+    <div class="dsh-body nmb-body">
 
         @if (warehouse is null)
         {
@@ -65,12 +67,12 @@
         }
         else
         {
-            <section class="dsh-hero">
+            <section class="dsh-hero nmb-name">
                 <div class="rdb-hero-split">
                     <div>
                         <div class="dsh-kicker">@NameFor(warehouse) · @warehouse</div>
                         <h1>@GreetingText, @GreetingName</h1>
-                        <p>
+                        <p class="nmb-wide">
                             What the shop holds right now, what is on its way in from dispatch, and what
                             is running low against what the tills have sold this week.
                         </p>
@@ -104,7 +106,7 @@
                 </div>
             </section>
 
-            <section class="dsh-stats rdb-stats-4" aria-label="Today at a glance">
+            <section class="dsh-stats rdb-stats-4 nmb-stats" aria-label="Today at a glance">
                 <StatCard Label="On the way in"
                           Value="@Figure(incoming?.Count)"
                           ValueLabel="Transfers to this shop not yet in stock"
@@ -165,7 +167,7 @@
                     else if (incoming is { Count: > 0 })
                     {
                         <div class="dsh-scroll">
-                            <table class="dsh-table">
+                            <table class="dsh-table nmb-list">
                                 <thead>
                                     <tr>
                                         <th scope="col">Draft</th>
@@ -179,11 +181,11 @@
                                     @foreach (var transfer in incoming.Take(RowsShown))
                                     {
                                         <tr>
-                                            <td class="dsh-doc">@(transfer.DraftNumber ?? "—")</td>
-                                            <td class="dsh-name" title="@transfer.FromWarehouse">@NameFor(transfer.FromWarehouse)</td>
-                                            <td><span class="dsh-tag @StandingTag(transfer)">@Standing(transfer)</span></td>
-                                            <td class="dsh-money">@transfer.LineCount</td>
-                                            <td class="dsh-when">@Age(transfer.CreatedAtUtc)</td>
+                                            <td class="dsh-doc nmb-ref">@(transfer.DraftNumber ?? "—")</td>
+                                            <td class="dsh-name nmb-title" title="@transfer.FromWarehouse">@NameFor(transfer.FromWarehouse)</td>
+                                            <td class="nmb-state"><span class="dsh-tag @StandingTag(transfer)">@Standing(transfer)</span></td>
+                                            <td data-label="Lines" class="dsh-money nmb-when nmb-kv">@transfer.LineCount</td>
+                                            <td data-label="Waiting" class="dsh-when nmb-figure nmb-kv">@Age(transfer.CreatedAtUtc)</td>
                                         </tr>
                                     }
                                 </tbody>
@@ -220,7 +222,7 @@
                     else if (lowItems.Count > 0)
                     {
                         <div class="dsh-scroll">
-                            <table class="dsh-table">
+                            <table class="dsh-table nmb-list">
                                 <thead>
                                     <tr>
                                         <th scope="col">Item</th>
@@ -233,10 +235,10 @@
                                     @foreach (var item in lowItems)
                                     {
                                         <tr>
-                                            <td class="dsh-name" title="@item.Code">@item.Name</td>
-                                            <td class="dsh-money">@Quantity(item.OnShelf, item.UoM)</td>
-                                            <td class="dsh-money">@Quantity(item.PerDay, item.UoM)</td>
-                                            <td>
+                                            <td class="dsh-name nmb-title" title="@item.Code">@item.Name</td>
+                                            <td data-label="On the shelf" class="dsh-money nmb-ref nmb-kv">@Quantity(item.OnShelf, item.UoM)</td>
+                                            <td data-label="Sells a day" class="dsh-money nmb-when nmb-kv">@Quantity(item.PerDay, item.UoM)</td>
+                                            <td class="nmb-figure">
                                                 <div class="rdb-cover @CoverClass(item.CoverDays)">
                                                     <div class="rdb-meter" aria-hidden="true">
                                                         <span class="@CoverMeterClass(item.CoverDays)" style="width:@CoverWidth(item.CoverDays)"></span>
@@ -283,7 +285,7 @@
                 else if (todayMoves.Count > 0)
                 {
                     <div class="dsh-scroll">
-                        <table class="dsh-table">
+                        <table class="dsh-table nmb-list">
                             <thead>
                                 <tr>
                                     <th scope="col">Time</th>
@@ -296,10 +298,10 @@
                                 @foreach (var move in todayMoves.Take(MovesShown))
                                 {
                                     <tr>
-                                        <td class="dsh-when">@move.Time</td>
-                                        <td><span class="dsh-tag @move.Tag">@move.Label</span></td>
-                                        <td class="dsh-name" title="@move.Reference">@move.Reference</td>
-                                        <td class="dsh-money">@move.Items</td>
+                                        <td class="dsh-when nmb-when">@move.Time</td>
+                                        <td class="nmb-ref"><span class="dsh-tag @move.Tag">@move.Label</span></td>
+                                        <td class="dsh-name nmb-title" title="@move.Reference">@move.Reference</td>
+                                        <td data-label="Items" class="dsh-money nmb-figure nmb-kv">@move.Items</td>
                                     </tr>
                                 }
                             </tbody>

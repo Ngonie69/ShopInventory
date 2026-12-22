@@ -1100,3 +1100,13 @@
         justify-content: space-between;
     }
 }
+
+/* ── Phone ─────────────────────────────────────────────────────────────── */
+/* What is this page's own. Everything marked nmb- or nfs- in the markup is
+   nocturne-mobile.css's, and so is the 699.98px. */
+
+@media (max-width: 699.98px) {
+    .pyx-tenders {
+        flex-wrap: wrap;
+    }
+}

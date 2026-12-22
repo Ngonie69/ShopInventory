@@ -12,17 +12,17 @@
    drawer sends a new one. wwwroot/css/factory-transfers.css (generated from market-breakages.css)
    carries both schemes. *@
 
-<div class="fxt">
+<div class="fxt nmb-page">
 
-    <header class="fxt-head">
+    <header class="fxt-head nmb-head">
         <div class="fxt-shell">
             <div class="fxt-titles">
-                <span class="fxt-mark" aria-hidden="true">
+                <span class="fxt-mark nmb-wide" aria-hidden="true">
                     <svg viewBox="0 0 24 24" focusable="false"><path d="M3 21V10l5 3V10l5 3V5h4l1 16" /><path d="M3 21h18" /><path d="M7 17h2M12 17h2" /></svg>
                 </span>
                 <div class="fxt-titles-text">
                     <h1 class="fxt-title">Factory Transfers</h1>
-                    <p class="fxt-sub">Production releases to dispatch through @HoldingWarehouse, Distribution's trucks go to the depots through DEPOTRAN, and the receiving side counts it and accepts.</p>
+                    <p class="fxt-sub nmb-wide">Production releases to dispatch through @HoldingWarehouse, Distribution's trucks go to the depots through DEPOTRAN, and the receiving side counts it and accepts.</p>
                 </div>
             </div>
             <div class="fxt-head-actions">
@@ -49,18 +49,20 @@
                         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" /></svg>
                     }
                 </button>
-                @if (CanSend)
-                {
-                    <button type="button" class="fxt-btn fxt-btn-primary" @onclick="OpenSend">
-                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg>
-                        <span>New transfer</span>
-                    </button>
-                }
+                <div class="nmb-actionbar">
+                    @if (CanSend)
+                    {
+                        <button type="button" class="fxt-btn fxt-btn-primary nmb-cta" @onclick="OpenSend">
+                            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg>
+                            <span>New transfer</span>
+                        </button>
+                    }
+                </div>
             </div>
         </div>
     </header>
 
-    <div class="fxt-body">
+    <div class="fxt-body nmb-body">
 
         @if (!string.IsNullOrEmpty(errorMessage))
         {
@@ -166,7 +168,7 @@
 
             @if (TotalPages > 1)
             {
-                <div class="fxt-foot">
+                <div class="fxt-foot nmb-foot">
                     <span class="fxt-foot-range">@RangeLabel</span>
                     <div class="fxt-pager">
                         <button type="button" class="fxt-btn fxt-btn-secondary fxt-btn-icon" title="Previous page"
@@ -187,11 +189,11 @@
     @* ── The open transfer ─────────────────────────────────────────────────────── *@
     @if (drawerOpen && detailId is int openId)
     {
-        <div class="ops-overlay ops-overlay-right fxt-overlay" @onclick="CloseDrawer">
-            <aside class="ops-drawer ops-ds-drawer fxt-drawer" role="dialog" aria-modal="true" aria-label="Factory transfer @openId"
+        <div class="ops-overlay ops-overlay-right fxt-overlay nmb-overlay" @onclick="CloseDrawer">
+            <aside class="ops-drawer ops-ds-drawer fxt-drawer nmb-drawer" role="dialog" aria-modal="true" aria-label="Factory transfer @openId"
                    tabindex="-1" @onclick:stopPropagation="true">
 
-                <div class="ops-drawer-head ops-ds-dhead">
+                <div class="ops-drawer-head ops-ds-dhead nmb-drawer-head">
                     <div class="ops-ds-dhead-id">
                         <span class="ops-kicker">Factory transfer</span>
                         <span class="ops-ds-dhead-no">@(detail?.Summary.Number ?? $"#{openId}")</span>
@@ -201,6 +203,15 @@
                         }
                     </div>
                     <div class="ops-ds-dnav">
+                        @if (detail is not null)
+                        {
+                            <div class="nmb-only">
+                                <button type="button" class="ops-icon-btn" title="Print" aria-label="Print" @onclick="PrintAsync"
+                                        disabled="@isSubmitting">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 9V3h10v6" /><rect x="3" y="9" width="18" height="8" rx="2" /><path d="M7 14h10v7H7z" /></svg>
+                                </button>
+                            </div>
+                        }
                         <button type="button" class="ops-icon-btn" title="Close" aria-label="Close" @onclick="CloseDrawer">
                             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" /></svg>
                         </button>
@@ -216,7 +227,7 @@
 
                 @if (detail is null)
                 {
-                    <div class="ops-drawer-body">
+                    <div class="ops-drawer-body nmb-drawer-body">
                         @if (isLoadingDetail)
                         {
                             <div class="fxt-skel" style="width:48%;height:22px"></div>
@@ -235,7 +246,7 @@
                 else
                 {
                     var summary = detail.Summary;
-                    <div class="ops-drawer-body">
+                    <div class="ops-drawer-body nmb-drawer-body">
 
                         <div class="ops-ds-headline">
                             <b>@UnitsText(summary.TotalQuantity)</b>
@@ -275,7 +286,7 @@
                             </div>
                         }
 
-                        <div class="ops-defs">
+                        <div class="ops-defs nmb-facts">
                             <div>
                                 <div class="ops-def-k">From</div>
                                 <div class="ops-def-v">@summary.SourceLabel</div>
@@ -362,8 +373,8 @@
                                     </button>
                                 }
                             </div>
-                            <div class="fxt-dscroll">
-                                <table class="ops-table">
+                            <div class="fxt-dscroll nmb-lines">
+                                <table class="ops-table nmb-list @(summary.CanDecide ? "nmb-entry" : null)">
                                     <thead>
                                         <tr>
                                             <th>Item</th>
@@ -382,7 +393,7 @@
                                             var name = string.IsNullOrWhiteSpace(line.ItemDescription) ? line.ItemCode : line.ItemDescription;
                                             var counted = CountFor(line);
                                             <tr @key="line.Id">
-                                                <td>
+                                                <td class="nmb-title">
                                                     <span class="ops-code fxt-dcode">@line.ItemCode</span>
                                                     @if (!string.IsNullOrWhiteSpace(line.ItemDescription))
                                                     {
@@ -391,13 +402,13 @@
                                                 </td>
                                                 @if (ShowLineSources)
                                                 {
-                                                    <td><span class="fxt-tag">@line.FromWarehouseCode</span></td>
+                                                    <td class="nmb-when nmb-kv" data-label="From"><span class="fxt-tag">@line.FromWarehouseCode</span></td>
                                                 }
-                                                <td class="ops-num">@QuantityDisplay.Format(line.Quantity)</td>
+                                                <td class="ops-num nmb-ref nmb-kv" data-label="Sent">@QuantityDisplay.Format(line.Quantity)</td>
                                                 @if (summary.CanDecide)
                                                 {
-                                                    <td class="ops-mid">
-                                                        <span class="fxt-stepper @(counted is null ? "is-uncounted" : "")">
+                                                    <td class="ops-mid nmb-qty">
+                                                        <span class="fxt-stepper nmb-stepper @(counted is null ? "is-uncounted" : "")">
                                                             <button type="button" class="fxt-step" aria-label="One fewer @name"
                                                                     disabled="@(isSubmitting || counted <= 0)" @onclick="() => StepCount(line, -1)">
                                                                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14" /></svg>
@@ -414,9 +425,9 @@
                                                 }
                                                 else
                                                 {
-                                                    <td class="ops-num">@(line.AcceptedQuantity is decimal accepted ? QuantityDisplay.Format(accepted) : "—")</td>
+                                                    <td class="ops-num nmb-figure nmb-kv" data-label="Accepted">@(line.AcceptedQuantity is decimal accepted ? QuantityDisplay.Format(accepted) : "—")</td>
                                                 }
-                                                <td>
+                                                <td class="@(line.Batches.Count == 0 ? null : "nmb-state")">
                                                     @if (line.Batches.Count == 0)
                                                     {
                                                         <span class="ops-sub">—</span>
@@ -452,10 +463,10 @@
                         }
                     </div>
 
-                    <div class="ops-drawer-foot">
-                        <button type="button" class="ops-btn ops-btn-ghost" @onclick="CloseDrawer" disabled="@isSubmitting">Close</button>
+                    <div class="ops-drawer-foot nmb-drawer-foot">
+                        <button type="button" class="ops-btn ops-btn-ghost nmb-wide" @onclick="CloseDrawer" disabled="@isSubmitting">Close</button>
                         @* Stamped DRAFT, with the counts typed so far, until the transfer is settled. *@
-                        <button type="button" class="ops-btn ops-btn-ghost" @onclick="PrintAsync" disabled="@isSubmitting"
+                        <button type="button" class="ops-btn ops-btn-ghost nmb-wide" @onclick="PrintAsync" disabled="@isSubmitting"
                                 title="@(DetailIsDraft ? "Print or save as PDF, stamped DRAFT" : "Print the transfer note")">
                             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 9V3h10v6" /><rect x="3" y="9" width="18" height="8" rx="2" /><path d="M7 14h10v7H7z" /></svg>
                             @(DetailIsDraft ? "Print draft" : "Print")
@@ -470,7 +481,7 @@
                         }
                         @if (summary.CanRetry)
                         {
-                            <button type="button" class="ops-btn ops-btn-primary" @onclick="RetryAsync" disabled="@isSubmitting">
+                            <button type="button" class="ops-btn ops-btn-primary nmb-cta" @onclick="RetryAsync" disabled="@isSubmitting">
                                 @if (submittingAction == "retry") { <span class="ops-spin" aria-hidden="true"></span> }
                                 Retry in SAP
                             </button>
@@ -490,7 +501,7 @@
                                 @if (submittingAction == "reject") { <span class="ops-spin" aria-hidden="true"></span> }
                                 Reject
                             </button>
-                            <button type="button" class="ops-btn ops-btn-primary fxt-dconfirm" @onclick="AcceptAsync"
+                            <button type="button" class="ops-btn ops-btn-primary fxt-dconfirm nmb-cta" @onclick="AcceptAsync"
                                     disabled="@(isSubmitting || !CanSubmitCount)">
                                 @if (submittingAction == "accept") { <span class="ops-spin" aria-hidden="true"></span> }
                                 @AcceptLabel
@@ -499,7 +510,7 @@
                         }
                         @if (!summary.CanDecide && !summary.CanRecall && !summary.CanRetry && !summary.CanCancel)
                         {
-                            <span class="ops-ds-foot-why">@DoneLabel(summary)</span>
+                            <span class="ops-ds-foot-why nmb-say">@DoneLabel(summary)</span>
                         }
                     </div>
                 }
@@ -510,10 +521,10 @@
     @* ── Sending a new one, or loading a depot truck ───────────────────────────── *@
     @if (sendOpen && options is not null)
     {
-        <div class="ops-overlay ops-overlay-right fxt-overlay" @onclick="CloseSend">
-            <aside class="ops-drawer ops-ds-drawer fxt-drawer" role="dialog" aria-modal="true" aria-label="@(IsTruck ? "Load a depot truck" : "New factory transfer")"
+        <div class="ops-overlay ops-overlay-right fxt-overlay nmb-overlay" @onclick="CloseSend">
+            <aside class="ops-drawer ops-ds-drawer fxt-drawer nmb-drawer" role="dialog" aria-modal="true" aria-label="@(IsTruck ? "Load a depot truck" : "New factory transfer")"
                    tabindex="-1" @onclick:stopPropagation="true">
-                <div class="ops-drawer-head ops-ds-dhead">
+                <div class="ops-drawer-head ops-ds-dhead nmb-drawer-head">
                     <div class="ops-ds-dhead-id">
                         <span class="ops-kicker">@(IsTruck ? "Load a depot truck" : "New factory transfer")</span>
                         <span class="ops-ds-dhead-no">@SendTitle</span>
@@ -526,7 +537,7 @@
                     </div>
                 </div>
 
-                <div class="ops-drawer-body">
+                <div class="ops-drawer-body nmb-drawer-body">
                     @if (!string.IsNullOrEmpty(sendError))
                     {
                         <div class="ops-msg ops-fam-bad" role="alert">
@@ -647,8 +658,8 @@
                     @if (sendLines.Count > 0)
                     {
                         <div class="ops-ds-block">
-                            <div class="fxt-dscroll">
-                                <table class="ops-table">
+                            <div class="fxt-dscroll nmb-lines">
+                                <table class="ops-table nmb-list nmb-entry">
                                     <thead>
                                         <tr>
                                             <th>Item</th>
@@ -665,17 +676,17 @@
                                         @foreach (var line in sendLines)
                                         {
                                             <tr @key="line.Key">
-                                                <td>
+                                                <td class="nmb-title">
                                                     <span class="ops-code fxt-dcode">@line.ItemCode</span>
                                                     <div class="ops-sub">@line.ItemName@(string.IsNullOrWhiteSpace(line.UoM) ? "" : $" · {line.UoM}")</div>
                                                 </td>
                                                 @if (IsTruck)
                                                 {
-                                                    <td><span class="fxt-tag">@line.FromWarehouse</span></td>
+                                                    <td class="nmb-when nmb-kv" data-label="From"><span class="fxt-tag">@line.FromWarehouse</span></td>
                                                 }
-                                                <td class="ops-num">@QuantityDisplay.Format(line.Available)</td>
-                                                <td class="ops-mid">
-                                                    <span class="fxt-stepper @(line.Quantity is null ? "is-uncounted" : "")">
+                                                <td class="ops-num nmb-ref nmb-kv" data-label="In stock">@QuantityDisplay.Format(line.Available)</td>
+                                                <td class="ops-mid nmb-qty">
+                                                    <span class="fxt-stepper nmb-stepper @(line.Quantity is null ? "is-uncounted" : "")">
                                                         <input type="text" inputmode="decimal" class="fxt-count-input" placeholder="Qty"
                                                                aria-label="Quantity of @line.ItemCode from @line.FromWarehouse" value="@line.QuantityText" disabled="@isSubmitting"
                                                                @onchange="args => SetSendQuantity(line, args.Value)" />
@@ -685,7 +696,7 @@
                                                         <div class="ops-sub fxt-needed">more than in stock</div>
                                                     }
                                                 </td>
-                                                <td class="ops-num">
+                                                <td class="ops-num nmb-drop">
                                                     <button type="button" class="ops-icon-btn" title="Remove" aria-label="Remove @line.ItemCode"
                                                             disabled="@isSubmitting" @onclick="() => sendLines.Remove(line)">
                                                         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" /></svg>
@@ -700,16 +711,16 @@
                     }
                 </div>
 
-                <div class="ops-drawer-foot">
-                    <button type="button" class="ops-btn ops-btn-ghost" @onclick="CloseSend" disabled="@isSubmitting">Close</button>
+                <div class="ops-drawer-foot nmb-drawer-foot">
+                    <button type="button" class="ops-btn ops-btn-ghost nmb-wide" @onclick="CloseSend" disabled="@isSubmitting">Close</button>
                     @* What is on the form, stamped DRAFT: a loading or release sheet before anything is posted. *@
                     <button type="button" class="ops-btn ops-btn-ghost" @onclick="PrintUnsentAsync" disabled="@(isSubmitting || !CanPrintUnsent)"
                             title="@(CanPrintUnsent ? "Print what is on this form, stamped DRAFT" : "Add products with quantities to print a draft")">
                         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 9V3h10v6" /><rect x="3" y="9" width="18" height="8" rx="2" /><path d="M7 14h10v7H7z" /></svg>
                         Print draft
                     </button>
-                    <span class="ops-ds-foot-why">@SendHint</span>
-                    <button type="button" class="ops-btn ops-btn-primary fxt-dconfirm" @onclick="SendAsync" disabled="@(isSubmitting || !CanSubmitSend)">
+                    <span class="ops-ds-foot-why nmb-say">@SendHint</span>
+                    <button type="button" class="ops-btn ops-btn-primary fxt-dconfirm nmb-cta" @onclick="SendAsync" disabled="@(isSubmitting || !CanSubmitSend)">
                         @if (submittingAction == "send") { <span class="ops-spin" aria-hidden="true"></span> }
                         @SendButtonLabel
                         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14" /><path d="M13 6l6 6-6 6" /></svg>

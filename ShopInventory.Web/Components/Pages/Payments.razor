@@ -20,31 +20,33 @@
    the glyph is their whole label, so a font that fails to load would leave them
    reading as dead controls. *@
 
-<div class="pyx">
+<div class="pyx nmb-page">
 
-    <header class="pyx-head">
+    <header class="pyx-head nmb-head">
         <div class="pyx-shell">
             <div class="pyx-titles">
                 <div class="pyx-titles-row">
-                    <i class="ph ph-hand-coins" aria-hidden="true"></i>
+                    <i class="ph ph-hand-coins nmb-wide" aria-hidden="true"></i>
                     <h1 class="pyx-title">Incoming Payments</h1>
                 </div>
-                <p class="pyx-sub">Review incoming receipts and the invoices they settle</p>
+                <p class="pyx-sub nmb-wide">Review incoming receipts and the invoices they settle</p>
             </div>
             <div class="pyx-head-actions">
                 <span class="pyx-count">@LoadedCount.ToString("N0") payments</span>
                 @* A manager reads payments here; recording one stays with the payment roles. *@
                 <AuthorizeView Roles="@UserRoles.PaymentRoles" Context="createAuth">
-                    <a class="pyx-btn pyx-btn-primary" href="/payments/create">
-                        <i class="ph ph-plus" aria-hidden="true"></i>New payment
-                    </a>
+                    <div class="nmb-actionbar">
+                        <a class="pyx-btn pyx-btn-primary nmb-cta" href="/payments/create">
+                            <i class="ph ph-plus" aria-hidden="true"></i>New payment
+                        </a>
+                    </div>
                 </AuthorizeView>
             </div>
         </div>
-        <div class="pyx-rule"></div>
+        <div class="pyx-rule nmb-wide"></div>
     </header>
 
-    <div class="pyx-body">
+    <div class="pyx-body nmb-body">
 
         @if (!string.IsNullOrEmpty(errorMessage))
         {
@@ -72,30 +74,30 @@
         }
 
         @* Counted over what is loaded, not over the whole ledger — the labels say so. *@
-        <section class="pyx-stats" aria-label="Payment totals">
-            <div class="pyx-stat">
-                <span class="pyx-stat-mark" aria-hidden="true"><i class="ph ph-receipt"></i></span>
+        <section class="pyx-stats nmb-stats" aria-label="Payment totals">
+            <div class="pyx-stat nmb-wide">
+                <span class="pyx-stat-mark nmb-wide" aria-hidden="true"><i class="ph ph-receipt"></i></span>
                 <div>
                     <div class="pyx-stat-value">@LoadedCount.ToString("N0")</div>
                     <div class="pyx-stat-label">Payments loaded</div>
                 </div>
             </div>
             <div class="pyx-stat">
-                <span class="pyx-stat-mark" aria-hidden="true"><i class="ph ph-coins"></i></span>
+                <span class="pyx-stat-mark nmb-wide" aria-hidden="true"><i class="ph ph-coins"></i></span>
                 <div>
                     <div class="pyx-stat-value">@((payments?.Sum(p => p.DocTotal) ?? 0).ToString("N0"))</div>
                     <div class="pyx-stat-label">Total amount</div>
                 </div>
             </div>
             <div class="pyx-stat">
-                <span class="pyx-stat-mark is-quiet" aria-hidden="true"><i class="ph ph-users-three"></i></span>
+                <span class="pyx-stat-mark is-quiet nmb-wide" aria-hidden="true"><i class="ph ph-users-three"></i></span>
                 <div>
                     <div class="pyx-stat-value">@(payments?.Select(p => p.CardCode).Distinct().Count() ?? 0)</div>
                     <div class="pyx-stat-label">Unique customers</div>
                 </div>
             </div>
-            <div class="pyx-stat">
-                <span class="pyx-stat-mark is-quiet" aria-hidden="true"><i class="ph ph-calendar-blank"></i></span>
+            <div class="pyx-stat nmb-wide">
+                <span class="pyx-stat-mark is-quiet nmb-wide" aria-hidden="true"><i class="ph ph-calendar-blank"></i></span>
                 <div>
                     <div class="pyx-stat-value">@(fromDate.HasValue ? fromDate.Value.ToString("dd MMM") : "All")</div>
                     <div class="pyx-stat-label">Date filter</div>
@@ -103,6 +105,18 @@
             </div>
         </section>
 
+        <NocturneFilterSheet Title="Filter payments" ApplyText="Show payments" @bind-Open="filtersOpen"
+                             ActiveCount="ActiveFilterCount" Busy="isLoading"
+                             OnApply="ApplyFilter" OnClear="ClearFilter">
+            <Lead>
+                <div class="nfs-search">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg>
+                    <input class="nfs-search-input" type="search" placeholder="Search these payments" aria-label="Search these payments"
+                           autocomplete="off" enterkeyhint="search"
+                           @bind="_searchString" @bind:event="oninput" @bind:after="ResetToFirstPage" />
+                </div>
+            </Lead>
+            <ChildContent>
         <section class="pyx-filters">
             <div class="pyx-field" style="width:140px">
                 <label for="pyx-f-doc">Doc number</label>
@@ -114,15 +128,15 @@
                 <input id="pyx-f-customer" class="pyx-input" type="text" placeholder="e.g. C001"
                        @bind="customerCode" @onkeydown="HandleFilterKeyDown" />
             </div>
-            <div class="pyx-field" style="width:150px">
+            <div class="pyx-field nmb-half" style="width:150px">
                 <label for="pyx-f-from">From date</label>
                 <NocturneDateField Id="pyx-f-from" @bind-Date="fromDate" />
             </div>
-            <div class="pyx-field" style="width:150px">
+            <div class="pyx-field nmb-half" style="width:150px">
                 <label for="pyx-f-to">To date</label>
                 <NocturneDateField Id="pyx-f-to" @bind-Date="toDate" />
             </div>
-            <div class="pyx-filter-actions">
+            <div class="pyx-filter-actions nmb-wide">
                 <button type="button" class="pyx-btn pyx-btn-ghost" @onclick="ClearFilter" disabled="@isLoading">
                     Clear
                 </button>
@@ -131,10 +145,12 @@
                 </button>
             </div>
         </section>
+            </ChildContent>
+        </NocturneFilterSheet>
 
         <section class="pyx-card">
 
-            <div class="pyx-toolbar">
+            <div class="pyx-toolbar nmb-wide">
                 <span class="pyx-range">@RangeLabel</span>
                 <div class="pyx-quick">
                     <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
@@ -144,7 +160,7 @@
             </div>
 
             <div class="pyx-tablewrap">
-                <table class="pyx-table">
+                <table class="pyx-table nmb-list">
                     <thead>
                         <tr>
                             <th>Doc #</th>
@@ -160,7 +176,7 @@
                         {
                             @for (var skeletonRow = 0; skeletonRow < 8; skeletonRow++)
                             {
-                                <tr>
+                                <tr class="nmb-loading">
                                     @for (var skeletonCell = 0; skeletonCell < 6; skeletonCell++)
                                     {
                                         <td><div class="pyx-skel"></div></td>
@@ -173,19 +189,19 @@
                             @foreach (var payment in PageRows)
                             {
                                 <tr @key="payment.DocEntry">
-                                    <td>
-                                        <button type="button" class="pyx-link" @onclick="() => ViewPayment(payment)">
+                                    <td class="nmb-ref">
+                                        <button type="button" class="pyx-link nmb-opens" @onclick="() => ViewPayment(payment)">
                                             #@payment.DocNum
                                         </button>
                                     </td>
-                                    <td>
+                                    <td class="nmb-title">
                                         <span class="pyx-cust">
                                             <span class="pyx-cust-name">@payment.CardName</span>
                                             <span class="pyx-cust-code">@payment.CardCode</span>
                                         </span>
                                     </td>
-                                    <td class="pyx-date">@FormatDate(payment.DocDate)</td>
-                                    <td>
+                                    <td class="pyx-date nmb-when">@FormatDate(payment.DocDate)</td>
+                                    <td class="nmb-state">
                                         <span class="pyx-tenders">
                                             @if (payment.CashSum > 0)
                                             {
@@ -213,7 +229,7 @@
                                             }
                                         </span>
                                     </td>
-                                    <td class="pyx-num">
+                                    <td class="pyx-num nmb-figure">
                                         <span class="pyx-curr">@payment.DocCurrency</span> @payment.DocTotal.ToString("N2")
                                     </td>
                                     <td>
@@ -246,9 +262,9 @@
                 </div>
             }
 
-            <div class="pyx-foot">
+            <div class="pyx-foot nmb-foot">
                 <span class="pyx-foot-range">@RangeLabel</span>
-                <span class="pyx-pagesize">
+                <span class="pyx-pagesize nmb-wide">
                     <span>Rows</span>
                     <NocturneSelect Class="nsel-sm nsel-end nsel-up" Options="PageSizeSelectOptions"
                                     @bind-Value="_pageSize" OnChanged="ResetToFirstPage"
@@ -274,10 +290,10 @@
 
 @if (selectedPayment != null)
 {
-    <div class="pyx-overlay">
+    <div class="pyx-overlay nmb-overlay">
         <div class="pyx-scrim" @onclick="CloseModal"></div>
-        <aside class="pyx-drawer" aria-label="Payment detail">
-            <div class="pyx-drawer-head">
+        <aside class="pyx-drawer nmb-drawer" aria-label="Payment detail">
+            <div class="pyx-drawer-head nmb-drawer-head">
                 <h2 class="pyx-drawer-title">
                     <i class="ph ph-hand-coins" aria-hidden="true"></i>Payment #@selectedPayment.DocNum
                 </h2>
@@ -286,13 +302,21 @@
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
                 </button>
             </div>
-            <div class="pyx-drawer-body">
-                <div class="pyx-grid">
-                    <div>
+            <div class="pyx-drawer-body nmb-drawer-body">
+                <div class="nmb-only">
+                    <div class="nmb-lead">
+                        <div class="nmb-lead-total">@selectedPayment.DocCurrency @selectedPayment.DocTotal.ToString("N2")</div>
+                        <div class="nmb-lead-name">@selectedPayment.CardName</div>
+                        <div class="nmb-lead-code">@selectedPayment.CardCode</div>
+                    </div>
+                </div>
+
+                <div class="pyx-grid nmb-facts">
+                    <div class="nmb-wide">
                         <div class="pyx-dt">Customer</div>
                         <div class="pyx-dd">@selectedPayment.CardName</div>
                     </div>
-                    <div>
+                    <div class="nmb-wide">
                         <div class="pyx-dt">Customer code</div>
                         <div class="pyx-dd">@selectedPayment.CardCode</div>
                     </div>
@@ -308,7 +332,7 @@
                         <div class="pyx-dt">Doc entry</div>
                         <div class="pyx-dd">@selectedPayment.DocEntry</div>
                     </div>
-                    <div>
+                    <div class="nmb-wide">
                         <div class="pyx-dt">Currency</div>
                         <div class="pyx-dd">@selectedPayment.DocCurrency</div>
                     </div>
@@ -340,7 +364,7 @@
                 {
                     <div>
                         <div class="pyx-sect"><i class="ph ph-bank" aria-hidden="true"></i>Transfer details</div>
-                        <div class="pyx-grid">
+                        <div class="pyx-grid nmb-facts">
                             <div>
                                 <div class="pyx-dt">Reference</div>
                                 <div class="pyx-dd">@selectedPayment.TransferReference</div>
@@ -361,8 +385,8 @@
                 {
                     <div>
                         <div class="pyx-sect"><i class="ph ph-receipt" aria-hidden="true"></i>Applied invoices</div>
-                        <div class="pyx-linescroll">
-                            <table class="pyx-lines">
+                        <div class="pyx-linescroll nmb-lines">
+                            <table class="pyx-lines nmb-list">
                                 <thead>
                                     <tr>
                                         <th>#</th>
@@ -376,9 +400,9 @@
                                     {
                                         <tr>
                                             <td>@invoice.LineNum</td>
-                                            <td><span class="pyx-cust-name">@invoice.DocEntry</span></td>
-                                            <td>@invoice.InvoiceType</td>
-                                            <td class="pyx-num">@FormatAppliedAmount(invoice)</td>
+                                            <td class="nmb-title"><span class="nmb-only">Invoice entry&nbsp;</span><span class="pyx-cust-name">@invoice.DocEntry</span></td>
+                                            <td class="nmb-ref">@invoice.InvoiceType</td>
+                                            <td class="pyx-num nmb-figure">@FormatAppliedAmount(invoice)</td>
                                         </tr>
                                     }
                                 </tbody>
@@ -395,13 +419,13 @@
                     </div>
                 }
 
-                <div class="pyx-total">
+                <div class="pyx-total nmb-wide">
                     <span class="pyx-total-label">Total payment</span>
                     <span class="pyx-total-value">@selectedPayment.DocCurrency @selectedPayment.DocTotal.ToString("N2")</span>
                 </div>
             </div>
-            <div class="pyx-drawer-foot">
-                <button type="button" class="pyx-btn pyx-btn-secondary" @onclick="CloseModal">Close</button>
+            <div class="pyx-drawer-foot nmb-drawer-foot">
+                <button type="button" class="pyx-btn pyx-btn-secondary nmb-wide" @onclick="CloseModal">Close</button>
             </div>
         </aside>
     </div>
@@ -430,6 +454,7 @@
 
     private int displayPage = 1;
     private string _searchString = string.Empty;
+    private bool filtersOpen;
 
     private int? docNum;
     private string? customerCode;
@@ -566,8 +591,18 @@
         }
     }
 
+    /// <summary>
+    /// The filters set in the sheet a phone opens. The quick filter is not counted: its box stays on
+    /// the page.
+    /// </summary>
+    private int ActiveFilterCount =>
+        (docNum.HasValue ? 1 : 0)
+        + (string.IsNullOrWhiteSpace(customerCode) ? 0 : 1)
+        + (fromDate.HasValue || toDate.HasValue ? 1 : 0);
+
     private async Task ApplyFilter()
     {
+        filtersOpen = false;
         isLoading = true;
         errorMessage = null;
         isTimeoutError = false;

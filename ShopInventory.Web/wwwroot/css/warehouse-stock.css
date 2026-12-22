@@ -440,3 +440,113 @@
     .wst .wst-detail-head { padding-inline: var(--dsh-s6); }
     .wst .wst-cta { margin-inline: var(--dsh-s6); }
 }
+
+/* ── Phone ─────────────────────────────────────────────────────────────
+   The shared pieces are in nocturne-mobile.css (nmb-); this is what only this page has. */
+
+@media (max-width: 699.98px) {
+    .wst .wst-neg { --nmb-tone: var(--noct-fam-bad); }
+    .wst .wst-zero,
+    .wst .wst-mute { --nmb-tone: var(--dsh-mute-3); }
+
+    .wst .dsh-head-meta {
+        width: 100%;
+        margin: 0;
+        justify-content: space-between;
+    }
+
+    .wst .dsh-synced {
+        display: inline-flex;
+        font-size: 13px;
+    }
+
+    /* One row of warehouses, pushed sideways. */
+    .wst .wst-picker {
+        flex-wrap: nowrap;
+        align-items: stretch;
+        gap: 14px;
+        margin-inline: -16px;
+        padding: 2px 16px;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .wst .wst-group {
+        flex: none;
+        gap: 6px;
+    }
+
+    .wst .wst-cards {
+        flex: 1;
+        align-items: stretch;
+        flex-wrap: nowrap;
+        gap: 8px;
+    }
+
+    .wst .wst-card {
+        flex: none;
+        width: 152px;
+    }
+
+    .wst .wst-group-label,
+    .wst .wst-card-meta {
+        font-size: 12px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    /* As a container it would be the box the item's panel is pinned to. */
+    .wst .wst-grid {
+        display: block;
+        container-type: normal;
+    }
+
+    .wst .wst-tools {
+        padding: 0 14px 12px;
+    }
+
+    .wst .wst-search {
+        flex-basis: 100%;
+        min-height: 44px;
+    }
+
+    .wst .wst-search input {
+        height: 42px;
+        font-size: 16px;
+    }
+
+    .wst .wst-item {
+        min-height: 0;
+    }
+
+    .wst .wst-item-code,
+    .wst .wst-holding-sub,
+    .wst .wst-holding-name,
+    .wst .wst-total-sub,
+    .wst .wst-note {
+        font-size: 13px;
+    }
+
+    .wst .wst-section-head,
+    .wst .wst-total-label {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .wst .wst-batches,
+    .wst .wst-batch-no {
+        font-size: 14px;
+    }
+
+    .wst .wst-batches th {
+        font-size: 12px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .wst .wst-detail .wst-cta {
+        height: 48px;
+        font-size: 15px;
+    }
+}

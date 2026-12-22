@@ -1477,3 +1477,30 @@
         justify-content: space-between;
     }
 }
+
+/* ── Phone ─────────────────────────────────────────────────────────────── */
+/* What is this page's own. Everything marked nmb- or nfs- in the markup is
+   nocturne-mobile.css's, and so is the 699.98px. */
+
+@media (max-width: 699.98px) {
+    .ivx-scan {
+        margin: 0;
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--ivx-divider);
+        font-size: 13px;
+        color: var(--ivx-mute-2);
+    }
+
+    .ivx-overlay .ivx-qty {
+        min-height: 44px;
+    }
+
+    .ivx-pickall.ivx-pickall {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 44px;
+        margin: 0;
+        padding-left: 11px;
+    }
+}

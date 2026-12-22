@@ -1141,6 +1141,349 @@ FOOTER = """
         justify-content: center;
     }
 }
+
+/* ── Phone ──
+   The shared pieces are in nocturne-mobile.css (nmb-, nfs-); this is what only this page has. */
+
+@media (max-width: 699.98px) {
+    /* The title and Refresh on one line, the choice of queue under them. */
+    .sta .sta-titles {
+        flex: 1;
+    }
+
+    .sta .sta-head-actions {
+        display: contents;
+    }
+
+    .sta .sta-refresh {
+        width: 44px;
+        padding: 0;
+    }
+
+    .sta .sta-refresh > span:not(.sta-spin) {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+    }
+
+    .sta .sta-kind-view {
+        order: 1;
+    }
+
+    .sta .sta-kind {
+        flex: 1 1 100%;
+    }
+
+    .sta .sta-kind-opt {
+        flex: 1 1 auto;
+        justify-content: center;
+        height: 44px;
+        padding: 0 6px;
+        gap: 6px;
+        font-size: 14px;
+    }
+
+    .sta .sta-q-bar {
+        gap: 10px;
+        padding: 12px;
+    }
+
+    .sta .sta-q-search {
+        flex: 1 1 140px;
+        min-width: 0;
+        height: 44px;
+        padding-right: 0;
+    }
+
+    .sta .sta-q-search input {
+        font-size: 16px;
+    }
+
+    .sta .sta-q-search-clear {
+        flex: none;
+        width: 44px;
+        height: 42px;
+    }
+
+    /* The filters, as a sheet over the page. */
+    .sta .sta-f {
+        position: fixed;
+        inset: auto 0 0;
+        z-index: 9999;
+        max-height: calc(100vh - var(--kf-topbar-h, 54px) - 12px);
+        max-height: calc(100dvh - var(--kf-topbar-h, 54px) - 12px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        border-top: 0;
+        border-radius: var(--noct-r-lg) var(--noct-r-lg) 0 0;
+        background: var(--sta-surface);
+        box-shadow: var(--noct-shadow-pop);
+        animation: nfs-rise .18s ease-out;
+    }
+
+    .sta .sta-f .nfs-head {
+        position: sticky;
+        top: 0;
+        z-index: 3;
+        background: var(--sta-surface);
+    }
+
+    .sta .sta-f-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 20px;
+        padding: 8px 16px 16px;
+    }
+
+    .sta .sta-f-group legend {
+        margin-bottom: 6px;
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .sta .sta-f-chip,
+    .sta .sta-f-chip.is-sm {
+        height: 44px;
+        padding: 0 14px;
+        font-size: 14px;
+    }
+
+    /* In the flow, so the sheet grows; hung off its field it would be cut off. */
+    .sta .sta-f .npick {
+        display: flex;
+        flex-wrap: wrap;
+    }
+
+    .sta .sta-f .npick .npick-btn {
+        flex: 1 0 100%;
+    }
+
+    .sta .sta-f .npick .npick-menu {
+        position: relative;
+        inset: auto;
+        width: 100%;
+        max-width: none;
+        margin-top: 6px;
+        animation: none;
+    }
+
+    .sta .sta-f-foot {
+        position: sticky;
+        bottom: 0;
+        z-index: 2;
+        padding: 10px 16px calc(14px + env(safe-area-inset-bottom));
+        border-top: 1px solid var(--sta-divider);
+        background: var(--sta-surface);
+    }
+
+    .sta .sta-f-actions {
+        flex: 1 1 100%;
+        margin: 0;
+    }
+
+    .sta .sta-f-actions > button {
+        flex: 1;
+        height: 48px;
+        border: 1px solid var(--sta-field-edge);
+    }
+
+    .sta .sta-f-actions > button:last-child {
+        flex: 2;
+        border-color: transparent;
+        background: var(--noct-box);
+        color: var(--noct-on-box);
+        font-weight: 600;
+    }
+
+    .sta .sta-f-active {
+        padding: 8px 12px;
+    }
+
+    .sta .sta-f-clear {
+        padding: 0 10px;
+    }
+
+    /* A draft: its route and state, then its numbers, its comment, and who and where. */
+    .sta .sta-q-day {
+        padding: 14px 14px 6px;
+    }
+
+    .sta .sta-q-item {
+        position: relative;
+        padding: 12px 14px;
+    }
+
+    .sta .sta-q-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 6px 12px;
+        align-items: start;
+    }
+
+    .sta .sta-q-route-cell {
+        display: contents;
+    }
+
+    .sta .sta-q-route {
+        grid-area: 1 / 1;
+        gap: 6px;
+    }
+
+    .sta .sta-q-act {
+        display: block;
+        grid-area: 1 / 2;
+        justify-self: end;
+    }
+
+    .sta .sta-q-refs,
+    .sta .sta-q-comment {
+        grid-column: 1 / -1;
+        font-size: 13px;
+    }
+
+    /* The approval request's number is in the draft, and so is the lack of a comment. */
+    .sta .sta-q-refs > span:nth-of-type(n + 5),
+    .sta .sta-q-comment:has(> .sta-q-none) {
+        display: none;
+    }
+
+    .sta .sta-q-who {
+        grid-column: 1;
+    }
+
+    .sta .sta-q-stage {
+        grid-column: 2;
+        text-align: right;
+    }
+
+    .sta .sta-q-main {
+        font-size: 13px;
+        font-weight: 400;
+        color: var(--sta-mute-2);
+        overflow-wrap: anywhere;
+    }
+
+    .sta .sta-q-stack .sta-q-sub {
+        display: none;
+    }
+
+    /* Review is the whole row: one target with one name. */
+    .sta .sta-q-act .sta-q-review {
+        position: absolute;
+        inset: 0;
+        width: auto;
+        height: auto;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
+    }
+
+    .sta .sta-q-review > * {
+        opacity: 0;
+    }
+
+    .sta .sta-q-act .sta-q-review:active {
+        background: var(--sta-press);
+    }
+
+    .sta .sta-q-act .sta-q-review:focus-visible {
+        outline: 2px solid var(--sta-accent);
+        outline-offset: -2px;
+    }
+
+    .sta :is(.sta-q-pagenum, .sta-q-gap) {
+        display: none;
+    }
+
+    /* ── The draft ── */
+
+    .sta-overlay .sta-d-head {
+        gap: 6px;
+        padding: 4px 4px 12px 16px;
+    }
+
+    .sta-overlay .sta-d-titlerow {
+        flex-wrap: wrap;
+        gap: 4px 8px;
+    }
+
+    .sta-overlay .sta-d-titlerow .sta-drawer-title {
+        flex: 1 1 calc(100% - 60px);
+        min-width: 0;
+        font-size: 18px;
+    }
+
+    .sta-overlay .sta-d-close {
+        order: 1;
+    }
+
+    .sta-overlay .sta-d-titlerow > :is(.sta-q-kind, .sta-q-pill) {
+        order: 2;
+    }
+
+    .sta-overlay .sta-d-route .sta-q-code {
+        padding: 3px 9px;
+        font-size: 14px;
+    }
+
+    .sta-overlay :is(.sta-dt, .sta-d-sub, .sta-rail-meta, .sta-copied, .sta-d-batches, .sta-field-aside) {
+        font-size: 13px;
+    }
+
+    .sta-overlay .sta-dt {
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .sta-overlay .sta-linked-item {
+        flex-wrap: wrap;
+        gap: 4px 10px;
+    }
+
+    /* The decision: the remarks over two buttons that share the line. */
+    .sta-overlay .sta-drawer-foot.sta-decide {
+        padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+    }
+
+    .sta-overlay .sta-decide .sta-textarea {
+        min-height: 52px;
+        height: 52px;
+        font-size: 16px;
+    }
+
+    .sta-overlay .sta-decide-actions {
+        gap: 10px;
+    }
+
+    .sta-overlay .sta-decide-actions > button {
+        height: 48px;
+    }
+
+    .sta-overlay .sta-d-confirm-actions {
+        gap: 10px;
+    }
+}
+
+/* The narrowest phones: the switches give up their icons and their slack. */
+@media (max-width: 359.98px) {
+    .sta .sta-kind-opt {
+        padding: 0 3px;
+        gap: 4px;
+        font-size: 13px;
+    }
+
+    .sta .sta-kind-opt > i {
+        display: none;
+    }
+
+    .sta .sta-q-route .sta-q-code {
+        padding: 1px 6px;
+        font-size: 12px;
+    }
+}
 """
 
 

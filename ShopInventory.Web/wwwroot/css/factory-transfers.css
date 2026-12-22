@@ -996,3 +996,47 @@
     text-decoration: underline;
     text-underline-offset: 2px;
 }
+
+/* ── Phone ─────────────────────────────────────────────────────────────
+   The shared pieces are in nocturne-mobile.css (nmb-); this is what only this page has. */
+
+@media (max-width: 699.98px) {
+    .fxt-title {
+        font-size: 22px;
+    }
+
+    .fxt-head-actions {
+        gap: 8px;
+    }
+
+    .fxt-search {
+        flex-basis: 150px;
+        height: 44px;
+    }
+
+    .fxt .fxt-search-clear {
+        width: 44px;
+        height: 42px;
+        margin-right: -8px;
+    }
+
+    .fxt .fxt-tab {
+        padding: 0 10px;
+    }
+
+    .fxt-row-summary,
+    .fxt-row-age,
+    .fxt-row-rep,
+    .fxt-tag {
+        font-size: 13px;
+    }
+
+    /* A line's name wraps in the list; the column's own width is the table's. */
+    .fxt-dscroll .ops-table td:first-child {
+        min-width: 0;
+    }
+
+    .fxt-dblock-head .ops-btn {
+        margin: -8px 0 6px;
+    }
+}

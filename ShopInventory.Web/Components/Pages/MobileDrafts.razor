@@ -39,14 +39,14 @@
     var filteredCount = GetVisibleOrderCount();
 }
 
-<div class="mox">
+<div class="mox nmb-page">
 
-    <header class="mox-head">
+    <header class="mox-head nmb-head">
         <div class="mox-shell">
             <div class="mox-titles">
-                <div class="mox-kicker">@(IsVanSalesView ? "Van sales" : "Sales & billing")</div>
+                <div class="mox-kicker nmb-wide">@(IsVanSalesView ? "Van sales" : "Sales & billing")</div>
                 <h1 class="mox-title">@(IsVanSalesView ? "Van Sales Orders" : "Retail Sales Orders")</h1>
-                <p class="mox-sub">
+                <p class="mox-sub nmb-wide">
                     @(IsVanSalesView
                         ? "ADR and sales-person orders captured against route customers. They post to SAP automatically; one still pending is one SAP has not yet accepted."
                         : "Sales orders submitted from the field app, waiting on review before they post to SAP.")
@@ -79,16 +79,16 @@
                             <path d="M14 3v5h5"></path>
                             <path d="M9.5 12.5l5 5M14.5 12.5l-5 5"></path>
                         </svg>
-                        <span>@ExportLabel</span>
+                        <span>Export@(SelectedOrderCount > 0 ? $" {SelectedOrderCount}" : null)<span class="nmb-wide"> to Excel</span></span>
                     }
                 </button>
                 }
             </div>
         </div>
-        <div class="mox-rule"></div>
+        <div class="mox-rule nmb-wide"></div>
     </header>
 
-    <div class="mox-body">
+    <div class="mox-body nmb-body">
 
         @if (!string.IsNullOrEmpty(errorMessage))
         {
@@ -112,8 +112,8 @@
         {
         @* Counts read "—" until the orders are in, rather than showing four
            zeroes that are about to jump. *@
-        <section class="mox-stats">
-            <div class="mox-stat is-lead">
+        <section class="mox-stats nmb-stats">
+            <div class="mox-stat is-lead nmb-wide">
                 <div class="mox-stat-label"><span class="mox-stat-mark"></span>Total orders</div>
                 <div class="mox-stat-value">@StatValue(summary?.Total)</div>
                 <div class="mox-stat-foot">@(IsVanSalesView ? "All time, van sales" : "All time, mobile app")</div>
@@ -128,7 +128,7 @@
                 <div class="mox-stat-value">@StatValue(summary?.Pending)</div>
                 <div class="mox-stat-foot">@OldestPendingLabel</div>
             </div>
-            <div class="mox-stat">
+            <div class="mox-stat nmb-wide">
                 <div class="mox-stat-label"><span class="mox-stat-mark"></span>Approved</div>
                 <div class="mox-stat-value is-quiet">@StatValue(summary?.Approved)</div>
                 <div class="mox-stat-foot">Posted to SAP</div>
@@ -137,7 +137,7 @@
 
         <section class="mox-card">
 
-            <div class="mox-toolbar">
+            <div class="mox-toolbar nmb-wide">
                 <div class="mox-tabs" role="group" aria-label="Filter by status">
                     @foreach (var tab in GetStatusTabs())
                     {
@@ -194,57 +194,76 @@
                 </div>
             </div>
 
-            @if (showFilters)
-            {
-                <section class="mox-filters">
-                    <div class="mox-field" style="width:148px">
-                        <label for="mox-f-number">Order #</label>
-                        <input id="mox-f-number" class="mox-input mox-input-num" type="text" placeholder="SO-…"
-                               @bind="orderNumberFilter" @bind:event="oninput" @bind:after="OnFilterTextChanged" />
-                    </div>
-                    <div class="mox-field" style="width:210px">
-                        <label for="mox-f-customer">Customer</label>
-                        <input id="mox-f-customer" class="mox-input" type="text" placeholder="Name or code"
+            <NocturneFilterSheet Title="Filter orders" ApplyText="Show orders"
+                                 ActiveCount="@(ActiveFilterCount - (string.IsNullOrWhiteSpace(customerFilter) ? 0 : 1))"
+                                 OnClear="ClearFilter">
+                <Lead>
+                    <div class="nfs-search">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg>
+                        <input class="nfs-search-input" type="search" placeholder="Customer name or code" aria-label="Customer name or code"
+                               autocomplete="off" enterkeyhint="search"
                                @bind="customerFilter" @bind:event="oninput" @bind:after="OnFilterTextChanged" />
                     </div>
-                    <div class="mox-field" style="width:146px">
-                        <label for="mox-f-ordered">Order date</label>
-                        <NocturneDateField Id="mox-f-ordered" @bind-Date="orderDateFilter"
-                                           @bind-Date:after="OnDateFilterChanged" />
-                    </div>
-                    <div class="mox-field" style="width:146px">
-                        <label for="mox-f-delivery">Delivery</label>
-                        <NocturneDateField Id="mox-f-delivery" @bind-Date="deliveryDateFilter"
-                                           @bind-Date:after="OnDateFilterChanged" />
-                    </div>
-                    <div class="mox-field" style="width:118px">
-                        <label for="mox-f-currency">Currency</label>
-                        <NocturneSelect Id="mox-f-currency" Class="nsel-block" TValue="string"
-                                        Options="CurrencyFilterSelectOptions" @bind-Value="currencyFilter"
-                                        OnChanged="OnFilterChanged" Caption="Filter by currency"
-                                        AriaLabel="Filter by currency" Placeholder="All" />
-                    </div>
-                    <div class="mox-field" style="width:130px">
-                        <label for="mox-f-total">Total</label>
-                        <input id="mox-f-total" class="mox-input mox-input-num" type="text" placeholder="Amount"
-                               @bind="totalFilter" @bind:event="oninput" @bind:after="OnFilterTextChanged" />
-                    </div>
-                    <div class="mox-field" style="width:130px">
-                        <label for="mox-f-sap">SAP doc #</label>
-                        <input id="mox-f-sap" class="mox-input mox-input-num" type="text" placeholder="SAP #"
-                               @bind="sapDocFilter" @bind:event="oninput" @bind:after="OnFilterTextChanged" />
-                    </div>
-                    <div class="mox-filter-actions">
-                        <button type="button" class="mox-btn mox-btn-ghost" disabled="@(!HasActiveFilters())"
-                                @onclick="ClearFilter">
-                            Clear filters
-                        </button>
-                    </div>
-                </section>
-            }
+                </Lead>
+                <ChildContent>
+                    <section class="mox-filters @(showFilters ? null : "is-folded")">
+                        <div class="mox-field" style="width:148px">
+                            <label for="mox-f-number">Order #</label>
+                            <input id="mox-f-number" class="mox-input mox-input-num" type="text" placeholder="SO-…"
+                                   @bind="orderNumberFilter" @bind:event="oninput" @bind:after="OnFilterTextChanged" />
+                        </div>
+                        <div class="mox-field nmb-wide" style="width:210px">
+                            <label for="mox-f-customer">Customer</label>
+                            <input id="mox-f-customer" class="mox-input" type="text" placeholder="Name or code"
+                                   @bind="customerFilter" @bind:event="oninput" @bind:after="OnFilterTextChanged" />
+                        </div>
+                        <div class="mox-field nmb-half" style="width:146px">
+                            <label for="mox-f-ordered">Order date</label>
+                            <NocturneDateField Id="mox-f-ordered" @bind-Date="orderDateFilter"
+                                               @bind-Date:after="OnDateFilterChanged" />
+                        </div>
+                        <div class="mox-field nmb-half" style="width:146px">
+                            <label for="mox-f-delivery">Delivery</label>
+                            <NocturneDateField Id="mox-f-delivery" @bind-Date="deliveryDateFilter"
+                                               @bind-Date:after="OnDateFilterChanged" />
+                        </div>
+                        <div class="mox-field" style="width:118px">
+                            <label for="mox-f-currency">Currency</label>
+                            <NocturneSelect Id="mox-f-currency" Class="nsel-block" TValue="string"
+                                            Options="CurrencyFilterSelectOptions" @bind-Value="currencyFilter"
+                                            OnChanged="OnFilterChanged" Caption="Filter by currency"
+                                            AriaLabel="Filter by currency" Placeholder="All" />
+                        </div>
+                        <div class="mox-field" style="width:130px">
+                            <label for="mox-f-total">Total</label>
+                            <input id="mox-f-total" class="mox-input mox-input-num" type="text" placeholder="Amount"
+                                   @bind="totalFilter" @bind:event="oninput" @bind:after="OnFilterTextChanged" />
+                        </div>
+                        <div class="mox-field" style="width:130px">
+                            <label for="mox-f-sap">SAP doc #</label>
+                            <input id="mox-f-sap" class="mox-input mox-input-num" type="text" placeholder="SAP #"
+                                   @bind="sapDocFilter" @bind:event="oninput" @bind:after="OnFilterTextChanged" />
+                        </div>
+                        <div class="mox-filter-actions nmb-wide">
+                            <button type="button" class="mox-btn mox-btn-ghost" disabled="@(!HasActiveFilters())"
+                                    @onclick="ClearFilter">
+                                Clear filters
+                            </button>
+                        </div>
+                    </section>
+                </ChildContent>
+            </NocturneFilterSheet>
+
+            <div class="nmb-tabs" role="group" aria-label="Status">
+                @foreach (var tab in GetStatusTabs())
+                {
+                    <button type="button" aria-pressed="@(IsStatusTabActive(tab.Value) ? "true" : "false")"
+                            @onclick="() => SelectStatusTab(tab.Value)">@tab.Label</button>
+                }
+            </div>
 
             <div class="mox-tablewrap">
-                <table class="mox-table">
+                <table class="mox-table nmb-list">
                     <thead>
                         <tr>
                             <th>
@@ -284,7 +303,7 @@
                         {
                             @for (var skeletonRow = 0; skeletonRow < 8; skeletonRow++)
                             {
-                                <tr>
+                                <tr class="nmb-loading">
                                     @for (var skeletonCell = 0; skeletonCell < 10; skeletonCell++)
                                     {
                                         <td><div class="mox-skel"></div></td>
@@ -328,14 +347,16 @@
                             @foreach (var order in pageOrders)
                             {
                                 <tr class="@(IsOrderSelected(order.Id) ? "is-selected" : null)">
-                                    <td>
-                                        <input class="mox-check" type="checkbox"
-                                               aria-label="@($"Select order {order.OrderNumber}")"
-                                               checked="@IsOrderSelected(order.Id)"
-                                               @onchange="() => ToggleOrderSelection(order)" />
+                                    <td class="nmb-pick">
+                                        <label>
+                                            <input class="mox-check" type="checkbox"
+                                                   aria-label="@($"Select order {order.OrderNumber}")"
+                                                   checked="@IsOrderSelected(order.Id)"
+                                                   @onchange="() => ToggleOrderSelection(order)" />
+                                        </label>
                                     </td>
-                                    <td>
-                                        <button type="button" class="mox-docnum" title="View this order"
+                                    <td class="nmb-ref">
+                                        <button type="button" class="mox-docnum nmb-opens" title="View this order"
                                                 @onclick="() => ViewOrder(order)">
                                             @order.OrderNumber
                                         </button>
@@ -344,24 +365,27 @@
                                             <span class="mox-sync-dot"></span>@(order.IsSynced ? "Synced" : order.IsPostingToSap ? "Posting" : "Queued")
                                         </span>
                                     </td>
-                                    <td>
+                                    <td class="nmb-title">
                                         <div class="mox-cust">
                                             <span class="mox-cust-name" title="@order.CardName">@order.CardName</span>
                                             <span class="mox-cust-meta">@order.CardCode@(GetLineCountSuffix(order))</span>
                                         </div>
                                     </td>
-                                    <td class="mox-when">
+                                    <td class="mox-when nmb-when">
                                         @order.OrderDate.ToString("dd MMM yyyy")
-                                        <span class="mox-when-at">@IAuditService.ToCAT(order.CreatedAt).ToString("HH:mm") CAT</span>
+                                        <span class="mox-when-at nmb-wide">@IAuditService.ToCAT(order.CreatedAt).ToString("HH:mm") CAT</span>
                                     </td>
-                                    <td class="mox-when">@(order.DeliveryDate?.ToString("dd MMM yyyy") ?? "—")</td>
-                                    <td>
+                                    <td class="mox-when nmb-note">
+                                    <span class="nmb-wide">@(order.DeliveryDate?.ToString("dd MMM yyyy") ?? "—")</span>
+                                    <span class="nmb-only">@(order.DeliveryDate is { } due ? $"Deliver {due:dd MMM}" : "No delivery date")</span>
+                                </td>
+                                    <td class="nmb-state">
                                         <span class="mox-status @GetStatusToneClass(order)">
                                             <span class="mox-dot"></span>@GetDisplayStatusName(order)
                                         </span>
                                     </td>
                                     <td><span class="mox-ccy">@order.Currency</span></td>
-                                    <td class="mox-num mox-total">@order.DocTotal.ToString("N2")</td>
+                                    <td class="mox-num mox-total nmb-figure"><span class="nmb-only">@order.Currency&nbsp;</span>@order.DocTotal.ToString("N2")</td>
                                     <td>
                                         <span class="@GetSapDocClass(order)">@GetSapDocLabel(order)</span>
                                         @if (GetOrderInvoiceDocNum(order) is int rowInvoiceDocNum)
@@ -511,16 +535,17 @@
                 </table>
             </div>
 
-            <div class="mox-foot">
-                <span class="mox-foot-range">@GetRangeLabel(filteredCount)</span>
+            <div class="mox-foot nmb-foot">
+                <span class="mox-foot-range nmb-wide">@GetRangeLabel(filteredCount)</span>
+                <span class="nmb-only">Page @_page of @GetVisiblePageCount()</span>
                 @if (!showAllHistory && orders != null)
                 {
-                    <span class="mox-foot-range">Last @RecentDays days and every open order.</span>
-                    <button type="button" class="mox-btn mox-btn-ghost mox-btn-sm" @onclick="LoadAllHistory">
+                    <span class="mox-foot-range nmb-wide">Last @RecentDays days and every open order.</span>
+                    <button type="button" class="mox-btn mox-btn-ghost mox-btn-sm nmb-wide" @onclick="LoadAllHistory">
                         Load older orders
                     </button>
                 }
-                <div class="mox-pagesize">
+                <div class="mox-pagesize nmb-wide">
                     <span>Rows</span>
                     <NocturneSelect Class="nsel-sm nsel-end nsel-up" Options="PageSizeSelectOptions"
                                     @bind-Value="_pageSize" OnChanged="OnFilterChanged"
@@ -531,7 +556,7 @@
                             disabled="@(_page <= 1)" @onclick="() => GoToPage(_page - 1)">
                         Previous
                     </button>
-                    <span class="mox-page-label">Page @_page of @GetVisiblePageCount()</span>
+                    <span class="mox-page-label nmb-wide">Page @_page of @GetVisiblePageCount()</span>
                     <button type="button" class="mox-btn mox-btn-secondary mox-btn-sm"
                             disabled="@(_page >= GetVisiblePageCount())" @onclick="() => GoToPage(_page + 1)">
                         Next
@@ -539,6 +564,31 @@
                 </div>
             </div>
 
+            @if (!showAllHistory && orders != null)
+            {
+                <div class="nmb-only">
+                    <div class="mox-older">
+                        <span>Last @RecentDays days and every open order.</span>
+                        <button type="button" class="mox-btn mox-btn-secondary" @onclick="LoadAllHistory">Load older orders</button>
+                    </div>
+                </div>
+            }
+
+            @if (SelectedOrderCount > 0)
+            {
+                <div class="nmb-only">
+                    <div class="nmb-actionbar">
+                        <div class="mox-pickbar">
+                            <span class="mox-selcount">@SelectedOrderCount selected</span>
+                            <button type="button" class="mox-btn mox-btn-ghost" @onclick="ClearSelection">Clear</button>
+                            <AuthorizeView Roles="Admin,Cashier,SalesRep" Context="phoneBulkApproveAccess">
+                                <button type="button" class="mox-btn mox-btn-primary nmb-cta" disabled="@(!CanBulkApprove)"
+                                        @onclick="BulkApproveSelected">@(isBulkApproving ? "Approving…" : "Approve")</button>
+                            </AuthorizeView>
+                        </div>
+                    </div>
+                </div>
+            }
         </section>
         }
     </div>
@@ -546,16 +596,22 @@
 
 @if (selectedOrder != null)
 {
-    <div class="mox-overlay">
+    <div class="mox-overlay nmb-overlay">
         <div class="mox-scrim" @onclick="ClearSelectedOrder"></div>
-        <aside class="mox-drawer" aria-label="Mobile order detail">
-            <div class="mox-drawer-head">
+        <aside class="mox-drawer nmb-drawer" aria-label="Mobile order detail">
+            <div class="mox-drawer-head nmb-drawer-head">
                 <h2 class="mox-drawer-title">
                     <i class="ph ph-device-mobile" aria-hidden="true"></i>
                     <span>@selectedOrder.OrderNumber</span>
                 </h2>
-                <span class="mox-status @GetSelectedOrderToneClass()">
+                <span class="mox-status nmb-wide @GetSelectedOrderToneClass()">
                     <span class="mox-dot"></span>@GetSelectedOrderStatusName()
+                </span>
+                <span class="nmb-only">
+                    <span class="nmb-tools">
+                        <button type="button" class="mox-btn mox-btn-ghost" disabled="@isGeneratingOrderPdf"
+                                @onclick="CreateSelectedOrderPdfAsync">@(isGeneratingOrderPdf ? "Creating…" : "PDF")</button>
+                    </span>
                 </span>
                 <button type="button" class="mox-iconbtn" title="Close" aria-label="Close"
                         @onclick="ClearSelectedOrder">
@@ -563,9 +619,20 @@
                 </button>
             </div>
 
-            <div class="mox-drawer-body">
-                <div class="mox-grid">
-                    <div>
+            <div class="mox-drawer-body nmb-drawer-body">
+                <div class="nmb-only">
+                    <div class="nmb-lead">
+                        <span class="mox-status @GetSelectedOrderToneClass()">
+                            <span class="mox-dot"></span>@GetSelectedOrderStatusName()
+                        </span>
+                        <div class="nmb-lead-total">@selectedOrder.Currency @selectedOrder.DocTotal.ToString("N2")</div>
+                        <div class="nmb-lead-name">@selectedOrder.CardName</div>
+                        <div class="nmb-lead-code">@selectedOrder.CardCode</div>
+                    </div>
+                </div>
+
+                <div class="mox-grid nmb-facts">
+                    <div class="nmb-wide">
                         <div class="mox-dt">Customer</div>
                         <div class="mox-dd">@selectedOrder.CardCode — @selectedOrder.CardName</div>
                     </div>
@@ -581,7 +648,7 @@
                         <div class="mox-dt">Delivery date</div>
                         <div class="mox-dd">@(selectedOrder.DeliveryDate?.ToString("dd MMM yyyy") ?? "Not set")</div>
                     </div>
-                    <div>
+                    <div class="nmb-wide">
                         <div class="mox-dt">Currency</div>
                         <div class="mox-dd">@selectedOrder.Currency</div>
                     </div>
@@ -722,45 +789,47 @@
                                 <span class="mox-pill">@FormatOrderItemCount(selectedOrder)</span>
                             </div>
                         </div>
-                        <table class="mox-lines">
-                            <thead>
-                                <tr>
-                                    <th>Item</th>
-                                    <th>Description</th>
-                                    <th class="mox-num">Qty</th>
-                                    <th>UoM</th>
-                                    <th class="mox-num">Unit price</th>
-                                    <th class="mox-num">Total</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var line in selectedOrder.Lines)
-                                {
+                        <div class="mox-linescroll nmb-lines">
+                            <table class="mox-lines nmb-list">
+                                <thead>
                                     <tr>
-                                        <td><span class="mox-item">@line.ItemCode</span></td>
-                                        <td>@line.ItemDescription</td>
-                                        <td class="mox-num">@QuantityDisplay.Format(line.Quantity, line.UoMCode)</td>
-                                        <td>@(string.IsNullOrWhiteSpace(line.UoMCode) ? "-" : line.UoMCode)</td>
-                                        <td class="mox-num">@line.UnitPrice.ToString("N2")</td>
-                                        <td class="mox-num">@line.LineTotal.ToString("N2")</td>
+                                        <th>Item</th>
+                                        <th>Description</th>
+                                        <th class="mox-num">Qty</th>
+                                        <th>UoM</th>
+                                        <th class="mox-num">Unit price</th>
+                                        <th class="mox-num">Total</th>
                                     </tr>
-                                }
-                            </tbody>
-                            <tfoot>
-                                <tr>
-                                    <td colspan="5" class="mox-num">Item count</td>
-                                    <td class="mox-num">@FormatOrderItemCount(selectedOrder)</td>
-                                </tr>
-                                <tr>
-                                    <td colspan="5" class="mox-num">Subtotal</td>
-                                    <td class="mox-num">@selectedOrder.SubTotal.ToString("N2")</td>
-                                </tr>
-                                <tr>
-                                    <td colspan="5" class="mox-num">Tax</td>
-                                    <td class="mox-num">@selectedOrder.TaxAmount.ToString("N2")</td>
-                                </tr>
-                            </tfoot>
-                        </table>
+                                </thead>
+                                <tbody>
+                                    @foreach (var line in selectedOrder.Lines)
+                                    {
+                                        <tr>
+                                            <td class="nmb-ref"><span class="mox-item">@line.ItemCode</span></td>
+                                            <td class="nmb-title">@line.ItemDescription</td>
+                                            <td class="mox-num nmb-when">@QuantityDisplay.Format(line.Quantity, line.UoMCode)<span class="nmb-only">&nbsp;at @line.UnitPrice.ToString("N2")</span></td>
+                                            <td>@(string.IsNullOrWhiteSpace(line.UoMCode) ? "-" : line.UoMCode)</td>
+                                            <td class="mox-num">@line.UnitPrice.ToString("N2")</td>
+                                            <td class="mox-num nmb-figure">@line.LineTotal.ToString("N2")</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                                <tfoot>
+                                    <tr>
+                                        <td colspan="5" class="mox-num">Item count</td>
+                                        <td class="mox-num">@FormatOrderItemCount(selectedOrder)</td>
+                                    </tr>
+                                    <tr>
+                                        <td colspan="5" class="mox-num">Subtotal</td>
+                                        <td class="mox-num">@selectedOrder.SubTotal.ToString("N2")</td>
+                                    </tr>
+                                    <tr>
+                                        <td colspan="5" class="mox-num">Tax</td>
+                                        <td class="mox-num">@selectedOrder.TaxAmount.ToString("N2")</td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
                     </div>
 
                     <div class="mox-grand">
@@ -768,10 +837,67 @@
                         <span class="mox-grand-value">@selectedOrder.Currency @selectedOrder.DocTotal.ToString("N2")</span>
                     </div>
                 }
+
+                @* What the row's own buttons offer on a desktop and the foot has no room for, under
+                   the same roles. *@
+                @{
+                    var openOrder = GetSelectedOrderListState() ?? selectedOrder;
+                    var openOrderBusy = IsOrderActionBusy(openOrder.Id);
+                }
+                <div class="nmb-only">
+                    <div class="nmb-more">
+                        @if (CanViewSelectedOrderPod())
+                        {
+                            <button type="button" class="mox-btn mox-btn-secondary" @onclick="NavigateToSelectedOrderPod">View POD</button>
+                        }
+                        @if (openOrder.Status == SalesOrderStatus.Approved && openOrder.InvoiceId == null && !IsOrderInvoiced(openOrder))
+                        {
+                            <AuthorizeView Roles="Admin,Cashier" Context="phoneConvertAccess">
+                                <button type="button" class="mox-btn mox-btn-secondary" disabled="@openOrderBusy"
+                                        @onclick="() => ConvertToInvoice(openOrder)">Convert to invoice</button>
+                            </AuthorizeView>
+                        }
+                        @if (!openOrder.IsSynced)
+                        {
+                            <AuthorizeView Roles="Admin,Cashier,SalesRep" Context="phoneStatusAccess">
+                                @if (SalesOrderActions.CanCancel(openOrder))
+                                {
+                                    <button type="button" class="mox-btn mox-btn-secondary" disabled="@openOrderBusy"
+                                            @onclick="() => CancelOrder(openOrder.Id)">Cancel order</button>
+                                }
+                                @if (SalesOrderActions.CanRestoreToDraft(openOrder))
+                                {
+                                    <button type="button" class="mox-btn mox-btn-secondary" disabled="@openOrderBusy"
+                                            @onclick="() => RestoreOrderToDraft(openOrder.Id)">Back to draft</button>
+                                }
+                            </AuthorizeView>
+                            <AuthorizeView Roles="Admin" Context="phoneDeleteAccess">
+                                @if (SalesOrderActions.CanDelete(openOrder))
+                                {
+                                    @if (deleteAskedFor == openOrder.Id)
+                                    {
+                                        <div class="nmb-ask" role="group" aria-label="Confirm delete">
+                                            <p>Delete @openOrder.OrderNumber? It cannot be brought back.</p>
+                                            <button type="button" class="mox-btn mox-btn-secondary" disabled="@openOrderBusy"
+                                                    @onclick="() => deleteAskedFor = null">Keep it</button>
+                                            <button type="button" class="mox-btn mox-btn-bad" disabled="@openOrderBusy"
+                                                    @onclick="() => DeleteOrder(openOrder.Id)">Delete order</button>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <button type="button" class="mox-btn mox-btn-bad" disabled="@openOrderBusy"
+                                                @onclick="() => deleteAskedFor = openOrder.Id">Delete order</button>
+                                    }
+                                }
+                            </AuthorizeView>
+                        }
+                    </div>
+                </div>
             </div>
 
-            <div class="mox-drawer-foot">
-                <button type="button" class="mox-btn mox-btn-secondary" disabled="@isGeneratingOrderPdf"
+            <div class="mox-drawer-foot nmb-drawer-foot">
+                <button type="button" class="mox-btn mox-btn-secondary nmb-wide" disabled="@isGeneratingOrderPdf"
                         @onclick="CreateSelectedOrderPdfAsync">
                     @if (isGeneratingOrderPdf)
                     {
@@ -785,7 +911,7 @@
                 </button>
                 @if (CanViewSelectedOrderPod())
                 {
-                    <button type="button" class="mox-btn mox-btn-secondary" @onclick="NavigateToSelectedOrderPod">
+                    <button type="button" class="mox-btn mox-btn-secondary nmb-wide" @onclick="NavigateToSelectedOrderPod">
                         View POD
                     </button>
                 }
@@ -802,7 +928,7 @@
                     </AuthorizeView>
                     <AuthorizeView Roles="Admin,Cashier,SalesRep" Context="drawerApproveAccess">
                         <Authorized>
-                            <button type="button" class="mox-btn mox-btn-primary"
+                            <button type="button" class="mox-btn mox-btn-primary nmb-cta"
                                     disabled="@IsOrderActionBusy(selectedOrder.Id)"
                                     @onclick="() => ApproveOrder(selectedOrder.Id)">
                                 @if (IsOrderActionBusy(selectedOrder.Id, OrderActionType.Approve))
@@ -822,7 +948,7 @@
                 {
                     <AuthorizeView Roles="Admin,Cashier,SalesRep" Context="drawerPostAccess">
                         <Authorized>
-                            <button type="button" class="mox-btn mox-btn-primary"
+                            <button type="button" class="mox-btn mox-btn-primary nmb-cta"
                                     disabled="@IsOrderActionBusy(selectedOrder.Id)"
                                     @onclick="() => PostOrderToSAP(selectedOrder.Id)">
                                 @if (IsOrderActionBusy(selectedOrder.Id, OrderActionType.PostToSap))
@@ -838,7 +964,7 @@
                         </Authorized>
                     </AuthorizeView>
                 }
-                <button type="button" class="mox-btn mox-btn-ghost" @onclick="ClearSelectedOrder">Close</button>
+                <button type="button" class="mox-btn mox-btn-ghost nmb-wide" @onclick="ClearSelectedOrder">Close</button>
             </div>
         </aside>
     </div>
@@ -846,7 +972,7 @@
 
 @if (showPurchaseOrderViewer)
 {
-    <div class="mox-overlay">
+    <div class="mox-overlay nmb-overlay">
         <div class="mox-viewer-wrap" @onclick="ClosePurchaseOrderViewer">
             <div class="mox-viewer" @onclick:stopPropagation>
                 <div class="mox-viewer-head">
@@ -887,6 +1013,7 @@
     private int _pageSize = 10;
     private int _page = 1;
     private bool showFilters;
+    private int? deleteAskedFor;
     private bool isExporting;
     private bool isBulkApproving;
     private readonly HashSet<int> selectedOrderIds = new();
@@ -1489,6 +1616,7 @@
 
         await ClosePurchaseOrderViewer();
         selectedOrder = order;
+        deleteAskedFor = null;
         StateHasChanged();
 
         try
@@ -1526,6 +1654,7 @@
     {
         await ClosePurchaseOrderViewer();
         selectedOrder = null;
+        deleteAskedFor = null;
         purchaseOrderAttachments.Clear();
         purchaseOrderAttachmentError = null;
         isLoadingPurchaseOrderAttachments = false;
@@ -2440,6 +2569,11 @@
             if (invoice != null)
             {
                 Snackbar.Add($"Order {order.OrderNumber} converted to Invoice #{invoice.DocNum} successfully!", Severity.Success);
+                if (selectedOrder?.Id == order.Id)
+                {
+                    await ClearSelectedOrder();
+                }
+
                 await LoadOrders();
             }
             else
@@ -2752,10 +2886,6 @@
 
     /// <summary>The most orders one export reads, the API's page limit.</summary>
     private const int ExportRowLimit = 10000;
-
-    private string ExportLabel => SelectedOrderCount > 0
-        ? $"Export {SelectedOrderCount} to Excel"
-        : "Export to Excel";
 
     /// <summary>
     /// The design exports the selection when there is one and everything the

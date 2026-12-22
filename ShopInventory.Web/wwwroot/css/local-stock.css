@@ -1246,3 +1246,120 @@
         font-size: 16px;
     }
 }
+
+/* ── Phone ─────────────────────────────────────────────────────────────
+   The shared pieces are in nocturne-mobile.css (nmb-); this is what only this page has. */
+
+@media (max-width: 699.98px) {
+    .lst .lst-q-good,
+    .lst .lst-adj-up { --nmb-tone: var(--noct-fam-good); }
+    .lst .lst-q-info { --nmb-tone: var(--noct-fam-info); }
+    .lst .lst-q-warn,
+    .lst .lst-held { --nmb-tone: var(--noct-fam-warn); }
+    .lst .lst-q-bad,
+    .lst .lst-adj-down { --nmb-tone: var(--noct-fam-bad); }
+    .lst .lst-adj-nil { --nmb-tone: var(--lst-faint); }
+
+    .lst-head-meta {
+        gap: 8px;
+    }
+
+    .lst-head-meta .lst-btn svg {
+        display: none;
+    }
+
+    .lst .lst-stat-num {
+        margin-top: 2px;
+        font-size: 22px;
+    }
+
+    .lst-stat-head {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .lst-stat-rule,
+    .lst-stat-sub {
+        display: none;
+    }
+
+    .lst-panel-head {
+        gap: 4px 10px;
+        padding: 12px 14px 8px;
+    }
+
+    .lst-panel .nfs-bar {
+        padding: 0 14px 12px;
+    }
+
+    .lst-filters .lst-btn {
+        width: 100%;
+    }
+
+    .lst .lst-chip {
+        min-height: 36px;
+        font-size: 13px;
+    }
+
+    .lst-msg,
+    .lst-track {
+        margin-inline: 14px;
+    }
+
+    .lst-track {
+        padding: 12px;
+    }
+
+    .lst .lst-track-remove {
+        width: 44px;
+        height: 44px;
+        margin: -5px -6px -5px 0;
+    }
+
+    .lst-track-actions .lst-btn {
+        flex: 1;
+    }
+
+    .lst-track-note,
+    .lst-track-head p {
+        font-size: 13px;
+    }
+
+    /* The page draws its own headings inside each cell below 1040px, in an order of its own. */
+    .lst-grid.nmb-figures .lst-row > * {
+        order: 0;
+        flex: none;
+        margin: 0;
+    }
+
+    .lst-grid.nmb-figures .lst-rl {
+        display: block;
+        margin: 0;
+        font-size: 12px;
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--lst-mute-3);
+    }
+
+    .lst-grid.nmb-figures .lst-row-open .lst-batches::after {
+        content: " \203A";
+        display: inline-block;
+        margin-left: 6px;
+        color: var(--lst-accent-text);
+        font-weight: 600;
+    }
+
+    .lst-grid.nmb-figures .lst-row-on .lst-batches::after {
+        transform: rotate(90deg);
+    }
+
+    .lst-grid.nmb-figures .lst-row-batch .lst-batch-id {
+        font-size: 14px;
+        font-weight: 400;
+    }
+
+    .lst-grid.nmb-figures .lst-row-batch {
+        background: var(--lst-hover);
+    }
+}

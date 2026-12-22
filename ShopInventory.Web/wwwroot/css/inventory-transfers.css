@@ -1513,3 +1513,222 @@
         padding-right: .85rem;
     }
 }
+
+/* ── Phone ───────────────────────────────────────────────────────────────
+   The shared pieces are in nocturne-mobile.css (nmb-). What is here is what
+   only this page has: a route for a title, and tabs over three lists. */
+
+@media (min-width: 700px) {
+    /* Always in the page, for a phone's filter sheet; the toolbar's button folds it. */
+    .itx-filters.is-folded {
+        display: none;
+    }
+}
+
+@media (max-width: 699.98px) {
+    .itx.nmb-page {
+        padding-block: 0;
+        background: none;
+    }
+
+    .itx-head {
+        gap: 0;
+        margin-bottom: 8px;
+    }
+
+    .itx-head h1 {
+        margin: 0;
+        font-size: 22px;
+    }
+
+    .itx-tabs {
+        margin-bottom: 12px;
+        scrollbar-width: none;
+    }
+
+    .itx-tab {
+        flex: 1 0 auto;
+        justify-content: center;
+        min-height: 44px;
+        padding: 0 10px;
+        font-size: 14px;
+        gap: 6px;
+    }
+
+    .itx-tab.active::after {
+        inset-inline: 10px;
+    }
+
+    .itx .nfs-bar {
+        margin-bottom: 12px;
+    }
+
+    .itx-field > label {
+        font-size: 13px;
+    }
+
+    .itx-alert > button {
+        margin: -.65rem -.6rem -.65rem 0;
+    }
+
+    .itx-summary {
+        gap: 4px 20px;
+        padding: 12px 14px;
+    }
+
+    .itx-summary-k {
+        font-size: 12px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .itx-summary-range,
+    .itx-summary-v .itx-summary-scope {
+        font-size: 12px;
+    }
+
+    .itx-summary-v {
+        font-size: 20px;
+    }
+
+    .itx-meta {
+        padding: 8px 14px;
+    }
+
+    .itx-meta .itx-spacer {
+        display: none;
+    }
+
+    .itx-meta > button {
+        flex: 1;
+    }
+
+    .itx-tablewrap {
+        overflow: visible;
+    }
+
+    .itx-table .itx-route {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 6px;
+    }
+
+    .itx-table .itx-dest {
+        flex: 1 1 90px;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        color: var(--itx-ink);
+        font-size: 14px;
+    }
+
+    .itx-wh {
+        font-size: 13px;
+    }
+
+    .itx-table .itx-wh.count {
+        padding: 0;
+        min-width: 0;
+        background: none;
+        font: inherit;
+    }
+
+    .itx-table .nmb-figure {
+        font-weight: 500;
+    }
+
+    .itx-status {
+        font-size: 13px;
+    }
+
+    .itx-due-note {
+        display: inline;
+        font-size: inherit;
+    }
+
+    .itx-foot > :first-child {
+        min-width: 0;
+    }
+
+    .itx-foot .itx-foot-actions {
+        flex-wrap: nowrap;
+    }
+
+    /* The drawer: number and route on one line, what is in it below. */
+    .itx-drawer .itx-drawer-head > :first-child {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 2px 10px;
+        padding: 4px 0;
+    }
+
+    .itx-drawer-head h5 {
+        font-size: 18px;
+        font-weight: 600;
+    }
+
+    .itx-drawer-route {
+        flex-wrap: wrap;
+        gap: 4px 6px;
+        margin: 0;
+    }
+
+    .itx-grid.nmb-facts .span-2 {
+        grid-column: 1 / -1;
+    }
+
+    .itx-grid .k,
+    .itx-section {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .itx-grid .v {
+        font-size: 15px;
+    }
+
+    .itx-label,
+    .itx-note,
+    .itx-loading {
+        font-size: 13px;
+    }
+
+    .itx-stagelist,
+    .itx-stage {
+        font-size: 14px;
+    }
+
+    .itx-stagelist .itx-stage-roles,
+    .itx-lines .muted,
+    .itx-lines .itx-short {
+        font-size: 13px;
+        font-weight: 400;
+    }
+
+    /* Quantity and its unit stay together at the right, however far the name wraps;
+       the warehouses appear only on a line that is not the drawer's own route. */
+    .itx-drawer .itx-lines.nmb-list:not(.nmb-entry) > tbody > tr {
+        grid-template-areas:
+            "title figure"
+            "title when"
+            "ref state"
+            "note note";
+        grid-template-rows: auto 1fr;
+        align-items: start;
+    }
+
+    .itx-drawer .itx-lines .itx-qty-input {
+        width: 104px;
+    }
+
+    .itx-drawer .itx-lines .nmb-kv .itx-wh {
+        padding-block: 0;
+    }
+
+    .itx-actions > button {
+        flex: 1;
+        justify-content: center;
+    }
+}

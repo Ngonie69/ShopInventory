@@ -21,11 +21,11 @@
    Built on the dashboard kit plus stock-in-hand.css. Drawn in the "Dispatch & Shop Stock
    Dashboards" design canvas (2026-11-18). *@
 
-<div class="dsh sih">
+<div class="dsh sih nmb-page nmb-titled">
 
-    <header class="dsh-head">
+    <header class="dsh-head nmb-head">
         <div class="dsh-head-inner">
-            <nav class="dsh-crumbs" aria-label="Breadcrumb">
+            <nav class="dsh-crumbs nmb-wide" aria-label="Breadcrumb">
                 <span>Inventory</span>
                 <span class="dsh-crumb-sep" aria-hidden="true">/</span>
                 <span class="dsh-crumb-now" aria-current="page">Stock in hand</span>
@@ -65,13 +65,13 @@
         </div>
     </header>
 
-    <div class="dsh-body">
+    <div class="dsh-body nmb-body">
 
-        <section class="dsh-hero">
+        <section class="dsh-hero nmb-name">
             <div>
-                <div class="dsh-kicker">@WarehouseLabel</div>
+                <div class="dsh-kicker nmb-wide">@WarehouseLabel</div>
                 <h1>Stock in hand</h1>
-                <p>
+                <p class="nmb-wide">
                     What the warehouse held at any moment: right now, at this morning's opening, at last
                     night's close, or any time you pick.
                 </p>
@@ -216,7 +216,7 @@
                 </div>
             </div>
 
-            <section class="dsh-stats rdb-stats-4" aria-label="Summary">
+            <section class="dsh-stats rdb-stats-4 nmb-stats" aria-label="Summary">
                 @foreach (var figure in Summary)
                 {
                     <StatCard Label="@figure.Label"
@@ -244,7 +244,7 @@
                             <input type="text" placeholder="Item name or code" value="@search"
                                    @oninput="e => search = e.Value?.ToString() ?? string.Empty" />
                         </label>
-                        <div class="sih-chips" role="group" aria-label="Show">
+                        <div class="sih-chips nmb-chips" role="group" aria-label="Show">
                             @foreach (var filter in Filters)
                             {
                                 var isOn = ActiveView == filter.Key;
@@ -278,7 +278,7 @@
                     else
                     {
                         <div class="dsh-scroll">
-                            <table class="dsh-table sih-table">
+                            <table class="dsh-table sih-table nmb-list nmb-figures">
                                 <thead>
                                     <tr>
                                         <th scope="col">Item</th>
@@ -301,24 +301,24 @@
                                     {
                                         var isSelected = string.Equals(row.Code, selectedCode, StringComparison.OrdinalIgnoreCase);
                                         <tr class="@(isSelected ? "is-on" : null)" @key="row.Code">
-                                            <td>
-                                                <button type="button" class="sih-item" aria-pressed="@(isSelected ? "true" : "false")"
-                                                        @onclick="() => SelectAsync(row.Code)">
+                                            <td class="nmb-title">
+                                                <button type="button" class="sih-item nmb-opens" aria-pressed="@(isSelected ? "true" : "false")"
+                                                        @onclick="() => OpenItemAsync(row.Code)">
                                                     <span class="sih-item-name">@row.Name</span>
                                                     <span class="sih-item-code">@row.Code@(string.IsNullOrWhiteSpace(row.UoM) ? null : $" · {row.UoM}")</span>
                                                 </button>
                                             </td>
                                             @if (mode == Moment.Now)
                                             {
-                                                <td class="dsh-money @(row.Now <= 0 ? "sih-neg" : null)">@Qty(row.Now)</td>
-                                                <td class="dsh-money sih-mute">@(row.Committed == 0 ? "—" : Qty(row.Committed))</td>
-                                                <td class="dsh-money @(row.Free < 0 ? "sih-neg sih-strong" : null)">@Qty(row.Free)</td>
+                                                <td class="dsh-money sih-onhand nmb-kv @(row.Now <= 0 ? "sih-neg" : null)" data-label="On hand">@Qty(row.Now)</td>
+                                                <td class="dsh-money sih-mute nmb-kv" data-label="Committed">@(row.Committed == 0 ? "—" : Qty(row.Committed))</td>
+                                                <td class="dsh-money nmb-kv @(row.Free < 0 ? "sih-neg sih-strong" : null)" data-label="Free to sell">@Qty(row.Free)</td>
                                             }
                                             else
                                             {
-                                                <td class="dsh-money @(row.Then <= 0 ? "sih-neg" : "sih-strong")">@Qty(row.Then)</td>
-                                                <td class="dsh-money @(row.Now <= 0 ? "sih-neg" : null)">@Qty(row.Now)</td>
-                                                <td class="dsh-money @ChangeClass(row.Change)">@Signed(row.Change)</td>
+                                                <td class="dsh-money nmb-kv @(row.Then <= 0 ? "sih-neg" : "sih-strong")" data-label="At @MomentShort">@Qty(row.Then)</td>
+                                                <td class="dsh-money nmb-kv @(row.Now <= 0 ? "sih-neg" : null)" data-label="Now">@Qty(row.Now)</td>
+                                                <td class="dsh-money nmb-kv @ChangeClass(row.Change)" data-label="Change">@Signed(row.Change)</td>
                                             }
                                         </tr>
                                     }
@@ -329,7 +329,13 @@
                     <p class="rdb-note">Each quantity is in the item's own unit, so there is no total across items.</p>
                 </section>
 
-                <aside class="dsh-panel sih-detail" aria-labelledby="sih-detail-heading">
+                <aside class="dsh-panel sih-detail nmb-side @(detailOpen && selected is not null ? "is-open" : null)" aria-labelledby="sih-detail-heading">
+                    <div class="nmb-only nmb-side-head">
+                        <span>Movements</span>
+                        <button type="button" aria-label="Close" @onclick="() => detailOpen = false">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+                        </button>
+                    </div>
                     @if (selected is null)
                     {
                         <header class="dsh-panel-head">

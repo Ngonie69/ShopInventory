@@ -34,14 +34,14 @@
    1000px the same markup re-lays as a labelled card — which a table element
    cannot do at all. *@
 
-<div class="qtn">
+<div class="qtn nmb-page">
 
-    <header class="qtn-head">
+    <header class="qtn-head nmb-head">
         <div class="qtn-head-inner">
             <div class="qtn-titles">
-                <div class="qtn-kicker">Sales workspace · Quotations</div>
+                <div class="qtn-kicker nmb-wide">Sales workspace · Quotations</div>
                 <h1>Quotations</h1>
-                <p class="qtn-lede">@LedeText</p>
+                <p class="qtn-lede nmb-wide">@LedeText</p>
             </div>
             <div class="qtn-head-actions">
                 <button type="button" class="qtn-btn" disabled="@(isExporting || IsFirstLoad)"
@@ -59,15 +59,17 @@
                 </button>
                 @* A manager reads quotations here; raising, repricing, approving and converting them stay with the quotation roles. *@
                 <AuthorizeView Roles="@UserRoles.QuotationRoles" Context="createAccess">
-                    <a class="qtn-btn qtn-btn-primary" href="/quotations/create">
-                        <i class="ph ph-plus" aria-hidden="true"></i>New quotation
-                    </a>
+                    <div class="nmb-actionbar">
+                        <a class="qtn-btn qtn-btn-primary nmb-cta" href="/quotations/create">
+                            <i class="ph ph-plus" aria-hidden="true"></i>New quotation
+                        </a>
+                    </div>
                 </AuthorizeView>
             </div>
         </div>
     </header>
 
-    <div class="qtn-body">
+    <div class="qtn-body nmb-body">
 
         @if (!string.IsNullOrEmpty(errorMessage))
         {
@@ -86,7 +88,7 @@
         @* The five figures are the status filter as well as the count: the
            pressed one narrows the list below, and picking an exact status from
            the filter bar releases it. *@
-        <section class="qtn-stats" aria-label="Quotations by status">
+        <section class="qtn-stats nmb-wide" aria-label="Quotations by status">
             @foreach (var card in StatCards())
             {
                 <button type="button" class="qtn-stat @(bucket == card.Key ? "qtn-stat-on" : "")"
@@ -103,6 +105,18 @@
             }
         </section>
 
+        <NocturneFilterSheet Title="Filter quotations" ApplyText="Show quotations" @bind-Open="filtersOpen"
+                             ActiveCount="ActiveFilterCount" Busy="isLoading"
+                             OnApply="ApplyFilter" OnClear="ClearFilter">
+            <Lead>
+                <div class="nfs-search">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg>
+                    <input class="nfs-search-input" type="search" placeholder="Customer code or name" aria-label="Customer code or name"
+                           autocomplete="off" enterkeyhint="search"
+                           @bind="customerFilter" @bind:event="oninput" @onkeydown="HandleFilterKeyDown" />
+                </div>
+            </Lead>
+            <ChildContent>
         <section class="qtn-filters" aria-label="Filters">
             <div class="qtn-field">
                 <span class="qtn-label">Data source</span>
@@ -120,9 +134,9 @@
                 </div>
             </div>
 
-            <div class="qtn-filter-rule" aria-hidden="true"></div>
+            <div class="qtn-filter-rule nmb-wide" aria-hidden="true"></div>
 
-            <div class="qtn-field qtn-field-grow">
+            <div class="qtn-field qtn-field-grow nmb-wide">
                 <label class="qtn-label" for="qtn-f-customer">Customer</label>
                 <span class="qtn-input-icon">
                     <i class="ph ph-buildings" aria-hidden="true"></i>
@@ -139,17 +153,17 @@
                                 AriaLabel="Filter by status" Placeholder="All statuses" />
             </div>
 
-            <div class="qtn-field" style="width:150px">
+            <div class="qtn-field nmb-half" style="width:150px">
                 <label class="qtn-label" for="qtn-f-from">Issued from</label>
                 <NocturneDateField Id="qtn-f-from" @bind-Date="fromDate" />
             </div>
 
-            <div class="qtn-field" style="width:150px">
+            <div class="qtn-field nmb-half" style="width:150px">
                 <label class="qtn-label" for="qtn-f-to">Issued to</label>
                 <NocturneDateField Id="qtn-f-to" @bind-Date="toDate" />
             </div>
 
-            <div class="qtn-filter-actions">
+            <div class="qtn-filter-actions nmb-wide">
                 <button type="button" class="qtn-btn qtn-btn-primary" disabled="@isLoading" @onclick="ApplyFilter">
                     @if (isLoading)
                     {
@@ -167,6 +181,16 @@
                 </button>
             </div>
         </section>
+            </ChildContent>
+        </NocturneFilterSheet>
+
+        <div class="nmb-tabs" role="group" aria-label="Status">
+            @foreach (var card in StatCards())
+            {
+                <button type="button" aria-pressed="@(bucket == card.Key ? "true" : "false")"
+                        @onclick="() => SelectBucket(card.Key)">@(card.Key == "all" ? "All" : card.Label) @card.Value</button>
+            }
+        </div>
 
         @{
             var rows = Filtered;
@@ -183,7 +207,7 @@
             }
 
             <div class="qtn-card-head">
-                <h2>All quotations</h2>
+                <h2 class="nmb-wide">All quotations</h2>
                 <span class="qtn-source-tag">@(dataSource == "sap" ? "SAP" : "LOCAL")</span>
                 <span class="qtn-range">@RangeLabel(rows.Count, page)</span>
                 <div class="qtn-card-tools">
@@ -199,7 +223,7 @@
             </div>
 
             <div class="qtn-scroll">
-                <div class="qtn-grid" role="table" aria-label="Quotations">
+                <div class="qtn-grid nmb-list" role="table" aria-label="Quotations">
                     <div class="qtn-thead" role="row">
                         <span role="columnheader">Quote</span>
                         <span role="columnheader">Customer</span>
@@ -214,7 +238,7 @@
                     {
                         @for (var skeletonRow = 0; skeletonRow < 8; skeletonRow++)
                         {
-                            <div class="qtn-row" role="row">
+                            <div class="qtn-row nmb-row nmb-loading" role="row">
                                 @for (var skeletonCell = 0; skeletonCell < 7; skeletonCell++)
                                 {
                                     <span role="cell"><span class="qtn-skel"></span></span>
@@ -226,25 +250,33 @@
                     {
                         @foreach (var quotation in rows.Skip((page - 1) * pageSize).Take(pageSize))
                         {
-                            <div class="qtn-row" role="row" @key="quotation.Id"
+                            <div class="qtn-row nmb-row" role="row" @key="quotation.Id"
                                  @onclick="() => ViewQuotation(quotation)">
-                                <span class="qtn-quote" role="cell">@quotation.QuotationNumber</span>
-                                <span class="qtn-cust" role="cell">
+                                <span class="qtn-quote nmb-ref" role="cell">
+                                    @* The row opens itself on a click; on a phone this is what says so. *@
+                                    <span class="nmb-only"><button type="button" class="qtn-open nmb-opens">@quotation.QuotationNumber</button></span>
+                                    <span class="nmb-wide">@quotation.QuotationNumber</span>
+                                </span>
+                                <span class="qtn-cust nmb-title" role="cell">
                                     <span class="qtn-cust-name">@(quotation.CardName ?? quotation.CardCode)</span>
                                     <span class="qtn-cust-code">@quotation.CardCode</span>
                                 </span>
-                                <span class="qtn-date" role="cell">
-                                    <span class="qtn-rl">Issued</span>@quotation.QuotationDate.ToString("dd MMM yyyy")
+                                <span class="qtn-date nmb-when" role="cell">
+                                    <span class="qtn-rl nmb-wide">Issued</span>@quotation.QuotationDate.ToString("dd MMM yyyy")
                                 </span>
-                                <span class="qtn-valid @ValidClass(quotation)" role="cell">
-                                    <span class="qtn-rl">Valid until</span>
+                                <span class="qtn-valid nmb-note @ValidClass(quotation)" role="cell">
+                                    <span class="qtn-rl nmb-wide">Valid until</span>
+                                    @if (quotation.ValidUntil.HasValue)
+                                    {
+                                        <span class="nmb-only">Until&nbsp;</span>
+                                    }
                                     @(quotation.ValidUntil?.ToString("dd MMM yyyy") ?? "—")
                                 </span>
-                                <span class="qtn-cell-status" role="cell">
+                                <span class="qtn-cell-status nmb-state" role="cell">
                                     <span class="qtn-badge @StatusBadgeClass(quotation)">@quotation.StatusName</span>
                                 </span>
-                                <span class="qtn-total qtn-num" role="cell">
-                                    <span class="qtn-rl">Total</span>@quotation.DocTotal.ToString("N2")<span
+                                <span class="qtn-total qtn-num nmb-figure" role="cell">
+                                    <span class="qtn-rl nmb-wide">Total</span>@quotation.DocTotal.ToString("N2")<span
                                         class="qtn-ccy">@(quotation.Currency ?? "USD")</span>
                                 </span>
                                 <span class="qtn-rowactions" role="cell">
@@ -367,8 +399,9 @@
 
             @if (rows.Count > 0)
             {
-                <div class="qtn-foot">
-                    <label class="qtn-per">
+                <div class="qtn-foot nmb-foot">
+                    <span class="nmb-only">@RangeLabel(rows.Count, page)</span>
+                    <label class="qtn-per nmb-wide">
                         <span>Rows</span>
                         <NocturneSelect Class="nsel-sm nsel-up" Options="PageSizeSelectOptions"
                                         @bind-Value="pageSize" OnChanged="ResetPage"
@@ -386,18 +419,19 @@
                         {
                             if (slot is null)
                             {
-                                <span class="qtn-gap" aria-hidden="true">…</span>
+                                <span class="qtn-gap nmb-wide" aria-hidden="true">…</span>
                             }
                             else
                             {
                                 var number = slot.Value;
-                                <button type="button" class="qtn-page @(number == page ? "qtn-page-on" : "")"
+                                <button type="button" class="qtn-page nmb-wide @(number == page ? "qtn-page-on" : "")"
                                         aria-current="@(number == page ? "page" : null)" aria-label="Page @number"
                                         @onclick="() => GoToPage(number)">
                                     @number
                                 </button>
                             }
                         }
+                        <span class="nmb-only">Page @(page) / @(pages)</span>
                         <button type="button" class="qtn-step" title="Next page" aria-label="Next page"
                                 disabled="@(page >= pages)" @onclick="() => GoToPage(page + 1)">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
@@ -418,18 +452,29 @@
     var quotation = selectedQuotation;
     var isConverting = convertingQuotationId == quotation.Id;
 
-    <div class="qtn-overlay">
+    <div class="qtn-overlay nmb-overlay">
         <div class="qtn-scrim" @onclick="CloseDrawer"></div>
-        <aside class="qtn-drawer" aria-label="Quotation details">
-            <div class="qtn-drawer-head">
+        <aside class="qtn-drawer nmb-drawer" aria-label="Quotation details">
+            <div class="qtn-drawer-head nmb-drawer-head">
                 <div class="qtn-drawer-titles">
-                    <div class="qtn-kicker">Quotation</div>
+                    <div class="qtn-kicker nmb-wide">Quotation</div>
                     <h2>@quotation.QuotationNumber</h2>
-                    <div class="qtn-drawer-sub">
+                    <div class="qtn-drawer-sub nmb-wide">
                         @(quotation.CardName ?? quotation.CardCode) ·
                         @quotation.Currency @quotation.DocTotal.ToString("N2")
                     </div>
                 </div>
+                @if (CanDownloadQuotationPdf)
+                {
+                    <span class="nmb-only">
+                        <span class="nmb-tools">
+                            <button type="button" class="qtn-btn qtn-btn-ghost" disabled="@(isPdfLoading || isConverting)"
+                                    aria-label="Download PDF" @onclick="DownloadQuotationPdf">@(isPdfLoading ? "Preparing…" : "PDF")</button>
+                            <button type="button" class="qtn-btn qtn-btn-ghost" disabled="@(isPdfLoading || isConverting)"
+                                    @onclick="PrintQuotationPdf">Print</button>
+                        </span>
+                    </span>
+                }
                 <button type="button" class="qtn-icon-btn" title="Close" aria-label="Close details"
                         @onclick="CloseDrawer">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -439,22 +484,31 @@
                 </button>
             </div>
 
-            <div class="qtn-drawer-body">
+            <div class="qtn-drawer-body nmb-drawer-body">
+                <div class="nmb-only">
+                    <div class="nmb-lead">
+                        <span class="qtn-badge @StatusBadgeClass(quotation)">@quotation.StatusName</span>
+                        <div class="nmb-lead-total">@quotation.Currency @quotation.DocTotal.ToString("N2")</div>
+                        <div class="nmb-lead-name">@(quotation.CardName ?? quotation.CardCode)</div>
+                        <div class="nmb-lead-code">@quotation.CardCode</div>
+                    </div>
+                </div>
+
                 <div>
                     <div class="qtn-sect"><i class="ph ph-identification-card" aria-hidden="true"></i>Details</div>
-                    <div class="qtn-dl">
-                        <div>
+                    <div class="qtn-dl nmb-facts">
+                        <div class="nmb-wide">
                             <div class="qtn-dt">Customer</div>
                             <div class="qtn-dd">@quotation.CardName</div>
                             <div class="qtn-dd qtn-cust-code">@quotation.CardCode</div>
                         </div>
-                        <div>
+                        <div class="nmb-wide">
                             <div class="qtn-dt">Status</div>
                             <div class="qtn-dd">
                                 <span class="qtn-badge @StatusBadgeClass(quotation)">@quotation.StatusName</span>
                             </div>
                         </div>
-                        <div>
+                        <div class="nmb-wide">
                             <div class="qtn-dt">Total</div>
                             <div class="qtn-dd qtn-dd-num">@quotation.Currency @quotation.DocTotal.ToString("N2")</div>
                         </div>
@@ -468,7 +522,7 @@
                                 @(quotation.ValidUntil?.ToString("dd MMM yyyy") ?? "—")
                             </div>
                         </div>
-                        <div>
+                        <div class="nmb-wide">
                             <div class="qtn-dt">Currency</div>
                             <div class="qtn-dd">@quotation.Currency</div>
                         </div>
@@ -544,8 +598,8 @@
                     }
                     else
                     {
-                        <div class="qtn-lines-wrap">
-                            <table class="qtn-lines">
+                        <div class="qtn-lines-wrap nmb-lines">
+                            <table class="qtn-lines nmb-list">
                                 <thead>
                                     <tr>
                                         <th>#</th>
@@ -563,14 +617,14 @@
                                     {
                                         <tr>
                                             <td>@(line.LineNum + 1)</td>
-                                            <td class="qtn-lines-item">@line.ItemCode</td>
-                                            <td>@line.ItemDescription</td>
-                                            <td class="qtn-num">@QuantityDisplay.Format(line.Quantity, line.UoMCode)</td>
+                                            <td class="qtn-lines-item nmb-ref">@line.ItemCode</td>
+                                            <td class="nmb-title">@line.ItemDescription</td>
+                                            <td class="qtn-num nmb-when">@QuantityDisplay.Format(line.Quantity, line.UoMCode)<span class="nmb-only">&nbsp;at @line.UnitPrice.ToString("N2")</span></td>
                                             <td class="qtn-num">@line.UnitPrice.ToString("N2")</td>
                                             @* Up to six decimals so a special-price discount reads the same here as in SAP (5.714286%), while a typed 10% still shows as 10.0% *@
-                                            <td class="qtn-num">@(line.DiscountPercent > 0 ? line.DiscountPercent.ToString("0.0####") + "%" : "—")</td>
-                                            <td class="qtn-num">@(line.TaxPercent > 0 ? line.TaxPercent.ToString("N1") + "%" : "—")</td>
-                                            <td class="qtn-num qtn-lines-total">@line.LineTotal.ToString("N2")</td>
+                                            <td class="qtn-num @(line.DiscountPercent > 0 ? "nmb-note" : null)">@(line.DiscountPercent > 0 ? line.DiscountPercent.ToString("0.0####") + "%" : "—")<span class="nmb-only">&nbsp;off</span></td>
+                                            <td class="qtn-num @(line.TaxPercent > 0 ? "nmb-state" : null)">@(line.TaxPercent > 0 ? line.TaxPercent.ToString("N1") + "%" : "—")<span class="nmb-only">&nbsp;VAT</span></td>
+                                            <td class="qtn-num qtn-lines-total nmb-figure">@line.LineTotal.ToString("N2")</td>
                                         </tr>
                                     }
                                 </tbody>
@@ -603,9 +657,30 @@
                         </div>
                     }
                 </div>
+
+                @* What the row's own buttons offer on a desktop and the foot has no room for. *@
+                <div class="nmb-only">
+                    <div class="nmb-more">
+                        @if (CanApplyStandardVat)
+                        {
+                            <AuthorizeView Roles="@UserRoles.QuotationRoles" Context="phoneVatAccess">
+                                <button type="button" class="qtn-btn"
+                                        disabled="@(isApplyingStandardVat || IsDetailLoading || isConverting)"
+                                        @onclick="ApplyStandardVat">@(isApplyingStandardVat ? "Applying…" : "Apply 15.5% VAT")</button>
+                            </AuthorizeView>
+                        }
+                        @if (quotation.Status == QuotationStatus.Draft || quotation.Status == QuotationStatus.Cancelled)
+                        {
+                            <AuthorizeView Roles="@UserRoles.Admin" Context="phoneDeleteAccess">
+                                <button type="button" class="qtn-btn qtn-btn-bad" disabled="@isConverting"
+                                        @onclick="() => DeleteQuotation(quotation.Id)">Delete quotation</button>
+                            </AuthorizeView>
+                        }
+                    </div>
+                </div>
             </div>
 
-            <div class="qtn-drawer-foot">
+            <div class="qtn-drawer-foot nmb-drawer-foot">
                 <AuthorizeView Roles="@UserRoles.QuotationRoles" Context="drawerEditAccess">
                     @if (CanRepriceSelectedQuotation)
                     {
@@ -616,7 +691,7 @@
                     }
                     @if (CanApplyStandardVat)
                     {
-                        <button type="button" class="qtn-btn"
+                        <button type="button" class="qtn-btn nmb-wide"
                                 disabled="@(isApplyingStandardVat || IsDetailLoading || isConverting)"
                                 @onclick="ApplyStandardVat">
                             @if (isApplyingStandardVat)
@@ -634,7 +709,7 @@
                 </AuthorizeView>
                 @if (CanDownloadQuotationPdf)
                 {
-                    <button type="button" class="qtn-btn" disabled="@(isPdfLoading || isConverting)"
+                    <button type="button" class="qtn-btn nmb-wide" disabled="@(isPdfLoading || isConverting)"
                             @onclick="DownloadQuotationPdf">
                         @if (isPdfLoading)
                         {
@@ -647,19 +722,25 @@
                             <span>Download PDF</span>
                         }
                     </button>
-                    <button type="button" class="qtn-btn" disabled="@(isPdfLoading || isConverting)"
+                    <button type="button" class="qtn-btn nmb-wide" disabled="@(isPdfLoading || isConverting)"
                             @onclick="PrintQuotationPdf">
                         <i class="ph ph-printer" aria-hidden="true"></i>Print
                     </button>
                 }
                 <div class="qtn-foot-primary">
-                    <button type="button" class="qtn-btn qtn-btn-ghost" disabled="@isConverting" @onclick="CloseDrawer">
+                    <button type="button" class="qtn-btn qtn-btn-ghost nmb-wide" disabled="@isConverting" @onclick="CloseDrawer">
                         Close
                     </button>
                     <AuthorizeView Roles="@UserRoles.QuotationRoles" Context="drawerConvertAccess">
+                        @if (quotation.Status == QuotationStatus.Draft || quotation.Status == QuotationStatus.Pending)
+                        {
+                            <button type="button" class="qtn-btn qtn-btn-primary nmb-cta nmb-only"
+                                    disabled="@(isConverting || IsDetailLoading)"
+                                    @onclick="() => ApproveQuotation(quotation.Id)">Approve</button>
+                        }
                         @if (CanConvert(quotation))
                         {
-                            <button type="button" class="qtn-btn qtn-btn-primary"
+                            <button type="button" class="qtn-btn qtn-btn-primary nmb-cta"
                                     disabled="@(isConverting || IsDetailLoading)"
                                     @onclick="() => ConvertToSalesOrder(quotation)">
                                 @if (isConverting)
@@ -686,7 +767,7 @@
 <AuthorizeView Roles="@UserRoles.QuotationRoles" Context="editModalAccess">
     @if (showCreateModal)
     {
-        <div class="qtn-overlay">
+        <div class="qtn-overlay nmb-overlay">
             <div class="qtn-modal-scrim">
                 <div class="qtn-modal" role="dialog" aria-modal="true" aria-label="@(isEditMode ? "Edit or reprice quotation" : "New quotation")">
                     <div class="qtn-modal-head">
@@ -818,7 +899,7 @@
                                 else
                                 {
                                     <div class="qtn-lines-wrap">
-                                        <table class="qtn-lines">
+                                        <table class="qtn-lines qtn-edit">
                                             <thead>
                                                 <tr>
                                                     <th style="width:20%">Item</th>
@@ -837,32 +918,32 @@
                                                     var lineIndex = i;
                                                     var line = newQuotation.Lines[lineIndex];
                                                     <tr>
-                                                        <td>
+                                                        <td data-label="Item">
                                                             <input class="qtn-input" type="text" placeholder="Item code"
                                                                    readonly="@isEditMode" @bind="line.ItemCode" />
                                                         </td>
-                                                        <td>
+                                                        <td data-label="Description">
                                                             <input class="qtn-input" type="text" placeholder="Description"
                                                                    readonly="@isEditMode" @bind="line.ItemDescription" />
                                                         </td>
-                                                        <td>
+                                                        <td data-label="Quantity">
                                                             <input class="qtn-input qtn-input-num" type="number"
                                                                    min="0.0001" step="1" @bind="line.Quantity" />
                                                         </td>
-                                                        <td>
+                                                        <td data-label="Price">
                                                             <input class="qtn-input qtn-input-num" type="number" min="0"
                                                                    step="0.01" @bind="line.UnitPrice" />
                                                         </td>
-                                                        <td>
+                                                        <td data-label="Discount %">
                                                             @* step matches SAP's six-decimal discounts so editing a line priced from a special price does not trip step validation *@
                                                             <input class="qtn-input qtn-input-num" type="number" min="0"
                                                                    max="100" step="0.000001" @bind="line.DiscountPercent" />
                                                         </td>
-                                                        <td>
+                                                        <td data-label="VAT %">
                                                             <input class="qtn-input qtn-input-num" type="number" min="0"
                                                                    max="100" step="0.1" @bind="line.TaxPercent" />
                                                         </td>
-                                                        <td class="qtn-num qtn-lines-total">
+                                                        <td class="qtn-num qtn-lines-total" data-label="Total">
                                                             @((line.Quantity * line.UnitPrice * (1 - line.DiscountPercent / 100)).ToString("N2"))
                                                         </td>
                                                         <td>
@@ -911,9 +992,9 @@
                         }
                     </div>
 
-                    <div class="qtn-modal-foot">
+                    <div class="qtn-modal-foot nmb-dialog-foot">
                         <button type="button" class="qtn-btn qtn-btn-ghost" @onclick="CloseCreateModal">Cancel</button>
-                        <button type="button" class="qtn-btn qtn-btn-primary" @onclick="SaveQuotation"
+                        <button type="button" class="qtn-btn qtn-btn-primary nmb-cta" @onclick="SaveQuotation"
                                 disabled="@(isCreating || newQuotation.Lines.Count == 0 || string.IsNullOrWhiteSpace(newQuotation.Currency))">
                             @if (isCreating)
                             {
@@ -1002,6 +1083,7 @@
     // Filters sent to the service on Search
     private string? customerFilter;
     private string? statusFilter;
+    private bool filtersOpen;
     private DateTime? fromDate;
     private DateTime? toDate;
 
@@ -1351,8 +1433,17 @@
         }
     }
 
+    /// <summary>
+    /// The filters a phone keeps in its sheet that are set to something. Customer is not counted: its
+    /// box stays on the page.
+    /// </summary>
+    private int ActiveFilterCount =>
+        (string.IsNullOrEmpty(statusFilter) ? 0 : 1)
+        + (fromDate.HasValue || toDate.HasValue ? 1 : 0);
+
     private async Task ApplyFilter()
     {
+        filtersOpen = false;
         ResetPage();
         await LoadQuotations();
     }
@@ -1609,6 +1700,11 @@
         if (result != null)
         {
             Snackbar.Add("Quotation approved successfully!", Severity.Success);
+            if (selectedQuotation?.Id == id)
+            {
+                CloseDrawer();
+            }
+
             await AuditService.LogAsync(AuditActions.ApproveQuotation, "Quotation", id.ToString());
             await LoadQuotations();
         }
@@ -1689,6 +1785,11 @@
         if (success)
         {
             Snackbar.Add("Quotation deleted successfully.", Severity.Success);
+            if (selectedQuotation?.Id == id)
+            {
+                CloseDrawer();
+            }
+
             await AuditService.LogAsync(AuditActions.DeleteQuotation, "Quotation", id.ToString());
             await LoadQuotations();
         }

@@ -5767,3 +5767,67 @@
 .ops-dcl .ops-table tbody td:last-child {
     padding-right: var(--ops-s6);
 }
+
+/* ── Phone ─────────────────────────────────────────────────────────────
+   The shared pieces are in nocturne-mobile.css (nmb-); this is what only this page has. */
+
+@media (max-width: 699.98px) {
+    .ops.nmb-page {
+        gap: 12px;
+        padding-top: 0;
+        padding-bottom: 72px;
+    }
+
+    .nmb-page .ops-hero {
+        align-items: center;
+        gap: 8px 12px;
+    }
+
+    .nmb-page .ops-hero h1 {
+        margin: 0;
+        font-size: 22px;
+    }
+
+    .nmb-stats .ops-figure-head {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .nmb-stats :is(.ops-figure-rule, .ops-figure-sub) {
+        display: none;
+    }
+
+    .nmb-stats .ops-figure-num {
+        margin-top: 2px;
+        font-size: 22px;
+    }
+
+    .nmb-page .ops-panel-head {
+        padding-block: 12px 8px;
+    }
+
+    .nmb-page .ops-panel .nfs-bar {
+        padding: 0 14px 12px;
+    }
+
+    .nmb-page .ops-tall {
+        max-height: none;
+        overflow: visible;
+    }
+
+    .nmb-page .ops-step {
+        min-width: 44px;
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+    .nmb-overlay .ops-x {
+        width: 44px;
+        height: 44px;
+    }
+
+    .ops-stk .nmb-figures {
+        --nmb-cols: 4;
+    }
+}
