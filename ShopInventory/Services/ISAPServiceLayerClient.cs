@@ -575,6 +575,13 @@ public interface ISAPServiceLayerClient
     /// booked on each, in the invoice's own currency. Read by the management sales report's margin.
     /// </summary>
     Task<List<ShopInventory.Common.Sales.SaleInvoiceLineCost>> GetInvoiceLineCostsAsync(string warehouseCode, int docEntryStart, int docEntryEnd, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// One customer's invoice lines on the invoices between two DocEntries, by invoice DocEntry, read by a
+    /// query instead of from the documents. Only what the van history shows is filled in: number, item,
+    /// quantity, unit prices and net totals. The gross, tax, warehouse, UoM and batch fields are not.
+    /// </summary>
+    Task<Dictionary<int, List<InvoiceLine>>> GetVanInvoiceLinesAsync(string cardCode, int docEntryStart, int docEntryEnd, CancellationToken cancellationToken = default);
     Task<HashSet<int>> GetCancelledInvoiceDocEntriesAsync(int docEntryStart, int docEntryEnd, CancellationToken cancellationToken = default);
     Task<List<Invoice>> GetInvoicesByWarehouseAndDateRangeAsync(string warehouseCode, DateTime fromDate, DateTime toDate, CancellationToken cancellationToken = default);
 

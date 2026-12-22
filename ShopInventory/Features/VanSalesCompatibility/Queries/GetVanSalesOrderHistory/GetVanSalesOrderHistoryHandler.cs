@@ -40,8 +40,9 @@ public sealed class GetVanSalesOrderHistoryHandler(
     /// comfortably inside this and a year is not. Hitting it is logged rather than silently trimmed —
     /// a shortened list and a quiet fortnight look identical on a handset.
     ///
-    /// <para>Kept modest because this read asks SAP to expand each invoice's lines, which it pages in
-    /// hundreds. The ceiling is a backstop against an open window, not a page size.</para>
+    /// <para>Kept modest because each invoice comes with its lines, and the ones
+    /// <see cref="VanInvoiceReader"/> cannot match cost SAP about 65 ms each. The ceiling is a backstop
+    /// against an open window, not a page size.</para>
     /// </remarks>
     private const int MaxInvoicesPerCustomer = 500;
 
@@ -311,21 +312,18 @@ public sealed class GetVanSalesOrderHistoryHandler(
                 sapFromDate,
                 sapToDate,
                 MaxInvoicesPerCustomer,
-                (afterDocEntry, top, token) => sapClient.GetPagedInvoicesByOffsetAsync(
-                    0,
-                    top,
-                    docNum: null,
-                    cardCode: cardCode,
-                    fromDate: sapFromDate,
-                    toDate: sapToDate,
-                    vanSalesOnly: null,
 
-                    // The detail page draws the document, so the lines have to come with it. The read
-                    // this replaced asked for them too; without it every invoice would arrive looking
-                    // like one with nothing on it, which is not a shape the page can tell from the truth.
-                    includeDocumentLines: true,
-                    cancellationToken: token,
-                    afterDocEntry: afterDocEntry),
+                // With lines: the detail page draws the document, and an invoice without them looks like
+                // one with nothing on it, which is not a shape the page can tell from the truth.
+                (afterDocEntry, top, token) => VanInvoiceReader.ReadAsync(
+                    sapClient,
+                    logger,
+                    cardCode,
+                    sapFromDate,
+                    sapToDate,
+                    afterDocEntry,
+                    top,
+                    token),
                 cancellationToken);
 
             readInFull += window.ReadInFull ? 1 : 0;

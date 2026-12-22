@@ -264,7 +264,7 @@ public sealed class VanSalesInvoiceHistoryScopeTests : IDisposable
     // ── What the document has to arrive carrying ────────────────────────
 
     /// <summary>
-    /// The invoice's own lines come back with it, and the read asks SAP for them.
+    /// The invoice's own lines come back with it.
     /// </summary>
     /// <remarks>
     /// Nearly shipped without this. The read was moved onto <c>GetPagedInvoicesByOffsetAsync</c> to
@@ -275,8 +275,8 @@ public sealed class VanSalesInvoiceHistoryScopeTests : IDisposable
     /// too, falling back to a flat rate when there are none, so the totals would have quietly moved
     /// as well.
     ///
-    /// <para>Both halves are asserted because they fail apart: the flag can be dropped while the
-    /// mapping still works, and the mapping can break while the flag is still passed.</para>
+    /// <para>The lines now come from their own read (<c>VanInvoiceReader</c>), and the stub's list answers
+    /// without them as SAP's does, so a history that skipped that read would list an empty basket here.</para>
     /// </remarks>
     [Fact]
     public async Task An_invoice_credited_in_the_office_tells_the_van_how_much_was_given_back()
@@ -351,9 +351,8 @@ public sealed class VanSalesInvoiceHistoryScopeTests : IDisposable
 
         var history = await WhenHistoryIsRead(RecordingSap(new List<string?>(), askedForLines, invoice));
 
-        Assert.True(
-            Assert.Single(askedForLines),
-            "The invoice read must ask SAP to expand DocumentLines, or the detail page draws an empty document.");
+        // Not from the list, which takes SAP about 65 ms an invoice. VanInvoiceReader puts them on.
+        Assert.False(Assert.Single(askedForLines));
 
         var listed = Assert.Single(history);
         Assert.Equal(2, listed.Item);
@@ -645,6 +644,11 @@ public sealed class VanSalesInvoiceHistoryScopeTests : IDisposable
         List<int?> askedAfter) =>
         StubProxy.For<ISAPServiceLayerClient>((method, args) =>
         {
+            if (VanInvoiceLineStub.Answer(method, args, holds()) is { } lines)
+            {
+                return lines;
+            }
+
             if (method.Name != nameof(ISAPServiceLayerClient.GetPagedInvoicesByOffsetAsync))
             {
                 throw new InvalidOperationException($"Unexpected SAP call: {method.Name}");
@@ -662,6 +666,7 @@ public sealed class VanSalesInvoiceHistoryScopeTests : IDisposable
                 .Where(invoice => after is null || invoice.DocEntry > after)
                 .OrderByDescending(invoice => invoice.DocEntry)
                 .Take(top)
+                .Select(VanInvoiceLineStub.HeaderOf)
                 .ToList());
         });
 

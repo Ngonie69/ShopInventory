@@ -299,9 +299,11 @@ public sealed class VanSalesInvoiceHistoryCurrencyTests : IDisposable
 
     private async Task<List<VanSalesLegacyOrderDto>> ReadAll(params Invoice[] invoices)
     {
-        var sap = StubProxy.For<ISAPServiceLayerClient>((method, _) => method.Name switch
+        var sap = StubProxy.For<ISAPServiceLayerClient>((method, args) => method.Name switch
         {
-            nameof(ISAPServiceLayerClient.GetPagedInvoicesByOffsetAsync) => Task.FromResult(invoices.ToList()),
+            nameof(ISAPServiceLayerClient.GetPagedInvoicesByOffsetAsync) =>
+                Task.FromResult(invoices.Select(VanInvoiceLineStub.HeaderOf).ToList()),
+            _ when VanInvoiceLineStub.Answer(method, args, invoices) is { } lines => lines,
             _ => throw new InvalidOperationException($"{method.Name} was not expected to be called.")
         });
 

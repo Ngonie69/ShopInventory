@@ -65,14 +65,14 @@ public class SapReadFamilyGateTests
     }
 
     [Fact]
-    public void The_shipped_settings_limit_the_four_families_to_two_and_send_only_STK_ITEMS_when_full()
+    public void The_shipped_settings_limit_the_five_families_to_two_and_send_only_STK_ITEMS_when_full()
     {
         foreach (var settings in new[] { new SAPSettings(), ShippedSapSettings() })
         {
             var gate = new SapReadFamilyGate(Options.Create(settings), TimeProvider.System);
 
             Assert.Equal(
-                ["DSK_INV_COST_RANGE", "STK_ITEMS", "STOCK_QTY", "WHS_BATCHES"],
+                ["DSK_INV_COST_RANGE", "STK_ITEMS", "STOCK_QTY", "VAN_INV_LINES", "WHS_BATCHES"],
                 gate.Families.Select(family => family.Name).Order(StringComparer.Ordinal));
             Assert.All(gate.Families, family => Assert.Equal(2, family.Limit));
             Assert.Equal(["STK_ITEMS"], gate.Families.Where(family => family.SendInteractiveWhenFull).Select(family => family.Name));
