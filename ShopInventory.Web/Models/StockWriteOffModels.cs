@@ -44,6 +44,9 @@ public class StockWriteOffSummary
     /// <summary><c>Web</c> or <c>Till</c>. Empty from an API older than till requests.</summary>
     [JsonPropertyName("source")] public string? Source { get; set; }
     [JsonPropertyName("docDate")] public DateOnly? DocDate { get; set; }
+
+    /// <summary>Reported from a shop till rather than counted on this page.</summary>
+    [JsonIgnore] public bool IsFromTill => string.Equals(Source, "Till", StringComparison.OrdinalIgnoreCase);
 }
 
 public class StockWriteOffListResponse

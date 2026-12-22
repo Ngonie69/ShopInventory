@@ -35,6 +35,9 @@ public sealed class SapTransferApprovalListItemDto
     public string? OriginatorName { get; set; }
     public bool CanAdd { get; set; }
     public string? StatusNote { get; set; }
+
+    /// <summary>The pending request this user may decide; null when none is theirs, or on the approved queue.</summary>
+    public int? DecidableRequestCode { get; set; }
 }
 
 /// <summary>The two kinds of draft the held-transfers page reads, as the API names them.</summary>

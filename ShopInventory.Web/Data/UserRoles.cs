@@ -293,6 +293,13 @@ public static class UserRoles
     public const string CreditNoteAddRoles = "Admin,WashBay";
 
     /// <summary>
+    /// Who can open /approvals: everybody with something to decide on it, which is the union of the roles in
+    /// <c>ApprovalSources</c>. Each source inside it is gated on its own page's roles. Not the manager, who
+    /// decides nothing (2026-10-28).
+    /// </summary>
+    public const string ApprovalsInboxRoles = "Admin,StockController,DepotController,WashBay,ShopStock";
+
+    /// <summary>
     /// Who can open /market-breakages: the office that counts the broken stock a van brings back and
     /// confirms it into a transfer to returns, or rejects it. The API agrees through
     /// <c>vansales.breakages.confirm</c>; <c>MarketBreakageAccessTests</c> pins the two. Reps report

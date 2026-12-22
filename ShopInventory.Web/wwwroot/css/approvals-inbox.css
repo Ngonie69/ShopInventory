@@ -1,0 +1,492 @@
+/* ==========================================================================
+   Approvals inbox — Nocturne
+
+   /approvals: everything waiting on one person, oldest first, with the chosen
+   request beside the list. The palette aliases nocturne-tokens.css, which flips
+   at the root, so there is no `.dark-theme` block here.
+
+   Secondary text is --noct-mute-2, not mute-3: mute-3 on white is under 4.5:1.
+
+   Buttons and fields are two classes deep (`.apv .apv-btn`) to out-specify
+   app.css's global rules for them, whatever order the sheets load in.
+
+   On a phone the list and the request take turns: `.is-open` is the request's.
+   ========================================================================== */
+
+.apv {
+    --apv-bg: var(--noct-bg);
+    --apv-surface: var(--noct-surface);
+    --apv-ink: var(--noct-ink);
+    --apv-ink-2: var(--noct-ink-2);
+    --apv-mute: var(--noct-mute);
+    --apv-mute-2: var(--noct-mute-2);
+    --apv-divider: var(--noct-divider);
+    --apv-rule: var(--noct-rule);
+    --apv-hover: var(--noct-hover);
+    --apv-edge: var(--noct-field-edge);
+    --apv-accent: var(--noct-accent);
+    --apv-accent-text: var(--noct-accent-text);
+    --apv-accent-wash: rgba(var(--noct-accent-rgb), .12);
+    --apv-on-accent: var(--noct-on-accent);
+    --apv-good: var(--noct-fam-good);
+    --apv-warn: var(--noct-fam-warn);
+    --apv-warn-bg: var(--noct-warn-bg);
+    --apv-warn-edge: var(--noct-warn-edge);
+    --apv-warn-ink: var(--noct-warn-ink);
+    --apv-bad: var(--noct-fam-bad);
+    --apv-r: var(--noct-r-md);
+    --apv-top: var(--kf-topbar-h, 74px);
+
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-height: calc(100vh - var(--apv-top));
+    padding: 24px 28px 32px;
+    background: var(--apv-bg);
+    color: var(--apv-ink);
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    color-scheme: var(--noct-scheme);
+}
+
+.apv *,
+.apv *::before,
+.apv *::after { box-sizing: border-box; }
+
+.apv :focus-visible { outline: 2px solid var(--apv-accent); outline-offset: 2px; }
+
+.apv h2:focus { outline: none; }
+
+.apv h1, .apv h2, .apv h3, .apv p, .apv dl, .apv dd, .apv ol, .apv ul { margin: 0; padding: 0; }
+
+.apv a { color: var(--apv-accent-text); }
+
+.apv-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.apv-strong { font-weight: 600; }
+
+.apv-num { font-variant-numeric: tabular-nums; }
+
+/* ── Header, tabs, filters ─────────────────────────────────────────────── */
+
+.apv-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 24px; }
+
+.apv-head-text { flex: 1 1 320px; }
+
+.apv .apv-title { font-size: 22px; font-weight: 500; line-height: 1.2; letter-spacing: -.01em; color: var(--apv-ink); }
+
+.apv .apv-sub { margin-top: 4px; font-size: 13px; color: var(--apv-mute-2); }
+
+.apv-head-actions { display: flex; align-items: center; gap: 12px; }
+
+.apv-read-at { font-size: 12.5px; color: var(--apv-mute-2); }
+
+.apv-tabs { display: flex; flex-wrap: wrap; gap: 4px 24px; border-bottom: 1px solid var(--apv-divider); }
+
+.apv .apv-tab {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    margin-bottom: -1px;
+    padding: 0 2px;
+    font: inherit;
+    font-weight: 500;
+    color: var(--apv-mute);
+    background: transparent;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+}
+
+.apv .apv-tab:hover { color: var(--apv-ink); }
+
+.apv .apv-tab.is-on { font-weight: 600; color: var(--apv-accent-text); border-bottom-color: var(--apv-accent); }
+
+.apv-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+
+.apv-types { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.apv .apv-chip {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 34px;
+    padding: 0 12px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--apv-mute);
+    background: var(--apv-surface);
+    border: 1px solid var(--apv-edge);
+    border-radius: var(--apv-r);
+    cursor: pointer;
+}
+
+.apv .apv-chip:hover { color: var(--apv-ink); border-color: var(--noct-field-edge-hi); }
+
+.apv .apv-chip.is-on { color: var(--apv-accent-text); background: var(--apv-accent-wash); border-color: var(--apv-accent); }
+
+.apv-search { flex: 1 1 220px; max-width: 320px; margin-left: auto; }
+
+.apv .apv-input {
+    width: 100%;
+    height: 36px;
+    padding: 0 12px;
+    font: inherit;
+    font-size: 13.5px;
+    color: var(--apv-ink);
+    background: var(--apv-surface);
+    border: 1px solid var(--apv-edge);
+    border-radius: var(--apv-r);
+}
+
+.apv .apv-input::placeholder { color: var(--apv-mute-2); opacity: 1; }
+
+.apv .apv-textarea { height: auto; padding: 10px 12px; line-height: 1.45; background: var(--apv-bg); resize: vertical; }
+
+.apv .apv-input.is-bad { border-color: var(--apv-bad); }
+
+/* ── Buttons ───────────────────────────────────────────────────────────── */
+
+.apv .apv-btn {
+    min-height: 36px;
+    padding: 0 14px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--apv-ink);
+    background: var(--apv-surface);
+    border: 1px solid var(--apv-edge);
+    border-radius: var(--apv-r);
+    cursor: pointer;
+}
+
+.apv .apv-btn:hover:not(:disabled) { border-color: var(--noct-field-edge-hi); }
+
+.apv .apv-btn:disabled { opacity: .55; cursor: default; }
+
+.apv .apv-btn-lg { min-height: 44px; padding: 0 20px; font-size: 14px; font-weight: 600; }
+
+.apv .apv-btn-primary { color: var(--apv-on-accent); background: var(--apv-accent); border-color: var(--apv-accent); }
+
+.apv .apv-btn-primary:hover:not(:disabled) { border-color: var(--apv-accent-text); }
+
+.apv .apv-btn-bad-line { color: var(--apv-bad); background: transparent; border-color: var(--apv-bad); }
+
+.apv .apv-btn-bad-line:hover:not(:disabled) { background: rgba(var(--noct-fam-bad-rgb), .08); border-color: var(--apv-bad); }
+
+/* The page's ground is the one colour that stays clear of the red in both
+   schemes: near-white on the light red, near-black on the pale one. */
+.apv .apv-btn-bad { color: var(--apv-bg); background: var(--apv-bad); border-color: var(--apv-bad); }
+
+.apv .apv-btn-warn { color: var(--apv-warn-ink); background: transparent; border-color: var(--apv-warn-edge); }
+
+.apv .apv-btn-text { padding: 0 8px; color: var(--apv-accent-text); background: transparent; border-color: transparent; }
+
+/* ── Messages ──────────────────────────────────────────────────────────── */
+
+.apv-alert {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 16px;
+    padding: 12px 16px;
+    font-size: 13px;
+    color: var(--apv-warn-ink);
+    background: var(--apv-warn-bg);
+    border: 1px solid var(--apv-warn-edge);
+    border-radius: var(--apv-r);
+}
+
+.apv-alert-body { flex: 1 1 320px; min-width: 0; }
+
+.apv-alert-body .apv-strong { font-size: 14px; }
+
+.apv .apv-note { font-size: 13px; color: var(--apv-mute-2); }
+
+.apv-notice {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 8px 8px 16px;
+    font-size: 13.5px;
+    background: var(--apv-surface);
+    border: 1px solid var(--apv-divider);
+    border-radius: var(--apv-r);
+}
+
+.apv-notice > svg { flex: none; color: var(--apv-good); }
+
+.apv-notice > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+.apv-notice.is-warn { color: var(--apv-warn-ink); background: var(--apv-warn-bg); border-color: var(--apv-warn-edge); }
+
+.apv-notice.is-warn > svg { color: var(--apv-warn); }
+
+.apv-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 88px 24px;
+    text-align: center;
+    background: var(--apv-surface);
+    border: 1px solid var(--apv-rule);
+    border-radius: var(--apv-r);
+}
+
+.apv-empty svg { color: var(--apv-good); }
+
+.apv .apv-empty h2 { font-size: 17px; font-weight: 600; color: var(--apv-ink); }
+
+.apv .apv-empty p { max-width: 440px; color: var(--apv-mute-2); text-wrap: pretty; }
+
+/* ── List ──────────────────────────────────────────────────────────────── */
+
+.apv-card { background: var(--apv-surface); border: 1px solid var(--apv-rule); border-radius: var(--apv-r); }
+
+.apv-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr); align-items: start; gap: 16px; }
+
+.apv-list { overflow: clip; }
+
+.apv .apv-group {
+    padding: 10px 16px;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.5;
+    color: var(--apv-mute-2);
+    background: var(--apv-hover);
+    border-bottom: 1px solid var(--apv-rule);
+}
+
+.apv .apv-group.is-late { color: var(--apv-bad); }
+
+.apv .apv-row {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 3px;
+    width: 100%;
+    padding: 12px 16px;
+    font: inherit;
+    text-align: left;
+    color: var(--apv-ink);
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid var(--apv-rule);
+    border-radius: 0;
+    cursor: pointer;
+}
+
+.apv .apv-row:hover:not(:disabled) { background: var(--apv-hover); }
+
+.apv .apv-row.is-on { background: var(--apv-accent-wash); }
+
+.apv .apv-row:focus-visible { outline-offset: -2px; }
+
+.apv-row-top { display: flex; align-items: baseline; gap: 12px; font-size: 14.5px; font-weight: 600; }
+
+.apv-row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.apv-row-figure { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.apv-row-reason {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: 13px;
+    color: var(--apv-ink-2);
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.apv-row-meta { display: flex; align-items: center; gap: 12px; font-size: 12.5px; color: var(--apv-mute-2); }
+
+.apv-row-kind { flex: 1; min-width: 0; }
+
+.apv-row-age { white-space: nowrap; }
+
+.apv-row-age.is-late { color: var(--apv-bad); }
+
+.apv-flag { display: flex; align-items: center; gap: 5px; font-weight: 500; white-space: nowrap; color: var(--apv-warn); }
+
+.apv .apv-decided { list-style: none; }
+
+.apv-decided li { display: flex; flex-wrap: wrap; gap: 4px 24px; padding: 12px 16px; border-bottom: 1px solid var(--apv-rule); }
+
+.apv-decided li:last-child { border-bottom: 0; }
+
+.apv-decided-text { flex: 1 1 320px; min-width: 0; overflow-wrap: anywhere; }
+
+.apv-decided-meta { font-size: 13px; color: var(--apv-mute-2); font-variant-numeric: tabular-nums; }
+
+/* ── Details ───────────────────────────────────────────────────────────── */
+
+/* The pane stays put while a long list scrolls, and scrolls inside itself, so
+   the buttons are always on screen beside the request they act on. */
+.apv-pane {
+    position: sticky;
+    top: calc(var(--apv-top) + 16px);
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - var(--apv-top) - 32px);
+}
+
+.apv .apv-pane-hint { padding: 48px 24px; text-align: center; color: var(--apv-mute-2); }
+
+.apv-pane-body { display: flex; flex-direction: column; gap: 18px; min-height: 0; padding: 20px 24px 24px; overflow-y: auto; }
+
+.apv-pane-top { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 24px; }
+
+.apv-pane-title { flex: 1 1 260px; min-width: 0; }
+
+.apv-pane-kind { font-size: 12.5px; color: var(--apv-mute-2); }
+
+.apv .apv-pane-title h2 { margin-top: 2px; font-size: 19px; font-weight: 600; line-height: 1.3; color: var(--apv-ink); overflow-wrap: anywhere; }
+
+.apv-pane-by { margin-top: 2px; font-size: 13px; color: var(--apv-mute-2); }
+
+.apv-pane-figure { font-size: 28px; font-weight: 600; line-height: 1.2; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+
+.apv .apv-pane-body h3 { margin-bottom: 4px; font-size: 12.5px; font-weight: 600; line-height: 1.5; color: var(--apv-mute-2); }
+
+.apv .apv-reason { color: var(--apv-ink); overflow-wrap: anywhere; text-wrap: pretty; }
+
+.apv .apv-facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+    gap: 14px 24px;
+    padding: 14px 0;
+    border-top: 1px solid var(--apv-rule);
+    border-bottom: 1px solid var(--apv-rule);
+}
+
+.apv .apv-facts dt { font-size: 12.5px; font-weight: 400; color: var(--apv-mute-2); }
+
+.apv .apv-facts dd { font-size: 13.5px; font-weight: 500; overflow-wrap: anywhere; }
+
+.apv-lines-wrap { flex: none; overflow-x: auto; }
+
+.apv .apv-lines { width: 100%; font-size: 13px; color: var(--apv-ink); border-collapse: collapse; }
+
+.apv .apv-lines th { padding: 0 12px 8px 0; font-weight: 600; text-align: left; color: var(--apv-mute-2); background: transparent; border-bottom: 1px solid var(--apv-divider); }
+
+.apv .apv-lines td { padding: 9px 12px 9px 0; color: inherit; background: transparent; border-bottom: 1px solid var(--apv-rule); }
+
+.apv .apv-lines .is-num { padding: 9px 0 9px 12px; text-align: right; font-variant-numeric: tabular-nums; }
+
+.apv .apv-lines th.is-num { padding: 0 0 8px 12px; }
+
+.apv .apv-path { display: flex; flex-direction: column; gap: 8px; list-style: none; }
+
+.apv-path li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; font-size: 13.5px; }
+
+.apv-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--apv-good); }
+
+.apv-path .is-waiting .apv-dot { background: var(--apv-warn); }
+
+.apv-path-who { font-weight: 500; }
+
+.apv-path-what { color: var(--apv-mute-2); }
+
+/* Sticky for the page as well as the pane: before the page has scrolled, the
+   pane reaches below the fold, and the buttons should not wait there. */
+.apv-foot {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px 24px;
+    background: var(--apv-surface);
+    border-top: 1px solid var(--apv-divider);
+    border-radius: 0 0 var(--apv-r) var(--apv-r);
+}
+
+.apv-foot-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
+.apv-foot-row > .apv-full { margin-right: auto; font-size: 13px; }
+
+.apv-foot-note { font-size: 13px; color: var(--apv-mute); }
+
+.apv-foot-row > .apv-foot-note { flex: 1 1 220px; }
+
+.apv-foot-note.is-bad,
+.apv-foot-error { font-size: 13.5px; color: var(--apv-bad); overflow-wrap: anywhere; }
+
+.apv .apv-ask-title { margin: 0; font-size: 13.5px; font-weight: 600; color: var(--apv-ink); }
+
+.apv .apv-back { display: none; align-self: flex-start; margin: -8px 0 0 -8px; }
+
+/* ── Loading ───────────────────────────────────────────────────────────── */
+
+.apv-bone-row { display: flex; flex-direction: column; gap: 10px; padding: 18px 16px; border-bottom: 1px solid var(--apv-rule); }
+
+.apv-bone-pane { display: flex; flex-direction: column; gap: 14px; padding: 24px; }
+
+.apv-bone { display: block; width: 34%; height: 10px; margin-bottom: 0; background: var(--apv-divider); border-radius: 4px; }
+
+.apv-bone.is-a { width: 58%; height: 13px; }
+
+.apv-bone.is-b { width: 76%; background: var(--apv-rule); }
+
+.apv-bone.is-block { width: 100%; height: 180px; margin-top: 14px; background: var(--apv-rule); }
+
+/* ── Phone: the list, or the request ───────────────────────────────────── */
+
+@media (max-width: 960px) {
+    .apv { padding: 16px 16px 24px; }
+
+    .apv-cols { grid-template-columns: minmax(0, 1fr); }
+
+    .apv-search { flex-basis: 100%; max-width: none; margin-left: 0; }
+
+    /* One line each, scrolled sideways: wrapped, they push the list off the screen. */
+    .apv-tabs,
+    .apv-types { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+
+    .apv-types { width: 100%; padding: 2px; }
+
+    .apv .apv-tab,
+    .apv .apv-chip { flex: none; margin-bottom: 0; }
+
+    /* app.css sets an !important size on every phone h2. */
+    .apv .apv-group { font-size: 12.5px !important; }
+
+    .apv .apv-input { height: 44px; font-size: 16px; }
+
+    .apv .apv-textarea { height: auto; }
+
+    .apv .apv-chip { min-height: 40px; }
+
+    .apv:not(.is-open) .apv-pane,
+    .apv:not(.is-open) .apv-bone-pane,
+    .apv.is-open .apv-head,
+    .apv.is-open .apv-tabs,
+    .apv.is-open .apv-filters,
+    .apv.is-open > .apv-alert,
+    .apv.is-open > .apv-note,
+    .apv.is-open .apv-list { display: none; }
+
+    .apv-pane { position: static; max-height: none; }
+
+    .apv-pane-body { overflow: visible; padding: 16px; }
+
+    .apv .apv-back { display: inline-block; min-height: 44px; }
+
+    .apv-foot { padding: 12px 16px; }
+
+    .apv-foot-row > .apv-btn { flex: 1 1 130px; min-height: 50px; }
+
+    .apv-foot-row > .apv-full { flex: 1 0 100%; padding: 6px 0; }
+}

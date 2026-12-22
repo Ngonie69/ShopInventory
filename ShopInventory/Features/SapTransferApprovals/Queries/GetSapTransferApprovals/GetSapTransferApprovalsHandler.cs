@@ -25,6 +25,8 @@ public sealed class GetSapTransferApprovalsHandler(
     ISAPServiceLayerClient sap,
     ISapApprovalLookups lookups,
     ISapTransferApprovalAccess access,
+    ICreditNoteApprovalStageScope stageScope,
+    IUserManagementService userManagement,
     IOptions<SAPSettings> sapSettings,
     ILogger<GetSapTransferApprovalsHandler> logger)
     : IRequestHandler<GetSapTransferApprovalsQuery, ErrorOr<SapTransferApprovalListResponseDto>>
@@ -59,6 +61,11 @@ public sealed class GetSapTransferApprovalsHandler(
         var otherKind = filter.Kind == SapHeldDraftKind.Request ? SapHeldDraftKind.Transfer : SapHeldDraftKind.Request;
         var otherCountTask = CountOrNullAsync(caller.Value.SourceWarehouses, filter with { Kind = otherKind }, cancellationToken);
 
+        // Who may decide is asked only for the queue that has something to decide.
+        var decide = filter.AwaitingApproval
+            ? await DecisionContextAsync(query.CallerUserId, cancellationToken)
+            : null;
+
         List<SAPStockTransferDraft> drafts;
         int total;
         List<SAPApprovalRequest> requests;
@@ -75,7 +82,7 @@ public sealed class GetSapTransferApprovalsHandler(
             requests = drafts.Count == 0
                 ? []
                 : await sap.GetStockTransferApprovalRequestsAsync(
-                    drafts.Select(draft => draft.DocEntry).ToList(), withLines: false, cancellationToken);
+                    drafts.Select(draft => draft.DocEntry).ToList(), withLines: decide is not null, cancellationToken);
         }
         catch (SapRequestRejectedException rejected)
         {
@@ -107,7 +114,7 @@ public sealed class GetSapTransferApprovalsHandler(
             primaries.Select(request => request.ApprovalTemplatesID), slots,
             (code, token) => lookups.GetTemplateAsync(code, token), code => $"approval template {code}", cancellationToken);
         var stagesTask = ResolveAsync(
-            primaries.Select(request => request.CurrentStage), slots,
+            (decide is null ? primaries : requests).Select(request => request.CurrentStage), slots,
             (code, token) => lookups.GetStageAsync(code, token), code => $"approval stage {code}", cancellationToken);
 
         await Task.WhenAll(originatorsTask, templatesTask, stagesTask);
@@ -120,13 +127,27 @@ public sealed class GetSapTransferApprovalsHandler(
         {
             var held = requestsByDraft.GetValueOrDefault(draft.DocEntry) ?? [];
             var primary = SapTransferApprovalProjection.Primary(held);
-            items.Add(SapTransferApprovalProjection.ToListItem(
+            var item = SapTransferApprovalProjection.ToListItem(
                 draft,
                 held,
                 Labelled(originators, primary?.OriginatorID),
                 Labelled(templates, primary?.ApprovalTemplatesID),
                 Labelled(stages, primary?.CurrentStage),
-                caller.Value));
+                caller.Value);
+
+            // The drawer's rule, asked of the row: theirs by warehouse, at one of their stages, and not
+            // decided already by the user this app decides as.
+            if (decide is not null && caller.Value.AdmitsDraft(draft))
+            {
+                item.DecidableRequestCode = held
+                    .Where(request => SapTransferDecisionRules.Evaluate(
+                        request, Labelled(stages, request.CurrentStage), decide.Approver, lookups.ServiceApproverUserCode, decide.Scope).CanDecide)
+                    .OrderByDescending(request => request.Code)
+                    .Select(request => (int?)request.Code)
+                    .FirstOrDefault();
+            }
+
+            items.Add(item);
         }
 
         return new SapTransferApprovalListResponseDto
@@ -156,6 +177,36 @@ public sealed class GetSapTransferApprovalsHandler(
         SapHeldDraftKind.Request => (other, total),
         _ => (other is int requests ? Math.Max(0, total - requests) : null, other)
     };
+
+    /// <summary>
+    /// What marking the rows the caller may decide needs: the permission, their stages, and the SAP user
+    /// the app decides as. Null when they may decide none; the rows then say so by naming no request.
+    /// </summary>
+    private async Task<DecisionContext?> DecisionContextAsync(Guid? callerUserId, CancellationToken cancellationToken)
+    {
+        if (callerUserId is Guid userId && !await userManagement.HasPermissionAsync(userId, Permission.ApproveSapTransfers))
+        {
+            return null;
+        }
+
+        var scope = await stageScope.ResolveAsync(callerUserId, cancellationToken);
+        if (scope.IsError)
+        {
+            return null;
+        }
+
+        try
+        {
+            return new DecisionContext(scope.Value, await lookups.GetServiceApproverAsync(cancellationToken));
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.LogWarning(exception, "Could not read SAP user {UserCode}, whom the app decides as", lookups.ServiceApproverUserCode);
+            return new DecisionContext(scope.Value, null);
+        }
+    }
+
+    private sealed record DecisionContext(CreditNoteApprovalStageFilter Scope, SAPUser? Approver);
 
     /// <summary>A count for the kind switch; a failure costs the switch its number, not the page its rows.</summary>
     private async Task<int?> CountOrNullAsync(

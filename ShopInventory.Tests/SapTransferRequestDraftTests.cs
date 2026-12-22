@@ -345,10 +345,17 @@ public sealed class SapTransferRequestDraftTests : IDisposable
         Assert.Contains("refused the transfer request", result.FirstError.Description);
     }
 
+    private UserManagementService UserManagement() => new(
+        _context,
+        new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()),
+        NullLogger<UserManagementService>.Instance);
+
     private GetSapTransferApprovalsHandler List(FakeTransferSap sap) => new(
         sap.AsClient(),
         new FakeSapApprovalLookups(),
         Access(),
+        FixedStageScope.EveryStage,
+        UserManagement(),
         Options.Create(new SAPSettings { Enabled = true }),
         NullLogger<GetSapTransferApprovalsHandler>.Instance);
 
@@ -357,7 +364,7 @@ public sealed class SapTransferRequestDraftTests : IDisposable
         new FakeSapApprovalLookups(),
         Access(),
         FixedStageScope.EveryStage,
-        new UserManagementService(_context, new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()), NullLogger<UserManagementService>.Instance),
+        UserManagement(),
         Options.Create(new SAPSettings { Enabled = true }),
         NullLogger<GetSapTransferApprovalHandler>.Instance);
 

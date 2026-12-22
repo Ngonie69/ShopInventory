@@ -32,6 +32,8 @@
     <!-- Generated from credit-note-approvals.css — the same queue-and-drawer shape — for the broken
          stock vans bring back, counted and confirmed into a transfer to returns. -->
     <StaffStylesheetEarly Include="wwwroot/css/market-breakages.css" />
+    <!-- /approvals: one list of everything waiting on a person, and the chosen request beside it. -->
+    <StaffStylesheetEarly Include="wwwroot/css/approvals-inbox.css" />
     <!-- Generated from market-breakages.css — the same queue-and-drawer shape — for production and
          dispatch handing stock to each other through FSRW. -->
     <StaffStylesheetEarly Include="wwwroot/css/factory-transfers.css" />

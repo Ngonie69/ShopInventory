@@ -35,6 +35,15 @@
                             </span>
                             <span class="snav-text">Dashboard</span>
                         </NavLink>
+                        @* What waits on this person's decision, from every queue below. *@
+                        <AuthorizeView Roles="@UserRoles.ApprovalsInboxRoles" Context="approvalsCtx">
+                            <NavLink class="snav-link" href="/approvals" Match="NavLinkMatch.All">
+                                <span class="snav-icon">
+                                    <i class="ph ph-tray" aria-hidden="true"></i>
+                                </span>
+                                <span class="snav-text">Approvals</span>
+                            </NavLink>
+                        </AuthorizeView>
                         <AuthorizeView Roles="@UserRoles.LiveTransactionRoles" Context="liveTransactionsCtx">
                             <NavLink class="snav-link" href="/live-transactions" Match="NavLinkMatch.All">
                                 <span class="snav-icon">

@@ -175,6 +175,9 @@ public static class AuditActions
     public const string ViewPod = "ViewPod";
     public const string DownloadPod = "DownloadPod";
 
+    // Decisions made on /approvals, whatever they were on; the source's own action is logged beside it
+    public const string DecideOnApprovalsInbox = "DecideOnApprovalsInbox";
+
     // SAP-held credit note approvals
     public const string ApproveSapCreditNote = "ApproveSapCreditNote";
     public const string RejectSapCreditNote = "RejectSapCreditNote";
