@@ -96,6 +96,12 @@ Step 4 refuses to run in three cases:
 - The listener has not shown a successful call to the API since its `web.config` was saved.
 - Some slot does not hold the new key. Traffic switched back to that slot would refuse the listener.
 
+`HashKey` is a step of its own, for when no rotation is under way. It replaces the listener's key in every
+API `web.config` with its SHA-256, so a copy of the file no longer gives the key away. The live API
+restarts once, and the backups go back if the listener's key is then refused. The backups it leaves still
+hold the plain key: delete them once the step has succeeded. `AddKey` writes the next key in the plain, so
+run `HashKey` again after each rotation.
+
 ## Next time
 
 The next rotation uses the same four steps, and the new key goes back to index 2. AuthService's

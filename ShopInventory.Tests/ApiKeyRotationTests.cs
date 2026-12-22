@@ -106,6 +106,53 @@ public sealed class ApiKeyRotationTests
         Assert.Null(exception);
     }
 
+    [Fact]
+    public async Task A_key_kept_as_its_hash_works_and_the_hash_itself_does_not()
+    {
+        var settings = Settings(TransferListenerKey(ApiKeyHash.Of(NewKey), DateTime.UtcNow.AddDays(90)));
+        var service = AuthServiceFor(settings);
+
+        Assert.DoesNotContain(NewKey, settings.ApiKeys[0].Key);
+        Assert.Equal("TransferEventListener", service.ValidateApiKey(NewKey)?.Name);
+        Assert.Null(service.ValidateApiKey(ApiKeyHash.Of(NewKey)));
+        Assert.Null(service.ValidateApiKey(OldKey));
+
+        var check = await CheckAsync(settings);
+        Assert.Single((string[])check.Data["apiKeys"]);
+    }
+
+    [Fact]
+    public void The_hash_is_the_one_the_rotation_scripts_write()
+    {
+        // printf %s abc | sha256sum
+        const string expected = "sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+
+        Assert.Equal(expected, ApiKeyHash.Of("abc"));
+        Assert.Equal(expected, ApiKeyHash.FromConfiguration("abc"));
+        Assert.Equal(expected, ApiKeyHash.FromConfiguration(expected.ToUpperInvariant()));
+    }
+
+    [Theory]
+    [InlineData("sha256:")]
+    [InlineData("sha256:1234")]
+    [InlineData("sha256:zz7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")]
+    public void A_mistyped_hash_is_not_a_key(string configured)
+    {
+        var service = AuthServiceFor(Settings(TransferListenerKey(configured, DateTime.UtcNow.AddDays(90))));
+
+        Assert.Null(service.ValidateApiKey(configured));
+    }
+
+    [Fact]
+    public void One_key_configured_twice_does_not_stop_the_rate_limiter_from_starting()
+    {
+        var exception = Record.Exception(() => new ServiceCollection().AddApiRateLimiting(Settings(
+            TransferListenerKey(NewKey, DateTime.UtcNow.AddDays(8)),
+            TransferListenerKey(ApiKeyHash.Of(NewKey), DateTime.UtcNow.AddDays(90)))));
+
+        Assert.Null(exception);
+    }
+
     private static Task<HealthCheckResult> CheckAsync(SecuritySettings settings) =>
         new ApiKeyExpiryHealthCheck(new StaticOptionsMonitor<SecuritySettings>(settings))
             .CheckHealthAsync(new HealthCheckContext());

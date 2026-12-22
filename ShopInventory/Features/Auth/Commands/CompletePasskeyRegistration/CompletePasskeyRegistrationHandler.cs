@@ -16,6 +16,7 @@ namespace ShopInventory.Features.Auth.Commands.CompletePasskeyRegistration;
 public sealed class CompletePasskeyRegistrationHandler(
     ApplicationDbContext dbContext,
     IPasskeyOperationStore operationStore,
+    PasskeyRelyingParty relyingParty,
     IAuditService auditService,
     ILogger<CompletePasskeyRegistrationHandler> logger
 ) : IRequestHandler<CompletePasskeyRegistrationCommand, ErrorOr<PasskeyCredentialDto>>
@@ -43,7 +44,7 @@ public sealed class CompletePasskeyRegistrationHandler(
             return Errors.Auth.UserNotFound;
         }
 
-        var fidoOrError = PasskeyRelyingParty.Create(request.Origin, request.RpId);
+        var fidoOrError = relyingParty.Create(request.Origin, request.RpId);
         if (fidoOrError.IsError)
         {
             return fidoOrError.Errors;

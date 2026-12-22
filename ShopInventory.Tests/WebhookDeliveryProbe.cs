@@ -1,5 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using ShopInventory.Configuration;
 using ShopInventory.Data;
 using ShopInventory.Services;
 
@@ -29,7 +31,8 @@ internal sealed class WebhookDeliveryProbe
             provider.GetRequiredService<ApplicationDbContext>(),
             provider.GetRequiredService<IHttpClientFactory>(),
             provider.GetRequiredService<ILogger<WebhookService>>(),
-            new ReportingScopeFactory(provider.GetRequiredService<IServiceScopeFactory>(), _finished)));
+            new ReportingScopeFactory(provider.GetRequiredService<IServiceScopeFactory>(), _finished),
+            new WebhookTargets(Options.Create(new SecuritySettings()))));
 
     /// <summary>Waits until the first delivery has finished.</summary>
     /// <remarks>

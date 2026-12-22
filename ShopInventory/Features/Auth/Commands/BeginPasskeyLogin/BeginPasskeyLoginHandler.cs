@@ -13,6 +13,7 @@ namespace ShopInventory.Features.Auth.Commands.BeginPasskeyLogin;
 
 public sealed class BeginPasskeyLoginHandler(
     IPasskeyOperationStore operationStore,
+    PasskeyRelyingParty relyingParty,
     ILogger<BeginPasskeyLoginHandler> logger
 ) : IRequestHandler<BeginPasskeyLoginCommand, ErrorOr<PasskeyAssertionOptionsResponse>>
 {
@@ -20,7 +21,7 @@ public sealed class BeginPasskeyLoginHandler(
         BeginPasskeyLoginCommand request,
         CancellationToken cancellationToken)
     {
-        var fidoOrError = PasskeyRelyingParty.Create(request.Origin, request.RpId);
+        var fidoOrError = relyingParty.Create(request.Origin, request.RpId);
         if (fidoOrError.IsError)
         {
             return Task.FromResult<ErrorOr<PasskeyAssertionOptionsResponse>>(fidoOrError.Errors);

@@ -25,8 +25,11 @@ public static class ApiRateLimiting
     public static IServiceCollection AddApiRateLimiting(this IServiceCollection services, SecuritySettings securitySettings)
     {
         var apiKeyRateLimitPartitions = securitySettings.ApiKeys
-            .Where(key => key.IsActive && !string.IsNullOrWhiteSpace(key.Key))
-            .ToDictionary(key => key.Key, key => key, StringComparer.Ordinal);
+            .Where(key => key.IsActive)
+            .Select(key => (Stored: ApiKeyHash.FromConfiguration(key.Key), Key: key))
+            .Where(entry => entry.Stored is not null)
+            .GroupBy(entry => entry.Stored!, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.First().Key, StringComparer.Ordinal);
 
         services.AddRateLimiter(options =>
         {
@@ -184,7 +187,7 @@ public static class ApiRateLimiting
         {
             var apiKey = apiKeyHeaderValues.FirstOrDefault();
             if (!string.IsNullOrWhiteSpace(apiKey)
-                && apiKeyRateLimitPartitions.TryGetValue(apiKey, out var keyConfig)
+                && apiKeyRateLimitPartitions.TryGetValue(ApiKeyHash.Of(apiKey), out var keyConfig)
                 && keyConfig.ExpiresAt.HasValue
                 && keyConfig.ExpiresAt.Value >= DateTime.UtcNow)
             {

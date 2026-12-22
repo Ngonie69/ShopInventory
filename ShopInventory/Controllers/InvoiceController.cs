@@ -118,7 +118,7 @@ public class InvoiceController(ISender mediator, ICallerAccountReader callerAcco
     /// Get invoice by SAP DocEntry
     /// </summary>
     [HttpGet("{docEntry:int}")]
-    [Authorize(Roles = "Admin,Cashier,StockController,Manager")]
+    [Authorize(Roles = "Admin,Cashier,StockController,Manager,ApiUser")]
     [ProducesResponseType(typeof(InvoiceDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetInvoiceByDocEntry(
@@ -236,7 +236,7 @@ public class InvoiceController(ISender mediator, ICallerAccountReader callerAcco
     /// Download the invoice as a PDF
     /// </summary>
     [HttpGet("{docEntry:int}/pdf")]
-    [Authorize(Roles = "Admin,Cashier,StockController,Manager")]
+    [Authorize(Roles = "Admin,Cashier,StockController,Manager,ApiUser")]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> DownloadInvoicePdf(
@@ -254,7 +254,7 @@ public class InvoiceController(ISender mediator, ICallerAccountReader callerAcco
     /// A customer's invoices
     /// </summary>
     [HttpGet("customer/{cardCode}")]
-    [Authorize(Roles = "Admin,Cashier,StockController,Manager,Driver,PodOperator")]
+    [Authorize(Roles = "Admin,Cashier,StockController,Manager,Driver,PodOperator,ApiUser")]
     [ProducesResponseType(typeof(InvoiceDateResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> GetInvoicesByCustomer(
@@ -295,7 +295,7 @@ public class InvoiceController(ISender mediator, ICallerAccountReader callerAcco
     /// of each account's entire invoice history per account; this is one bounded walk for the set.
     /// </remarks>
     [HttpGet("open")]
-    [Authorize(Roles = "Admin,Cashier,StockController,Manager,PodOperator")]
+    [Authorize(Roles = "Admin,Cashier,StockController,Manager,PodOperator,ApiUser")]
     [ProducesResponseType(typeof(InvoiceDateResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> GetOpenInvoicesByCustomers(
@@ -313,7 +313,7 @@ public class InvoiceController(ISender mediator, ICallerAccountReader callerAcco
     /// An invoice's attachments
     /// </summary>
     [HttpGet("{docEntry:int}/attachments")]
-    [Authorize(Roles = "Admin,Cashier,PodOperator,Operator,Driver,SalesRep,Manager")]
+    [Authorize(Roles = "Admin,Cashier,PodOperator,Operator,Driver,SalesRep,Manager,ApiUser")]
     [ProducesResponseType(typeof(DocumentAttachmentListResponseDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetInvoiceAttachments(
         int docEntry,
@@ -327,7 +327,7 @@ public class InvoiceController(ISender mediator, ICallerAccountReader callerAcco
     /// Download one of an invoice's attachments
     /// </summary>
     [HttpGet("{docEntry:int}/attachments/{attachmentId:int}/download")]
-    [Authorize(Roles = "Admin,Cashier,PodOperator,Operator,Driver,SalesRep,Manager")]
+    [Authorize(Roles = "Admin,Cashier,PodOperator,Operator,Driver,SalesRep,Manager,ApiUser")]
     [ProducesResponseType(typeof(FileStreamResult), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> DownloadInvoiceAttachment(
@@ -435,7 +435,7 @@ public class InvoiceController(ISender mediator, ICallerAccountReader callerAcco
     /// List PODs
     /// </summary>
     [HttpGet("pods")]
-    [Authorize(Roles = "Admin,Cashier,PodOperator,Operator,Driver,SalesRep,Manager")]
+    [Authorize(Roles = "Admin,Cashier,PodOperator,Operator,Driver,SalesRep,Manager,ApiUser")]
     [ProducesResponseType(typeof(PodAttachmentListResponseDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAllPods(
         [FromQuery] int page = 1,

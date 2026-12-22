@@ -478,6 +478,9 @@ try
         options.ForwardLimit = 1;
         options.RequireHeaderSymmetry = false;
 
+        // The names the public proxies forward for. Any other X-Forwarded-Host is ignored.
+        options.AllowedHosts = builder.Configuration.GetSection("ReverseProxy:ForwardedHosts").Get<string[]>() ?? [];
+
         foreach (var proxy in knownReverseProxies)
         {
             if (IPAddress.TryParse(proxy, out var address))

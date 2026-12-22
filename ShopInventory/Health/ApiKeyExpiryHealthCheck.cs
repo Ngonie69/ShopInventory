@@ -26,7 +26,7 @@ public sealed class ApiKeyExpiryHealthCheck(IOptionsMonitor<SecuritySettings> se
     {
         var utcNow = DateTime.UtcNow;
         var usableKeys = securityOptions.CurrentValue.ApiKeys
-            .Where(key => key.IsActive && !string.IsNullOrWhiteSpace(key.Key))
+            .Where(key => key.IsActive && ApiKeyHash.FromConfiguration(key.Key) is not null)
             .ToList();
 
         if (usableKeys.Count == 0)

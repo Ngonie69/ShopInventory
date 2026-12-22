@@ -1,6 +1,5 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
-using System.Text;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using ShopInventory.Configuration;
@@ -23,8 +22,7 @@ public sealed class VanSalesCustomerTokenIssuer(
     {
         ArgumentNullException.ThrowIfNull(account);
 
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwt.SecretKey));
-        var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+        var credentials = new SigningCredentials(VanSalesCustomerTokenKey.SigningKey(_jwt), SecurityAlgorithms.HmacSha256);
         var expiresAt = DateTime.UtcNow.AddMinutes(_settings.AccessTokenExpirationMinutes);
 
         // The role is the only one this token carries, and it is absent from ApiAccessRoles — which
@@ -46,7 +44,7 @@ public sealed class VanSalesCustomerTokenIssuer(
 
         var token = new JwtSecurityToken(
             issuer: _jwt.Issuer,
-            audience: _jwt.Audience,
+            audience: VanSalesCustomerTokenKey.Audience(_jwt),
             claims: claims,
             expires: expiresAt,
             signingCredentials: credentials);

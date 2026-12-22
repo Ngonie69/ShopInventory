@@ -103,6 +103,14 @@ function Get-ListenerLogPath { return Join-Path $ListenerFolder "Logs\log-$([Dat
 
 function Get-ListenerConfigHash { return (Get-FileHash -LiteralPath (Join-Path $ListenerFolder 'web.config') -Algorithm SHA256).Hash }
 
+# A slot's build, as far as HashKey reads it: the message a build that knows hashed keys carries, at an
+# odd offset as a compiler may leave it.
+function Set-FakeBuild {
+    param([string]$Folder, [bool]$ReadsHashes)
+    $text = if ($ReadsHashes) { 'the key is not a SHA-256 value' } else { 'an older build' }
+    [IO.File]::WriteAllBytes((Join-Path $Folder 'ShopInventory.dll'), [byte[]](@(7) + [Text.Encoding]::Unicode.GetBytes($text) + @(7, 7)))
+}
+
 function Initialize-FakeServer {
     param([string]$ListenerKey = $OldKey)
 
@@ -125,6 +133,7 @@ function Initialize-FakeServer {
             'ConnectionStrings__DefaultConnection' = 'Host=db;Database=x'
         }
         Set-Content -LiteralPath (Join-Path $folder 'appsettings.json') -Value $apiJson -Encoding UTF8
+        Set-FakeBuild -Folder $folder -ReadsHashes $true
     }
 
     New-FakeWebConfig -Folder $ListenerFolder -Dll 'TransferEventListener.dll' -Variables @{
@@ -139,6 +148,7 @@ function Initialize-FakeServer {
     $script:ApiRestarts = 0
     $script:ListenerRestarts = 0
     $script:RefuseListener = $false
+    $script:RefuseProbes = $false
     $script:FakeApiStartedUtc = $NowUtc.AddDays(-1)
     Update-FakeApiKeys
     $script:FakeListener = @{
@@ -176,12 +186,12 @@ function Test-FakeApiAccepts {
     param([string]$ApiKey)
     if ([string]::IsNullOrEmpty($ApiKey)) { return $false }
     $now = [DateTime]::UtcNow
-    return @($script:ApiKeysInEffect | Where-Object { $_.Key -ceq $ApiKey -and (ConvertTo-UtcDate $_.ExpiresAt) -gt $now }).Count -gt 0
+    return @($script:ApiKeysInEffect | Where-Object { (Get-StoredKey $_.Key) -ceq (Get-KeyHash $ApiKey) -and (ConvertTo-UtcDate $_.ExpiresAt) -gt $now }).Count -gt 0
 }
 
 function Invoke-Probe {
     param([string]$Url, [string]$ApiKey, [string]$Method = 'GET', [string]$Body)
-    if (-not (Test-FakeApiAccepts -ApiKey $ApiKey)) { return 401 }
+    if ($script:RefuseProbes -or -not (Test-FakeApiAccepts -ApiKey $ApiKey)) { return 401 }
     if ($Method -eq 'POST') { return 400 }   # authenticated; the empty line fails validation
     return 200
 }
@@ -338,6 +348,7 @@ function Invoke-Step {
 function Invoke-Inspect-Step { return Invoke-Step { Invoke-Inspect -Sites (Get-ApiSites) -Listener (Get-Listener) } }
 function Invoke-AddKey-Step { param([int]$LifetimeDays = 90) return Invoke-Step { Invoke-AddKey -Sites (Get-ApiSites) -Listener (Get-Listener) -LifetimeDays $LifetimeDays } }
 function Invoke-SwitchListener-Step { return Invoke-Step { Invoke-SwitchListener -Sites (Get-ApiSites) -Listener (Get-Listener) } }
+function Invoke-HashKey-Step { return Invoke-Step { Invoke-HashKey -Sites (Get-ApiSites) -Listener (Get-Listener) } }
 function Invoke-RetireOldKey-Step { return Invoke-Step { Invoke-RetireOldKey -Sites (Get-ApiSites) -Listener (Get-Listener) } }
 
 function Assert-InspectSays {
@@ -421,7 +432,7 @@ try {
             $command = $clause.Item2.Find({ param($n) $n -is [System.Management.Automation.Language.CommandAst] }, $true)
             $clauses[$clause.Item1.Value] = $command.GetCommandName()
         }
-        foreach ($step in 'Inspect', 'AddKey', 'SwitchListener', 'RetireOldKey') {
+        foreach ($step in 'Inspect', 'AddKey', 'SwitchListener', 'RetireOldKey', 'HashKey') {
             Assert-That ($clauses[$step] -eq "Invoke-$step") "-Step $step runs '$($clauses[$step])'"
         }
     }
@@ -568,6 +579,36 @@ try {
         Assert-InspectSays 'AddKey: a new key would go to Security:ApiKeys index 3\.'
     }
 
+    # ── The key kept as its hash ──
+    Check 'HashKey refuses an old build, and puts the key back when the API refuses it' {
+        $folder = Join-Path $root $ApiSlots[0]
+        $before = Get-TreeHash
+        Set-FakeBuild -Folder $folder -ReadsHashes $false
+        $failure = Invoke-HashKey-Step
+        Set-FakeBuild -Folder $folder -ReadsHashes $true
+        Assert-That ($failure -match 'cannot read a hashed key') "HashKey: $failure"
+        $script:RefuseProbes = $true
+        $failure = Invoke-HashKey-Step
+        $script:RefuseProbes = $false
+        Assert-That ($failure -match 'undone') "HashKey: $failure"
+        Assert-That ((Get-TreeHash) -eq $before) 'a web.config is not as it was'
+    }
+
+    Check 'HashKey leaves the API the hash, and the rotation after it ends on one key' {
+        Initialize-FakeServer
+        $failure = Invoke-HashKey-Step
+        Assert-That ($null -eq $failure) $failure
+        foreach ($slot in $ApiSlots) {
+            Assert-That ((Get-Variable-From (Join-Path $root $slot) 'Security__ApiKeys__2__Key') -ceq (Get-KeyHash $OldKey)) "$slot does not hold the hash"
+        }
+        Assert-That ((Get-Variable-From $ListenerFolder 'DesktopIntegration__ApiKey') -ceq $OldKey) 'the listener''s key changed'
+        Assert-That (Test-FakeApiAccepts -ApiKey $OldKey) 'the API refuses the key'
+        Assert-That (-not (Test-FakeApiAccepts -ApiKey (Get-KeyHash $OldKey))) 'the API accepts the hash as a key'
+        Assert-UnrelatedUntouched
+        Assert-InspectSays 'AddKey: a new key would go to Security:ApiKeys index 3\.'
+        $script:NewKey3 = Invoke-Rotation -From 2 -To 3 -LifetimeDays 90
+    }
+
     # ── A different starting point ──
     Check 'AddKey refuses when the listener is not on the API''s key, and Inspect says so' {
         Initialize-FakeServer -ListenerKey $StrayKey
@@ -582,7 +623,7 @@ try {
     Check 'no key value was printed' {
         $text = $script:printed.ToString()
         Assert-That ($text.Length -gt 0) 'nothing was captured'
-        foreach ($value in @($OldKey, $MainKey, $StrayKey, $script:NewKey1, $script:NewKey2) | Where-Object { $_ }) {
+        foreach ($value in @($OldKey, $MainKey, $StrayKey, $script:NewKey1, $script:NewKey2, $script:NewKey3) | Where-Object { $_ }) {
             Assert-That (-not $text.Contains($value)) "a key value ($(Get-Fingerprint $value)) appears in the output"
         }
     }

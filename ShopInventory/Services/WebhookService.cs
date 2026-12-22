@@ -33,17 +33,20 @@ public class WebhookService : IWebhookService
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<WebhookService> _logger;
     private readonly IServiceScopeFactory _scopeFactory;
+    private readonly WebhookTargets _targets;
 
     public WebhookService(
         ApplicationDbContext context,
         IHttpClientFactory httpClientFactory,
         ILogger<WebhookService> logger,
-        IServiceScopeFactory scopeFactory)
+        IServiceScopeFactory scopeFactory,
+        WebhookTargets targets)
     {
         _context = context;
         _httpClientFactory = httpClientFactory;
         _logger = logger;
         _scopeFactory = scopeFactory;
+        _targets = targets;
     }
 
     public async Task<List<WebhookDto>> GetAllWebhooksAsync()
@@ -66,6 +69,8 @@ public class WebhookService : IWebhookService
         {
             throw new ArgumentException($"Invalid event types: {string.Join(", ", invalidEvents)}");
         }
+
+        RequireAllowedUrl(request.Url);
 
         var webhook = new Webhook
         {
@@ -94,7 +99,13 @@ public class WebhookService : IWebhookService
         if (webhook == null) return null;
 
         if (request.Name != null) webhook.Name = request.Name;
-        if (request.Url != null) webhook.Url = request.Url;
+        // The page sends the address back with every edit. One already on file is not judged again here:
+        // it could still be switched off or renamed, and a delivery to it is judged when it is sent.
+        if (request.Url != null && request.Url != webhook.Url)
+        {
+            RequireAllowedUrl(request.Url);
+            webhook.Url = request.Url;
+        }
         if (request.Secret != null) webhook.Secret = request.Secret;
         if (request.Events != null)
         {
@@ -336,7 +347,7 @@ public class WebhookService : IWebhookService
 
         try
         {
-            var client = _httpClientFactory.CreateClient();
+            var client = _httpClientFactory.CreateClient(WebhookTargets.HttpClientName);
             client.Timeout = TimeSpan.FromSeconds(webhook.TimeoutSeconds);
 
             var jsonPayload = JsonSerializer.Serialize(payload);
@@ -408,6 +419,14 @@ public class WebhookService : IWebhookService
                 ErrorMessage = ex.Message,
                 DurationMs = delivery.DurationMs
             };
+        }
+    }
+
+    private void RequireAllowedUrl(string url)
+    {
+        if (_targets.WhyRefused(url) is { } reason)
+        {
+            throw new ArgumentException(reason);
         }
     }
 

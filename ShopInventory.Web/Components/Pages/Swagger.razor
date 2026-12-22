@@ -4,7 +4,6 @@
 @inject IConfiguration Configuration
 @inject NavigationManager NavigationManager
 @inject IJSRuntime JS
-@inject ISnackbar Snackbar
 @inject IHttpClientFactory HttpClientFactory
 
 <PageTitle>API Documentation - Shop Inventory</PageTitle>
@@ -101,31 +100,14 @@
     }
 
     <MudPaper Elevation="1" Class="pa-4 mt-4">
-        <MudText Typo="Typo.subtitle1" Class="mb-2">
-            <MudIcon Icon="@Icons.Material.Filled.Key" Class="mr-2" Size="Size.Small" />
-            API Key (Click to Copy)
-        </MudText>
-        <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
-            Click "Authorize" in Swagger UI above, then paste this API key in the <strong>X-API-Key</strong> field.
-        </MudAlert>
-        <MudTextField @bind-Value="_apiKey" Label="API Key" Variant="Variant.Outlined" ReadOnly="true"
-                      Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Filled.ContentCopy" OnAdornmentClick="CopyApiKey"
-                      AdornmentColor="Color.Primary" />
-        <MudDivider Class="my-3" />
         <MudGrid>
-            <MudItem xs="12" md="4">
-                <MudText Typo="Typo.subtitle2">API Key Authentication</MudText>
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                    Use the X-API-Key header with your API key
-                </MudText>
-            </MudItem>
-            <MudItem xs="12" md="4">
+            <MudItem xs="12" md="6">
                 <MudText Typo="Typo.subtitle2">JWT Authentication</MudText>
                 <MudText Typo="Typo.caption" Class="mud-text-secondary">
                     Login via /api/auth/login to get a Bearer token
                 </MudText>
             </MudItem>
-            <MudItem xs="12" md="4">
+            <MudItem xs="12" md="6">
                 <MudText Typo="Typo.subtitle2">Base URL</MudText>
                 <MudText Typo="Typo.caption" Style="font-family: monospace;">
                     @_apiBaseUrl
@@ -138,7 +120,6 @@
 @code {
     private string _apiBaseUrl = "";
     private string _swaggerUrl = "";
-    private string _apiKey = "";
     private bool _isLoading = true;
     private bool _hasError = false;
     private ElementReference _iframeRef;
@@ -150,7 +131,6 @@
         // This avoids mixed-content (HTTP/HTTPS) and localhost issues in production
         var baseUri = NavigationManager.BaseUri.TrimEnd('/');
         _swaggerUrl = $"{baseUri}/swagger-proxy/swagger/index.html";
-        _apiKey = Configuration["ApiSettings:ApiKey"] ?? "";
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -202,11 +182,5 @@
     private async Task OpenInNewTab()
     {
         await JS.InvokeVoidAsync("window.open", _swaggerUrl, "_blank");
-    }
-
-    private async Task CopyApiKey()
-    {
-        await JS.InvokeVoidAsync("navigator.clipboard.writeText", _apiKey);
-        Snackbar.Add("API Key copied to clipboard!", Severity.Success);
     }
 }

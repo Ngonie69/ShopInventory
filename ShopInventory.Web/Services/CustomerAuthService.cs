@@ -52,6 +52,18 @@ public class CustomerAuthService : ICustomerAuthService
     private const int MaxFailedAttempts = 5;
     private const int LockoutDurationMinutes = 30;
     private const int TokenExpirationMinutes = 60;
+
+    /// <summary>
+    /// The one answer to a sign-in that did not get as far as the right password. An unknown code, a wrong
+    /// password and a locked account read alike, so none of them says which customers have an account; the
+    /// lockout is explained to everybody instead.
+    /// </summary>
+    internal const string RefusedMessage =
+        "Invalid credentials. After several wrong attempts an account is locked for 30 minutes.";
+
+    /// <summary>A hash of nothing anyone knows, at the cost real ones have.</summary>
+    private static readonly Lazy<string> UnusedPasswordHash = new(() => HashPassword(GenerateSecureToken()));
+
     private const int RefreshTokenExpirationDays = 7;
     private const int PasswordMinLength = 8;
     private const int PasswordHistoryCount = 5; // Remember last 5 passwords
@@ -118,15 +130,15 @@ public class CustomerAuthService : ICustomerAuthService
                 // Log for debugging
                 _logger.LogWarning("User not found for identifier: '{Identifier}'", cardCode);
 
-                // Don't reveal whether account exists - use consistent timing
-                await Task.Delay(Random.Shared.Next(100, 500)); // Add jitter
+                // The time and the words of a wrong password, so the answer does not say the account is unknown.
+                VerifyPassword(password, UnusedPasswordHash.Value);
                 await LogSecurityEventAsync(dbContext, cardCode, "LoginAttempt", ipAddress, userAgent, false, "Account not found");
                 await IncrementRateLimitAsync(dbContext, ipAddress, "login");
 
                 return new CustomerLoginResponse
                 {
                     Success = false,
-                    Message = "Invalid credentials"
+                    Message = RefusedMessage
                 };
             }
 
@@ -138,11 +150,13 @@ public class CustomerAuthService : ICustomerAuthService
             // Check if account is locked
             if (user.LockedUntil.HasValue && user.LockedUntil > DateTime.UtcNow)
             {
+                VerifyPassword(password, UnusedPasswordHash.Value);
                 await LogSecurityEventAsync(dbContext, cardCode, "LoginAttempt", ipAddress, userAgent, false, "Account locked");
+                await IncrementRateLimitAsync(dbContext, ipAddress, "login");
                 return new CustomerLoginResponse
                 {
                     Success = false,
-                    Message = $"Account is locked. Please try again after {user.LockedUntil.Value:HH:mm} UTC"
+                    Message = RefusedMessage
                 };
             }
 
@@ -150,17 +164,6 @@ public class CustomerAuthService : ICustomerAuthService
             {
                 await dbContext.SaveChangesAsync();
                 _logger.LogInformation("Expired lockout cleared for customer {CardCode}", user.CardCode);
-            }
-
-            // Check if account is active
-            if (!user.IsActive || user.Status != "Active")
-            {
-                await LogSecurityEventAsync(dbContext, cardCode, "LoginAttempt", ipAddress, userAgent, false, "Account inactive");
-                return new CustomerLoginResponse
-                {
-                    Success = false,
-                    Message = "Account is not active. Please contact support."
-                };
             }
 
             // Verify password using BCrypt
@@ -177,9 +180,18 @@ public class CustomerAuthService : ICustomerAuthService
                 return new CustomerLoginResponse
                 {
                     Success = false,
-                    Message = user.FailedLoginAttempts >= MaxFailedAttempts
-                        ? "Account locked due to multiple failed attempts"
-                        : "Invalid credentials"
+                    Message = RefusedMessage
+                };
+            }
+
+            // Said only to somebody who knows the password: to anyone else it would confirm the account.
+            if (!user.IsActive || user.Status != "Active")
+            {
+                await LogSecurityEventAsync(dbContext, cardCode, "LoginAttempt", ipAddress, userAgent, false, "Account inactive");
+                return new CustomerLoginResponse
+                {
+                    Success = false,
+                    Message = "Account is not active. Please contact support."
                 };
             }
 

@@ -33,7 +33,7 @@ public sealed class UserPasswords(
         "Choose a password this account has not used recently.";
 
     /// <summary>Matches the sign-in path, so no route produces a cheaper hash than another.</summary>
-    private const int WorkFactor = 12;
+    internal const int WorkFactor = 12;
 
     private readonly PasswordPolicySettings _settings = options.Value;
 
