@@ -1,4 +1,5 @@
-﻿@using Microsoft.AspNetCore.Components.Web
+﻿@using ShopInventory.Web.Middleware
+@using Microsoft.AspNetCore.Components.Web
 @using Microsoft.AspNetCore.Http
 
 <!DOCTYPE html>
@@ -80,109 +81,20 @@
     @* Must stay after MudBlazor: SalesOrders puts .btn-so-gradient on MudButton,
        and .mud-button-* matches it on specificity, so order decides the winner. *@
     <link rel="stylesheet" href="@Assets["css/sales-order-buttons.css"]" />
-    <ImportMap />
+    <ImportMap nonce="@SecurityHeadersMiddleware.ScriptNonceOf(HttpContext)" />
     @* favicon.svg is the simplified mark, drawn to stay legible at 16-32px. *@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" href="favicon.png" />
     <HeadOutlet @rendermode="new InteractiveServerRenderMode(prerender: false)" />
 
     <!-- Early theme initialization to prevent flash of unstyled content on iOS -->
-    <script>
-            (function () {
-                try {
-                    var storedTheme = localStorage.getItem('app-theme');
-                    var theme = storedTheme
-                        ? storedTheme.replace(/"/g, '')
-                        : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-                    // Remove quotes if stored as JSON string
-                    var htmlEl = document.documentElement;
-                    htmlEl.setAttribute('data-theme', theme);
-                    htmlEl.setAttribute('data-bs-theme', theme);
-                    htmlEl.classList.add(theme + '-theme');
-
-                    // Update color-scheme meta
-                    var metaCS = document.querySelector('meta[name="color-scheme"]');
-                    if (metaCS) metaCS.content = theme;
-
-                    // Update theme-color meta
-                    var metaTC = document.querySelector('meta[name="theme-color"]:not([media])');
-                    if (!metaTC) {
-                        metaTC = document.createElement('meta');
-                        metaTC.name = 'theme-color';
-                        document.head.appendChild(metaTC);
-                    }
-                    metaTC.content = theme === 'dark' ? '#071425' : '#F6F8FB';
-                } catch (e) { }
-            })();
-    </script>
+    <script src="@Assets["js/theme-init.js"]"></script>
 </head>
 
 <body>
-    <!-- Inline critical JS functions BEFORE anything else -->
-    <script>
-            // Download file function - uses Blob for reliable large file support
-            window.downloadFile = function (fileName, contentTypeOrBase64, base64Content) {
-                let base64Data, contentType;
-
-                if (arguments.length === 2 || base64Content === undefined) {
-                    base64Data = contentTypeOrBase64;
-                    if (fileName.endsWith('.xlsx')) {
-                        contentType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-                    } else if (fileName.endsWith('.pdf')) {
-                        contentType = 'application/pdf';
-                    } else if (fileName.endsWith('.csv')) {
-                        contentType = 'text/csv';
-                    } else {
-                        contentType = 'application/octet-stream';
-                    }
-                } else {
-                    contentType = contentTypeOrBase64;
-                    base64Data = base64Content;
-                }
-
-                const binaryString = atob(base64Data);
-                const byteArray = new Uint8Array(binaryString.length);
-                for (let i = 0; i < binaryString.length; i++) {
-                    byteArray[i] = binaryString.charCodeAt(i);
-                }
-
-                const blob = new Blob([byteArray], { type: contentType });
-                const url = window.URL.createObjectURL(blob);
-                const downloadLink = document.createElement('a');
-                downloadLink.href = url;
-                downloadLink.download = fileName;
-                document.body.appendChild(downloadLink);
-                downloadLink.click();
-                document.body.removeChild(downloadLink);
-                window.URL.revokeObjectURL(url);
-            };
-
-            // Print HTML content using a hidden iframe (avoids popup blocker issues in Blazor Server)
-            window.printReportHtml = function (htmlContent) {
-                var iframe = document.getElementById('_reportPrintFrame');
-                if (!iframe) {
-                    iframe = document.createElement('iframe');
-                    iframe.id = '_reportPrintFrame';
-                    iframe.style.position = 'fixed';
-                    iframe.style.right = '0';
-                    iframe.style.bottom = '0';
-                    iframe.style.width = '0';
-                    iframe.style.height = '0';
-                    iframe.style.border = 'none';
-                    document.body.appendChild(iframe);
-                }
-                var doc = iframe.contentDocument || iframe.contentWindow.document;
-                doc.open();
-                doc.write(htmlContent);
-                doc.close();
-                // Wait for content to render, then print
-                setTimeout(function () {
-                    iframe.contentWindow.focus();
-                    iframe.contentWindow.print();
-                }, 300);
-            };
-    </script>
-    <script src="js/app.js?v=10"></script>
+    @* No inline scripts or on… attributes anywhere in the app: the Content-Security-Policy blocks them.
+       See SecurityHeadersMiddleware. *@
+    <script src="js/app.js?v=11"></script>
     <script src="js/passkeys.js?v=1"></script>
     <script src="js/signature-pad.js?v=2"></script>
     @* /van-sales/activity's round map. Tiny on its own — it pulls Leaflet out of
@@ -214,48 +126,9 @@
     <ReconnectModal />
 
     <script src="@Assets["_framework/blazor.web.js"]" autostart="false"></script>
-    <script>
-        // Start Blazor and hide loading screen once connected
-        Blazor.start().then(function () {
-        var loader = document.getElementById('blazor-loading');
-        if (loader) loader.style.display = 'none';
-        }).catch(function () {
-        var loader = document.getElementById('blazor-loading');
-        if (loader) {
-        loader.innerHTML = '<div style="text-align:center;color:#f5f5f5;font-family:Segoe UI,sans-serif;">'
-        + '<p style="font-size:1.1rem;margin:0 0 1rem;">Failed to connect to the server.</p>'
-        + '<button onclick="location.reload()" style="padding:0.5rem 1.5rem;background:#3b82f6;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:0.95rem;">Retry</button>'
-        + '</div>';
-        }
-        });
-        // Fallback: show retry UI after 20s if Blazor hasn't connected
-        setTimeout(function () {
-        var loader = document.getElementById('blazor-loading');
-        if (loader && loader.style.display !== 'none') {
-        loader.innerHTML = '<div style="text-align:center;color:#f5f5f5;font-family:Segoe UI,sans-serif;">'
-        + '<p style="font-size:1.1rem;margin:0 0 1rem;">Connection is taking longer than expected.</p>'
-        + '<button onclick="location.reload()" style="padding:0.5rem 1.5rem;background:#3b82f6;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:0.95rem;">Retry</button>'
-        + '</div>';
-        }
-        }, 20000);
-    </script>
+    <script src="@Assets["js/blazor-start.js"]"></script>
 
     <script src="_content/MudBlazor/MudBlazor.min.js"></script>
-
-    <!-- Service Worker Registration -->
-    <script>
-        if ('serviceWorker' in navigator) {
-        window.addEventListener('load', function () {
-        navigator.serviceWorker.register('/service-worker.js')
-        .then(function (registration) {
-        console.log('ServiceWorker registered: ', registration.scope);
-        })
-        .catch(function (error) {
-        console.log('ServiceWorker registration failed: ', error);
-        });
-        });
-        }
-    </script>
 </body>
 
 </html>

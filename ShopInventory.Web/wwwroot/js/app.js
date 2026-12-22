@@ -421,38 +421,6 @@ window.downloadFile = function (fileName, contentTypeOrBase64, base64Content) {
     window.URL.revokeObjectURL(url);
 };
 
-function getStoredBearerToken(tokenKey) {
-    const key = tokenKey || 'authToken';
-    const token = normalizeStoredToken(localStorage.getItem(key));
-    if (!token) {
-        throw new Error('Authentication token is missing. Please sign in again.');
-    }
-
-    return token;
-}
-
-function normalizeStoredToken(value) {
-    if (!value) {
-        return '';
-    }
-
-    const trimmed = String(value).trim();
-    if (!trimmed) {
-        return '';
-    }
-
-    try {
-        const parsed = JSON.parse(trimmed);
-        if (typeof parsed === 'string') {
-            return parsed.trim();
-        }
-    } catch {
-        // Tokens written without Blazored.LocalStorage JSON serialization are already usable.
-    }
-
-    return trimmed;
-}
-
 function getFileNameFromDisposition(disposition, fallbackFileName) {
     if (!disposition) {
         return fallbackFileName || 'download';
@@ -506,16 +474,12 @@ async function getDownloadFailureMessage(response) {
     return `The server refused the download (status ${response.status}).`;
 }
 
-async function fetchAuthenticatedBlob(url, tokenKey, fallbackFileName) {
-    const token = getStoredBearerToken(tokenKey);
-
+// The browser's session cookie signs the request in. No script here ever holds a token.
+async function fetchAuthenticatedBlob(url, fallbackFileName) {
     let response;
     try {
         response = await fetch(url, {
             method: 'GET',
-            headers: {
-                'Authorization': `Bearer ${token}`
-            },
             credentials: 'same-origin'
         });
     } catch {
@@ -532,8 +496,8 @@ async function fetchAuthenticatedBlob(url, tokenKey, fallbackFileName) {
     };
 }
 
-window.downloadAuthenticatedFile = async function (url, fallbackFileName, tokenKey) {
-    const result = await fetchAuthenticatedBlob(url, tokenKey || 'authToken', fallbackFileName);
+window.downloadAuthenticatedFile = async function (url, fallbackFileName) {
+    const result = await fetchAuthenticatedBlob(url, fallbackFileName);
     const objectUrl = URL.createObjectURL(result.blob);
     const link = document.createElement('a');
     link.href = objectUrl;
@@ -544,8 +508,8 @@ window.downloadAuthenticatedFile = async function (url, fallbackFileName, tokenK
     setTimeout(function () { URL.revokeObjectURL(objectUrl); }, 5000);
 };
 
-window.createAuthenticatedObjectUrl = async function (url, tokenKey) {
-    const result = await fetchAuthenticatedBlob(url, tokenKey || 'authToken');
+window.createAuthenticatedObjectUrl = async function (url) {
+    const result = await fetchAuthenticatedBlob(url);
     return URL.createObjectURL(result.blob);
 };
 
@@ -656,3 +620,67 @@ window.downloadPdfFromBase64 = function (base64Data, fileName) {
     document.body.removeChild(a);
     setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
 };
+
+// The browser's sessions. The tokens are on the server and the cookies cannot be read from here: this
+// only passes on the ticket that has a cookie set, and clears away what older versions kept.
+// See BrowserSessionStore.
+window.browserSession = (function () {
+    // By BrowserSessionKind: staff, then customer.
+    const oldKeys = [
+        ['authToken', 'refreshToken', 'tokenExpiresAt', 'userInfo', 'passwordStanding'],
+        ['customerToken', 'customerRefreshToken', 'customerInfo']
+    ];
+
+    async function post(path, body) {
+        try {
+            const response = await fetch(path, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body),
+                credentials: 'same-origin'
+            });
+            return response.ok;
+        } catch {
+            return false;
+        }
+    }
+
+    function readKey(key) {
+        const value = localStorage.getItem(key);
+        try {
+            const parsed = JSON.parse(value);
+            return typeof parsed === 'string' ? parsed : null;
+        } catch {
+            return value;
+        }
+    }
+
+    return {
+        open: (ticket) => post('/session/open', { ticket }),
+        close: (kind) => post('/session/close', { kind }),
+        readOld: (kind) => ({ accessToken: readKey(oldKeys[kind][0]), refreshToken: readKey(oldKeys[kind][1]) }),
+        forgetOld: (kind) => oldKeys[kind].forEach((key) => localStorage.removeItem(key))
+    };
+})();
+
+window.getUserAgent = () => navigator.userAgent;
+
+window.scrollToEnd = function (selector) {
+    const element = document.querySelector(selector);
+    if (element) element.scrollTo(0, element.scrollHeight);
+};
+
+// What an on… attribute would do, for markup the Content-Security-Policy allows none on.
+// A search box inside a form: Enter picks the highlighted row, and must not submit the form.
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && event.target instanceof Element && event.target.matches('[data-enter-stays]')) {
+        event.preventDefault();
+    }
+});
+
+// A picture that may be missing leaves no broken-image mark. Load errors do not bubble, hence the capture.
+document.addEventListener('error', (event) => {
+    if (event.target instanceof Element && event.target.matches('img[data-hide-if-missing]')) {
+        event.target.style.display = 'none';
+    }
+}, true);

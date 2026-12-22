@@ -199,7 +199,7 @@ try
 
     // Add Cascading Authentication State (for Blazor component-level auth)
     // Note: We don't use server-side cookie auth - auth is handled by our custom AuthStateProvider
-    // reading JWT tokens from localStorage. AuthorizeRouteView handles redirects for unauthenticated users.
+    // from the browser's session (BrowserSessionStore). AuthorizeRouteView handles redirects for unauthenticated users.
     builder.Services.AddCascadingAuthenticationState();
 
     // Configure HttpClient for API calls with proper timeout and API key
@@ -280,6 +280,12 @@ try
     // The scoped HttpClient every circuit calls the API through: the factory's client above, with
     // the circuit's own access token applied, and renewed, as each request leaves.
     builder.Services.AddCircuitApiClient("ShopInventoryApi");
+
+    builder.Services.AddSingleton(services => new BrowserSessionStore(
+        services.GetRequiredService<IDbContextFactory<WebAppDbContext>>(),
+        services.GetRequiredService<IDataProtectionProvider>(),
+        TimeProvider.System));
+    builder.Services.AddScoped<IBrowserSession, BrowserSessionContext>();
 
     // Add Authentication State Provider
     builder.Services.AddScoped<CustomAuthStateProvider>();
@@ -614,10 +620,12 @@ try
     // Blazor HTML shell (App.razor) regardless of [Authorize] attributes on pages.
     // With prerender:false, no sensitive content is rendered during SSR anyway.
     // Actual authorization is enforced by AuthorizeRouteView + CustomAuthStateProvider
-    // after the SignalR circuit connects and the JWT is read from localStorage.
+    // after the SignalR circuit connects and the browser's session is read.
     app.MapRazorComponents<App>()
         .AddInteractiveServerRenderMode()
         .AllowAnonymous();
+
+    app.MapBrowserSessionCookies();
 
     // Minimal API endpoint for backup file downloads.
     app.MapGet("/download/backup/{id:int}", async (

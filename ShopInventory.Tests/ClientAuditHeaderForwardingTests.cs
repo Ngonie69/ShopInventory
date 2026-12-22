@@ -1,4 +1,3 @@
-using Blazored.LocalStorage;
 using Microsoft.Extensions.Logging.Abstractions;
 using ShopInventory.Web.Services;
 
@@ -92,7 +91,7 @@ public sealed class ClientAuditHeaderForwardingTests
         var httpClient = new HttpClient(recorder) { BaseAddress = new Uri("http://localhost:5106/") };
 
         var authStateProvider = new CustomAuthStateProvider(
-            StubProxy.Unused<ILocalStorageService>(),
+            StubProxy.Unused<IBrowserSession>(),
             httpClient,
             NullLogger<CustomAuthStateProvider>.Instance,
             auditContext);

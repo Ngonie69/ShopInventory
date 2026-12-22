@@ -28,6 +28,7 @@ public class WebAppDbContext : DbContext, IDataProtectionKeyContext
     public DbSet<RouteAssignmentOverride> RouteAssignmentOverrides { get; set; }
     public DbSet<CustomDeliveryRoute> CustomDeliveryRoutes { get; set; }
     public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }
+    public DbSet<BrowserSession> BrowserSessions { get; set; }
 
     // Customer Portal entities
     public DbSet<CustomerPortalUser> CustomerPortalUsers { get; set; }
@@ -43,6 +44,16 @@ public class WebAppDbContext : DbContext, IDataProtectionKeyContext
         modelBuilder.Entity<DataProtectionKey>(entity =>
         {
             entity.ToTable("DataProtectionKeys");
+        });
+
+        modelBuilder.Entity<BrowserSession>(entity =>
+        {
+            entity.ToTable("BrowserSessions");
+            entity.HasKey(e => e.IdHash);
+            entity.Property(e => e.IdHash).HasMaxLength(64);
+            entity.Property(e => e.Tokens).IsRequired();
+            entity.Property(e => e.TicketHash).HasMaxLength(64);
+            entity.HasIndex(e => e.ExpiresAt);
         });
 
         // CachedProduct configuration

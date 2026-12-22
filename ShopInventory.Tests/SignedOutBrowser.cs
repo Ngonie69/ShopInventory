@@ -15,7 +15,7 @@ internal sealed class SignedOutBrowser
     {
         LocalStorage = ExpiringSession.BrowserStorage([]);
         AuthStateProvider = new CustomAuthStateProvider(
-            LocalStorage,
+            ExpiringSession.BrowserSession([]),
             httpClient,
             NullLogger<CustomAuthStateProvider>.Instance,
             new WebClientAuditContext());

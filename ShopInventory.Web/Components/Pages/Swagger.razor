@@ -4,7 +4,7 @@
 @inject IConfiguration Configuration
 @inject NavigationManager NavigationManager
 @inject IJSRuntime JS
-@inject IHttpClientFactory HttpClientFactory
+@inject CustomAuthStateProvider AuthStateProvider
 
 <PageTitle>API Documentation - Shop Inventory</PageTitle>
 
@@ -124,8 +124,11 @@
     private bool _hasError = false;
     private ElementReference _iframeRef;
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
+        // The frame is let in on the token this browser's session holds, and cannot renew it for itself.
+        await AuthStateProvider.GetAccessTokenAsync();
+
         _apiBaseUrl = Configuration["ApiSettings:BaseUrl"]?.TrimEnd('/') ?? "http://localhost:5106";
         // Use the proxy endpoint so the iframe loads from the same origin
         // This avoids mixed-content (HTTP/HTTPS) and localhost issues in production

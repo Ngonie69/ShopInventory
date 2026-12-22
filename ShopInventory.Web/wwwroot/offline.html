@@ -40,10 +40,10 @@
             Some features may be unavailable until you're back online.
         </p>
         <div class="d-grid gap-2">
-            <button class="btn btn-primary retry-btn" onclick="location.reload()">
+            <button class="btn btn-primary retry-btn" data-retry>
                 Try Again
             </button>
-            <button class="btn btn-outline-secondary" onclick="history.back()">
+            <button class="btn btn-outline-secondary" data-back>
                 Go Back
             </button>
         </div>
@@ -56,11 +56,6 @@
             </ul>
         </div>
     </div>
-    <script>
-        // Check if online and reload
-        window.addEventListener('online', () => {
-            location.reload();
-        });
-    </script>
+    <script src="/js/offline.js"></script>
 </body>
 </html>

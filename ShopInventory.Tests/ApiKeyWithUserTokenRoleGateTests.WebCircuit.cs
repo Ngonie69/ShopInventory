@@ -425,7 +425,7 @@ public sealed partial class ApiKeyWithUserTokenRoleGateTests
 
             LocalStorage = ExpiringSession.BrowserStorage([]);
             Staff = new CustomAuthStateProvider(
-                LocalStorage,
+                ExpiringSession.BrowserSession([]),
                 _client,
                 NullLogger<CustomAuthStateProvider>.Instance,
                 new WebClientAuditContext());

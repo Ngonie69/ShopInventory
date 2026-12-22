@@ -4,6 +4,7 @@
 @inject ICustomerAuthService CustomerAuthService
 @inject NavigationManager NavigationManager
 @inject IJSRuntime JSRuntime
+@inject IBrowserSession BrowserSession
 @inject ILogger<CustomerLogin> Logger
 @inject WebClientAuditContext ClientAuditContext
 @attribute [AllowAnonymous]
@@ -20,7 +21,7 @@
     <section class="signin-hero">
         <div class="signin-brand">
             <img src="images/kefalos-logo.jpg" alt="Kefalos Quality Dairy Produce" class="signin-mark"
-                 onerror="this.style.display='none'" />
+                 data-hide-if-missing />
             <div class="signin-brand-rule"></div>
             <div class="signin-brand-text">
                 <span class="signin-brand-name">Customer Portal</span>
@@ -304,7 +305,7 @@
 
         try
         {
-            return await JSRuntime.InvokeAsync<string>("eval", "navigator.userAgent");
+            return await JSRuntime.InvokeAsync<string>("getUserAgent");
         }
         catch
         {
@@ -343,11 +344,8 @@
                 }
                 else
                 {
-                    // Store tokens and navigate to dashboard
-                    await JSRuntime.InvokeVoidAsync("localStorage.setItem", "customerToken", response.AccessToken);
-                    await JSRuntime.InvokeVoidAsync("localStorage.setItem", "customerRefreshToken", response.RefreshToken);
-                    await JSRuntime.InvokeVoidAsync("localStorage.setItem", "customerInfo",
-                    System.Text.Json.JsonSerializer.Serialize(response.Customer));
+                    await BrowserSession.BeginAsync(BrowserSessionKind.Customer,
+                        new BrowserSessionTokens(response.AccessToken!, response.RefreshToken));
 
                     NavigationManager.NavigateTo("/customer-portal/dashboard", forceLoad: true);
                 }
@@ -391,10 +389,8 @@
 
             if (response.Success)
             {
-                await JSRuntime.InvokeVoidAsync("localStorage.setItem", "customerToken", response.AccessToken);
-                await JSRuntime.InvokeVoidAsync("localStorage.setItem", "customerRefreshToken", response.RefreshToken);
-                await JSRuntime.InvokeVoidAsync("localStorage.setItem", "customerInfo",
-                System.Text.Json.JsonSerializer.Serialize(response.Customer));
+                await BrowserSession.BeginAsync(BrowserSessionKind.Customer,
+                    new BrowserSessionTokens(response.AccessToken!, response.RefreshToken));
 
                 NavigationManager.NavigateTo("/customer-portal/dashboard", forceLoad: true);
             }

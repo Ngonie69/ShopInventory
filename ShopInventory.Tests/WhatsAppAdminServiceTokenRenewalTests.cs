@@ -59,7 +59,7 @@ public sealed class WhatsAppAdminServiceTokenRenewalTests
     private static WhatsAppAdminService CreateService(TokenCheckingApi api, DateTime tokenExpiresAt)
     {
         var httpClient = new HttpClient(api) { BaseAddress = new Uri("http://localhost:5106/") };
-        var localStorage = BrowserStorage(new Dictionary<string, object?>
+        var session = ExpiringSession.BrowserSession(new Dictionary<string, object?>
         {
             ["authToken"] = StaleToken,
             ["refreshToken"] = "refresh-1",
@@ -67,7 +67,7 @@ public sealed class WhatsAppAdminServiceTokenRenewalTests
         });
 
         var authStateProvider = new CustomAuthStateProvider(
-            localStorage,
+            session,
             httpClient,
             NullLogger<CustomAuthStateProvider>.Instance,
             new WebClientAuditContext());
@@ -75,36 +75,9 @@ public sealed class WhatsAppAdminServiceTokenRenewalTests
         return new WhatsAppAdminService(
             httpClient,
             NullLogger<WhatsAppAdminService>.Instance,
-            localStorage,
+            StubProxy.Unused<ILocalStorageService>(),
             authStateProvider);
     }
-
-    /// <summary>The browser's localStorage, as far as the auth state provider uses it.</summary>
-    private static ILocalStorageService BrowserStorage(Dictionary<string, object?> items) =>
-        StubProxy.For<ILocalStorageService>((method, args) =>
-        {
-            var key = (string)args![0]!;
-
-            switch (method.Name)
-            {
-                case nameof(ILocalStorageService.GetItemAsync):
-                    // Answers ValueTask<T?>, built by reflection because T is only known per call.
-                    return items.TryGetValue(key, out var value) && value is not null
-                        ? Activator.CreateInstance(method.ReturnType, value)
-                        : Activator.CreateInstance(method.ReturnType);
-
-                case nameof(ILocalStorageService.SetItemAsync):
-                    items[key] = args[1];
-                    return default(ValueTask);
-
-                case nameof(ILocalStorageService.RemoveItemAsync):
-                    items.Remove(key);
-                    return default(ValueTask);
-
-                default:
-                    throw new InvalidOperationException($"ILocalStorageService.{method.Name} was not expected to be called.");
-            }
-        });
 
     /// <summary>An API that refuses every token but the one its refresh endpoint hands out.</summary>
     private sealed class TokenCheckingApi : HttpMessageHandler

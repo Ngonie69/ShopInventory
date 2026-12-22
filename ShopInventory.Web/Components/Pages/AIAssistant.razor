@@ -494,7 +494,7 @@
         await Task.Delay(50);
         try
         {
-            await JS.InvokeVoidAsync("eval", "document.querySelector('.chat-messages')?.scrollTo(0, document.querySelector('.chat-messages')?.scrollHeight)");
+            await JS.InvokeVoidAsync("scrollToEnd", ".chat-messages");
         }
         catch { }
     }

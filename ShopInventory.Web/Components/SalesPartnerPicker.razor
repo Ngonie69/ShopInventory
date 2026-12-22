@@ -52,11 +52,11 @@
             <div class="sbp-top">
                 <div class="sbp-search">
                     <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
-                    @* The literal handler keeps Enter from submitting a form this may sit in; the keys
-                       themselves are read on the wrapper. See NocturnePicker for why it cannot be both. *@
+                    @* data-enter-stays keeps Enter from submitting a form this may sit in; the keys
+                       themselves are read on the wrapper. See NocturnePicker. *@
                     <input type="search" autocomplete="off" spellcheck="false"
                            placeholder="Search name or code" aria-label="Search business partners"
-                           onkeydown="if(event.key==='Enter')event.preventDefault()"
+                           data-enter-stays
                            @ref="_searchRef" @bind="Query" @bind:event="oninput" />
                     @if (_query.Length > 0)
                     {

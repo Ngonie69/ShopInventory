@@ -139,7 +139,7 @@ public sealed class AttachmentDownloadFailureTests
                 [new Claim(ClaimTypes.Name, "manager"), new Claim(ClaimTypes.Role, "Admin")],
                 authenticationType: "Test"))
         };
-        httpContext.Request.Headers.Authorization = "Bearer not-a-real-token";
+        httpContext.Items[ApiBearerAuthenticationHandler.AccessTokenItem] = "not-a-real-token";
         httpContext.Response.Body = new MemoryStream();
 
         return (proxy, httpContext);
