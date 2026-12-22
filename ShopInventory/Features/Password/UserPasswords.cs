@@ -33,7 +33,7 @@ public sealed class UserPasswords(
         "Choose a password this account has not used recently.";
 
     /// <summary>Matches the sign-in path, so no route produces a cheaper hash than another.</summary>
-    internal const int WorkFactor = 12;
+    private const int WorkFactor = 12;
 
     private readonly PasswordPolicySettings _settings = options.Value;
 
@@ -236,6 +236,13 @@ public sealed class UserPasswords(
         LastName = user.LastName,
         PhoneNumber = user.PhoneNumber
     };
+
+    /// <summary>A hash of nothing anyone knows, at the cost real ones have.</summary>
+    private static readonly Lazy<string> UnusedHash = new(() =>
+        Hash(Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16))));
+
+    /// <summary>Takes the time a wrong password takes, for a sign-in with no password to check against.</summary>
+    internal static void VerifyAgainstNoAccount(string password) => BCrypt.Net.BCrypt.Verify(password, UnusedHash.Value);
 
     private static string Hash(string password) => BCrypt.Net.BCrypt.HashPassword(password, WorkFactor);
 

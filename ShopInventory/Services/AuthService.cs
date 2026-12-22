@@ -141,10 +141,6 @@ public class AuthService : IAuthService
         }
     }
 
-    /// <summary>A hash of nothing anyone knows, at the cost real ones have.</summary>
-    private static readonly Lazy<string> UnusedPasswordHash = new(() =>
-        BCrypt.Net.BCrypt.HashPassword(Convert.ToHexString(RandomNumberGenerator.GetBytes(16)), UserPasswords.WorkFactor));
-
     /// <summary>
     /// Refuses a sign-in that never reached the password check in the time a wrong password takes. Checking
     /// a password is slow on purpose, so an answer without one says the account does not exist, or is
@@ -152,7 +148,7 @@ public class AuthService : IAuthService
     /// </summary>
     private static async Task<AuthLoginResponse?> RefuseAsWrongPasswordAsync(string password)
     {
-        BCrypt.Net.BCrypt.Verify(password, UnusedPasswordHash.Value);
+        UserPasswords.VerifyAgainstNoAccount(password);
         await Task.Delay(Random.Shared.Next(100, 500));
         return null;
     }
