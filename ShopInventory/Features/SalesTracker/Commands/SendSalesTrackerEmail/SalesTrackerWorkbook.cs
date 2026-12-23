@@ -304,13 +304,21 @@ internal static class SalesTrackerWorkbook
             + "to date as a share of its target to date. A shaded cell is a day the outlet does not trade.");
         sheet.Row(3).Height = 6;
 
-        Groups(sheet, groupRow, lastCol, (2, businessCol + 2, "Sales on the day"), (toDateCol, toDateCol + 2, "All outlets to date"),
-            (percentCol, lastCol, "Achieved to date"));
+        // With no targets and nothing sold, as on a 1st the shops are shut, there are no outlets and so no
+        // columns for what each has achieved: a group over none would run back over the one before it.
+        List<(int From, int To, string Text)> groups = [(2, businessCol + 2, "Sales on the day"), (toDateCol, toDateCol + 2, "All outlets to date")];
+        if (count > 0)
+        {
+            groups.Add((percentCol, lastCol, "Achieved to date"));
+        }
+
+        int[] groupStarts = [.. groups.Select(group => group.From)];
+        Groups(sheet, groupRow, lastCol, [.. groups]);
         var headings = new List<string> { "Date" };
         headings.AddRange(outlets.Select(SalesTrackerEmailBody.Short));
         headings.AddRange(["Shops", "Vending", "All", "Sales", "Target", "Achieved"]);
         headings.AddRange(outlets.Select(SalesTrackerEmailBody.Short));
-        Headings(sheet, headerRow, leftThrough: 1, groupStarts: [2, businessCol, toDateCol, percentCol], [.. headings]);
+        Headings(sheet, headerRow, leftThrough: 1, groupStarts: [.. groupStarts, businessCol], [.. headings]);
         sheet.Row(headerRow).Height = 28;
 
         var row = headerRow;
@@ -363,7 +371,7 @@ internal static class SalesTrackerWorkbook
         Put(sheet.Cell(row, toDateCol + 1), tracker.GrandTotal.MonthToDate.Target, WholeOrDash);
         PutAchieved(sheet.Cell(row, toDateCol + 2), tracker.GrandTotal.MonthToDate.AchievedPercent);
 
-        GroupRules(sheet, Enumerable.Range(headerRow + 1, row - headerRow), businessCol, toDateCol, percentCol);
+        GroupRules(sheet, Enumerable.Range(headerRow + 1, row - headerRow), [businessCol, .. groupStarts.Skip(1)]);
         sheet.SheetView.Freeze(headerRow, 1);
         Print(sheet, groupRow, headerRow);
     }

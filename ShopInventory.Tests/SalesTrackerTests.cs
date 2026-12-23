@@ -670,6 +670,42 @@ public sealed class SalesTrackerTests : IDisposable
         Assert.Contains("the products that sell 80% of the units at every outlet", body);
     }
 
+    [Theory]
+    [InlineData(SalesTrackerEmailCadence.Daily, null)]
+    [InlineData(SalesTrackerEmailCadence.Daily, SaleSourceSystems.ShopTill)]
+    [InlineData(SalesTrackerEmailCadence.Monthly, null)]
+    [InlineData(SalesTrackerEmailCadence.Monthly, SaleSourceSystems.ShopTill)]
+    public async Task A_month_with_no_targets_still_goes_out_with_its_workbook_sales_or_none(string cadence, string? source)
+    {
+        // January 2027 before anyone has set its targets: on the 1st with the shops shut, and once it is over.
+        var newYearsDay = new DateTime(2027, 1, 1);
+        if (source is not null)
+        {
+            AddSale(newYearsDay, source, "KEFSHOP", "CIS006", 1000m);
+            await _context.SaveChangesAsync();
+        }
+
+        await SaveScheduleAsync(daily: true, monthly: true, "md@example.com");
+        var sendAt = cadence == SalesTrackerEmailCadence.Daily
+            ? new DateTimeOffset(2027, 1, 1, 15, 30, 0, TimeSpan.Zero)
+            : new DateTimeOffset(2027, 2, 1, 5, 45, 0, TimeSpan.Zero);
+        _clock.Advance(sendAt - _clock.GetUtcNow());
+
+        var result = await SendAsync(cadence);
+
+        Assert.False(result.IsError);
+        Assert.Equal(["md@example.com"], result.Value.SentTo);
+        var (_, _, body, attachments) = Assert.Single(_email.Sent);
+        Assert.Contains("No targets are set for January 2027", body);
+
+        using var workbook = new XLWorkbook(new MemoryStream(Assert.Single(attachments).content));
+        Assert.Equal(7, workbook.Worksheets.Count);
+        var groups = workbook.Worksheet("Day by day").Row(4).CellsUsed().Select(cell => cell.GetString()).ToList();
+        Assert.Equal(
+            source is null ? ["Sales on the day", "All outlets to date"] : ["Sales on the day", "All outlets to date", "Achieved to date"],
+            groups);
+    }
+
     [Fact]
     public void The_monthly_report_goes_after_the_month_and_the_daily_goes_for_today_only()
     {
