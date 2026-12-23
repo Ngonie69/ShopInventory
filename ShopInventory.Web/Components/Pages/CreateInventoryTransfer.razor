@@ -27,8 +27,8 @@
    shop) or from one out to several (the shop's returns). SAP takes each line's own
    FromWarehouseCode and WarehouseCode, so either still posts as one document. *@
 
-<div class="tfm">
-    <div class="tfm-shell">
+<div class="tfm nmb-page">
+    <div class="tfm-shell nmb-body">
 
         <!-- ── Breadcrumb strip ───────────────────────────────────────── -->
         <div class="tfm-crumbs">
@@ -55,20 +55,20 @@
                     @cachedWarehouses.Count warehouses
                 </span>
             }
-            <a href="/inventory-transfers" class="tfm-btn"><i class="ph ph-arrow-left"></i>Back</a>
+            <a href="/inventory-transfers" class="tfm-btn nmb-wide"><i class="ph ph-arrow-left"></i>Back</a>
         </div>
 
         <!-- ── Head ───────────────────────────────────────────────────── -->
         <div class="tfm-head">
             <div class="tfm-head-main">
-                <div class="tfm-kicker">Warehousing</div>
+                <div class="tfm-kicker nmb-wide">Warehousing</div>
                 <h1>New inventory transfer</h1>
-                <p>
+                <p class="nmb-wide">
                     Moves stock between warehouses &middot;
                     @(isAdministrator ? "posts to SAP as you submit it" : "held for approval, then posts to SAP")
                 </p>
             </div>
-            <div class="tfm-stats">
+            <div class="tfm-stats nmb-wide">
                 <div class="tfm-stat">
                     <div class="tfm-stat-k">Items</div>
                     <div class="tfm-stat-v">@CompletedLineCount</div>
@@ -87,7 +87,7 @@
         </div>
 
         <!-- ── Steps ──────────────────────────────────────────────────── -->
-        <div class="tfm-steps">
+        <div class="tfm-steps nmb-wide">
             @foreach (var step in Steps)
             {
                 <div class="tfm-step @StepClass(step.Number)">
@@ -140,7 +140,7 @@
                     <div class="tfm-card-hd">
                         <i class="ph ph-buildings"></i>
                         <h2>Warehouses</h2>
-                        <span class="tfm-note">Several on one end: sources into one, or one out to several</span>
+                        <span class="tfm-note nmb-wide">Several on one end: sources into one, or one out to several</span>
                     </div>
                     <div class="tfm-card-bd tfm-fields">
                         <div class="tfm-lab tfm-span2">
@@ -229,7 +229,7 @@
                         </label>
                     </div>
 
-                    <div class="tfm-route">
+                    <div class="tfm-route nmb-wide">
                         @RouteEnd("From", sources)
                         <i class="ph ph-arrow-right tfm-route-arrow"></i>
                         @RouteEnd("To", destinations)
@@ -260,11 +260,11 @@
                             @* Divs rather than wrapping labels: the date field carries its own
                                calendar button, and a label would forward a click on that button
                                to the text input as well. *@
-                            <div class="tfm-lab tfm-span2">
+                            <div class="tfm-lab tfm-span2 nmb-half">
                                 <label class="tfm-lab-t" for="tfm-doc-date">Document date</label>
                                 <NocturneDateField Id="tfm-doc-date" @bind-Date="docDate" />
                             </div>
-                            <div class="tfm-lab tfm-span2">
+                            <div class="tfm-lab tfm-span2 nmb-half">
                                 <label class="tfm-lab-t" for="tfm-due-date">Due date</label>
                                 <NocturneDateField Id="tfm-due-date" @bind-Date="dueDate" />
                             </div>
@@ -284,7 +284,7 @@
                         <h2>Transfer items</h2>
                         <span class="tfm-count">@lines.Count</span>
                         <span class="tfm-spacer"></span>
-                        <button type="button" class="tfm-btn tfm-btn-accent" @onclick="AddLine">
+                        <button type="button" class="tfm-btn tfm-btn-accent nmb-wide" @onclick="AddLine">
                             <i class="ph ph-plus"></i>Add line
                         </button>
                     </div>
@@ -343,61 +343,67 @@
 
                                         @if (MultiSource)
                                         {
-                                            <NocturneSelect TValue="string" Class="nsel-block" Fixed="true"
-                                                            Options="SourceOptionsFor(line)" Value="@line.FromWarehouseCode"
-                                                            ValueChanged="@(code => OnLineSourceChangedAsync(line, code))"
-                                                            Placeholder="Source…"
-                                                            AriaLabel="@($"Source warehouse for line {index + 1}")" />
+                                            <div class="tfm-fld is-full">
+                                                <span class="tfm-fld-t">From</span>
+                                                <NocturneSelect TValue="string" Class="nsel-block" Fixed="true"
+                                                                Options="SourceOptionsFor(line)" Value="@line.FromWarehouseCode"
+                                                                ValueChanged="@(code => OnLineSourceChangedAsync(line, code))"
+                                                                Placeholder="Source…"
+                                                                AriaLabel="@($"Source warehouse for line {index + 1}")" />
+                                            </div>
                                         }
 
-                                        <div class="tfm-combo">
-                                            <input class="tfm-input tfm-cell @(lineError is not null && line.SelectedProduct is null ? "is-bad" : "")"
-                                                   value="@line.ItemCode"
-                                                   @oninput="e => OnItemInput(line, e.Value?.ToString())"
-                                                   @onfocus="() => OnItemFocus(line)"
-                                                   @onblur="() => line.ShowDropdown = false"
-                                                   placeholder="Search item…" autocomplete="off"
-                                                   aria-label="@($"Item for line {index + 1}")"
-                                                   disabled="@(sources.Count == 0)" />
-                                            @if (line.ShowDropdown)
-                                            {
-                                                <div class="tfm-drop is-wide">
-                                                    @if (!line.Matches.Any())
-                                                    {
-                                                        <div class="tfm-drop-empty">No items match that search.</div>
-                                                    }
-                                                    else
-                                                    {
-                                                        @foreach (var product in line.Matches)
+                                        <div class="tfm-fld is-full">
+                                            <span class="tfm-fld-t">Item</span>
+                                            <div class="tfm-combo">
+                                                <input class="tfm-input tfm-cell @(lineError is not null && line.SelectedProduct is null ? "is-bad" : "")"
+                                                       value="@line.ItemCode"
+                                                       @oninput="e => OnItemInput(line, e.Value?.ToString())"
+                                                       @onfocus="() => OnItemFocus(line)"
+                                                       @onblur="() => line.ShowDropdown = false"
+                                                       placeholder="Search item…" autocomplete="off"
+                                                       aria-label="@($"Item for line {index + 1}")"
+                                                       disabled="@(sources.Count == 0)" />
+                                                @if (line.ShowDropdown)
+                                                {
+                                                    <div class="tfm-drop is-wide">
+                                                        @if (!line.Matches.Any())
                                                         {
-                                                            var best = MultiSource && !IsLoadingStock ? BestStockFor(product.ItemCode) : null;
-                                                            <button type="button" class="tfm-drop-i"
-                                                                    @onmousedown:preventDefault="true"
-                                                                    @onclick="() => SelectProductAsync(line, product)">
-                                                                <span>
-                                                                    <span class="tfm-drop-code">@product.ItemCode</span>
-                                                                    <span class="tfm-drop-sub">@Truncate(product.ItemName, 40)</span>
-                                                                </span>
-                                                                @if (MultiSource && !IsLoadingStock)
-                                                                {
-                                                                    if (best is { } found)
-                                                                    {
-                                                                        <span class="tfm-drop-src">@found.Code &middot; @found.Quantity.ToString("N0")</span>
-                                                                    }
-                                                                    else
-                                                                    {
-                                                                        <span class="tfm-drop-src is-none">None in stock</span>
-                                                                    }
-                                                                }
-                                                                @if (!string.IsNullOrWhiteSpace(product.UoM))
-                                                                {
-                                                                    <span class="tfm-drop-uom">@product.UoM</span>
-                                                                }
-                                                            </button>
+                                                            <div class="tfm-drop-empty">No items match that search.</div>
                                                         }
-                                                    }
-                                                </div>
-                                            }
+                                                        else
+                                                        {
+                                                            @foreach (var product in line.Matches)
+                                                            {
+                                                                var best = MultiSource && !IsLoadingStock ? BestStockFor(product.ItemCode) : null;
+                                                                <button type="button" class="tfm-drop-i"
+                                                                        @onmousedown:preventDefault="true"
+                                                                        @onclick="() => SelectProductAsync(line, product)">
+                                                                    <span>
+                                                                        <span class="tfm-drop-code">@product.ItemCode</span>
+                                                                        <span class="tfm-drop-sub">@Truncate(product.ItemName, 40)</span>
+                                                                    </span>
+                                                                    @if (MultiSource && !IsLoadingStock)
+                                                                    {
+                                                                        if (best is { } found)
+                                                                        {
+                                                                            <span class="tfm-drop-src">@found.Code &middot; @found.Quantity.ToString("N0")</span>
+                                                                        }
+                                                                        else
+                                                                        {
+                                                                            <span class="tfm-drop-src is-none">None in stock</span>
+                                                                        }
+                                                                    }
+                                                                    @if (!string.IsNullOrWhiteSpace(product.UoM))
+                                                                    {
+                                                                        <span class="tfm-drop-uom">@product.UoM</span>
+                                                                    }
+                                                                </button>
+                                                            }
+                                                        }
+                                                    </div>
+                                                }
+                                            </div>
                                         </div>
 
                                         <div class="tfm-desc @(line.SelectedProduct is null ? "is-empty" : "")"
@@ -405,7 +411,7 @@
                                             @(line.SelectedProduct?.ItemName ?? "—")
                                         </div>
 
-                                        <div>
+                                        <div class="tfm-c-uom">
                                             @if (!string.IsNullOrWhiteSpace(line.UoMCode))
                                             {
                                                 <span class="tfm-uom @(AllowsDecimalQuantity(line.UoMCode) ? "is-decimal" : "")"
@@ -421,14 +427,17 @@
 
                                         @* step follows the item's unit: whole numbers for everything except KG,
                                            the only unit SAP accepts a fraction of. *@
-                                        <input type="number" min="0" step="@QuantityStep(line)"
-                                               class="tfm-input tfm-num @(lineError is not null && line.SelectedProduct is not null ? "is-bad" : "")"
-                                               value="@line.QuantityText"
-                                               @oninput="e => OnQuantityInputAsync(line, e.Value?.ToString())"
-                                               aria-label="@($"Quantity for line {index + 1}")"
-                                               placeholder="0" />
+                                        <label class="tfm-fld">
+                                            <span class="tfm-fld-t">Quantity</span>
+                                            <input type="number" min="0" step="@QuantityStep(line)"
+                                                   class="tfm-input tfm-num @(lineError is not null && line.SelectedProduct is not null ? "is-bad" : "")"
+                                                   value="@line.QuantityText"
+                                                   @oninput="e => OnQuantityInputAsync(line, e.Value?.ToString())"
+                                                   aria-label="@($"Quantity for line {index + 1}")"
+                                                   placeholder="0" />
+                                        </label>
 
-                                        <div class="tfm-stock @StockClass(line)">
+                                        <div class="tfm-stock @StockClass(line)" data-label="In stock">
                                             @if (line.SelectedProduct is null || line.FromWarehouseCode is null)
                                             {
                                                 <span>—</span>
@@ -446,11 +455,14 @@
 
                                         @if (MultiDestination)
                                         {
-                                            <NocturneSelect TValue="string" Class="nsel-block" Fixed="true"
-                                                            Options="DestinationOptions" Value="@line.ToWarehouseCode"
-                                                            ValueChanged="@(code => OnLineDestinationChangedAsync(line, code))"
-                                                            Placeholder="Destination…"
-                                                            AriaLabel="@($"Destination warehouse for line {index + 1}")" />
+                                            <div class="tfm-fld is-full">
+                                                <span class="tfm-fld-t">To</span>
+                                                <NocturneSelect TValue="string" Class="nsel-block" Fixed="true"
+                                                                Options="DestinationOptions" Value="@line.ToWarehouseCode"
+                                                                ValueChanged="@(code => OnLineDestinationChangedAsync(line, code))"
+                                                                Placeholder="Destination…"
+                                                                AriaLabel="@($"Destination warehouse for line {index + 1}")" />
+                                            </div>
                                         }
 
                                         <button type="button" class="tfm-btn-x" title="Remove line"
@@ -530,19 +542,21 @@
                         </div>
                     }
 
-                    <button type="button" class="tfm-btn-solid" @onclick="SubmitTransfer"
-                            disabled="@isSubmitting">
-                        @if (isSubmitting)
-                        {
-                            <span class="tfm-spin on-solid"></span>
-                            <span>Submitting&hellip;</span>
-                        }
-                        else
-                        {
-                            <i class="ph-fill ph-paper-plane-tilt"></i>
-                            <span>@(isAdministrator ? "Post to SAP" : "Submit for approval")</span>
-                        }
-                    </button>
+                    <div class="nmb-actionbar">
+                        <button type="button" class="tfm-btn-solid nmb-cta" @onclick="SubmitTransfer"
+                                disabled="@isSubmitting">
+                            @if (isSubmitting)
+                            {
+                                <span class="tfm-spin on-solid"></span>
+                                <span>Submitting&hellip;</span>
+                            }
+                            else
+                            {
+                                <i class="ph-fill ph-paper-plane-tilt"></i>
+                                <span>@(isAdministrator ? "Post to SAP" : "Submit for approval")</span>
+                            }
+                        </button>
+                    </div>
                     <button type="button" class="tfm-btn tfm-btn-wide tfm-btn-danger tfm-gap-sm"
                             @onclick="ClearForm" disabled="@isSubmitting">
                         <i class="ph ph-arrow-counter-clockwise"></i>Reset form

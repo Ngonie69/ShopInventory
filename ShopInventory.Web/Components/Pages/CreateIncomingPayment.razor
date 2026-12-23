@@ -30,9 +30,9 @@
    font: the glyph is their whole label, so a font that failed to load would
    leave them reading as dead controls. Icons beside a word keep the font. *@
 
-<div class="sfm is-receipt">
-    <div class="sfm-accentbar"></div>
-    <div class="sfm-shell">
+<div class="sfm is-receipt nmb-page">
+    <div class="sfm-accentbar nmb-wide"></div>
+    <div class="sfm-shell nmb-body">
 
         <!-- ── Breadcrumb strip ───────────────────────────────────────── -->
         <div class="sfm-crumbs">
@@ -40,16 +40,16 @@
             <span class="sfm-crumb-sep">/</span>
             <span class="sfm-crumb-now">Create new</span>
             <span class="sfm-spacer"></span>
-            <a href="/payments" class="sfm-btn"><i class="ph ph-arrow-left"></i>Back</a>
+            <a href="/payments" class="sfm-btn nmb-wide"><i class="ph ph-arrow-left"></i>Back</a>
         </div>
 
         <!-- ── Head ───────────────────────────────────────────────────── -->
         <div class="sfm-head">
             <div class="sfm-head-main">
                 <h1>Create incoming payment</h1>
-                <p>Records a receipt from a customer &middot; posts directly to SAP Business One</p>
+                <p class="nmb-wide">Records a receipt from a customer &middot; posts directly to SAP Business One</p>
             </div>
-            <div class="sfm-stats">
+            <div class="sfm-stats nmb-wide">
                 <div class="sfm-stat">
                     <div class="sfm-stat-k">Method</div>
                     <div class="sfm-stat-v">@PaymentMethodLabel</div>
@@ -98,7 +98,7 @@
                         <i class="ph ph-user-circle"></i>
                         <h2>Customer</h2>
                         <span class="sfm-spacer"></span>
-                        <span class="sfm-note">@allBusinessPartners.Count.ToString("N0") cached</span>
+                        <span class="sfm-note nmb-wide">@allBusinessPartners.Count.ToString("N0") cached</span>
                     </div>
                     <div class="sfm-card-bd sfm-fields">
                         @* Not a <label>: the field carries a result list, and a label would
@@ -215,64 +215,64 @@
                             }
                             else if (activePaymentMethod == "transfer")
                             {
-                                <label class="sfm-lab">
+                                <label class="sfm-lab nmb-half">
                                     <span class="sfm-lab-t">Transfer amount</span>
                                     <input type="number" step="0.01" min="0" class="sfm-input"
                                            placeholder="0.00" @bind="transferSum" />
                                 </label>
-                                <label class="sfm-lab">
+                                <label class="sfm-lab nmb-half">
                                     <span class="sfm-lab-t">Reference number</span>
                                     <input class="sfm-input" placeholder="Transfer reference" @bind="transferReference" />
                                 </label>
-                                <div class="sfm-lab">
+                                <div class="sfm-lab nmb-half">
                                     <label class="sfm-lab-t" for="sfm-transfer-date">Transfer date</label>
                                     <NocturneDateField Id="sfm-transfer-date" @bind-Date="transferDate" />
                                 </div>
                             }
                             else if (activePaymentMethod == "check")
                             {
-                                <label class="sfm-lab">
+                                <label class="sfm-lab nmb-half">
                                     <span class="sfm-lab-t">Check amount</span>
                                     <input type="number" step="0.01" min="0" class="sfm-input"
                                            placeholder="0.00" @bind="checkSum" />
                                 </label>
-                                <label class="sfm-lab">
+                                <label class="sfm-lab nmb-half">
                                     <span class="sfm-lab-t">Check number</span>
                                     <input type="number" class="sfm-input" placeholder="Check #" @bind="checkNumber" />
                                 </label>
-                                <div class="sfm-lab">
+                                <div class="sfm-lab nmb-half">
                                     <label class="sfm-lab-t" for="sfm-check-due-date">Due date</label>
                                     <NocturneDateField Id="sfm-check-due-date" @bind-Date="checkDueDate" />
                                 </div>
-                                <label class="sfm-lab">
+                                <label class="sfm-lab nmb-half">
                                     <span class="sfm-lab-t">Bank code</span>
                                     <input class="sfm-input" placeholder="Bank code" @bind="checkBankCode" />
                                 </label>
-                                <label class="sfm-lab">
+                                <label class="sfm-lab nmb-half">
                                     <span class="sfm-lab-t">Branch</span>
                                     <input class="sfm-input" placeholder="Branch" @bind="checkBranch" />
                                 </label>
-                                <label class="sfm-lab">
+                                <label class="sfm-lab nmb-half">
                                     <span class="sfm-lab-t">Account number</span>
                                     <input class="sfm-input" placeholder="Account #" @bind="checkAccountNum" />
                                 </label>
                             }
                             else if (activePaymentMethod == "credit")
                             {
-                                <label class="sfm-lab">
+                                <label class="sfm-lab nmb-half">
                                     <span class="sfm-lab-t">Credit amount</span>
                                     <input type="number" step="0.01" min="0" class="sfm-input"
                                            placeholder="0.00" @bind="creditSum" />
                                 </label>
-                                <label class="sfm-lab">
+                                <label class="sfm-lab nmb-half">
                                     <span class="sfm-lab-t">Card number (last 4)</span>
                                     <input class="sfm-input" maxlength="4" placeholder="XXXX" @bind="creditCardNumber" />
                                 </label>
-                                <label class="sfm-lab">
+                                <label class="sfm-lab nmb-half">
                                     <span class="sfm-lab-t">Valid until</span>
                                     <input class="sfm-input" placeholder="MM/YY" @bind="creditCardValidUntil" />
                                 </label>
-                                <label class="sfm-lab">
+                                <label class="sfm-lab nmb-half">
                                     <span class="sfm-lab-t">Voucher number</span>
                                     <input class="sfm-input" placeholder="Voucher #" @bind="creditVoucherNum" />
                                 </label>
@@ -323,15 +323,24 @@
 
                                     <div class="sfm-row">
                                         <div class="sfm-n">@(index + 1)</div>
-                                        <input type="number"
-                                               class="sfm-input sfm-cell @(lineErrors.ContainsKey("DocEntry") ? "is-bad" : "")"
-                                               placeholder="DocEntry" @bind="invoiceLines[index].DocEntry" />
-                                        <input type="number" step="0.01" min="0"
-                                               class="sfm-input sfm-num @(lineErrors.ContainsKey("SumApplied") ? "is-bad" : "")"
-                                               placeholder="0.00" @bind="invoiceLines[index].SumApplied" />
-                                        <NocturneSelect TValue="string" Class="nsel-block"
-                                                        Options="InvoiceTypeOptions" @bind-Value="invoiceLines[index].InvoiceType"
-                                                        AriaLabel="@($"Invoice type, line {index + 1}")" />
+                                        <label class="sfm-fld">
+                                            <span class="sfm-fld-t">Doc entry</span>
+                                            <input type="number"
+                                                   class="sfm-input sfm-cell @(lineErrors.ContainsKey("DocEntry") ? "is-bad" : "")"
+                                                   placeholder="DocEntry" @bind="invoiceLines[index].DocEntry" />
+                                        </label>
+                                        <label class="sfm-fld">
+                                            <span class="sfm-fld-t">Amount applied</span>
+                                            <input type="number" step="0.01" min="0"
+                                                   class="sfm-input sfm-num @(lineErrors.ContainsKey("SumApplied") ? "is-bad" : "")"
+                                                   placeholder="0.00" @bind="invoiceLines[index].SumApplied" />
+                                        </label>
+                                        <div class="sfm-fld is-full">
+                                            <span class="sfm-fld-t">Invoice type</span>
+                                            <NocturneSelect TValue="string" Class="nsel-block"
+                                                            Options="InvoiceTypeOptions" @bind-Value="invoiceLines[index].InvoiceType"
+                                                            AriaLabel="@($"Invoice type, line {index + 1}")" />
+                                        </div>
                                         @* The glyph is drawn inline, not set in the icon font: it is this
                                            button's only label, so a font that fails to load would leave an
                                            empty square that reads as a broken control. *@
@@ -454,19 +463,21 @@
                         </div>
                     }
 
-                    <button type="button" class="sfm-btn-solid sfm-gap-md" @onclick="SubmitPayment"
-                            disabled="@isSubmitting">
-                        @if (isSubmitting)
-                        {
-                            <span class="sfm-spin on-solid"></span>
-                            <span>Creating&hellip;</span>
-                        }
-                        else
-                        {
-                            <i class="ph-fill ph-check-circle"></i>
-                            <span>Create payment</span>
-                        }
-                    </button>
+                    <div class="nmb-actionbar">
+                        <button type="button" class="sfm-btn-solid nmb-cta sfm-gap-md" @onclick="SubmitPayment"
+                                disabled="@isSubmitting">
+                            @if (isSubmitting)
+                            {
+                                <span class="sfm-spin on-solid"></span>
+                                <span>Creating&hellip;</span>
+                            }
+                            else
+                            {
+                                <i class="ph-fill ph-check-circle"></i>
+                                <span>Create payment</span>
+                            }
+                        </button>
+                    </div>
                     <button type="button" class="sfm-btn sfm-btn-wide sfm-btn-danger sfm-gap-sm"
                             @onclick="ClearForm" disabled="@isSubmitting">
                         <i class="ph ph-arrow-counter-clockwise"></i>Clear form

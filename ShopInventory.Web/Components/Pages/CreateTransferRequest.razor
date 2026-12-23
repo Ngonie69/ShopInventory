@@ -23,8 +23,8 @@
    pickers this page was built from are gone, so the design's own field
    treatment applies without fighting MudBlazor's stylesheet. *@
 
-<div class="tfm">
-    <div class="tfm-shell">
+<div class="tfm nmb-page">
+    <div class="tfm-shell nmb-body">
 
         <!-- ── Breadcrumb strip ───────────────────────────────────────── -->
         <div class="tfm-crumbs">
@@ -45,20 +45,20 @@
                     @cachedWarehouses.Count warehouses
                 </span>
             }
-            <a href="/inventory-transfers" class="tfm-btn"><i class="ph ph-arrow-left"></i>Back</a>
+            <a href="/inventory-transfers" class="tfm-btn nmb-wide"><i class="ph ph-arrow-left"></i>Back</a>
         </div>
 
         <!-- ── Head ───────────────────────────────────────────────────── -->
         <div class="tfm-head">
             <div class="tfm-head-main">
-                <div class="tfm-kicker">Warehousing</div>
+                <div class="tfm-kicker nmb-wide">Warehousing</div>
                 <h1>Create transfer request</h1>
-                <p>
+                <p class="nmb-wide">
                     Request stock movement between warehouses &middot;
                     @(isAdministrator ? "approved as you raise it, then converted to post" : "goes to approval before any stock moves")
                 </p>
             </div>
-            <div class="tfm-stats">
+            <div class="tfm-stats nmb-wide">
                 <div class="tfm-stat">
                     <div class="tfm-stat-k">Lines</div>
                     <div class="tfm-stat-v">@CompletedLineCount</div>
@@ -153,12 +153,12 @@
                         @* Divs rather than wrapping labels: the date field carries its own calendar
                            button, and a label would forward a click on that button to the text
                            input as well. *@
-                        <div class="tfm-lab">
+                        <div class="tfm-lab nmb-half">
                             <label class="tfm-lab-t" for="tfm-doc-date">Document date</label>
                             <NocturneDateField Id="tfm-doc-date" @bind-Date="docDate" />
                         </div>
 
-                        <div class="tfm-lab">
+                        <div class="tfm-lab nmb-half">
                             <label class="tfm-lab-t" for="tfm-due-date">Due date</label>
                             <NocturneDateField Id="tfm-due-date" @bind-Date="dueDate" />
                         </div>
@@ -187,7 +187,7 @@
                         </label>
                     </div>
 
-                    <div class="tfm-route">
+                    <div class="tfm-route nmb-wide">
                         <div class="tfm-route-end">
                             <div class="tfm-route-k">From</div>
                             <div class="tfm-route-v @(selectedFromWarehouse is null ? "is-empty" : "")">
@@ -221,7 +221,7 @@
                         <h2>Transfer items</h2>
                         <span class="tfm-count">@lines.Count</span>
                         <span class="tfm-spacer"></span>
-                        <button type="button" class="tfm-btn tfm-btn-accent" @onclick="AddLine">
+                        <button type="button" class="tfm-btn tfm-btn-accent nmb-wide" @onclick="AddLine">
                             <i class="ph ph-plus"></i>Add line
                         </button>
                     </div>
@@ -258,40 +258,43 @@
                                     <div class="tfm-row" @key="line">
                                         <div class="tfm-n">@(index + 1)</div>
 
-                                        <div class="tfm-combo">
-                                            <input class="tfm-input tfm-cell @(lineError is not null && line.SelectedProduct is null ? "is-bad" : "")"
-                                                   value="@line.ItemCode"
-                                                   @oninput="e => OnItemInput(line, e.Value?.ToString())"
-                                                   @onfocus="() => OnItemFocus(line)"
-                                                   @onblur="() => line.ShowDropdown = false"
-                                                   placeholder="Search item…" autocomplete="off" />
-                                            @if (line.ShowDropdown)
-                                            {
-                                                <div class="tfm-drop is-wide">
-                                                    @if (!line.Matches.Any())
-                                                    {
-                                                        <div class="tfm-drop-empty">No items match that search.</div>
-                                                    }
-                                                    else
-                                                    {
-                                                        @foreach (var product in line.Matches)
+                                        <div class="tfm-fld is-full">
+                                            <span class="tfm-fld-t">Item</span>
+                                            <div class="tfm-combo">
+                                                <input class="tfm-input tfm-cell @(lineError is not null && line.SelectedProduct is null ? "is-bad" : "")"
+                                                       value="@line.ItemCode"
+                                                       @oninput="e => OnItemInput(line, e.Value?.ToString())"
+                                                       @onfocus="() => OnItemFocus(line)"
+                                                       @onblur="() => line.ShowDropdown = false"
+                                                       placeholder="Search item…" autocomplete="off" />
+                                                @if (line.ShowDropdown)
+                                                {
+                                                    <div class="tfm-drop is-wide">
+                                                        @if (!line.Matches.Any())
                                                         {
-                                                            <button type="button" class="tfm-drop-i"
-                                                                    @onmousedown:preventDefault="true"
-                                                                    @onclick="() => SelectProduct(line, product)">
-                                                                <span>
-                                                                    <span class="tfm-drop-code">@product.ItemCode</span>
-                                                                    <span class="tfm-drop-sub">@Truncate(product.ItemName, 40)</span>
-                                                                </span>
-                                                                @if (!string.IsNullOrWhiteSpace(product.UoM))
-                                                                {
-                                                                    <span class="tfm-drop-uom">@product.UoM</span>
-                                                                }
-                                                            </button>
+                                                            <div class="tfm-drop-empty">No items match that search.</div>
                                                         }
-                                                    }
-                                                </div>
-                                            }
+                                                        else
+                                                        {
+                                                            @foreach (var product in line.Matches)
+                                                            {
+                                                                <button type="button" class="tfm-drop-i"
+                                                                        @onmousedown:preventDefault="true"
+                                                                        @onclick="() => SelectProduct(line, product)">
+                                                                    <span>
+                                                                        <span class="tfm-drop-code">@product.ItemCode</span>
+                                                                        <span class="tfm-drop-sub">@Truncate(product.ItemName, 40)</span>
+                                                                    </span>
+                                                                    @if (!string.IsNullOrWhiteSpace(product.UoM))
+                                                                    {
+                                                                        <span class="tfm-drop-uom">@product.UoM</span>
+                                                                    }
+                                                                </button>
+                                                            }
+                                                        }
+                                                    </div>
+                                                }
+                                            </div>
                                         </div>
 
                                         <div class="tfm-desc @(line.SelectedProduct is null ? "is-empty" : "")"
@@ -299,7 +302,7 @@
                                             @(line.SelectedProduct?.ItemName ?? "—")
                                         </div>
 
-                                        <div>
+                                        <div class="tfm-c-uom">
                                             @if (!string.IsNullOrWhiteSpace(line.UoMCode))
                                             {
                                                 <span class="tfm-uom @(AllowsDecimalQuantity(line.UoMCode) ? "is-decimal" : "")"
@@ -317,13 +320,16 @@
                                            pre-flight checks and the line's own validation all read this
                                            value, and on `change` alone they lag a field the user is
                                            still looking at. *@
-                                        <input type="number" min="0" step="@QuantityStep(line)"
-                                               class="tfm-input tfm-num @(lineError is not null && line.SelectedProduct is not null ? "is-bad" : "")"
-                                               value="@line.QuantityText"
-                                               @oninput="e => OnQuantityInput(line, e.Value?.ToString())"
-                                               placeholder="0" />
+                                        <label class="tfm-fld">
+                                            <span class="tfm-fld-t">Quantity</span>
+                                            <input type="number" min="0" step="@QuantityStep(line)"
+                                                   class="tfm-input tfm-num @(lineError is not null && line.SelectedProduct is not null ? "is-bad" : "")"
+                                                   value="@line.QuantityText"
+                                                   @oninput="e => OnQuantityInput(line, e.Value?.ToString())"
+                                                   placeholder="0" />
+                                        </label>
 
-                                        <div class="tfm-stock @StockClass(line)">
+                                        <div class="tfm-stock @StockClass(line)" data-label="In stock">
                                             @if (line.SelectedProduct is null || selectedFromWarehouse is null)
                                             {
                                                 <span>—</span>
@@ -394,19 +400,21 @@
                         </div>
                     }
 
-                    <button type="button" class="tfm-btn-solid" @onclick="SubmitTransferRequest"
-                            disabled="@isSubmitting">
-                        @if (isSubmitting)
-                        {
-                            <span class="tfm-spin on-solid"></span>
-                            <span>Creating&hellip;</span>
-                        }
-                        else
-                        {
-                            <i class="ph-fill ph-paper-plane-tilt"></i>
-                            <span>Create transfer request</span>
-                        }
-                    </button>
+                    <div class="nmb-actionbar">
+                        <button type="button" class="tfm-btn-solid nmb-cta" @onclick="SubmitTransferRequest"
+                                disabled="@isSubmitting">
+                            @if (isSubmitting)
+                            {
+                                <span class="tfm-spin on-solid"></span>
+                                <span>Creating&hellip;</span>
+                            }
+                            else
+                            {
+                                <i class="ph-fill ph-paper-plane-tilt"></i>
+                                <span>Create transfer request</span>
+                            }
+                        </button>
+                    </div>
                     <button type="button" class="tfm-btn tfm-btn-wide tfm-btn-danger tfm-gap-sm"
                             @onclick="ClearForm" disabled="@isSubmitting">
                         <i class="ph ph-arrow-counter-clockwise"></i>Clear form

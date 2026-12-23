@@ -215,6 +215,16 @@ public partial class CreditNoteApprovals : IAsyncDisposable
 
     private bool HasAnyFilter => !CurrentFilter.IsEmpty || !string.IsNullOrWhiteSpace(customerFilter);
 
+    /// <summary>Whether a phone's filter sheet is up. A desktop has the filters in the page.</summary>
+    private bool filtersOpen;
+
+    /// <summary>
+    /// How many filters a phone's sheet holds that are set: the two dates are one range. The customer is
+    /// not counted, because its box stays on the page.
+    /// </summary>
+    private int ActiveFilterCount =>
+        (raisedFrom is null && raisedTo is null ? 0 : 1) + (string.IsNullOrEmpty(originatorFilter) ? 0 : 1);
+
     /// <summary>
     /// Raised by's choices: anyone, then each person by name with their SAP user code beside it. Until
     /// SAP has answered, a row that says so, so an empty list never reads as "nobody raised anything".
