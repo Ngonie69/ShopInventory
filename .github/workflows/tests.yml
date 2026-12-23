@@ -188,6 +188,16 @@ jobs:
           powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./scripts/Test-RotateMainIntegrationApiKey.ps1
           exit $LASTEXITCODE
 
+      # Replacing the JWT signing key edits every API slot's web.config and restarts the live API. If its
+      # undo were wrong, nobody could sign in, so it is run against fake sites, under both shells.
+      - name: Check the JWT signing key replacement in pwsh and Windows PowerShell 5.1
+        shell: pwsh
+        run: |
+          ./scripts/Test-RotateJwtSigningKey.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File ./scripts/Test-RotateJwtSigningKey.ps1
+          exit $LASTEXITCODE
+
       # The watchdog on the IIS box recycles production app pools on its own. Its value is in what it
       # leaves alone - a normal recycle, a deploy's stopped slot, an app_offline - so an edit that
       # loosens one of those checks must fail here, not on a live pool during trading hours.
