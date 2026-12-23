@@ -1547,3 +1547,466 @@
         grid-column: span 1;
     }
 }
+
+/* ── A line's own labels ───────────────────────────────────────────────── */
+/* Each box in a line row is wrapped with its name. On a desktop the row's
+   heading says it, so the wrapper is not there to the grid and the name is for a
+   screen reader alone; on a phone there is no heading row and the name shows. */
+
+.tfm-row {
+    position: relative;
+}
+
+@media (min-width: 699.99px) {
+    .tfm-fld {
+        display: contents;
+    }
+
+    .tfm-fld-t {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+}
+
+/* ── On a phone ────────────────────────────────────────────────────────── */
+/* These forms on nocturne-mobile.css, laid out as the purchasing forms are
+   (purchase-forms.css): a small form for each line instead of a wide row read
+   through a sideways scroll, and the button that commits held at the bottom. */
+
+@media (max-width: 699.98px) {
+
+    .tfm {
+        min-height: 0;
+        border-radius: 0;
+        background: none;
+    }
+
+    .tfm-crumbs {
+        margin-bottom: 10px;
+        font-size: 14px;
+    }
+
+    .tfm-crumbs a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        margin-block: -10px;
+    }
+
+    /* Loading is worth saying; loaded is not. */
+    .tfm-pill.is-ready {
+        display: none;
+    }
+
+    .tfm-pill {
+        font-size: 13px;
+        letter-spacing: 0;
+    }
+
+    .tfm-head {
+        padding-bottom: 0;
+        border-bottom: 0;
+    }
+
+    .tfm-head-main {
+        min-width: 0;
+    }
+
+    .tfm-head-main h1 {
+        font-size: 22px;
+        font-weight: 600;
+        line-height: 1.3;
+        letter-spacing: 0;
+    }
+
+    .tfm-grid {
+        gap: 12px;
+        margin-top: 14px;
+    }
+
+    .tfm-main,
+    .tfm-aside {
+        gap: 12px;
+    }
+
+    .tfm-card-hd {
+        padding: 12px 14px;
+    }
+
+    .tfm-card-hd h2,
+    .tfm-panel-t {
+        font-size: 16px;
+        font-weight: 600;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .tfm-count,
+    .tfm-note,
+    .tfm-field-meta,
+    .tfm-field-err,
+    .tfm-row-err,
+    .tfm-info-note,
+    .tfm-err-panel,
+    .tfm-err-panel-t {
+        font-size: 13px;
+    }
+
+    .tfm-alert,
+    .tfm-checks-i {
+        font-size: 14px;
+    }
+
+    .tfm-card-bd {
+        padding: 14px;
+    }
+
+    .tfm-fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px 10px;
+    }
+
+    .tfm-fields > .tfm-lab {
+        grid-column: 1 / -1;
+    }
+
+    /* Short values share a line, until a calendar opens under one of them. */
+    .tfm-fields > .tfm-lab.nmb-half:not(:has(.ndf-open)) {
+        grid-column: auto;
+    }
+
+    .tfm-lab-t,
+    .tfm-fld-t {
+        display: block;
+        margin-bottom: 5px;
+        font-size: 13px;
+        font-weight: 500;
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--tfm-muted);
+    }
+
+    .tfm :is(.tfm-lab, .tfm-lines) :is(.npick, .nsel) {
+        --npick-h: 44px;
+        --npick-pad-x: 12px;
+        --npick-fs: 16px;
+        --nsel-h: 44px;
+        --nsel-pad-x: 12px;
+        --nsel-fs: 16px;
+    }
+
+    .tfm .tfm-lines .npick .npick-tag {
+        display: inline-flex;
+    }
+
+    /* As wide as its box, whichever side of the row that is on. Said twice over to beat
+       nocturne-picker.css, which hangs a last control's list from the right alone. */
+    .tfm .npick.npick .npick-menu {
+        inset-inline: 0;
+        width: auto;
+        max-width: none;
+    }
+
+    .tfm .npick .npick-item-name {
+        white-space: normal;
+    }
+
+    /* The hint beside a name is what wraps; the name keeps its room. */
+    .tfm .npick .npick-item-text:has(+ .npick-item-hint) {
+        min-width: 60%;
+    }
+
+    /* A list taller than its frame scrolls; its rows do not shrink to fit it. */
+    .tfm .npick .npick-item {
+        flex: none;
+    }
+
+    .tfm .npick .npick-item-hint {
+        flex: 0 1 auto;
+        min-width: 0;
+        text-align: right;
+    }
+
+    .tfm .npick :is(.npick-tag, .npick-code, .npick-item-code, .npick-item-hint) {
+        font-size: 12px;
+    }
+
+    .tfm .tfm-btn-x {
+        flex: none;
+        width: 44px;
+        height: 44px;
+    }
+
+    .tfm .tfm-btn-x svg {
+        width: 16px;
+        height: 16px;
+    }
+
+    .tfm .tfm-alert-x {
+        flex: none;
+        width: 44px;
+        height: 44px;
+        margin: -12px -14px -12px 0;
+    }
+
+    .tfm :is(.tfm-btn, .tfm-addline, .tfm-btn-solid) {
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .tfm-drop,
+    .tfm-drop.is-wide {
+        width: 100%;
+        min-width: 0;
+        max-width: none;
+    }
+
+    .tfm .tfm-drop-i {
+        min-height: 44px;
+        font-size: 15px;
+    }
+
+    .tfm-drop-code {
+        font-size: 15px;
+    }
+
+    .tfm-drop-sub,
+    .tfm-drop-empty {
+        font-size: 13px;
+    }
+
+    /* ── Lines ────────────────────────────────────────────────────────── */
+
+    .tfm-lines {
+        overflow: visible;
+        padding: 0 14px 14px;
+    }
+
+    .tfm-lines .tfm-lines-inner.tfm-lines-inner {
+        min-width: 0;
+    }
+
+    .tfm .tfm-row.is-head.is-head {
+        display: none;
+    }
+
+    .tfm .tfm-row.tfm-row.tfm-row {
+        --ndf-h: 44px;
+        --ndf-pad-x: 12px;
+        --ndf-fs: 16px;
+
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px 10px;
+        align-items: end;
+        padding: 4px 0 16px;
+    }
+
+    .tfm-row.is-head + .tfm-row {
+        border-top: 0;
+    }
+
+    /* The line's number and its remove button head it. */
+    .tfm .tfm-row.tfm-row > .tfm-n {
+        grid-area: 1 / 1;
+        align-self: center;
+        padding: 0;
+        font-size: 14px;
+        font-weight: 600;
+        text-align: left;
+        color: var(--tfm-muted);
+    }
+
+    .tfm-row > .tfm-n::before {
+        content: "Line ";
+    }
+
+    .tfm .tfm-row.tfm-row > .tfm-btn-x {
+        grid-area: 1 / 2;
+        justify-self: end;
+        margin: 0 -14px 0 0;
+        border-color: transparent;
+    }
+
+    .tfm-fld {
+        display: block;
+        min-width: 0;
+    }
+
+    .tfm-fld.is-full,
+    .tfm-row > .tfm-row-err {
+        grid-column: 1 / -1;
+    }
+
+    .tfm .tfm-fld :is(.tfm-cell, .tfm-num, .tfm-desc) {
+        padding: 9px 12px;
+        font-size: 16px;
+        text-align: left;
+    }
+
+    .tfm .tfm-addline {
+        min-height: 48px;
+        margin-top: 0;
+        font-size: 15px;
+    }
+
+    /* ── What it comes to, and the commitment ─────────────────────────── */
+
+    .tfm-total-card,
+    .tfm-panel {
+        padding: 14px;
+    }
+
+    .tfm-total-k,
+    .tfm-total-cur {
+        font-size: 14px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .tfm-total-v {
+        font-size: 28px;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+    .tfm-total-sub {
+        font-size: 14px;
+    }
+
+    .tfm .nmb-actionbar > :is(button, a) {
+        width: auto;
+        min-height: 48px;
+        margin-top: 0;
+        padding: 0 12px;
+        font-size: 15px;
+    }
+
+    /* Written first because a desktop stacks them; here the main one is last. */
+    .tfm .nmb-actionbar > .nmb-cta {
+        order: 2;
+    }
+
+    .tfm .tfm-area {
+        min-height: 88px;
+        font-size: 16px;
+    }
+
+    .tfm-field-hint,
+    .tfm-field-meta small,
+    .tfm-aside-foot,
+    .tfm-split-code,
+    .tfm-split li,
+    .tfm-approval-k,
+    .tfm-approval-note,
+    .tfm-approval-warn,
+    .tfm-approval-sub {
+        font-size: 13px;
+    }
+
+    .tfm-approval,
+    .tfm-field-meta {
+        font-size: 14px;
+    }
+
+    .tfm-approval-k {
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .tfm-field-meta {
+        min-height: 0;
+    }
+
+    .tfm-card-hd.is-toggle {
+        min-height: 48px;
+    }
+
+    .tfm-card-hd h2 {
+        white-space: nowrap;
+    }
+
+    /* ── Several warehouses on one end ────────────────────────────────── */
+
+    .tfm-chip {
+        min-height: 44px;
+        padding: 0 0 0 12px;
+        font-size: 14px;
+    }
+
+    .tfm .tfm-chip-x {
+        width: 44px;
+        height: 44px;
+        margin-block: -1px;
+    }
+
+    .tfm-chip-x svg {
+        width: 14px;
+        height: 14px;
+    }
+
+    /* ── A line ───────────────────────────────────────────────────────── */
+
+    /* Its warehouse list need not leave the box: here nothing scrolls sideways. */
+    .tfm .tfm-lines .nsel.nsel-fixed .nsel-menu {
+        position: absolute;
+        position-area: none;
+        inset: 100% 0 auto;
+        min-width: 100%;
+    }
+
+    /* The item's name under its code, with its unit at the end of the line. */
+    .tfm .tfm-row > .tfm-desc {
+        grid-column: 1 / -1;
+        margin-top: -4px;
+        padding-right: 64px;
+        font-size: 14px;
+        white-space: normal;
+    }
+
+    .tfm-row > .tfm-c-uom {
+        grid-column: 2;
+        justify-self: end;
+        margin-top: -40px;
+    }
+
+    .tfm-row > .tfm-desc.is-empty,
+    .tfm-row > .tfm-desc.is-empty + .tfm-c-uom {
+        display: none;
+    }
+
+    .tfm-uom,
+    .tfm-drop-src,
+    .tfm-drop-uom {
+        font-size: 12px;
+        letter-spacing: 0;
+    }
+
+    .tfm .tfm-row > .tfm-stock {
+        align-self: stretch;
+        font-size: 16px;
+        text-align: left;
+    }
+
+    .tfm-row > .tfm-stock::before {
+        content: attr(data-label);
+        display: block;
+        margin-bottom: 14px;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--tfm-muted);
+    }
+
+    .tfm-stock small {
+        display: inline;
+        margin-left: 4px;
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+}

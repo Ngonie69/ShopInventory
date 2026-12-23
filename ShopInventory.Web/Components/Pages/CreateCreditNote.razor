@@ -29,9 +29,9 @@
    font: the glyph is their whole label, so a font that failed to load would
    leave them reading as dead controls. Icons beside a word keep the font. *@
 
-<div class="sfm is-credit">
-    <div class="sfm-accentbar"></div>
-    <div class="sfm-shell">
+<div class="sfm is-credit nmb-page">
+    <div class="sfm-accentbar nmb-wide"></div>
+    <div class="sfm-shell nmb-body">
 
         <!-- ── Breadcrumb strip ───────────────────────────────────────── -->
         <div class="sfm-crumbs">
@@ -39,16 +39,16 @@
             <span class="sfm-crumb-sep">/</span>
             <span class="sfm-crumb-now">Create new</span>
             <span class="sfm-spacer"></span>
-            <a href="/credit-notes" class="sfm-btn"><i class="ph ph-arrow-left"></i>Back</a>
+            <a href="/credit-notes" class="sfm-btn nmb-wide"><i class="ph ph-arrow-left"></i>Back</a>
         </div>
 
         <!-- ── Head ───────────────────────────────────────────────────── -->
         <div class="sfm-head">
             <div class="sfm-head-main">
                 <h1>Create credit note</h1>
-                <p>Credits a customer for returned or over-billed goods &middot; posts to SAP Business One</p>
+                <p class="nmb-wide">Credits a customer for returned or over-billed goods &middot; posts to SAP Business One</p>
             </div>
-            <div class="sfm-stats">
+            <div class="sfm-stats nmb-wide">
                 <div class="sfm-stat">
                     <div class="sfm-stat-k">Lines</div>
                     <div class="sfm-stat-v">@newCreditNote.Lines.Count</div>
@@ -80,7 +80,7 @@
                             <i class="ph ph-user-circle"></i>
                             <h2>Customer</h2>
                             <span class="sfm-spacer"></span>
-                            <span class="sfm-note">@allBusinessPartners.Count.ToString("N0") cached</span>
+                            <span class="sfm-note nmb-wide">@allBusinessPartners.Count.ToString("N0") cached</span>
                         </div>
                         <div class="sfm-card-bd sfm-fields">
                             @* Not a <label>: the field carries a clear button and a result list, and a
@@ -170,13 +170,13 @@
                             <h2>Credit note details</h2>
                         </div>
                         <div class="sfm-card-bd sfm-fields">
-                            <div class="sfm-lab">
+                            <div class="sfm-lab nmb-half">
                                 <label class="sfm-lab-t" for="sfm-cn-type">Type</label>
                                 <NocturneSelect Id="sfm-cn-type" TValue="CreditNoteType" Class="nsel-block"
                                                 Options="CreditNoteTypeOptions" @bind-Value="newCreditNote.Type"
                                                 AriaLabel="Credit note type" />
                             </div>
-                            <div class="sfm-lab">
+                            <div class="sfm-lab nmb-half">
                                 <label class="sfm-lab-t" for="sfm-currency">Currency</label>
                                 <NocturneSelect Id="sfm-currency" TValue="string" Class="nsel-block"
                                                 Options="DocumentCurrencyOptions.UsdZig" @bind-Value="newCreditNote.Currency"
@@ -245,67 +245,88 @@
 
                                         <div class="sfm-row">
                                             <div class="sfm-n">@(index + 1)</div>
-                                            <div class="sfm-combo">
-                                                <input class="sfm-input sfm-cell @(badItem ? "is-bad" : "")"
-                                                       value="@line.ItemCode"
-                                                       @oninput="e => OnCnItemCodeInput(index, e.Value?.ToString())"
-                                                       @onfocus="() => OnCnItemCodeFocus(index)"
-                                                       @onblur="() => OnCnItemCodeBlur(index)"
-                                                       placeholder="Search…" autocomplete="off" />
-                                                @if (lineState.ShowDropdown)
-                                                {
-                                                    <div class="sfm-drop is-wide">
-                                                        @if (!lineState.FilteredProducts.Any())
-                                                        {
-                                                            <div class="sfm-drop-empty">No items match that search.</div>
-                                                        }
-                                                        else
-                                                        {
-                                                            @foreach (var product in lineState.FilteredProducts.Take(10))
+                                            <div class="sfm-fld is-full">
+                                                <span class="sfm-fld-t">Item</span>
+                                                <div class="sfm-combo">
+                                                    <input class="sfm-input sfm-cell @(badItem ? "is-bad" : "")"
+                                                           value="@line.ItemCode"
+                                                           @oninput="e => OnCnItemCodeInput(index, e.Value?.ToString())"
+                                                           @onfocus="() => OnCnItemCodeFocus(index)"
+                                                           @onblur="() => OnCnItemCodeBlur(index)"
+                                                           placeholder="Search…" autocomplete="off" />
+                                                    @if (lineState.ShowDropdown)
+                                                    {
+                                                        <div class="sfm-drop is-wide">
+                                                            @if (!lineState.FilteredProducts.Any())
                                                             {
-                                                                var isCustomerPrice = HasSpecialPrice(product.ItemCode);
-                                                                <button type="button" class="sfm-drop-i"
-                                                                        @onmousedown:preventDefault="true"
-                                                                        @onmousedown="async () => await SelectCnProduct(index, product)">
-                                                                    <span>
-                                                                        <span class="sfm-drop-code">@product.ItemCode</span>
-                                                                        <span class="sfm-drop-sub">@TruncateText(product.ItemName, 30)</span>
-                                                                    </span>
-                                                                    <span class="sfm-drop-price @(isCustomerPrice ? "is-customer" : "")">
-                                                                        @GetPricingForItem(product.ItemCode, product.Price).NetPrice.ToString("N2")
-                                                                    </span>
-                                                                </button>
+                                                                <div class="sfm-drop-empty">No items match that search.</div>
                                                             }
-                                                            @if (lineState.FilteredProducts.Count > 10)
+                                                            else
                                                             {
-                                                                <div class="sfm-drop-empty">
-                                                                    @(lineState.FilteredProducts.Count - 10) more &mdash; type to narrow.
-                                                                </div>
+                                                                @foreach (var product in lineState.FilteredProducts.Take(10))
+                                                                {
+                                                                    var isCustomerPrice = HasSpecialPrice(product.ItemCode);
+                                                                    <button type="button" class="sfm-drop-i"
+                                                                            @onmousedown:preventDefault="true"
+                                                                            @onmousedown="async () => await SelectCnProduct(index, product)">
+                                                                        <span>
+                                                                            <span class="sfm-drop-code">@product.ItemCode</span>
+                                                                            <span class="sfm-drop-sub">@TruncateText(product.ItemName, 30)</span>
+                                                                        </span>
+                                                                        <span class="sfm-drop-price @(isCustomerPrice ? "is-customer" : "")">
+                                                                            @GetPricingForItem(product.ItemCode, product.Price).NetPrice.ToString("N2")
+                                                                        </span>
+                                                                    </button>
+                                                                }
+                                                                @if (lineState.FilteredProducts.Count > 10)
+                                                                {
+                                                                    <div class="sfm-drop-empty">
+                                                                        @(lineState.FilteredProducts.Count - 10) more &mdash; type to narrow.
+                                                                    </div>
+                                                                }
                                                             }
-                                                        }
-                                                    </div>
-                                                }
+                                                        </div>
+                                                    }
+                                                </div>
                                             </div>
-                                            <input class="sfm-input sfm-desc" value="@line.ItemDescription"
-                                                   placeholder="Select an item" readonly />
-                                            <input type="number" min="0.001" step="0.001"
-                                                   class="sfm-input sfm-num @(badQty ? "is-bad" : "")"
-                                                   @bind="line.Quantity" />
-                                            <input type="number" min="0" step="0.01"
-                                                   class="sfm-input sfm-num" @bind="line.UnitPrice" />
+                                            <label class="sfm-fld is-full">
+                                                <span class="sfm-fld-t">Description</span>
+                                                <input class="sfm-input sfm-desc" value="@line.ItemDescription"
+                                                       placeholder="Select an item" readonly />
+                                            </label>
+                                            <label class="sfm-fld">
+                                                <span class="sfm-fld-t">Quantity</span>
+                                                <input type="number" min="0.001" step="0.001"
+                                                       class="sfm-input sfm-num @(badQty ? "is-bad" : "")"
+                                                       @bind="line.Quantity" />
+                                            </label>
+                                            <label class="sfm-fld">
+                                                <span class="sfm-fld-t">Unit price</span>
+                                                <input type="number" min="0" step="0.01"
+                                                       class="sfm-input sfm-num" @bind="line.UnitPrice" />
+                                            </label>
                                             @* step matches SAP's six-decimal discounts so a special price like 5.714286% is not flagged as invalid *@
-                                            <input type="number" min="0" max="100" step="0.000001"
-                                                   class="sfm-input sfm-num" @bind="line.DiscountPercent" />
-                                            <input type="number" min="0" max="100" step="0.01"
-                                                   class="sfm-input sfm-num" @bind="line.TaxPercent" />
-                                            <NocturnePicker Class="npick-chips npick-end"
-                                                            Options="WarehouseOptions.From(cachedWarehouses)" Value="@line.WarehouseCode"
-                                                            ValueChanged="@(code => line.WarehouseCode = code ?? string.Empty)"
-                                                            InheritedValue="@newCreditNote.RestockWarehouseCode"
-                                                            AllowClear="false" UnsetLabel="Default" UnsetHint="the restock warehouse"
-                                                            SearchPlaceholder="Search code or name…" Caption="Warehouses"
-                                                            AriaLabel="@($"Warehouse for line {index + 1}")" />
-                                            <div class="sfm-r">
+                                            <label class="sfm-fld">
+                                                <span class="sfm-fld-t">Discount %</span>
+                                                <input type="number" min="0" max="100" step="0.000001"
+                                                       class="sfm-input sfm-num" @bind="line.DiscountPercent" />
+                                            </label>
+                                            <label class="sfm-fld">
+                                                <span class="sfm-fld-t">Tax %</span>
+                                                <input type="number" min="0" max="100" step="0.01"
+                                                       class="sfm-input sfm-num" @bind="line.TaxPercent" />
+                                            </label>
+                                            <div class="sfm-fld is-full">
+                                                <span class="sfm-fld-t">Warehouse</span>
+                                                <NocturnePicker Class="npick-chips npick-end"
+                                                                Options="WarehouseOptions.From(cachedWarehouses)" Value="@line.WarehouseCode"
+                                                                ValueChanged="@(code => line.WarehouseCode = code ?? string.Empty)"
+                                                                InheritedValue="@newCreditNote.RestockWarehouseCode"
+                                                                AllowClear="false" UnsetLabel="Default" UnsetHint="the restock warehouse"
+                                                                SearchPlaceholder="Search code or name…" Caption="Warehouses"
+                                                                AriaLabel="@($"Warehouse for line {index + 1}")" />
+                                            </div>
+                                            <div class="sfm-r sfm-fld-total">
                                                 <div class="sfm-amt-v">@CalculateLineTotal(line).ToString("N2")</div>
                                                 @if (HasSpecialPrice(line.ItemCode))
                                                 {
@@ -356,20 +377,22 @@
                             </div>
                         }
 
-                        <button type="button" class="sfm-btn-solid" @onclick="CreateCreditNoteAsync" disabled="@isCreating">
-                            @if (isCreating)
-                            {
-                                <span class="sfm-spin on-solid"></span>
-                                <span>Creating&hellip;</span>
-                            }
-                            else
-                            {
-                                <i class="ph-fill ph-check-circle"></i>
-                                <span>Create credit note</span>
-                            }
-                        </button>
-                        <button type="button" class="sfm-btn sfm-btn-wide sfm-gap-sm" @onclick="CancelAsync"
-                                disabled="@isCreating">Cancel</button>
+                        <div class="nmb-actionbar">
+                            <button type="button" class="sfm-btn-solid nmb-cta" @onclick="CreateCreditNoteAsync" disabled="@isCreating">
+                                @if (isCreating)
+                                {
+                                    <span class="sfm-spin on-solid"></span>
+                                    <span>Creating&hellip;</span>
+                                }
+                                else
+                                {
+                                    <i class="ph-fill ph-check-circle"></i>
+                                    <span>Create credit note</span>
+                                }
+                            </button>
+                            <button type="button" class="sfm-btn sfm-btn-wide sfm-gap-sm" @onclick="CancelAsync"
+                                    disabled="@isCreating">Cancel</button>
+                        </div>
                     </div>
 
                     <div class="sfm-card sfm-panel">
@@ -395,7 +418,7 @@
                         </div>
                     </div>
 
-                    <div class="sfm-card sfm-panel">
+                    <div class="sfm-card sfm-panel nmb-wide">
                         <div class="sfm-card-hd">
                             <i class="ph ph-database"></i>
                             <span class="sfm-panel-t">Cached data</span>

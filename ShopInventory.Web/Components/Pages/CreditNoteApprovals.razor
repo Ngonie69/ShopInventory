@@ -14,23 +14,23 @@
    draw their glyph inline rather than from the Phosphor font, because the glyph is the whole label
    and a font that fails to load would leave them reading as dead controls. *@
 
-<div class="cna cna-q">
+<div class="cna cna-q nmb-page">
 
-    <header class="cna-head">
+    <header class="cna-head nmb-head">
         <div class="cna-shell">
             <div class="cna-titles">
                 <div class="cna-titles-row">
-                    <i class="ph ph-seal-check" aria-hidden="true"></i>
+                    <i class="ph ph-seal-check nmb-wide" aria-hidden="true"></i>
                     <h1 class="cna-title">Credit Note Approvals</h1>
                 </div>
-                <p class="cna-sub">Credit memos raised in SAP and held for approval. Every decision is recorded in SAP.</p>
+                <p class="cna-sub nmb-wide">Credit memos raised in SAP and held for approval. Every decision is recorded in SAP.</p>
             </div>
             <div class="cna-head-actions">
                 @if (listReadAt is DateTime readAt)
                 {
                     <span class="cna-count">Read from SAP at @readAt.ToString("HH:mm")</span>
                 }
-                <button type="button" class="cna-btn cna-btn-secondary cna-btn-lg" @onclick="RefreshAsync" disabled="@isLoading">
+                <button type="button" class="cna-btn cna-btn-secondary cna-btn-lg cna-refresh" @onclick="RefreshAsync" disabled="@isLoading">
                     @if (isLoading)
                     {
                         <span class="cna-spin" aria-hidden="true"></span>
@@ -43,10 +43,10 @@
                 </button>
             </div>
         </div>
-        <div class="cna-rule"></div>
+        <div class="cna-rule nmb-wide"></div>
     </header>
 
-    <div class="cna-body">
+    <div class="cna-body nmb-body">
 
         @if (!string.IsNullOrEmpty(errorMessage))
         {
@@ -74,7 +74,7 @@
                         <span class="cna-queue-dot @queue.Modifier" aria-hidden="true"></span>@queue.Label
                     </span>
                     <span class="cna-queue-count">@QueueCount(queue.Value)</span>
-                    <span class="cna-queue-hint">@queue.Hint</span>
+                    <span class="cna-queue-hint nmb-wide">@queue.Hint</span>
                 </button>
             }
         </nav>
@@ -106,8 +106,19 @@
            and the pages all describe the narrowed queue. The customer lives on the draft rather than
            the request, and SAP will not count a search across the two, so that box narrows the page
            in hand — which the note beside it says. *@
+        <NocturneFilterSheet Title="Filter requests" ApplyText="Show requests" @bind-Open="filtersOpen"
+                             ActiveCount="ActiveFilterCount" Busy="isLoading" OnClear="ClearFiltersAsync">
+            <Lead>
+                <div class="nfs-search">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg>
+                    <input class="nfs-search-input" type="search" placeholder="Customer on this page"
+                           aria-label="Customer name or code, on this page" autocomplete="off" enterkeyhint="search"
+                           value="@customerFilter" @oninput="OnCustomerFilterInputAsync" />
+                </div>
+            </Lead>
+            <ChildContent>
         <section class="cna-filters" aria-label="Filters">
-            <div class="cna-search">
+            <div class="cna-search nmb-wide">
                 <label for="cna-f-customer" class="cna-visually-hidden">Customer</label>
                 <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
                 @* Not @bind:event="oninput": that narrowed the rows on every keystroke. The value is
@@ -135,7 +146,7 @@
                             AriaLabel="Raised by" Placeholder="Raised by anyone" />
             @if (HasAnyFilter)
             {
-                <button type="button" class="cna-btn cna-btn-ghost cna-btn-lg" @onclick="ClearFiltersAsync" disabled="@isLoading">
+                <button type="button" class="cna-btn cna-btn-ghost cna-btn-lg nmb-wide" @onclick="ClearFiltersAsync" disabled="@isLoading">
                     Clear filters
                 </button>
             }
@@ -144,13 +155,15 @@
                 <span class="cna-filter-note">Customer narrows this page only</span>
             }
         </section>
+            </ChildContent>
+        </NocturneFilterSheet>
 
         <section class="cna-card" aria-label="Requests">
 
             <div class="cna-toolbar">
                 <h2 class="cna-list-title">@ListTitle</h2>
-                <span class="cna-range">@RangeLabel</span>
-                <span class="cna-hint">Open a request to review it</span>
+                <span class="cna-range nmb-wide">@RangeLabel</span>
+                <span class="cna-hint nmb-wide">Open a request to review it</span>
             </div>
 
             <ul class="cna-list">
@@ -226,7 +239,7 @@
                 </div>
             }
 
-            <div class="cna-foot">
+            <div class="cna-foot nmb-foot">
                 <span class="cna-foot-range">@RangeLabel</span>
                 <div class="cna-pager">
                     <button type="button" class="cna-btn cna-btn-secondary cna-btn-icon" title="Previous page"
@@ -250,10 +263,10 @@
 
 @if (detailCode is not null)
 {
-    <div class="cna-overlay cna-q">
+    <div class="cna-overlay cna-q nmb-overlay">
         <div class="cna-scrim" @onclick="CloseDetail"></div>
-        <aside class="cna-drawer" aria-label="Approval request details">
-            <div class="cna-drawer-head">
+        <aside class="cna-drawer nmb-drawer" aria-label="Approval request details">
+            <div class="cna-drawer-head nmb-drawer-head">
                 @if (detail is not null)
                 {
                     <span class="cna-pill @StatusModifier(detail.Request.Status)">@StatusLabel(detail.Request.Status)</span>
@@ -289,7 +302,7 @@
                     </button>
                 </div>
             </div>
-            <div class="cna-drawer-body">
+            <div class="cna-drawer-body nmb-drawer-body">
                 @if (isLoadingDetail)
                 {
                     <div class="cna-note">Reading the request from SAP…</div>
@@ -393,7 +406,7 @@
                         <div class="cna-reason-full">@(string.IsNullOrWhiteSpace(request.Comments) ? "No reason given on the draft." : request.Comments)</div>
                     </div>
 
-                    <div class="cna-grid">
+                    <div class="cna-grid nmb-facts">
                         <div>
                             <div class="cna-dt">Template</div>
                             <div class="cna-dd">@(request.TemplateName ?? "—")</div>
@@ -472,11 +485,11 @@
                                             var invalid = CanEditQuantities && IsQuantityInvalid(line);
                                             <tr class="@(changed ? "is-changed" : "")">
                                                 <td class="cna-line-item">@line.ItemCode</td>
-                                                <td>@line.ItemDescription</td>
+                                                <td class="cna-line-name">@line.ItemDescription</td>
                                                 <td class="cna-line-whs @(CreditNoteReturnWarehouse.IsUnusual(line.WarehouseCode) ? "is-unusual" : "")">@(string.IsNullOrWhiteSpace(line.WarehouseCode) ? "—" : line.WarehouseCode)</td>
                                                 @if (CanEditQuantities)
                                                 {
-                                                    <td class="cna-num cna-qty-cell">
+                                                    <td class="cna-num cna-qty-cell" data-label="Qty">
                                                         <input type="text" inputmode="decimal" autocomplete="off"
                                                                class="cna-input cna-qty-input @(changed ? "is-changed" : "") @(invalid ? "is-invalid" : "")"
                                                                value="@QuantityInput(line)"
@@ -496,10 +509,10 @@
                                                 }
                                                 else
                                                 {
-                                                    <td class="cna-num">@QuantityDisplay.Format(line.Quantity)</td>
+                                                    <td class="cna-num" data-label="Qty">@QuantityDisplay.Format(line.Quantity)</td>
                                                 }
-                                                <td class="cna-num">@line.UnitPrice.ToString("N2")</td>
-                                                <td class="cna-num">@LineTotalShown(line).ToString("N2")</td>
+                                                <td class="cna-num" data-label="Price">@line.UnitPrice.ToString("N2")</td>
+                                                <td class="cna-num" data-label="Total">@LineTotalShown(line).ToString("N2")</td>
                                             </tr>
                                         }
                                     </tbody>
@@ -675,7 +688,7 @@
                                     <span>Approved and waiting to be added. Adding posts the credit note in SAP and sends it for fiscalisation.</span>
                                 }
                             </div>
-                            <button type="button" class="cna-btn cna-btn-fill cna-btn-lg" @onclick="OpenAddConfirm" disabled="@(isSubmitting || HasInvalidQuantity)">
+                            <button type="button" class="cna-btn cna-btn-fill cna-btn-lg nmb-cta" @onclick="OpenAddConfirm" disabled="@(isSubmitting || HasInvalidQuantity)">
                                 <i class="ph ph-plus-circle" aria-hidden="true"></i>
                                 <span>Add credit note</span>
                             </button>
@@ -697,9 +710,9 @@
 
 @if (showAddConfirm && detail is not null)
 {
-    <div class="cna-overlay">
+    <div class="cna-overlay nmb-overlay">
         <div class="cna-dialog-wrap" @onclick="CloseAddConfirm">
-            <div class="cna-dialog" role="dialog" aria-modal="true" aria-label="Add credit note"
+            <div class="cna-dialog nmb-dialog" role="dialog" aria-modal="true" aria-label="Add credit note"
                  @onclick:stopPropagation="true">
                 <h2 class="cna-dialog-title"><i class="ph ph-plus-circle" aria-hidden="true"></i>Add credit note</h2>
                 <div class="cna-dialog-body">
@@ -759,10 +772,10 @@
                         <div class="cna-alert-body">The document is created in SAP and fiscalised. This cannot be undone.</div>
                     </div>
                 </div>
-                <div class="cna-dialog-actions">
+                <div class="cna-dialog-actions nmb-dialog-foot">
                     <button type="button" class="cna-btn cna-btn-secondary cna-btn-lg" @onclick="CloseAddConfirm"
                             disabled="@isSubmitting">Cancel</button>
-                    <button type="button" class="cna-btn cna-btn-fill cna-btn-lg" @onclick="AddAsync" disabled="@isSubmitting">
+                    <button type="button" class="cna-btn cna-btn-fill cna-btn-lg nmb-cta" @onclick="AddAsync" disabled="@isSubmitting">
                         @if (isSubmitting)
                         {
                             <span class="cna-spin" aria-hidden="true"></span>
@@ -777,7 +790,7 @@
 
 @if (showViewer)
 {
-    <div class="cna-overlay">
+    <div class="cna-overlay nmb-overlay">
         <div class="cna-dialog-wrap" @onclick="CloseViewerAsync">
             <div class="cna-viewer" role="dialog" aria-modal="true" aria-label="Attachment viewer"
                  @onclick:stopPropagation="true">

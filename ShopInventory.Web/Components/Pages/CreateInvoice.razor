@@ -35,9 +35,9 @@
    bar pinned to the bottom with the totals and the post button. Its rules are
    the `.is-invoice` block near the end of the sheet. *@
 
-<div class="sfm is-invoice" @onkeydown="OnFormKeyDown">
-    <div class="sfm-accentbar"></div>
-    <div class="sfm-shell">
+<div class="sfm is-invoice nmb-page" @onkeydown="OnFormKeyDown">
+    <div class="sfm-accentbar nmb-wide"></div>
+    <div class="sfm-shell nmb-body">
 
         <!-- ── Top bar: where you are, how fresh the data is ──────────────── -->
         <div class="sfm-crumbs">
@@ -60,7 +60,7 @@
                     <i class="ph ph-arrows-clockwise"></i>
                 }
             </button>
-            <a href="/invoices" class="sfm-btn"><i class="ph ph-arrow-left"></i>Back</a>
+            <a href="/invoices" class="sfm-btn nmb-wide"><i class="ph ph-arrow-left"></i>Back</a>
         </div>
 
         <!-- ── Alerts ─────────────────────────────────────────────────────── -->
@@ -129,7 +129,7 @@
                 <input class="sfm-input" @bind="invoice.NumAtCard" placeholder="PO number" />
             </label>
 
-            <label class="sfm-lab sfm-f-crates">
+            <label class="sfm-lab sfm-f-crates nmb-half">
                 <span class="sfm-lab-t">Crates</span>
                 <input type="text" inputmode="decimal" autocomplete="off"
                        class="sfm-input sfm-num @(validationErrors.ContainsKey("CrateQuantity") ? "is-bad" : "")"
@@ -142,7 +142,7 @@
 
             @if (LockedCurrency is { } lockedCurrency)
             {
-                <div class="sfm-lab sfm-f-cur">
+                <div class="sfm-lab sfm-f-cur nmb-half">
                     <span class="sfm-lab-t">Currency</span>
                     @* SAP keeps one customer account per currency, so the account fixes it. *@
                     <div class="sfm-locked" title="Set by the customer's SAP account">
@@ -152,7 +152,7 @@
             }
             else
             {
-                <div class="sfm-lab sfm-f-cur">
+                <div class="sfm-lab sfm-f-cur nmb-half">
                     <label class="sfm-lab-t" for="sfm-currency">Currency</label>
                     <NocturneSelect Id="sfm-currency" TValue="string" Class="nsel-block"
                                     Options="DocumentCurrencyOptions.UsdZig" @bind-Value="invoice.DocCurrency"
@@ -182,6 +182,11 @@
                 <span class="sfm-lab-t">Comments <span class="sfm-lab-note">&middot; printed on the invoice</span></span>
                 <input class="sfm-input" @bind="invoice.Comments" placeholder="Optional" />
             </label>
+
+            @* The same choice as in the bar at the foot, which on a phone has no room for it. *@
+            <label class="sfm-check nmb-only">
+                <input type="checkbox" @bind="notifyCustomerByEmail" />Email the customer a copy
+            </label>
         </section>
 
         <!-- ── Lines ──────────────────────────────────────────────────────── -->
@@ -200,8 +205,8 @@
                     </button>
                 }
                 <span class="sfm-spacer"></span>
-                <span class="sfm-hd-note"><i class="ph ph-sparkle"></i>Batches pick themselves, first-expiry first</span>
-                <span class="sfm-hd-note"><i class="ph ph-lock-simple"></i>Prices from SAP</span>
+                <span class="sfm-hd-note nmb-wide"><i class="ph ph-sparkle"></i>Batches pick themselves, first-expiry first</span>
+                <span class="sfm-hd-note nmb-wide"><i class="ph ph-lock-simple"></i>Prices from SAP</span>
             </div>
 
             <div class="sfm-lines">
@@ -261,7 +266,7 @@
                                 <input class="sfm-input sfm-desc sfm-desc-sub" @bind="line.ItemDescription"
                                        aria-label="Description, line @(index + 1)" placeholder="Description" />
                             </div>
-                            <div role="cell">
+                            <div class="sfm-c-wh" role="cell" data-label="Warehouse">
                                 <NocturnePicker Class="npick-chips npick-end"
                                                 Options="LineWarehouseOptions(line)"
                                                 Value="@line.WarehouseCode" ValueChanged="@((string? code) => OnLineWarehouseChanged(index, code))"
@@ -271,7 +276,7 @@
                                                 AriaLabel="@($"Warehouse for line {index + 1}")" AllowClear="false"
                                                 Invalid="@lineErrors.ContainsKey("Warehouse")" />
                             </div>
-                            <div class="sfm-qty" role="cell">
+                            <div class="sfm-qty" role="cell" data-label="Quantity">
                                 @* A text field, not type="number": a number field's spinner, the
                                    mouse wheel and the arrow keys all changed the quantity by accident. *@
                                 <input type="text" inputmode="decimal" autocomplete="off"
@@ -281,21 +286,21 @@
                                 <span class="sfm-stock is-@stock.State.ToString().ToLowerInvariant()">@StockNote(stock)</span>
                             </div>
                             @* The price comes from SAP and cannot be changed here. *@
-                            <div class="sfm-r sfm-price @(lineErrors.ContainsKey("UnitPrice") ? "is-bad" : "")" role="cell"
+                            <div class="sfm-r sfm-price @(lineErrors.ContainsKey("UnitPrice") ? "is-bad" : "")" role="cell" data-label="Unit price"
                                  title="Set from the SAP price list">
                                 @GetDisplayPrice(line.UnitPrice ?? 0).ToString("N2")
                             </div>
-                            <div role="cell">
+                            <div class="sfm-c-disc" role="cell" data-label="Discount %">
                                 @* step matches SAP's six-decimal discounts so a special price like 5.714286% is not flagged as invalid *@
                                 <input type="number" min="0" max="100" step="0.000001"
                                        class="sfm-input sfm-num sfm-disc @((line.DiscountPercent ?? 0) > 0 ? "has-disc" : "")"
                                        aria-label="Discount percent, line @(index + 1)" @bind="line.DiscountPercent" />
                             </div>
-                            <div class="sfm-r" role="cell">
+                            <div class="sfm-r sfm-c-amt" role="cell" data-label="Amount">
                                 <div class="sfm-amt-v">@GetDisplayLineTotal(line).ToString("N2")</div>
                                 <div class="sfm-amt-x">@AlternatePriceLabel @GetAlternateLineTotal(line).ToString("N2")</div>
                             </div>
-                            <div role="cell">
+                            <div class="sfm-c-x" role="cell">
                                 @* The glyph is drawn inline, not set in the icon font: it is this
                                    button's only label, so a font that fails to load would leave an
                                    empty square that reads as a broken control. *@
@@ -457,7 +462,7 @@
                         }
                     </span>
                 }
-                <label class="sfm-check">
+                <label class="sfm-check nmb-wide">
                     <input type="checkbox" @bind="notifyCustomerByEmail" />Email the customer a copy
                 </label>
             </div>
@@ -481,7 +486,7 @@
                 <button type="button" class="sfm-btn sfm-btn-danger sfm-clear" @onclick="ClearForm" disabled="@isSubmitting">
                     Clear
                 </button>
-                <button type="button" class="sfm-btn-solid sfm-post @(issues.Count > 0 ? "is-blocked" : "")"
+                <button type="button" class="sfm-btn-solid sfm-post nmb-cta @(issues.Count > 0 ? "is-blocked" : "")"
                         @onclick="SubmitInvoice" disabled="@isSubmitting"
                         title="Posts straight to SAP Business One. Only a credit note reverses it.">
                     @if (isSubmitting)
@@ -503,8 +508,8 @@
 <!-- ── Print dialog ───────────────────────────────────────────────────── -->
 @if (showPrintDialog)
 {
-    <div class="sfm-modal" @onclick="() => showPrintDialog = false">
-        <div class="sfm-dialog" @onclick:stopPropagation="true">
+    <div class="sfm-modal nmb-overlay" @onclick="() => showPrintDialog = false">
+        <div class="sfm-dialog nmb-dialog" @onclick:stopPropagation="true">
             <div class="sfm-dialog-hd">
                 <i class="ph-fill ph-printer"></i>
                 <h3>Print invoice #@(lastCreatedInvoice?.DocNum)</h3>
@@ -531,12 +536,12 @@
                     there.
                 </div>
             </div>
-            <div class="sfm-dialog-ft">
+            <div class="sfm-dialog-ft nmb-dialog-foot">
                 <button type="button" class="sfm-btn" @onclick="DownloadInvoicePdf" disabled="@isPrinting">
                     <i class="ph ph-download-simple"></i>Download PDF
                 </button>
                 <button type="button" class="sfm-btn" @onclick="() => showPrintDialog = false">Cancel</button>
-                <button type="button" class="sfm-btn-solid" @onclick="ExecutePrint" disabled="@isPrinting">
+                <button type="button" class="sfm-btn-solid nmb-cta" @onclick="ExecutePrint" disabled="@isPrinting">
                     @if (isPrinting)
                     {
                         <span class="sfm-spin on-solid"></span>

@@ -2190,3 +2190,365 @@
 .cna-whs-alert strong {
     white-space: nowrap;
 }
+
+/* ── Phone ─────────────────────────────────────────────────────────────── */
+/* The shared pieces are in nocturne-mobile.css (nmb-, nfs-); this is what only this
+   page has. It stays the last section: derive_sap_transfer_approvals_css.py stops at
+   this heading, because SAP-held transfers has phone rules of its own. */
+
+@media (max-width: 699.98px) {
+    /* The title and Refresh on one line, when SAP was read under them. */
+    .cna .cna-titles {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .cna .cna-title {
+        font-size: 20px;
+    }
+
+    .cna .cna-head-actions {
+        display: contents;
+    }
+
+    .cna .cna-head-actions .cna-count {
+        order: 1;
+        flex: 1 1 100%;
+        margin-top: -10px;
+    }
+
+    .cna .cna-refresh {
+        width: 44px;
+        padding: 0;
+    }
+
+    .cna .cna-refresh > span:not(.cna-spin) {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+    }
+
+    /* The queues, two by two: a name and its number on one line. */
+    .cna-queues {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .cna .cna-queue {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        min-height: 52px;
+        padding: 6px 12px;
+    }
+
+    .cna-queue-label {
+        gap: 7px;
+        min-width: 0;
+        font-size: 13px;
+        line-height: 1.3;
+    }
+
+    .cna-queue-count {
+        font-size: 18px;
+    }
+
+    .cna .cna-filters {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 14px;
+    }
+
+    .cna .cna-filter-range {
+        flex-wrap: wrap;
+        flex-basis: auto;
+    }
+
+    .cna .cna-filter-cap {
+        flex: 1 1 100%;
+    }
+
+    .cna .cna-filter-by {
+        flex: none;
+    }
+
+    /* An open calendar needs the whole width, so the other date drops below it. */
+    .cna .cna-filter-date:has(.ndf-open) {
+        flex-basis: 100%;
+    }
+
+    .cna .cna-toolbar {
+        min-height: 0;
+        padding: 12px 14px;
+    }
+
+    .cna .cna-list-title {
+        font-size: 16px;
+    }
+
+    /* A request: who and how much, then why, then its numbers. */
+    .cna .cna-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 6px 12px;
+        padding: 12px 14px;
+    }
+
+    .cna-row-main {
+        display: contents;
+    }
+
+    .cna-row-top {
+        flex-wrap: wrap;
+        align-content: flex-start;
+        gap: 4px 6px;
+    }
+
+    .cna-row-name {
+        flex: 1 1 100%;
+        font-size: 15px;
+    }
+
+    .cna .cna-pill {
+        font-size: 12px;
+    }
+
+    .cna-row-side {
+        grid-area: 1 / 2;
+    }
+
+    .cna-row-reason,
+    .cna-row-meta {
+        grid-column: 1 / -1;
+    }
+
+    .cna-row-reason {
+        font-size: 14px;
+    }
+
+    .cna-row-meta,
+    .cna-row-date,
+    .cna-row-age,
+    .cna-row-cur {
+        font-size: 13px;
+    }
+
+    .cna-row-chev {
+        display: none;
+    }
+
+    /* ── The request ── */
+
+    .cna-overlay .cna-drawer-head > .cna-pill {
+        margin-right: 10px;
+    }
+
+    .cna-overlay .cna-drawer-title {
+        font-size: 16px;
+    }
+
+    .cna-overlay .cna-drawer-sep {
+        display: none;
+    }
+
+    .cna-summary-sub,
+    .cna-summary-label,
+    .cna-overlay :is(.cna-dt, .cna-sect, .cna-path-meta, .cna-path-remark, .cna-file-meta, .cna-field-aside, .cna-qty-hint) {
+        font-size: 13px;
+    }
+
+    .cna-overlay :is(.cna-dt, .cna-sect) {
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .cna-overlay .cna-sect {
+        margin-bottom: 8px;
+        font-weight: 600;
+    }
+
+    .cna-summary-amount {
+        font-size: 28px;
+        overflow-wrap: anywhere;
+    }
+
+    .cna-overlay :is(.cna-note, .cna-alert, .cna-blocked, .cna-path-who, .cna-file-name) {
+        font-size: 14px;
+    }
+
+    /* A line is a small card: what it is, where it goes, and its three figures. */
+    .cna-lines-wrap {
+        overflow: visible;
+    }
+
+    .cna-lines,
+    .cna-lines tbody {
+        display: block;
+        font-size: 14px;
+    }
+
+    .cna-lines thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .cna-lines tbody tr {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 4px 10px;
+        padding: 10px 0 12px;
+    }
+
+    .cna-lines tbody td {
+        padding: 0;
+    }
+
+    .cna-lines .cna-line-name {
+        grid-column: 1 / -1;
+        order: -1;
+        font-weight: 500;
+        color: var(--cna-ink);
+    }
+
+    .cna-lines .cna-line-item {
+        grid-column: 1 / 3;
+        font-size: 13px;
+        font-weight: 400;
+    }
+
+    .cna-lines .cna-line-whs {
+        justify-self: end;
+        font-size: 13px;
+    }
+
+    .cna-lines td.cna-line-whs.is-unusual {
+        padding: 0 6px;
+        border-radius: var(--cna-r-sm);
+    }
+
+    .cna-lines td[data-label] {
+        width: auto;
+        margin-top: 4px;
+        overflow-wrap: anywhere;
+    }
+
+    .cna-lines td[data-label="Qty"] {
+        text-align: left;
+    }
+
+    .cna-lines td[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        margin-bottom: 2px;
+        font-size: 13px;
+        color: var(--cna-mute-2);
+    }
+
+    .cna-overlay .cna-qty-cell .cna-qty-input {
+        width: 100%;
+        padding: 9px 12px;
+        text-align: left;
+    }
+
+    .cna-qty-was,
+    .cna-qty-error,
+    .cna-qty-summary {
+        font-size: 13px;
+    }
+
+    .cna-overlay .cna-file {
+        flex-wrap: wrap;
+        padding: 12px;
+    }
+
+    .cna-overlay .cna-file-actions {
+        flex: 1 1 100%;
+    }
+
+    .cna-overlay .cna-file-actions > button {
+        flex: 1;
+        border: 1px solid var(--cna-field-edge);
+    }
+
+    /* The decision: the remarks over two buttons that share the line. */
+    .cna-overlay .cna-drawer-foot.cna-decide {
+        gap: 10px;
+        padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+    }
+
+    .cna-overlay .cna-decide .cna-textarea {
+        min-height: 52px;
+        height: 52px;
+        font-size: 16px;
+    }
+
+    .cna-overlay .cna-decide-actions {
+        gap: 10px;
+    }
+
+    .cna-overlay .cna-decide-actions > button {
+        height: 48px;
+        padding-inline: 10px;
+    }
+
+    /* ── Adding it, and reading what is attached ── */
+
+    .cna-overlay .cna-dialog-title {
+        font-size: 18px;
+    }
+
+    .cna-confirm-facts > div {
+        font-size: 14px;
+    }
+
+    .cna-overlay .cna-dialog-wrap:has(> .cna-viewer) {
+        padding: 0;
+    }
+
+    .cna-overlay .cna-viewer {
+        width: 100%;
+        height: calc(100vh - var(--kf-topbar-h, 54px));
+        height: calc(100dvh - var(--kf-topbar-h, 54px));
+        border-radius: 0;
+    }
+
+    .cna-overlay .cna-viewer-head {
+        gap: 4px;
+        padding: 4px 4px 4px 16px;
+    }
+
+    .cna-overlay .cna-viewer-body {
+        padding: 8px;
+    }
+}
+
+/* The narrowest phones: the drawer's title and its decision each keep to one line.
+   app.css sets every phone h2 with !important, so the title answers in kind. */
+@media (max-width: 359.98px) {
+    .cna-overlay .cna-drawer-head.cna-drawer-head .cna-drawer-title {
+        font-size: 15px !important;
+        white-space: nowrap;
+    }
+
+    .cna-overlay .cna-drawer-head.cna-drawer-head > .cna-pill {
+        margin-right: 6px;
+        padding-inline: 6px;
+    }
+
+    .cna-overlay .cna-drawer-head.cna-drawer-head .cna-drawer-nav .cna-btn-icon {
+        width: 40px;
+        min-width: 40px;
+    }
+
+    .cna-overlay .cna-drawer-foot.cna-drawer-foot .cna-decide-actions > button {
+        min-width: 0;
+        padding-inline: 6px;
+        font-size: 14px;
+    }
+}

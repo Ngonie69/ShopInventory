@@ -12,6 +12,8 @@ picks, and the mark on a line SAP would refuse for want of one.
 The copy is whole rather than filtered: a filter that does not understand nesting
 is how a narrow-screen rule once escaped its media query (see
 derive_daily_payments_css.py). A rule this page never matches costs a few bytes.
+The one cut is at a heading: the credit memo sheet ends with its phone section,
+and this page's rows and phone rules are its own, below.
 
 Run from the repo root. Deterministic: re-running reproduces the file exactly.
 Edit this script, never the generated sheet.
@@ -1491,6 +1493,9 @@ def main() -> None:
     source = SRC.read_text(encoding="utf-8")
     # The source's own header describes the credit memo page; this sheet's replaces it.
     body = re.sub(r"\A/\* =+.*?=+ \*/\s*", "", source, count=1, flags=re.S)
+    body, phone, _ = body.partition("\n/* ── Phone ──")
+    if not phone:
+        raise SystemExit("the credit memo sheet has no phone section to stop at")
     # `cna` only ever appears as the prefix (verified: never inside another word), so a token rename is exact.
     renamed = re.sub(r"(?<![A-Za-z0-9])cna(?![A-Za-z0-9])", "sta", body)
     if re.search(r"(?<![A-Za-z0-9])cna(?![A-Za-z0-9])", renamed):

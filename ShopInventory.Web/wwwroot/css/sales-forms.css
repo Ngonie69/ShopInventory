@@ -2497,3 +2497,834 @@
         display: none;
     }
 }
+
+/* ── A line's own labels ───────────────────────────────────────────────── */
+/* Each box in a line row is wrapped with its name. On a desktop the row's
+   heading says it, so the wrapper is not there to the grid and the name is for a
+   screen reader alone; on a phone there is no heading row and the name shows. */
+
+.sfm-row {
+    position: relative;
+}
+
+@media (min-width: 699.99px) {
+    .sfm-fld {
+        display: contents;
+    }
+
+    .sfm-fld-t {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+}
+
+/* ── On a phone ────────────────────────────────────────────────────────── */
+/* These forms on nocturne-mobile.css, laid out as the purchasing forms are
+   (purchase-forms.css): a small form for each line instead of a wide row read
+   through a sideways scroll, and the button that commits held at the bottom. */
+
+@media (max-width: 699.98px) {
+
+    .sfm {
+        min-height: 0;
+        border-radius: 0;
+        background: none;
+    }
+
+    .sfm-crumbs {
+        margin-bottom: 10px;
+        font-size: 14px;
+    }
+
+    .sfm-crumbs a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        margin-block: -10px;
+    }
+
+    /* Loading is worth saying; loaded is not. */
+    .sfm-pill.is-ready {
+        display: none;
+    }
+
+    .sfm-pill {
+        font-size: 13px;
+        letter-spacing: 0;
+    }
+
+    .sfm-head {
+        padding-bottom: 0;
+        border-bottom: 0;
+    }
+
+    .sfm-head-main {
+        min-width: 0;
+    }
+
+    .sfm-head-main h1 {
+        font-size: 22px;
+        font-weight: 600;
+        line-height: 1.3;
+        letter-spacing: 0;
+    }
+
+    .sfm-grid {
+        gap: 12px;
+        margin-top: 14px;
+    }
+
+    .sfm-main,
+    .sfm-aside {
+        gap: 12px;
+    }
+
+    .sfm-card-hd {
+        padding: 12px 14px;
+    }
+
+    .sfm-card-hd h2,
+    .sfm-panel-t {
+        font-size: 16px;
+        font-weight: 600;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .sfm-count,
+    .sfm-note,
+    .sfm-field-meta,
+    .sfm-field-err,
+    .sfm-row-err,
+    .sfm-info-note,
+    .sfm-err-panel,
+    .sfm-err-panel-t {
+        font-size: 13px;
+    }
+
+    .sfm-alert,
+    .sfm-checks-i {
+        font-size: 14px;
+    }
+
+    .sfm-card-bd {
+        padding: 14px;
+    }
+
+    .sfm-fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px 10px;
+    }
+
+    .sfm-fields > .sfm-lab {
+        grid-column: 1 / -1;
+    }
+
+    /* Short values share a line, until a calendar opens under one of them. */
+    .sfm-fields > .sfm-lab.nmb-half:not(:has(.ndf-open)) {
+        grid-column: auto;
+    }
+
+    .sfm-lab-t,
+    .sfm-fld-t {
+        display: block;
+        margin-bottom: 5px;
+        font-size: 13px;
+        font-weight: 500;
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--sfm-muted);
+    }
+
+    .sfm :is(.sfm-lab, .sfm-lines) :is(.npick, .nsel) {
+        --npick-h: 44px;
+        --npick-pad-x: 12px;
+        --npick-fs: 16px;
+        --nsel-h: 44px;
+        --nsel-pad-x: 12px;
+        --nsel-fs: 16px;
+    }
+
+    .sfm .sfm-lines .npick .npick-tag {
+        display: inline-flex;
+    }
+
+    /* As wide as its box, whichever side of the row that is on. Said twice over to beat
+       nocturne-picker.css, which hangs a last control's list from the right alone. */
+    .sfm .npick.npick .npick-menu {
+        inset-inline: 0;
+        width: auto;
+        max-width: none;
+    }
+
+    .sfm .npick .npick-item-name {
+        white-space: normal;
+    }
+
+    /* The hint beside a name is what wraps; the name keeps its room. */
+    .sfm .npick .npick-item-text:has(+ .npick-item-hint) {
+        min-width: 60%;
+    }
+
+    /* A list taller than its frame scrolls; its rows do not shrink to fit it. */
+    .sfm .npick .npick-item {
+        flex: none;
+    }
+
+    .sfm .npick .npick-item-hint {
+        flex: 0 1 auto;
+        min-width: 0;
+        text-align: right;
+    }
+
+    .sfm .npick :is(.npick-tag, .npick-code, .npick-item-code, .npick-item-hint) {
+        font-size: 12px;
+    }
+
+    .sfm .sfm-btn-x {
+        flex: none;
+        width: 44px;
+        height: 44px;
+    }
+
+    .sfm .sfm-btn-x svg {
+        width: 16px;
+        height: 16px;
+    }
+
+    .sfm .sfm-alert-x {
+        flex: none;
+        width: 44px;
+        height: 44px;
+        margin: -12px -14px -12px 0;
+    }
+
+    .sfm :is(.sfm-btn, .sfm-addline, .sfm-btn-solid) {
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .sfm-drop,
+    .sfm-drop.is-wide {
+        width: 100%;
+        min-width: 0;
+        max-width: none;
+    }
+
+    .sfm .sfm-drop-i {
+        min-height: 44px;
+        font-size: 15px;
+    }
+
+    .sfm-drop-code {
+        font-size: 15px;
+    }
+
+    .sfm-drop-sub,
+    .sfm-drop-empty {
+        font-size: 13px;
+    }
+
+    /* ── Lines ────────────────────────────────────────────────────────── */
+
+    .sfm-lines {
+        overflow: visible;
+        padding: 0 14px 14px;
+    }
+
+    .sfm-lines .sfm-lines-inner.sfm-lines-inner {
+        min-width: 0;
+    }
+
+    .sfm .sfm-row.is-head.is-head {
+        display: none;
+    }
+
+    .sfm .sfm-row.sfm-row.sfm-row {
+        --ndf-h: 44px;
+        --ndf-pad-x: 12px;
+        --ndf-fs: 16px;
+
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px 10px;
+        align-items: end;
+        padding: 4px 0 16px;
+    }
+
+    .sfm-row.is-head + .sfm-row {
+        border-top: 0;
+    }
+
+    /* The line's number and its remove button head it. */
+    .sfm .sfm-row.sfm-row > .sfm-n {
+        grid-area: 1 / 1;
+        align-self: center;
+        padding: 0;
+        font-size: 14px;
+        font-weight: 600;
+        text-align: left;
+        color: var(--sfm-muted);
+    }
+
+    .sfm-row > .sfm-n::before {
+        content: "Line ";
+    }
+
+    .sfm .sfm-row.sfm-row > .sfm-btn-x {
+        grid-area: 1 / 2;
+        justify-self: end;
+        margin: 0 -14px 0 0;
+        border-color: transparent;
+    }
+
+    .sfm-fld {
+        display: block;
+        min-width: 0;
+    }
+
+    .sfm-fld.is-full,
+    .sfm-row > .sfm-row-err {
+        grid-column: 1 / -1;
+    }
+
+    .sfm .sfm-fld :is(.sfm-cell, .sfm-num, .sfm-desc) {
+        padding: 9px 12px;
+        font-size: 16px;
+        text-align: left;
+    }
+
+    .sfm .sfm-addline {
+        min-height: 48px;
+        margin-top: 0;
+        font-size: 15px;
+    }
+
+    /* ── What it comes to, and the commitment ─────────────────────────── */
+
+    .sfm-total-card,
+    .sfm-panel {
+        padding: 14px;
+    }
+
+    .sfm-total-k,
+    .sfm-total-cur {
+        font-size: 14px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .sfm-total-v {
+        font-size: 28px;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+    .sfm-total-sub {
+        font-size: 14px;
+    }
+
+    .sfm .nmb-actionbar > :is(button, a) {
+        width: auto;
+        min-height: 48px;
+        margin-top: 0;
+        padding: 0 12px;
+        font-size: 15px;
+    }
+
+    /* Written first because a desktop stacks them; here the main one is last. */
+    .sfm .nmb-actionbar > .nmb-cta {
+        order: 2;
+    }
+
+    .sfm-panel > .sfm-card-hd {
+        margin-bottom: 12px;
+        padding: 0 0 10px;
+    }
+
+    /* The item's name, which a line reads and does not change: smaller, to show more of
+       it, and past a tap, which would have iOS zoom in on it. app.css holds every box at
+       16px with !important for that zoom. */
+    .sfm .sfm-fld .sfm-desc[readonly] {
+        font-size: 14px !important;
+        pointer-events: none;
+        border-color: var(--sfm-edge);
+        background: var(--sfm-surface-2);
+    }
+
+    .sfm .sfm-row.sfm-row > .sfm-fld-total {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: auto 1fr;
+        align-items: baseline;
+        text-align: right;
+    }
+
+    .sfm-row > .sfm-fld-total::before {
+        content: "Line total";
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--sfm-muted);
+    }
+
+    .sfm-fld-total .sfm-amt-v {
+        font-size: 16px;
+        font-weight: 600;
+    }
+
+    .sfm-amt-x {
+        grid-column: 1 / -1;
+        font-size: 13px;
+    }
+
+    .sfm .sfm-combo:has(.sfm-combo-clear) > .sfm-input {
+        padding-right: 44px;
+    }
+
+    .sfm .sfm-combo-clear {
+        right: 0;
+        width: 44px;
+        height: 44px;
+        font-size: 16px;
+    }
+
+    .sfm-static {
+        min-height: 0;
+        padding: 2px 0;
+        font-size: 16px;
+    }
+
+    .sfm-ident {
+        gap: 6px 10px;
+        margin-top: 6px;
+    }
+
+    .sfm-ident-k {
+        display: none;
+    }
+
+    .sfm-ident-k + .sfm-ident-v {
+        font-weight: 600;
+    }
+
+    .sfm-ident-v {
+        font-size: 14px;
+    }
+
+    .sfm-ident-sep {
+        display: none;
+    }
+
+    .sfm-status,
+    .sfm-tag {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .sfm .sfm-check.sfm-check:not(.nmb-wide) {
+        display: flex;
+        min-height: 44px;
+        margin: 0;
+        font-size: 15px;
+    }
+
+    :is(.sfm, .sfm-modal) .sfm-check input {
+        width: 22px;
+        height: 22px;
+    }
+
+    /* ── A payment ────────────────────────────────────────────────────── */
+
+    .sfm-seg {
+        flex-wrap: wrap;
+    }
+
+    .sfm .sfm-seg-i {
+        flex: 1 1 50%;
+        min-height: 44px;
+        border-right: 0;
+        font-size: 14px;
+    }
+
+    .sfm-seg-i:nth-child(odd):not(:last-child) {
+        border-right: 1px solid var(--sfm-field-edge);
+    }
+
+    .sfm-seg-i:nth-child(n + 3) {
+        border-top: 1px solid var(--sfm-field-edge);
+    }
+
+    .sfm-sum {
+        font-size: 14px;
+    }
+
+    .sfm-upload {
+        padding: 18px 14px;
+    }
+
+    .sfm-upload-t,
+    .sfm-file-n {
+        font-size: 15px;
+    }
+
+    .sfm-upload-x,
+    .sfm-file-s {
+        font-size: 13px;
+    }
+
+    /* ── The invoice ──────────────────────────────────────────────────── */
+
+    .is-invoice .sfm-shell.nmb-body.nmb-body.nmb-body {
+        padding-bottom: 14px;
+    }
+
+    .is-invoice .sfm-crumbs {
+        margin-bottom: 14px;
+    }
+
+    .is-invoice .sfm-crumb-title {
+        font-size: 18px;
+    }
+
+    .is-invoice .sfm-btn-icon {
+        width: 44px;
+        height: 44px;
+        margin-block: -10px;
+    }
+
+    .is-invoice .sfm-docbar {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px 10px;
+        padding: 14px;
+        margin-bottom: 12px;
+    }
+
+    .is-invoice .sfm-docbar > :not(.nmb-half) {
+        grid-column: 1 / -1;
+    }
+
+    .is-invoice .sfm-docbar .sfm-num {
+        padding: 9px 12px;
+        font-size: 16px;
+        text-align: left;
+    }
+
+    .is-invoice .sfm-locked {
+        height: 44px;
+        font-size: 16px;
+    }
+
+    .is-invoice .sfm-locked span,
+    .is-invoice .sfm-chip {
+        font-size: 13px;
+    }
+
+    .is-invoice .sfm-short-chip {
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+    .is-invoice .sfm-lines-empty {
+        padding: 18px 0;
+        border-top: 0;
+        font-size: 14px;
+    }
+
+    /* To the card's edges, for the tint of a new or a short line. */
+    .sfm.is-invoice .sfm-row.sfm-row.sfm-row:not(.is-head) {
+        margin-inline: -14px;
+        padding-inline: 14px;
+    }
+
+    .is-invoice .sfm-row > .sfm-c-x {
+        grid-area: 1 / 2;
+        justify-self: end;
+        margin-right: -14px;
+    }
+
+    .is-invoice .sfm-c-x .sfm-btn-x {
+        border-color: transparent;
+    }
+
+    .is-invoice .sfm-row > :is(.sfm-item, .sfm-c-wh) {
+        grid-column: 1 / -1;
+    }
+
+    .is-invoice .sfm-item {
+        gap: 6px;
+    }
+
+    .is-invoice .sfm-item-top {
+        padding-left: 0;
+        font-size: 16px;
+    }
+
+    .is-invoice .sfm-item .sfm-desc.sfm-desc-sub {
+        padding: 9px 12px;
+        border-color: var(--sfm-field-edge);
+        background: var(--sfm-field);
+        color: var(--sfm-ink);
+        font-size: 16px;
+    }
+
+    .is-invoice .sfm-row > [data-label]::before {
+        content: attr(data-label);
+        display: block;
+        margin-bottom: 5px;
+        font-size: 13px;
+        font-weight: 500;
+        text-align: left;
+        color: var(--sfm-muted);
+    }
+
+    .is-invoice .sfm-qty {
+        gap: 0;
+    }
+
+    .is-invoice .sfm-stock {
+        margin-top: 4px;
+        font-size: 13px;
+        text-align: left;
+        white-space: normal;
+    }
+
+    .is-invoice .sfm-row > .sfm-c-disc {
+        align-self: start;
+    }
+
+    .sfm.is-invoice .sfm-row :is(.sfm-qty-in, .sfm-disc) {
+        padding: 9px 12px;
+        border-color: var(--sfm-field-edge);
+        background: var(--sfm-field);
+        font-size: 16px;
+        text-align: left;
+    }
+
+    .sfm.is-invoice .sfm-row .sfm-qty-in.is-bad {
+        border-color: var(--sfm-bad);
+    }
+
+    .is-invoice .sfm-row > :is(.sfm-price, .sfm-c-amt) {
+        align-self: start;
+        font-size: 16px;
+        text-align: left;
+    }
+
+    .is-invoice .sfm-c-amt .sfm-amt-v {
+        font-size: 16px;
+    }
+
+    .is-invoice .sfm-short {
+        grid-column: 1 / -1;
+    }
+
+    .is-invoice .sfm-short-t {
+        flex: 1;
+        font-size: 14px;
+    }
+
+    .is-invoice .sfm-fix {
+        flex: 1 1 100%;
+        height: auto;
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+    .is-invoice .sfm-lines-hidden {
+        font-size: 14px;
+    }
+
+    .is-invoice .sfm-lines-hidden button {
+        min-height: 44px;
+    }
+
+    .is-invoice .sfm-entry {
+        padding: 14px;
+    }
+
+    .is-invoice .sfm-entry-row {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
+    }
+
+    .is-invoice .sfm-entry-item,
+    .is-invoice .sfm-entry-add {
+        grid-column: 1 / -1;
+    }
+
+    .sfm.is-invoice .sfm-entry-input {
+        height: 48px;
+        font-size: 16px;
+    }
+
+    .is-invoice .sfm-entry-qty .sfm-entry-input {
+        padding: 9px 12px;
+        text-align: left;
+    }
+
+    .is-invoice .sfm-entry-amt-v {
+        height: 48px;
+        font-size: 16px;
+    }
+
+    .is-invoice .sfm-entry-amt .sfm-lab-t {
+        text-align: right;
+    }
+
+    .is-invoice .sfm-entry-add {
+        justify-content: center;
+        height: 48px;
+        font-size: 15px;
+    }
+
+    .is-invoice .sfm-entry-drop {
+        width: 100%;
+        max-height: 300px;
+    }
+
+    .is-invoice .sfm-entry-drop .sfm-drop-i {
+        flex-wrap: wrap;
+        gap: 2px 10px;
+    }
+
+    .is-invoice .sfm-drop-main {
+        flex-basis: 100%;
+    }
+
+    .is-invoice .sfm-drop-stock,
+    .is-invoice .sfm-drop-foot {
+        font-size: 13px;
+    }
+
+    .is-invoice .sfm-drop-amt {
+        margin-left: auto;
+    }
+
+    /* Which keys to press, on a device without them. */
+    .is-invoice kbd,
+    .is-invoice .sfm-keys,
+    .is-invoice .sfm-drop-foot > :not(:first-child) {
+        display: none;
+    }
+
+    /* The bar runs to the screen's edges, which the page itself stops short of. */
+    .is-invoice .sfm-actionbar {
+        margin-inline: -16px;
+        border-radius: 0;
+    }
+
+    .is-invoice .sfm-actionbar-in {
+        gap: 8px;
+        padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    }
+
+    .is-invoice .sfm-ready {
+        flex: 1 1 100%;
+    }
+
+    /* With nothing missing, Create invoice says so by itself. */
+    .is-invoice .sfm-ready:has(> .sfm-ready-ok) {
+        display: none;
+    }
+
+    /* What is missing, on one line that scrolls rather than three that hide the form. */
+    .is-invoice .sfm-ready-no {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .is-invoice .sfm-ready-no > * {
+        flex: none;
+    }
+
+    .is-invoice .sfm-issue {
+        padding: 5px 11px;
+        font-size: 13px;
+    }
+
+    .is-invoice .sfm-totals {
+        flex: 1 1 100%;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 2px 14px;
+    }
+
+    .is-invoice .sfm-totals > :last-child {
+        margin-left: auto;
+        text-align: right;
+    }
+
+    .is-invoice .sfm-totals dt {
+        font-size: 12px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .is-invoice .sfm-totals dd {
+        margin: 0;
+        font-size: 14px;
+        line-height: 1.3;
+    }
+
+    .is-invoice .sfm-totals dd.is-total {
+        font-size: 20px;
+    }
+
+    .sfm.is-invoice .sfm-actions > button {
+        height: 48px;
+        font-size: 15px;
+    }
+
+    .is-invoice .sfm-alert-acts {
+        display: flex;
+        gap: 8px;
+        margin: 10px 0 0;
+    }
+
+    .is-invoice .sfm-alert-acts > button {
+        flex: 1;
+        justify-content: center;
+    }
+
+    /* ── Printing it ──────────────────────────────────────────────────── */
+
+    .sfm-modal {
+        align-items: flex-end;
+        padding: 0;
+    }
+
+    .sfm-dialog {
+        max-width: none;
+        border-width: 1px 0 0;
+        border-radius: 16px 16px 0 0;
+    }
+
+    .sfm-dialog-hd h3 {
+        font-size: 17px;
+        font-weight: 600;
+    }
+
+    .sfm-modal .sfm-btn,
+    .sfm-modal .sfm-btn-solid {
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .sfm-dialog-ft.nmb-dialog-foot.nmb-dialog-foot.nmb-dialog-foot {
+        flex-wrap: wrap;
+        padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    }
+
+    .sfm-dialog-ft.nmb-dialog-foot > button:first-child {
+        flex-basis: 100%;
+    }
+}
