@@ -1,0 +1,80 @@
+@* The supplier box over a purchase register on a phone, beside the Filters button.
+
+   Quotations, invoices and goods receipts filter by supplier with the same
+   typeahead, which on a desktop sits among the filters and waits for Apply. Here
+   it stands alone, so it searches by itself: on picking a suggestion, on the
+   keyboard's search key, and on clearing. It is only ever drawn inside a
+   NocturneFilterSheet's Lead, which a desktop does not show.
+
+   The page keeps the state; this is the drawing of it. Styles are in
+   wwwroot/css/purchase-documents.css under "On a phone". *@
+
+<div class="pdx-lead">
+    <div class="nfs-search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg>
+        <input class="nfs-search-input" type="text" placeholder="Supplier" aria-label="Supplier code or name"
+               autocomplete="off" enterkeyhint="search"
+               @bind:get="Term" @bind:set="SetTermAsync" @bind:event="oninput"
+               @onfocus="OnFocus" @onblur="OnBlur" @onkeydown="SearchOnEnterAsync" />
+        @if (Selected is not null)
+        {
+            <button type="button" class="pdx-lead-x" aria-label="Clear the supplier filter" @onclick="OnDrop">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+            </button>
+        }
+    </div>
+
+    @if (Open && Suggestions.Any())
+    {
+        <div class="pdx-suggest" role="listbox" aria-label="Matching suppliers">
+            @foreach (var supplier in Suggestions)
+            {
+                @* @onmousedown rather than @onclick: the blur that closes the list fires first and
+                   would take the click with it. *@
+                <button type="button" class="pdx-suggest-opt" role="option"
+                        @onmousedown="() => OnPick.InvokeAsync(supplier)">
+                    <span class="pdx-suggest-name">@supplier.CardName</span>
+                    <span class="pdx-suggest-meta">@supplier.CardCode@(string.IsNullOrWhiteSpace(supplier.Currency) ? null : $" · {supplier.Currency}")</span>
+                </button>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public string Term { get; set; } = string.Empty;
+
+    [Parameter]
+    public EventCallback<string> TermChanged { get; set; }
+
+    [Parameter, EditorRequired]
+    public IEnumerable<BusinessPartnerDto> Suggestions { get; set; } = [];
+
+    /// <summary>Whether the suggestions are showing.</summary>
+    [Parameter]
+    public bool Open { get; set; }
+
+    [Parameter]
+    public BusinessPartnerDto? Selected { get; set; }
+
+    [Parameter]
+    public EventCallback OnFocus { get; set; }
+
+    [Parameter]
+    public EventCallback OnBlur { get; set; }
+
+    [Parameter]
+    public EventCallback<BusinessPartnerDto> OnPick { get; set; }
+
+    [Parameter]
+    public EventCallback OnSearch { get; set; }
+
+    [Parameter]
+    public EventCallback OnDrop { get; set; }
+
+    private Task SetTermAsync(string? value) => TermChanged.InvokeAsync(value ?? string.Empty);
+
+    private Task SearchOnEnterAsync(KeyboardEventArgs args) =>
+        args.Key == "Enter" ? OnSearch.InvokeAsync() : Task.CompletedTask;
+}

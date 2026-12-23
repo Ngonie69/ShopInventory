@@ -32,8 +32,8 @@
     }
 </datalist>
 
-<div class="pfm is-receipt">
-    <div class="pfm-shell">
+<div class="pfm is-receipt nmb-page">
+    <div class="pfm-shell nmb-body">
 
         <nav class="pfm-crumbs" aria-label="Breadcrumb">
             <a href="/goods-receipt-pos">Goods receipt POs</a>
@@ -43,14 +43,14 @@
 
         <header class="pfm-head">
             <div class="pfm-head-main">
-                <div class="pfm-kicker">Purchasing</div>
+                <div class="pfm-kicker nmb-wide">Purchasing</div>
                 <h1>New goods receipt PO</h1>
-                <p>
+                <p class="nmb-wide">
                     Post stock received from a supplier &#8212; what arrived, at what value, and
                     which purchase-order line each receipt closes in SAP.
                 </p>
             </div>
-            <div class="pfm-stats">
+            <div class="pfm-stats nmb-wide">
                 <div class="pfm-stat">
                     <div class="pfm-stat-k">Lines</div>
                     <div class="pfm-stat-v">@goodsReceipt.Lines.Count</div>
@@ -208,17 +208,17 @@
                     </div>
                     <div class="pfm-card-bd">
                         <div class="pfm-fields">
-                            <div class="pfm-lab">
+                            <div class="pfm-lab nmb-half">
                                 <span class="pfm-lab-t">Posting date</span>
                                 <NocturneDateField Id="grpo-c-doc-date" @bind-Date="goodsReceipt.DocDate"
                                                    AriaLabel="Posting date" />
                             </div>
-                            <div class="pfm-lab">
+                            <div class="pfm-lab nmb-half">
                                 <span class="pfm-lab-t">Due date</span>
                                 <NocturneDateField Id="grpo-c-due-date" @bind-Date="goodsReceipt.DocDueDate"
                                                    AriaLabel="Due date" />
                             </div>
-                            <label class="pfm-lab">
+                            <label class="pfm-lab nmb-half">
                                 <span class="pfm-lab-t">Currency</span>
                                 <input class="pfm-input" type="text" placeholder="USD"
                                        @bind="goodsReceipt.DocCurrency" />
@@ -228,7 +228,7 @@
                                 <input class="pfm-input" type="text" placeholder="The supplier's own number"
                                        @bind="goodsReceipt.NumAtCard" />
                             </label>
-                            <label class="pfm-lab">
+                            <label class="pfm-lab nmb-half">
                                 <span class="pfm-lab-t">Header discount %</span>
                                 <input class="pfm-input" type="number" step="0.01"
                                        @bind-value="goodsReceipt.DiscountPercent" />
@@ -251,7 +251,7 @@
                         <h2>Received lines</h2>
                         <span class="pfm-count">@goodsReceipt.Lines.Count</span>
                         <span class="pfm-spacer"></span>
-                        <button type="button" class="pfm-btn pfm-btn-accent" @onclick="AddLine">
+                        <button type="button" class="pfm-btn pfm-btn-accent nmb-wide" @onclick="AddLine">
                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                  stroke-width="2" stroke-linecap="round" aria-hidden="true">
                                 <path d="M12 5v14M5 12h14"></path>
@@ -292,23 +292,47 @@
 
                                 <div class="pfm-row">
                                     <span class="pfm-n">@(lineIndex + 1)</span>
-                                    <input class="pfm-input pfm-cell @(HasError($"Lines[{lineIndex}].ItemCode") ? "is-bad" : "")"
-                                           list="goods-receipt-products" placeholder="Item code"
-                                           @bind="line.ItemCode" @onblur="() => SyncProduct(lineIndex)" />
-                                    <input class="pfm-input pfm-desc" placeholder="Description"
-                                           @bind="line.ItemDescription" />
-                                    <input class="pfm-input pfm-num @(HasError($"Lines[{lineIndex}].Quantity") ? "is-bad" : "")"
-                                           type="number" step="0.01" @bind-value="line.Quantity" />
-                                    <input class="pfm-input pfm-num @(HasError($"Lines[{lineIndex}].UnitPrice") ? "is-bad" : "")"
-                                           type="number" step="0.01" @bind-value="line.UnitPrice" />
-                                    <input class="pfm-input pfm-cell" list="goods-receipt-warehouses"
-                                           placeholder="Warehouse" @bind="line.WarehouseCode" />
-                                    <input class="pfm-input pfm-cell" placeholder="Tax" @bind="line.TaxCode" />
+                                    <label class="pfm-fld is-full">
+                                        <span class="pfm-fld-t">Item</span>
+                                        <input class="pfm-input pfm-cell @(HasError($"Lines[{lineIndex}].ItemCode") ? "is-bad" : "")"
+                                               list="goods-receipt-products" placeholder="Item code"
+                                               @bind="line.ItemCode" @onblur="() => SyncProduct(lineIndex)" />
+                                    </label>
+                                    <label class="pfm-fld is-full">
+                                        <span class="pfm-fld-t">Description</span>
+                                        <input class="pfm-input pfm-desc" placeholder="Description"
+                                               @bind="line.ItemDescription" />
+                                    </label>
+                                    <label class="pfm-fld">
+                                        <span class="pfm-fld-t">Quantity</span>
+                                        <input class="pfm-input pfm-num @(HasError($"Lines[{lineIndex}].Quantity") ? "is-bad" : "")"
+                                               type="number" step="0.01" @bind-value="line.Quantity" />
+                                    </label>
+                                    <label class="pfm-fld">
+                                        <span class="pfm-fld-t">Unit price</span>
+                                        <input class="pfm-input pfm-num @(HasError($"Lines[{lineIndex}].UnitPrice") ? "is-bad" : "")"
+                                               type="number" step="0.01" @bind-value="line.UnitPrice" />
+                                    </label>
+                                    <label class="pfm-fld">
+                                        <span class="pfm-fld-t">Warehouse</span>
+                                        <input class="pfm-input pfm-cell" list="goods-receipt-warehouses"
+                                               placeholder="Warehouse" @bind="line.WarehouseCode" />
+                                    </label>
+                                    <label class="pfm-fld">
+                                        <span class="pfm-fld-t">Tax code</span>
+                                        <input class="pfm-input pfm-cell" placeholder="Tax" @bind="line.TaxCode" />
+                                    </label>
                                     @* The order line this receipt closes. Optional — a receipt can
                                        be posted without one — but SAP only ties the two documents
                                        together when both are given. *@
-                                    <input class="pfm-input pfm-num" type="number" @bind-value="line.BaseEntry" />
-                                    <input class="pfm-input pfm-num" type="number" @bind-value="line.BaseLine" />
+                                    <label class="pfm-fld">
+                                        <span class="pfm-fld-t">PO entry</span>
+                                        <input class="pfm-input pfm-num" type="number" @bind-value="line.BaseEntry" />
+                                    </label>
+                                    <label class="pfm-fld">
+                                        <span class="pfm-fld-t">PO line</span>
+                                        <input class="pfm-input pfm-num" type="number" @bind-value="line.BaseLine" />
+                                    </label>
                                     <span class="pfm-amt-v pfm-r">@CalculateLineTotal(line).ToString("N2")</span>
                                     <button type="button" class="pfm-btn-x" aria-label="Remove this line"
                                             disabled="@(goodsReceipt.Lines.Count == 1)"
@@ -370,22 +394,24 @@
                     </div>
 
                     <div class="pfm-gap-md">
-                        <button type="button" class="pfm-btn-solid" @onclick="SubmitAsync"
-                                disabled="@(isSubmitting || isLoadingLookups)">
-                            @if (isSubmitting)
-                            {
-                                <span class="pfm-spin on-solid" aria-hidden="true"></span>
-                                <span>Creating&#8230;</span>
-                            }
-                            else
-                            {
-                                <span>Create receipt</span>
-                            }
-                        </button>
-                        <button type="button" class="pfm-btn pfm-btn-wide" style="margin-top:8px"
-                                disabled="@isSubmitting" @onclick="CancelAsync">
-                            Cancel
-                        </button>
+                        <div class="nmb-actionbar">
+                            <button type="button" class="pfm-btn-solid nmb-cta" @onclick="SubmitAsync"
+                                    disabled="@(isSubmitting || isLoadingLookups)">
+                                @if (isSubmitting)
+                                {
+                                    <span class="pfm-spin on-solid" aria-hidden="true"></span>
+                                    <span>Creating&#8230;</span>
+                                }
+                                else
+                                {
+                                    <span>Create receipt</span>
+                                }
+                            </button>
+                            <button type="button" class="pfm-btn pfm-btn-wide" style="margin-top:8px"
+                                    disabled="@isSubmitting" @onclick="CancelAsync">
+                                Cancel
+                            </button>
+                        </div>
                     </div>
                 </section>
 

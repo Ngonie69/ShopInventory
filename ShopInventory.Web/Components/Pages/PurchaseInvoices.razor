@@ -10,12 +10,12 @@
    — see its header for why one sheet rather than four, and PurchaseQuotations
    for the notes on the grid and the drawer, which this page repeats. *@
 
-<div class="pdx is-invoice">
+<div class="pdx is-invoice nmb-page nmb-titled">
 
-    <header class="pdx-head">
+    <header class="pdx-head nmb-head">
         <div class="pdx-head-inner">
             <div class="pdx-head-doc">
-                <span class="pdx-head-kind">A/P invoices</span>
+                <span class="pdx-head-kind nmb-wide">A/P invoices</span>
                 <span class="pdx-range">@DateRangeLabel</span>
             </div>
             <div class="pdx-head-meta">
@@ -39,25 +39,27 @@
                 </button>
                 @* Raising one is the administrator's; a manager reads the list. *@
                 <AuthorizeView Roles="@UserRoles.PurchasingRoles" Context="newDocumentCtx">
-                    <button type="button" class="pdx-btn pdx-btn-primary" @onclick="NavigateToCreate">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                             stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-                            <path d="M12 5v14M5 12h14"></path>
-                        </svg>
-                        <span>New invoice</span>
-                    </button>
+                    <div class="nmb-actionbar">
+                        <button type="button" class="pdx-btn pdx-btn-primary nmb-cta" @onclick="NavigateToCreate">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                 stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                                <path d="M12 5v14M5 12h14"></path>
+                            </svg>
+                            <span>New invoice</span>
+                        </button>
+                    </div>
                 </AuthorizeView>
             </div>
         </div>
     </header>
 
-    <div class="pdx-body">
+    <div class="pdx-body nmb-body">
 
-        <section class="pdx-hero">
+        <section class="pdx-hero nmb-name">
             <div>
-                <div class="pdx-kicker">Purchasing</div>
+                <div class="pdx-kicker nmb-wide">Purchasing</div>
                 <h1>A/P invoices</h1>
-                <p>
+                <p class="nmb-wide">
                     Supplier invoices posted in SAP &#8212; what was billed, by whom, and when it falls
                     due, with the invoiced lines behind each row.
                 </p>
@@ -82,7 +84,7 @@
             </div>
         }
 
-        <section class="pdx-stats">
+        <section class="pdx-stats nmb-stats">
             <div class="pdx-stat pdx-stat-lead">
                 <div class="pdx-stat-head"><span class="pdx-stat-rule" aria-hidden="true"></span>Total documents</div>
                 <div class="pdx-stat-num">
@@ -97,7 +99,7 @@
                 </div>
                 <div class="pdx-stat-sub">Matching the filters</div>
             </div>
-            <div class="pdx-stat">
+            <div class="pdx-stat nmb-wide">
                 <div class="pdx-stat-head"><span class="pdx-stat-rule" aria-hidden="true"></span>This page</div>
                 <div class="pdx-stat-num">@CurrentPageCount.ToString("N0")</div>
                 <div class="pdx-stat-sub">Rows below</div>
@@ -109,7 +111,7 @@
             </div>
             @* The total is of the rows on screen, not of the filter — the query
                is paged, so say which it is rather than let it read as a total. *@
-            <div class="pdx-stat">
+            <div class="pdx-stat nmb-wide">
                 <div class="pdx-stat-head"><span class="pdx-stat-rule" aria-hidden="true"></span>Page total</div>
                 <div class="pdx-stat-num pdx-stat-num-money">@CurrentPageTotal.ToString("N2")</div>
                 <div class="pdx-stat-sub">Billed value on this page</div>
@@ -117,79 +119,92 @@
         </section>
 
         <section class="pdx-panel">
-            <div class="pdx-panel-head">
+            <div class="pdx-panel-head nmb-wide">
                 <h2>Invoice register</h2>
                 <span class="pdx-count">@RegisterCountText</span>
             </div>
 
-            <div class="pdx-filters">
-                @* Not a <label>: the field carries a popup and a chip, which a
-                   label would swallow the clicks of. *@
-                <div class="pdx-field pdx-field-wide">
-                    <span class="pdx-label" id="apinv-f-supplier-label">Supplier</span>
-                    <div class="pdx-typeahead">
-                        <input class="pdx-input" type="text" autocomplete="off"
-                               aria-labelledby="apinv-f-supplier-label"
-                               placeholder="Code or name…"
-                               @bind="supplierSearchTerm" @bind:event="oninput"
-                               @onfocus="ShowSupplierResults" @onblur="HandleSupplierBlur" />
-                        @if (showSupplierResults && FilteredSuppliers.Any())
-                        {
-                            <div class="pdx-suggest" role="listbox" aria-label="Matching suppliers">
-                                @foreach (var supplier in FilteredSuppliers)
+            <NocturneFilterSheet Title="Filter invoices" ApplyText="Show invoices" @bind-Open="filtersOpen"
+                                 ActiveCount="ActiveFilterCount" Busy="isLoading"
+                                 OnApply="SearchAsync" OnClear="ClearFiltersAsync">
+                <Lead>
+                    <PurchaseSupplierSearch @bind-Term="supplierSearchTerm" Suggestions="FilteredSuppliers"
+                                            Open="showSupplierResults" Selected="selectedSupplier"
+                                            OnFocus="ShowSupplierResults" OnBlur="HandleSupplierBlur"
+                                            OnPick="PickSupplierAsync" OnSearch="SearchAsync"
+                                            OnDrop="DropSupplierAsync" />
+                </Lead>
+                <ChildContent>
+                    <div class="pdx-filters">
+                        @* Not a <label>: the field carries a popup and a chip, which a
+                           label would swallow the clicks of. *@
+                        <div class="pdx-field pdx-field-wide nmb-wide">
+                            <span class="pdx-label" id="apinv-f-supplier-label">Supplier</span>
+                            <div class="pdx-typeahead">
+                                <input class="pdx-input" type="text" autocomplete="off"
+                                       aria-labelledby="apinv-f-supplier-label"
+                                       placeholder="Code or name…"
+                                       @bind="supplierSearchTerm" @bind:event="oninput"
+                                       @onfocus="ShowSupplierResults" @onblur="HandleSupplierBlur" />
+                                @if (showSupplierResults && FilteredSuppliers.Any())
                                 {
-                                    @* @onmousedown rather than @onclick: the blur that
-                                       closes the popup fires first and would take the
-                                       click with it. *@
-                                    <button type="button" class="pdx-suggest-opt" role="option"
-                                            @onmousedown="() => SelectSupplier(supplier)">
-                                        <span class="pdx-suggest-name">@supplier.CardCode &#183; @supplier.CardName</span>
-                                        <span class="pdx-suggest-meta">@supplier.Currency</span>
-                                    </button>
+                                    <div class="pdx-suggest" role="listbox" aria-label="Matching suppliers">
+                                        @foreach (var supplier in FilteredSuppliers)
+                                        {
+                                            @* @onmousedown rather than @onclick: the blur that
+                                               closes the popup fires first and would take the
+                                               click with it. *@
+                                            <button type="button" class="pdx-suggest-opt" role="option"
+                                                    @onmousedown="() => SelectSupplier(supplier)">
+                                                <span class="pdx-suggest-name">@supplier.CardCode &#183; @supplier.CardName</span>
+                                                <span class="pdx-suggest-meta">@supplier.Currency</span>
+                                            </button>
+                                        }
+                                    </div>
+                                }
+                                @if (selectedSupplier is not null)
+                                {
+                                    <span class="pdx-chip">
+                                        <span class="pdx-chip-name">@selectedSupplier.DisplayName</span>
+                                        <button type="button" class="pdx-chip-x" aria-label="Clear the supplier filter"
+                                                @onclick="ClearSupplier">
+                                            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                                 stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+                                                <path d="M6 6l12 12M18 6L6 18"></path>
+                                            </svg>
+                                        </button>
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="pdx-hint">Pick a suggestion to filter by supplier.</span>
                                 }
                             </div>
-                        }
-                        @if (selectedSupplier is not null)
-                        {
-                            <span class="pdx-chip">
-                                <span class="pdx-chip-name">@selectedSupplier.DisplayName</span>
-                                <button type="button" class="pdx-chip-x" aria-label="Clear the supplier filter"
-                                        @onclick="ClearSupplier">
-                                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                         stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
-                                        <path d="M6 6l12 12M18 6L6 18"></path>
-                                    </svg>
-                                </button>
-                            </span>
-                        }
-                        else
-                        {
-                            <span class="pdx-hint">Pick a suggestion to filter by supplier.</span>
-                        }
+                        </div>
+
+                        <div class="pdx-field nmb-half">
+                            <span class="pdx-label">Posted from</span>
+                            <NocturneDateField Id="apinv-f-from" @bind-Date="fromDate" AriaLabel="Posted from" />
+                        </div>
+
+                        <div class="pdx-field nmb-half">
+                            <span class="pdx-label">Posted to</span>
+                            <NocturneDateField Id="apinv-f-to" @bind-Date="toDate" AriaLabel="Posted to" />
+                        </div>
+
+                        @* These go back to SAP, so they are applied on the button rather
+                           than on change. *@
+                        <div class="pdx-filter-actions nmb-wide">
+                            <button type="button" class="pdx-btn pdx-btn-primary" disabled="@isLoading" @onclick="SearchAsync">
+                                Apply
+                            </button>
+                            <button type="button" class="pdx-btn pdx-btn-quiet" disabled="@isLoading" @onclick="ClearFiltersAsync">
+                                Clear
+                            </button>
+                        </div>
                     </div>
-                </div>
-
-                <div class="pdx-field">
-                    <span class="pdx-label">Posted from</span>
-                    <NocturneDateField Id="apinv-f-from" @bind-Date="fromDate" AriaLabel="Posted from" />
-                </div>
-
-                <div class="pdx-field">
-                    <span class="pdx-label">Posted to</span>
-                    <NocturneDateField Id="apinv-f-to" @bind-Date="toDate" AriaLabel="Posted to" />
-                </div>
-
-                @* These go back to SAP, so they are applied on the button rather
-                   than on change. *@
-                <div class="pdx-filter-actions">
-                    <button type="button" class="pdx-btn pdx-btn-primary" disabled="@isLoading" @onclick="SearchAsync">
-                        Apply
-                    </button>
-                    <button type="button" class="pdx-btn pdx-btn-quiet" disabled="@isLoading" @onclick="ClearFiltersAsync">
-                        Clear
-                    </button>
-                </div>
-            </div>
+                </ChildContent>
+            </NocturneFilterSheet>
 
             @if (isLoading)
             {
@@ -217,7 +232,7 @@
             else
             {
                 <div class="pdx-scroll">
-                    <div class="pdx-grid" role="table" aria-label="A/P invoices">
+                    <div class="pdx-grid nmb-list" role="table" aria-label="A/P invoices">
                         <div class="pdx-thead" role="row">
                             <span role="columnheader">Document</span>
                             <span role="columnheader">Supplier</span>
@@ -228,10 +243,11 @@
 
                         @foreach (var invoice in Invoices)
                         {
-                            <div class="pdx-row @(selectedInvoice?.DocEntry == invoice.DocEntry ? "pdx-row-on" : "")"
+                            <div class="pdx-row nmb-row @(selectedInvoice?.DocEntry == invoice.DocEntry ? "pdx-row-on" : "")"
                                  role="row" @key="invoice.DocEntry" @onclick="() => SelectInvoice(invoice)">
-                                <span class="pdx-doc" role="cell">
-                                    <span class="pdx-docnum">#@invoice.DocNum</span>
+                                <span class="pdx-doc nmb-ref" role="cell">
+                                    <span class="pdx-docnum nmb-wide">#@invoice.DocNum</span>
+                                    <span class="nmb-only"><button type="button" class="pdx-open nmb-opens" @onclick="() => SelectInvoice(invoice)" @onclick:stopPropagation>#@invoice.DocNum</button></span>
                                     <span class="pdx-docsub">
                                         @if (!string.IsNullOrWhiteSpace(invoice.NumAtCard))
                                         {
@@ -243,23 +259,27 @@
                                         }
                                     </span>
                                 </span>
-                                <span class="pdx-party" role="cell">
+                                <span class="pdx-party nmb-title" role="cell">
                                     <span class="pdx-party-name">@invoice.CardName</span>
                                     <span class="pdx-party-code">@invoice.CardCode</span>
                                 </span>
-                                <span class="pdx-date pdx-cell-date" role="cell">
+                                <span class="pdx-date pdx-cell-date nmb-when" role="cell">
                                     <span class="pdx-date-main">
                                         <span class="pdx-rl">Posted</span>@invoice.DocDate.ToString("dd MMM yyyy")
                                     </span>
                                     @if (invoice.DocDueDate.HasValue)
                                     {
-                                        <span class="pdx-date-sub">Due @invoice.DocDueDate.Value.ToString("dd MMM yyyy")</span>
+                                        <span class="pdx-date-sub nmb-wide">Due @invoice.DocDueDate.Value.ToString("dd MMM yyyy")</span>
                                     }
                                 </span>
-                                <span class="pdx-cell-status" role="cell">
+                                @if (invoice.DocDueDate.HasValue)
+                                {
+                                    <span class="nmb-only nmb-note" role="cell">Due @invoice.DocDueDate.Value.ToString("dd MMM yyyy")</span>
+                                }
+                                <span class="pdx-cell-status nmb-state" role="cell">
                                     <span class="pdx-badge @GetStatusCssClass(invoice.DocStatus)">@invoice.DocStatus</span>
                                 </span>
-                                <span class="pdx-money pdx-cell-total" role="cell">
+                                <span class="pdx-money pdx-cell-total nmb-figure" role="cell">
                                     <span class="pdx-money-cur">@invoice.DocCurrency</span>
                                     <span class="pdx-money-num">@invoice.DocTotal.ToString("N2")</span>
                                 </span>
@@ -268,18 +288,18 @@
                     </div>
                 </div>
 
-                <div class="pdx-foot">
+                <div class="pdx-foot nmb-foot">
                     <span class="pdx-foot-info">@PageRangeText</span>
                     <div class="pdx-pages">
-                        <button type="button" class="pdx-step" disabled="@(isLoading || currentPage <= 1)"
+                        <button type="button" class="pdx-step" aria-label="Previous page" disabled="@(isLoading || currentPage <= 1)"
                                 @onclick="PreviousPageAsync">
-                            Previous
+                            <span class="nmb-wide">Previous</span><span class="nmb-only" aria-hidden="true">&#8249;</span>
                         </button>
                         <span class="pdx-page-now">Page @currentPage</span>
-                        <button type="button" class="pdx-step"
+                        <button type="button" class="pdx-step" aria-label="Next page"
                                 disabled="@(isLoading || !(invoiceResponse?.HasMore ?? false))"
                                 @onclick="NextPageAsync">
-                            Next
+                            <span class="nmb-wide">Next</span><span class="nmb-only" aria-hidden="true">&#8250;</span>
                         </button>
                     </div>
                 </div>
@@ -296,11 +316,11 @@
     var detail = selectedInvoice;
 
     <div class="pdx pdx-scrim" @onclick="CloseDetail"></div>
-    <aside class="pdx pdx-drawer" role="dialog" aria-modal="true" aria-label="Invoice details">
-        <div class="pdx-drawer-head">
+    <aside class="pdx pdx-drawer nmb-overlay nmb-drawer" role="dialog" aria-modal="true" aria-label="Invoice details">
+        <div class="pdx-drawer-head nmb-drawer-head">
             <div>
                 <h2>A/P invoice #@detail.DocNum</h2>
-                <div class="pdx-drawer-sub">
+                <div class="pdx-drawer-sub nmb-wide">
                     <span class="pdx-badge @GetStatusCssClass(detail.DocStatus)">@detail.DocStatus</span>
                     <span>@detail.CardName</span>
                     <span>@detail.DocCurrency @detail.DocTotal.ToString("N2")</span>
@@ -314,11 +334,20 @@
             </button>
         </div>
 
-        <div class="pdx-drawer-body">
+        <div class="pdx-drawer-body nmb-drawer-body">
+            <div class="nmb-only">
+                <div class="nmb-lead">
+                    <span class="pdx-badge @GetStatusCssClass(detail.DocStatus)">@detail.DocStatus</span>
+                    <div class="nmb-lead-total">@detail.DocCurrency @detail.DocTotal.ToString("N2")</div>
+                    <div class="nmb-lead-name">@detail.CardName</div>
+                    <div class="nmb-lead-code">@detail.CardCode</div>
+                </div>
+            </div>
+
             <section class="pdx-section">
                 <h3>Document</h3>
-                <div class="pdx-dl">
-                    <div>
+                <div class="pdx-dl nmb-facts">
+                    <div class="nmb-wide">
                         <div class="pdx-dt">Supplier</div>
                         <div class="pdx-dd">@detail.CardCode &#183; @detail.CardName</div>
                     </div>
@@ -338,7 +367,7 @@
                         <div class="pdx-dt">Discount</div>
                         <div class="pdx-dd pdx-dd-num">@detail.DiscountPercent.ToString("N2")%</div>
                     </div>
-                    <div>
+                    <div class="nmb-wide">
                         <div class="pdx-dt">Document total</div>
                         <div class="pdx-dd pdx-dd-num">@detail.DocCurrency @detail.DocTotal.ToString("N2")</div>
                     </div>

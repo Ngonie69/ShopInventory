@@ -14,12 +14,12 @@
    supplier and no money, so its five columns are weighted differently — it is
    dated twice, posted and required, and named by its requester. *@
 
-<div class="pdx is-request">
+<div class="pdx is-request nmb-page nmb-titled">
 
-    <header class="pdx-head">
+    <header class="pdx-head nmb-head">
         <div class="pdx-head-inner">
             <div class="pdx-head-doc">
-                <span class="pdx-head-kind">Purchase requests</span>
+                <span class="pdx-head-kind nmb-wide">Purchase requests</span>
                 <span class="pdx-range">@DateRangeLabel</span>
             </div>
             <div class="pdx-head-meta">
@@ -43,25 +43,27 @@
                 </button>
                 @* Raising one is the administrator's; a manager reads the list. *@
                 <AuthorizeView Roles="@UserRoles.PurchasingRoles" Context="newDocumentCtx">
-                    <button type="button" class="pdx-btn pdx-btn-primary" @onclick="NavigateToCreate">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                             stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-                            <path d="M12 5v14M5 12h14"></path>
-                        </svg>
-                        <span>New request</span>
-                    </button>
+                    <div class="nmb-actionbar">
+                        <button type="button" class="pdx-btn pdx-btn-primary nmb-cta" @onclick="NavigateToCreate">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                 stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                                <path d="M12 5v14M5 12h14"></path>
+                            </svg>
+                            <span>New request</span>
+                        </button>
+                    </div>
                 </AuthorizeView>
             </div>
         </div>
     </header>
 
-    <div class="pdx-body">
+    <div class="pdx-body nmb-body">
 
-        <section class="pdx-hero">
+        <section class="pdx-hero nmb-name">
             <div>
-                <div class="pdx-kicker">Purchasing</div>
+                <div class="pdx-kicker nmb-wide">Purchasing</div>
                 <h1>Purchase requests</h1>
-                <p>
+                <p class="nmb-wide">
                     Internal procurement requests raised in SAP &#8212; who asked, for what, and by
                     when, with the requested lines behind each row.
                 </p>
@@ -86,7 +88,7 @@
             </div>
         }
 
-        <section class="pdx-stats">
+        <section class="pdx-stats nmb-stats">
             <div class="pdx-stat pdx-stat-lead">
                 <div class="pdx-stat-head"><span class="pdx-stat-rule" aria-hidden="true"></span>Total requests</div>
                 <div class="pdx-stat-num">
@@ -101,7 +103,7 @@
                 </div>
                 <div class="pdx-stat-sub">Matching the filters</div>
             </div>
-            <div class="pdx-stat">
+            <div class="pdx-stat nmb-wide">
                 <div class="pdx-stat-head"><span class="pdx-stat-rule" aria-hidden="true"></span>This page</div>
                 <div class="pdx-stat-num">@CurrentPageCount.ToString("N0")</div>
                 <div class="pdx-stat-sub">Rows below</div>
@@ -113,7 +115,7 @@
             </div>
             @* A request is counted in lines rather than in money: nothing on it
                is priced until a supplier is sourced. *@
-            <div class="pdx-stat">
+            <div class="pdx-stat nmb-wide">
                 <div class="pdx-stat-head"><span class="pdx-stat-rule" aria-hidden="true"></span>Requested lines</div>
                 <div class="pdx-stat-num">@CurrentPageLineCount.ToString("N0")</div>
                 <div class="pdx-stat-sub">Across this page</div>
@@ -121,33 +123,42 @@
         </section>
 
         <section class="pdx-panel">
-            <div class="pdx-panel-head">
+            <div class="pdx-panel-head nmb-wide">
                 <h2>Request register</h2>
                 <span class="pdx-count">@RegisterCountText</span>
             </div>
 
-            <div class="pdx-filters">
-                <div class="pdx-field">
-                    <span class="pdx-label">Raised from</span>
-                    <NocturneDateField Id="preq-f-from" @bind-Date="fromDate" AriaLabel="Raised from" />
-                </div>
+            <NocturneFilterSheet Title="Filter requests" ApplyText="Show requests" @bind-Open="filtersOpen"
+                                 ActiveCount="ActiveFilterCount" Busy="isLoading"
+                                 OnApply="SearchAsync" OnClear="ClearFiltersAsync">
+                <Lead>
+                    <span class="pdx-lead-note">@RegisterCountText</span>
+                </Lead>
+                <ChildContent>
+                    <div class="pdx-filters">
+                        <div class="pdx-field nmb-half">
+                            <span class="pdx-label">Raised from</span>
+                            <NocturneDateField Id="preq-f-from" @bind-Date="fromDate" AriaLabel="Raised from" />
+                        </div>
 
-                <div class="pdx-field">
-                    <span class="pdx-label">Raised to</span>
-                    <NocturneDateField Id="preq-f-to" @bind-Date="toDate" AriaLabel="Raised to" />
-                </div>
+                        <div class="pdx-field nmb-half">
+                            <span class="pdx-label">Raised to</span>
+                            <NocturneDateField Id="preq-f-to" @bind-Date="toDate" AriaLabel="Raised to" />
+                        </div>
 
-                @* These go back to SAP, so they are applied on the button rather
-                   than on change. *@
-                <div class="pdx-filter-actions">
-                    <button type="button" class="pdx-btn pdx-btn-primary" disabled="@isLoading" @onclick="SearchAsync">
-                        Apply
-                    </button>
-                    <button type="button" class="pdx-btn pdx-btn-quiet" disabled="@isLoading" @onclick="ClearFiltersAsync">
-                        Clear
-                    </button>
-                </div>
-            </div>
+                        @* These go back to SAP, so they are applied on the button rather
+                           than on change. *@
+                        <div class="pdx-filter-actions nmb-wide">
+                            <button type="button" class="pdx-btn pdx-btn-primary" disabled="@isLoading" @onclick="SearchAsync">
+                                Apply
+                            </button>
+                            <button type="button" class="pdx-btn pdx-btn-quiet" disabled="@isLoading" @onclick="ClearFiltersAsync">
+                                Clear
+                            </button>
+                        </div>
+                    </div>
+                </ChildContent>
+            </NocturneFilterSheet>
 
             @if (isLoading)
             {
@@ -175,7 +186,7 @@
             else
             {
                 <div class="pdx-scroll">
-                    <div class="pdx-grid" role="table" aria-label="Purchase requests">
+                    <div class="pdx-grid nmb-list" role="table" aria-label="Purchase requests">
                         <div class="pdx-thead" role="row">
                             <span role="columnheader">Document</span>
                             <span role="columnheader">Raised</span>
@@ -186,26 +197,27 @@
 
                         @foreach (var request in Requests)
                         {
-                            <div class="pdx-row @(selectedRequest?.DocEntry == request.DocEntry ? "pdx-row-on" : "")"
+                            <div class="pdx-row nmb-row @(selectedRequest?.DocEntry == request.DocEntry ? "pdx-row-on" : "")"
                                  role="row" @key="request.DocEntry" @onclick="() => SelectRequest(request)">
-                                <span class="pdx-doc" role="cell">
-                                    <span class="pdx-docnum">#@request.DocNum</span>
+                                <span class="pdx-doc nmb-ref" role="cell">
+                                    <span class="pdx-docnum nmb-wide">#@request.DocNum</span>
+                                    <span class="nmb-only"><button type="button" class="pdx-open nmb-opens" @onclick="() => SelectRequest(request)" @onclick:stopPropagation>#@request.DocNum</button></span>
                                     <span class="pdx-docsub">@request.Lines.Count line(s)</span>
                                 </span>
-                                <span class="pdx-date pdx-cell-date" role="cell">
+                                <span class="pdx-date pdx-cell-date nmb-when" role="cell">
                                     <span class="pdx-date-main">
                                         <span class="pdx-rl">Raised</span>@(request.DocDate?.ToString("dd MMM yyyy") ?? "Not set")
                                     </span>
                                 </span>
-                                <span class="pdx-date pdx-cell-date2" role="cell">
+                                <span class="pdx-date pdx-cell-date2 nmb-note" role="cell">
                                     <span class="pdx-date-main">
                                         <span class="pdx-rl">Required</span>@(request.RequriedDate?.ToString("dd MMM yyyy") ?? "Not set")
                                     </span>
                                 </span>
-                                <span class="pdx-party" role="cell">
+                                <span class="pdx-party nmb-title" role="cell">
                                     <span class="pdx-party-name">@RequesterOf(request)</span>
                                 </span>
-                                <span class="pdx-cell-status" role="cell">
+                                <span class="pdx-cell-status nmb-state" role="cell">
                                     <span class="pdx-badge @GetStatusCssClass(request.DocStatus)">@request.DocStatus</span>
                                 </span>
                             </div>
@@ -213,18 +225,18 @@
                     </div>
                 </div>
 
-                <div class="pdx-foot">
+                <div class="pdx-foot nmb-foot">
                     <span class="pdx-foot-info">@PageRangeText</span>
                     <div class="pdx-pages">
-                        <button type="button" class="pdx-step" disabled="@(isLoading || currentPage <= 1)"
+                        <button type="button" class="pdx-step" aria-label="Previous page" disabled="@(isLoading || currentPage <= 1)"
                                 @onclick="PreviousPageAsync">
-                            Previous
+                            <span class="nmb-wide">Previous</span><span class="nmb-only" aria-hidden="true">&#8249;</span>
                         </button>
                         <span class="pdx-page-now">Page @currentPage</span>
-                        <button type="button" class="pdx-step"
+                        <button type="button" class="pdx-step" aria-label="Next page"
                                 disabled="@(isLoading || !(requestResponse?.HasMore ?? false))"
                                 @onclick="NextPageAsync">
-                            Next
+                            <span class="nmb-wide">Next</span><span class="nmb-only" aria-hidden="true">&#8250;</span>
                         </button>
                     </div>
                 </div>
@@ -241,11 +253,11 @@
     var detail = selectedRequest;
 
     <div class="pdx pdx-scrim" @onclick="CloseDetail"></div>
-    <aside class="pdx pdx-drawer" role="dialog" aria-modal="true" aria-label="Request details">
-        <div class="pdx-drawer-head">
+    <aside class="pdx pdx-drawer nmb-overlay nmb-drawer" role="dialog" aria-modal="true" aria-label="Request details">
+        <div class="pdx-drawer-head nmb-drawer-head">
             <div>
                 <h2>Request #@detail.DocNum</h2>
-                <div class="pdx-drawer-sub">
+                <div class="pdx-drawer-sub nmb-wide">
                     <span class="pdx-badge @GetStatusCssClass(detail.DocStatus)">@detail.DocStatus</span>
                     <span>@RequesterOf(detail)</span>
                     <span>@detail.Lines.Count line(s)</span>
@@ -259,15 +271,23 @@
             </button>
         </div>
 
-        <div class="pdx-drawer-body">
+        <div class="pdx-drawer-body nmb-drawer-body">
+            <div class="nmb-only">
+                <div class="nmb-lead">
+                    <span class="pdx-badge @GetStatusCssClass(detail.DocStatus)">@detail.DocStatus</span>
+                    <div class="nmb-lead-name">@RequesterOf(detail)</div>
+                    <div class="nmb-lead-code">@detail.Lines.Count line(s)</div>
+                </div>
+            </div>
+
             <section class="pdx-section">
                 <h3>Document</h3>
-                <div class="pdx-dl">
-                    <div>
+                <div class="pdx-dl nmb-facts">
+                    <div class="nmb-wide">
                         <div class="pdx-dt">Requester</div>
                         <div class="pdx-dd">@RequesterOf(detail)</div>
                     </div>
-                    <div>
+                    <div class="nmb-wide">
                         <div class="pdx-dt">Status</div>
                         <div class="pdx-dd">@detail.DocStatus</div>
                     </div>

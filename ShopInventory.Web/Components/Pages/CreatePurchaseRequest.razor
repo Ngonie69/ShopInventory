@@ -27,8 +27,8 @@
     }
 </datalist>
 
-<div class="pfm is-request">
-    <div class="pfm-shell">
+<div class="pfm is-request nmb-page">
+    <div class="pfm-shell nmb-body">
 
         <nav class="pfm-crumbs" aria-label="Breadcrumb">
             <a href="/purchase-requests">Purchase requests</a>
@@ -38,14 +38,14 @@
 
         <header class="pfm-head">
             <div class="pfm-head-main">
-                <div class="pfm-kicker">Purchasing</div>
+                <div class="pfm-kicker nmb-wide">Purchasing</div>
                 <h1>New purchase request</h1>
-                <p>
+                <p class="nmb-wide">
                     Ask for what the business needs before a supplier is chosen &#8212; the items,
                     where they are wanted, and when they are needed by.
                 </p>
             </div>
-            <div class="pfm-stats">
+            <div class="pfm-stats nmb-wide">
                 <div class="pfm-stat">
                     <div class="pfm-stat-k">Lines</div>
                     <div class="pfm-stat-v">@purchaseRequest.Lines.Count</div>
@@ -110,12 +110,12 @@
                             </div>
                         }
                         <div class="pfm-fields">
-                            <div class="pfm-lab">
+                            <div class="pfm-lab nmb-half">
                                 <span class="pfm-lab-t">Posting date</span>
                                 <NocturneDateField Id="preq-c-doc-date" @bind-Date="purchaseRequest.DocDate"
                                                    AriaLabel="Posting date" />
                             </div>
-                            <div class="pfm-lab">
+                            <div class="pfm-lab nmb-half">
                                 <span class="pfm-lab-t">Required date</span>
                                 <NocturneDateField Id="preq-c-required" @bind-Date="purchaseRequest.RequriedDate"
                                                    AriaLabel="Required date" />
@@ -143,7 +143,7 @@
                         <h2>Requested lines</h2>
                         <span class="pfm-count">@purchaseRequest.Lines.Count</span>
                         <span class="pfm-spacer"></span>
-                        <button type="button" class="pfm-btn pfm-btn-accent" @onclick="AddLine">
+                        <button type="button" class="pfm-btn pfm-btn-accent nmb-wide" @onclick="AddLine">
                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                  stroke-width="2" stroke-linecap="round" aria-hidden="true">
                                 <path d="M12 5v14M5 12h14"></path>
@@ -181,18 +181,36 @@
 
                                 <div class="pfm-row">
                                     <span class="pfm-n">@(lineIndex + 1)</span>
-                                    <input class="pfm-input pfm-cell @(HasError($"Lines[{lineIndex}].ItemCode") ? "is-bad" : "")"
-                                           list="purchase-request-products" placeholder="Item code"
-                                           @bind="line.ItemCode" @onblur="() => SyncProduct(lineIndex)" />
-                                    <input class="pfm-input pfm-desc" placeholder="Description"
-                                           @bind="line.ItemDescription" />
-                                    <input class="pfm-input pfm-num @(HasError($"Lines[{lineIndex}].Quantity") ? "is-bad" : "")"
-                                           type="number" step="0.01" @bind-value="line.Quantity" />
-                                    <input class="pfm-input pfm-cell" list="purchase-request-warehouses"
-                                           placeholder="Warehouse" @bind="line.WarehouseCode" />
-                                    <NocturneDateField @bind-Date="line.RequiredDate"
-                                                       AriaLabel="Required date for this line" />
-                                    <input class="pfm-input pfm-cell" placeholder="Vendor" @bind="line.LineVendor" />
+                                    <label class="pfm-fld is-full">
+                                        <span class="pfm-fld-t">Item</span>
+                                        <input class="pfm-input pfm-cell @(HasError($"Lines[{lineIndex}].ItemCode") ? "is-bad" : "")"
+                                               list="purchase-request-products" placeholder="Item code"
+                                               @bind="line.ItemCode" @onblur="() => SyncProduct(lineIndex)" />
+                                    </label>
+                                    <label class="pfm-fld is-full">
+                                        <span class="pfm-fld-t">Description</span>
+                                        <input class="pfm-input pfm-desc" placeholder="Description"
+                                               @bind="line.ItemDescription" />
+                                    </label>
+                                    <label class="pfm-fld">
+                                        <span class="pfm-fld-t">Quantity</span>
+                                        <input class="pfm-input pfm-num @(HasError($"Lines[{lineIndex}].Quantity") ? "is-bad" : "")"
+                                               type="number" step="0.01" @bind-value="line.Quantity" />
+                                    </label>
+                                    <label class="pfm-fld">
+                                        <span class="pfm-fld-t">Warehouse</span>
+                                        <input class="pfm-input pfm-cell" list="purchase-request-warehouses"
+                                               placeholder="Warehouse" @bind="line.WarehouseCode" />
+                                    </label>
+                                    <div class="pfm-fld">
+                                        <span class="pfm-fld-t">Needed by</span>
+                                        <NocturneDateField @bind-Date="line.RequiredDate"
+                                                           AriaLabel="Required date for this line" />
+                                    </div>
+                                    <label class="pfm-fld">
+                                        <span class="pfm-fld-t">Preferred vendor</span>
+                                        <input class="pfm-input pfm-cell" placeholder="Vendor" @bind="line.LineVendor" />
+                                    </label>
                                     <button type="button" class="pfm-btn-x" aria-label="Remove this line"
                                             disabled="@(purchaseRequest.Lines.Count == 1)"
                                             @onclick="() => RemoveLine(lineIndex)">
@@ -249,22 +267,24 @@
                     </div>
 
                     <div class="pfm-gap-md">
-                        <button type="button" class="pfm-btn-solid" @onclick="SubmitAsync"
-                                disabled="@(isSubmitting || isLoadingLookups)">
-                            @if (isSubmitting)
-                            {
-                                <span class="pfm-spin on-solid" aria-hidden="true"></span>
-                                <span>Creating&#8230;</span>
-                            }
-                            else
-                            {
-                                <span>Create request</span>
-                            }
-                        </button>
-                        <button type="button" class="pfm-btn pfm-btn-wide" style="margin-top:8px"
-                                disabled="@isSubmitting" @onclick="CancelAsync">
-                            Cancel
-                        </button>
+                        <div class="nmb-actionbar">
+                            <button type="button" class="pfm-btn-solid nmb-cta" @onclick="SubmitAsync"
+                                    disabled="@(isSubmitting || isLoadingLookups)">
+                                @if (isSubmitting)
+                                {
+                                    <span class="pfm-spin on-solid" aria-hidden="true"></span>
+                                    <span>Creating&#8230;</span>
+                                }
+                                else
+                                {
+                                    <span>Create request</span>
+                                }
+                            </button>
+                            <button type="button" class="pfm-btn pfm-btn-wide" style="margin-top:8px"
+                                    disabled="@isSubmitting" @onclick="CancelAsync">
+                                Cancel
+                            </button>
+                        </div>
                     </div>
                 </section>
 
