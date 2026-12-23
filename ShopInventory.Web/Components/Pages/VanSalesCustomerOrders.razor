@@ -14,13 +14,13 @@
    see that file's header. Every class used here already exists in that sheet, so this page adds no
    CSS of its own and inherits dark mode from the shared variables rather than needing overrides. *@
 
-<div class="ops ops-vso">
+<div class="ops ops-vso nmb-page">
 
     <div class="ops-hero">
         <div class="ops-hero-text">
-            <div class="ops-kicker">Van sales</div>
+            <div class="ops-kicker nmb-wide">Van sales</div>
             <h1>Customer Orders</h1>
-            <p>
+            <p class="nmb-wide">
                 Orders shops placed for themselves in the ordering app. Load the van from the totals,
                 record what was actually delivered, and convert an order when it should become a
                 sales order.
@@ -31,42 +31,52 @@
         </div>
     </div>
 
-    <div class="ops-filters">
-        <div class="ops-field">
-            <label for="vso-date">Delivery day</label>
-            @* Not <input type="date">: the browser draws that calendar outside the page, so no
-               sheet reaches inside it and it refuses the shorthand an operator actually types.
-               NocturneDateField is a text input that takes 030826 and draws its own calendar.
-               No --ndf-* block needed on .ops — the component's defaults are already
-               .ops-input's 34px and 13px. See Components/NocturneDateField.razor. *@
-            <NocturneDateField Id="vso-date" @bind-Date="visitDate" @bind-Date:after="ReloadAsync"
+    @* On a phone the day stays out beside the button: it is the one filter every visit sets. *@
+    <NocturneFilterSheet Title="Filter customer orders" ApplyText="Show orders" @bind-Open="filtersOpen"
+                         ActiveCount="ActiveFilterCount" Busy="isBusy" OnApply="ReloadAsync" OnClear="ClearFiltersAsync">
+        <Lead>
+            <NocturneDateField Id="vso-date-lead" @bind-Date="visitDate" @bind-Date:after="ReloadAsync"
                                AriaLabel="Delivery day" Disabled="isBusy" />
-        </div>
+        </Lead>
+        <ChildContent>
+        <div class="ops-filters">
+            <div class="ops-field nmb-wide">
+                <label for="vso-date">Delivery day</label>
+                @* Not <input type="date">: the browser draws that calendar outside the page, so no
+                   sheet reaches inside it and it refuses the shorthand an operator actually types.
+                   NocturneDateField is a text input that takes 030826 and draws its own calendar.
+                   No --ndf-* block needed on .ops — the component's defaults are already
+                   .ops-input's 34px and 13px. See Components/NocturneDateField.razor. *@
+                <NocturneDateField Id="vso-date" @bind-Date="visitDate" @bind-Date:after="ReloadAsync"
+                                   AriaLabel="Delivery day" Disabled="isBusy" />
+            </div>
 
-        <div class="ops-field">
-            <label for="vso-bp">Van (business partner)</label>
-            <input id="vso-bp" type="text" class="ops-input" placeholder="All vans"
-                   @bind="businessPartnerCode" @bind:after="ReloadAsync" />
-        </div>
+            <div class="ops-field">
+                <label for="vso-bp">Van (business partner)</label>
+                <input id="vso-bp" type="text" class="ops-input" placeholder="All vans"
+                       @bind="businessPartnerCode" @bind:after="ReloadAsync" />
+            </div>
 
-        <div class="ops-field">
-            <label for="vso-status">Status</label>
-            @* A page control rather than a modal field, so NocturneSelect: this is a thing an
-               operator scans the bar for, and it is what the other converted filter bars use.
-               The families come from StatusFamily, the same helper that tones the badge on
-               each order below — kept in one place because a filter row whose swatch says
-               one thing and a badge that says another is worse than neither being coloured. *@
-            <NocturneSelect TValue="string" Id="vso-status" Class="nsel-block"
-                            Options="StatusFilterOptions" @bind-Value="status"
-                            OnChanged="ReloadAsync" Disabled="isBusy"
-                            Caption="Filter by delivery status" AriaLabel="Filter by delivery status"
-                            Placeholder="Open only" />
-        </div>
+            <div class="ops-field">
+                <label for="vso-status">Status</label>
+                @* A page control rather than a modal field, so NocturneSelect: this is a thing an
+                   operator scans the bar for, and it is what the other converted filter bars use.
+                   The families come from StatusFamily, the same helper that tones the badge on
+                   each order below — kept in one place because a filter row whose swatch says
+                   one thing and a badge that says another is worse than neither being coloured. *@
+                <NocturneSelect TValue="string" Id="vso-status" Class="nsel-block"
+                                Options="StatusFilterOptions" @bind-Value="status"
+                                OnChanged="ReloadAsync" Disabled="isBusy"
+                                Caption="Filter by delivery status" AriaLabel="Filter by delivery status"
+                                Placeholder="Open only" />
+            </div>
 
-        <button class="ops-btn ops-btn-ghost" @onclick="ReloadAsync" disabled="@isBusy">
-            <span>Refresh</span>
-        </button>
-    </div>
+            <button class="ops-btn ops-btn-ghost nmb-wide" @onclick="ReloadAsync" disabled="@isBusy">
+                <span>Refresh</span>
+            </button>
+        </div>
+        </ChildContent>
+    </NocturneFilterSheet>
 
     @if (isBusy)
     {
@@ -88,7 +98,7 @@
                 <span class="ops-count">@load.LoadLines.Count item(s), @load.DocTotal.ToString("N2") total</span>
             </header>
 
-            <table class="ops-table">
+            <table class="ops-table nmb-list ops-vso-load">
                 <thead>
                     <tr>
                         <th>Item</th>
@@ -100,12 +110,12 @@
                     @foreach (var line in load.LoadLines)
                     {
                         <tr>
-                            <td>
+                            <td class="nmb-title">
                                 <strong>@(line.ItemDescription ?? line.ItemCode)</strong>
                                 <div class="ops-sub">@line.ItemCode</div>
                             </td>
-                            <td class="ops-num">@line.QuantityOrdered.ToString("N2") @line.UnitOfMeasure</td>
-                            <td class="ops-num">@line.OrderCount</td>
+                            <td class="ops-num nmb-figure">@line.QuantityOrdered.ToString("N2") @line.UnitOfMeasure</td>
+                            <td class="ops-num nmb-when nmb-kv" data-label="Shops">@line.OrderCount</td>
                         </tr>
                     }
                 </tbody>
@@ -131,7 +141,7 @@
                     <p class="ops-hint">“@order.CustomerNotes”</p>
                 }
 
-                <table class="ops-table">
+                <table class="ops-table nmb-list nmb-entry">
                     <thead>
                         <tr>
                             <th>Item</th>
@@ -143,16 +153,17 @@
                         @foreach (var line in order.Lines)
                         {
                             <tr>
-                                <td>
+                                <td class="nmb-title">
                                     <strong>@(line.ItemDescription ?? line.ItemCode)</strong>
                                     <div class="ops-sub">@line.ItemCode</div>
                                 </td>
-                                <td class="ops-num">@line.QuantityOrdered.ToString("N2") @line.UnitOfMeasure</td>
-                                <td class="ops-num">
+                                <td class="ops-num nmb-ref nmb-kv" data-label="Ordered">@line.QuantityOrdered.ToString("N2") @line.UnitOfMeasure</td>
+                                <td class="ops-num nmb-qty nmb-kv" data-label="Delivered">
                                     @if (canFulfil && order.Status == VanSalesOrderStatusModel.Accepted)
                                     {
                                         <input type="number" class="ops-input ops-qty" step="0.01" min="0"
-                                               max="@line.QuantityOrdered"
+                                               max="@line.QuantityOrdered" inputmode="decimal"
+                                               aria-label="@($"Delivered, {line.ItemDescription ?? line.ItemCode}")"
                                                @bind="line.DeliveredInput" />
                                     }
                                     else
@@ -167,7 +178,7 @@
 
                 @if (canFulfil && order.Status == VanSalesOrderStatusModel.Accepted)
                 {
-                    <div class="ops-panel-tools">
+                    <div class="ops-panel-tools ops-vso-act">
                         <button class="ops-btn" disabled="@isBusy"
                                 @onclick="() => RecordDeliveryAsync(order)">
                             <span>Record delivery</span>

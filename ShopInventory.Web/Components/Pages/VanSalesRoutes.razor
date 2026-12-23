@@ -51,18 +51,18 @@
      is true of a fresh install and false of this one, and a permanent banner
      saying it reads as a fault report rather than as a next step. *@
 
-<div class="vs">
+<div class="vs nmb-page">
 
     <div class="vs-head">
         <div>
             <h2 class="vs-title">Selling routes</h2>
-            <p class="vs-subtitle">
+            <p class="vs-subtitle nmb-wide">
                 Each route is the round one van runs: its territory, the truck normally assigned to it
                 and the areas it works, day by day. A van joins a route from its own user account.
             </p>
         </div>
-        <div class="vs-actions">
-            <button class="vs-btn vs-btn-accent" @onclick="StartNew" disabled="@(isSaving || IsAddingNew)">
+        <div class="vs-actions nmb-actionbar">
+            <button class="vs-btn vs-btn-accent nmb-cta" @onclick="StartNew" disabled="@(isSaving || IsAddingNew)">
                 <i class="ph ph-plus" aria-hidden="true"></i>
                 Add route
             </button>
@@ -98,7 +98,7 @@
 
     @if (IsAddingNew)
     {
-        <section class="vsr-panel">
+        <section class="vsr-panel vsr-new">
             <h3 class="vsr-panel-title">New route</h3>
             <p class="vsr-panel-sub">Give it a code and a name, then add its stops once it is saved.</p>
             <div class="vsr-form">
@@ -135,7 +135,7 @@
                    placeholder="Search code, name or territory"
                    @bind="query" @bind:event="oninput" />
         </div>
-        <div class="vsr-seg" role="group" aria-label="Territory">
+        <div class="vsr-seg nmb-chips" role="group" aria-label="Territory">
             <button type="button" class="vsr-seg-opt @(territory is null ? "is-on" : null)"
                     aria-pressed="@(territory is null ? "true" : "false")" @onclick="() => territory = null">
                 All territories
@@ -229,12 +229,12 @@
                                         }
                                     </span>
                                     <span class="vsr-rowacts">
-                                        <button class="vs-btn" aria-expanded="@(isOpen ? "true" : "false")"
+                                        <button class="vs-btn vsr-opens" aria-expanded="@(isOpen ? "true" : "false")"
                                                 @onclick="() => OpenSchedule(current)" disabled="@isSaving">
                                             <i class="ph ph-calendar-blank" aria-hidden="true"></i>
                                             @(isOpen ? "Hide schedule" : "Schedule")
                                         </button>
-                                        <button class="vs-btn" @onclick="() => StartEdit(current)" disabled="@isSaving">
+                                        <button class="vs-btn nmb-wide" @onclick="() => StartEdit(current)" disabled="@isSaving">
                                             <i class="ph ph-pencil-simple" aria-hidden="true"></i>
                                             Edit
                                         </button>
@@ -243,11 +243,17 @@
 
                                 @if (isOpen)
                                 {
-                                    <section class="vsr-drawer">
+                                    @* Keyed on what it shows, so the form opens at its top and not part-way down. *@
+                                    <section class="vsr-drawer nmb-side is-open" @key="isEditingThis">
 
                                         @if (isEditingThis)
                                         {
-                                            <div class="vsr-panel">
+                                            <div class="vsr-panel vsr-edit">
+                                                @* The page's own notice is behind this screen on a phone. *@
+                                                @if (error is not null)
+                                                {
+                                                    <div class="vs-notice nmb-only">@error</div>
+                                                }
                                                 <h3 class="vsr-panel-title">Route details</h3>
                                                 <p class="vsr-panel-sub">The four things every report groups this round by.</p>
                                                 <div class="vsr-form">
@@ -281,8 +287,8 @@
                                                             <input id="vsr-etruck" class="vs-field" @bind="editing!.TruckRegNo" placeholder="Not assigned" />
                                                         }
                                                     </div>
-                                                    <div class="vs-actions">
-                                                        <button class="vs-btn vs-btn-accent" @onclick="SaveAsync" disabled="@isSaving">
+                                                    <div class="vs-actions nmb-actionbar">
+                                                        <button class="vs-btn vs-btn-accent nmb-cta" @onclick="SaveAsync" disabled="@isSaving">
                                                             @(isSaving ? "Saving…" : "Save")
                                                         </button>
                                                         <button class="vs-btn" @onclick="CancelEdit" disabled="@isSaving">Cancel</button>
@@ -384,11 +390,15 @@
                                         }
 
                                         <div class="vsr-drawer-head">
-                                            <h3 class="vsr-drawer-title">@current.Name — the week</h3>
+                                            <h3 class="vsr-drawer-title">@current.Name<span class="nmb-wide"> — the week</span></h3>
                                             <span class="vsr-drawer-meta">@ScheduleMeta(current)</span>
+                                            @if (!isEditingThis)
+                                            {
+                                                <button class="vs-btn nmb-only" @onclick="() => StartEdit(current)" disabled="@(isSaving || isSavingStop)">Edit</button>
+                                            }
                                             <button class="vs-btn vsr-drawer-close" @onclick="CloseSchedule" disabled="@isSavingStop">Close</button>
                                         </div>
-                                        <p class="vsr-drawer-sub">
+                                        <p class="vsr-drawer-sub nmb-wide">
                                             Stops are worked in the order shown. Type over a name to rename it, use the
                                             arrows to reorder the round, or the calendar to move a stop to another day.
                                         </p>
@@ -398,7 +408,9 @@
                                             <div class="vs-notice">@stopError</div>
                                         }
 
-                                        <div class="vsr-panel">
+                                        @* Held in view on a phone while a stop further down is being moved or
+                                           a named day is being filled. *@
+                                        <div class="vsr-panel vsr-stop-form @(stopDraft.Id > 0 || aimedAtLane ? "is-aimed" : null)">
                                             <div class="vsr-form-stop">
                                                 <div class="vsr-field">
                                                     <label class="vs-filter-label" for="vsr-area">Area</label>
@@ -430,6 +442,10 @@
                                                     @if (stopDraft.Id > 0)
                                                     {
                                                         <button class="vs-btn" @onclick="ResetStopDraft" disabled="@isSavingStop">Cancel</button>
+                                                    }
+                                                    else if (aimedAtLane)
+                                                    {
+                                                        <button class="vs-btn nmb-only" @onclick="ResetStopDraft" disabled="@isSavingStop">Cancel</button>
                                                     }
                                                 </div>
                                             </div>
@@ -573,6 +589,9 @@
 
     private RouteDto? scheduleRoute;
     private RouteStopDto stopDraft = new();
+
+    /// <summary>A new stop is being added for a day picked further down the schedule.</summary>
+    private bool aimedAtLane;
     private int stopDay = (int)DayOfWeek.Monday;
     private int stopWeek = EveryWeek;
     private int stopSet;
@@ -1195,6 +1214,7 @@
     /// </remarks>
     private void ResetStopDraft()
     {
+        aimedAtLane = false;
         stopDraft = new RouteStopDto
         {
             RouteId = scheduleRoute?.Id ?? 0,
@@ -1216,6 +1236,7 @@
     private void AimDraftAt(ScheduleLane lane)
     {
         ResetStopDraft();
+        aimedAtLane = true;
 
         stopDay = lane.DayOfWeek is null ? NoFixedDay : (int)lane.DayOfWeek.Value;
         stopWeek = lane.WeekNumber ?? EveryWeek;
@@ -1225,6 +1246,7 @@
     /// <summary>Loads a stop into the form. Edited as a copy, so cancelling leaves the row alone.</summary>
     private void StartEditStop(RouteStopDto stop)
     {
+        aimedAtLane = false;
         stopError = null;
 
         stopDraft = new RouteStopDto

@@ -39,6 +39,18 @@ public partial class VanSalesCustomerOrders
     /// </summary>
     private bool canFulfil;
 
+    private bool filtersOpen;
+
+    private int ActiveFilterCount =>
+        (string.IsNullOrWhiteSpace(businessPartnerCode) ? 0 : 1) + (string.IsNullOrEmpty(status) ? 0 : 1);
+
+    private Task ClearFiltersAsync()
+    {
+        businessPartnerCode = null;
+        status = null;
+        return ReloadAsync();
+    }
+
     protected override async Task OnInitializedAsync()
     {
         canFulfil = UserRoles.IsInAnyRole((await AuthenticationStateTask).User, UserRoles.VanCustomerOrderFulfilRoles);

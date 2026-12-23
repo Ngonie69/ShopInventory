@@ -19,8 +19,8 @@
 @if (Reference is { Length: > 0 })
 {
     var creditCurrency = form?.Source.Currency ?? Currency;
-    <div class="ops-overlay ops-overlay-center">
-        <div class="ops-dialog ops-dcn" role="dialog" aria-modal="true" aria-labelledby="desktop-credit-title">
+    <div class="ops-overlay ops-overlay-center nmb-overlay">
+        <div class="ops-dialog ops-dcn nmb-drawer" role="dialog" aria-modal="true" aria-labelledby="desktop-credit-title">
             <div class="ops-dcn-head">
                 <div class="ops-dcn-id">
                     <div class="ops-dcn-eyebrow">Credit note</div>
@@ -58,7 +58,7 @@
                 </button>
             </div>
 
-            <div class="ops-dialog-body ops-dcn-body">
+            <div class="ops-dialog-body ops-dcn-body nmb-drawer-body">
                 @if (!string.IsNullOrWhiteSpace(error))
                 {
                     <div class="ops-dcn-alert ops-fam-bad" role="alert">@error</div>
@@ -192,8 +192,8 @@
                                             @onclick="CreditEverything">Credit everything</button>
                                 }
                             </div>
-                            <div class="ops-dcn-scroll">
-                                <table class="ops-table">
+                            <div class="ops-dcn-scroll nmb-lines">
+                                <table class="ops-table nmb-list nmb-entry">
                                     <thead>
                                         <tr>
                                             <th>Item</th>
@@ -206,12 +206,12 @@
                                         @foreach (var line in lines)
                                         {
                                             <tr>
-                                                <td>
+                                                <td class="nmb-title">
                                                     <div class="ops-dcn-item">@line.Source.Name</div>
                                                     <div class="ops-sub">@UnitLine(line.Source, creditCurrency)</div>
                                                 </td>
-                                                <td class="ops-num ops-dcn-avail">@QuantityDisplay.Format(line.Available)</td>
-                                                <td>
+                                                <td class="ops-num ops-dcn-avail nmb-ref nmb-kv" data-label="Available">@QuantityDisplay.Format(line.Available)</td>
+                                                <td class="nmb-qty">
                                                     <div class="ops-dcn-stepper">
                                                         <button type="button" class="ops-dcn-step" aria-label="Decrease @line.Source.Name"
                                                                 disabled="@(busy || line.Quantity <= 0)" @onclick="() => line.Quantity -= 1">
@@ -228,7 +228,7 @@
                                                                 disabled="@(busy || line.Quantity >= line.Available)" @onclick="() => line.Quantity = line.Available">Max</button>
                                                     </div>
                                                 </td>
-                                                <td class="ops-num @(line.Quantity > 0 ? "ops-dcn-amt-on" : "ops-dcn-amt-off")">@Money(line.Amount, creditCurrency)</td>
+                                                <td class="ops-num nmb-when @(line.Quantity > 0 ? "ops-dcn-amt-on" : "ops-dcn-amt-off")">@Money(line.Amount, creditCurrency)</td>
                                             </tr>
                                         }
                                     </tbody>
@@ -294,7 +294,7 @@
                 }
             </div>
 
-            <div class="ops-dialog-foot ops-dcn-foot">
+            <div class="ops-dialog-foot ops-dcn-foot nmb-drawer-foot">
                 @if (result != null)
                 {
                     <button type="button" class="ops-btn ops-btn-ghost" disabled="@busy" @onclick="Refresh">Credit more lines</button>
@@ -302,7 +302,7 @@
                 }
                 else
                 {
-                    <div class="ops-ds-foot-why" aria-live="polite">
+                    <div class="ops-ds-foot-why nmb-say" aria-live="polite">
                         @if (busy && submitted)
                         {
                             <span class="ops-dcn-working"><span class="ops-spin"></span> Fiscalising&hellip;</span>
@@ -312,7 +312,7 @@
                             @Hint
                         }
                     </div>
-                    <button type="button" class="ops-btn ops-btn-ghost" disabled="@busy" @onclick="Close">Close</button>
+                    <button type="button" class="ops-btn ops-btn-ghost nmb-wide" disabled="@busy" @onclick="Close">Close</button>
                     <button type="button" class="ops-btn ops-btn-ghost" disabled="@busy" @onclick="Refresh">Refresh</button>
                     @if (mayRaise && form != null && !submitted)
                     {

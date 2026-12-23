@@ -31,7 +31,7 @@
    per-currency figures rather than a total. That is why the value figure and the value column are
    `.ops-money` and not `.ops-num`. *@
 
-<div class="ops ops-rcs">
+<div class="ops ops-rcs nmb-page">
 
     <div class="ops-hero">
         <div class="ops-hero-text">
@@ -49,7 +49,7 @@
             <p>@CustomerSubtitle</p>
         </div>
         <div class="ops-hero-actions">
-            <button type="button" class="ops-btn ops-btn-ghost" @onclick="ExportToExcel"
+            <button type="button" class="ops-btn ops-btn-ghost ops-iconic" aria-label="Export" @onclick="ExportToExcel"
                     disabled="@(isExporting || detail is null)">
                 @if (isExporting)
                 {
@@ -76,10 +76,10 @@
         </div>
     </div>
 
-    <section class="ops-panel">
+    <section class="ops-panel ops-rcs-period">
         <div class="ops-panel-head">
-            <h2><i class="ph ph-calendar-blank" aria-hidden="true"></i>Period</h2>
-            <div class="ops-panel-tools">
+            <h2 class="nmb-wide"><i class="ph ph-calendar-blank" aria-hidden="true"></i>Period</h2>
+            <div class="ops-panel-tools nmb-chips">
                 @foreach (var range in QuickRanges)
                 {
                     <button type="button"
@@ -126,7 +126,7 @@
     }
     else if (detail is not null)
     {
-        <div class="ops-figures">
+        <div class="ops-figures ops-rcs-figures nmb-stats">
             <div class="ops-figure ops-fam-accent">
                 <div class="ops-figure-head"><span class="ops-figure-rule"></span>Sales</div>
                 <div class="ops-figure-num">@detail.SaleCount.ToString("N0")</div>
@@ -205,7 +205,7 @@
             else
             {
                 <div class="ops-scroll">
-                    <table class="ops-table">
+                    <table class="ops-table nmb-list">
                         <thead>
                             <tr>
                                 <th class="ops-rcs-expand"></th>
@@ -230,29 +230,29 @@
 
                                 <tr class="ops-rcs-row @(isOpen ? "is-open" : "")">
                                     <td class="ops-rcs-expand">
-                                        <button type="button" class="ops-icon-btn"
-                                                aria-expanded="@isOpen"
+                                        <button type="button" class="ops-icon-btn nmb-opens"
+                                                aria-expanded="@(isOpen ? "true" : "false")"
                                                 aria-label="@($"{(isOpen ? "Hide" : "Show")} the lines on {sale.Reference}")"
                                                 @onclick="() => ToggleLines(sale.Reference)">
                                             <i class="ph @(isOpen ? "ph-caret-down" : "ph-caret-right")" aria-hidden="true"></i>
                                         </button>
                                     </td>
-                                    <td>
+                                    <td class="nmb-title">
                                         <div>@sale.SoldAt.ToString("dd MMM yyyy")</div>
                                         <div class="ops-sub">@sale.Lines.Count line(s)</div>
                                     </td>
-                                    <td><span class="ops-code">@sale.Reference</span></td>
-                                    <td>
+                                    <td class="nmb-ref"><span class="ops-code">@sale.Reference</span></td>
+                                    <td class="nmb-state">
                                         <span class="ops-badge @SourceFamily(sale.Source)">@SourceLabel(sale.Source)</span>
                                     </td>
-                                    <td>
+                                    <td class="nmb-when">
                                         <div>@(string.IsNullOrWhiteSpace(sale.PaymentMethod) ? "—" : sale.PaymentMethod)</div>
                                         @if (!string.IsNullOrWhiteSpace(sale.PaymentReference))
                                         {
                                             <div class="ops-sub">@sale.PaymentReference</div>
                                         }
                                     </td>
-                                    <td class="ops-num">
+                                    <td class="ops-num nmb-figure">
                                         <div>@sale.Currency @sale.Total.ToString("N2")</div>
                                         @* Only a van sale carries its own tax split. An online sale's
                                            VAT lives on the SAP invoice, so nothing is claimed here. *@
@@ -265,7 +265,7 @@
                                     {
                                         <GrossProfitCells GrossProfit="sale.GrossProfit" MarginPercent="sale.MarginPercent" MeasuredOn="sale.CostedNetAmount" />
                                     }
-                                    <td>
+                                    <td class="nmb-note">
                                         <div>@sale.Status</div>
                                         @if (sale.PostedAt.HasValue)
                                         {
@@ -292,7 +292,8 @@
                                     <tr class="ops-rcs-lines-row">
                                         <td colspan="@(showGp ? 10 : 8)">
                                             <div class="ops-rcs-lines">
-                                                <table class="ops-table ops-rcs-lines-table">
+                                                <p class="nmb-only ops-rcs-more">@SaleFacts(sale)</p>
+                                                <table class="ops-table ops-rcs-lines-table nmb-list">
                                                     <thead>
                                                         <tr>
                                                             <th>Item</th>
@@ -305,22 +306,22 @@
                                                         @foreach (var line in sale.Lines)
                                                         {
                                                             <tr>
-                                                                <td>
+                                                                <td class="nmb-title">
                                                                     <div class="ops-name">
                                                                         @(string.IsNullOrWhiteSpace(line.ItemDescription)
                                                                             ? line.ItemCode : line.ItemDescription)
                                                                     </div>
                                                                     <div class="ops-sub">@line.ItemCode</div>
                                                                 </td>
-                                                                <td class="ops-num">
+                                                                <td class="ops-num nmb-ref">
                                                                     <span class="ops-qty">@line.Quantity.ToString("N2")</span>
                                                                     @if (!string.IsNullOrWhiteSpace(line.UoMCode))
                                                                     {
                                                                         <span class="ops-unit">@line.UoMCode</span>
                                                                     }
                                                                 </td>
-                                                                <td class="ops-num">@line.UnitPrice.ToString("N2")</td>
-                                                                <td class="ops-num">@line.LineTotal.ToString("N2")</td>
+                                                                <td class="ops-num nmb-when nmb-kv" data-label="each">@line.UnitPrice.ToString("N2")</td>
+                                                                <td class="ops-num nmb-figure">@line.LineTotal.ToString("N2")</td>
                                                             </tr>
                                                         }
                                                     </tbody>
@@ -344,7 +345,7 @@
                     <span class="ops-count">@detail.ProductMix.Count item(s)</span>
                 </div>
                 <div class="ops-scroll">
-                    <table class="ops-table">
+                    <table class="ops-table nmb-list">
                         <thead>
                             <tr>
                                 <th>Item</th>
@@ -362,26 +363,26 @@
                             @foreach (var item in detail.ProductMix)
                             {
                                 <tr>
-                                    <td>
+                                    <td class="nmb-title">
                                         <div class="ops-name">
                                             @(string.IsNullOrWhiteSpace(item.ItemDescription) ? item.ItemCode : item.ItemDescription)
                                         </div>
                                         <div class="ops-sub">@item.ItemCode</div>
                                     </td>
-                                    <td class="ops-num">
+                                    <td class="ops-num nmb-ref">
                                         <span class="ops-qty">@item.Quantity.ToString("N2")</span>
                                         @if (!string.IsNullOrWhiteSpace(item.UoMCode))
                                         {
                                             <span class="ops-unit">@item.UoMCode</span>
                                         }
                                     </td>
-                                    <td class="ops-mid">@item.LineCount</td>
-                                    <td class="ops-num">@RenderMoney(item.TotalsByCurrency)</td>
+                                    <td class="ops-mid nmb-when nmb-kv" data-label="Times bought">@item.LineCount</td>
+                                    <td class="ops-num nmb-figure">@RenderMoney(item.TotalsByCurrency)</td>
                                     @if (showGp)
                                     {
-                                        <GrossProfitByCurrencyCell Figures='GrossProfitFormat.Of(item.TotalsByCurrency, "lines")' CellClass="ops-num" />
+                                        <GrossProfitByCurrencyCell Figures='GrossProfitFormat.Of(item.TotalsByCurrency, "lines")' CellClass="ops-num nmb-note" />
                                     }
-                                    <td>@(item.LastSoldAt?.ToString("dd MMM yyyy") ?? "—")</td>
+                                    <td class="nmb-state nmb-kv" data-label="Last">@(item.LastSoldAt?.ToString("dd MMM yyyy") ?? "—")</td>
                                 </tr>
                             }
                         </tbody>
@@ -406,7 +407,7 @@
                     </div>
                 </div>
                 <div class="ops-scroll">
-                    <table class="ops-table">
+                    <table class="ops-table nmb-list">
                         <thead>
                             <tr>
                                 <th>Order</th>
@@ -420,15 +421,15 @@
                             @foreach (var order in detail.Orders)
                             {
                                 <tr>
-                                    <td><span class="ops-code">@order.OrderNumber</span></td>
-                                    <td>@order.OrderDate.ToString("dd MMM yyyy")</td>
-                                    <td>
+                                    <td class="nmb-title"><span class="ops-code">@order.OrderNumber</span></td>
+                                    <td class="nmb-ref">@order.OrderDate.ToString("dd MMM yyyy")</td>
+                                    <td class="nmb-state">
                                         <span class="ops-badge @(order.IsInvoiced ? "ops-fam-good" : "ops-fam-warn")">
                                             @(order.IsInvoiced ? "Invoiced" : order.Status)
                                         </span>
                                     </td>
-                                    <td class="ops-mid">@order.LineCount</td>
-                                    <td class="ops-num">
+                                    <td class="ops-mid nmb-when nmb-kv" data-label="Lines">@order.LineCount</td>
+                                    <td class="ops-num nmb-figure">
                                         @if (order.IsAwaitingPricing)
                                         {
                                             <span class="ops-sub">Awaiting pricing</span>
@@ -709,6 +710,38 @@
         {
             expandedReferences.Remove(reference);
         }
+    }
+
+    /// <summary>What a phone's row leaves out of a sale, on one line above its items.</summary>
+    private string SaleFacts(RouteCustomerSaleModel sale)
+    {
+        List<string> facts = [];
+        if (sale.ReceiptGlobalNo.HasValue)
+        {
+            facts.Add($"Receipt {sale.ReceiptGlobalNo}, fiscal day {(string.IsNullOrWhiteSpace(sale.FiscalDayNo) ? "not known" : sale.FiscalDayNo)}");
+        }
+
+        if (sale.Source == RouteCustomerSaleSource.OfflineVanSale)
+        {
+            facts.Add($"VAT {sale.VatAmount:N2}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(sale.PaymentReference))
+        {
+            facts.Add($"payment reference {sale.PaymentReference}");
+        }
+
+        if (sale.PostedAt.HasValue)
+        {
+            facts.Add($"posted {sale.PostedAt.Value:dd MMM, HH:mm}");
+        }
+
+        if (showGp && sale.GrossProfit is { } profit)
+        {
+            facts.Add($"GP {GrossProfitFormat.Money(profit)}{(sale.MarginPercent is { } margin ? $" ({GrossProfitFormat.Percent(margin)})" : "")}");
+        }
+
+        return facts.Count == 0 ? "No receipt yet" : string.Join(" · ", facts);
     }
 
     private string SourceLabel(RouteCustomerSaleSource source) => source switch

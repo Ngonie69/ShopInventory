@@ -1033,3 +1033,153 @@
         flex: 1;
     }
 }
+
+/* The filters sit in the tools row as they always did; the sheet that wraps them for
+   a phone draws nothing here. */
+.caa-tools-in {
+    display: contents;
+}
+
+/* ── On a phone ────────────────────────────────────────────────────────── */
+/* The shared pieces (nmb-*) are in nocturne-mobile.css. */
+
+@media (max-width: 699.98px) {
+
+    .caa.nmb-page {
+        min-height: 0;
+    }
+
+    .caa.nmb-page > .caa-body {
+        gap: 12px;
+        padding: 0 0 80px;
+    }
+
+    .caa.nmb-page .caa-hero {
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 12px;
+    }
+
+    .caa.nmb-page .caa-hero h1 {
+        margin: 0;
+        font-size: 22px;
+        font-weight: 600;
+        letter-spacing: -.01em;
+        line-height: 1.3;
+    }
+
+    .caa.nmb-page .caa-hero-meta {
+        width: auto;
+    }
+
+    .caa.nmb-page .caa-hero-meta .caa-btn {
+        text-transform: capitalize;
+    }
+
+    .caa.nmb-page .caa-panel-head {
+        gap: 8px;
+        padding: 12px 14px;
+    }
+
+    .caa.nmb-page .caa-tools {
+        display: block;
+    }
+
+    .caa.nmb-page .nfs-body .caa-tools-in {
+        display: grid;
+    }
+
+    .caa.nmb-page .caa-seg-opt {
+        height: 40px;
+        font-size: 14px;
+    }
+
+    .caa.nmb-page .caa-form {
+        gap: 16px;
+        padding: 16px 16px 0;
+    }
+
+    .caa.nmb-page .caa-label {
+        font-size: 14px;
+    }
+
+    .caa.nmb-page .caa-hint {
+        padding: 16px;
+        font-size: 14px;
+    }
+
+    .caa.nmb-page .nmb-side > .caa-msg {
+        margin: 16px 16px 0;
+        font-size: 14px;
+    }
+
+    /* The shop and its state, then the number, who holds it and when it was last
+       used, with the one thing that can be done about it at the right. */
+    .caa.nmb-page .caa-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 2px 12px;
+        padding: 12px 14px;
+    }
+
+    .caa.nmb-page .caa-strong {
+        font-size: 15px;
+        font-weight: 600;
+    }
+
+    .caa.nmb-page :is(.caa-weak, .caa-phone, .caa-seen) {
+        font-size: 13px;
+    }
+
+    .caa.nmb-page .caa-cell-phone,
+    .caa.nmb-page .caa-cell-holder,
+    .caa.nmb-page .caa-cell-seen {
+        grid-column: 1;
+    }
+
+    .caa.nmb-page .caa-cell-holder:has(.caa-none),
+    .caa.nmb-page .caa-cell:not(.caa-cell-seen) > .caa-rl {
+        display: none;
+    }
+
+    .caa.nmb-page .caa-rl {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--caa-mute-3);
+    }
+
+    .caa.nmb-page .caa-badge {
+        font-size: 12px;
+    }
+
+    .caa.nmb-page .caa-actions {
+        grid-area: 2 / 2 / span 3 / 3;
+        align-self: end;
+        margin: 0 -8px -6px 0;
+    }
+
+    .caa-overlay.nmb-overlay {
+        padding: 16px;
+    }
+
+    .caa-overlay.nmb-overlay :is(.caa-dialog-head, .caa-dialog-body, .caa-dialog-foot) {
+        padding: 14px 16px;
+    }
+
+    .caa-overlay.nmb-overlay .caa-dialog-head {
+        padding-block: 4px;
+        padding-right: 4px;
+    }
+
+    .caa-overlay.nmb-overlay .caa-dialog-x {
+        border-color: transparent;
+    }
+
+    .caa-overlay.nmb-overlay .caa-dialog-body {
+        font-size: 15px;
+    }
+
+    .caa-overlay.nmb-overlay .caa-dialog-note {
+        font-size: 14px;
+    }
+}

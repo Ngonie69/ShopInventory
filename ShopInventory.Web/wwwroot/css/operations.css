@@ -5831,3 +5831,649 @@
         --nmb-cols: 4;
     }
 }
+
+/* The credit note dialog on a phone: a screen of its own, the lines counted as
+   everywhere else (nmb-entry), and its total last above the buttons. */
+@media (max-width: 699.98px) {
+
+    .ops-overlay-center.nmb-overlay:has(> .ops-dialog.nmb-drawer) {
+        padding: 0;
+    }
+
+    .nmb-overlay .ops-dialog.nmb-drawer {
+        max-height: none;
+        border: 0;
+        border-radius: 0;
+    }
+
+    .nmb-overlay .ops-dcn-head {
+        padding: 10px 6px 10px 16px;
+    }
+
+    .nmb-overlay .ops-dcn-head .ops-x {
+        width: 44px;
+        height: 44px;
+        font-size: 18px;
+    }
+
+    .nmb-overlay .ops-dcn-meta {
+        font-size: 13px;
+    }
+
+    .nmb-overlay .ops-dcn-grid {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+    }
+
+    .nmb-overlay .ops-dcn-scroll {
+        max-height: none;
+    }
+
+    .nmb-overlay .ops-dcn-stepper {
+        height: 46px;
+    }
+
+    .nmb-overlay .ops-dcn-stepper .ops-dcn-step {
+        min-width: 44px;
+        height: 44px;
+    }
+
+    .nmb-overlay .ops-dcn-stepper .ops-input.ops-dcn-qty {
+        width: 64px;
+        min-height: 44px;
+        font-size: 16px;
+    }
+
+    .nmb-overlay .ops-dcn-grid > * {
+        width: 100%;
+        max-width: none;
+    }
+
+    .nmb-overlay .ops-dcn-side .ops-input {
+        font-size: 16px;
+    }
+}
+
+/* The van sales pages on a phone: customer orders, route customers, one customer's
+   sales and the calling schedule. */
+@media (max-width: 699.98px) {
+
+    :is(.ops-vso, .ops-rc, .ops-rcs).nmb-page :is(.ops-panel-head, .ops-rc-head) {
+        gap: 8px 12px;
+        padding: 12px 14px 8px;
+    }
+
+    :is(.ops-vso, .ops-rc, .ops-rcs).nmb-page .ops-hero-actions {
+        gap: 8px;
+    }
+
+    :is(.ops-vso, .ops-rc, .ops-rcs).nmb-page :is(.ops-count, .ops-sub, .ops-code, .ops-rc-key, .ops-msg, .ops-rc-tally) {
+        font-size: 13px;
+    }
+
+    :is(.ops-rc, .ops-rcs).nmb-page .ops-scroll {
+        overflow: visible;
+    }
+
+    /* An icon alone, still named for whoever cannot see it. */
+    :is(.ops-rc, .ops-rcs).nmb-page .ops-iconic {
+        width: 44px;
+        padding: 0;
+    }
+
+    :is(.ops-rc, .ops-rcs).nmb-page .ops-iconic > span:not(.ops-spin) {
+        display: none;
+    }
+
+    :is(.ops-vso, .ops-rc, .ops-rcs, .nmb-overlay) .ops-label {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    /* Names are written out here: nothing a row opens repeats them. */
+    :is(.ops-vso, .ops-rc, .ops-rcs) .nmb-list .nmb-title.nmb-title.nmb-title,
+    :is(.ops-vso, .ops-rc, .ops-rcs) .nmb-list .nmb-title > .ops-name {
+        overflow: visible;
+        white-space: normal;
+        font-size: 15px;
+    }
+
+    /* ── Customer orders ─────────────────────────────────────────────── */
+
+    .ops-vso .ops-panel-head > div:first-child {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
+    .ops-vso .ops-panel-head > .ops-hero-actions {
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 4px;
+    }
+
+    .ops-vso .ops-hint {
+        margin: 0;
+        padding: 0 14px 10px;
+        font-size: 14px;
+    }
+
+    .ops-vso .nmb-list .nmb-title > strong {
+        font-weight: 500;
+    }
+
+    .ops-vso .nmb-list .nmb-title > .ops-sub {
+        font-weight: 400;
+    }
+
+    /* The name and its code are one cell; what is known of it stands level with each. */
+    .ops-vso table.ops-vso-load.nmb-list.nmb-list > tbody > tr > .nmb-title {
+        grid-area: 1 / 1 / 3 / 2;
+    }
+
+    .ops-vso table.nmb-entry.nmb-entry.nmb-list.nmb-list > tbody > tr {
+        grid-template-areas:
+            "title qty"
+            "ref qty";
+    }
+
+    .ops-vso table.nmb-entry.nmb-entry.nmb-list.nmb-list > tbody > tr > .nmb-qty {
+        align-self: center;
+        margin: 0;
+    }
+
+    .ops-vso .nmb-entry .ops-qty.ops-input {
+        width: 96px;
+        text-align: right;
+    }
+
+    .ops-vso .nmb-entry .nmb-qty.nmb-kv:has(input)::before {
+        content: none;
+    }
+
+    .ops-vso .ops-vso-act {
+        flex-wrap: wrap;
+        gap: 10px;
+        padding: 12px 14px;
+        border-top: 1px solid var(--ops-rule);
+    }
+
+    .ops-vso .ops-vso-act > .ops-btn:first-child {
+        border-color: var(--ops-accent);
+        color: var(--ops-accent-text);
+    }
+
+    .ops-vso .ops-vso-act > .ops-btn {
+        flex: 1 1 auto;
+        min-height: 48px;
+        justify-content: center;
+    }
+
+    /* ── Route customers ─────────────────────────────────────────────── */
+
+    .ops-rc .ops-hero-actions {
+        display: contents;
+    }
+
+    .ops-rc .ops-hero-text {
+        flex: 1 1 calc(100% - 60px);
+    }
+
+    .ops-rcsi .ops-hero-text {
+        flex: 1 1 0;
+    }
+
+    .ops-rc .ops-hero a.ops-btn {
+        flex: 1 1 40%;
+        order: 1;
+        justify-content: center;
+        padding: 0 8px;
+    }
+
+    .ops-rcsi .ops-hero a.ops-btn {
+        flex: none;
+        padding: 0 12px;
+    }
+
+    .ops-rc .ops-rc-filter,
+    .ops-rcs .ops-rcs-period {
+        border: 0;
+        background: none;
+    }
+
+    .ops-rc .ops-rc-filter .nfs-bar {
+        padding: 0;
+    }
+
+    .ops-rc .ops-rc-window {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+        padding: 0;
+        border: 0;
+    }
+
+    :is(.ops-rc, .ops-overlay) .ops-rc-window .ops-rc-seg {
+        display: flex;
+        flex-wrap: nowrap;
+        width: 100%;
+    }
+
+    :is(.ops-rc, .ops-overlay) .ops-rc-window .ops-rc-seg > .ops-btn {
+        flex: 1;
+        padding: 0 2px;
+        font-size: 14px;
+        justify-content: center;
+    }
+
+    /* How many are in each state, which is also how the list is narrowed. */
+    .ops-rc .ops-rc-figures {
+        display: flex;
+    }
+
+    .ops-rc .ops-rc-figures > .ops-rc-figure {
+        display: flex;
+        flex-direction: row-reverse;
+        align-items: center;
+        gap: 7px;
+        width: auto;
+        padding: 0 12px;
+        border-radius: var(--ops-r-md);
+        background: var(--ops-surface);
+    }
+
+    .ops-rc .ops-rc-figure > .ops-figure-head {
+        color: var(--ops-mute);
+        font-size: 14px;
+        letter-spacing: 0;
+        text-transform: none;
+        white-space: nowrap;
+    }
+
+    .ops-rc .ops-rc-figure > .ops-figure-num {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: 0;
+    }
+
+    .ops-rc .ops-rc-figure :is(.ops-figure-rule, .ops-figure-sub),
+    .ops-rc .ops-rc-figure > .ops-figure-sub {
+        display: none;
+    }
+
+    .ops-rc .ops-rc-groups {
+        gap: 12px;
+    }
+
+    .ops-rc .ops-rc-head > div:first-child {
+        min-width: 0;
+    }
+
+    .ops-rc .ops-rc-tally {
+        gap: 2px 12px;
+    }
+
+    /* The shop, what it bought and when, and the one button that is not the row. */
+    .ops-rc:not(.ops-rcsi) table.nmb-list.nmb-list > tbody > tr {
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        grid-template-areas:
+            "title title act"
+            "ref when act"
+            "state note act";
+    }
+
+    .ops-rc table.nmb-list.nmb-list > tbody > tr > .ops-rc-act {
+        position: relative;
+        z-index: 1;
+        display: block;
+        grid-area: act;
+        align-self: center;
+        margin-right: -8px;
+    }
+
+    .ops-rc table.nmb-list .nmb-title > .ops-sub,
+    .ops-rc table.nmb-list .nmb-note > .ops-sub:not(:first-child) {
+        display: none;
+    }
+
+    /* No sale to date: the badge beside it already says so. */
+    .ops-rc table.nmb-list.nmb-list.nmb-list > tbody > tr > .nmb-note:has(> .ops-sub:first-child) {
+        display: none;
+    }
+
+    .ops-rc table.nmb-list .ops-badge {
+        font-size: 12px;
+    }
+
+    .nmb-overlay .ops-dialog-head {
+        padding: 6px 6px 6px 16px;
+    }
+
+    .nmb-overlay .ops-dialog-head h2 {
+        font-size: 17px;
+    }
+
+    .nmb-overlay .ops-dialog-body {
+        padding: 16px;
+    }
+
+    .nmb-overlay .ops-form-grid {
+        gap: 14px 12px;
+    }
+
+    .nmb-overlay :is(.ops-rc-check, .ops-rc-choice) {
+        min-height: 44px;
+        font-size: 15px;
+    }
+
+    .nmb-overlay :is(.ops-rc-check, .ops-rc-choice) input {
+        flex: none;
+        width: 22px;
+        height: 22px;
+        margin-top: 0;
+    }
+
+    .nmb-overlay .ops-rc-remove.nmb-only.nmb-only.nmb-only {
+        display: block;
+        width: 100%;
+        min-height: 48px;
+        margin-top: 20px;
+        text-align: center;
+    }
+
+    /* ── One customer's sales ────────────────────────────────────────── */
+
+    .ops-rcs .ops-hero {
+        align-items: flex-start;
+    }
+
+    .ops-rcs .ops-hero-text {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .ops-rcs .ops-kicker {
+        margin-bottom: 4px;
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+        overflow-wrap: anywhere;
+    }
+
+    .ops-rcs .ops-hero p {
+        margin-top: 4px;
+        font-size: 13px;
+    }
+
+    .ops-rcs .ops-rcs-period .ops-panel-head {
+        padding: 0 0 8px;
+    }
+
+    .ops-rcs .ops-rcs-period .ops-panel-tools {
+        margin: 0;
+        width: 100%;
+    }
+
+    .ops-rcs .ops-rcs-period .ops-panel-tools > .ops-btn {
+        flex: 1 0 auto;
+        padding: 0 10px;
+        justify-content: center;
+    }
+
+    .ops-rcs .ops-rcs-period .ops-filters {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        padding: 0;
+    }
+
+    @media (max-width: 359.98px) {
+        .ops-rcs .ops-rcs-period .ops-filters {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+
+    .ops-rcs .ops-rcs-period .ops-label {
+        display: none;
+    }
+
+    .ops-rcs .ops-rcs-figures.nmb-stats.nmb-stats.nmb-stats {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .ops-rcs .ops-rcs-figures > .ops-figure:nth-child(2) {
+        grid-column: 1 / -1;
+        order: -1;
+    }
+
+    .ops-rcs .ops-rcs-figures > .ops-figure:not(:nth-child(2)) {
+        padding: 10px 12px;
+    }
+
+    .ops-rcs .ops-rcs-figures .ops-figure-num {
+        font-size: 18px;
+        white-space: nowrap;
+    }
+
+    .ops-rcs .ops-rcs-money-stack {
+        margin-top: 4px;
+    }
+
+    .ops-rcs .ops-rcs-money-cur {
+        font-size: 13px;
+        letter-spacing: 0;
+    }
+
+    .ops-rcs .ops-rcs-figures .gpx-sub {
+        font-size: 13px;
+    }
+
+    .ops-rcs table.nmb-list.nmb-list > tbody > .ops-rcs-row {
+        grid-template-columns: minmax(0, 1fr) auto 18px;
+        grid-template-areas:
+            "title figure open"
+            "ref when open"
+            "state note open";
+    }
+
+    .ops-rcs table.nmb-list.nmb-list > tbody > .ops-rcs-row > .ops-rcs-expand {
+        display: block;
+        grid-area: open;
+        align-self: center;
+    }
+
+    .ops-rcs .ops-rcs-expand .ops-icon-btn.nmb-opens.nmb-opens.nmb-opens {
+        width: 18px;
+        min-width: 0;
+        height: 18px;
+        min-height: 0;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--ops-mute-3);
+    }
+
+    .ops-rcs .ops-rcs-row > td > .ops-sub {
+        display: none;
+    }
+
+    .ops-rcs table.nmb-list.nmb-list > tbody > .ops-rcs-row.is-open {
+        border-bottom-color: transparent;
+        background: var(--ops-hover);
+    }
+
+    .ops-rcs .ops-rcs-row.is-open > td,
+    .ops-rcs .ops-rcs-lines-row > td {
+        background: none;
+    }
+
+    .ops-rcs table.nmb-list.nmb-list > tbody > .ops-rcs-lines-row {
+        padding: 0 14px 14px;
+        background: var(--ops-hover);
+    }
+
+    .ops-rcs .ops-rcs-lines {
+        padding: 0;
+        overflow: visible;
+    }
+
+    .ops-rcs .ops-rcs-more {
+        margin: 0 0 10px;
+        font-size: 13px;
+        color: var(--ops-mute-2);
+        overflow-wrap: anywhere;
+    }
+
+    .ops-rcs .ops-rcs-lines-table.nmb-list {
+        border: 1px solid var(--ops-divider);
+        border-radius: var(--ops-r-md);
+        background: var(--ops-surface);
+    }
+
+    .ops-rcs .nmb-list .nmb-title:has(> .ops-name) {
+        white-space: normal;
+    }
+
+    .ops-rcs .nmb-list .nmb-title > .ops-name {
+        font-weight: 500;
+    }
+
+    .ops-rcs .nmb-list .nmb-title > .ops-sub {
+        font-weight: 400;
+    }
+
+    .ops-rcs .nmb-list .ops-qty {
+        font: inherit;
+        color: inherit;
+    }
+
+    /* Profit is a sentence, one to a currency: it takes a line of its own. */
+    .ops-rcs table.nmb-list.nmb-list > tbody > tr:has(> .gpx-list) {
+        grid-template-areas:
+            "title figure"
+            "ref when"
+            "state state"
+            "note note";
+    }
+
+    .ops-rcs table.nmb-list.nmb-list > tbody > tr > .gpx-list.nmb-note.nmb-note {
+        text-align: left;
+        white-space: normal;
+    }
+
+    .ops-rcs .nmb-list .ops-unit {
+        margin-left: 3px;
+        font-size: inherit;
+    }
+
+    .ops-rcs .ops-panel > .ops-msg {
+        margin: 0 14px 8px;
+    }
+
+    /* ── Calling schedule ────────────────────────────────────────────── */
+
+    .ops-rcsi .ops-rcsi-upload {
+        gap: 8px;
+        padding: 12px 14px;
+    }
+
+    .ops-rcsi .ops-rcsi-file {
+        width: 100%;
+        min-height: 44px;
+        font-size: 15px;
+        justify-content: center;
+    }
+
+    .ops-rcsi .ops-rcsi-trucks {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+    }
+
+    .ops-rcsi .ops-rcsi-trucks > .ops-figure {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 2px 12px;
+        align-items: baseline;
+        padding: 10px 14px;
+    }
+
+    .ops-rcsi .ops-rcsi-trucks .ops-figure-head {
+        color: var(--ops-ink-2);
+        font-size: 14px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .ops-rcsi .ops-rcsi-trucks .ops-figure-num {
+        margin: 0;
+        font-size: 17px;
+    }
+
+    .ops-rcsi .ops-rcsi-trucks .ops-figure-sub {
+        grid-column: 1 / -1;
+        margin: 0;
+        font-size: 13px;
+    }
+
+    .ops-rcsi .nmb-actionbar > .ops-rcsi-confirm {
+        flex: 1 1 100%;
+        order: -2;
+    }
+
+    .ops-rcsi .nmb-actionbar > .ops-btn-ghost {
+        order: -1;
+    }
+
+    /* While it asks, all the panel held is in the bar. */
+    .ops-rcsi .ops-panel:has(.ops-rcsi-confirm) {
+        display: contents;
+    }
+
+    .ops-rcsi .ops-rcsi-upload:has(.ops-rcsi-confirm) {
+        display: contents;
+    }
+
+    .ops-rcsi .nmb-actionbar:has(> .ops-rcsi-confirm) {
+        flex-wrap: wrap;
+    }
+
+    .ops-rcsi .ops-tabs.nmb-chips {
+        gap: 18px;
+    }
+
+    .ops-rcsi .ops-rcsi-truck {
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+
+    .ops-rcsi .ops-rcsi-skipmsg {
+        margin: 0 14px 10px;
+    }
+
+    .ops-rcsi .ops-rcsi-none {
+        padding: 0 14px 14px;
+    }
+
+    .ops-rcsi table.nmb-list.nmb-list > tbody > tr {
+        grid-template-areas:
+            "title state"
+            "ref state"
+            "pick pick";
+    }
+
+    .ops-rcsi table.nmb-list.nmb-list > tbody > tr > .nmb-state {
+        align-self: start;
+    }
+
+    .ops-rcsi table.nmb-list.nmb-list > tbody > tr > .ops-rcsi-pick {
+        display: block;
+        grid-area: pick;
+        margin-top: 4px;
+    }
+
+    .ops-rcsi .ops-rcsi-pick > div:not(.ops-sub) {
+        color: var(--ops-ink-2);
+        font-size: 14px;
+    }
+}

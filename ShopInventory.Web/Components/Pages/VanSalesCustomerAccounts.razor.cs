@@ -102,6 +102,21 @@ public partial class VanSalesCustomerAccounts : ComponentBase, IDisposable
     private bool isLoading = true;
     private bool isSaving;
 
+    /// <summary>On a phone: the form, and the filters, are each up over the list.</summary>
+    private bool formOpen;
+    private bool filtersOpen;
+
+    private int ActiveFilterCount =>
+        (routeCustomerFilter is null ? 0 : 1) + (viewFilter == AccountView.All ? 0 : 1);
+
+    private Task ClearFiltersAsync()
+    {
+        searchTerm = string.Empty;
+        routeCustomerFilter = null;
+        viewFilter = AccountView.All;
+        return LoadAsync();
+    }
+
     private VanSalesCustomerAccountModel? accountPendingWithdrawal;
     private bool isWithdrawing;
     private string? withdrawErrorMessage;
@@ -258,6 +273,7 @@ public partial class VanSalesCustomerAccounts : ComponentBase, IDisposable
                 Severity.Success);
 
             form = new OnboardVanSalesCustomerAccountModel();
+            formOpen = false;
             await LoadAsync();
         }
         finally
