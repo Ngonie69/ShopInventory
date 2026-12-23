@@ -460,6 +460,32 @@ public sealed class VanSalesOnlineSignedReceiptTests : IDisposable
         Assert.Equal(2m, (await AwaitingSapAsync())["CHE011"]);
     }
 
+    /// <summary>
+    /// The handset shows this sentence as it is, and reads "could not be fiscalised" as an answer to send the
+    /// same sale again.
+    /// </summary>
+    [Fact]
+    public async Task A_refusal_tells_the_rep_what_to_do_and_keeps_the_devices_reason_for_the_office()
+    {
+        _fiscal.Refuse = true;
+        _fiscal.RefusalDetail =
+            "All configured devices failed to fiscalise: Device 46669: UNCONFIRMED_SUBMISSION_BLOCKED: Device 46669 has a "
+            + "receipt sent to ZIMRA without a confirmed answer in fiscal day 83. | Device 46668: "
+            + "UNCONFIRMED_SUBMISSION_BLOCKED: Settle the unconfirmed receipt with ZIMRA (Exceptions page).";
+
+        var refused = await BuildHandler().Handle(
+            new CreateVanSalesDirectInvoiceCommand(Unstamped("VAN006-INV-20261223-EEE555"), VanUser),
+            CancellationToken.None);
+
+        Assert.True(refused.IsError);
+        Assert.Equal(
+            "The sale could not be fiscalised, so it was not completed and nothing was charged. Submit the same "
+            + "basket again in a few minutes. If it still fails, call the office.",
+            refused.FirstError.Description);
+        Assert.Equal(
+            _fiscal.RefusalDetail, (await _context.DesktopSales.AsNoTracking().SingleAsync()).FiscalError);
+    }
+
     [Fact]
     public async Task A_refused_sale_resent_after_its_goods_have_gone_is_refused_before_the_device_is_asked()
     {
@@ -1216,6 +1242,8 @@ public sealed class VanSalesOnlineSignedReceiptTests : IDisposable
         /// <summary>The platform answers "The service is unavailable", as it did on 2026-11-03.</summary>
         public bool Refuse { get; set; }
 
+        public string RefusalDetail { get; set; } = "The service is unavailable.";
+
         public IFiscalizationService Service => StubProxy.For<IFiscalizationService>((method, _) => method.Name switch
         {
             nameof(IFiscalizationService.FindPreSapReceiptAsync) => (object)Task.FromResult(_issued),
@@ -1229,7 +1257,7 @@ public sealed class VanSalesOnlineSignedReceiptTests : IDisposable
 
             if (Refuse)
             {
-                return new FiscalizationResult { Success = false, Message = "The service is unavailable." };
+                return new FiscalizationResult { Success = false, Message = RefusalDetail };
             }
 
             if (Unresolved)

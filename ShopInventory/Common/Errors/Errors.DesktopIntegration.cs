@@ -75,12 +75,17 @@ public static partial class Errors
                 "The fiscal device could not be reached, so this invoice was not raised and nothing was " +
                 "charged. Convert the order again in a moment.");
 
-        /// <summary>The device refused. Nothing was signed; the stock stays held for a resend.</summary>
-        public static Error ConversionFiscalisationFailed(string? reason) =>
+        /// <summary>The device refused. Nothing was signed, and the same conversion can be sent again.</summary>
+        /// <remarks>
+        /// Leaves the device's reason out: it is written for the office (device numbers, ZIMRA counters, the
+        /// console's pages), and a rep can only try again or call. The office reads it on the sale's
+        /// <see cref="Models.Entities.DesktopSaleEntity.FiscalError"/>.
+        /// </remarks>
+        public static Error ConversionFiscalisationFailed =>
             Error.Failure(
                 "DesktopIntegration.ConversionFiscalisationFailed",
-                "The invoice could not be fiscalised, so it was not raised and nothing was charged: " +
-                (string.IsNullOrWhiteSpace(reason) ? "the fiscal device refused the receipt." : reason));
+                "The invoice could not be fiscalised, so it was not raised and nothing was charged. " +
+                "Convert the order again in a few minutes. If it still fails, call the office.");
 
         /// <summary>
         /// A van asked to invoice an order in a currency the order is not in. Nothing was held or signed.

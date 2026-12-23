@@ -722,7 +722,7 @@ public sealed class ConvertSalesOrderToInvoiceHandler(
 
             case VanSaleFiscalFirstStatus.FiscalFailed:
                 await ReleaseUnsignedAsync(order, externalRef, reservationId, outcome.Error);
-                return Errors.DesktopIntegration.ConversionFiscalisationFailed(outcome.Error);
+                return Errors.DesktopIntegration.ConversionFiscalisationFailed;
 
             default:
                 return Errors.DesktopIntegration.ValidationFailed(outcome.Error ?? "This invoice cannot be raised.");
@@ -740,8 +740,8 @@ public sealed class ConvertSalesOrderToInvoiceHandler(
             {
                 logger.LogInformation(
                     "Sales order {OrderNumber} conversion {ExternalRef} was not signed; released reservation {ReservationId}. " +
-                    "A resend under the same reference checks the stock again and holds it again",
-                    order.OrderNumber, externalRef, reservationId);
+                    "A resend under the same reference checks the stock again and holds it again. Reason: {Reason}",
+                    order.OrderNumber, externalRef, reservationId, why);
             }
         }
         catch (Exception ex)

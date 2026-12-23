@@ -395,11 +395,13 @@ public sealed class CreateVanSalesDirectInvoiceHandler(
 
             case VanSaleFiscalFirstStatus.FiscalFailed:
                 // Nothing was sold, so the stock is let go. Resubmitting the same basket checks it again and
-                // holds it again (UnsignedHold).
+                // holds it again (UnsignedHold). The rep is not told the device's reason, which is written for
+                // the office; the office reads it on the sale's FiscalError.
                 await ReleaseUnsignedAsync(reference, reservationId, outcome.Error);
                 return Error.Failure(
                     "VanSalesCompatibility.FiscalisationFailed",
-                    $"The sale could not be fiscalised, so it was not completed and nothing was charged: {outcome.Error}");
+                    "The sale could not be fiscalised, so it was not completed and nothing was charged. " +
+                    "Submit the same basket again in a few minutes. If it still fails, call the office.");
 
             default:
                 if (existing is { Status: ReservationStatus.Confirmed, SAPDocNum: not null })
@@ -433,9 +435,10 @@ public sealed class CreateVanSalesDirectInvoiceHandler(
             {
                 logger.LogInformation(
                     "Van sale {Reference} was not signed; released reservation {ReservationId}. A resend under the " +
-                    "same reference checks the stock again and holds it again",
+                    "same reference checks the stock again and holds it again. Reason: {Reason}",
                     reference,
-                    reservationId);
+                    reservationId,
+                    why);
             }
         }
         catch (Exception ex)
