@@ -1257,6 +1257,9 @@ Import-Module WebAdministration -ErrorAction Stop
 
 $apiSites = @(Get-ApiSites)
 $webSites = @(Get-WebSites)
+# Asked before anything is saved. An older version of the API records its start time on the first
+# /api/health call, so without this the old process could pass for a new one in Wait-ApiRestart.
+$null = Get-ApiHealth
 Write-Host "Step $Step on $env:COMPUTERNAME at $([DateTime]::UtcNow.ToString('u')); $KeyName index $KeyIndex" -ForegroundColor Cyan
 if ($Step -ne 'Inspect') { Assert-NoDeployRunning }
 
