@@ -190,6 +190,29 @@ public sealed class VanSalesConversionSignsFirstTests : IDisposable
         Assert.Equal(2m, (await AwaitingSapAsync())["CHE011"]);
     }
 
+    /// <summary>
+    /// 2026-12-23: a rep was shown both devices' numbers, ZIMRA counters and the console's Exceptions page.
+    /// </summary>
+    [Fact]
+    public async Task A_refusal_tells_the_rep_what_to_do_and_keeps_the_devices_reason_for_the_office()
+    {
+        _fiscal.Refuse = true;
+        _fiscal.RefusalDetail =
+            "All configured devices failed to fiscalise: Device 46669: UNCONFIRMED_SUBMISSION_BLOCKED: Device 46669 has a "
+            + "receipt sent to ZIMRA without a confirmed answer in fiscal day 83. | Device 46668: "
+            + "UNCONFIRMED_SUBMISSION_BLOCKED: Settle the unconfirmed receipt with ZIMRA (Exceptions page).";
+
+        var refused = await Handler().Handle(Command(), CancellationToken.None);
+
+        Assert.True(refused.IsError);
+        Assert.Equal(
+            "The invoice could not be fiscalised, so it was not raised and nothing was charged. Convert the order "
+            + "again in a few minutes. If it still fails, call the office.",
+            refused.FirstError.Description);
+        Assert.Equal(
+            _fiscal.RefusalDetail, (await _context.DesktopSales.AsNoTracking().SingleAsync()).FiscalError);
+    }
+
     [Fact]
     public async Task A_resend_after_the_goods_have_gone_is_refused_and_signs_nothing()
     {
@@ -417,6 +440,7 @@ public sealed class VanSalesConversionSignsFirstTests : IDisposable
 
         public int Signed { get; private set; }
         public bool Refuse { get; set; }
+        public string RefusalDetail { get; set; } = "Fiscal day is not open";
         public bool Unresolved { get; set; }
 
         /// <summary>The platform cannot be asked whether it holds a receipt, as on 2026-11-03.</summary>
@@ -447,7 +471,7 @@ public sealed class VanSalesConversionSignsFirstTests : IDisposable
 
             if (Refuse)
             {
-                return new FiscalizationResult { Success = false, Message = "Fiscal day is not open" };
+                return new FiscalizationResult { Success = false, Message = RefusalDetail };
             }
 
             return _issued = new FiscalizationResult
