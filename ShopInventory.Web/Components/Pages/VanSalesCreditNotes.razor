@@ -18,24 +18,24 @@
    The design drew a "Credit memo PDF" button in the drawer. Nothing in the portal or the API renders a
    credit memo as a PDF, so it is not drawn: a button that could only fail is worse than none. *@
 
-<div class="vsd">
+<div class="vsd nmb-page @(showTotals ? "is-totals" : null)">
 
     <div class="vsd-hero">
         <div class="vsd-hero-text">
-            <div class="vsd-kicker-row">
+            <div class="vsd-kicker-row nmb-wide">
                 <span class="vsd-kicker">Van sales</span>
                 <span class="vsd-kicker-rule"></span>
                 <span class="vsd-kicker-note">Raised at the office or the till</span>
             </div>
             <h1>Credit Notes</h1>
-            <p>
+            <p class="nmb-wide">
                 Credit notes that reverse invoices the van sales app created, with the invoice each one reverses.
                 The handset raises none of its own.
             </p>
         </div>
 
         <div class="vsd-hero-side">
-            <div class="vsd-read">
+            <div class="vsd-read nmb-wide">
                 <div class="vsd-read-now">@(readAt is { } at ? $"Read {at:HH:mm:ss}" : "Not read yet")</div>
                 <div>@VanSalesDocumentDisplay.Range(fromDate ?? DateTime.Today, toDate ?? DateTime.Today)</div>
             </div>
@@ -44,7 +44,7 @@
                     <i class="ph ph-receipt" aria-hidden="true"></i>
                     <span>Invoices</span>
                 </a>
-                <button type="button" class="vsd-btn vsd-btn-ghost" @onclick="ExportAsync"
+                <button type="button" class="vsd-btn vsd-btn-ghost vsd-export" title="Export" @onclick="ExportAsync"
                         disabled="@(isExporting || isLoading || view.TotalCount == 0)">
                     @if (isExporting)
                     {
@@ -72,7 +72,7 @@
         </div>
     </div>
 
-    <div class="vsd-rule-fade"></div>
+    <div class="vsd-rule-fade nmb-wide"></div>
 
     <div class="vsd-summary">
         <section class="vsd-card">
@@ -96,7 +96,7 @@
                 }
             </div>
 
-            <div class="vsd-lanes" role="group" aria-label="Show credit notes in one state">
+            <div class="vsd-lanes nmb-chips" role="group" aria-label="Show credit notes in one state">
                 @foreach (var state in VanSalesDocumentDisplay.Lanes)
                 {
                     var on = stateFilter == state;
@@ -108,6 +108,11 @@
                 }
             </div>
 
+            <button type="button" class="vsd-more nmb-only" aria-expanded="@(showTotals ? "true" : "false")"
+                    @onclick="() => showTotals = !showTotals">
+                <span>Totals and most credited shops</span>
+                <i class="ph ph-caret-down" aria-hidden="true"></i>
+            </button>
             <div class="vsd-aside vsd-aside-ruled">
                 <span>SAP memos <b>@view.Summary.Sap.ToString("N0")</b></span>
                 <span>Till credits <b>@view.Summary.Till.ToString("N0")</b></span>
@@ -159,8 +164,18 @@
         </div>
     }
 
+    <NocturneFilterSheet Title="Filter credit notes" ApplyText="Show credit notes" @bind-Open="filtersOpen"
+                         ActiveCount="ActiveFilterCount" Busy="isLoading" OnClear="ClearFiltersAsync">
+        <Lead>
+            <div class="nfs-search">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg>
+                <input class="nfs-search-input" type="search" placeholder="Number, shop, van order or rep" aria-label="Search credit notes"
+                       autocomplete="off" enterkeyhint="search" @bind="searchTerm" @bind:after="ApplyAsync" />
+            </div>
+        </Lead>
+        <ChildContent>
     <section class="vsd-fbar" aria-label="Filters">
-        <div class="vsd-search">
+        <div class="vsd-search nmb-wide">
             <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
             <input class="vsd-input vsd-input-search" type="search"
                    placeholder="Number, shop, van order or rep"
@@ -207,6 +222,8 @@
             <span class="vsd-seg-count">@view.Summary.Cancelled</span>
         </label>
     </section>
+        </ChildContent>
+    </NocturneFilterSheet>
 
     @if (!string.IsNullOrWhiteSpace(loadError))
     {
@@ -272,15 +289,15 @@
                 {
                     var fiscal = FiscalMark(row);
                     var first = row.CreditedInvoices.FirstOrDefault();
-                    <div class="vsd-row @(row.IsCancelled ? "is-off" : null) @(row.Key == openKey ? "is-open" : null)"
+                    <div class="vsd-row nmb-row @(row.IsCancelled ? "is-off" : null) @(row.Key == openKey ? "is-open" : null)"
                          role="button" tabindex="0" aria-label="@($"Credit note {row.Number}")"
                          @onclick="() => OpenNote(row.Key)"
                          @onkeydown="e => RowKeyAsync(e, row.Key)">
-                        <div class="vsd-cell vsd-cell-main">
+                        <div class="vsd-cell vsd-cell-main nmb-ref">
                             <span class="vsd-ref">@row.Number</span>
                             <span class="vsd-sub">@row.Date.ToString("dd MMM", System.Globalization.CultureInfo.InvariantCulture) · @OriginWords(row)@(row.IsCancelled ? " · cancelled" : "")</span>
                         </div>
-                        <div class="vsd-cell" data-label="Customer">
+                        <div class="vsd-cell nmb-title" data-label="Customer">
                             <span class="vsd-strong">@(row.CustomerName ?? row.CustomerCode ?? "—")</span>
                             @if (!string.IsNullOrWhiteSpace(row.Reason))
                             {
@@ -300,14 +317,14 @@
                                 <span class="vsd-none">&mdash;</span>
                             }
                         </div>
-                        <div class="vsd-cell vsd-r" data-label="Amount">
+                        <div class="vsd-cell vsd-r nmb-figure" data-label="Amount">
                             <span class="vsd-num">&minus; @VanSalesDocumentDisplay.Amount(row.Amount)</span>
                             <span class="vsd-sub">@row.Currency</span>
                         </div>
-                        <div class="vsd-cell" data-label="Fiscal receipt">
+                        <div class="vsd-cell nmb-note" data-label="Fiscal receipt">
                             <span class="vsd-mark @fiscal.Family"><span class="vsd-dot"></span>@fiscal.Text</span>
                         </div>
-                        <div class="vsd-cell vsd-cell-state" data-label="State">
+                        <div class="vsd-cell vsd-cell-state nmb-state" data-label="State">
                             <span class="vsd-badge @VanSalesDocumentDisplay.Family(row.State)">@VanSalesDocumentDisplay.Label(row.State)</span>
                             @if (!string.IsNullOrWhiteSpace(row.Problem))
                             {
@@ -321,7 +338,7 @@
                 }
             </div>
 
-            <div class="vsd-foot">
+            <div class="vsd-foot nmb-foot">
                 <span>@PageSummary</span>
                 @if (PageCount > 1)
                 {
@@ -348,8 +365,8 @@
     var noteFiscal = FiscalMark(note);
     var noteSap = SapMark(note);
 
-    <div class="vsd-overlay" @onclick="CloseNote">
-        <aside class="vsd-drawer" role="dialog" aria-modal="true" aria-label="@($"Credit note {note.Number}")"
+    <div class="vsd-overlay nmb-overlay" @onclick="CloseNote">
+        <aside class="vsd-drawer nmb-drawer" role="dialog" aria-modal="true" aria-label="@($"Credit note {note.Number}")"
                tabindex="-1" @onkeydown="DrawerKey" @onclick:stopPropagation="true">
 
             <div class="vsd-dhead">
@@ -384,7 +401,7 @@
                 </div>
             </div>
 
-            <div class="vsd-dbody">
+            <div class="vsd-dbody nmb-drawer-body">
                 <div class="vsd-headline">
                     <b>&minus; @VanSalesDocumentDisplay.Money(note.Currency, note.Amount)</b>
                     <span>@(note.VatAmount is { } vat ? $"incl. VAT {VanSalesDocumentDisplay.Amount(vat)} · " : "")@(note.IsCancelled ? "cancelled, nothing given back" : "given back")</span>
@@ -469,7 +486,7 @@
                     </div>
                 }
 
-                <div class="vsd-defs">
+                <div class="vsd-defs nmb-facts">
                     <div>
                         <div class="vsd-def-k">Customer</div>
                         <div class="vsd-def-v">@(note.CustomerName ?? note.CustomerCode ?? "—")</div>
@@ -631,8 +648,8 @@
                 </div>
             </div>
 
-            <div class="vsd-dfoot">
-                <button type="button" class="vsd-btn vsd-btn-ghost" @onclick="CloseNote">Close</button>
+            <div class="vsd-dfoot nmb-drawer-foot">
+                <button type="button" class="vsd-btn vsd-btn-ghost nmb-wide" @onclick="CloseNote">Close</button>
                 @* Sends a refused SAP memo again, now. Offered only where the API accepts it — a credit ZIMRA
                    holds and SAP refused — and to the roles its route admits, since it raises a SAP document. *@
                 @if (note.CreditId is not null && note.CreditSapStatus == DesktopCreditSapStatuses.Failed)

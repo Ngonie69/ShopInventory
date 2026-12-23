@@ -20,13 +20,13 @@
    block these `rc-*` names used to resolve against is gone; the names that
    survived are the ones that said what a thing *was*. *@
 
-<div class="ops ops-rc">
+<div class="ops ops-rc nmb-page">
 
     <div class="ops-hero">
         <div class="ops-hero-text">
-            <div class="ops-kicker">Field capture</div>
+            <div class="ops-kicker nmb-wide">Field capture</div>
             <h1>Route Customers</h1>
-            <p>
+            <p class="nmb-wide">
                 Customers captured on the road, grouped by the business partner route they were
                 booked against. These live here only — they are not SAP business partners. Vending
                 vendors share the same table but are not route customers: they belong to a depot
@@ -35,8 +35,8 @@
             </p>
         </div>
         <div class="ops-hero-actions">
-            <span class="ops-count">@FilteredCustomerCount customer(s)</span>
-            <button type="button" class="ops-btn ops-btn-primary" @onclick="OpenExport"
+            <span class="ops-count nmb-wide">@FilteredCustomerCount customer(s)</span>
+            <button type="button" class="ops-btn ops-btn-primary ops-iconic" aria-label="Export Excel" @onclick="OpenExport"
                     disabled="@(isLoading || routeCustomers.Count == 0)">
                 <i class="ph ph-microsoft-excel-logo" aria-hidden="true"></i>
                 <span>Export Excel</span>
@@ -63,11 +63,21 @@
         </div>
     }
 
-    <section class="ops-panel">
-        <div class="ops-panel-head">
+    <section class="ops-panel ops-rc-filter">
+        <div class="ops-panel-head nmb-wide">
             <h2><i class="ph ph-signpost" aria-hidden="true"></i>Filter</h2>
         </div>
-        <div class="ops-filters">
+
+        <NocturneFilterSheet Title="Filter route customers" ApplyText="Show customers" @bind-Open="filtersOpen"
+                             ActiveCount="ActiveFilterCount" Busy="isLoading" OnClear="ClearFilters">
+        <Lead>
+            <div class="nfs-search">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
+                <input class="nfs-search-input" type="search" placeholder="Customer or phone"
+                       aria-label="Search route customers" @bind="searchTerm" @bind:event="oninput" />
+            </div>
+        </Lead>
+        <ChildContent>        <div class="ops-filters">
             <div class="ops-field">
                 <label class="ops-label" for="rc-route">Route</label>
                 <NocturneSelect Id="rc-route" Class="nsel-block" Options="RouteFilterOptions"
@@ -91,7 +101,7 @@
                                 @bind-Value="activityFilter" Caption="Filter by trading activity"
                                 AriaLabel="Filter by trading activity" Disabled="@(tradingFailed)" />
             </div>
-            <div class="ops-field">
+            <div class="ops-field nmb-wide">
                 <label class="ops-label" for="rc-search">Search</label>
                 <div class="ops-search">
                     <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
@@ -117,6 +127,8 @@
                 Active means at least one sale from @WindowStart.ToString("dd MMM yyyy") to today. The last sale is all time.
             </span>
         </div>
+        </ChildContent>
+        </NocturneFilterSheet>
     </section>
 
     @if (tradingFailed)
@@ -130,7 +142,7 @@
     }
     else if (!isLoading && string.IsNullOrWhiteSpace(errorMessage) && routeCustomers.Count > 0)
     {
-        <section class="ops-figures ops-rc-figures" aria-label="Trading activity">
+        <section class="ops-figures ops-rc-figures nmb-chips" aria-label="Trading activity">
             @foreach (var figure in ActivityFigures())
             {
                 var on = ParsedActivityFilter == figure.Filter;
@@ -211,7 +223,7 @@
                     </div>
 
                     <div class="ops-scroll">
-                        <table class="ops-table">
+                        <table class="ops-table nmb-list">
                             <thead>
                                 <tr>
                                     <th>Customer</th>
@@ -238,12 +250,12 @@
                                     var trading = GetTrading(customer);
 
                                     <tr>
-                                        <td>
+                                        <td class="nmb-title">
                                             @* The name is the way in to the customer's history. It is a
                                                link rather than a row click so it can be opened in a new
                                                tab, and so the edit and delete buttons in the last column
                                                stay unambiguous. *@
-                                            <a class="ops-link ops-name" href="@($"/route-customers/{customer.Id}/sales")">
+                                            <a class="ops-link ops-name nmb-opens" href="@($"/route-customers/{customer.Id}/sales")">
                                                 @DisplayName(customer)
                                             </a>
                                             @if (!customer.IsActive)
@@ -258,7 +270,7 @@
                                                 <div class="ops-sub">VAT @customer.VatNumber</div>
                                             }
                                         </td>
-                                        <td><span class="ops-code">@customer.Code</span></td>
+                                        <td class="nmb-ref"><span class="ops-code">@customer.Code</span></td>
                                         <td>
                                             <div>@(string.IsNullOrWhiteSpace(customer.Phone) ? "—" : customer.Phone)</div>
                                             <div class="ops-sub">
@@ -266,7 +278,7 @@
                                             </div>
                                         </td>
                                         <td>@(string.IsNullOrWhiteSpace(customer.Address) ? "—" : customer.Address)</td>
-                                        <td class="ops-mid">
+                                        <td class="ops-mid nmb-when nmb-kv" data-label="Sales">
                                             @if (isLoadingTrading)
                                             {
                                                 <span class="ops-sub">&hellip;</span>
@@ -282,7 +294,7 @@
                                                 <span>@trading.SaleCount</span>
                                             }
                                         </td>
-                                        <td>
+                                        <td class="nmb-note">
                                             @if (trading?.LastSaleAt is { } lastSale)
                                             {
                                                 <div>@lastSale.ToString("dd MMM yyyy")</div>
@@ -299,7 +311,7 @@
                                                 <span class="ops-sub">&mdash;</span>
                                             }
                                         </td>
-                                        <td>
+                                        <td class="nmb-state">
                                             @if (trading is not null)
                                             {
                                                 var state = RouteCustomerActivity.Classify(trading, windowDays);
@@ -320,7 +332,7 @@
                                                     ? "System" : customer.CreatedByUserName)
                                             </div>
                                         </td>
-                                        <td class="ops-mid">
+                                        <td class="ops-mid ops-rc-act">
                                             <div class="ops-rc-actions">
                                                 <button type="button" class="ops-icon-btn" title="Edit"
                                                         aria-label="@($"Edit {customer.Name}")"
@@ -333,7 +345,7 @@
                                                        edits and restores route customers here; the removal would be refused. *@
                                                     <AuthorizeView Roles="Admin" Context="deleteCustomerAccess">
                                                         <Authorized>
-                                                            <button type="button" class="ops-icon-btn ops-icon-btn-danger" title="Remove from the vans"
+                                                            <button type="button" class="ops-icon-btn ops-icon-btn-danger nmb-wide" title="Remove from the vans"
                                                                     aria-label="@($"Remove {customer.Name} from the vans")"
                                                                     @onclick="() => PromptDelete(customer)">
                                                                 <i class="ph ph-trash" aria-hidden="true"></i>
@@ -376,8 +388,8 @@
    header for why they carry `.ops-overlay` themselves. *@
 @if (editModel is not null)
 {
-    <div class="ops-overlay ops-overlay-center" @onclick="CloseEditModal">
-        <div class="ops-dialog ops-dialog-wide" role="dialog" aria-modal="true" aria-label="Edit route customer"
+    <div class="ops-overlay ops-overlay-center nmb-overlay" @onclick="CloseEditModal">
+        <div class="ops-dialog ops-dialog-wide nmb-drawer" role="dialog" aria-modal="true" aria-label="Edit route customer"
              @onclick:stopPropagation="true">
             <div class="ops-dialog-head">
                 <h2>Edit route customer</h2>
@@ -387,7 +399,7 @@
             </div>
 
             <form @onsubmit="SaveRouteCustomerAsync" @onsubmit:preventDefault="true">
-                <div class="ops-dialog-body">
+                <div class="ops-dialog-body nmb-drawer-body">
                     @if (!string.IsNullOrWhiteSpace(editErrorMessage))
                     {
                         <div class="ops-msg ops-fam-bad" role="alert">
@@ -453,12 +465,21 @@
                                       @bind="editModel.Address" @bind:event="oninput"></textarea>
                         </div>
                     </div>
+
+                    @* In the row on a desktop; a phone's row has room for the one button. *@
+                    @if (EditingCustomer is { IsActive: true } editing)
+                    {
+                        <AuthorizeView Roles="Admin" Context="removeAccess">
+                            <button type="button" class="ops-btn ops-btn-danger ops-rc-remove nmb-only" disabled="@isSaving"
+                                    @onclick="() => RemoveFromEdit(editing)">Remove from the vans</button>
+                        </AuthorizeView>
+                    }
                 </div>
 
-                <div class="ops-dialog-foot">
-                    <button type="button" class="ops-btn ops-btn-ghost" @onclick="CloseEditModal"
+                <div class="ops-dialog-foot nmb-drawer-foot">
+                    <button type="button" class="ops-btn ops-btn-ghost nmb-wide" @onclick="CloseEditModal"
                             disabled="@isSaving">Cancel</button>
-                    <button type="submit" class="ops-btn ops-btn-primary" disabled="@isSaving">
+                    <button type="submit" class="ops-btn ops-btn-primary nmb-cta" disabled="@isSaving">
                         @if (isSaving)
                         {
                             <span class="ops-spin"></span>
@@ -478,7 +499,7 @@
 
 @if (customerPendingDelete is not null)
 {
-    <div class="ops-overlay ops-overlay-center" @onclick="CancelDelete">
+    <div class="ops-overlay ops-overlay-center nmb-overlay" @onclick="CancelDelete">
         <div class="ops-dialog" role="dialog" aria-modal="true" aria-label="Remove route customer"
              @onclick:stopPropagation="true">
             <div class="ops-dialog-head">
@@ -515,7 +536,7 @@
                 </p>
             </div>
 
-            <div class="ops-dialog-foot">
+            <div class="ops-dialog-foot nmb-dialog-foot">
                 <button type="button" class="ops-btn ops-btn-ghost" @onclick="CancelDelete"
                         disabled="@isDeleting">Cancel</button>
                 <button type="button" class="ops-btn ops-btn-danger" @onclick="DeleteRouteCustomerAsync"
@@ -538,8 +559,8 @@
 
 @if (showExport)
 {
-    <div class="ops-overlay ops-overlay-center" @onclick="CloseExport">
-        <div class="ops-dialog ops-dialog-wide" role="dialog" aria-modal="true" aria-labelledby="rc-export-title"
+    <div class="ops-overlay ops-overlay-center nmb-overlay" @onclick="CloseExport">
+        <div class="ops-dialog ops-dialog-wide nmb-drawer" role="dialog" aria-modal="true" aria-labelledby="rc-export-title"
              @onclick:stopPropagation="true">
             <div class="ops-dialog-head">
                 <h2 id="rc-export-title">Export route customer activity</h2>
@@ -548,7 +569,7 @@
                 </button>
             </div>
 
-            <div class="ops-dialog-body ops-rc-export">
+            <div class="ops-dialog-body ops-rc-export nmb-drawer-body">
                 @if (!string.IsNullOrWhiteSpace(exportError))
                 {
                     <div class="ops-msg ops-fam-bad" role="alert">
@@ -620,11 +641,11 @@
                 </fieldset>
             </div>
 
-            <div class="ops-dialog-foot">
-                <span class="ops-rc-filename ops-code">@ExportFileName()</span>
-                <button type="button" class="ops-btn ops-btn-ghost" @onclick="CloseExport"
+            <div class="ops-dialog-foot nmb-drawer-foot">
+                <span class="ops-rc-filename ops-code nmb-wide">@ExportFileName()</span>
+                <button type="button" class="ops-btn ops-btn-ghost nmb-wide" @onclick="CloseExport"
                         disabled="@isExporting">Cancel</button>
-                <button type="button" class="ops-btn ops-btn-primary" @onclick="ExportAsync"
+                <button type="button" class="ops-btn ops-btn-primary nmb-cta" @onclick="ExportAsync"
                         disabled="@(isExporting || isLoadingTrading || exportSheets == RouteCustomerActivitySheets.None)">
                     @if (isExporting)
                     {
@@ -670,6 +691,31 @@
     private string? deleteErrorMessage;
     private bool isDeleting;
     private int? restoringCustomerId;
+
+    /// <summary>On a phone, whether the filters are up over the list.</summary>
+    private bool filtersOpen;
+
+    private int ActiveFilterCount =>
+        (string.IsNullOrEmpty(selectedRouteCode) ? 0 : 1)
+        + (statusFilter == ActiveStatusFilter ? 0 : 1)
+        + (ParsedActivityFilter == RouteCustomerActivityFilter.All ? 0 : 1);
+
+    private void ClearFilters()
+    {
+        selectedRouteCode = null;
+        statusFilter = ActiveStatusFilter;
+        activityFilter = AllActivityFilter;
+        searchTerm = null;
+    }
+
+    private RouteCustomerModel? EditingCustomer =>
+        routeCustomers.FirstOrDefault(customer => customer.Id == editingCustomerId);
+
+    private void RemoveFromEdit(RouteCustomerModel customer)
+    {
+        CloseEditModal();
+        PromptDelete(customer);
+    }
 
     /// <summary>
     /// Which status the list is showing. Defaults to the active customers, which is the page as it

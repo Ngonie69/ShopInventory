@@ -73,6 +73,10 @@ public partial class VanSalesCreditNotes : ComponentBase, IDisposable
     private string? stateFilter;
     private int page = 1;
 
+    /// <summary>On a phone, whether the filter sheet is up and whether the totals are unfolded.</summary>
+    private bool filtersOpen;
+    private bool showTotals;
+
     private bool isLoading = true;
     private bool isExporting;
     private string? loadError;
@@ -138,6 +142,18 @@ public partial class VanSalesCreditNotes : ComponentBase, IDisposable
     {
         disposeCts.Cancel();
         disposeCts.Dispose();
+    }
+
+    private int ActiveFilterCount =>
+        (period == PeriodMonth ? 0 : 1) + (originFilter is null ? 0 : 1) + (showCancelled ? 1 : 0);
+
+    /// <summary>Back to the period the page opens on, with everything the sheet holds taken off.</summary>
+    private Task ClearFiltersAsync()
+    {
+        originFilter = null;
+        showCancelled = false;
+
+        return SetPeriodAsync(PeriodMonth);
     }
 
     private Task ApplyAsync()

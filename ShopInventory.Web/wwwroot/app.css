@@ -8819,9 +8819,10 @@ html.dark-theme {
         -webkit-overflow-scrolling: touch;
     }
 
-    /* Common page padding reduction */
-    [class$="-page"],
-    [class*="-page "] {
+    /* Common page padding reduction. Not for nmb-page: that is no wrapper of the old kind, only
+       the mark of a page with a phone layout, which on a tablet keeps its own padding. */
+    [class$="-page"]:where(:not(.nmb-page)),
+    [class*="-page "]:where(:not(.nmb-page)) {
         padding: 1rem !important;
     }
 
@@ -8892,9 +8893,15 @@ html.dark-theme {
     }
 
     /* All page wrappers: tighter padding */
-    [class$="-page"],
-    [class*="-page "] {
+    [class$="-page"]:where(:not(.nmb-page)),
+    [class*="-page "]:where(:not(.nmb-page)) {
         padding: 0.75rem !important;
+    }
+
+    @media (max-width: 699.98px) {
+        .nmb-page {
+            padding: 0.75rem !important;
+        }
     }
 
     /* Stat cards: tighter */

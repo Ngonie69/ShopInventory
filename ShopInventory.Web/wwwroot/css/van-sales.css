@@ -7844,3 +7844,590 @@
     font-size: 13px;
     color: var(--vs-mute);
 }
+
+/* ==========================================================================
+   On a phone
+
+   The shared pieces (nmb-*) are in nocturne-mobile.css, which lists them. What is
+   here is what these pages have of their own. The block under `.vs.nmb-page` is for
+   every page on this chrome that opts in; the ones after it are a page each.
+   ========================================================================== */
+
+@media (max-width: 699.98px) {
+
+    .vs.nmb-page {
+        padding-top: 0;
+        padding-bottom: 24px;
+    }
+
+    /* Clear of the pinned action. */
+    .vs.nmb-page:has(.nmb-actionbar) {
+        padding-bottom: 92px;
+    }
+
+    .vs.nmb-page .vs-head {
+        flex-flow: row wrap;
+        align-items: center;
+        gap: 8px 12px;
+        margin-bottom: 12px;
+    }
+
+    .vs.nmb-page .vs-field {
+        height: 44px;
+        font-size: 16px;
+    }
+
+    .vs.nmb-page .vs-filter-label {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--vs-mute-2);
+    }
+
+    .vs.nmb-page .vs-filters {
+        padding: 12px 14px;
+        margin-bottom: 12px;
+    }
+
+    .vs.nmb-page .vs-table-wrap {
+        overflow: visible;
+    }
+
+    .vs.nmb-page .vs-summary,
+    .vs.nmb-page .vsc-kpis {
+        margin-bottom: 12px;
+    }
+
+    .vs.nmb-page .vs-summary-value {
+        font-size: 20px;
+    }
+
+    .vs.nmb-page .vs-summary-label {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--vs-mute-2);
+    }
+
+    /* ── Routes ──────────────────────────────────────────────────────── */
+
+    /* One form at a time: the page's own action goes while a route is being
+       added or is open over it. */
+    .vs.nmb-page:has(:is(.vsr-new, .vsr-drawer)) .vs-head .nmb-actionbar {
+        display: none;
+    }
+
+    .vs.nmb-page .vsr-stats {
+        gap: 4px 16px;
+        margin-bottom: 12px;
+        padding: 10px 0;
+    }
+
+    .vs.nmb-page .vsr-stat {
+        gap: 5px;
+    }
+
+    .vs.nmb-page .vsr-stat-n {
+        font-size: 16px;
+        font-weight: 600;
+    }
+
+    .vs.nmb-page .vsr-note {
+        margin: 0;
+    }
+
+    .vs.nmb-page .vsr-search {
+        flex: 1 1 100%;
+    }
+
+    .vs.nmb-page .vsr-seg {
+        flex: 1 1 100%;
+        padding: 0;
+        box-shadow: none;
+    }
+
+    .vs.nmb-page .vsr-seg-opt {
+        padding: 0 14px;
+        border: 1px solid var(--vs-field-edge);
+        background-color: var(--vs-surface);
+    }
+
+    .vs.nmb-page .vsr-seg-opt.is-on {
+        border-color: var(--vs-accent);
+        box-shadow: none;
+    }
+
+    .vs.nmb-page .vsr-panel {
+        padding: 16px;
+    }
+
+    .vs.nmb-page .vsr-list {
+        overflow: visible;
+    }
+
+    .vs.nmb-page .vsr-inner {
+        min-width: 0;
+    }
+
+    .vs.nmb-page .vsr-colhead {
+        display: none;
+    }
+
+    .vs.nmb-page .vsr-grouphead {
+        padding: 14px 14px 4px;
+    }
+
+    /* The name and its stops, the truck and the way in, then the week. */
+    .vs.nmb-page .vsr-row {
+        position: relative;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 8px 12px;
+        padding: 12px 14px;
+    }
+
+    .vs.nmb-page .vsr-row .vsr-stopcount {
+        grid-area: 1 / 2;
+        justify-content: flex-end;
+        align-self: start;
+    }
+
+    .vs.nmb-page .vsr-sub {
+        font-size: 13px;
+    }
+
+    .vs.nmb-page .vsr-strip {
+        grid-area: 2 / 1;
+    }
+
+    .vs.nmb-page .vsr-strip-cell {
+        width: 32px;
+    }
+
+    .vs.nmb-page .vsr-strip-l {
+        font-size: 11px;
+        color: var(--vs-mute-3);
+    }
+
+    .vs.nmb-page .vsr-truck {
+        grid-area: 2 / 2;
+        justify-content: flex-end;
+        font-size: 13px;
+    }
+
+    /* The Schedule button is the row: drawn as nothing, stretched over all of it. */
+    .vs.nmb-page .vsr-rowacts {
+        position: static;
+        display: contents;
+    }
+
+    .vs.nmb-page .vsr-rowacts .vsr-opens.vsr-opens {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        color: transparent;
+    }
+
+    .vs.nmb-page .vsr-rowacts .vsr-opens i {
+        display: none;
+    }
+
+    .vs.nmb-page .vsr-rowacts .vsr-opens:active {
+        background: var(--noct-press);
+    }
+
+    .vs.nmb-page .vsr-rowacts .vsr-opens:focus-visible {
+        outline: 2px solid var(--vs-accent);
+        outline-offset: -2px;
+    }
+
+    /* An open route is a screen of its own. Its heading comes first, above the
+       form that sits over the schedule on a desktop. */
+    .vs.nmb-page .vsr-drawer.nmb-side.is-open.is-open {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        box-shadow: none;
+    }
+
+    .vs.nmb-page .vsr-drawer > * {
+        flex: none;
+        margin: 0 16px;
+    }
+
+    .vs.nmb-page .vsr-drawer > .vsr-drawer-head {
+        position: sticky;
+        top: 0;
+        z-index: 3;
+        order: -1;
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+        padding: 6px 16px;
+        border-bottom: 1px solid var(--vs-divider);
+        background: var(--vs-bg);
+    }
+
+    .vs.nmb-page .vsr-drawer-title.vsr-drawer-title {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 17px;
+        font-weight: 600;
+    }
+
+    .vs.nmb-page .vsr-drawer-meta {
+        display: none;
+    }
+
+    .vs.nmb-page .vsr-drawer-close {
+        margin-left: 0;
+    }
+
+    /* While its details are being changed, the schedule waits. */
+    .vs.nmb-page .vsr-drawer:has(.vsr-edit) > :is(.vsr-stop-form, .vsr-lane) {
+        display: none;
+    }
+
+    .vs.nmb-page .vsr-drawer:has(.vsr-edit) {
+        padding-bottom: 92px;
+    }
+
+    .vs.nmb-page .vsr-edit .nmb-actionbar {
+        z-index: 4;
+    }
+
+    .vs.nmb-page .vsr-form,
+    .vs.nmb-page .vsr-form-stop {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+    .vs.nmb-page .vsr-form > .vs-actions,
+    .vs.nmb-page .vsr-form-stop > :first-child,
+    .vs.nmb-page .vsr-form-stop > .vs-actions {
+        grid-column: 1 / -1;
+    }
+
+    .vs.nmb-page .vsr-form .vs-btn,
+    .vs.nmb-page .vsr-form-stop .vs-btn,
+    .vs.nmb-page .vsr-delete .vs-btn {
+        flex: 1;
+        justify-content: center;
+    }
+
+    .vs.nmb-page .vsr-stop-form.is-aimed {
+        position: sticky;
+        top: 57px;
+        z-index: 2;
+        border-color: var(--vs-accent);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+    }
+
+    .vs.nmb-page .vsr-check {
+        align-items: flex-start;
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+    .vs.nmb-page .vsr-check input[type="checkbox"] {
+        width: 22px;
+        height: 22px;
+    }
+
+    .vs.nmb-page .vsr-lane {
+        gap: 8px;
+        padding: 12px 0;
+    }
+
+    .vs.nmb-page .vsr-lane-stops {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* The area over its four buttons, each a finger wide. */
+    .vs.nmb-page .vsr-stop {
+        grid-template-columns: 22px minmax(0, 1fr);
+        gap: 0 6px;
+        padding: 4px 6px 4px 8px;
+    }
+
+    .vs.nmb-page .vsr-stop-name {
+        height: 44px;
+        font-size: 16px;
+    }
+
+    .vs.nmb-page .vsr-stop-acts {
+        grid-column: 2;
+        justify-content: space-between;
+    }
+
+    .vs.nmb-page .vsr-icon {
+        width: 56px;
+        height: 44px;
+        font-size: 17px;
+        color: var(--vs-mute);
+    }
+
+    .vs.nmb-page .vsr-icon-on {
+        color: var(--vs-accent);
+    }
+
+    .vs.nmb-page .vsr-lane-empty {
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+    /* ── Targets ─────────────────────────────────────────────────────── */
+
+    .vs.nmb-page .vtg-bar {
+        justify-content: center;
+        gap: 6px 12px;
+    }
+
+    .vs.nmb-page .vtg-month {
+        flex: 1 1 100%;
+        flex-wrap: wrap;
+        justify-content: space-between;
+    }
+
+    .vs.nmb-page .vtg-month > .vs-btn:not(.vtg-step) {
+        flex: 1 1 100%;
+        justify-content: center;
+    }
+
+    .vs.nmb-page .vtg-step {
+        width: 44px;
+    }
+
+    .vs.nmb-page.vtg .vs-summary > :first-child {
+        grid-column: 1 / -1;
+    }
+
+    .vs.nmb-page .vtg-table > tbody > tr {
+        --nmb-cols: 2;
+        background: none;
+    }
+
+    .vs.nmb-page .vtg-table > tfoot > tr {
+        --nmb-cols: 2;
+    }
+
+    .vs.nmb-page .vtg-table .vtg-changed {
+        background: rgba(var(--vs-warn-rgb), .07);
+    }
+
+    .vs.nmb-page .vtg-table .vtg-changed td {
+        background: none;
+    }
+
+    .vs.nmb-page .vtg-table .vtg-input {
+        width: 136px;
+        height: 44px;
+        font-size: 16px;
+    }
+
+    .vs.nmb-page .vtg-table tfoot .vtg-total td {
+        padding: 0;
+        border: 0;
+    }
+
+    .vs.nmb-page .vtg-table .vtg-meta {
+        font-weight: 400;
+    }
+
+    .vs.nmb-page .vtg-table .vtg-meta br {
+        display: none;
+    }
+
+    .vs.nmb-page .vtg-table .vtg-meta.nmb-state:empty {
+        display: none;
+    }
+
+    .vs.nmb-page .vtg-actions > .vs-btn {
+        flex: 1 1 100%;
+        justify-content: center;
+    }
+
+    /* ── Fleet ───────────────────────────────────────────────────────── */
+
+    .vs.vsf.nmb-page .vs-filters > .row {
+        --bs-gutter-x: 10px;
+        --bs-gutter-y: 10px;
+    }
+
+    .vs.vsf.nmb-page .vs-filters > .row > :nth-child(-n + 2) {
+        flex: 0 0 50%;
+        width: 50%;
+    }
+
+    .vs.vsf.nmb-page .vs-filters .vs-btn {
+        flex: 1;
+        justify-content: center;
+    }
+
+    .vs.vsf.nmb-page .vsc-kpi {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 0 7px;
+        align-items: baseline;
+    }
+
+    .vs.vsf.nmb-page .vsc-kpi-mark {
+        display: none;
+    }
+
+    .vs.vsf.nmb-page .vsc-kpi-n {
+        font-size: 18px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .vs.vsf.nmb-page .vsc-kpi-l {
+        font-size: 13px;
+        color: var(--vs-mute-2);
+    }
+
+    .vs.vsf.nmb-page .vsc-kpi-sub {
+        grid-column: 1 / -1;
+        font-size: 12px;
+        color: var(--vs-mute-3);
+    }
+
+    .vs.vsf.nmb-page .vsc-sheet,
+    .vs.vsf.nmb-page .vsf-days {
+        overflow: visible;
+    }
+
+    .vs.vsf.nmb-page :is(.vsf-cols, .vsf-day-cols) {
+        display: none;
+    }
+
+    .vs.vsf.nmb-page .vsc-detail {
+        min-width: 0;
+        padding: 0;
+    }
+
+    /* A vehicle, and a day of one: what it is, then its figures three to a line. */
+    .vs.vsf.nmb-page :is(.vsf-track, .vsf-day-track) {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px 12px;
+        align-items: start;
+        min-width: 0;
+        padding: 12px 14px;
+    }
+
+    .vs.vsf.nmb-page .vsf-track {
+        position: relative;
+    }
+
+    .vs.vsf.nmb-page :is(.vsf-track, .vsf-day-track) > .vsc-cell {
+        grid-column: 1 / -1;
+    }
+
+    .vs.vsf.nmb-page .vsf-track > .vsc-cell:first-child {
+        padding-right: 28px;
+    }
+
+    .vs.vsf.nmb-page .vsc-name {
+        font-size: 15px;
+        font-weight: 600;
+    }
+
+    .vs.vsf.nmb-page :is(.vsc-where, .vsf-account, .vsf-rep, .vsf-times) {
+        font-size: 13px;
+        color: var(--vs-mute-2);
+    }
+
+    .vs.vsf.nmb-page .vsc-caret {
+        position: absolute;
+        top: 10px;
+        right: 14px;
+        font-size: 20px;
+        line-height: 1;
+    }
+
+    .vs.vsf.nmb-page .vsf-num {
+        text-align: left;
+        font-size: 14px;
+    }
+
+    .vs.vsf.nmb-page .vsf-num::before {
+        content: attr(data-label);
+        display: block;
+        font-size: 12px;
+        font-style: normal;
+        color: var(--vs-mute-3);
+    }
+
+    .vs.vsf.nmb-page .vsc-sub {
+        font-size: 12px;
+        white-space: normal;
+        color: var(--vs-mute-3);
+    }
+
+    .vs.vsf.nmb-page .vsc-sub.vsc-flagged {
+        color: var(--vs-flag);
+    }
+
+    /* Closed, a vehicle shows how far it went and what it took, and anything that
+       wants a look. Open, all eight. */
+    .vs.vsf.nmb-page .vsc-rowbtn[aria-expanded="false"] .vsf-num:not([data-label="Days out"], [data-label="Km"], [data-label="Sales"], .vsc-flagged) {
+        display: none;
+    }
+
+    .vs.vsf.nmb-page .vsf-link {
+        gap: 10px;
+        padding: 12px 14px;
+    }
+
+    .vs.vsf.nmb-page .vsf-link-field {
+        min-width: 0;
+    }
+
+    .vs.vsf.nmb-page .vsf-link-note {
+        flex-basis: 100%;
+        font-size: 13px;
+    }
+
+    .vs.vsf.nmb-page .vsf-day > .vsf-times {
+        grid-column: 1 / -1;
+    }
+
+    .vs.vsf.nmb-page .vsf-day .vsc-day {
+        display: inline;
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--vs-ink);
+    }
+
+    .vs.vsf.nmb-page .vsf-day .vsc-cell .vsc-sub {
+        display: inline;
+        margin-left: 6px;
+    }
+
+    /* Nothing was read for the day, and it says so: no row of dashes under it. */
+    .vs.vsf.nmb-page .vsf-day-silent > :not(:first-child) {
+        display: none;
+    }
+}
+
+/* The narrowest phones: a date needs a line to itself, and the truck its room. */
+@media (max-width: 359.98px) {
+
+    .vs.vsf.nmb-page .vs-filters > .row > :nth-child(-n + 2) {
+        grid-column: 1 / -1;
+        flex: 1 1 100%;
+        width: 100%;
+        max-width: none;
+    }
+
+    .vs.nmb-page .vsr-truck > i {
+        display: none;
+    }
+}

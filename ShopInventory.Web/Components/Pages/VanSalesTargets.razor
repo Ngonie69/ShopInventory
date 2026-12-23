@@ -14,13 +14,13 @@
 
    Carried by the `vtg-` block in wwwroot/css/van-sales.css on the shared `vs-` chrome. *@
 
-<div class="vs vtg">
+<div class="vs vtg nmb-page">
 
     <div class="vs-head vsk-head">
         <div>
             <div class="vsk-crumb">Van sales / Targets</div>
             <h2 class="vs-title">Sales targets</h2>
-            <p class="vs-subtitle">
+            <p class="vs-subtitle nmb-wide">
                 What each truck is expected to sell in a month, with VAT. Each month keeps its own figures, so
                 changing December does not change November. A truck with no target for a month is held to its
                 daily target on <a class="vtg-link" href="/van-sales/routes">Routes</a> times the month's
@@ -79,7 +79,7 @@
     }
     else if (targets is not null)
     {
-        <div class="vs-summary" id="vtg-kpis">
+        <div class="vs-summary nmb-stats" id="vtg-kpis">
             <div class="vs-summary-cell">
                 <div class="vs-summary-value">@Money(DraftTotal)</div>
                 <div class="vs-summary-label">Month target with VAT · @Money(BeforeVat(DraftTotal)) before VAT</div>
@@ -104,7 +104,7 @@
         else
         {
             <div class="vs-table-wrap">
-                <table class="vs-table vtg-table" id="vtg-table">
+                <table class="vs-table vtg-table nmb-list nmb-figures" id="vtg-table">
                     <thead>
                         <tr>
                             <th>Truck</th>
@@ -121,29 +121,29 @@
                         {
                             var current = row;
                             <tr class="@(current.IsChanged ? "vtg-changed" : null) @(current.IsLive ? null : "vtg-retired")" data-route="@current.RouteId">
-                                <td>
+                                <td class="nmb-title">
                                     <div class="vs-primary">@current.Name</div>
                                     <div class="vtg-meta">@current.Code@(string.IsNullOrWhiteSpace(current.Territory) ? null : $" · {current.Territory}")@(current.IsLive ? null : " · retired")</div>
                                 </td>
-                                <td class="vs-num">@Money(current.DailySalesTarget)</td>
-                                <td class="vs-num vtg-fallback">@Money(current.FromDailyTarget)</td>
-                                <td class="vs-num">
+                                <td class="vs-num nmb-kv" data-label="Daily target">@Money(current.DailySalesTarget)</td>
+                                <td class="vs-num vtg-fallback nmb-kv" data-label="From daily target">@Money(current.FromDailyTarget)</td>
+                                <td class="vs-num nmb-figure">
                                     <input class="vs-field vtg-input" type="number" min="0" step="100" inputmode="decimal"
                                            aria-label="@current.Name month target with VAT"
                                            placeholder="@(current.FromDailyTarget is { } fallback ? fallback.ToString("0", Invariant) : "No target")"
                                            value="@(current.Draft?.ToString("0.##", Invariant))"
                                            @oninput="e => current.Read(e.Value?.ToString())" disabled="@isSaving" />
                                 </td>
-                                <td class="vs-num">@Money(BeforeVat(current.Effective))</td>
-                                <td class="vs-num">@Money(current.Effective is { } owed && targets.WorkingDays > 0 ? owed / targets.WorkingDays : null)</td>
-                                <td class="vtg-meta">
+                                <td class="vs-num nmb-kv" data-label="Before VAT">@Money(BeforeVat(current.Effective))</td>
+                                <td class="vs-num nmb-kv" data-label="Per working day">@Money(current.Effective is { } owed && targets.WorkingDays > 0 ? owed / targets.WorkingDays : null)</td>
+                                <td class="vtg-meta nmb-state">
                                     @if (current.IsChanged)
                                     {
                                         <span class="vs-chip vs-chip-warn">Not saved</span>
                                     }
                                     else if (current.UpdatedByName is not null)
                                     {
-                                        @current.UpdatedByName<br />@Stamp(current.UpdatedAtUtc)
+                                        @current.UpdatedByName<br /><span class="nmb-only"> · </span>@Stamp(current.UpdatedAtUtc)
                                     }
                                     else if (current.Saved is null)
                                     {
@@ -155,12 +155,12 @@
                     </tbody>
                     <tfoot>
                         <tr class="vtg-total">
-                            <td>All live trucks</td>
-                            <td class="vs-num">@Money(SumOrNull(rows.Where(row => row.IsLive).Select(row => row.DailySalesTarget)))</td>
-                            <td class="vs-num">@Money(SumOrNull(rows.Where(row => row.IsLive).Select(row => row.FromDailyTarget)))</td>
-                            <td class="vs-num">@Money(DraftTotal)</td>
-                            <td class="vs-num">@Money(BeforeVat(DraftTotal))</td>
-                            <td class="vs-num">@Money(DraftTotal is { } total2 && targets.WorkingDays > 0 ? total2 / targets.WorkingDays : null)</td>
+                            <td class="nmb-title">All live trucks</td>
+                            <td class="vs-num nmb-kv" data-label="Daily target">@Money(SumOrNull(rows.Where(row => row.IsLive).Select(row => row.DailySalesTarget)))</td>
+                            <td class="vs-num nmb-kv" data-label="From daily target">@Money(SumOrNull(rows.Where(row => row.IsLive).Select(row => row.FromDailyTarget)))</td>
+                            <td class="vs-num nmb-figure">@Money(DraftTotal)</td>
+                            <td class="vs-num nmb-kv" data-label="Before VAT">@Money(BeforeVat(DraftTotal))</td>
+                            <td class="vs-num nmb-kv" data-label="Per working day">@Money(DraftTotal is { } total2 && targets.WorkingDays > 0 ? total2 / targets.WorkingDays : null)</td>
                             <td></td>
                         </tr>
                     </tfoot>
@@ -174,10 +174,12 @@
             </p>
 
             <div class="vs-actions vtg-actions">
-                <button type="button" class="vs-btn vs-btn-accent" id="vtg-save" @onclick="SaveAsync" disabled="@(isSaving || !IsDirty)">
-                    <i class="ph ph-floppy-disk" aria-hidden="true"></i>
-                    @(isSaving ? "Saving…" : $"Save {month.ToString("MMMM", Invariant)}")
-                </button>
+                <div class="nmb-actionbar">
+                    <button type="button" class="vs-btn vs-btn-accent nmb-cta" id="vtg-save" @onclick="SaveAsync" disabled="@(isSaving || !IsDirty)">
+                        <i class="ph ph-floppy-disk" aria-hidden="true"></i>
+                        @(isSaving ? "Saving…" : $"Save {month.ToString("MMMM", Invariant)}")
+                    </button>
+                </div>
                 <button type="button" class="vs-btn" id="vtg-copy" @onclick="CopyPreviousAsync" disabled="@(isSaving || isLoading)">
                     <i class="ph ph-copy" aria-hidden="true"></i>
                     Copy @month.AddMonths(-1).ToString("MMMM", Invariant)'s targets

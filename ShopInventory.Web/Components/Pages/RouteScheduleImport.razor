@@ -18,13 +18,13 @@
    change on the page — a truck, a chosen shop — is checked again, so the totals never describe a
    different set of choices from the one about to be saved. *@
 
-<div class="ops ops-rc ops-rcsi">
+<div class="ops ops-rc ops-rcsi nmb-page">
 
     <div class="ops-hero">
         <div class="ops-hero-text">
-            <div class="ops-kicker">Field capture</div>
+            <div class="ops-kicker nmb-wide">Field capture</div>
             <h1>Calling schedule</h1>
-            <p>
+            <p class="nmb-wide">
                 Upload the route workbook — a sheet per truck, the outlets under each weekday. The names
                 are matched to the shops each van holds, and the days become the shops each truck is
                 due to call on. That is the round the CCR is measured against: shops checked into
@@ -48,7 +48,7 @@
     }
 
     <section class="ops-panel">
-        <div class="ops-panel-head">
+        <div class="ops-panel-head nmb-wide">
             <h2><i class="ph ph-file-xls" aria-hidden="true"></i>Workbook</h2>
         </div>
         <div class="ops-rcsi-upload">
@@ -80,7 +80,7 @@
 
     @if (result is not null && workbook is not null)
     {
-        <div class="ops-figures">
+        <div class="ops-figures ops-rcsi-trucks">
             @foreach (var account in result.Accounts)
             {
                 <div class="ops-figure @(account.ScheduledAfter == 0 ? "ops-fam-warn" : "ops-fam-good")">
@@ -104,33 +104,37 @@
         </div>
 
         <section class="ops-panel">
-            <div class="ops-panel-head">
+            <div class="ops-panel-head nmb-wide">
                 <h2><i class="ph ph-floppy-disk" aria-hidden="true"></i>Save</h2>
             </div>
             <div class="ops-rcsi-upload">
                 @if (confirming)
                 {
-                    <span class="ops-rcsi-confirm">
-                        This replaces the calling days of every shop on @string.Join(", ", SavableAccounts) with the
-                        days above. Shops the workbook does not name are left with none. Past days' CCR is
-                        recalculated against the new schedule.
-                    </span>
-                    <button type="button" class="ops-btn ops-btn-warn" @onclick="SaveAsync" disabled="@IsBusy">
-                        @if (isSaving)
-                        {
-                            <span class="ops-spin"></span>
-                        }
-                        <span>Replace and save</span>
-                    </button>
-                    <button type="button" class="ops-btn ops-btn-ghost" @onclick="() => confirming = false" disabled="@IsBusy">Cancel</button>
+                    <div class="nmb-actionbar">
+                        <span class="ops-rcsi-confirm">
+                            This replaces the calling days of every shop on @string.Join(", ", SavableAccounts) with the
+                            days above. Shops the workbook does not name are left with none. Past days' CCR is
+                            recalculated against the new schedule.
+                        </span>
+                        <button type="button" class="ops-btn ops-btn-warn nmb-cta" @onclick="SaveAsync" disabled="@IsBusy">
+                            @if (isSaving)
+                            {
+                                <span class="ops-spin"></span>
+                            }
+                            <span>Replace and save</span>
+                        </button>
+                        <button type="button" class="ops-btn ops-btn-ghost" @onclick="() => confirming = false" disabled="@IsBusy">Cancel</button>
+                    </div>
                 }
                 else
                 {
-                    <button type="button" class="ops-btn ops-btn-primary" @onclick="() => confirming = true"
-                            disabled="@(IsBusy || SavableAccounts.Count == 0)">
-                        <i class="ph ph-floppy-disk" aria-hidden="true"></i>
-                        <span>Save schedule for @SavableAccounts.Count @(SavableAccounts.Count == 1 ? "truck" : "trucks")</span>
-                    </button>
+                    <div class="nmb-actionbar">
+                        <button type="button" class="ops-btn ops-btn-primary nmb-cta" @onclick="() => confirming = true"
+                                disabled="@(IsBusy || SavableAccounts.Count == 0)">
+                            <i class="ph ph-floppy-disk" aria-hidden="true"></i>
+                            <span>Save schedule for @SavableAccounts.Count @(SavableAccounts.Count == 1 ? "truck" : "trucks")</span>
+                        </button>
+                    </div>
                     <span class="ops-sub">
                         @if (isChecking)
                         {
@@ -145,11 +149,11 @@
             </div>
         </section>
 
-        <div class="ops-tabs" role="tablist">
+        <div class="ops-tabs nmb-chips" role="tablist">
             @foreach (var view in Views)
             {
                 <button type="button" role="tab" class="@($"ops-tab{(view == selectedView ? " is-on" : string.Empty)}")"
-                        aria-selected="@(view == selectedView)" @onclick="() => selectedView = view">
+                        aria-selected="@(view == selectedView ? "true" : "false")" @onclick="() => selectedView = view">
                     <span>@ViewLabel(view)</span>
                     <span class="ops-tab-count">@AllOutlets().Count(outlet => InView(outlet, view)).ToString("N0")</span>
                 </button>
@@ -207,7 +211,7 @@
                     else
                     {
                         <div class="ops-scroll">
-                            <table class="ops-table">
+                            <table class="ops-table nmb-list">
                                 <thead>
                                     <tr>
                                         <th>Day</th>
@@ -221,9 +225,9 @@
                                     @foreach (var outlet in rows)
                                     {
                                         <tr @key="outlet.Ref">
-                                            <td>@outlet.Day.ToString()[..3]</td>
+                                            <td class="nmb-ref">@outlet.Day.ToString()[..3]<span class="nmb-only">, call @outlet.Sequence</span></td>
                                             <td class="ops-num">@outlet.Sequence</td>
-                                            <td>
+                                            <td class="nmb-title">
                                                 <div>@outlet.Name</div>
                                                 <div class="ops-sub">@outlet.Ref</div>
                                             </td>
@@ -246,7 +250,7 @@
                                                     <span class="ops-sub">&mdash;</span>
                                                 }
                                             </td>
-                                            <td>
+                                            <td class="nmb-state">
                                                 <span class="ops-badge @StatusFamily(outlet)">@StatusLabel(outlet)</span>
                                             </td>
                                         </tr>

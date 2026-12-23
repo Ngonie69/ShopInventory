@@ -38,12 +38,12 @@
      account linked shows a dash, never 0.00 — a van nobody has mapped has not
      sold nothing. *@
 
-<div class="vs">
+<div class="vs vsf nmb-page">
 
     <div class="vs-head">
         <div>
             <h2 class="vs-title">Fleet</h2>
-            <p class="vs-subtitle">
+            <p class="vs-subtitle nmb-wide">
                 One row per vehicle — what it did over the period, and the van account its
                 takings belong to. Open a row for its day-by-day record.
             </p>
@@ -103,7 +103,7 @@
     }
     else
     {
-        <div class="vsc-kpis">
+        <div class="vsc-kpis nmb-stats">
             <div class="vsc-kpi">
                 <div class="vsc-kpi-mark"></div>
                 <div class="vsc-kpi-n">@Vehicles.Count</div>
@@ -168,7 +168,7 @@
                 var isOpen = key == openVehicle;
 
                 <div @key="key">
-                    <button type="button" class="vsc-rowbtn" aria-expanded="@isOpen"
+                    <button type="button" class="vsc-rowbtn" aria-expanded="@(isOpen ? "true" : "false")"
                             @onclick="() => ToggleVehicle(key)">
                         <span class="vsf-track vsc-row @(vehicle.NeverReported ? "vsc-row-flagged" : "")">
 
@@ -193,12 +193,12 @@
                                 </span>
                             </span>
 
-                            <span class="vs-right vsf-num">
+                            <span class="vs-right vsf-num" data-label="Days out">
                                 @vehicle.DaysMoved
                                 <span class="vsc-sub">of @(vehicle.DaysWithData + vehicle.DaysSilent)</span>
                             </span>
 
-                            <span class="vs-right vsf-num">
+                            <span class="vs-right vsf-num" data-label="Km">
                                 @(vehicle.TotalDistanceKm > 0 ? vehicle.TotalDistanceKm.ToString("N0") : "—")
                                 @if (vehicle.AverageDistanceKm is { } average)
                                 {
@@ -206,20 +206,20 @@
                                 }
                             </span>
 
-                            <span class="vs-right vsf-num">@Hours(vehicle.TotalDrivingMinutes)</span>
+                            <span class="vs-right vsf-num" data-label="Driving">@Hours(vehicle.TotalDrivingMinutes)</span>
 
-                            <span class="vs-right vsf-num @Ink(vehicle.IdleShare > 0.5)">
+                            <span class="vs-right vsf-num @Ink(vehicle.IdleShare > 0.5)" data-label="Idle">
                                 @(vehicle.IdleShare is { } idle ? idle.ToString("P0") : "—")
                             </span>
 
-                            <span class="vs-right vsf-num">@Money(vehicle)</span>
+                            <span class="vs-right vsf-num" data-label="Sales">@Money(vehicle)</span>
 
-                            <span class="vs-right vsf-num">
+                            <span class="vs-right vsf-num" data-label="Km / sale">
                                 @(vehicle.KmPerSale is { } perSale ? perSale.ToString("N1") : "—")
                             </span>
 
-                            @RenderCell(FleetAuditCells.VehicleFuel(vehicle))
-                            @RenderCell(FleetAuditCells.VehicleColdChain(vehicle))
+                            @RenderCell("Fuel", FleetAuditCells.VehicleFuel(vehicle))
+                            @RenderCell("Cold chain", FleetAuditCells.VehicleColdChain(vehicle))
 
                             <span class="vsc-caret @(isOpen ? "vsc-caret-on" : "")" aria-hidden="true">›</span>
                         </span>
@@ -239,8 +239,8 @@
 
 @* — One fuel or cold-chain cell. The wording lives in FleetAuditCells, where it is tested. — *@
 @{
-    RenderFragment RenderCell(FleetCell cell, string? title = null) =>
-    @<span class="vs-right vsf-num @Ink(cell.Flagged) @(cell.Muted ? "vsf-provisional" : "")" title="@title">
+    RenderFragment RenderCell(string label, FleetCell cell, string? title = null) =>
+    @<span class="vs-right vsf-num @Ink(cell.Flagged) @(cell.Muted ? "vsf-provisional" : "")" data-label="@label" title="@title">
         @cell.Figure
         @if (cell.Sub is { } sub)
         {
@@ -297,7 +297,7 @@
 
                 @foreach (var day in vehicle.Days)
                 {
-                    <div class="vsf-day-track vsf-day @(day.State == FleetDayState.Worked ? "" : "vsf-day-quiet")"
+                    <div class="vsf-day-track vsf-day @(day.State == FleetDayState.Worked ? "" : "vsf-day-quiet") @(day.State is FleetDayState.NoData or FleetDayState.NotRead ? "vsf-day-silent" : "")"
                          @key="day.TradingDate">
 
                         <span class="vsc-cell">
@@ -318,11 +318,11 @@
 
                         <span class="vsf-times">@DayTimes(day)</span>
 
-                        <span class="vs-right vsf-num">@(day.IgnitionCycleCount?.ToString("N0") ?? "—")</span>
-                        <span class="vs-right vsf-num">@Hours(day.DrivingMinutes)</span>
-                        <span class="vs-right vsf-num">@Hours(day.IdleMinutes)</span>
+                        <span class="vs-right vsf-num" data-label="Starts">@(day.IgnitionCycleCount?.ToString("N0") ?? "—")</span>
+                        <span class="vs-right vsf-num" data-label="Driving">@Hours(day.DrivingMinutes)</span>
+                        <span class="vs-right vsf-num" data-label="Idle">@Hours(day.IdleMinutes)</span>
 
-                        <span class="vs-right vsf-num">
+                        <span class="vs-right vsf-num" data-label="Km">
                             @(day.DistanceKm is { } km ? km.ToString("N0") : "—")
                             @if (day.OdometerReset || day.TerminalChanged)
                             {
@@ -332,7 +332,7 @@
                             }
                         </span>
 
-                        <span class="vs-right vsf-num">
+                        <span class="vs-right vsf-num" data-label="Rep km">
                             @(day.RepOdometerKm is { } repKm ? repKm.ToString("N0") : "—")
                             @if (day.OdometerDivergenceKm is { } gap && Math.Abs(gap) > 0)
                             {
@@ -340,7 +340,7 @@
                             }
                         </span>
 
-                        <span class="vs-right vsf-num">
+                        <span class="vs-right vsf-num" data-label="Sales">
                             @(day.Sales is { } sales && vehicle.BusinessPartnerCode is not null
                                 ? sales.ToString("N2")
                                 : "—")
@@ -350,8 +350,8 @@
                             }
                         </span>
 
-                        @RenderCell(FleetAuditCells.DayFuel(vehicle, day), FuelTitle(day))
-                        @RenderCell(FleetAuditCells.DayColdChain(day), ColdTitle(day))
+                        @RenderCell("Fuel", FleetAuditCells.DayFuel(vehicle, day), FuelTitle(day))
+                        @RenderCell("Cold chain", FleetAuditCells.DayColdChain(day), ColdTitle(day))
                     </div>
                 }
             </div>

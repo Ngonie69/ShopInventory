@@ -91,6 +91,10 @@ public partial class VanSalesInvoices : ComponentBase, IDisposable
     private string? stateFilter;
     private int page = 1;
 
+    /// <summary>On a phone, whether the filter sheet is up and whether the totals are unfolded.</summary>
+    private bool filtersOpen;
+    private bool showTotals;
+
     private bool isLoading = true;
 
     [CascadingParameter] private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
@@ -226,6 +230,18 @@ public partial class VanSalesInvoices : ComponentBase, IDisposable
     {
         disposeCts.Cancel();
         disposeCts.Dispose();
+    }
+
+    private int ActiveFilterCount =>
+        (period == PeriodWeek ? 0 : 1) + (repFilter is null ? 0 : 1) + (channelFilter is null ? 0 : 1);
+
+    /// <summary>Back to the period the page opens on, with everything the sheet holds taken off.</summary>
+    private Task ClearFiltersAsync()
+    {
+        repFilter = null;
+        channelFilter = null;
+
+        return SetPeriodAsync(PeriodWeek);
     }
 
     private Task ApplyAsync()

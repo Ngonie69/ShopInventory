@@ -1933,3 +1933,464 @@
         transform: none;
     }
 }
+
+/* ── On a phone ──────────────────────────────────────────────────────────
+   The shared pieces (nmb-*) are in nocturne-mobile.css; this is what the two
+   pages have of their own. */
+
+@media (max-width: 699.98px) {
+
+    .vsd.nmb-page {
+        gap: 12px;
+        min-height: 0;
+        padding-top: 0;
+        padding-bottom: 24px;
+    }
+
+    .vsd.nmb-page .vsd-hero {
+        align-items: center;
+        gap: 8px 12px;
+    }
+
+    .vsd.nmb-page .vsd-hero h1 {
+        margin: 0;
+        font-size: 22px;
+        font-weight: 600;
+    }
+
+    .vsd.nmb-page .vsd-hero-actions {
+        flex-wrap: nowrap;
+        gap: 8px;
+    }
+
+    .vsd.nmb-page .vsd-export {
+        width: 44px;
+        padding: 0;
+    }
+
+    .vsd.nmb-page .vsd-export > span:not(.vsd-spin) {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    /* How many stand in each state, which is also how the list is narrowed. The
+       money waits behind a line of its own: the list is what is come for. */
+    .vsd.nmb-page .vsd-card {
+        gap: 10px;
+        padding: 12px 14px;
+    }
+
+    .vsd.nmb-page:not(.is-totals) .vsd-summary > .vsd-card:nth-child(2),
+    .vsd.nmb-page:not(.is-totals) .vsd-aside-ruled {
+        display: none;
+    }
+
+    .vsd.nmb-page .vsd-card-label {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .vsd.nmb-page .vsd-card-tally {
+        font-size: 13px;
+    }
+
+    .vsd.nmb-page .vsd-card-tally b {
+        font-size: 16px;
+        font-weight: 600;
+    }
+
+    .vsd.nmb-page .vsd-lanes {
+        display: flex;
+        margin: 0 -14px;
+        padding: 0 14px;
+    }
+
+    .vsd.nmb-page .vsd-lane {
+        flex-direction: row;
+        align-items: center;
+        gap: 7px;
+        padding: 0 12px;
+        border: 1px solid var(--vsd-divider);
+    }
+
+    .vsd.nmb-page .vsd-lane.is-on {
+        border-color: rgba(var(--vsd-fam-rgb, 94, 100, 131), .6);
+        box-shadow: none;
+    }
+
+    .vsd.nmb-page .vsd-lane-num {
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: 0;
+    }
+
+    .vsd.nmb-page .vsd-lane-name {
+        font-size: 14px;
+        white-space: nowrap;
+        color: var(--vsd-mute);
+    }
+
+    .vsd.nmb-page .vsd-lane-name .vsd-dot {
+        display: none;
+    }
+
+    .vsd.nmb-page .vsd-more.nmb-only {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        min-height: 44px;
+        margin: -4px 0 -8px;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--vsd-mute);
+        font: 400 14px/1.3 'Inter', system-ui, sans-serif;
+        text-align: left;
+    }
+
+    .vsd.nmb-page .vsd-more > span {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .vsd.nmb-page.is-totals .vsd-more > i {
+        transform: rotate(180deg);
+    }
+
+    .vsd.nmb-page .vsd-aside {
+        gap: 6px 18px;
+        font-size: 13px;
+    }
+
+    .vsd.nmb-page .vsd-value b {
+        font-size: 20px;
+        font-weight: 600;
+    }
+
+    .vsd.nmb-page .vsd-breakdown {
+        font-size: 13px;
+    }
+
+    /* In the sheet: no bar of its own, and every choice a finger tall. */
+    .vsd.nmb-page .vsd-fbar {
+        padding: 0;
+        border: 0;
+        background: none;
+    }
+
+    .vsd.nmb-page .vsd-seg {
+        display: flex;
+        width: 100%;
+        height: 46px;
+    }
+
+    .vsd.nmb-page .vsd-seg .vsd-seg-opt {
+        flex: 1 1 auto;
+        padding: 0 4px;
+        font-size: 14px;
+    }
+
+    .vsd.nmb-page .vsd-dates {
+        --ndf-h: 44px;
+        --ndf-fs: 16px;
+        width: 100%;
+    }
+
+    .vsd.nmb-page .vsd-rep {
+        width: 100%;
+    }
+
+    .vsd.nmb-page .vsd-check {
+        height: 44px;
+        font-size: 15px;
+    }
+
+    .vsd.nmb-page .vsd-check input[type="checkbox"] {
+        width: 22px;
+        height: 22px;
+    }
+
+    .vsd.nmb-page .vsd-pill {
+        min-height: 44px;
+        padding: 0 12px;
+        font-size: 14px;
+    }
+
+    .vsd.nmb-page .vsd-listbar-note {
+        font-size: 13px;
+    }
+
+    /* The shop and the amount, the number and when, the state and the receipt:
+       the rest is in the drawer the row opens. */
+    .vsd.nmb-page .vsd-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            "title figure"
+            "ref figure"
+            "state note";
+        gap: 3px 12px;
+        align-items: baseline;
+        padding: 12px 14px;
+    }
+
+    .vsd.nmb-page .vsd-row > .vsd-cell {
+        display: none;
+        font-size: 13px;
+    }
+
+    .vsd.nmb-page .vsd-row > .vsd-cell::before {
+        content: none;
+    }
+
+    .vsd.nmb-page .vsd-row > .nmb-title {
+        display: block;
+        grid-area: title;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 15px;
+        font-weight: 600;
+    }
+
+    .vsd.nmb-page .vsd-row > .nmb-title > .vsd-sub,
+    .vsd.nmb-page .vsd-row > .nmb-ref > .vsd-devref {
+        display: none;
+    }
+
+    .vsd.nmb-page .vsd-row > .nmb-title > .vsd-strong {
+        font-weight: inherit;
+        color: var(--vsd-ink);
+    }
+
+    .vsd.nmb-page .vsd-row > .nmb-figure {
+        display: block;
+        grid-area: figure;
+        align-self: start;
+        text-align: right;
+        white-space: nowrap;
+        font-size: 15px;
+        font-weight: 600;
+    }
+
+    .vsd.nmb-page .vsd-row > .nmb-figure > span {
+        display: block;
+        font-size: inherit;
+    }
+
+    .vsd.nmb-page .vsd-row > .nmb-figure > .vsd-sub {
+        margin-top: 3px;
+        font-size: 12px;
+        font-weight: 400;
+    }
+
+    .vsd.nmb-page .vsd-row > .nmb-ref {
+        display: flex;
+        flex-flow: row wrap;
+        align-items: baseline;
+        gap: 0 8px;
+        grid-area: ref;
+    }
+
+    .vsd.nmb-page .vsd-row > .nmb-ref > span {
+        font-size: 13px;
+        font-weight: 400;
+        color: var(--vsd-mute-2);
+    }
+
+    .vsd.nmb-page .vsd-row > .nmb-state {
+        display: block;
+        grid-area: state;
+    }
+
+    .vsd.nmb-page .vsd-row .vsd-badge {
+        font-size: 12px;
+    }
+
+    .vsd.nmb-page .vsd-row .vsd-problem {
+        display: none;
+    }
+
+    .vsd.nmb-page .vsd-row > .nmb-note {
+        display: block;
+        grid-area: note;
+        text-align: right;
+        white-space: nowrap;
+    }
+
+    .vsd.nmb-page .vsd-foot {
+        padding: 10px 14px;
+        font-size: 13px;
+    }
+
+    .vsd.nmb-page .vsd-step {
+        min-height: 44px;
+        padding: 0 10px;
+        font-size: 14px;
+    }
+
+    .vsd.nmb-page .vsd-foot > :last-child {
+        gap: 4px;
+    }
+
+    @media (max-width: 359.98px) {
+        .vsd.nmb-page .vsd-step {
+            padding: 0 4px;
+            font-size: 13px;
+        }
+    }
+
+    /* ── The drawer ──────────────────────────────────────────────────── */
+
+    .vsd-overlay.nmb-overlay .vsd-dhead {
+        gap: 6px;
+        padding: 8px 4px 12px 16px;
+    }
+
+    .vsd-overlay.nmb-overlay .vsd-dhead-top {
+        gap: 8px;
+    }
+
+    .vsd-overlay.nmb-overlay .vsd-dhead-id {
+        padding-top: 8px;
+        gap: 2px;
+    }
+
+    .vsd-overlay.nmb-overlay .vsd-dhead-id > .vsd-kicker {
+        display: none;
+    }
+
+    .vsd-overlay.nmb-overlay :is(.vsd-dhead-sub, .vsd-dhead-ref, .vsd-sub, .vsd-headline span, .vsd-mark, .vsd-trail-meta) {
+        font-size: 13px;
+    }
+
+    .vsd-overlay.nmb-overlay .vsd-dnav {
+        gap: 0;
+    }
+
+    .vsd-overlay.nmb-overlay .vsd-dnav .vsd-icon-btn {
+        font-size: 18px;
+    }
+
+    .vsd-overlay.nmb-overlay .vsd-def-k {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--vsd-mute-2);
+    }
+
+    .vsd-overlay.nmb-overlay .vsd-def-v {
+        font-size: 15px;
+    }
+
+    .vsd-overlay.nmb-overlay .vsd-headline b {
+        font-size: 26px;
+        font-weight: 600;
+    }
+
+    .vsd-overlay.nmb-overlay .vsd-lines td {
+        border: 0;
+    }
+
+    .vsd-overlay.nmb-overlay .vsd-lines td .vsd-code {
+        font-size: 13px;
+        font-weight: 400;
+    }
+
+    .vsd-overlay.nmb-overlay :is(.vsd-sum, .vsd-credit-top, .vsd-qr-copy p, .vsd-reverses-figs > div, .vsd-trail-label) {
+        font-size: 14px;
+    }
+
+    .vsd-overlay.nmb-overlay .vsd-qr-code .vsd-code {
+        font-size: 13px;
+        white-space: normal;
+    }
+
+    .vsd-overlay.nmb-overlay .vsd-verify.vsd-verify {
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+    /* Side by side while they fit; a ZiG amount can need a line to itself. */
+    .vsd-overlay.nmb-overlay .vsd-reverses-figs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 24px;
+    }
+
+    .vsd-overlay.nmb-overlay .vsd-reverses-top {
+        flex-direction: column;
+        gap: 0;
+    }
+
+    .vsd-overlay.nmb-overlay .vsd-reverses-id .vsd-code {
+        overflow-wrap: anywhere;
+    }
+
+    .vsd-overlay.nmb-overlay .vsd-raise-note {
+        font-size: 13px;
+    }
+
+    /* Asked in place of the footer, and long: it may take most of the screen, and
+       scrolls if it must. */
+    .vsd-overlay.nmb-overlay .vsd-closebox {
+        max-height: 62dvh;
+        margin: 0;
+        overflow-y: auto;
+        border-width: 1px 0 0;
+        border-radius: 0;
+        padding: 14px 16px;
+    }
+
+    .vsd-overlay.nmb-overlay .vsd-closebox ~ .vsd-dfoot {
+        display: none;
+    }
+
+    .vsd-overlay.nmb-overlay .vsd-closebox-title {
+        font-size: 16px;
+    }
+
+    .vsd-overlay.nmb-overlay :is(.vsd-closebox-text, .vsd-closebox-label) {
+        font-size: 14px;
+    }
+
+    .vsd-overlay.nmb-overlay textarea.vsd-textarea {
+        flex: none;
+        font-size: 16px;
+    }
+
+    .vsd-overlay.nmb-overlay .vsd-closebox-actions > .vsd-btn {
+        flex: 1;
+        min-height: 48px;
+    }
+
+    .vsd-overlay.nmb-overlay .vsd-dfoot .vsd-btn {
+        min-width: 0;
+        padding: 0 8px;
+    }
+
+    .vsd-overlay.nmb-overlay .cwa-panel-head {
+        flex-wrap: wrap;
+    }
+
+    .vsd-overlay.nmb-overlay .cwa-panel-tools {
+        margin-left: auto;
+    }
+
+    @media (max-width: 359.98px) {
+        .vsd-overlay.nmb-overlay .vsd-dfoot .vsd-btn {
+            padding: 0 4px;
+            font-size: 14px;
+            line-height: 1.2;
+            white-space: normal;
+        }
+    }
+}

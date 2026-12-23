@@ -519,6 +519,18 @@
         min-width: 0;
     }
 
+    /* A date there: the one filter that is set on every visit. */
+    .nfs-bar > .ndf {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    /* First on its line, so there is room to its right and none to its left. */
+    .nfs-bar > .ndf .ndf-pop {
+        right: auto;
+        left: 0;
+    }
+
     /* Page sheets size filter fields with inline widths for the desktop row. */
     .nfs-body > * > * {
         grid-column: 1 / -1;
@@ -1173,7 +1185,7 @@
         padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
     }
 
-    .nmb-drawer-foot.nmb-drawer-foot.nmb-drawer-foot button,
+    .nmb-drawer-foot.nmb-drawer-foot.nmb-drawer-foot :is(button, a),
     .nmb-dialog-foot.nmb-dialog-foot.nmb-dialog-foot button {
         flex: 1;
         min-height: 48px;
@@ -1231,7 +1243,7 @@
     }
 
     /* Nothing to decide: what is left is in the head. */
-    .nmb-drawer-foot.nmb-drawer-foot.nmb-drawer-foot:not(:has(button:not(.nmb-wide))) {
+    .nmb-drawer-foot.nmb-drawer-foot.nmb-drawer-foot:not(:has(:is(button, a):not(.nmb-wide))) {
         display: none;
     }
 

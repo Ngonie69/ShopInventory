@@ -16,33 +16,42 @@
    from the field, which on a Nocturne field's translucent wash renders the list
    near-white on near-white in dark theme. *@
 
-<div class="caa">
+<div class="caa nmb-page">
     <div class="caa-body">
 
         <div class="caa-hero">
             <div class="caa-hero-text">
-                <div class="caa-kicker">Van sales</div>
+                <div class="caa-kicker nmb-wide">Van sales</div>
                 <h1>Customer App Access</h1>
-                <p>
+                <p class="nmb-wide">
                     Which shops can order for themselves in the app, and from which handset. Setting
                     one up here is what used to be done by hand over WhatsApp — the shop still gets
                     its sign-in code on WhatsApp, but the account is created here.
                 </p>
             </div>
             <div class="caa-hero-meta">
-                <div class="caa-fig">
+                <div class="caa-fig nmb-wide">
                     <span class="caa-fig-num">@ActiveCount</span>
                     <span class="caa-fig-label">Shops active</span>
                 </div>
                 <a class="caa-btn caa-btn-quiet" href="/van-sales-customer-orders">
                     <i class="ph ph-shopping-cart" aria-hidden="true"></i>
-                    <span>Customer orders</span>
+                    <span><span class="nmb-wide">Customer </span>orders</span>
                 </a>
             </div>
         </div>
 
-        <section class="caa-panel">
-            <div class="caa-panel-head">
+        @* A page of its own on a phone, opened by the button at the bottom: there the list is what
+           is come for, and the form would push it off the screen. *@
+        <section class="caa-panel nmb-side @(formOpen ? "is-open" : null)">
+            <div class="nmb-side-head nmb-only">
+                <span>Give a shop access</span>
+                <button type="button" aria-label="Close" @onclick="() => formOpen = false">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+                </button>
+            </div>
+
+            <div class="caa-panel-head nmb-wide">
                 <h2><i class="ph ph-device-mobile" aria-hidden="true"></i>Give a shop access</h2>
                 <span class="caa-panel-note">One handset per shop</span>
             </div>
@@ -98,7 +107,7 @@
                                @bind="form.DisplayName" @bind:event="oninput" />
                     </label>
 
-                    <button type="submit" class="caa-btn caa-btn-primary caa-form-submit"
+                    <button type="submit" class="caa-btn caa-btn-primary caa-form-submit nmb-cta"
                             disabled="@isSaving">
                         @if (isSaving)
                         {
@@ -128,7 +137,18 @@
                 <span class="caa-count">@FilteredAccounts.Count() of @view.Accounts.Count</span>
 
                 <div class="caa-tools">
-                    <div class="caa-search">
+                    <NocturneFilterSheet Title="Filter sign-ins" ApplyText="Show sign-ins" @bind-Open="filtersOpen"
+                                         ActiveCount="ActiveFilterCount" Busy="isLoading" OnClear="ClearFiltersAsync">
+                    <Lead>
+                        <div class="nfs-search">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
+                            <input class="nfs-search-input" type="search" placeholder="Shop or number"
+                                   aria-label="Search sign-ins" @bind="searchTerm" @bind:event="oninput" />
+                        </div>
+                    </Lead>
+                    <ChildContent>
+                    <div class="caa-tools-in">
+                    <div class="caa-search nmb-wide">
                         <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
                         <input class="caa-input caa-input-search" type="search"
                                placeholder="Shop, code, number or person" aria-label="Search sign-ins"
@@ -158,10 +178,13 @@
                         }
                     </div>
 
-                    <button type="button" class="caa-btn caa-btn-icon" title="Refresh"
+                    <button type="button" class="caa-btn caa-btn-icon nmb-wide" title="Refresh"
                             aria-label="Refresh" @onclick="LoadAsync" disabled="@isLoading">
                         <i class="ph ph-arrows-clockwise" aria-hidden="true"></i>
                     </button>
+                    </div>
+                    </ChildContent>
+                    </NocturneFilterSheet>
                 </div>
             </div>
 
@@ -257,6 +280,12 @@
                 </div>
             }
         </section>
+
+        <div class="nmb-actionbar">
+            <button type="button" class="caa-btn caa-btn-primary nmb-cta nmb-only" @onclick="() => formOpen = true">
+                Give a shop access
+            </button>
+        </div>
     </div>
 </div>
 
@@ -265,7 +294,7 @@
    would beat the dialog's own height and push its footer below the fold. *@
 @if (accountPendingWithdrawal is not null)
 {
-    <div class="caa-overlay" @onclick="CancelWithdraw">
+    <div class="caa-overlay nmb-overlay" @onclick="CancelWithdraw">
         <div class="caa-dialog" role="dialog" aria-modal="true" aria-label="Withdraw app access"
              @onclick:stopPropagation="true">
             <div class="caa-dialog-head">
@@ -296,7 +325,7 @@
                 </p>
             </div>
 
-            <div class="caa-dialog-foot">
+            <div class="caa-dialog-foot nmb-dialog-foot">
                 <button type="button" class="caa-btn caa-btn-quiet" @onclick="CancelWithdraw"
                         disabled="@isWithdrawing">Cancel</button>
                 <button type="button" class="caa-btn caa-btn-danger" @onclick="ConfirmWithdrawAsync"

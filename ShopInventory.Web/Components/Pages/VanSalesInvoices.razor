@@ -19,24 +19,24 @@
    bookmarked; that list read SAP and showed anything with a van order field set, which is not the same set
    as this. *@
 
-<div class="vsd">
+<div class="vsd nmb-page @(showTotals ? "is-totals" : null)">
 
     <div class="vsd-hero">
         <div class="vsd-hero-text">
-            <div class="vsd-kicker-row">
+            <div class="vsd-kicker-row nmb-wide">
                 <span class="vsd-kicker">Van sales</span>
                 <span class="vsd-kicker-rule"></span>
                 <span class="vsd-kicker-note">Online, offline and converted orders</span>
             </div>
             <h1>Invoices</h1>
-            <p>
+            <p class="nmb-wide">
                 Every invoice the van sales app created, and where each one stands: whether ZIMRA holds its
                 receipt and SAP holds the invoice.
             </p>
         </div>
 
         <div class="vsd-hero-side">
-            <div class="vsd-read">
+            <div class="vsd-read nmb-wide">
                 <div class="vsd-read-now">@(readAt is { } at ? $"Read {at:HH:mm:ss}" : "Not read yet")</div>
                 <div>@VanSalesDocumentDisplay.Range(fromDate ?? DateTime.Today, toDate ?? DateTime.Today)</div>
             </div>
@@ -45,7 +45,7 @@
                     <i class="ph ph-file-minus" aria-hidden="true"></i>
                     <span>Credit notes</span>
                 </a>
-                <button type="button" class="vsd-btn vsd-btn-ghost" @onclick="ExportAsync"
+                <button type="button" class="vsd-btn vsd-btn-ghost vsd-export" title="Export" @onclick="ExportAsync"
                         disabled="@(isExporting || isLoading || view.TotalCount == 0)">
                     @if (isExporting)
                     {
@@ -73,7 +73,7 @@
         </div>
     </div>
 
-    <div class="vsd-rule-fade"></div>
+    <div class="vsd-rule-fade nmb-wide"></div>
 
     <div class="vsd-summary">
         @* The period, divided. The strip states the split before the numbers do, and each lane is the state
@@ -99,7 +99,7 @@
                 }
             </div>
 
-            <div class="vsd-lanes" role="group" aria-label="Show invoices in one state">
+            <div class="vsd-lanes nmb-chips" role="group" aria-label="Show invoices in one state">
                 @foreach (var state in VanSalesDocumentDisplay.Lanes)
                 {
                     var on = stateFilter == state;
@@ -111,6 +111,11 @@
                 }
             </div>
 
+            <button type="button" class="vsd-more nmb-only" aria-expanded="@(showTotals ? "true" : "false")"
+                    @onclick="() => showTotals = !showTotals">
+                <span>Value and VAT · @view.Summary.NotInSapCount.ToString("N0") not in SAP</span>
+                <i class="ph ph-caret-down" aria-hidden="true"></i>
+            </button>
             <div class="vsd-aside vsd-aside-ruled">
                 <span>Value <b>@VanSalesDocumentDisplay.Totals(view.Summary.Totals)</b></span>
                 <span>VAT <b>@VanSalesDocumentDisplay.Totals(view.Summary.Totals.Select(t => new VanSalesMoneyTotalModel { Currency = t.Currency, Amount = t.Vat }).ToList())</b></span>
@@ -168,8 +173,18 @@
         </section>
     </div>
 
+    <NocturneFilterSheet Title="Filter invoices" ApplyText="Show invoices" @bind-Open="filtersOpen"
+                         ActiveCount="ActiveFilterCount" Busy="isLoading" OnClear="ClearFiltersAsync">
+        <Lead>
+            <div class="nfs-search">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg>
+                <input class="nfs-search-input" type="search" placeholder="Invoice, shop or rep" aria-label="Search invoices"
+                       autocomplete="off" enterkeyhint="search" @bind="searchTerm" @bind:after="ApplyAsync" />
+            </div>
+        </Lead>
+        <ChildContent>
     <section class="vsd-fbar" aria-label="Filters">
-        <div class="vsd-search">
+        <div class="vsd-search nmb-wide">
             <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
             <input class="vsd-input vsd-input-search" type="search"
                    placeholder="INV no., van order, shop, rep, receipt or SAP no."
@@ -210,6 +225,8 @@
             }
         </div>
     </section>
+        </ChildContent>
+    </NocturneFilterSheet>
 
     @if (!string.IsNullOrWhiteSpace(loadError))
     {
@@ -277,11 +294,11 @@
                 {
                     var fiscal = FiscalMark(row);
                     var sap = SapMark(row);
-                    <div class="vsd-row @(row.Reference == detailReference ? "is-open" : null)" role="button" tabindex="0"
+                    <div class="vsd-row nmb-row @(row.Reference == detailReference ? "is-open" : null)" role="button" tabindex="0"
                          aria-label="@($"Invoice {row.Number}")"
                          @onclick="() => OpenAsync(row.Reference)"
                          @onkeydown="e => RowKeyAsync(e, row.Reference)">
-                        <div class="vsd-cell vsd-cell-main">
+                        <div class="vsd-cell vsd-cell-main nmb-ref">
                             @* The short number first, as Desktop Sales shows the same sale; the handset's
                                reference under it, for fiscal and support work. *@
                             <span class="vsd-ref">@row.Number</span>
@@ -291,7 +308,7 @@
                             }
                             <span class="vsd-sub">@Stamp(row.CreatedAtUtc) · @row.Channel</span>
                         </div>
-                        <div class="vsd-cell" data-label="Customer">
+                        <div class="vsd-cell nmb-title" data-label="Customer">
                             <span class="vsd-strong">@(row.CustomerName ?? row.CustomerCode ?? "—")</span>
                             @if (row.CustomerName is not null && row.CustomerCode is not null)
                             {
@@ -305,17 +322,17 @@
                         <div class="vsd-cell" data-label="Payment">
                             <span class="@(string.IsNullOrWhiteSpace(row.PaymentMethod) ? "vsd-none" : "vsd-strong")">@Tender(row.PaymentMethod)</span>
                         </div>
-                        <div class="vsd-cell vsd-r" data-label="Amount">
+                        <div class="vsd-cell vsd-r nmb-figure" data-label="Amount">
                             <span class="vsd-num">@VanSalesDocumentDisplay.Amount(row.Amount)</span>
                             <span class="vsd-sub">@row.Currency · @(row.AmountIncludesVat ? "incl. VAT" : "excl. VAT")</span>
                         </div>
                         <div class="vsd-cell" data-label="Fiscal receipt">
                             <span class="vsd-mark @fiscal.Family"><span class="vsd-dot"></span>@fiscal.Text</span>
                         </div>
-                        <div class="vsd-cell" data-label="SAP">
+                        <div class="vsd-cell nmb-note" data-label="SAP">
                             <span class="vsd-mark @sap.Family"><span class="vsd-dot"></span>@sap.Text</span>
                         </div>
-                        <div class="vsd-cell vsd-cell-state" data-label="State">
+                        <div class="vsd-cell vsd-cell-state nmb-state" data-label="State">
                             <span class="vsd-badge @VanSalesDocumentDisplay.Family(row.State)">@VanSalesDocumentDisplay.Label(row.State)</span>
                             @if (!string.IsNullOrWhiteSpace(row.Problem))
                             {
@@ -329,7 +346,7 @@
                 }
             </div>
 
-            <div class="vsd-foot">
+            <div class="vsd-foot nmb-foot">
                 <span>@PageSummary</span>
                 @if (PageCount > 1)
                 {
@@ -355,8 +372,8 @@
 {
     var index = DetailIndex;
 
-    <div class="vsd-overlay" @onclick="CloseDetail">
-        <aside class="vsd-drawer" role="dialog" aria-modal="true" aria-label="@($"Invoice {DetailNumber}")"
+    <div class="vsd-overlay nmb-overlay" @onclick="CloseDetail">
+        <aside class="vsd-drawer nmb-drawer" role="dialog" aria-modal="true" aria-label="@($"Invoice {DetailNumber}")"
                tabindex="-1" @onkeydown="DrawerKeyAsync" @onclick:stopPropagation="true">
 
             <div class="vsd-dhead">
@@ -404,7 +421,7 @@
                 }
             </div>
 
-            <div class="vsd-dbody">
+            <div class="vsd-dbody nmb-drawer-body">
                 @if (isDetailLoading)
                 {
                     <div class="vsd-dloading"><span class="vsd-spin"></span> Reading the invoice&hellip;</div>
@@ -449,7 +466,7 @@
                         </div>
                     }
 
-                    <div class="vsd-defs">
+                    <div class="vsd-defs nmb-facts">
                         <div>
                             <div class="vsd-def-k">Customer</div>
                             <div class="vsd-def-v">@(invoice.CustomerName ?? invoice.CustomerCode ?? "—")</div>
@@ -497,8 +514,8 @@
                     {
                         <div class="vsd-block">
                             <div class="vsd-def-k">Lines · @detail.Lines.Count</div>
-                            <div class="vsd-lines">
-                                <table>
+                            <div class="vsd-lines nmb-lines">
+                                <table class="nmb-list">
                                     <thead>
                                         <tr>
                                             <th>Item</th>
@@ -512,14 +529,14 @@
                                         @foreach (var line in detail.Lines)
                                         {
                                             <tr>
-                                                <td>
+                                                <td class="nmb-title">
                                                     <span class="vsd-strong">@(line.ItemDescription ?? line.ItemCode)</span>
                                                     <span class="vsd-code">@line.ItemCode</span>
                                                 </td>
-                                                <td class="vsd-r">@line.Quantity.ToString("0.###") @line.UoMCode</td>
+                                                <td class="vsd-r nmb-ref">@line.Quantity.ToString("0.###") @line.UoMCode<span class="nmb-only"> × @VanSalesDocumentDisplay.Amount(line.UnitPrice)</span></td>
                                                 <td class="vsd-r">@VanSalesDocumentDisplay.Amount(line.UnitPrice)</td>
-                                                <td class="vsd-tax">@(line.TaxCode ?? "—")</td>
-                                                <td class="vsd-r vsd-strong">@VanSalesDocumentDisplay.Amount(line.LineTotal)</td>
+                                                <td class="vsd-tax nmb-when nmb-kv" data-label="Tax">@(line.TaxCode ?? "—")</td>
+                                                <td class="vsd-r vsd-strong nmb-figure">@VanSalesDocumentDisplay.Amount(line.LineTotal)</td>
                                             </tr>
                                         }
                                     </tbody>
@@ -715,7 +732,7 @@
                 </div>
             }
 
-            <div class="vsd-dfoot">
+            <div class="vsd-dfoot nmb-drawer-foot">
                 @if (detail is not null && detail.Invoice.SapDocEntry is null && !detail.CanPostToSap && !detail.CanRetryFiscalisation)
                 {
                     @* The reason stands in the buttons' place rather than a disabled button standing there
@@ -723,18 +740,18 @@
                        be retried, the line says what Retry does instead of sending the operator elsewhere. *@
                     @if (canWrite && detail.CanRetryQueueEntry)
                     {
-                        <span class="vsd-dfoot-why">Retry puts this sale back in the invoice queue. The queue asks the fiscal device for an existing receipt before it signs anything, then posts it to SAP.</span>
+                        <span class="vsd-dfoot-why nmb-say">Retry puts this sale back in the invoice queue. The queue asks the fiscal device for an existing receipt before it signs anything, then posts it to SAP.</span>
                     }
                     else if (canClose && detail.CanSignAndPost)
                     {
-                        <span class="vsd-dfoot-why">The handset never got this sale signed. Sign and post it here if the customer kept the goods, or close it if they did not.</span>
+                        <span class="vsd-dfoot-why nmb-say">The handset never got this sale signed. Sign and post it here if the customer kept the goods, or close it if they did not.</span>
                     }
                     else
                     {
-                        <span class="vsd-dfoot-why">@(detail.PostRefusal ?? "No SAP invoice to download yet")</span>
+                        <span class="vsd-dfoot-why nmb-say">@(detail.PostRefusal ?? "No SAP invoice to download yet")</span>
                     }
                 }
-                <button type="button" class="vsd-btn vsd-btn-ghost" @onclick="CloseDetail">Close</button>
+                <button type="button" class="vsd-btn vsd-btn-ghost nmb-wide" @onclick="CloseDetail">Close</button>
                 @* Offered on any invoice ZIMRA holds a receipt for, whether or not SAP took it — which is
                    the case that most needs it. A van sale is signed before SAP is asked, so a sale SAP
                    refused has a customer holding a receipt and, once they bring the goods back, nothing
