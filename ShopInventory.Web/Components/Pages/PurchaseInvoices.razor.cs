@@ -31,6 +31,15 @@ public partial class PurchaseInvoices
     private int currentPage = 1;
     private const int PageSize = 20;
 
+    // Shut from here when a search is run some other way than the sheet's own button.
+    private bool filtersOpen;
+
+    // Whether the window is still the one the page opens on. A phone folds the dates away, so the
+    // button that opens them says when they are set. The supplier is not
+    // counted: its box stays on the page.
+    private int ActiveFilterCount =>
+        fromDate == DateTime.Today.AddDays(-30) && toDate == DateTime.Today ? 0 : 1;
+
     private List<PurchaseInvoiceDto> Invoices => invoiceResponse?.Invoices ?? new List<PurchaseInvoiceDto>();
     private IEnumerable<BusinessPartnerDto> FilteredSuppliers => suppliers
         .Where(supplier =>
@@ -149,6 +158,7 @@ public partial class PurchaseInvoices
         if (!TryResolveSupplierFilter())
             return;
 
+        showSupplierResults = false;
         currentPage = 1;
         await LoadInvoicesAsync();
     }
@@ -220,6 +230,20 @@ public partial class PurchaseInvoices
         supplierSearchTerm = string.Empty;
         showSupplierResults = true;
         errorMessage = null;
+    }
+
+    // The box a phone shows over the list has no Apply beside it, so picking or dropping a supplier
+    // there runs the search itself.
+    private async Task PickSupplierAsync(BusinessPartnerDto supplier)
+    {
+        SelectSupplier(supplier);
+        await SearchAsync();
+    }
+
+    private async Task DropSupplierAsync()
+    {
+        ClearSupplier();
+        await SearchAsync();
     }
 
     private bool TryResolveSupplierFilter()

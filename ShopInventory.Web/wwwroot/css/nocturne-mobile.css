@@ -208,7 +208,11 @@
         display: flex;
         flex-direction: column;
         gap: 12px;
-        padding-bottom: 72px;
+    }
+
+    /* Clear of the pinned action, past the same inset, which is set on all four sides. */
+    html body .kf-container > .nmb-page.nmb-titled:has(.nmb-actionbar) {
+        padding-bottom: 72px !important;
     }
 
     .nmb-titled > .nmb-body.nmb-body.nmb-body {

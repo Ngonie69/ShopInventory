@@ -17,8 +17,8 @@
    picker is open the line scroller drops its overflow clip, or the popup would
    be cut off at the bottom of the table. *@
 
-<div class="pfm is-invoice">
-    <div class="pfm-shell">
+<div class="pfm is-invoice nmb-page">
+    <div class="pfm-shell nmb-body">
 
         <nav class="pfm-crumbs" aria-label="Breadcrumb">
             <a href="/purchase-invoices">A/P invoices</a>
@@ -30,7 +30,7 @@
             <h1>New A/P invoice</h1>
             <span class="pfm-ap-pill">Draft · not in SAP yet</span>
             <span class="pfm-spacer"></span>
-            <p>Copy the supplier's invoice in, then post it straight to SAP.</p>
+            <p class="nmb-wide">Copy the supplier's invoice in, then post it straight to SAP.</p>
         </header>
 
         @if (!string.IsNullOrWhiteSpace(errorMessage))
@@ -263,7 +263,7 @@
                                         Options="DefaultWarehouseOptions" Value="@(defaultWarehouseCode ?? string.Empty)"
                                         ValueChanged="@(code => OnDefaultWarehouseChanged(code))"
                                         AriaLabel="Default warehouse for new lines" Placeholder="Each line chooses" />
-                        <button type="button" class="pfm-btn pfm-btn-accent" @onclick="AddLine">
+                        <button type="button" class="pfm-btn pfm-btn-accent nmb-wide" @onclick="AddLine">
                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                  stroke-width="2" stroke-linecap="round" aria-hidden="true">
                                 <path d="M12 5v14M5 12h14"></path>
@@ -367,32 +367,47 @@
                                             }
                                         </span>
 
-                                        <input class="pfm-input pfm-num @(HasError($"Lines[{index}].Quantity") ? "is-bad" : "")"
-                                               type="number" min="0.01" step="0.01" value="@line.Quantity"
-                                               aria-label="@($"Quantity, line {index + 1}")"
-                                               @onchange="e => OnQuantityChange(index, e.Value?.ToString())" />
+                                        <label class="pfm-fld">
+                                            <span class="pfm-fld-t">Quantity</span>
+                                            <input class="pfm-input pfm-num @(HasError($"Lines[{index}].Quantity") ? "is-bad" : "")"
+                                                   type="number" min="0.01" step="0.01" value="@line.Quantity"
+                                                   aria-label="@($"Quantity, line {index + 1}")"
+                                                   @onchange="e => OnQuantityChange(index, e.Value?.ToString())" />
+                                        </label>
 
-                                        <input class="pfm-input pfm-num @(HasError($"Lines[{index}].UnitPrice") ? "is-bad" : "")"
-                                               type="number" min="0.01" step="0.01" value="@line.UnitPrice"
-                                               aria-label="@($"Unit price, line {index + 1}")"
-                                               @onchange="e => OnUnitPriceChange(index, e.Value?.ToString())" />
+                                        <label class="pfm-fld">
+                                            <span class="pfm-fld-t">Unit price</span>
+                                            <input class="pfm-input pfm-num @(HasError($"Lines[{index}].UnitPrice") ? "is-bad" : "")"
+                                                   type="number" min="0.01" step="0.01" value="@line.UnitPrice"
+                                                   aria-label="@($"Unit price, line {index + 1}")"
+                                                   @onchange="e => OnUnitPriceChange(index, e.Value?.ToString())" />
+                                        </label>
 
-                                        <input class="pfm-input pfm-num" type="number" min="0" max="100" step="0.01"
-                                               aria-label="@($"Discount percent, line {index + 1}")"
-                                               @bind="line.DiscountPercent" />
+                                        <label class="pfm-fld">
+                                            <span class="pfm-fld-t">Discount %</span>
+                                            <input class="pfm-input pfm-num" type="number" min="0" max="100" step="0.01"
+                                                   aria-label="@($"Discount percent, line {index + 1}")"
+                                                   @bind="line.DiscountPercent" />
+                                        </label>
 
-                                        <input class="pfm-input pfm-cell" type="text" placeholder="A15"
-                                               aria-label="@($"Tax code, line {index + 1}")"
-                                               @bind="line.TaxCode" />
+                                        <label class="pfm-fld">
+                                            <span class="pfm-fld-t">Tax code</span>
+                                            <input class="pfm-input pfm-cell" type="text" placeholder="A15"
+                                                   aria-label="@($"Tax code, line {index + 1}")"
+                                                   @bind="line.TaxCode" />
+                                        </label>
 
                                         @* Fixed: the line scroller's overflow-x computes overflow-y to
                                            auto, which would clip the menu to this row. *@
-                                        <NocturneSelect TValue="string"
-                                                        Class="@($"nsel-block pfm-ap-line-wh {(FollowsDefaultWarehouse(line) ? "is-default" : "")}")"
-                                                        Fixed="true"
-                                                        Options="LineWarehouseOptions" Value="@(line.WarehouseCode ?? string.Empty)"
-                                                        ValueChanged="@(code => OnLineWarehouseChanged(index, code))"
-                                                        AriaLabel="@($"Warehouse, line {index + 1}")" Placeholder="Warehouse" />
+                                        <div class="pfm-fld is-full">
+                                            <span class="pfm-fld-t">Warehouse</span>
+                                            <NocturneSelect TValue="string"
+                                                            Class="@($"nsel-block pfm-ap-line-wh {(FollowsDefaultWarehouse(line) ? "is-default" : "")}")"
+                                                            Fixed="true"
+                                                            Options="LineWarehouseOptions" Value="@(line.WarehouseCode ?? string.Empty)"
+                                                            ValueChanged="@(code => OnLineWarehouseChanged(index, code))"
+                                                            AriaLabel="@($"Warehouse, line {index + 1}")" Placeholder="Warehouse" />
+                                        </div>
 
                                         <span class="pfm-amt-v pfm-r">@CalculateLineTotal(line).ToString("N2")</span>
 
@@ -574,7 +589,7 @@
                 }
 
                 <button type="button" class="pfm-btn pfm-ap-bar-btn" @onclick="CancelAsync" disabled="@isSubmitting">Cancel</button>
-                <button type="button" class="pfm-btn-solid pfm-ap-post" @onclick="SubmitAsync"
+                <button type="button" class="pfm-btn-solid pfm-ap-post nmb-cta" @onclick="SubmitAsync"
                         disabled="@(isSubmitting || missing.Count > 0)">
                     @if (isSubmitting)
                     {

@@ -1844,3 +1844,340 @@
         padding-inline: var(--pdx-s6);
     }
 }
+
+/* ── On a phone ────────────────────────────────────────────────────────── */
+/* The five registers on nocturne-mobile.css: the title, two figures, the filters
+   in a sheet and each document as a three-line entry that opens the drawer full
+   screen. What is here is only what that sheet cannot know about this one; the
+   width is its, and so is the shape of the list. */
+
+@media (max-width: 699.98px) {
+
+    /* The dates in play, with Refresh beside them. */
+    .pdx-head-doc {
+        flex: 1 1 auto;
+    }
+
+    .pdx-head-meta {
+        width: auto;
+    }
+
+    .pdx-head-meta .pdx-btn {
+        flex: none;
+    }
+
+    /* No room beside the dates on a narrow phone for a ghost button's own inset. */
+    .pdx-head-meta .pdx-btn-ghost {
+        padding-inline: 4px 0;
+    }
+
+    .pdx-range {
+        font-size: 14px;
+        color: var(--pdx-mute-2);
+    }
+
+    .pdx .pdx-stat-head {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .pdx-stat-rule {
+        display: none;
+    }
+
+    .pdx-stat-num {
+        margin-top: 2px;
+        font-size: 22px;
+        font-weight: 600;
+    }
+
+    .pdx-stat-sub {
+        margin-top: 0;
+        font-size: 13px;
+    }
+
+    /* The search box and the Filters button head the list's own panel. */
+    .pdx-panel .nfs-bar {
+        align-items: center;
+        padding: 10px;
+        border-bottom: 1px solid var(--pdx-divider);
+    }
+
+    .pdx-lead {
+        position: relative;
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .pdx-lead-note {
+        flex: 1 1 auto;
+        padding-left: 4px;
+        font-size: 14px;
+        color: var(--pdx-mute-2);
+    }
+
+    .pdx-lead .nfs-search:has(.pdx-lead-x) input.nfs-search-input {
+        padding-right: 44px;
+        text-overflow: ellipsis;
+    }
+
+    .pdx .pdx-lead-x {
+        position: absolute;
+        top: 0;
+        right: 0;
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--pdx-mute-2);
+    }
+
+    .pdx-lead .pdx-lead-x svg {
+        left: 13px;
+    }
+
+    .pdx .pdx-suggest-opt {
+        min-height: 44px;
+    }
+
+    /* As wide as the panel, not as the box: a supplier's name is long. */
+    .pdx-lead .pdx-suggest {
+        right: auto;
+        width: calc(100vw - 54px);
+    }
+
+    .pdx-suggest-name {
+        font-size: 15px;
+    }
+
+    .pdx-suggest-meta {
+        font-size: 13px;
+    }
+
+    .pdx .pdx-label {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--pdx-mute-2);
+    }
+
+    /* ── The list ─────────────────────────────────────────────────────── */
+
+    .pdx-row.nmb-row > * {
+        margin: 0;
+    }
+
+    .pdx-row > .pdx-party .pdx-party-name {
+        font-size: inherit;
+        overflow: visible;
+        overflow-wrap: normal;
+        white-space: nowrap;
+    }
+
+    .pdx-party-code {
+        display: none;
+    }
+
+    .pdx-row > .pdx-doc.nmb-ref {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .pdx-row > .pdx-doc .pdx-docsub {
+        margin-left: 4px;
+        font-size: 13px;
+        color: var(--pdx-mute-2);
+        white-space: nowrap;
+    }
+
+    .pdx .pdx-open {
+        padding: 0;
+        border: 0;
+        background: none;
+        font: inherit;
+    }
+
+    .pdx-row .pdx-date-main {
+        font-size: 13px;
+        color: inherit;
+    }
+
+    .pdx-row .pdx-rl {
+        display: none;
+    }
+
+    .pdx-row > .nmb-note .pdx-rl {
+        display: inline;
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+        color: inherit;
+    }
+
+    .pdx-row .pdx-money-num {
+        margin-left: 4px;
+        font-size: inherit;
+        font-weight: inherit;
+    }
+
+    .pdx-badge {
+        font-size: 13px;
+        letter-spacing: 0;
+    }
+
+    .pdx .pdx-step {
+        min-width: 44px;
+        min-height: 44px;
+        font-size: 20px;
+        line-height: 1;
+    }
+
+    .pdx-page-now {
+        padding: 0 6px;
+        background: none;
+        color: inherit;
+        white-space: nowrap;
+    }
+
+    .pdx-pages {
+        flex-wrap: nowrap;
+    }
+
+    .pdx-empty,
+    .pdx-loading {
+        padding-block: 40px;
+        font-size: 14px;
+    }
+
+    /* ── The drawer ───────────────────────────────────────────────────── */
+
+    .pdx-section h3 {
+        margin-bottom: 10px;
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--pdx-ink);
+    }
+
+    .pdx-dt {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--pdx-mute-2);
+    }
+
+    .pdx-line-code {
+        font-size: 14px;
+    }
+
+    .pdx-line-desc,
+    .pdx-pre {
+        font-size: 14px;
+    }
+
+    .pdx-line-meta {
+        font-size: 13px;
+    }
+
+    .pdx-line .pdx-tag {
+        font-size: 13px;
+    }
+
+    .pdx-ltable .pdx-out {
+        color: inherit;
+        font-weight: inherit;
+    }
+
+    .pdx-ltable td.nmb-note:has(.pdx-out) {
+        --nmb-tone: var(--pdx-fam-warn);
+    }
+
+    .pdx-total-k {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .pdx .pdx-btn-bad {
+        color: var(--pdx-fam-bad);
+        border-color: rgba(var(--pdx-fam-bad-rgb), .45);
+    }
+
+    .pdx .nmb-cta:disabled {
+        opacity: .45;
+    }
+
+    /* ── Receiving ────────────────────────────────────────────────────── */
+    /* Stands on the bottom edge, under the app bar it cannot cover. */
+
+    .pdx-modal {
+        inset: var(--kf-topbar-h, 54px) 0 0;
+        align-items: flex-end;
+        padding: 12px 0 0;
+    }
+
+    .pdx-dialog {
+        max-height: 100%;
+        border-radius: var(--pdx-r-lg) var(--pdx-r-lg) 0 0;
+    }
+
+    .pdx-dialog-head {
+        align-items: center;
+        padding: 10px 6px 10px 16px;
+    }
+
+    .pdx-dialog-body {
+        padding: 16px;
+        overscroll-behavior: contain;
+    }
+
+    .pdx-modal .pdx-dialog-foot {
+        padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    }
+
+    .pdx .pdx-qty.pdx-qty {
+        width: 104px;
+        min-height: 46px;
+    }
+
+    .pdx .pdx-area {
+        font-size: 16px;
+    }
+
+    .pdx-hint-note,
+    .pdx-msg {
+        font-size: 14px;
+    }
+
+    /* A request has no total, so its requester has the whole line. */
+    .pdx.is-request .nmb-list .nmb-row > .nmb-title {
+        grid-column: 1 / -1;
+    }
+
+    .pdx-dd .pdx-docsub {
+        display: block;
+        font-size: 13px;
+    }
+
+    /* Laid out as label and figure here, where a cell's rule is a stub over each. */
+    .pdx-ltable.nmb-list tfoot tr td {
+        border-top: 0;
+    }
+}
+
+/* The dates and Refresh share a line down to the narrowest phone. */
+@media (max-width: 359.98px) {
+
+    .pdx-range {
+        font-size: 13px;
+    }
+
+    .pdx-head-meta .pdx-btn-ghost {
+        gap: 5px;
+        padding-inline: 0;
+    }
+}

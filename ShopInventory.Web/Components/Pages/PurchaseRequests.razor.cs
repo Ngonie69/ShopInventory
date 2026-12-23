@@ -25,6 +25,14 @@ public partial class PurchaseRequests
     private int currentPage = 1;
     private const int PageSize = 20;
 
+    // Shut from here when a search is run some other way than the sheet's own button.
+    private bool filtersOpen;
+
+    // Whether the window is still the one the page opens on. A phone folds the dates away, so the
+    // button that opens them says when they are set.
+    private int ActiveFilterCount =>
+        fromDate == DateTime.Today.AddDays(-30) && toDate == DateTime.Today ? 0 : 1;
+
     private List<PurchaseRequestDto> Requests => requestResponse?.Requests ?? new List<PurchaseRequestDto>();
     private int CurrentPageCount => requestResponse?.Count ?? Requests.Count;
     private int OpenRequestCount => Requests.Count(request => string.Equals(request.DocStatus, "Open", StringComparison.OrdinalIgnoreCase));

@@ -1910,3 +1910,443 @@
         flex: 1;
     }
 }
+
+/* ── A line's own labels ───────────────────────────────────────────────── */
+/* Each box in a line row is wrapped with its name. On a desktop the row's
+   heading says it, so the wrapper is not there to the grid and the name is for a
+   screen reader alone; on a phone there is no heading row and the name shows. */
+
+.pfm-row {
+    position: relative;
+}
+
+@media (min-width: 699.99px) {
+    .pfm-fld {
+        display: contents;
+    }
+
+    .pfm-fld-t {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+}
+
+/* ── On a phone ────────────────────────────────────────────────────────── */
+/* The five forms on nocturne-mobile.css. The line editor is the change that
+   matters: a 980px row read through a sideways scroll becomes a small form per
+   line, and the button that commits is pinned to the bottom edge. */
+
+@media (max-width: 699.98px) {
+
+    .pfm-crumbs {
+        margin-bottom: 10px;
+        font-size: 14px;
+    }
+
+    .pfm-crumbs a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        margin-block: -10px;
+    }
+
+    .pfm-head {
+        padding-bottom: 0;
+        border-bottom: 0;
+    }
+
+    .pfm-head-main h1,
+    .pfm-ap-head h1 {
+        font-size: 22px;
+        font-weight: 600;
+        line-height: 1.3;
+    }
+
+    .pfm-grid {
+        gap: 12px;
+        margin-top: 14px;
+    }
+
+    .pfm-main {
+        gap: 12px;
+    }
+
+    .pfm-card-hd {
+        padding: 12px 14px;
+    }
+
+    .pfm-card-hd h2 {
+        font-size: 16px;
+        font-weight: 600;
+        letter-spacing: 0;
+    }
+
+    .pfm-count {
+        font-size: 13px;
+    }
+
+    .pfm-card-bd {
+        padding: 14px;
+    }
+
+    .pfm-fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px 10px;
+    }
+
+    .pfm-fields > .pfm-lab {
+        grid-column: 1 / -1;
+    }
+
+    /* Short values share a line, until a calendar opens under one of them. */
+    .pfm-fields > .pfm-lab.nmb-half:not(:has(.ndf-open)) {
+        grid-column: auto;
+    }
+
+    .pfm-lab-t,
+    .pfm-ap-lab,
+    .pfm-fld-t {
+        display: block;
+        margin-bottom: 5px;
+        font-size: 13px;
+        font-weight: 500;
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--pfm-muted);
+    }
+
+    .pfm-ap-field > .pfm-ap-lab,
+    .pfm-ap-ctrl > .pfm-ap-lab {
+        margin-bottom: 0;
+    }
+
+    .pfm .pfm-select {
+        min-height: 44px;
+    }
+
+    .pfm .pfm-btn-x {
+        width: 44px;
+        flex: none;
+    }
+
+    .pfm .pfm-btn-x svg {
+        width: 16px;
+        height: 16px;
+    }
+
+    .pfm .pfm-alert-x {
+        flex: none;
+        width: 44px;
+        height: 44px;
+        margin: -12px -14px -12px 0;
+    }
+
+    .pfm .pfm-btn,
+    .pfm .pfm-addline,
+    .pfm .pfm-btn-solid {
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .pfm-note,
+    .pfm-ap-hint,
+    .pfm-field-err,
+    .pfm-row-err,
+    .pfm-info-note,
+    .pfm-err-panel-t {
+        font-size: 13px;
+    }
+
+    .pfm-alert,
+    .pfm-checks-i,
+    .pfm-sum {
+        font-size: 14px;
+    }
+
+    .pfm-drop,
+    .pfm-drop.is-wide {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .pfm .pfm-drop-i {
+        min-height: 44px;
+        font-size: 15px;
+    }
+
+    .pfm-drop-code {
+        font-size: 15px;
+    }
+
+    .pfm-drop-sub,
+    .pfm-drop-empty {
+        font-size: 13px;
+    }
+
+    /* Which keys to press, on a device without them. */
+    .pfm-ap-keys > :not(:first-child:nth-last-child(4)) {
+        display: none;
+    }
+
+    .pfm-ap-keys:not(:has(> :nth-child(4))) {
+        display: none;
+    }
+
+    /* ── Lines ────────────────────────────────────────────────────────── */
+
+    .pfm-lines {
+        overflow: visible;
+        padding: 0 14px 14px;
+    }
+
+    .pfm-lines-inner {
+        min-width: 0;
+    }
+
+    .pfm-row.is-head {
+        display: none;
+    }
+
+    .pfm .pfm-row.pfm-row {
+        --ndf-h: 44px;
+        --ndf-pad-x: 12px;
+        --ndf-fs: 16px;
+        --nsel-h: 44px;
+        --nsel-pad-x: 12px;
+        --nsel-fs: 16px;
+
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px 10px;
+        align-items: end;
+        padding: 4px 0 16px;
+    }
+
+    .pfm-row:nth-child(2) {
+        border-top: 0;
+    }
+
+    /* The line's number and its remove button head it. */
+    .pfm .pfm-row.pfm-row > .pfm-n {
+        grid-area: 1 / 1;
+        align-self: center;
+        padding: 0;
+        font-size: 14px;
+        font-weight: 600;
+        text-align: left;
+        color: var(--pfm-muted);
+    }
+
+    .pfm-row > .pfm-n::before {
+        content: "Line ";
+    }
+
+    .pfm .pfm-row.pfm-row > .pfm-btn-x {
+        grid-area: 1 / 2;
+        justify-self: end;
+        margin: 0;
+        border-color: transparent;
+    }
+
+    .pfm-fld {
+        display: block;
+        min-width: 0;
+    }
+
+    .pfm-fld.is-full,
+    .pfm-fld:has(.ndf-open),
+    .pfm-row > .pfm-ap-item,
+    .pfm-row > .pfm-row-err {
+        grid-column: 1 / -1;
+    }
+
+    .pfm .pfm-fld :is(.pfm-cell, .pfm-num, .pfm-desc) {
+        padding: 9px 12px;
+        font-size: 16px;
+        text-align: left;
+    }
+
+    .pfm .pfm-fld .pfm-desc {
+        border-color: var(--pfm-field-edge);
+        background: var(--pfm-field);
+    }
+
+    .pfm .pfm-row.pfm-row > .pfm-amt-v {
+        grid-column: 1 / -1;
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        font-size: 16px;
+        font-weight: 600;
+        line-height: 1.4;
+    }
+
+    .pfm-row > .pfm-amt-v::before {
+        content: "Line total";
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--pfm-muted);
+    }
+
+    /* A quotation's discount would stand alone, so its total stands beside it. */
+    .pfm.is-quotation .pfm-row.pfm-row > .pfm-amt-v {
+        grid-column: auto;
+        display: grid;
+        gap: 5px;
+        align-self: stretch;
+        align-content: space-between;
+        justify-items: end;
+        padding-bottom: 10px;
+    }
+
+    .pfm .pfm-addline {
+        min-height: 48px;
+        margin-top: 0;
+        font-size: 15px;
+    }
+
+    .pfm-ap-desc {
+        white-space: normal;
+        font-size: 13px;
+    }
+
+    /* ── What it comes to, and the commitment ─────────────────────────── */
+
+    .pfm-aside {
+        gap: 12px;
+    }
+
+    .pfm-total-card,
+    .pfm-panel {
+        padding: 14px;
+    }
+
+    .pfm-total-k,
+    .pfm-total-cur {
+        font-size: 14px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .pfm-total-v {
+        font-size: 28px;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+    .pfm .nmb-actionbar > button {
+        width: auto;
+        margin-top: 0 !important;
+        padding: 0 12px;
+    }
+
+    /* Written first because a desktop stacks them; here the main one is last. */
+    .pfm .nmb-actionbar > .nmb-cta {
+        order: 2;
+    }
+
+    .pfm .nmb-actionbar > .nmb-cta:disabled {
+        opacity: .5;
+    }
+
+    /* ── A/P invoice ──────────────────────────────────────────────────── */
+
+    .is-invoice .pfm-shell.nmb-body.nmb-body.nmb-body {
+        padding-bottom: 14px;
+    }
+
+    .pfm-ap-body {
+        gap: 12px;
+        margin-top: 14px;
+    }
+
+    .pfm-ap-pill,
+    .pfm-ap-tag,
+    .pfm-ap-note,
+    .pfm-ap-sup-sub {
+        font-size: 13px;
+    }
+
+    .pfm-ap-who,
+    .pfm-ap-terms,
+    .pfm-ap-foot {
+        padding: 14px;
+    }
+
+    .pfm .pfm-ap-chip {
+        height: 44px;
+        padding: 0 14px;
+        font-size: 14px;
+    }
+
+    .pfm-ap-lines-hd > .pfm-ap-lab {
+        margin: 0;
+    }
+
+    .pfm .pfm-ap-wh.pfm-ap-wh {
+        --nsel-h: 44px;
+        --nsel-fs: 16px;
+        --nsel-min-w: 0;
+        flex: 1 1 150px;
+    }
+
+    .pfm .pfm-input.pfm-ap-disc {
+        width: 76px;
+    }
+
+    .pfm-ap-tally {
+        flex-basis: 100%;
+    }
+
+    /* The bar runs to the screen's edges, which the page itself stops short of. */
+    .pfm-ap-bar {
+        margin-inline: -16px;
+    }
+
+    .pfm-ap-bar-in {
+        padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+        gap: 10px;
+    }
+
+    .pfm-ap-ready,
+    .pfm-ap-todo {
+        flex: 1 1 100%;
+    }
+
+    /* What is missing, on one line that scrolls rather than three that hide the form. */
+    .pfm-ap-todo {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .pfm-ap-todo > * {
+        flex: none;
+    }
+
+    .pfm .pfm-ap-todo-i {
+        height: 44px;
+        font-size: 14px;
+    }
+
+    .pfm .pfm-ap-bar-btn {
+        min-height: 48px;
+    }
+
+    .pfm .pfm-btn-solid.pfm-ap-post {
+        height: auto;
+        min-height: 48px;
+        padding: 6px 12px;
+        line-height: 1.25;
+    }
+
+    /* A span: its list is placed from the box's edge only once it is a block. */
+    .pfm-combo {
+        display: block;
+    }
+}
