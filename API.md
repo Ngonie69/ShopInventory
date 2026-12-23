@@ -2655,15 +2655,16 @@ creates the table.
 | GET | `/api/sales-tracker/email-preview?cadence=daily&date=` | The email as it would be sent, as `text/html`. `monthly` runs to `date`'s month end, or yesterday if sooner |
 | GET | `/api/sales-tracker/targets?month=2026-12-01` | The month's targets, with every active shop and vending centre that has none yet |
 | PUT | `/api/sales-tracker/targets` | Replaces the month's whole set: each outlet listed is set, any other the month had is cleared |
-| GET | `/api/sales-tracker/email-schedule` | Whether the daily and monthly emails are on, the recipients, and the last day and month sent |
-| PUT | `/api/sales-tracker/email-schedule` | Switches them and saves the recipients (at most 25; at least one to switch either on) |
-| POST | `/api/sales-tracker/email` | Sends now to the saved recipients, or to `recipients` when given, whether or not the schedule is on. `cadence` is `daily` (default) or `monthly`; `asOf` defaults to today so far, or last month; a day after today is refused |
+| GET | `/api/sales-tracker/email-schedule` | Whether the daily and monthly emails are on, the recipients, CC and BCC, and the last day and month sent |
+| PUT | `/api/sales-tracker/email-schedule` | Switches them and saves `recipients`, `cc` and `bcc` (at most 25 in all; at least one recipient to switch either on). `cc` or `bcc` left out stays as saved; an empty list clears it |
+| POST | `/api/sales-tracker/email` | Sends now to the saved recipients, CC and BCC, or to `recipients` alone when given, whether or not the schedule is on. `cadence` is `daily` (default) or `monthly`; `asOf` defaults to today so far, or last month; a day after today is refused |
 
 The `sales-tracker-email` job has two triggers, both CAT. At 17:30, with `daily` on, it sends the
 month to today: the day's sales so far against its whole target, with the time in the heading. A missed
 17:30 is not sent late; the next day's month to date carries its sales. At 07:45, with `monthly` on, it
 sends the month just ended on the 1st (catching up for three days if a run was missed). Each is sent
-once per day or month. One email per recipient, with the workbook attached.
+once per day or month, with the workbook attached: one email per recipient, or, with anyone on `cc` or
+`bcc`, one email to them all.
 
 ```json
 {

@@ -51,6 +51,8 @@ internal static class SalesTrackerEmailKeys
 {
     public const string Category = "SalesTrackerEmail";
     public const string Recipients = "SalesTrackerEmail.Recipients";
+    public const string Cc = "SalesTrackerEmail.Cc";
+    public const string Bcc = "SalesTrackerEmail.Bcc";
     public const string UpdatedBy = "SalesTrackerEmail.UpdatedBy";
 
     public static string Enabled(string cadence) => $"SalesTrackerEmail.Enabled.{cadence}";
