@@ -950,6 +950,9 @@ function Invoke-HashKey {
 $sites = @(Get-ApiSites)
 $listener = Get-Listener
 
+# Asked before anything is saved. An older version of the API records its start time on the first
+# /api/health call, so without this the old process could pass for a new one in Wait-ApiRestart.
+$null = Get-ApiHealth
 Write-Host "Step $Step on $env:COMPUTERNAME at $([DateTime]::UtcNow.ToString('u'))" -ForegroundColor Cyan
 
 switch ($Step) {

@@ -262,7 +262,8 @@ try
         .PersistKeysToDbContext<ApplicationDbContext>()
         .SetApplicationName("ShopInventory.Api");
     builder.Services.AddSingleton<StartupReadinessSignal>();
-    builder.Services.AddSingleton<RuntimeInstanceIdentity>();
+    // Created here, not on first use: /api/health reports its StartedAtUtc as when this process started.
+    builder.Services.AddSingleton(new RuntimeInstanceIdentity());
     // Registered ahead of the Quartz scheduler, so a node reads the SAP switch before any job can post.
     builder.Services.AddSingleton<SapConnectionSwitch>();
     builder.Services.AddHostedService<SapConnectionSwitchRefresher>();

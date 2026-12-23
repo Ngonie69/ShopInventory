@@ -480,6 +480,9 @@ if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administra
 Import-Module WebAdministration -ErrorAction Stop
 
 $apiSites = @(Get-ApiSites)
+# Asked before anything is saved. An older version of the API records its start time on the first
+# /api/health call, so without this the old process could pass for a new one in Wait-ApiRestart.
+$null = Get-ApiHealth
 Write-Host "Step $Step on $env:COMPUTERNAME at $([DateTime]::UtcNow.ToString('u'))" -ForegroundColor Cyan
 if ($Step -eq 'Inspect') { Invoke-Inspect -Sites $apiSites }
 else { Assert-NoDeployRunning; Invoke-Replace -Sites $apiSites -WatchSeconds $WatchSeconds }

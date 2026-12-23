@@ -517,6 +517,13 @@ try {
         Assert-That ((Test-KeyAccepted -ApiKey $script:NewKey2) -eq 200 -and (Test-KeyAccepted -ApiKey $OldKey) -eq 401) 'the API does not accept the new key alone'
     }
 
+    Check 'Every step asks the API for its health before it starts' {
+        $wake = @($ast.EndBlock.Statements | Where-Object { $_.Extent.Text -eq '$null = Get-ApiHealth' })
+        $steps = @($ast.EndBlock.Statements | Where-Object { $_.Extent.Text -match '(?s)^(switch|if) \(\$Step.*Invoke-Inspect' })
+        Assert-That ($wake.Count -eq 1 -and $steps.Count -eq 1) "found $($wake.Count) call(s) and $($steps.Count) place(s) that run a step"
+        Assert-That ($wake[0].Extent.StartOffset -lt $steps[0].Extent.StartOffset) 'the API is asked after the step'
+    }
+
     Check 'no key value was printed' {
         $text = $script:printed.ToString()
         foreach ($value in @($OldKey, $TelKey, $script:NewKey, $script:NewKey2, ('stray-key-' + ('9' * 54))) | Where-Object { $_ }) {

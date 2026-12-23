@@ -155,6 +155,13 @@ function Assert-Refused {
 }
 
 try {
+    Check 'Every step asks the API for its health before it starts' {
+        $wake = @($ast.EndBlock.Statements | Where-Object { $_.Extent.Text -eq '$null = Get-ApiHealth' })
+        $steps = @($ast.EndBlock.Statements | Where-Object { $_.Extent.Text -match '(?s)^(switch|if) \(\$Step.*Invoke-Inspect' })
+        Assert-That ($wake.Count -eq 1 -and $steps.Count -eq 1) "found $($wake.Count) call(s) and $($steps.Count) place(s) that run a step"
+        Assert-That ($wake[0].Extent.StartOffset -lt $steps[0].Extent.StartOffset) 'the API is asked after the step'
+    }
+
     Check 'Inspect changes nothing and says Replace can run' {
         Initialize-FakeServer
         $before = Get-Files
