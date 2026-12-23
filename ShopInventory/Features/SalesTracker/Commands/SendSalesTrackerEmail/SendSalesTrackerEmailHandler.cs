@@ -11,12 +11,13 @@ using ShopInventory.Services;
 namespace ShopInventory.Features.SalesTracker.Commands.SendSalesTrackerEmail;
 
 /// <summary>
-/// Works the tracker out for the day or month and mails it, with its workbook, to each recipient in turn.
+/// Works the tracker out for the day or month and mails it, with its workbook, to the recipients.
 /// </summary>
 /// <remarks>
 /// <para>
 /// One message per recipient, as the other management emails, so one bad address does not cost everyone
-/// else their copy and the result says exactly who did not get it.
+/// else their copy and the result says exactly who did not get it. With anyone on CC or BCC it is one
+/// message to all of them instead: copied on each recipient's own, they would get it once per recipient.
 /// </para>
 /// <para>
 /// A scheduled send remembers the day it last sent for. The daily email goes out at 17:30 for today only,
@@ -58,9 +59,9 @@ public sealed class SendSalesTrackerEmailHandler(
             return new SalesTrackerEmailResult(request.Cadence, asOf, [], [], true, reason);
         }
 
-        var recipients = !request.Scheduled && request.Recipients is { Count: > 0 } named
-            ? SalesTrackerEmailKeys.Addresses(string.Join(',', named))
-            : schedule.Recipients;
+        var (recipients, cc, bcc) = !request.Scheduled && request.Recipients is { Count: > 0 } named
+            ? (SalesTrackerEmailKeys.Addresses(string.Join(',', named)), [], [])
+            : (schedule.Recipients, schedule.Cc, schedule.Bcc);
         if (recipients.Count == 0)
         {
             return Errors.SalesTracker.NoRecipients;
@@ -83,10 +84,21 @@ public sealed class SendSalesTrackerEmailHandler(
 
         var sent = new List<string>();
         var failed = new List<string>();
-        foreach (var recipient in recipients)
+        if (cc.Count + bcc.Count > 0)
         {
-            var delivered = await emailService.SendEmailAsync(recipient, subject, body, attachment, null, cancellationToken);
-            (delivered ? sent : failed).Add(recipient);
+            var refused = await emailService.SendSharedEmailAsync(recipients, cc, bcc, subject, body, attachment, cancellationToken);
+            foreach (var address in recipients.Concat(cc).Concat(bcc))
+            {
+                (refused.Contains(address, StringComparer.OrdinalIgnoreCase) ? failed : sent).Add(address);
+            }
+        }
+        else
+        {
+            foreach (var recipient in recipients)
+            {
+                var delivered = await emailService.SendEmailAsync(recipient, subject, body, attachment, null, cancellationToken);
+                (delivered ? sent : failed).Add(recipient);
+            }
         }
 
         if (request.Scheduled && sent.Count > 0)

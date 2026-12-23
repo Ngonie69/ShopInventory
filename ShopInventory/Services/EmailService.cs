@@ -31,6 +31,8 @@ public interface IEmailService
 {
     Task<EmailSentResponseDto> SendEmailAsync(SendEmailRequest request, CancellationToken cancellationToken = default);
     Task<bool> SendEmailAsync(string toEmail, string subject, string body, List<(byte[] content, string fileName, string mimeType)>? attachments = null, string[]? ccEmails = null, CancellationToken cancellationToken = default);
+    /// <summary>Sends one HTML email to everyone in To, CC and BCC, and returns the addresses it did not reach: all of them when it was not sent.</summary>
+    Task<IReadOnlyList<string>> SendSharedEmailAsync(IReadOnlyList<string> to, IReadOnlyList<string> cc, IReadOnlyList<string> bcc, string subject, string body, List<(byte[] content, string fileName, string mimeType)>? attachments = null, CancellationToken cancellationToken = default);
     Task<EmailSentResponseDto> SendEmailFromTemplateAsync(string templateName, Dictionary<string, string> parameters, List<string> to, string subject, CancellationToken cancellationToken = default);
     Task QueueEmailAsync(SendEmailRequest request, string? category = null, CancellationToken cancellationToken = default);
     Task<EmailSentResponseDto> TestEmailConfigurationAsync(string toEmail, CancellationToken cancellationToken = default);
@@ -197,6 +199,83 @@ public class EmailService : IEmailService
         {
             _logger.LogError(ex, "Failed to send email to: {Email}", toEmail);
             return false;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<string>> SendSharedEmailAsync(
+        IReadOnlyList<string> to,
+        IReadOnlyList<string> cc,
+        IReadOnlyList<string> bcc,
+        string subject,
+        string body,
+        List<(byte[] content, string fileName, string mimeType)>? attachments = null,
+        CancellationToken cancellationToken = default)
+    {
+        List<string> everyone = [.. to, .. cc, .. bcc];
+        if (!_settings.Enabled)
+        {
+            _logger.LogWarning("Email service is disabled. Email not sent to: {Recipients}", string.Join(", ", everyone));
+            return everyone;
+        }
+
+        try
+        {
+            using var client = new SmtpClient(_settings.SmtpServer, _settings.SmtpPort)
+            {
+                EnableSsl = _settings.UseSsl,
+                Credentials = new NetworkCredential(_settings.Username, _settings.Password)
+            };
+
+            using var message = new MailMessage
+            {
+                From = new MailAddress(_settings.FromEmail, _settings.FromName),
+                Subject = subject,
+                Body = body,
+                IsBodyHtml = true
+            };
+
+            foreach (var address in to)
+            {
+                message.To.Add(address);
+            }
+
+            foreach (var address in cc)
+            {
+                message.CC.Add(address);
+            }
+
+            foreach (var address in bcc)
+            {
+                message.Bcc.Add(address);
+            }
+
+            foreach (var (content, fileName, mimeType) in attachments ?? [])
+            {
+                message.Attachments.Add(new Attachment(new MemoryStream(content), fileName, mimeType));
+            }
+
+            await client.SendMailAsync(message, cancellationToken);
+
+            _logger.LogInformation("Email with {Count} attachments sent successfully to: {Recipients}",
+                attachments?.Count ?? 0, string.Join(", ", everyone));
+            return [];
+        }
+        catch (SmtpFailedRecipientException ex)
+        {
+            // The server refused some addresses. SmtpClient still sends to the rest, and throws this afterwards.
+            var refused = (ex is SmtpFailedRecipientsException several ? several.InnerExceptions : [ex])
+                .Select(failure => failure.FailedRecipient?.Trim('<', '>', ' '))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var missed = everyone.Where(refused.Contains).ToList();
+
+            _logger.LogError(ex, "Email was refused for: {Recipients}", string.Join(", ", missed));
+            return missed.Count > 0 ? missed : everyone;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to send email to: {Recipients}", string.Join(", ", everyone));
+            return everyone;
         }
     }
 

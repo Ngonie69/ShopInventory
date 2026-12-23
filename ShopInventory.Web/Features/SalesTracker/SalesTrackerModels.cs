@@ -105,6 +105,8 @@ public sealed class SalesTrackerEmailSchedule
     public bool DailyEnabled { get; set; }
     public bool MonthlyEnabled { get; set; }
     public List<string> Recipients { get; set; } = [];
+    public List<string> Cc { get; set; } = [];
+    public List<string> Bcc { get; set; } = [];
     public string? UpdatedBy { get; set; }
     public DateTime? UpdatedAtUtc { get; set; }
     public DateTime? LastDailySentFor { get; set; }

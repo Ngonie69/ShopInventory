@@ -903,8 +903,29 @@
                     <label class="vs-filter-label" for="str-recipients">Recipients</label>
                     <textarea class="vs-field str-recipients" id="str-recipients" rows="5" @bind="recipientsText" @bind:event="oninput"
                               placeholder="One email address a line" disabled="@scheduleSaving"></textarea>
-                    <div class="str-check-note">
-                        Each recipient gets their own email, with the Excel workbook attached.
+
+                    <div class="str-copies">
+                        <div>
+                            <label class="vs-filter-label" for="str-cc">CC</label>
+                            <textarea class="vs-field str-recipients" id="str-cc" rows="3" @bind="ccText" @bind:event="oninput"
+                                      placeholder="Optional, one a line" disabled="@scheduleSaving"></textarea>
+                        </div>
+                        <div>
+                            <label class="vs-filter-label" for="str-bcc">BCC</label>
+                            <textarea class="vs-field str-recipients" id="str-bcc" rows="3" @bind="bccText" @bind:event="oninput"
+                                      placeholder="Optional, one a line" disabled="@scheduleSaving"></textarea>
+                        </div>
+                    </div>
+
+                    <div class="str-check-note" id="str-how-sent">
+                        @if (CcList.Count + BccList.Count == 0)
+                        {
+                            <text>Each recipient gets their own email, with the Excel workbook attached.</text>
+                        }
+                        else
+                        {
+                            <text>One email goes to everyone, with the Excel workbook attached. They all see who is in Recipients and CC; nobody sees who is in BCC.</text>
+                        }
                         @if (schedule.UpdatedBy is not null)
                         {
                             <span> Last changed by @schedule.UpdatedBy @Stamp(schedule.UpdatedAtUtc).</span>
@@ -922,7 +943,7 @@
                 <section class="str-card" aria-labelledby="str-now">
                     <h3 class="str-card-title" id="str-now">Send now</h3>
                     <p class="str-check-note">
-                        To the saved recipients, whether or not the schedule is on. Today's tracker is the day so
+                        To the saved recipients, CC and BCC, whether or not the schedule is on. Today's tracker is the day so
                         far. A send now does not stop the scheduled email.
                     </p>
                     <div class="vs-actions str-card-actions">

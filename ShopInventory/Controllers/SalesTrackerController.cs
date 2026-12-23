@@ -100,7 +100,7 @@ public sealed class SalesTrackerController(ISender mediator) : ApiControllerBase
     public async Task<IActionResult> UpdateEmailSchedule([FromBody] UpdateSalesTrackerEmailScheduleRequest request, CancellationToken cancellationToken)
     {
         var result = await mediator.Send(
-            new UpdateSalesTrackerEmailScheduleCommand(User.Identity?.Name, request.DailyEnabled, request.MonthlyEnabled, request.Recipients ?? []),
+            new UpdateSalesTrackerEmailScheduleCommand(User.Identity?.Name, request.DailyEnabled, request.MonthlyEnabled, request.Recipients ?? [], request.Cc, request.Bcc),
             cancellationToken);
         return result.Match(Ok, Problem);
     }

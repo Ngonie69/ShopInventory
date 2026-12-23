@@ -673,7 +673,7 @@ public sealed class SalesTrackerTests : IDisposable
     [Fact]
     public void The_monthly_report_goes_after_the_month_and_the_daily_goes_for_today_only()
     {
-        var both = new SalesTrackerEmailSchedule(true, true, ["md@example.com"], null, null, null, null);
+        var both = new SalesTrackerEmailSchedule(true, true, ["md@example.com"], [], [], null, null, null, null);
         var firstOfJanuary = new DateTime(2027, 1, 1);
         var newYearsEve = new DateTime(2026, 12, 31);
 
@@ -736,6 +736,67 @@ public sealed class SalesTrackerTests : IDisposable
 
         Assert.Equal("SalesTracker.NoRecipients", refused.FirstError.Code);
         Assert.Equal("SalesTracker.InvalidAddress", bad.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task With_someone_copied_in_one_email_goes_to_everyone_and_a_refused_address_is_named()
+    {
+        SeedTargets();
+        await _context.SaveChangesAsync();
+        await SaveCopiesAsync(["md@example.com", "finance@example.com"], ["cc@example.com"], ["bcc@example.com"]);
+        _email.Refuses.Add("cc@example.com");
+
+        var result = await SendAsync(SalesTrackerEmailCadence.Daily);
+
+        Assert.Empty(_email.Sent);
+        var (to, cc, bcc, attachments) = Assert.Single(_email.Shared);
+        Assert.Equal(["md@example.com", "finance@example.com"], to);
+        Assert.Equal(["cc@example.com"], cc);
+        Assert.Equal(["bcc@example.com"], bcc);
+        Assert.Equal(1, attachments);
+        Assert.Equal(["md@example.com", "finance@example.com", "bcc@example.com"], result.Value.SentTo);
+        Assert.Equal(["cc@example.com"], result.Value.Failed);
+        Assert.True((await SendAsync(SalesTrackerEmailCadence.Daily)).Value.Skipped);
+    }
+
+    [Fact]
+    public async Task A_hand_send_to_named_people_copies_nobody_in()
+    {
+        SeedTargets();
+        await _context.SaveChangesAsync();
+        await SaveCopiesAsync(["md@example.com"], ["cc@example.com"], []);
+
+        var result = await new SendSalesTrackerEmailHandler(_context, Mediator(), _email, new RecordingAuditService(), NullLogger<SendSalesTrackerEmailHandler>.Instance, _clock)
+            .Handle(new SendSalesTrackerEmailCommand(SalesTrackerEmailCadence.Daily, Scheduled: false, Recipients: ["me@example.com"]), CancellationToken.None);
+
+        Assert.Equal(["me@example.com"], result.Value.SentTo);
+        Assert.Empty(_email.Shared);
+    }
+
+    [Fact]
+    public async Task An_address_is_kept_once_and_CC_and_BCC_stay_when_left_out()
+    {
+        var saved = await SaveCopiesAsync(["md@example.com"], ["MD@example.com", "cc@example.com"], ["cc@example.com", "bcc@example.com"]);
+        Assert.Equal(["cc@example.com"], saved.Value.Cc);
+        Assert.Equal(["bcc@example.com"], saved.Value.Bcc);
+
+        var kept = await SaveCopiesAsync(["md@example.com"], null, null);
+        Assert.Equal(["cc@example.com"], kept.Value.Cc);
+        Assert.Equal(["bcc@example.com"], kept.Value.Bcc);
+
+        var cleared = await SaveCopiesAsync(["md@example.com"], [], []);
+        Assert.Empty(cleared.Value.Cc);
+        Assert.Empty(cleared.Value.Bcc);
+    }
+
+    [Fact]
+    public async Task CC_and_BCC_are_checked_as_the_recipients_are()
+    {
+        Assert.Equal("SalesTracker.InvalidAddress", (await SaveCopiesAsync(["md@example.com"], ["not an address"], [])).FirstError.Code);
+        Assert.Equal("SalesTracker.InvalidAddress", (await SaveCopiesAsync(["md@example.com"], [], ["not an address"])).FirstError.Code);
+        Assert.Equal("SalesTracker.NoRecipients", (await SaveCopiesAsync([], ["cc@example.com"], [])).FirstError.Code);
+        Assert.Equal("SalesTracker.TooManyRecipients",
+            (await SaveCopiesAsync(["md@example.com"], Enumerable.Range(1, 25).Select(n => $"cc{n}@example.com").ToList(), [])).FirstError.Code);
     }
 
     // ── Helpers ────────────────────────────────────────────────────────────────────────────
@@ -828,6 +889,10 @@ public sealed class SalesTrackerTests : IDisposable
         Assert.False(result.IsError);
     }
 
+    private Task<ErrorOr<SalesTrackerEmailSchedule>> SaveCopiesAsync(List<string> recipients, List<string>? cc, List<string>? bcc) =>
+        new UpdateSalesTrackerEmailScheduleHandler(_context, new RecordingAuditService(), NullLogger<UpdateSalesTrackerEmailScheduleHandler>.Instance)
+            .Handle(new UpdateSalesTrackerEmailScheduleCommand("admin", true, false, recipients, cc, bcc), CancellationToken.None);
+
     private Task<ErrorOr<SalesTrackerEmailResult>> SendAsync(string cadence) =>
         new SendSalesTrackerEmailHandler(_context, Mediator(), _email, new RecordingAuditService(), NullLogger<SendSalesTrackerEmailHandler>.Instance, _clock)
             .Handle(new SendSalesTrackerEmailCommand(cadence, Scheduled: true), CancellationToken.None);
@@ -850,6 +915,19 @@ public sealed class SalesTrackerTests : IDisposable
         {
             Sent.Add((toEmail, subject, body, attachments ?? []));
             return Task.FromResult(true);
+        }
+
+        public List<(string[] To, string[] Cc, string[] Bcc, int Attachments)> Shared { get; } = [];
+
+        /// <summary>Addresses the server refuses on a shared email.</summary>
+        public HashSet<string> Refuses { get; } = [];
+
+        public Task<IReadOnlyList<string>> SendSharedEmailAsync(
+            IReadOnlyList<string> to, IReadOnlyList<string> cc, IReadOnlyList<string> bcc, string subject, string body,
+            List<(byte[] content, string fileName, string mimeType)>? attachments = null, CancellationToken cancellationToken = default)
+        {
+            Shared.Add(([.. to], [.. cc], [.. bcc], attachments?.Count ?? 0));
+            return Task.FromResult<IReadOnlyList<string>>(to.Concat(cc).Concat(bcc).Where(Refuses.Contains).ToList());
         }
 
         public Task<DTOs.EmailSentResponseDto> SendEmailAsync(DTOs.SendEmailRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();

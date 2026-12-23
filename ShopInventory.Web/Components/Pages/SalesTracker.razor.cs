@@ -705,6 +705,8 @@ public partial class SalesTracker
     private bool dailyOn;
     private bool monthlyOn;
     private string recipientsText = string.Empty;
+    private string ccText = string.Empty;
+    private string bccText = string.Empty;
     private string? sending;
     private string? emailError;
     private string? emailStatus;
@@ -737,9 +739,17 @@ public partial class SalesTracker
         dailyOn = value.DailyEnabled;
         monthlyOn = value.MonthlyEnabled;
         recipientsText = string.Join(Environment.NewLine, value.Recipients);
+        ccText = string.Join(Environment.NewLine, value.Cc);
+        bccText = string.Join(Environment.NewLine, value.Bcc);
     }
 
-    private List<string> RecipientList => recipientsText
+    private List<string> RecipientList => Addresses(recipientsText);
+
+    private List<string> CcList => Addresses(ccText);
+
+    private List<string> BccList => Addresses(bccText);
+
+    private static List<string> Addresses(string text) => text
         .Split(['\n', '\r', ',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
         .Distinct(StringComparer.OrdinalIgnoreCase)
         .ToList();
@@ -747,7 +757,15 @@ public partial class SalesTracker
     private bool ScheduleDirty => schedule is not null
         && (dailyOn != schedule.DailyEnabled
             || monthlyOn != schedule.MonthlyEnabled
-            || !RecipientList.SequenceEqual(schedule.Recipients, StringComparer.OrdinalIgnoreCase));
+            || !RecipientList.SequenceEqual(schedule.Recipients, StringComparer.OrdinalIgnoreCase)
+            || !CcList.SequenceEqual(schedule.Cc, StringComparer.OrdinalIgnoreCase)
+            || !BccList.SequenceEqual(schedule.Bcc, StringComparer.OrdinalIgnoreCase));
+
+    /// <summary>"5 recipients", and how many are copied in when anyone is.</summary>
+    private static string Audience(SalesTrackerEmailSchedule saved) =>
+        Count(saved.Recipients.Count, "recipient")
+            + (saved.Cc.Count == 0 ? string.Empty : $", {saved.Cc.Count} on CC")
+            + (saved.Bcc.Count == 0 ? string.Empty : $", {saved.Bcc.Count} on BCC");
 
     private async Task SaveScheduleAsync()
     {
@@ -757,7 +775,7 @@ public partial class SalesTracker
 
         try
         {
-            var result = await Mediator.Send(new UpdateSalesTrackerEmailScheduleCommand(dailyOn, monthlyOn, RecipientList));
+            var result = await Mediator.Send(new UpdateSalesTrackerEmailScheduleCommand(dailyOn, monthlyOn, RecipientList, CcList, BccList));
             if (result.IsError)
             {
                 emailError = $"The email settings were not saved. {result.FirstError.Description}";
@@ -768,9 +786,9 @@ public partial class SalesTracker
             emailStatus = (dailyOn, monthlyOn) switch
             {
                 (false, false) => "Saved. Both emails are off.",
-                (true, true) => $"Saved. The daily tracker and the month-end report go to {Count(schedule!.Recipients.Count, "recipient")}.",
-                (true, false) => $"Saved. The daily tracker goes to {Count(schedule!.Recipients.Count, "recipient")}; the month-end report is off.",
-                _ => $"Saved. The month-end report goes to {Count(schedule!.Recipients.Count, "recipient")}; the daily tracker is off."
+                (true, true) => $"Saved. The daily tracker and the month-end report go to {Audience(schedule!)}.",
+                (true, false) => $"Saved. The daily tracker goes to {Audience(schedule!)}; the month-end report is off.",
+                _ => $"Saved. The month-end report goes to {Audience(schedule!)}; the daily tracker is off."
             };
         }
         finally
@@ -783,7 +801,7 @@ public partial class SalesTracker
     {
         if (ScheduleDirty)
         {
-            emailError = "Save the recipients first: a send now goes to the saved list.";
+            emailError = "Save the changes first: a send now goes to the saved addresses.";
             return;
         }
 
