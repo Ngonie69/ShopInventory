@@ -2227,6 +2227,9 @@ namespace ShopInventory.Migrations
                     b.Property<int>("FiscalizationStatus")
                         .HasColumnType("integer");
 
+                    b.Property<DateTime?>("FiscalizationUnresolvedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("LastPaymentError")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");

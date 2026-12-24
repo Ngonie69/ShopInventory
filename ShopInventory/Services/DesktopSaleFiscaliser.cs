@@ -43,6 +43,8 @@ public sealed class DesktopSaleFiscaliser(
         CancellationToken cancellationToken,
         bool isRetry = false)
     {
+        var wasUnresolved = sale.FiscalizationRequiresReconciliation;
+
         // Outside the try, deliberately. A previous attempt was made and we never learned its outcome
         // — the process died, the save failed, the request was abandoned — so submitting again could
         // sign a second receipt for one sale, which cannot be withdrawn. If the platform cannot be
@@ -121,10 +123,18 @@ public sealed class DesktopSaleFiscaliser(
                 // The device could not tell us whether the receipt was signed. Submitting blind could
                 // sign it a second time, and a duplicate fiscal receipt cannot be withdrawn. So the sale
                 // is marked, and nothing sends it again without first asking what the device holds. The
-                // sweep leaves it for a person, who retries once the console has resolved it.
+                // sweep asks again after a wait, and the platform refuses the number until it is settled.
                 if (result.RequiresReconciliation)
                 {
                     sale.FiscalizationRequiresReconciliation = true;
+                    sale.FiscalizationUnresolvedAtUtc = DateTime.UtcNow;
+
+                    // Still the same open question, so not another attempt: counting these would spend the
+                    // budget the sale needs once it is settled.
+                    if (wasUnresolved)
+                    {
+                        sale.FiscalizationAttempts--;
+                    }
 
                     logger.LogError(
                         "Fiscalisation of desktop sale {ExternalReference} ended without an answer from the "
@@ -141,7 +151,11 @@ public sealed class DesktopSaleFiscaliser(
             sale.FiscalError = FitFiscalError(ex.Message);
         }
 
-        if (sale.FiscalizationStatus == DesktopSaleFiscalizationStatus.Failed)
+        // Not again for a sale still waiting on the same answer: the sweep asks about it every few minutes,
+        // and everyone was told the first time.
+        var stillUnresolved = wasUnresolved && sale.FiscalizationRequiresReconciliation;
+
+        if (sale.FiscalizationStatus == DesktopSaleFiscalizationStatus.Failed && !stillUnresolved)
         {
             await NotifyFailedAsync(sale, cancellationToken);
         }

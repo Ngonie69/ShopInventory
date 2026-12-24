@@ -34,6 +34,20 @@ public sealed class DesktopSalePostingTests
             AmountPaid = amountPaid,
         };
 
+    [Fact]
+    public void A_sale_signed_days_late_is_invoiced_under_the_day_it_was_made()
+    {
+        // Sold on the 19th, signed by a retry on the 23rd.
+        var sale = Sale();
+        sale.DocDate = new DateTime(2026, 12, 19);
+        sale.FiscalisedAtUtc = new DateTime(2026, 12, 23, 8, 55, 0, DateTimeKind.Utc);
+
+        var request = DesktopSaleInvoiceRequestBuilder.Build(sale);
+
+        Assert.Equal("2026-12-19", request.DocDate);
+        Assert.Equal("2026-12-19", request.DocDueDate);
+    }
+
     // ---- Which route claims a sale ---------------------------------------------------------------
 
     [Theory]

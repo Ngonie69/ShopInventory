@@ -78,10 +78,10 @@ public static class DesktopSaleFiscalisationRetry
     /// refusing.
     /// </para>
     /// <para>
-    /// A sale marked for reconciliation may be retried on request, though the sweep never takes one: an
-    /// unresolved submission is held by the platform's own reservation for the invoice number, which refuses
-    /// every resubmission (409 <c>IDEMPOTENCY_RECONCILIATION_REQUIRED</c>) until someone resolves it on the
-    /// console. A person retries it once the console says it is resolved. This used to be refused too, on the
+    /// A sale marked for reconciliation may be retried on request, and the sweep asks about one again after a
+    /// wait: an unresolved submission is held by the platform's own reservation for the invoice number, which
+    /// refuses every resubmission (409 <c>IDEMPOTENCY_RECONCILIATION_REQUIRED</c>) until the platform or a
+    /// person settles it. This used to be refused too, on the
     /// grounds that the platform's receipt check reads an archive that can miss a receipt FDMS holds. That
     /// much is true, but the platform does not rely on the archive: its
     /// reservation for the invoice number, taken across every device before FDMS is called, refuses a

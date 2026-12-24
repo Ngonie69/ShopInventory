@@ -77,6 +77,46 @@ public sealed class QueuedVanInvoicePostingTests : IDisposable
     // The stuck sale
     // ---------------------------------------------------------------
 
+    /// <summary>
+    /// A sale of the 19th the office signs on the 23rd is queued on the 23rd when SAP does not take it at
+    /// once. Its invoice still belongs to the 19th.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_sale_queued_days_after_it_was_made_is_dated_the_day_it_was_made(bool hasSaleRow)
+    {
+        await SeedQueuedSaleAsync();
+        var soldAt = new DateTime(2026, 12, 19, 6, 14, 0, DateTimeKind.Utc);
+        var retriedAt = new DateTime(2026, 12, 23, 8, 55, 0, DateTimeKind.Utc);
+        await _context.StockReservations.ExecuteUpdateAsync(set => set.SetProperty(r => r.CreatedAt, soldAt));
+        await _context.InvoiceQueue.ExecuteUpdateAsync(set => set.SetProperty(q => q.CreatedAt, retriedAt));
+
+        if (hasSaleRow)
+        {
+            _context.DesktopSales.Add(new DesktopSaleEntity
+            {
+                ExternalReferenceId = VanOrder,
+                SourceSystem = SaleSourceSystems.VanSalesOnline,
+                CardCode = CardCode,
+                DocDate = soldAt.Date,
+                WarehouseCode = "VAN07",
+                Currency = "USD",
+                TotalAmount = 60m,
+                AmountPaid = 60m,
+                FiscalizationStatus = DesktopSaleFiscalizationStatus.Success,
+                CreatedAt = soldAt
+            });
+            await _context.SaveChangesAsync();
+        }
+
+        await RunAsync();
+
+        var invoice = Assert.Single(_posted);
+        Assert.Equal("2026-12-19", invoice.DocDate);
+        Assert.Equal("2026-12-19", invoice.DocDueDate);
+    }
+
     [Fact]
     public async Task A_fiscalised_converted_order_is_posted_to_SAP_as_its_own_invoice()
     {

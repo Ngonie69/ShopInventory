@@ -336,9 +336,14 @@ public sealed class GetFiscalisationWorkQueueHandler(
                 "Unresolved",
                 FiscalWorkQueueFilters.SeverityOf(FiscalWorkQueueFilters.NeedsReconciliation),
                 FiscalWorkQueueDispositions.Reconcile,
-                "The platform could not say whether the receipt was signed, and it refuses this invoice "
-                    + "number until someone resolves it on the fiscalisation console. Resolve it there, then "
-                    + "press Retry on the sale: it adopts a receipt the platform holds and signs only if none exists.",
+                sweep.AsksAgain(sale)
+                    ? "The platform could not say whether the receipt was signed, and it refuses this invoice "
+                        + "number until that is settled. It usually settles it itself within minutes. The sweep "
+                        + $"asks again every {sweep.UnresolvedRetryMinutes} minutes, and then adopts the receipt or "
+                        + "signs the sale. If it stays here, resolve it on the fiscalisation console."
+                    : "The platform could not say whether the receipt was signed, and it refuses this invoice "
+                        + "number until someone resolves it on the fiscalisation console. Resolve it there, then "
+                        + "press Retry on the sale: it adopts a receipt the platform holds and signs only if none exists.",
                 sale.FiscalError,
                 sale.FiscalizationAttempts),
 
@@ -626,12 +631,26 @@ public sealed class GetFiscalisationWorkQueueHandler(
     /// settings come from the same <see cref="DesktopSalePostingSettings"/> the sweep is configured by, so
     /// the numbers at least can never drift.
     /// </remarks>
-    private sealed record SweepReach(DateTime Cutoff, int LookbackDays, int MaxAttempts)
+    private sealed record SweepReach(
+        DateTime Cutoff,
+        int LookbackDays,
+        int MaxAttempts,
+        int UnresolvedRetryMinutes)
     {
         public static SweepReach From(DesktopSalePostingSettings settings) => new(
             DateTime.UtcNow.Date.AddDays(-settings.LookbackDays),
             settings.LookbackDays,
-            settings.MaxFiscalisationAttempts);
+            settings.MaxFiscalisationAttempts,
+            settings.UnresolvedFiscalRetryMinutes);
+
+        /// <summary>
+        /// Whether the sweep asks again about a sale with no answer yet. The attempt budget does not apply.
+        /// </summary>
+        public bool AsksAgain(SaleRow sale) =>
+            UnresolvedRetryMinutes > 0
+            && sale.SourceSystem is not null
+            && DesktopSaleFiscalisationRetry.RetriedSources().Contains(sale.SourceSystem)
+            && sale.DocDate.Date >= Cutoff;
 
         /// <summary>Whether the sweep will pick this sale up, and if not, what to tell the operator.</summary>
         public bool Owns(SaleRow sale, out string reason)
