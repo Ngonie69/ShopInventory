@@ -6,6 +6,12 @@ namespace ShopInventory.Features.DailyIncomingPayments;
 internal static class DailyIncomingPaymentProjection
 {
     /// <summary>
+    /// What a posted payment is shown as once it has been cancelled in SAP. Not a stored status: see
+    /// <see cref="DailyIncomingPaymentEntity.CancelledSeenAtUtc"/>.
+    /// </summary>
+    public const string CancelledStatus = "Cancelled";
+
+    /// <summary>
     /// Translates to SQL, so a list reads the header and a line count, not every line. The status stays an
     /// enum here and becomes a name in <see cref="ToDto"/>.
     /// </summary>
@@ -26,7 +32,8 @@ internal static class DailyIncomingPaymentProjection
             payment.Lines.Count,
             payment.LastError,
             payment.EmailSentAtUtc,
-            payment.EmailError);
+            payment.EmailError,
+            payment.CancelledSeenAtUtc);
 
     public static DailyIncomingPaymentSummaryDto ToDto(SummaryRow row) =>
         new(
@@ -35,7 +42,7 @@ internal static class DailyIncomingPaymentProjection
             row.CardCode,
             row.CardName,
             row.PaymentDate,
-            row.Status.ToString(),
+            row.CancelledSeenAtUtc is null ? row.Status.ToString() : CancelledStatus,
             row.CashSum,
             row.ElectronicSum,
             row.CashAccount,
@@ -45,7 +52,8 @@ internal static class DailyIncomingPaymentProjection
             row.InvoiceCount,
             row.LastError,
             row.EmailSentAtUtc,
-            row.EmailError);
+            row.EmailError,
+            row.CancelledSeenAtUtc);
 
     internal sealed record SummaryRow(
         int Id,
@@ -63,5 +71,6 @@ internal static class DailyIncomingPaymentProjection
         int InvoiceCount,
         string? LastError,
         DateTime? EmailSentAtUtc,
-        string? EmailError);
+        string? EmailError,
+        DateTime? CancelledSeenAtUtc);
 }

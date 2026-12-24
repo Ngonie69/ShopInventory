@@ -1760,7 +1760,7 @@ customer's payments and match on the invoice yourself.
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/api/daily-incoming-payments?from=2026-09-14&to=2026-09-20&cardCode=CIS006&status=Posted` | The daily payments for a range of trading days, newest first. `cardCode` and `status` are optional |
+| GET | `/api/daily-incoming-payments?from=2026-09-14&to=2026-09-20&cardCode=CIS006&status=Posted` | The daily payments for a range of trading days, newest first. `cardCode` and `status` are optional. A payment that posted and was then cancelled in SAP has the status `Cancelled` and a `cancelledSeenAtUtc` |
 | GET | `/api/daily-incoming-payments/{id}` | One payment with the invoices it settles and the till, van or consolidated sale behind each |
 | GET | `/api/daily-incoming-payments/gl-mappings` | Every partner's cash and electronic G/L accounts, run (`Shops` 17:00 / `Vans` 20:00) and email recipients |
 | PUT | `/api/daily-incoming-payments/gl-mappings/{cardCode}` | Create or replace a partner's mapping: `{ "cashAccount": "700300", "electronicAccount": "701100", "run": "Shops", "notifyEmails": "a@x.com, b@x.com", "isActive": true }`. Both accounts are checked in SAP first |
@@ -1776,6 +1776,12 @@ Cash posts to the cash account; Ecocash, Innbucks and swipe post to the electron
 money. Every payment's `DAYPAY-yyyyMMdd-CARDCODE` reference is also its SAP
 `CounterReference` and `JournalRemarks`. Once it posts, the mapping's recipients are emailed the totals
 and the invoice list.
+
+The `daily-payment-cancelled-check` job asks SAP every `DesktopSalePosting:CancelledPaymentCheckMinutes` (30;
+0 turns it off) whether any daily payment of the last `CancelledPaymentCheckDays` (60) has been cancelled
+there. Each one found is announced once, on the bell to admins and cashiers and by email to
+`CancelledPaymentAlertRecipients`, or `SystemHealthAlert:AlertRecipients` when that is empty. The payment keeps
+its claim on its invoices and is never sent again: finance enters it in SAP.
 
 ---
 

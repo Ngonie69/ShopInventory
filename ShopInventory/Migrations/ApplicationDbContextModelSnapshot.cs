@@ -1629,6 +1629,12 @@ namespace ShopInventory.Migrations
                     b.Property<int>("Attempts")
                         .HasColumnType("integer");
 
+                    b.Property<DateTime?>("CancelledAlertedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("CancelledSeenAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("CardCode")
                         .IsRequired()
                         .HasMaxLength(50)

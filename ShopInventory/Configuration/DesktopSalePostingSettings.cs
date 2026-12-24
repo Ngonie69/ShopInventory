@@ -167,4 +167,22 @@ public class DesktopSalePostingSettings
     /// How far back the daily payment looks for invoices still waiting to be settled.
     /// </summary>
     public int DailyPaymentLookbackDays { get; set; } = 7;
+
+    /// <summary>
+    /// How often SAP is asked whether a posted daily payment has been cancelled there. Zero turns the
+    /// check off. See <see cref="Services.CancelledDailyPaymentMonitor"/>.
+    /// </summary>
+    public int CancelledPaymentCheckMinutes { get; set; } = 30;
+
+    /// <summary>
+    /// How many days of daily payments that check covers. Payments are cancelled well after their day: those
+    /// of 7 to 9 December 2026 were cancelled on the 17th.
+    /// </summary>
+    public int CancelledPaymentCheckDays { get; set; } = 60;
+
+    /// <summary>
+    /// Who is emailed about a cancelled daily payment. Empty falls back to
+    /// <c>SystemHealthAlert:AlertRecipients</c>. The bell is told either way.
+    /// </summary>
+    public List<string> CancelledPaymentAlertRecipients { get; set; } = [];
 }

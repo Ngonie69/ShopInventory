@@ -117,6 +117,18 @@ public class DailyIncomingPaymentEntity
     [MaxLength(1000)]
     public string? EmailError { get; set; }
 
+    /// <summary>
+    /// When SAP was first seen holding this payment as cancelled. Null while it stands.
+    /// </summary>
+    /// <remarks>
+    /// The status stays <see cref="DailyIncomingPaymentStatus.Posted"/> on purpose. Its lines go on claiming
+    /// their invoices, so a payment finance cancels and enters again by hand is never posted a second time.
+    /// </remarks>
+    public DateTime? CancelledSeenAtUtc { get; set; }
+
+    /// <summary>When people were told of the cancellation. Null until the notification is stored.</summary>
+    public DateTime? CancelledAlertedAtUtc { get; set; }
+
     public List<DailyIncomingPaymentLineEntity> Lines { get; set; } = new();
 }
 

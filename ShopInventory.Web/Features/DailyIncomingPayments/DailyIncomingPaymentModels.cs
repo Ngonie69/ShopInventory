@@ -34,7 +34,8 @@ public sealed record DailyIncomingPaymentSummary(
     int InvoiceCount,
     string? LastError,
     DateTime? EmailSentAtUtc,
-    string? EmailError)
+    string? EmailError,
+    DateTime? CancelledSeenAtUtc = null)
 {
     public decimal Total => CashSum + ElectronicSum;
 }

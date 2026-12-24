@@ -528,6 +528,16 @@ public interface ISAPServiceLayerClient
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// The DocEntries of the customers' incoming payments in a date range that SAP holds as cancelled. Every
+    /// other payment list leaves cancelled payments out.
+    /// </summary>
+    Task<List<int>> GetCancelledIncomingPaymentDocEntriesAsync(
+        IEnumerable<string> cardCodes,
+        DateTime fromDate,
+        DateTime toDate,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Creates a new incoming payment in SAP Business One.
     /// CRITICAL: Validates all amounts are non-negative.
     /// </summary>

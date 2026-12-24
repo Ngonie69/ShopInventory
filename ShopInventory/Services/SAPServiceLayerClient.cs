@@ -3298,6 +3298,40 @@ public partial class SAPServiceLayerClient : ISAPServiceLayerClient
         return payments;
     }
 
+    public async Task<List<int>> GetCancelledIncomingPaymentDocEntriesAsync(
+        IEnumerable<string> cardCodes,
+        DateTime fromDate,
+        DateTime toDate,
+        CancellationToken cancellationToken = default)
+    {
+        var codes = cardCodes
+            .Where(cardCode => !string.IsNullOrWhiteSpace(cardCode))
+            .Select(cardCode => cardCode.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(cardCode => cardCode, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var docEntries = new List<int>();
+
+        foreach (var chunk in codes.Chunk(CustomerFilterChunkSize))
+        {
+            var customerFilter = string.Join(
+                " or ",
+                chunk.Select(cardCode => $"CardCode eq '{SanitizeODataValue(cardCode)}'"));
+
+            var cancelled = await ReadDocumentPagesAsync<IncomingPayment>(
+                "IncomingPayments",
+                $"({customerFilter}) and DocDate ge '{fromDate:yyyy-MM-dd}' and DocDate le '{toDate:yyyy-MM-dd}' and Cancelled eq 'tYES'",
+                "$select=DocEntry",
+                $"get cancelled incoming payments for {chunk.Length} customer(s)",
+                cancellationToken);
+
+            docEntries.AddRange(cancelled.Select(payment => payment.DocEntry));
+        }
+
+        return docEntries;
+    }
+
     public async Task<List<Invoice>> GetInvoicesByDateRangeAsync(
         DateTime fromDate,
         DateTime toDate,
