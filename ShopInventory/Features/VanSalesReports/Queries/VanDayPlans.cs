@@ -55,9 +55,20 @@ public static class VanPlanBasis
 /// <see cref="RouteCustomerVisitDayEntity"/>.
 /// </item>
 /// <item>
+/// <b>The trips.</b> An upcountry truck's shops are scheduled for a weekday of one of its trips. Nobody
+/// records which trip a week is, so it is read off the calls: the trip most of the shops called on so far
+/// that week belong to (<see cref="TripOf"/>). The round is then that trip's shops for the weekday and
+/// nothing else, since the area worked can run over several days of a trip. A shop the trip has on two
+/// days, as a town worked over two days is written, is due on the second only if it was not called on
+/// already.
+/// </item>
+/// <item>
 /// <b>The round as worked.</b> The shops the truck checked into or sold to on an earlier day when it
 /// worked the same area, over the last <see cref="LookbackDays"/> days. A town truck's area is its
-/// weekday's stops; an upcountry trip's is whatever the rep or the office named.
+/// weekday's stops; an upcountry trip's is whatever the rep or the office named. Where the plan sends a
+/// truck to one area on several weekdays, as it does the CBD truck to "CBD town" from Wednesday to Friday,
+/// each of those weekdays is a round of its own and only its own earlier days count: pooled, Wednesday was
+/// held to Thursday's and Friday's shops too.
 /// </item>
 /// </list>
 /// <para>
@@ -96,6 +107,7 @@ public sealed class VanDayPlans
     private readonly Dictionary<(string Truck, DateTime Day), string> _dayAreas = [];
     private readonly Dictionary<(int RouteId, DateTime Day), string> _officeAreas = [];
     private readonly Dictionary<(string Truck, DayOfWeek Day), HashSet<string>> _scheduled = [];
+    private readonly Dictionary<string, SortedDictionary<int, Dictionary<DayOfWeek, HashSet<string>>>> _trips = new(StringComparer.Ordinal);
     private readonly Dictionary<string, HashSet<string>> _deactivated = new(StringComparer.Ordinal);
 
     private readonly Dictionary<(string Truck, DateTime Day), Area?> _areas = [];
@@ -222,7 +234,8 @@ public sealed class VanDayPlans
             {
                 visitDay.RouteCustomer!.AssignedBusinessPartnerCode,
                 visitDay.RouteCustomer.Code,
-                visitDay.DayOfWeek
+                visitDay.DayOfWeek,
+                visitDay.WeekNumber
             })
             .ToListAsync(cancellationToken);
 
@@ -233,7 +246,15 @@ public sealed class VanDayPlans
                 continue;
             }
 
-            var key = (VanTruckRoutes.TruckOfAccount(due.AssignedBusinessPartnerCode), due.DayOfWeek);
+            var truck = VanTruckRoutes.TruckOfAccount(due.AssignedBusinessPartnerCode);
+
+            if (due.WeekNumber is { } trip)
+            {
+                plans.AddTripShop(truck, trip, due.DayOfWeek, shop);
+                continue;
+            }
+
+            var key = (truck, due.DayOfWeek);
 
             if (!plans._scheduled.TryGetValue(key, out var shops))
             {
@@ -282,7 +303,7 @@ public sealed class VanDayPlans
             return known;
         }
 
-        var routeId = _dayRoutes.TryGetValue(key, out var opened) ? opened : _routes.RouteOf(truck);
+        var routeId = RouteOn(truck, day);
         Area? area = null;
 
         if (routeId is { } route && _officeAreas.TryGetValue((route, day.Date), out var office))
@@ -321,7 +342,11 @@ public sealed class VanDayPlans
 
         var area = AreaOf(truck, day);
 
-        if (area is { } here && _calls.TryGetValue(truck, out var byDay))
+        if (TripOf(truck, day) is { } trip)
+        {
+            shops.UnionWith(DueOnTrip(truck, trip, day));
+        }
+        else if (area is { } here && _calls.TryGetValue(truck, out var byDay))
         {
             var areaKey = AreaKey(here.Name);
             var earliest = day.Date.AddDays(-LookbackDays);
@@ -333,7 +358,10 @@ public sealed class VanDayPlans
                     break;
                 }
 
-                if (earlier >= earliest && AreaOf(truck, earlier) is { } then && AreaKey(then.Name) == areaKey)
+                if (earlier >= earliest
+                    && AreaOf(truck, earlier) is { } then
+                    && AreaKey(then.Name) == areaKey
+                    && !IsAnotherWeekdaysRound(truck, day, earlier, areaKey))
                 {
                     shops.UnionWith(called);
                 }
@@ -349,6 +377,111 @@ public sealed class VanDayPlans
         _plans[key] = plan;
         return plan;
     }
+
+    /// <summary>
+    /// The trip an upcountry truck was on, from the shops it called on that week up to and including the day:
+    /// the one trip that holds more of them than any other. Null for a truck with no trips scheduled, before
+    /// it has called on a scheduled shop that week, and while two trips are level.
+    /// </summary>
+    /// <remarks>
+    /// Read up to the day and not to the week's end, so a day reads the same whichever dates a report is
+    /// asked for. Only the choice between the office's lists comes from the calls; what a list holds does not.
+    /// </remarks>
+    public int? TripOf(string truck, DateTime day)
+    {
+        if (!_trips.TryGetValue(truck, out var trips))
+        {
+            return null;
+        }
+
+        var called = CalledBetween(truck, MondayOf(day), day.Date);
+        var ranked = trips
+            .Select(trip => (Number: trip.Key, Calls: called.Count(shop => trip.Value.Values.Any(shops => shops.Contains(shop)))))
+            .OrderByDescending(trip => trip.Calls)
+            .ToList();
+
+        return ranked[0].Calls > 0 && (ranked.Count == 1 || ranked[0].Calls > ranked[1].Calls) ? ranked[0].Number : null;
+    }
+
+    /// <summary>The trip's shops for the weekday, less any it also has on an earlier day and that were called on by then.</summary>
+    private IEnumerable<string> DueOnTrip(string truck, int trip, DateTime day)
+    {
+        var days = _trips[truck][trip];
+
+        if (!days.TryGetValue(day.DayOfWeek, out var due))
+        {
+            return [];
+        }
+
+        var called = CalledBetween(truck, MondayOf(day), day.Date.AddDays(-1));
+        var earlier = days.Where(entry => FromMonday(entry.Key) < FromMonday(day.DayOfWeek)).Select(entry => entry.Value).ToList();
+
+        return due.Where(shop => !(called.Contains(shop) && earlier.Any(shops => shops.Contains(shop))));
+    }
+
+    /// <summary>The shops called on between two days, both included. None when the first is after the last.</summary>
+    private HashSet<string> CalledBetween(string truck, DateTime from, DateTime to)
+    {
+        var called = new HashSet<string>(StringComparer.Ordinal);
+
+        if (_calls.TryGetValue(truck, out var byDay))
+        {
+            for (var day = from; day <= to; day = day.AddDays(1))
+            {
+                if (byDay.TryGetValue(day, out var shops))
+                {
+                    called.UnionWith(shops);
+                }
+            }
+        }
+
+        return called;
+    }
+
+    private static DateTime MondayOf(DateTime day) => day.Date.AddDays(-FromMonday(day.DayOfWeek));
+
+    /// <summary>Days since Monday: the week starts there, not on <see cref="DayOfWeek"/>'s Sunday.</summary>
+    private static int FromMonday(DayOfWeek day) => ((int)day + 6) % 7;
+
+    private void AddTripShop(string truck, int trip, DayOfWeek day, string shop)
+    {
+        if (!_trips.TryGetValue(truck, out var trips))
+        {
+            _trips[truck] = trips = [];
+        }
+
+        if (!trips.TryGetValue(trip, out var days))
+        {
+            trips[trip] = days = [];
+        }
+
+        if (!days.TryGetValue(day, out var shops))
+        {
+            days[day] = shops = new HashSet<string>(StringComparer.Ordinal);
+        }
+
+        shops.Add(shop);
+    }
+
+    /// <summary>
+    /// Whether the plan sends the truck to this area on both days' weekdays, and they are different ones.
+    /// The earlier day was then its own weekday's round. A day worked out of turn is not: Thursday's area
+    /// worked on a Friday the plan sends elsewhere is still Thursday's round.
+    /// </summary>
+    private bool IsAnotherWeekdaysRound(string truck, DateTime day, DateTime earlier, string areaKey) =>
+        day.DayOfWeek != earlier.DayOfWeek
+        && PlannedAreaKey(truck, day) == areaKey
+        && PlannedAreaKey(truck, earlier) == areaKey;
+
+    /// <summary>The key of the area the route's stops name for the weekday, whatever was worked; null with none.</summary>
+    private string? PlannedAreaKey(string truck, DateTime day) =>
+        RouteOn(truck, day) is { } route && RouteDayPlan.AreaFor(_stops[route], day.DayOfWeek) is { } area
+            ? AreaKey(area)
+            : null;
+
+    /// <summary>The route the day was opened on, else the one the truck runs.</summary>
+    private int? RouteOn(string truck, DateTime day) =>
+        _dayRoutes.TryGetValue((truck, day.Date), out var opened) ? opened : _routes.RouteOf(truck);
 
     /// <summary>A shop code as plans hold it. Null for a blank one.</summary>
     public static string? Shop(string? code) =>

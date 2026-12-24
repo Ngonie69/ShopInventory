@@ -6498,11 +6498,18 @@ namespace ShopInventory.Migrations
                     b.Property<int>("RouteCustomerId")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("WeekNumber")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
                     b.HasIndex("DayOfWeek");
 
                     b.HasIndex("RouteCustomerId", "DayOfWeek")
+                        .IsUnique()
+                        .HasFilter("\"WeekNumber\" IS NULL");
+
+                    b.HasIndex("RouteCustomerId", "DayOfWeek", "WeekNumber")
                         .IsUnique();
 
                     b.ToTable("RouteCustomerVisitDays", (string)null);

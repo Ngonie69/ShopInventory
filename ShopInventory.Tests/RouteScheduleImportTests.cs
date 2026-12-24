@@ -6,6 +6,8 @@ using ShopInventory.Data;
 using ShopInventory.DTOs;
 using ShopInventory.Features.RouteCustomers;
 using ShopInventory.Features.RouteCustomers.Commands.ImportRouteSchedule;
+using ShopInventory.Features.RouteCustomers.Commands.SetRouteCustomerVisitDays;
+using ShopInventory.Features.RouteCustomers.Queries.GetRouteCustomerVisitDays;
 using ShopInventory.Features.VanSalesReports.Queries;
 using ShopInventory.Models;
 using ShopInventory.Models.Entities;
@@ -28,6 +30,7 @@ public sealed class RouteScheduleImportTests : IDisposable
 {
     private const string West1 = "VAN009";
     private const string East = "VAN013";
+    private const string Upcountry = "VAN017";
     private static readonly Guid Office = Guid.Parse("11111111-1111-1111-1111-111111111111");
 
     private readonly SqliteConnection _connection;
@@ -124,6 +127,101 @@ public sealed class RouteScheduleImportTests : IDisposable
         stream.Position = 0;
 
         Assert.Equal(WebErrors.RouteSchedule.NoWeekdays, RouteScheduleWorkbook.Read(stream).FirstError);
+    }
+
+    /// <summary>The upcountry workbooks: made up, laid out as the UPC 1 to 4 ones of November 2026 are.</summary>
+    [Fact]
+    public void An_upcountry_sheet_is_read_whichever_of_its_layouts_it_has()
+    {
+        using var workbook = new XLWorkbook();
+
+        // Marks beside the names, the heading over either, a heading for two days, a town with no mark.
+        var marked = workbook.Worksheets.Add("RUSAPE,MURAMBINDA");
+        marked.Cell("B1").Value = "MONDAY";
+        marked.Cell("B2").Value = "Goromonzi";
+        marked.Cell("A3").Value = "✅active";
+        marked.Cell("B3").Value = "Bluebird";
+        marked.Cell("A4").Value = "✅active";
+        marked.Cell("B4").Value = "Lark Mini";
+        marked.Cell("D1").Value = "TUESDAY & WEDNESDAY";
+        marked.Cell("D3").Value = "✅active";
+        marked.Cell("E3").Value = "Sunrise";
+
+        // The heading over the outlet id, contacts between the name and its number, a day with no numbers.
+        var contacts = workbook.Worksheets.Add("Masvingo Chiredzi");
+        contacts.Cell("A1").Value = "MONDAY";
+        contacts.Cell("A2").Value = "OUTLET ID ";
+        contacts.Cell("B2").Value = "Outlet Name";
+        contacts.Cell("C2").Value = "Title";
+        contacts.Cell("D2").Value = "Contact Name";
+        contacts.Cell("E2").Value = "Contact Number";
+        contacts.Cell("B3").Value = "Gutu";
+        contacts.Cell("B4").Value = "Hilltop";
+        contacts.Cell("C4").Value = "Owner";
+        contacts.Cell("D4").Value = "A Person";
+        contacts.Cell("E4").Value = 770000000;
+        contacts.Cell("G4").Value = 1;
+        contacts.Cell("H1").Value = "Tuesday ";
+        contacts.Cell("I2").Value = "Outlet Name";
+        contacts.Cell("I3").Value = "Hope";
+        contacts.Cell("I4").Value = "Kudu";
+
+        // The heading over the titles and the names left of it, no numbers; a second list to the right; a
+        // column of marks with a town among them and a shop the office does not call on.
+        var mixed = workbook.Worksheets.Add("BINDURA MUTOKO");
+        mixed.Cell("B1").Value = "MONDAY";
+        mixed.Cell("A2").Value = "Outlet Name";
+        mixed.Cell("B2").Value = "Title";
+        mixed.Cell("C2").Value = "Contact Name";
+        mixed.Cell("A3").Value = "Zinnia";
+        mixed.Cell("B3").Value = "Owner";
+        mixed.Cell("C3").Value = "A Person";
+        mixed.Cell("A4").Value = "Shamva";
+        mixed.Cell("A5").Value = "Marigold";
+        mixed.Cell("B5").Value = "buyer";
+        mixed.Cell("F1").Value = "TUESDAY";
+        mixed.Cell("F2").Value = "Murewa Center";
+        mixed.Cell("F3").Value = "Outlet Name";
+        mixed.Cell("F4").Value = "Aster";
+        mixed.Cell("G4").Value = "Owner";
+        mixed.Cell("H4").Value = "A Person";
+        mixed.Cell("H6").Value = "Mutawatawa";
+        mixed.Cell("G7").Value = "✅active";
+        mixed.Cell("H7").Value = "Dahlia";
+        mixed.Cell("K1").Value = "WEDNESDAY";
+        mixed.Cell("L2").Value = "Mutoko";
+        mixed.Cell("K3").Value = "🚫";
+        mixed.Cell("L3").Value = "Closed Shop";
+        mixed.Cell("M3").Value = "Owner";
+        mixed.Cell("K4").Value = "Mutoko";
+        mixed.Cell("L4").Value = "Lily";
+        mixed.Cell("M4").Value = "Owner";
+        mixed.Cell("K5").Value = "✅active";
+        mixed.Cell("L5").Value = "Iris";
+
+        using var stream = new MemoryStream();
+        workbook.SaveAs(stream);
+        stream.Position = 0;
+
+        var read = RouteScheduleWorkbook.Read(stream).Value;
+
+        Assert.Equal(
+            [("Zinnia", DayOfWeek.Monday, 1), ("Shamva", DayOfWeek.Monday, null), ("Marigold", DayOfWeek.Monday, 2),
+             ("Murewa Center", DayOfWeek.Tuesday, null), ("Aster", DayOfWeek.Tuesday, 1), ("Dahlia", DayOfWeek.Tuesday, 2),
+             ("Mutoko", DayOfWeek.Wednesday, null), ("Lily", DayOfWeek.Wednesday, 1), ("Iris", DayOfWeek.Wednesday, 2)],
+            read.Sheets[2].Outlets.Select(o => (o.Name, o.Day, o.Sequence)));
+        Assert.Equal("BINDURA MUTOKO!H7", read.Sheets[2].Outlets[5].Ref);
+        Assert.Contains("Closed Shop", Assert.Single(read.Sheets[2].Skipped));
+
+        Assert.Equal(
+            [("Goromonzi", DayOfWeek.Monday, null), ("Bluebird", DayOfWeek.Monday, 1), ("Lark Mini", DayOfWeek.Monday, 2),
+             ("Sunrise", DayOfWeek.Tuesday, 1), ("Sunrise", DayOfWeek.Wednesday, 1)],
+            read.Sheets[0].Outlets.Select(o => (o.Name, o.Day, o.Sequence)));
+        Assert.Equal("RUSAPE,MURAMBINDA!E3", read.Sheets[0].Outlets[3].Ref);
+        Assert.Equal(
+            [("Gutu", DayOfWeek.Monday, null), ("Hilltop", DayOfWeek.Monday, 1), ("Hope", DayOfWeek.Tuesday, 1), ("Kudu", DayOfWeek.Tuesday, 2)],
+            read.Sheets[1].Outlets.Select(o => (o.Name, o.Day, o.Sequence)));
+        Assert.All(read.Sheets.Take(2), sheet => Assert.Empty(sheet.Skipped));
     }
 
     // ── Matching names ─────────────────────────────────────────────────────
@@ -237,6 +335,71 @@ public sealed class RouteScheduleImportTests : IDisposable
         Assert.Equal([(ids[0], DayOfWeek.Wednesday), (ids[1], DayOfWeek.Monday)], await VisitDaysAsync());
     }
 
+    /// <summary>
+    /// An upcountry sheet is named for its towns, so the route's stops say which truck and which trip it is.
+    /// </summary>
+    [Fact]
+    public async Task A_sheet_named_for_its_towns_is_that_trucks_trip()
+    {
+        await AddUpcountryAsync();
+        var ids = await AddShopsAsync(Upcountry, ("U1", "Bluebird"), ("U2", "Lark Mini"));
+
+        var result = await ImportAsync(
+            validateOnly: false,
+            Sheet("Macheke , mutare", null, ("Bluebird", DayOfWeek.Monday)),
+            Sheet("CHINHOYI,KARIBA", null, ("Lark Mini", DayOfWeek.Monday), ("Bluebird", DayOfWeek.Friday)));
+
+        Assert.Equal([(Upcountry, 2, true, 2), (Upcountry, 1, true, 2)],
+            result.Sheets.Select(sheet => (sheet.AccountCode, sheet.WeekNumber, sheet.WeekGuessed, sheet.Trips)));
+        Assert.Equal([(1, DayOfWeek.Monday, 1), (1, DayOfWeek.Friday, 1), (2, DayOfWeek.Monday, 1)],
+            Assert.Single(result.Accounts).ShopsPerDay.Select(day => (day.WeekNumber, day.Day, day.Shops)));
+        Assert.Equal(
+            [(ids[0], 1, DayOfWeek.Friday), (ids[0], 2, DayOfWeek.Monday), (ids[1], 1, DayOfWeek.Monday)],
+            (await _context.RouteCustomerVisitDays.AsNoTracking().ToListAsync())
+                .Select(day => (day.RouteCustomerId, day.WeekNumber!.Value, day.DayOfWeek)).Order());
+    }
+
+    [Fact]
+    public async Task The_office_says_which_trip_and_a_town_truck_has_none()
+    {
+        await AddUpcountryAsync();
+        await AddShopsAsync(Upcountry, ("U1", "Bluebird"));
+        await AddShopsAsync(West1, ("W1", "Bluebird"));
+
+        var chosen = Sheet("MACHEKE,MUTARE", Upcountry, ("Bluebird", DayOfWeek.Monday));
+        chosen.WeekNumber = 1;
+        var everyWeek = Sheet("CHINHOYI,KARIBA", Upcountry, ("Bluebird", DayOfWeek.Tuesday));
+        everyWeek.WeekNumber = 0;
+
+        var result = await ImportAsync(validateOnly: true, chosen, everyWeek, Sheet("WEST 1", null, ("Bluebird", DayOfWeek.Monday)));
+
+        Assert.Equal([(1, false, 2), (0, false, 2), (0, false, 0)],
+            result.Sheets.Select(sheet => (sheet.WeekNumber, sheet.WeekGuessed, sheet.Trips)));
+    }
+
+    /// <summary>A request that can only name weekdays must not wipe the trips an import set.</summary>
+    [Fact]
+    public async Task Setting_one_shops_weekly_days_leaves_its_trips_alone()
+    {
+        var id = (await AddShopsAsync(Upcountry, ("U1", "Bluebird")))[0];
+        _context.RouteCustomerVisitDays.AddRange(
+            new RouteCustomerVisitDayEntity { RouteCustomerId = id, DayOfWeek = DayOfWeek.Monday, WeekNumber = 2 },
+            new RouteCustomerVisitDayEntity { RouteCustomerId = id, DayOfWeek = DayOfWeek.Friday });
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        var set = await new SetRouteCustomerVisitDaysHandler(_context, NullLogger<SetRouteCustomerVisitDaysHandler>.Instance)
+            .Handle(new SetRouteCustomerVisitDaysCommand(id, [DayOfWeek.Monday]), CancellationToken.None);
+        var read = await new GetRouteCustomerVisitDaysHandler(_context)
+            .Handle(new GetRouteCustomerVisitDaysQuery(id, null), CancellationToken.None);
+
+        Assert.All([set.Value, Assert.Single(read.Value)], shop =>
+        {
+            Assert.Equal([DayOfWeek.Monday], shop.VisitDays);
+            Assert.Equal([new RouteCustomerTripDay(2, DayOfWeek.Monday)], shop.TripDays);
+        });
+    }
+
     [Fact]
     public async Task A_truck_on_which_nothing_matched_is_left_alone()
     {
@@ -307,6 +470,21 @@ public sealed class RouteScheduleImportTests : IDisposable
     }
 
     // ── Helpers ────────────────────────────────────────────────────────────
+
+    /// <summary>UPC 4 and the towns of its two trips.</summary>
+    private async Task AddUpcountryAsync()
+    {
+        var upc4 = new RouteEntity { Code = "UPC4", Name = "Upc 4", Territory = "UPC" };
+        _context.Routes.Add(upc4);
+        await _context.SaveChangesAsync();
+
+        _context.RouteStops.AddRange(
+            new[] { ("Mapinga", 1), ("Chinhoyi", 1), ("Kariba", 1), ("Macheke", 2), ("Mutare", 2) }
+                .Select((stop, index) => new RouteStopEntity { RouteId = upc4.Id, Name = stop.Item1, WeekNumber = stop.Item2, Sequence = index + 1 }));
+        _context.Users.Add(Rep("upc4", Upcountry, upc4.Id));
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+    }
 
     private static RouteScheduleMatcher Matcher() => new(
     [

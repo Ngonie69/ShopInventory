@@ -2,7 +2,7 @@ namespace ShopInventory.Web.Models;
 
 /// <summary>
 /// The daily report email, as management asked for it: for every truck on one day, when it left the DC, its
-/// CCR and PCR, when it got back, its customers (on the route, planned, visited and added), its takings against its
+/// CCR and PCR, when it got back, its customers (planned, visited and added), its takings against its
 /// daily target, its takings from the first of the month against its target over those days, and the
 /// kilometres it drove. Built from the same month's truck
 /// report as the management report, so a truck's figures here are the ones the management report's daily
@@ -70,16 +70,11 @@ public sealed record VanDailyTargetsLine(
     public bool MileageNeedsReview { get; init; }
 
     /// <summary>
-    /// Every active customer on the truck's list, as the report was read; null where it is not known. The
-    /// fleet's is every truck's added up.
+    /// The shops due a visit on the day, which the CCR is measured against: the day's round. Null where no
+    /// round is known. The truck report falls back to the whole customer list then, which is the week's
+    /// customers or the whole cycle's and not the day's, so management asked for it not to be shown here.
     /// </summary>
-    public int? RouteCustomers { get; init; }
-
-    /// <summary>
-    /// The shops planned for the day, which the CCR is measured against: the day's round, or the whole list
-    /// where there was none. Null with no plan.
-    /// </summary>
-    public int? PlannedCustomers => Calls.PlannedCustomers > 0 ? Calls.PlannedCustomers : null;
+    public int? PlannedCustomers => HasRound ? Calls.PlannedCustomers : null;
 
     /// <summary>
     /// Existing customers checked into on the day: the shops checked into, less the customers added that day,
@@ -93,7 +88,10 @@ public sealed record VanDailyTargetsLine(
 
     public double? ProductiveCallRate => Calls.ProductiveCallRate;
 
-    public double? CallComplianceRate => Calls.CallComplianceRate;
+    /// <summary>Over <see cref="PlannedCustomers"/>, so null with it: a rate against the whole list is no call completion rate.</summary>
+    public double? CallComplianceRate => HasRound ? Calls.CallComplianceRate : null;
+
+    private bool HasRound => Calls is { PlannedCustomers: > 0, OnWholeListOnly: false };
 
     public double? DailyTargetMet => DailyTarget is > 0 ? (double)(Sales / DailyTarget.Value) : null;
 

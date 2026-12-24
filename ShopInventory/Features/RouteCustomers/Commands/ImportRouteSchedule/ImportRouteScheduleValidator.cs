@@ -13,6 +13,9 @@ public sealed class ImportRouteScheduleValidator : AbstractValidator<ImportRoute
     /// <summary>The October 2026 workbook holds about 1,650 outlets across five trucks.</summary>
     public const int MaxOutlets = 5000;
 
+    /// <summary>Longer than any cycle a truck runs: Bulawayo's is four.</summary>
+    public const int MaxTrips = 8;
+
     public ImportRouteScheduleValidator()
     {
         RuleFor(command => command.Request).NotNull();
@@ -30,6 +33,8 @@ public sealed class ImportRouteScheduleValidator : AbstractValidator<ImportRoute
             {
                 sheet.RuleFor(s => s.Name).NotEmpty().MaximumLength(100);
                 sheet.RuleFor(s => s.AccountCode).MaximumLength(100);
+                sheet.RuleFor(s => s.WeekNumber).InclusiveBetween(0, MaxTrips)
+                    .WithMessage($"A trip is a number from 1 to {MaxTrips}, or 0 for every week.");
                 sheet.RuleFor(s => s.Outlets).NotNull();
                 sheet.RuleForEach(s => s.Outlets).ChildRules(outlet =>
                 {

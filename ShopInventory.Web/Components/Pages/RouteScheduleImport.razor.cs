@@ -28,6 +28,7 @@ public partial class RouteScheduleImport
 
     // What the office decided, carried into every check and the save.
     private readonly Dictionary<string, string?> trucks = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> trips = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> choices = new(StringComparer.Ordinal);
 
     private View selectedView = View.Review;
@@ -98,6 +99,7 @@ public partial class RouteScheduleImport
             fileName = file.Name;
             result = null;
             trucks.Clear();
+            trips.Clear();
             choices.Clear();
             selectedView = View.Review;
         }
@@ -120,12 +122,21 @@ public partial class RouteScheduleImport
     {
         trucks[sheet] = account;
 
+        // Another truck runs other trips, so which one this is has to be worked out again.
+        trips.Remove(sheet);
+
         // A choice of shop belongs to the truck it was made on.
         foreach (var outlet in result?.Sheets.FirstOrDefault(s => s.Name == sheet)?.Outlets ?? [])
         {
             choices.Remove(outlet.Ref);
         }
 
+        await CheckAsync();
+    }
+
+    private async Task OnTripChangedAsync(string sheet, int trip)
+    {
+        trips[sheet] = trip;
         await CheckAsync();
     }
 
@@ -163,11 +174,16 @@ public partial class RouteScheduleImport
 
             result = checkedResult.Value;
 
-            // From here on the page says which truck each sheet is, so a guess the office accepted is
-            // sent back as a decision rather than guessed again.
+            // From here on the page says which truck and trip each sheet is, so a guess the office accepted
+            // is sent back as a decision rather than guessed again.
             foreach (var sheet in result.Sheets)
             {
                 trucks[sheet.Name] = sheet.AccountCode;
+
+                if (sheet.AccountCode is not null)
+                {
+                    trips[sheet.Name] = sheet.WeekNumber;
+                }
             }
 
             if (selectedView == View.Review && ReviewCount == 0)
@@ -229,6 +245,7 @@ public partial class RouteScheduleImport
             {
                 Name = sheet.Name,
                 AccountCode = trucks.GetValueOrDefault(sheet.Name),
+                WeekNumber = trips.TryGetValue(sheet.Name, out var trip) ? trip : null,
                 Outlets = sheet.Outlets.Select(outlet =>
                 {
                     var chosen = choices.TryGetValue(outlet.Ref, out var choice) ? choice : (int?)null;
@@ -290,6 +307,20 @@ public partial class RouteScheduleImport
         RouteScheduleMatchStatus.Close or RouteScheduleMatchStatus.Picked => outlet.RouteCustomerId,
         _ => choices.TryGetValue(outlet.Ref, out var choice) ? choice : null,
     };
+
+    /// <summary>The trips to choose from: every week, and as many as the truck's route or the sheet already has.</summary>
+    private static NocturneSelectOption<int>[] TripOptions(RouteScheduleSheetResultModel sheet) =>
+    [
+        new NocturneSelectOption<int>(0, "Every week", "neutral") { RuleAfter = true, IsUnset = true },
+        .. Enumerable.Range(1, Math.Max(sheet.Trips, Math.Max(sheet.WeekNumber, 2)))
+            .Select(trip => new NocturneSelectOption<int>(trip, $"Trip {trip}")),
+    ];
+
+    /// <summary>"Mon 58 · Tue 11", a line to a trip. Every-week days are named as such only beside a trip.</summary>
+    private static IEnumerable<string> DayLines(RouteScheduleAccountSummaryModel account) => account.ShopsPerDay
+        .GroupBy(day => day.WeekNumber)
+        .Select(week => (week.Key > 0 ? $"Trip {week.Key}: " : account.ShopsPerDay.Exists(day => day.WeekNumber > 0) ? "Every week: " : string.Empty) +
+                        string.Join(" · ", week.Select(day => $"{day.Day.ToString()[..3]} {day.Shops}")));
 
     private static string StatusLabel(RouteScheduleOutletResultModel outlet) => outlet.Status switch
     {

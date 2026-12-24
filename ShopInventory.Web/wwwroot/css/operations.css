@@ -2295,6 +2295,8 @@
 }
 
 .ops-rcsi .ops-rcsi-truck {
+    display: grid;
+    gap: var(--ops-s2);
     min-width: 260px;
 }
 

@@ -18,6 +18,16 @@ otherwise be surprised.
 
 ### Added
 
+- **Calling days can belong to one of an upcountry truck's trips.** The Calling schedule page reads the UPC
+  workbooks, a sheet per trip, and works out the truck and trip from the towns in the sheet name; the office can
+  change either. Shops the workbook marks 🚫 are left out and listed. The van reports take the week's trip from
+  the shops the truck called on, so an upcountry day has its own planned customers and CCR, past days included,
+  once a truck's workbook is saved.
+  `GET /api/route-customers/visit-days` gains `tripDays`; its `visitDays`, and the days the customer app is
+  given, hold only days called on every week. `PUT …/visit-days` leaves trips alone. On
+  `POST /api/route-customers/schedule-import` a sheet may carry `weekNumber`, and each result sheet and day
+  count has one (`0` is every week). Migration `AddRouteCustomerVisitDayTrips`, applied at startup.
+
 - **`amountsCurrency` on `GET /api/DesktopIntegration/invoices/customer/{cardCode}` and
   `GET /api/DesktopIntegration/invoices/{docEntry}`, and ZiG credits on ZiG sales.** Both routes sent a ZiG
   invoice's `docTotal`, `vatSum`, `paidToDate` and line totals as SAP's US dollar figures beside `docCurrency:
@@ -214,6 +224,15 @@ otherwise be surprised.
   (a CAT date, `2026-11-16`) limits it to invoices first seen in the fiscal log on or after that day.
 
 ### Changed
+
+- **The van sales daily report counts only the day's customers, and the CBD truck's round is one weekday's.**
+  The email and its workbook no longer have the Route column. Planned is the day's round; a truck with no
+  round known for the day (an upcountry trip whose area nobody named) shows a dash there and for its CCR,
+  where it used to show its whole customer list. Naming the area worked on the Daily Truck Report gives it a
+  round, once the truck has worked that area before in the last 13 weeks, and so does loading its trips on
+  the Calling schedule page. Separately, where a route's stops name the same area on several weekdays, as "CBD town" is from Wednesday to Friday, a day's round no longer
+  takes in the other weekdays' customers. **That lowers the CBD truck's planned customers and restates its
+  CCR, for past days too, in every report built on van truck-days.** No request or response shape changes.
 
 - **ZiG invoices post their standard-rated VAT under `O8`, not `O1`.** SAP names `O1` "15.5% Output VAT
   ZWL" (the retired Zimbabwe dollar, tax account 805000); `O8` is "15.5% Output VAT ZiG" (805650). Most of
