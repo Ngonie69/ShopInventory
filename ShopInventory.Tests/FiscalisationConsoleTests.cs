@@ -630,6 +630,23 @@ public sealed class FiscalisationConsoleTests : IDisposable
     }
 
     [Fact]
+    public async Task A_sale_refused_by_a_blocked_device_is_automatic_and_says_nothing_was_sent()
+    {
+        await SeedSaleAsync(
+            "BLOCKED-1",
+            fiscal: DesktopSaleFiscalizationStatus.Failed,
+            sourceSystem: SaleSourceSystems.ShopTill,
+            fiscalAttempts: SweepSettings.MaxFiscalisationAttempts,
+            blockedAt: DateTime.UtcNow);
+
+        var item = Assert.Single((await RunQueueAsync(new GetFiscalisationWorkQueueQuery())).Items);
+
+        Assert.Equal(FiscalWorkQueueDispositions.Automatic, item.Disposition);
+        Assert.Contains("blocked", item.DispositionNote, StringComparison.Ordinal);
+        Assert.Contains("nothing was sent", item.DispositionNote, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_stuck_pending_shop_till_sale_is_handled_automatically()
     {
         // A till sale still Pending long after it was rung up is a request that never finished. The
@@ -969,7 +986,8 @@ public sealed class FiscalisationConsoleTests : IDisposable
         int? receiptGlobalNo = null,
         string sourceSystem = SaleSourceSystems.VanSales,
         DateTime? docDate = null,
-        int fiscalAttempts = 0)
+        int fiscalAttempts = 0,
+        DateTime? blockedAt = null)
     {
         _context.DesktopSales.Add(new DesktopSaleEntity
         {
@@ -985,6 +1003,7 @@ public sealed class FiscalisationConsoleTests : IDisposable
             FiscalizationStatus = fiscal,
             FiscalizationRequiresReconciliation = requiresReconciliation,
             FiscalizationAttempts = fiscalAttempts,
+            FiscalizationBlockedAtUtc = blockedAt,
             ReceiptIngestStatus = ingest,
             ReceiptIngestError = ingestError,
             FiscalDeviceId = deviceId,

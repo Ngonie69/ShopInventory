@@ -66,14 +66,36 @@ public sealed class DesktopSaleFiscalisationSweep(
                           asksUnresolved &&
                           (s.FiscalizationUnresolvedAtUtc == null || s.FiscalizationUnresolvedAtUtc <= unresolvedCutoff)) ||
                          (!s.FiscalizationRequiresReconciliation &&
-                          s.FiscalizationAttempts < options.MaxFiscalisationAttempts)))
-            .OrderBy(s => s.Id)
+                          (s.FiscalizationAttempts < options.MaxFiscalisationAttempts ||
+                           // Last refused by a blocked device, which says nothing about the sale.
+                           s.FiscalizationBlockedAtUtc != null))))
+            // While the devices are blocked a pass stops at its first refusal. Taking turns means no one sale
+            // can hold up the rest.
+            .OrderBy(s => s.FiscalizationBlockedAtUtc != null)
+            .ThenBy(s => s.FiscalizationBlockedAtUtc)
+            .ThenBy(s => s.Id)
             .Take(options.BatchSize)
             .ToListAsync(cancellationToken);
 
         if (pending.Count == 0)
         {
             return result;
+        }
+
+        // The devices were blocked moments ago, for every sale alike, so nothing is offered until the wait is
+        // over. A sale refused at the till counts too.
+        if (options.BlockedFiscalRetryMinutes > 0)
+        {
+            var blockedCutoff = DateTime.UtcNow.AddMinutes(-options.BlockedFiscalRetryMinutes);
+
+            if (await context.DesktopSales.AnyAsync(
+                    s => s.DocDate >= cutoff &&
+                         sweptSources.Contains(s.SourceSystem) &&
+                         s.FiscalizationBlockedAtUtc > blockedCutoff,
+                    cancellationToken))
+            {
+                return result;
+            }
         }
 
         logger.LogInformation("Fiscalising {Count} sales left pending.", pending.Count);
@@ -142,6 +164,16 @@ public sealed class DesktopSaleFiscalisationSweep(
             // losing that to a crash later in the batch would leave the sale looking unfiscalised —
             // which is the state that gets a receipt signed a second time.
             await context.SaveChangesAsync(CancellationToken.None);
+
+            if (sale.FiscalizationBlockedAtUtc is not null)
+            {
+                logger.LogWarning(
+                    "Every fiscal device is blocked, so nothing was sent; leaving the other {Remaining} sales for a "
+                    + "later pass: {Message}",
+                    pending.Count - result.Total,
+                    sale.FiscalError);
+                break;
+            }
         }
 
         logger.LogInformation(

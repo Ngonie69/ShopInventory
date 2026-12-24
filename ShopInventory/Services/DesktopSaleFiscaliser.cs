@@ -44,6 +44,7 @@ public sealed class DesktopSaleFiscaliser(
         bool isRetry = false)
     {
         var wasUnresolved = sale.FiscalizationRequiresReconciliation;
+        var wasBlocked = sale.FiscalizationBlockedAtUtc is not null;
 
         // Outside the try, deliberately. A previous attempt was made and we never learned its outcome
         // — the process died, the save failed, the request was abandoned — so submitting again could
@@ -69,6 +70,7 @@ public sealed class DesktopSaleFiscaliser(
                 sale.FiscalVerificationCode = existing.VerificationCode ?? sale.FiscalVerificationCode;
                 sale.FiscalDeviceNumber = existing.DeviceSerial ?? sale.FiscalDeviceNumber;
                 sale.FiscalizationRequiresReconciliation = false;
+                sale.FiscalizationBlockedAtUtc = null;
                 sale.FiscalError = null;
                 return;
             }
@@ -79,6 +81,8 @@ public sealed class DesktopSaleFiscaliser(
             sale.FiscalizationRequiresReconciliation = false;
         }
 
+        // Set again below if this attempt meets the block too.
+        sale.FiscalizationBlockedAtUtc = null;
         sale.FiscalizationAttempts++;
 
         try
@@ -142,6 +146,13 @@ public sealed class DesktopSaleFiscaliser(
                         sale.ExternalReferenceId,
                         sale.FiscalError);
                 }
+                // Every device was blocked by an earlier receipt, so this one was never sent. That says nothing
+                // about the sale, and the block outlasts the whole attempt budget, so it is not an attempt.
+                else if (result.DeviceBlocked)
+                {
+                    sale.FiscalizationBlockedAtUtc = DateTime.UtcNow;
+                    sale.FiscalizationAttempts--;
+                }
             }
         }
         catch (Exception ex)
@@ -151,11 +162,12 @@ public sealed class DesktopSaleFiscaliser(
             sale.FiscalError = FitFiscalError(ex.Message);
         }
 
-        // Not again for a sale still waiting on the same answer: the sweep asks about it every few minutes,
-        // and everyone was told the first time.
-        var stillUnresolved = wasUnresolved && sale.FiscalizationRequiresReconciliation;
+        // Not again for a sale still waiting on the same answer or the same block: the sweep asks about it every
+        // few minutes, and everyone was told the first time.
+        var alreadyNotified = (wasUnresolved && sale.FiscalizationRequiresReconciliation)
+            || (wasBlocked && sale.FiscalizationBlockedAtUtc is not null);
 
-        if (sale.FiscalizationStatus == DesktopSaleFiscalizationStatus.Failed && !stillUnresolved)
+        if (sale.FiscalizationStatus == DesktopSaleFiscalizationStatus.Failed && !alreadyNotified)
         {
             await NotifyFailedAsync(sale, cancellationToken);
         }

@@ -48,11 +48,13 @@ public static class DesktopSaleFiscalisationRetry
     /// </summary>
     /// <remarks>
     /// A shop till sale always counts. Its inline attempt increments the counter in memory and a request
-    /// that died before saving leaves zero on the row, so the counter cannot be trusted to say no.
+    /// that died before saving leaves zero on the row, so the counter cannot be trusted to say no. Nor can it
+    /// for a sale refused by a blocked device, which is not charged an attempt.
     /// </remarks>
     public static bool MayAlreadyBeFiled(DesktopSaleEntity sale) =>
         sale.FiscalizationAttempts > 0 ||
         sale.FiscalizationRequiresReconciliation ||
+        sale.FiscalizationBlockedAtUtc is not null ||
         string.Equals(sale.SourceSystem, SaleSourceSystems.ShopTill, StringComparison.Ordinal);
 
 
