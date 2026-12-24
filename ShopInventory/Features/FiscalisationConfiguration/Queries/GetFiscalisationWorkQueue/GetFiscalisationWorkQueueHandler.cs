@@ -72,6 +72,7 @@ public sealed class GetFiscalisationWorkQueueHandler(
                 sale.FiscalizationStatus,
                 sale.FiscalizationRequiresReconciliation,
                 sale.FiscalizationAttempts,
+                sale.FiscalizationBlockedAtUtc,
                 sale.FiscalError,
                 sale.ReceiptIngestStatus,
                 sale.ReceiptIngestAttempts,
@@ -377,8 +378,13 @@ public sealed class GetFiscalisationWorkQueueHandler(
                 sweep,
                 "Fiscalisation failed",
                 FiscalWorkQueueFilters.FiscalisationFailed,
-                "The background sweep retries this. Nothing was recorded at FDMS, so the sale is safe "
-                    + "where it is."),
+                sale.FiscalizationBlockedAtUtc is null
+                    ? "The background sweep retries this. Nothing was recorded at FDMS, so the sale is safe "
+                        + "where it is."
+                    : "Every fiscal device was blocked, so nothing was sent to ZIMRA. A block usually clears "
+                        + "within minutes. The sweep keeps offering this sale until it does, and these refusals "
+                        + "do not use up its attempts. If it stays here, settle the receipt named in the error on "
+                        + "the fiscalisation console."),
 
             { ReceiptIngestStatus: DesktopSaleReceiptIngestStatus.Failed } => (
                 "Hand-over",
@@ -663,10 +669,10 @@ public sealed class GetFiscalisationWorkQueueHandler(
                     + "until it is resolved at the source.";
                 return false;
             }
-            if (sale.FiscalizationAttempts >= MaxAttempts)
+            if (sale.FiscalizationAttempts >= MaxAttempts && sale.FiscalizationBlockedAtUtc is null)
             {
-                reason = $"The sweep has already offered this to the platform {sale.FiscalizationAttempts} "
-                    + $"time(s), which is its budget of {MaxAttempts}. It will not be tried again on its own.";
+                reason = $"Fiscalising this has failed {sale.FiscalizationAttempts} time(s), and the sweep's "
+                    + $"budget is {MaxAttempts}. It will not be tried again on its own.";
                 return false;
             }
 
@@ -696,6 +702,7 @@ public sealed class GetFiscalisationWorkQueueHandler(
         DesktopSaleFiscalizationStatus FiscalizationStatus,
         bool FiscalizationRequiresReconciliation,
         int FiscalizationAttempts,
+        DateTime? FiscalizationBlockedAtUtc,
         string? FiscalError,
         DesktopSaleReceiptIngestStatus ReceiptIngestStatus,
         int ReceiptIngestAttempts,

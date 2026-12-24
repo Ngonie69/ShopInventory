@@ -91,6 +91,27 @@ public sealed class DesktopSaleFiscalisationSweepTests : IDisposable
         RequiresReconciliation = true
     };
 
+    private static FiscalizationResult Blocked() => new()
+    {
+        Success = false,
+        Message = "All configured devices failed to fiscalise: Device 46669: UNCONFIRMED_SUBMISSION_BLOCKED: ...",
+        DeviceBlocked = true
+    };
+
+    /// <summary>Puts every blocked sale past the wait, as if the minutes had gone by.</summary>
+    private async Task LetTheBlockedWaitPassAsync()
+    {
+        _context.ChangeTracker.Clear();
+        foreach (var sale in await _context.DesktopSales.Where(s => s.FiscalizationBlockedAtUtc != null).ToListAsync())
+        {
+            sale.FiscalizationBlockedAtUtc = sale.FiscalizationBlockedAtUtc!.Value
+                .AddMinutes(-new DesktopSalePostingSettings().BlockedFiscalRetryMinutes - 1);
+        }
+
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+    }
+
     private static DateTime PastTheWait() =>
         DateTime.UtcNow.AddMinutes(-new DesktopSalePostingSettings().UnresolvedFiscalRetryMinutes - 1);
 
@@ -389,6 +410,130 @@ public sealed class DesktopSaleFiscalisationSweepTests : IDisposable
         Assert.Equal(DesktopSaleFiscalizationStatus.Failed, sale.FiscalizationStatus);
         Assert.False(sale.FiscalizationRequiresReconciliation);
         Assert.Equal(1, sale.FiscalizationAttempts);
+    }
+
+    /// <summary>
+    /// The reported case: on 2026-12-23 both devices were blocked for 12 minutes, and sales made meanwhile spent
+    /// all five attempts in under three and waited for a person.
+    /// </summary>
+    [Theory]
+    [InlineData(SaleSourceSystems.Vending, DesktopSaleFiscalizationStatus.Pending)]
+    [InlineData(SaleSourceSystems.ShopTill, DesktopSaleFiscalizationStatus.Failed)]
+    public async Task A_block_that_outlasts_the_attempt_budget_spends_none_of_it_and_the_sale_is_signed_once_it_clears(
+        string source, DesktopSaleFiscalizationStatus status)
+    {
+        Seed("KEF-20261223-0001", source, status);
+        await _context.SaveChangesAsync();
+
+        var budget = new DesktopSalePostingSettings().MaxFiscalisationAttempts;
+        for (var pass = 0; pass < budget + 3; pass++)
+        {
+            var refused = await BuildSweep(Blocked).FiscalisePendingSalesAsync(CancellationToken.None);
+            Assert.Equal(1, refused.Failed);
+            await LetTheBlockedWaitPassAsync();
+        }
+
+        var blocked = await _context.DesktopSales.AsNoTracking().SingleAsync();
+        Assert.Equal(DesktopSaleFiscalizationStatus.Failed, blocked.FiscalizationStatus);
+        Assert.Equal(0, blocked.FiscalizationAttempts);
+        Assert.Equal(1, _notifications); // the first refusal only
+
+        var lookups = 0;
+        var result = await BuildSweep(Signed, existingReceipt: () => { lookups++; return null; })
+            .FiscalisePendingSalesAsync(CancellationToken.None);
+
+        Assert.Equal(1, result.Fiscalised);
+        Assert.Equal(1, lookups); // still asked first, though no attempt was ever counted
+
+        _context.ChangeTracker.Clear();
+        var signed = await _context.DesktopSales.SingleAsync();
+        Assert.Equal(DesktopSaleFiscalizationStatus.Success, signed.FiscalizationStatus);
+        Assert.Null(signed.FiscalizationBlockedAtUtc);
+        Assert.Null(DesktopSalePostEligibility.Refusal(signed));
+    }
+
+    [Fact]
+    public async Task A_real_rejection_still_stops_at_the_attempt_budget()
+    {
+        Seed("VEND-20261223-0002");
+        await _context.SaveChangesAsync();
+
+        var budget = new DesktopSalePostingSettings().MaxFiscalisationAttempts;
+        var submissions = 0;
+        for (var pass = 0; pass < budget + 3; pass++)
+        {
+            await BuildSweep(() =>
+                {
+                    submissions++;
+                    return new FiscalizationResult { Success = false, Message = "RCPT025: invalid tax", ErrorCode = "RCPT025" };
+                })
+                .FiscalisePendingSalesAsync(CancellationToken.None);
+            _context.ChangeTracker.Clear();
+        }
+
+        Assert.Equal(budget, submissions);
+        Assert.Equal(budget, (await _context.DesktopSales.SingleAsync()).FiscalizationAttempts);
+    }
+
+    [Fact]
+    public async Task A_rejection_after_a_block_counts_and_is_notified()
+    {
+        Seed("VEND-20261223-0003");
+        await _context.SaveChangesAsync();
+
+        await BuildSweep(Blocked).FiscalisePendingSalesAsync(CancellationToken.None);
+        await LetTheBlockedWaitPassAsync();
+        await BuildSweep(() => new FiscalizationResult { Success = false, Message = "RCPT025: invalid tax" })
+            .FiscalisePendingSalesAsync(CancellationToken.None);
+
+        _context.ChangeTracker.Clear();
+        var sale = await _context.DesktopSales.SingleAsync();
+        Assert.Equal(1, sale.FiscalizationAttempts);
+        Assert.Null(sale.FiscalizationBlockedAtUtc);
+        Assert.Equal(2, _notifications);
+    }
+
+    [Fact]
+    public async Task A_blocked_device_is_offered_one_sale_and_then_nothing_until_the_wait_is_over()
+    {
+        for (var n = 1; n <= 3; n++)
+        {
+            Seed($"VEND-20261223-001{n}");
+        }
+        await _context.SaveChangesAsync();
+
+        // One submission allowed for all three sales.
+        var first = await BuildSweep(Blocked, callBudget: 1).FiscalisePendingSalesAsync(CancellationToken.None);
+        Assert.Equal(1, first.Total);
+
+        _context.ChangeTracker.Clear();
+        var during = await BuildSweep(Signed, callBudget: 0).FiscalisePendingSalesAsync(CancellationToken.None);
+        Assert.Equal(0, during.Total);
+
+        // Another sale takes its turn, so one that is always refused cannot hold up the rest.
+        await LetTheBlockedWaitPassAsync();
+        await BuildSweep(Blocked, callBudget: 1).FiscalisePendingSalesAsync(CancellationToken.None);
+        _context.ChangeTracker.Clear();
+        Assert.Equal(2, await _context.DesktopSales.CountAsync(s => s.FiscalizationBlockedAtUtc != null));
+
+        await LetTheBlockedWaitPassAsync();
+        var after = await BuildSweep(Signed).FiscalisePendingSalesAsync(CancellationToken.None);
+        Assert.Equal(3, after.Fiscalised);
+    }
+
+    [Fact]
+    public async Task An_unresolved_sale_with_no_attempts_left_that_then_meets_a_block_is_not_stranded()
+    {
+        Seed("TILL-20261223-0004", SaleSourceSystems.ShopTill, DesktopSaleFiscalizationStatus.Failed,
+            attempts: new DesktopSalePostingSettings().MaxFiscalisationAttempts, requiresReconciliation: true,
+            unresolvedAt: PastTheWait());
+        await _context.SaveChangesAsync();
+
+        await BuildSweep(Blocked).FiscalisePendingSalesAsync(CancellationToken.None);
+        await LetTheBlockedWaitPassAsync();
+        var result = await BuildSweep(Signed).FiscalisePendingSalesAsync(CancellationToken.None);
+
+        Assert.Equal(1, result.Fiscalised);
     }
 
     [Fact]

@@ -3,6 +3,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
+using ShopInventory.Common.Fiscalization;
 using ShopInventory.Common.Sales;
 using ShopInventory.Configuration;
 using ShopInventory.DTOs;
@@ -208,6 +209,12 @@ public class FiscalizationResult
     /// cannot be withdrawn.
     /// </remarks>
     public bool RequiresReconciliation { get; set; }
+
+    /// <summary>
+    /// Every device refused because it was blocked, whatever the receipt was, and nothing was sent to ZIMRA. The
+    /// same request may succeed once the block clears. See <see cref="FiscalDeviceBlock"/>.
+    /// </summary>
+    public bool DeviceBlocked { get; set; }
 
     /// <summary>
     /// The receipt was filed, but the tax the device recorded is not the tax that was declared.
@@ -979,6 +986,7 @@ public class FiscalizationService : IFiscalizationService
             Message = exception.Message,
             InvoiceNumber = invoiceNumber,
             ErrorCode = exception.ErrorCode ?? "FISCALISATION_ERROR",
+            DeviceBlocked = FiscalDeviceBlock.IsBlocked(exception.Message),
             ErrorDetails = exception.Message,
             UserMessage = exception.UserMessage,
             RawRequestJson = rawRequestJson

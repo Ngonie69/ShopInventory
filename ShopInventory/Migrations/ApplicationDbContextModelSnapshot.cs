@@ -2221,6 +2221,9 @@ namespace ShopInventory.Migrations
                     b.Property<int>("FiscalizationAttempts")
                         .HasColumnType("integer");
 
+                    b.Property<DateTime?>("FiscalizationBlockedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("FiscalizationRequiresReconciliation")
                         .HasColumnType("boolean");
 

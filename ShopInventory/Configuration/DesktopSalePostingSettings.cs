@@ -62,6 +62,18 @@ public class DesktopSalePostingSettings
     public int UnresolvedFiscalRetryMinutes { get; set; } = 15;
 
     /// <summary>
+    /// How long the sweep waits after the platform refused a sale because every device was blocked before it
+    /// offers any sale again. Zero or less offers one every pass.
+    /// </summary>
+    /// <remarks>
+    /// A device stops taking receipts while one it sent to ZIMRA has no answer, usually for 10 to 12 minutes.
+    /// Nothing is sent, so these refusals do not count against <see cref="MaxFiscalisationAttempts"/>: they
+    /// used to spend all five attempts in under three minutes, and 41 sales waited for a person on 2026-12-23.
+    /// Each pass stops at its first such refusal, because every other sale would get the same one.
+    /// </remarks>
+    public int BlockedFiscalRetryMinutes { get; set; } = 2;
+
+    /// <summary>
     /// How far back a pass looks. More than a day so a sale that failed just before midnight is not
     /// stranded when the date rolls over.
     /// </summary>

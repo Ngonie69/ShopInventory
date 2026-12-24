@@ -338,6 +338,16 @@ public class DesktopSaleEntity
     public DateTime? FiscalizationUnresolvedAtUtc { get; set; }
 
     /// <summary>
+    /// When the platform last refused this sale because every device was blocked. Null once an attempt ends any
+    /// other way.
+    /// </summary>
+    /// <remarks>
+    /// Nothing was sent to ZIMRA, so such a refusal is not counted in <see cref="FiscalizationAttempts"/>. The
+    /// sweep paces itself by this, and a sale carrying it has been offered before even when the count is zero.
+    /// </remarks>
+    public DateTime? FiscalizationBlockedAtUtc { get; set; }
+
+    /// <summary>
     /// The ZIMRA receipt's global number, and the counter within its fiscal day.
     ///
     /// Only van sales carry these, and they are what make a posted SAP invoice traceable back to the
