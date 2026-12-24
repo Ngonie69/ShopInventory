@@ -54,6 +54,9 @@ public partial class DailyIncomingPayments
 
     private const int AttentionCards = 6;
 
+    /// <summary>The API's status for a payment that posted and was then cancelled in SAP.</summary>
+    private const string CancelledStatus = "Cancelled";
+
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
     private static readonly string[] RunOrder = [ShopsRun, VansRun];
     private static readonly string?[] RunFilterOptions = [null, ShopsRun, VansRun];
@@ -67,6 +70,16 @@ public partial class DailyIncomingPayments
     /// <summary><c>accounts</c> opens the G/L accounts tab, where partners are switched on and off.</summary>
     [SupplyParameterFromQuery(Name = "tab")]
     public string? TabQuery { get; set; }
+
+    /// <summary>The first and last day and the status to open on, as the cancelled payment alert links to them.</summary>
+    [SupplyParameterFromQuery(Name = "from")]
+    public string? FromQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = "to")]
+    public string? ToQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = "status")]
+    public string? StatusQuery { get; set; }
 
     private Tab tab = Tab.Payments;
     private bool isAdmin;
@@ -110,6 +123,7 @@ public partial class DailyIncomingPayments
     [
         new(string.Empty, "All statuses") { RuleAfter = true, IsUnset = true },
         new("Posted", "Posted", "good"),
+        new(CancelledStatus, "Cancelled in SAP", "bad"),
         new("Pending", "Pending", "warn"),
         new("Unresolved", "Unresolved", "bad"),
         new("NothingToPay", "Nothing to pay", "neutral"),
@@ -151,8 +165,22 @@ public partial class DailyIncomingPayments
             tab = Tab.Accounts;
         }
 
+        if (QueryDay(FromQuery) is { } from && QueryDay(ToQuery) is { } to)
+        {
+            fromDate = from;
+            toDate = to;
+        }
+
+        statusFilter = StatusOptions
+            .FirstOrDefault(option => option.Value.Length > 0
+                                      && string.Equals(option.Value, StatusQuery, StringComparison.OrdinalIgnoreCase))
+            ?.Value;
+
         await Task.WhenAll(LoadAccountsAsync(), ReloadAsync());
     }
+
+    private static DateTime? QueryDay(string? value) =>
+        DateTime.TryParseExact(value, "yyyy-MM-dd", Invariant, DateTimeStyles.None, out var day) ? day : null;
 
     private async Task ReloadAsync()
     {
@@ -561,21 +589,27 @@ public partial class DailyIncomingPayments
                 day.Count(),
                 day.Count(payment => payment.Status == "Posted"),
                 day.Count(IsNotPosted),
+                day.Count(IsCancelled),
                 day.Sum(payment => payment.InvoiceCount),
                 day.Sum(payment => payment.CashSum),
                 day.Sum(payment => payment.ElectronicSum),
                 day.Sum(payment => payment.Total)));
 
-    /// <summary>What a person has to act on: a payment not in SAP, or one in SAP whose cash holders were not told.</summary>
+    /// <summary>
+    /// What a person has to act on: a payment not in SAP, one cancelled there, or one in SAP whose cash
+    /// holders were not told.
+    /// </summary>
     private List<DailyIncomingPaymentSummary> Attention =>
         Visible
-            .Where(payment => IsNotPosted(payment) || (payment.Status == "Posted" && payment.EmailError is not null))
+            .Where(payment => IsNotPosted(payment) || IsCancelled(payment) || (payment.Status == "Posted" && payment.EmailError is not null))
             .OrderByDescending(payment => payment.PaymentDate)
             .ThenBy(payment => payment.CardCode, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
     private static bool IsNotPosted(DailyIncomingPaymentSummary payment) =>
         payment.Status is "Pending" or "Unresolved";
+
+    private static bool IsCancelled(DailyIncomingPaymentSummary payment) => payment.Status == CancelledStatus;
 
     private static bool IsHeldForMapping(DailyIncomingPaymentSummary payment) =>
         payment.Status == "Pending"
@@ -737,6 +771,7 @@ public partial class DailyIncomingPayments
         "Pending" when IsHeldSwitchedOff(payment) => "Held: switched off",
         "Pending" when IsHeldForMapping(payment) => "Held: no G/L",
         "NothingToPay" => "Nothing to pay",
+        CancelledStatus => "Cancelled",
         _ => payment.Status
     };
 
@@ -744,24 +779,30 @@ public partial class DailyIncomingPayments
     {
         "Posted" => "dpy-chip-good",
         "Pending" => "dpy-chip-warn",
-        "Unresolved" => "dpy-chip-bad",
+        "Unresolved" or CancelledStatus => "dpy-chip-bad",
         _ => "dpy-chip-neutral"
     };
 
     private static string AttentionTone(DailyIncomingPaymentSummary payment) => payment.Status switch
     {
         "Posted" => "info",
-        "Unresolved" => "bad",
+        "Unresolved" or CancelledStatus => "bad",
         _ => "warn"
     };
 
     private static string AttentionTitle(DailyIncomingPaymentSummary payment) =>
-        payment.Status == "Posted" ? "Email failed" : StatusLabel(payment);
+        payment.Status switch
+    {
+        "Posted" => "Email failed",
+        CancelledStatus => "Cancelled in SAP",
+        _ => StatusLabel(payment)
+    };
 
     private static string AttentionReason(DailyIncomingPaymentSummary payment) => payment.Status switch
     {
         "Posted" => $"posted as {payment.SapDocNum}, cash holders not told",
         "Unresolved" => "sent, and SAP's answer never arrived",
+        CancelledStatus => $"was SAP payment {payment.SapDocNum}",
         "Pending" when IsHeldSwitchedOff(payment) => "partner switched off",
         "Pending" when IsHeldForMapping(payment) => "no G/L mapping",
         "Pending" when payment.LastError is not null => "SAP refused the last attempt",
@@ -780,6 +821,11 @@ public partial class DailyIncomingPayments
             "Nothing was sent to SAP, so nothing landed in the default account. " + payment.LastError),
         "Pending" when payment.LastError is not null => new Problem("warn", "SAP refused the last attempt", payment.LastError),
         "Pending" => new Problem("warn", "Claimed, not sent yet", "Its invoices are held for this payment; the next pass sends it."),
+        CancelledStatus => new Problem("bad", "Cancelled in SAP",
+            $"SAP payment {payment.SapDocNum} was cancelled after it posted"
+            + (payment.CancelledSeenAtUtc is { } seen ? $" (noticed {ToCat(seen)})" : string.Empty)
+            + ". Unless finance has already entered it again, its invoices are unpaid and the money is missing from "
+            + "the cash accounts. It is never sent again from here, so it has to be entered in SAP."),
         "Released" => new Problem("neutral", "Released", payment.LastError),
         "NothingToPay" => new Problem("neutral", "Nothing to pay",
             "Nothing was left to pay once SAP's balances were read, so nothing was sent."),
@@ -832,7 +878,7 @@ public partial class DailyIncomingPayments
         IAuditService.ToCAT(DateTime.UtcNow).Date;
 
     private sealed record DayGroup(
-        DateTime Date, IReadOnlyList<RunGroup> Runs, int Count, int Posted, int NotPosted, int Invoices,
+        DateTime Date, IReadOnlyList<RunGroup> Runs, int Count, int Posted, int NotPosted, int Cancelled, int Invoices,
         decimal Cash, decimal Electronic, decimal Total);
 
     private sealed record RunGroup(

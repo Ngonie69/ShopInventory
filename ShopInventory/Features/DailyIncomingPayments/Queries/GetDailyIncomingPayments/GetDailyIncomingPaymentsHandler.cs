@@ -25,9 +25,13 @@ public sealed class GetDailyIncomingPaymentsHandler(ApplicationDbContext db)
             query = query.Where(payment => payment.CardCode == cardCode);
         }
 
-        if (Enum.TryParse<DailyIncomingPaymentStatus>(request.Status, ignoreCase: true, out var status))
+        if (string.Equals(request.Status, DailyIncomingPaymentProjection.CancelledStatus, StringComparison.OrdinalIgnoreCase))
         {
-            query = query.Where(payment => payment.Status == status);
+            query = query.Where(payment => payment.CancelledSeenAtUtc != null);
+        }
+        else if (Enum.TryParse<DailyIncomingPaymentStatus>(request.Status, ignoreCase: true, out var status))
+        {
+            query = query.Where(payment => payment.Status == status && payment.CancelledSeenAtUtc == null);
         }
 
         var rows = await query

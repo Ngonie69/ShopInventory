@@ -19,6 +19,7 @@ public sealed class GetDailyIncomingPaymentsValidator : AbstractValidator<GetDai
 
         RuleFor(x => x.Status)
             .Must(status => string.IsNullOrWhiteSpace(status)
+                            || string.Equals(status, DailyIncomingPaymentProjection.CancelledStatus, StringComparison.OrdinalIgnoreCase)
                             || Enum.TryParse<DailyIncomingPaymentStatus>(status, ignoreCase: true, out _))
             .WithMessage("Unknown status.");
     }

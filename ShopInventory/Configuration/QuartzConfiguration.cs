@@ -434,6 +434,17 @@ public static class QuartzConfiguration
                         TimeSpan.FromMinutes(desktopSalePosting.DailyPaymentRetryMinutes),
                         startDelay: TimeSpan.FromMinutes(5));
                 }
+
+                // Tells people when a daily payment is cancelled in SAP, which leaves its invoices unpaid.
+                // A key of its own: it only reads SAP, and must not hold up a payment pass.
+                if (desktopSalePosting.CancelledPaymentCheckMinutes > 0)
+                {
+                    AddIntervalJob<CancelledDailyPaymentJob>(
+                        q,
+                        CancelledDailyPaymentJob.JobName,
+                        TimeSpan.FromMinutes(desktopSalePosting.CancelledPaymentCheckMinutes),
+                        startDelay: TimeSpan.FromMinutes(3));
+                }
             }
 
             // The step that actually gets a van's stamped receipts to ZIMRA: close the fiscal day, package

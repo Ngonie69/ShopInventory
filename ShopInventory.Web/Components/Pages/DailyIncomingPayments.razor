@@ -125,7 +125,7 @@
             <section class="dpy-attn" aria-label="Needs attention">
                 <div class="dpy-section-head">
                     <h3>Needs attention</h3>
-                    <span>@Plural(attention.Count, "payment") in this range · cleared once it posts or its email goes</span>
+                    <span>@Plural(attention.Count, "payment") in this range · cleared once it posts or its email goes; one cancelled in SAP stays listed</span>
                 </div>
                 <div class="dpy-attn-grid">
                     @foreach (var payment in attention.Take(AttentionCards))
@@ -303,6 +303,10 @@
                                         @if (day.NotPosted > 0)
                                         {
                                             <span class="dpy-chip dpy-chip-bad">@day.NotPosted not posted</span>
+                                        }
+                                        else if (day.Cancelled > 0)
+                                        {
+                                            <span class="dpy-chip dpy-chip-bad">@day.Cancelled cancelled</span>
                                         }
                                         else
                                         {
