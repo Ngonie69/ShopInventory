@@ -89,9 +89,10 @@ public sealed class SubmitVanSalesCustomerOrderHandler(
 
         var rules = await orderingPolicy.GetRulesAsync(cancellationToken);
 
+        // Every-week days only: a day on an upcountry trip is no promise of the van this week.
         var visitDays = await context.RouteCustomerVisitDays
             .AsNoTracking()
-            .Where(d => d.RouteCustomerId == account.RouteCustomerId)
+            .Where(d => d.RouteCustomerId == account.RouteCustomerId && d.WeekNumber == null)
             .Select(d => d.DayOfWeek)
             .ToListAsync(cancellationToken);
 

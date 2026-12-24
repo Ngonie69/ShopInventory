@@ -2397,6 +2397,14 @@ public class ApplicationDbContext : DbContext, IDataProtectionKeyContext
       entity.ToTable("RouteCustomerVisitDays");
       entity.HasKey(e => e.Id);
 
+      // Once a weekday for a shop called on every week, and once a weekday per trip for an upcountry
+      // one. Two indexes, because PostgreSQL counts NULLs as distinct: the second alone would let the
+      // same weekly day in twice.
+      entity.HasIndex(e => new { e.RouteCustomerId, e.DayOfWeek })
+            .IsUnique()
+            .HasFilter("\"WeekNumber\" IS NULL");
+      entity.HasIndex(e => new { e.RouteCustomerId, e.DayOfWeek, e.WeekNumber }).IsUnique();
+
       // Cascade: the schedule is a property of the customer and means nothing without it. Route
       // customers are hard-deleted here, and a widowed schedule row would keep a deleted shop on
       // the van's load list.

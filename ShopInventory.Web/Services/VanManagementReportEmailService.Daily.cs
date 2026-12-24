@@ -135,9 +135,8 @@ public sealed partial class VanManagementReportEmailService
         $"VanSalesDailyReport_{report.Day.ToString("yyyyMMdd", CultureInfo.InvariantCulture)}.xlsx";
 
     /// <summary>
-    /// The day as management asked for it, in their order — time out, CCR, PCR, time in, customers (on the route,
-    /// planned, visited, added), sales
-    /// against the daily target, sales to date against the target to date, kilometres — in the inline styles
+    /// The day as management asked for it, in their order — time out, CCR, PCR, time in, customers (planned,
+    /// visited, added), sales against the daily target, sales to date against the target to date, kilometres — in the inline styles
     /// mail clients keep.
     /// <paramref name="workbook"/> names the workbook attached, if one is.
     /// </summary>
@@ -211,7 +210,7 @@ public sealed partial class VanManagementReportEmailService
                     <tr style="background: #263b56; color: #fff;">
                         <th rowspan="2" style="padding: 6px; text-align: left; vertical-align: bottom;">Truck</th>
                         <th colspan="4" style="padding: 6px; text-align: center; border-left: 1px solid #3e5675;">{E(dayShort)}</th>
-                        <th colspan="4" style="padding: 6px; text-align: center; border-left: 1px solid #3e5675;">Customers</th>
+                        <th colspan="3" style="padding: 6px; text-align: center; border-left: 1px solid #3e5675;">Customers</th>
                         <th colspan="3" style="padding: 6px; text-align: center; border-left: 1px solid #3e5675;">Sales vs daily target</th>
                         <th colspan="3" style="padding: 6px; text-align: center; border-left: 1px solid #3e5675;">Cumulative sales vs target</th>
                         <th rowspan="2" style="{Th} vertical-align: bottom; border-left: 1px solid #3e5675;">Km</th>
@@ -221,8 +220,7 @@ public sealed partial class VanManagementReportEmailService
                         <th style="{Th}">CCR</th>
                         <th style="{Th}">PCR</th>
                         <th style="{Th}">Time in</th>
-                        <th style="{Th} border-left: 1px solid #3e5675;">Route</th>
-                        <th style="{Th}">Planned</th>
+                        <th style="{Th} border-left: 1px solid #3e5675;">Planned</th>
                         <th style="{Th}">Visited</th>
                         <th style="{Th}">New</th>
                         <th style="{Th} border-left: 1px solid #3e5675;">Sales</th>
@@ -259,7 +257,6 @@ public sealed partial class VanManagementReportEmailService
             }
 
             html.Append($"""
-                <td style="{Td}">{Count(truck.RouteCustomers)}</td>
                 <td style="{Td}">{Count(truck.PlannedCustomers)}</td>
                 <td style="{Td}">{Visited(truck)}</td>
                 <td style="{Td}">{Added(truck)}</td>
@@ -282,7 +279,6 @@ public sealed partial class VanManagementReportEmailService
                         <td style="{Tf}">{Percent(fleet.CallComplianceRate)}</td>
                         <td style="{Tf}">{Percent(fleet.ProductiveCallRate)}</td>
                         <td style="{Tf}"></td>
-                        <td style="{Tf}">{Count(fleet.RouteCustomers)}</td>
                         <td style="{Tf}">{Count(fleet.PlannedCustomers)}</td>
                         <td style="{Tf}">{Count(fleet.CustomersVisited)}</td>
                         <td style="{Tf}">{Count(fleet.NewCustomers)}</td>
@@ -323,8 +319,8 @@ public sealed partial class VanManagementReportEmailService
         html.Append($"""
             <p style="margin: 16px 0 4px; color: #52606d; font-size: 12px; line-height: 1.5;">
                 Time out is when the truck's first Start Day was tapped and time in its last End Day, CAT; a day closed on a later date has no time in.
-                Route is every active customer on the truck's list. Planned is the customers planned for the day: the truck's round for that weekday,
-                or its whole list where it has no round. Visited is the existing customers the truck checked into on the handset, and new is the
+                Planned is the customers due a visit that day, the truck's round for the day and not its whole list; a dash is a truck with no
+                round known for the day, which has no CCR either and is left out of the fleet's. Visited is the existing customers the truck checked into on the handset, and new is the
                 customers its reps added that day, so no customer is in both.
                 CCR is the customers visited that day as a percentage of the customers planned; a customer visited who was not on the day's plan
                 is still in Visited but not in the CCR, so the CCR cannot pass 100%. PCR is the calls that ended in a sale over the calls made.

@@ -53,9 +53,10 @@ public sealed class GetVanSalesCustomerProfileHandler(
             return Errors.VanSalesCustomerAuth.AccountInactive;
         }
 
+        // Every-week days only: a day on an upcountry trip is no promise of the van this week.
         var visitDays = await context.RouteCustomerVisitDays
             .AsNoTracking()
-            .Where(d => d.RouteCustomerId == account.RouteCustomerId)
+            .Where(d => d.RouteCustomerId == account.RouteCustomerId && d.WeekNumber == null)
             .OrderBy(d => d.DayOfWeek)
             .Select(d => d.DayOfWeek)
             .ToListAsync(cancellationToken);

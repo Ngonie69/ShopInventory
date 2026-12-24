@@ -40,9 +40,15 @@ public sealed class GetRouteCustomerVisitDaysHandler(ApplicationDbContext contex
                 c.Code,
                 c.Name,
                 context.RouteCustomerVisitDays
-                    .Where(d => d.RouteCustomerId == c.Id)
+                    .Where(d => d.RouteCustomerId == c.Id && d.WeekNumber == null)
                     .OrderBy(d => d.DayOfWeek)
                     .Select(d => d.DayOfWeek)
+                    .ToList(),
+                context.RouteCustomerVisitDays
+                    .Where(d => d.RouteCustomerId == c.Id && d.WeekNumber != null)
+                    .OrderBy(d => d.WeekNumber)
+                    .ThenBy(d => d.DayOfWeek)
+                    .Select(d => new RouteCustomerTripDay(d.WeekNumber!.Value, d.DayOfWeek))
                     .ToList()))
             .ToListAsync(cancellationToken);
 

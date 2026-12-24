@@ -10,7 +10,7 @@ public sealed class RouteScheduleWorkbookModel
     public List<RouteScheduleSheetModel> Sheets { get; set; } = [];
 }
 
-/// <summary>One sheet of the workbook: one truck's week.</summary>
+/// <summary>One sheet of the workbook: one truck's week, or one trip of an upcountry truck.</summary>
 public sealed class RouteScheduleSheetModel
 {
     public string Name { get; set; } = string.Empty;
@@ -27,14 +27,20 @@ public sealed class RouteScheduleSheetModel
 /// <summary>One outlet name under one weekday heading.</summary>
 public sealed class RouteScheduleOutletModel
 {
-    /// <summary>Where it is in the workbook — <c>WEST 1!B3</c>. Identifies the row across a check and an apply.</summary>
+    /// <summary>
+    /// Where it is in the workbook — <c>WEST 1!B3</c>. Identifies the row across a check and an apply. A name
+    /// under a heading of two days ("TUESDAY &amp; WEDNESDAY") is an outlet for each, with the one reference.
+    /// </summary>
     public string Ref { get; set; } = string.Empty;
 
     public string Name { get; set; } = string.Empty;
 
     public DayOfWeek Day { get; set; }
 
-    /// <summary>The number in the SEQ column beside it, or null when it has none — usually an area heading.</summary>
+    /// <summary>
+    /// The number beside it, or its place in the list where the sheet numbers nothing. Null when others are
+    /// numbered or marked and it is not — usually an area heading.
+    /// </summary>
     public int? Sequence { get; set; }
 }
 
@@ -52,6 +58,9 @@ public sealed class RouteScheduleImportSheetModel
 
     /// <summary>The van account the sheet is for, or null to let the API work it out from the sheet name.</summary>
     public string? AccountCode { get; set; }
+
+    /// <summary>The trip the sheet is, from 1; <c>0</c> for every week; null to let the API work it out.</summary>
+    public int? WeekNumber { get; set; }
 
     public List<RouteScheduleImportOutletModel> Outlets { get; set; } = [];
 }
@@ -101,6 +110,15 @@ public sealed class RouteScheduleSheetResultModel
 
     /// <summary>True when the API chose the truck from the sheet name rather than being told.</summary>
     public bool AccountGuessed { get; set; }
+
+    /// <summary>The trip the sheet was read as, from 1; <c>0</c> for a week worked every week.</summary>
+    public int WeekNumber { get; set; }
+
+    /// <summary>True when the API worked the trip out from the towns in the sheet name.</summary>
+    public bool WeekGuessed { get; set; }
+
+    /// <summary>How many trips the truck's route runs; <c>0</c> for one that works the same week every week.</summary>
+    public int Trips { get; set; }
 
     public List<RouteScheduleOutletResultModel> Outlets { get; set; } = [];
 }
@@ -157,6 +175,9 @@ public sealed class RouteScheduleAccountSummaryModel
 
 public sealed class RouteScheduleDayCountModel
 {
+    /// <summary>The trip, from 1; <c>0</c> for a day worked every week.</summary>
+    public int WeekNumber { get; set; }
+
     public DayOfWeek Day { get; set; }
 
     public int Shops { get; set; }

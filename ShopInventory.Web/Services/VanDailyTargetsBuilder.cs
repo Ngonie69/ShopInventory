@@ -8,7 +8,8 @@ namespace ShopInventory.Web.Services;
 /// <remarks>
 /// <para>
 /// The day's PCR and CCR are measured as the management report measures any set of truck-days
-/// (<see cref="VanManagementReportBuilder.Calls"/>), so a truck's rates here are its daily card's.
+/// (<see cref="VanManagementReportBuilder.Calls"/>), so a truck's rates here are its daily card's, but for a
+/// day with no round: that card shows a CCR over the whole customer list, muted, and this report shows none.
 /// </para>
 /// <para>
 /// The target to date is each day's own target added up from the first of the month to the day. The truck
@@ -52,7 +53,6 @@ public static class VanDailyTargetsBuilder
                     CheckIn = closedLate ? null : today.Select(row => row.TimeIn).Where(time => time.HasValue).Max(),
                     ClosedLate = closedLate,
                     MileageNeedsReview = today.Any(row => row.MileageNeedsReview),
-                    RouteCustomers = summary.CustomerCount,
                     CustomersVisited = today.Sum(row => row.ExistingCustomersVisited),
                     NewCustomers = today.Sum(row => row.NewCustomers)
                 };
@@ -74,7 +74,6 @@ public static class VanDailyTargetsBuilder
             SumOrNull(trucks.Select(line => line.Kilometres)))
         {
             // Added up from the trucks, so the All trucks row is the sum of the column above it.
-            RouteCustomers = SumOrNull(trucks.Select(line => line.RouteCustomers)),
             CustomersVisited = trucks.Sum(line => line.CustomersVisited),
             NewCustomers = trucks.Sum(line => line.NewCustomers)
         };

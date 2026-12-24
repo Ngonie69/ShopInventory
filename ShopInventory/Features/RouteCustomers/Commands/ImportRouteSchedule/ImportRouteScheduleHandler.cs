@@ -21,6 +21,11 @@ namespace ShopInventory.Features.RouteCustomers.Commands.ImportRouteSchedule;
 /// may name the same truck, and then they make one schedule between them.
 /// </para>
 /// <para>
+/// <b>An upcountry truck has a sheet per trip.</b> Those sheets are named for the towns ("MACHEKE,MUTARE"),
+/// not the truck, so the route's stops say both: the route and the cycle week that have the most of the
+/// towns named. Its shops are then scheduled for a weekday of that trip and not of every week.
+/// </para>
+/// <para>
 /// <b>Saving replaces the truck's schedule.</b> Every calling day on every shop of the truck is
 /// removed and the matched days written, in one transaction. A shop the workbook does not name is
 /// left with no day — the workbook is the plan. A truck on which nothing matched is not touched at
@@ -117,6 +122,16 @@ public sealed class ImportRouteScheduleHandler(
             .GroupBy(customer => customer.Account, StringComparer.Ordinal)
             .ToDictionary(account => account.Key, account => account.ToList(), StringComparer.Ordinal);
 
+        // The towns of each trip. Only upcountry routes number their stops by week.
+        var tripStops = (await context.RouteStops
+                .AsNoTracking()
+                .Where(stop => stop.IsActive && stop.WeekNumber != null)
+                .Select(stop => new { stop.RouteId, WeekNumber = stop.WeekNumber!.Value, stop.Name })
+                .ToListAsync(cancellationToken))
+            .Where(stop => routeNames.ContainsKey(stop.RouteId))
+            .Select(stop => new TripStop(stop.RouteId, stop.WeekNumber, VanDayPlans.AreaKey(stop.Name)))
+            .ToList();
+
         var result = new RouteScheduleImportResultDto
         {
             Trucks = activeByAccount
@@ -132,20 +147,31 @@ public sealed class ImportRouteScheduleHandler(
 
         var matchers = new Dictionary<string, RouteScheduleMatcher>(StringComparer.Ordinal);
 
-        // Shop id -> the days it is called on, per truck.
-        var plan = new Dictionary<string, Dictionary<int, HashSet<DayOfWeek>>>(StringComparer.Ordinal);
+        // Shop id -> the days it is called on, per truck. A null trip is every week.
+        var plan = new Dictionary<string, Dictionary<int, HashSet<(int? Trip, DayOfWeek Day)>>>(StringComparer.Ordinal);
 
         foreach (var sheet in request.Sheets)
         {
             var account = string.IsNullOrWhiteSpace(sheet.AccountCode)
                 ? GuessAccount(sheet.Name, routes, accountOfRoute)
+                  ?? (GuessTrip(sheet.Name, tripStops) is { } named ? accountOfRoute.GetValueOrDefault(named.RouteId) : null)
                 : VanTruckRoutes.TruckOfAccount(sheet.AccountCode);
+
+            // The trip is looked for among the truck's own: another truck may share a town.
+            var truckStops = tripStops
+                .Where(stop => account is not null && accountOfRoute.GetValueOrDefault(stop.RouteId) == account)
+                .ToList();
+            var week = sheet.WeekNumber ?? GuessTrip(sheet.Name, truckStops)?.WeekNumber ?? 0;
+            int? trip = week > 0 ? week : null;
 
             var sheetResult = new RouteScheduleSheetResultDto
             {
                 Name = sheet.Name,
                 AccountCode = account,
                 AccountGuessed = account is not null && string.IsNullOrWhiteSpace(sheet.AccountCode),
+                WeekNumber = week,
+                WeekGuessed = trip is not null && sheet.WeekNumber is null,
+                Trips = truckStops.Select(stop => stop.WeekNumber).DefaultIfEmpty().Max(),
             };
             result.Sheets.Add(sheetResult);
 
@@ -229,7 +255,7 @@ public sealed class ImportRouteScheduleHandler(
                         days[chosen.Id] = set = [];
                     }
 
-                    set.Add(outlet.Day);
+                    set.Add((trip, outlet.Day));
                 }
             }
         }
@@ -246,9 +272,17 @@ public sealed class ImportRouteScheduleHandler(
                 ActiveShopCount = activeByAccount.GetValueOrDefault(account)?.Count ?? 0,
                 ScheduledBefore = scheduledBefore.GetValueOrDefault(account),
                 ScheduledAfter = days.Count,
-                ShopsPerDay = WeekOrder
-                    .Select(day => new RouteScheduleDayCountDto { Day = day, Shops = days.Values.Count(set => set.Contains(day)) })
-                    .Where(count => count.Shops > 0)
+                ShopsPerDay = days.Values
+                    .SelectMany(set => set)
+                    .GroupBy(call => call)
+                    .OrderBy(call => call.Key.Trip ?? 0)
+                    .ThenBy(call => Array.IndexOf(WeekOrder, call.Key.Day))
+                    .Select(call => new RouteScheduleDayCountDto
+                    {
+                        WeekNumber = call.Key.Trip ?? 0,
+                        Day = call.Key.Day,
+                        Shops = call.Count(),
+                    })
                     .ToList(),
                 Note = days.Count == 0
                     ? "Nothing on the sheet matched a shop on this truck, so its schedule is left as it is."
@@ -284,10 +318,11 @@ public sealed class ImportRouteScheduleHandler(
 
             var now = DateTime.UtcNow;
             context.RouteCustomerVisitDays.AddRange(plan[summary.AccountCode]
-                .SelectMany(shop => shop.Value.Select(day => new RouteCustomerVisitDayEntity
+                .SelectMany(shop => shop.Value.Select(call => new RouteCustomerVisitDayEntity
                 {
                     RouteCustomerId = shop.Key,
-                    DayOfWeek = day,
+                    DayOfWeek = call.Day,
+                    WeekNumber = call.Trip,
                     CreatedAt = now,
                 })));
 
@@ -307,7 +342,7 @@ public sealed class ImportRouteScheduleHandler(
                 summary.AccountCode,
                 summary.ScheduledBefore,
                 summary.ScheduledAfter,
-                string.Join(", ", summary.ShopsPerDay.Select(day => $"{day.Day} {day.Shops}")));
+                string.Join(", ", summary.ShopsPerDay.Select(day => $"{(day.WeekNumber > 0 ? $"trip {day.WeekNumber} " : null)}{day.Day} {day.Shops}")));
         }
 
         return result;
@@ -339,6 +374,24 @@ public sealed class ImportRouteScheduleHandler(
                                    || route.Name.Contains(sheet, StringComparison.Ordinal)).ToList();
 
         return found.Count == 1 && accountOfRoute.TryGetValue(found[0].Id, out var account) ? account : null;
+    }
+
+    /// <summary>
+    /// The route and trip a sheet named for its towns is, or null when no trip has more of them than every
+    /// other: the most stops whose name is in the sheet's.
+    /// </summary>
+    internal static (int RouteId, int WeekNumber)? GuessTrip(string sheetName, IReadOnlyList<TripStop> stops)
+    {
+        var sheet = VanDayPlans.AreaKey(sheetName);
+
+        var ranked = stops
+            .Where(stop => stop.Key.Length >= 4 && sheet.Contains(stop.Key, StringComparison.Ordinal))
+            .GroupBy(stop => (stop.RouteId, stop.WeekNumber))
+            .Select(trip => (Trip: trip.Key, Towns: trip.Select(stop => stop.Key).Distinct().Count()))
+            .OrderByDescending(trip => trip.Towns)
+            .ToList();
+
+        return ranked.Count > 0 && (ranked.Count == 1 || ranked[0].Towns > ranked[1].Towns) ? ranked[0].Trip : null;
     }
 
     private async Task<Dictionary<string, int>> ScheduledShopsAsync(
@@ -386,4 +439,7 @@ public sealed class ImportRouteScheduleHandler(
     private sealed record Customer(int Id, string Code, string Name, string Account, bool IsActive);
 
     internal sealed record RouteRow(int Id, string Code, string Name);
+
+    /// <summary>One town of one trip, its name as <see cref="VanDayPlans.AreaKey"/> spells it.</summary>
+    internal sealed record TripStop(int RouteId, int WeekNumber, string Key);
 }

@@ -11,8 +11,8 @@ namespace ShopInventory.Tests;
 
 /// <summary>
 /// The daily report email: which day it carries, the figures management asked for (time out, CCR, PCR, time in,
-/// customers on the route, planned, visited and new, sales
-/// against the daily and the cumulative target, km), and what the email and the schedule editor say.
+/// customers planned, visited and new, sales against the daily and the cumulative target, km), and what the
+/// email and the schedule editor say.
 /// December 2026 starts on a Tuesday; Monday 7 December is the day most of these carry.
 /// </summary>
 public sealed class VanDailyReportEmailTests
@@ -123,22 +123,65 @@ public sealed class VanDailyReportEmailTests
     }
 
     [Fact]
-    public void Each_truck_has_its_route_total_and_the_days_planned_customers_the_CCR_is_measured_against()
+    public void Each_truck_has_the_days_planned_customers_the_CCR_is_measured_against()
     {
         var report = VanDailyTargetsBuilder.Build(December(), Monday7Dec);
         var east = report.Trucks.Single(truck => truck.Name == "East");
         var north = report.Trucks.Single(truck => truck.Name == "North");
         var west = report.Trucks.Single(truck => truck.Name == "West <&>");
 
-        // The route's list whatever the day; the plan only where the day had one. North has no van account.
-        Assert.Equal((120, 20), (east.RouteCustomers, east.PlannedCustomers));
-        Assert.Equal((null, 10), (north.RouteCustomers, north.PlannedCustomers));
-        Assert.Equal((90, null), (west.RouteCustomers, west.PlannedCustomers));
-        Assert.Equal((210, 30), (report.Fleet.RouteCustomers, report.Fleet.PlannedCustomers));
+        Assert.Equal(20, east.PlannedCustomers);
+        Assert.Equal(10, north.PlannedCustomers);
+        Assert.Null(west.PlannedCustomers);
+        Assert.Equal(30, report.Fleet.PlannedCustomers);
 
         // The CCR is the planned customers visited over the planned customers.
         Assert.Equal(15d / 20, east.CallComplianceRate);
         Assert.Equal(20d / 30, report.Fleet.CallComplianceRate!.Value, 6);
+    }
+
+    /// <summary>
+    /// With no round for the day the truck report counts the whole customer list. That is not the day's
+    /// customers, so neither it nor the rate against it is shown, and the fleet leaves the truck out of both.
+    /// </summary>
+    [Fact]
+    public void A_truck_with_no_round_for_the_day_shows_no_planned_customers_and_not_its_whole_list()
+    {
+        var truck = December();
+        OnWholeList(truck, "North", 320);
+        var report = VanDailyTargetsBuilder.Build(truck, Monday7Dec);
+        var north = report.Trucks.Single(line => line.Name == "North");
+
+        Assert.Null(north.PlannedCustomers);
+        Assert.Null(north.CallComplianceRate);
+        Assert.Equal(0.5, north.ProductiveCallRate);
+        Assert.Equal(8, north.CustomersVisited);
+        Assert.Equal(20, report.Fleet.PlannedCustomers);
+        Assert.Equal(15d / 20, report.Fleet.CallComplianceRate);
+
+        var body = VanManagementReportEmailService.DailyBody(report, DailySchedule(), [], link: string.Empty);
+        AssertInOrder(RowOf(body, "North"), ">07:10<", ">—<", ">50.0%<", ">closed late<", ">8<", ">1<", ">$600<");
+        Assert.DoesNotContain(">320<", body);
+
+        using (var workbook = new XLWorkbook(new MemoryStream(new ReportExportService().ExportVanDailyReportToExcel(report, truck))))
+        {
+            var ws = workbook.Worksheet("Daily Report");
+            Assert.Equal("North", ws.Cell("A15").GetString());
+            Assert.Equal("—", ws.Cell("C15").GetString());
+            Assert.Equal("—", ws.Cell("F15").GetString());
+            Assert.Equal(20d, ws.Cell("F17").CachedValue.GetNumber()); // the column added up
+        }
+
+        // No truck with a round: the fleet has no plan and no CCR either.
+        OnWholeList(truck, "East", 120);
+        report = VanDailyTargetsBuilder.Build(truck, Monday7Dec);
+        Assert.Null(report.Fleet.PlannedCustomers);
+        Assert.Null(report.Fleet.CallComplianceRate);
+
+        using var none = new XLWorkbook(new MemoryStream(new ReportExportService().ExportVanDailyReportToExcel(report, truck)));
+        Assert.Equal("—", none.Worksheet("Daily Report").Cell("F17").GetString());
+        Assert.Equal("CCR", none.Worksheet("Daily Report").Cell("I6").GetString());
+        Assert.Equal("—", none.Worksheet("Daily Report").Cell("I5").CachedValue.GetText());
     }
 
     [Fact]
@@ -160,17 +203,17 @@ public sealed class VanDailyReportEmailTests
         var header = body[body.IndexOf("<thead>", StringComparison.Ordinal)..body.IndexOf("</thead>", StringComparison.Ordinal)];
         var rows = header.Split("</tr>");
         AssertInOrder(rows[0], ">Truck<", ">Mon 7 Dec<", ">Customers<", ">Sales vs daily target<", ">Cumulative sales vs target<", ">Km<");
-        AssertInOrder(rows[1], ">Time out<", ">CCR<", ">PCR<", ">Time in<", ">Route<", ">Planned<", ">Visited<", ">New<", ">Sales<", ">Target<", ">Met<");
+        AssertInOrder(rows[1], ">Time out<", ">CCR<", ">PCR<", ">Time in<", ">Planned<", ">Visited<", ">New<", ">Sales<", ">Target<", ">Met<");
         Assert.DoesNotContain(">Seen<", body);
+        Assert.DoesNotContain(">Route<", body);
 
-        // Each truck's customers after its time in; a truck that did not go out keeps its route's list and has a
-        // dash for the rest.
-        AssertInOrder(RowOf(body, "East"), ">17:55<", ">120<", ">20<", ">24<", ">2<", ">$1,200<");
-        AssertInOrder(RowOf(body, "North"), ">closed late<", ">—<", ">10<", ">8<", ">1<", ">$600<");
+        // Each truck's customers after its time in; a truck that did not go out has a dash for each.
+        AssertInOrder(RowOf(body, "East"), ">17:55<", ">20<", ">24<", ">2<", ">$1,200<");
+        AssertInOrder(RowOf(body, "North"), ">closed late<", ">10<", ">8<", ">1<", ">$600<");
         var west = RowOf(body, "West &lt;&amp;&gt;");
-        AssertInOrder(west, ">not reported<", ">90<", ">—<", ">$0<");
+        AssertInOrder(west, ">not reported<", ">—<", ">$0<");
         Assert.Equal(4, west.Split(">—<").Length - 1); // Planned, Visited, New and Km
-        AssertInOrder(RowOf(body, "All trucks"), ">72.7%<", ">210<", ">30<", ">32<", ">3<", ">$1,800<");
+        AssertInOrder(RowOf(body, "All trucks"), ">72.7%<", ">30<", ">32<", ">3<", ">$1,800<");
         Assert.Contains("CCR is the customers visited that day as a percentage of the customers planned", body);
 
         Assert.Contains("06:40", body);
@@ -262,11 +305,11 @@ public sealed class VanDailyReportEmailTests
         // Group headings over the columns, as in the email, and the columns under them with no filter over them.
         Assert.Equal("Mon 7 Dec", ws.Cell("B12").GetString());
         Assert.Equal("Customers", ws.Cell("F12").GetString());
-        Assert.Equal("Sales vs daily target", ws.Cell("J12").GetString());
-        Assert.Equal("Cumulative sales vs target", ws.Cell("M12").GetString());
+        Assert.Equal("Sales vs daily target", ws.Cell("I12").GetString());
+        Assert.Equal("Cumulative sales vs target", ws.Cell("L12").GetString());
         Assert.Equal(
-            ["Truck", "Time out", "CCR", "PCR", "Time in", "Route", "Planned", "Visited", "New", "Sales", "Target", "Met", "Sales", "Target", "Met", "Km", "Check"],
-            Enumerable.Range(1, 17).Select(col => ws.Cell(13, col).GetString()));
+            ["Truck", "Time out", "CCR", "PCR", "Time in", "Planned", "Visited", "New", "Sales", "Target", "Met", "Sales", "Target", "Met", "Km", "Check"],
+            Enumerable.Range(1, 16).Select(col => ws.Cell(13, col).GetString()));
         Assert.False(ws.AutoFilter.IsEnabled, "the filter arrows are back over the column headings");
         Assert.Contains("142 km driven · 32 customers visited · 3 new customers added", ws.Cell("A2").GetString());
 
@@ -274,59 +317,55 @@ public sealed class VanDailyReportEmailTests
         Assert.Equal("East", ws.Cell("A14").GetString());
         Assert.Equal("06:40", ws.Cell("B14").GetFormattedString());
         Assert.Equal(0.75, ws.Cell("C14").GetDouble(), 6);
-        Assert.Equal(120d, ws.Cell("F14").GetDouble());
-        Assert.Equal(20d, ws.Cell("G14").GetDouble());
-        Assert.Equal(24d, ws.Cell("H14").GetDouble());
-        Assert.Equal(2d, ws.Cell("I14").GetDouble());
-        Assert.Equal(1200d, ws.Cell("J14").GetDouble());
-        Assert.Equal(1000d, ws.Cell("K14").GetDouble());
-        Assert.Equal("IF(ISNUMBER(K14),IF(K14<>0,J14/K14,\"—\"),\"—\")", ws.Cell("L14").FormulaA1);
-        Assert.Equal(1.2, ws.Cell("L14").CachedValue.GetNumber(), 6);
-        Assert.Equal(5100d, ws.Cell("M14").GetDouble());
-        Assert.Equal(5000d, ws.Cell("N14").GetDouble());
-        Assert.Equal(1.02, ws.Cell("O14").CachedValue.GetNumber(), 6);
-        Assert.Equal(142d, ws.Cell("P14").GetDouble());
+        Assert.Equal(20d, ws.Cell("F14").GetDouble());
+        Assert.Equal(24d, ws.Cell("G14").GetDouble());
+        Assert.Equal(2d, ws.Cell("H14").GetDouble());
+        Assert.Equal(1200d, ws.Cell("I14").GetDouble());
+        Assert.Equal(1000d, ws.Cell("J14").GetDouble());
+        Assert.Equal("IF(ISNUMBER(J14),IF(J14<>0,I14/J14,\"—\"),\"—\")", ws.Cell("K14").FormulaA1);
+        Assert.Equal(1.2, ws.Cell("K14").CachedValue.GetNumber(), 6);
+        Assert.Equal(5100d, ws.Cell("L14").GetDouble());
+        Assert.Equal(5000d, ws.Cell("M14").GetDouble());
+        Assert.Equal(1.02, ws.Cell("N14").CachedValue.GetNumber(), 6);
+        Assert.Equal(142d, ws.Cell("O14").GetDouble());
 
-        // North closed the day late, has no target, no van account and an odometer to check; West did not report.
+        // North closed the day late, has no target and an odometer to check; West did not report.
         Assert.Equal("closed late", ws.Cell("E15").GetString());
-        Assert.Equal("—", ws.Cell("F15").GetString());
-        Assert.Equal(10d, ws.Cell("G15").GetDouble());
-        Assert.Equal(8d, ws.Cell("H15").GetDouble());
-        Assert.Equal(1d, ws.Cell("I15").GetDouble());
-        Assert.True(ws.Cell("K15").IsEmpty());
-        Assert.Equal("—", ws.Cell("L15").CachedValue.GetText());
-        Assert.Equal("check odometer", ws.Cell("Q15").GetString());
+        Assert.Equal(10d, ws.Cell("F15").GetDouble());
+        Assert.Equal(8d, ws.Cell("G15").GetDouble());
+        Assert.Equal(1d, ws.Cell("H15").GetDouble());
+        Assert.True(ws.Cell("J15").IsEmpty());
+        Assert.Equal("—", ws.Cell("K15").CachedValue.GetText());
+        Assert.Equal("check odometer", ws.Cell("P15").GetString());
         Assert.Equal("West <&>", ws.Cell("A16").GetString());
         Assert.Equal("not reported", ws.Cell("B16").GetString());
-        Assert.Equal(90d, ws.Cell("F16").GetDouble());
+        Assert.Equal("—", ws.Cell("F16").GetString());
         Assert.Equal("—", ws.Cell("G16").GetString());
         Assert.Equal("—", ws.Cell("H16").GetString());
-        Assert.Equal("—", ws.Cell("I16").GetString());
-        Assert.Equal(0d, ws.Cell("L16").CachedValue.GetNumber());
+        Assert.Equal(0d, ws.Cell("K16").CachedValue.GetNumber());
 
-        // All trucks: sums down the table, the fleet's own plan and rates.
+        // All trucks: sums down the table, the fleet's own rates.
         Assert.Equal("All trucks", ws.Cell("A17").GetString());
-        Assert.Equal(210d, ws.Cell("F17").CachedValue.GetNumber());
-        Assert.Equal(30d, ws.Cell("G17").GetDouble());
-        Assert.Equal(32d, ws.Cell("H17").CachedValue.GetNumber());
-        Assert.Equal(3d, ws.Cell("I17").CachedValue.GetNumber());
+        Assert.Equal(30d, ws.Cell("F17").CachedValue.GetNumber());
+        Assert.Equal(32d, ws.Cell("G17").CachedValue.GetNumber());
+        Assert.Equal(3d, ws.Cell("H17").CachedValue.GetNumber());
+        Assert.Equal(1800d, ws.Cell("I17").CachedValue.GetNumber());
         Assert.Equal(1800d, ws.Cell("J17").CachedValue.GetNumber());
-        Assert.Equal(1800d, ws.Cell("K17").CachedValue.GetNumber());
-        Assert.Equal(1d, ws.Cell("L17").CachedValue.GetNumber(), 6);
-        Assert.Equal(8500d, ws.Cell("M17").CachedValue.GetNumber());
-        Assert.Equal(9000d, ws.Cell("N17").CachedValue.GetNumber());
-        Assert.Equal(142d, ws.Cell("P17").CachedValue.GetNumber());
+        Assert.Equal(1d, ws.Cell("K17").CachedValue.GetNumber(), 6);
+        Assert.Equal(8500d, ws.Cell("L17").CachedValue.GetNumber());
+        Assert.Equal(9000d, ws.Cell("M17").CachedValue.GetNumber());
+        Assert.Equal(142d, ws.Cell("O17").CachedValue.GetNumber());
         Assert.Equal(20d / 30, ws.Cell("C17").GetDouble(), 6);
 
         // The tiles read that row; the month's target is the report's own.
         Assert.Equal(1800d, ws.Cell("A5").CachedValue.GetNumber());
         Assert.Equal("DAILY TARGET MET", ws.Cell("F6").GetString());
         Assert.Equal(1d, ws.Cell("F5").CachedValue.GetNumber(), 6);
-        Assert.Equal("BEHIND TARGET TO DATE", ws.Cell("J10").GetString());
-        Assert.Equal(500d, ws.Cell("J9").CachedValue.GetNumber());
-        Assert.Equal(41400d, ws.Cell("N9").GetDouble());
+        Assert.Equal("BEHIND TARGET TO DATE", ws.Cell("I10").GetString());
+        Assert.Equal(500d, ws.Cell("I9").CachedValue.GetNumber());
+        Assert.Equal(41400d, ws.Cell("M9").GetDouble());
         Assert.Contains(ws.Range("A20:A26").Cells(), cell => cell.GetString().Contains("over the 5 working days from 1 to 7 December"));
-        Assert.Contains(ws.Range("A20:A26").Cells(), cell => cell.GetString().StartsWith("Customers: Route is every active customer on the truck's list"));
+        Assert.Contains(ws.Range("A20:A26").Cells(), cell => cell.GetString().StartsWith("Customers: Planned is the customers due a visit that day"));
         Assert.Contains(ws.Range("A20:A26").Cells(), cell => cell.GetString().StartsWith("CCR is the customers visited that day as a percentage of the customers planned"));
     }
 
@@ -526,6 +565,15 @@ public sealed class VanDailyReportEmailTests
         Assert.Equal(nameof(VanManagementReportEmailReport.Management), VanManagementReportEmailForm.From(monthly).Report);
     }
 
+    /// <summary>Monday as the API sends it for a truck with no round: every check-in against its whole customer list.</summary>
+    private static void OnWholeList(VanDailyTruckReportResponse truck, string name, int customers)
+    {
+        var day = truck.Days.Single(row => row.RouteName == name && row.TradingDate == Monday7Dec);
+        day.PlanBasis = "List";
+        day.PlannedCustomers = customers;
+        day.PlannedCallsMade = day.CustomersVisited;
+    }
+
     /// <summary>The table row whose first cell is <paramref name="name"/>, as the email writes it.</summary>
     private static string RowOf(string body, string name)
     {
@@ -640,9 +688,8 @@ public sealed class VanDailyReportEmailTests
             AddedAt = new DateTime(2026, 12, date, hour, minute, 0)
         };
 
-        VanDailyTruckSummary Summary(int? id, string name, decimal? daily, decimal? month, int? customers = null) => new()
+        VanDailyTruckSummary Summary(int? id, string name, decimal? daily, decimal? month) => new()
         {
-            CustomerCount = customers,
             RouteId = id,
             RouteCode = id is null ? "ALL" : $"R{id}",
             RouteName = name,
@@ -657,7 +704,7 @@ public sealed class VanDailyReportEmailTests
             ToDate = new DateTime(2026, 12, 31),
             WorkingDays = 23,
             WorkingDaysElapsed = 6,
-            Trucks = [Summary(1, "East", 1000m, 23000m, 120), Summary(2, "West <&>", 800m, 18400m, 90), Summary(3, "North", null, null)],
+            Trucks = [Summary(1, "East", 1000m, 23000m), Summary(2, "West <&>", 800m, 18400m), Summary(3, "North", null, null)],
             Days = days,
             Total = Summary(null, "All trucks", 1800m, 41400m),
             AmountsBeforeVat = true,

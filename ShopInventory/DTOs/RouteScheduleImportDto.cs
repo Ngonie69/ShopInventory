@@ -13,13 +13,19 @@ public sealed class RouteScheduleImportRequest
     public List<RouteScheduleImportSheet> Sheets { get; set; } = [];
 }
 
-/// <summary>One sheet of the workbook: one truck's week.</summary>
+/// <summary>One sheet of the workbook: one truck's week, or one trip of an upcountry truck.</summary>
 public sealed class RouteScheduleImportSheet
 {
     public string Name { get; set; } = string.Empty;
 
     /// <summary>The van account the sheet is for, or null to work it out from the sheet name.</summary>
     public string? AccountCode { get; set; }
+
+    /// <summary>
+    /// The trip the sheet is, from 1; <c>0</c> for a week worked every week; null to work it out from the
+    /// towns in the sheet name.
+    /// </summary>
+    public int? WeekNumber { get; set; }
 
     public List<RouteScheduleImportOutlet> Outlets { get; set; } = [];
 }
@@ -72,6 +78,18 @@ public sealed class RouteScheduleSheetResultDto
     public string? AccountCode { get; set; }
 
     public bool AccountGuessed { get; set; }
+
+    /// <summary>The trip the sheet was read as, from 1; <c>0</c> for a week worked every week.</summary>
+    public int WeekNumber { get; set; }
+
+    /// <summary>True when the trip was worked out from the sheet name rather than given.</summary>
+    public bool WeekGuessed { get; set; }
+
+    /// <summary>
+    /// How many trips the truck's route runs, <c>0</c> for one that works the same week every week. A sheet
+    /// of a truck with trips and no trip of its own would put its shops on every week.
+    /// </summary>
+    public int Trips { get; set; }
 
     public List<RouteScheduleOutletResultDto> Outlets { get; set; } = [];
 }
@@ -132,6 +150,9 @@ public sealed class RouteScheduleAccountSummaryDto
 
 public sealed class RouteScheduleDayCountDto
 {
+    /// <summary>The trip, from 1; <c>0</c> for a day worked every week.</summary>
+    public int WeekNumber { get; set; }
+
     public DayOfWeek Day { get; set; }
 
     public int Shops { get; set; }

@@ -207,6 +207,120 @@ public sealed class VanDayRoundTests : IDisposable
         Assert.Equal(("List", 34, 1), (unnamed.PlanBasis, unnamed.PlannedCustomers, unnamed.PlannedCallsMade));
     }
 
+    /// <summary>
+    /// The CBD truck is in "CBD town" from Wednesday to Friday. Matched on the area alone, a Wednesday was held
+    /// to all three days' shops.
+    /// </summary>
+    [Fact]
+    public async Task An_area_worked_on_several_weekdays_is_a_round_for_each_of_them()
+    {
+        _context.RouteStops.AddRange(
+            new RouteStopEntity { RouteId = _west1.Id, Name = "CBD town", DayOfWeek = DayOfWeek.Monday, Sequence = 1 },
+            new RouteStopEntity { RouteId = _west1.Id, Name = "CBD town", DayOfWeek = DayOfWeek.Tuesday, Sequence = 1 },
+            new RouteStopEntity { RouteId = _west1.Id, Name = "CBD town", DayOfWeek = DayOfWeek.Wednesday, Sequence = 1 });
+
+        AddVisit(Rep, Monday.AddDays(-7), "M1");
+        AddVisit(Rep, Tuesday.AddDays(-7), "T1");
+        AddVisit(Rep, Tuesday.AddDays(-7), "T2");
+        AddVisit(Rep, Wednesday.AddDays(-7), "W1");
+
+        AddDay(Rep, Tuesday, roster: 286);
+        AddVisit(Rep, Tuesday, "T1");
+        AddVisit(Rep, Tuesday, "M1");
+        await _context.SaveChangesAsync();
+
+        var day = Day(await ReportAsync(), _west1, Tuesday);
+
+        // Monday's shop is still a call; it was not one of Tuesday's.
+        Assert.Equal(("Round", 2, 1), (day.PlanBasis, day.PlannedCustomers, day.PlannedCallsMade));
+        Assert.Equal(2, day.CustomersVisited);
+    }
+
+    /// <summary>Thursday's area worked on a Friday, which the plan sends elsewhere, is still Thursday's round.</summary>
+    [Fact]
+    public async Task A_round_worked_out_of_turn_still_counts_towards_its_area()
+    {
+        AddVisit(Rep, LastThursday, "A");
+        AddVisit(Rep, LastFriday, "B");
+        NameArea(_west1, LastFriday, "Glenorah");
+        AddDay(Rep, Thursday, roster: 286);
+        AddVisit(Rep, Thursday, "A");
+        await _context.SaveChangesAsync();
+
+        var day = Day(await ReportAsync(), _west1, Thursday);
+
+        Assert.Equal(("Round", 2, 1), (day.PlanBasis, day.PlannedCustomers, day.PlannedCallsMade));
+    }
+
+    // --- Trips ---
+
+    /// <summary>
+    /// UPC 1 runs two trips, and nothing says which one a week is. The shops it calls on do: the day is then
+    /// that trip's shops for the weekday, not the truck's whole list and not both trips' together.
+    /// </summary>
+    [Fact]
+    public async Task An_upcountry_day_is_the_weekday_of_the_trip_its_calls_belong_to()
+    {
+        AddTrip(1, DayOfWeek.Monday, "M1", "M2", "M3");
+        AddTrip(1, DayOfWeek.Tuesday, "M4", "M5");
+        AddTrip(2, DayOfWeek.Monday, "G1", "G2");
+        AddTrip(2, DayOfWeek.Tuesday, "G3");
+
+        AddDay(Upcountry, Monday, roster: 143, route: _upc1);
+        AddVisit(Upcountry, Monday, "M1");
+        AddVisit(Upcountry, Monday, "M2");
+        // Called on nobody from either list, but Monday already said which trip this week is.
+        AddDay(Upcountry, Tuesday, roster: 143, route: _upc1);
+        AddVisit(Upcountry, Tuesday, "NEW");
+        // The trip has nothing on a Wednesday.
+        AddDay(Upcountry, Wednesday, roster: 143, route: _upc1);
+        await _context.SaveChangesAsync();
+
+        var report = await ReportAsync();
+
+        Assert.Equal(("Round", 3, 2), Plan(Day(report, _upc1, Monday)));
+        Assert.Equal(("Round", 2, 0), Plan(Day(report, _upc1, Tuesday)));
+        Assert.Equal(("List", 143, 0), Plan(Day(report, _upc1, Wednesday)));
+    }
+
+    /// <summary>Last week's trip says nothing about this week, and a level count is not an answer.</summary>
+    [Fact]
+    public async Task A_trip_is_not_guessed()
+    {
+        AddTrip(1, DayOfWeek.Monday, "M1", "BOTH");
+        AddTrip(2, DayOfWeek.Monday, "G1", "BOTH");
+        AddVisit(Upcountry, Monday.AddDays(-7), "M1");
+
+        AddDay(Upcountry, Monday, roster: 143, route: _upc1);
+        AddVisit(Upcountry, Monday, "BOTH");
+        await _context.SaveChangesAsync();
+
+        Assert.Equal(("List", 143, 1), Plan(Day(await ReportAsync(), _upc1, Monday)));
+    }
+
+    /// <summary>
+    /// A town worked over two days is written under both. What Tuesday did not reach is Wednesday's; what it
+    /// did is not due again.
+    /// </summary>
+    [Fact]
+    public async Task A_shop_a_trip_has_on_two_days_is_due_until_it_is_called_on()
+    {
+        AddTrip(1, DayOfWeek.Tuesday, "R1", "R2", "R3");
+        AddTrip(1, DayOfWeek.Wednesday, "R1", "R2", "R3");
+
+        AddDay(Upcountry, Tuesday, roster: 143, route: _upc1);
+        AddVisit(Upcountry, Tuesday, "R1");
+        AddDay(Upcountry, Wednesday, roster: 143, route: _upc1);
+        AddVisit(Upcountry, Wednesday, "R1");
+        AddVisit(Upcountry, Wednesday, "R2");
+        await _context.SaveChangesAsync();
+
+        var report = await ReportAsync();
+
+        Assert.Equal(("Round", 3, 1), Plan(Day(report, _upc1, Tuesday)));
+        Assert.Equal(("Round", 2, 1), Plan(Day(report, _upc1, Wednesday)));
+    }
+
     // --- The reports agree ---
 
     /// <summary>
@@ -391,6 +505,25 @@ public sealed class VanDayRoundTests : IDisposable
         {
             _context.RouteCustomerVisitDays.Add(
                 new RouteCustomerVisitDayEntity { RouteCustomerId = customer.Id, DayOfWeek = weekday });
+        }
+    }
+
+    private static (string?, int?, int) Plan(VanDailyTruckDayDto day) => (day.PlanBasis, day.PlannedCustomers, day.PlannedCallsMade);
+
+    /// <summary>Schedules shops for a weekday of one of UPC 1's trips, adding those that are new.</summary>
+    private void AddTrip(int trip, DayOfWeek day, params string[] codes)
+    {
+        foreach (var code in codes)
+        {
+            var shop = _context.RouteCustomers.FirstOrDefault(customer => customer.Code == code && customer.AssignedBusinessPartnerCode == Country);
+            if (shop is null)
+            {
+                shop = new RouteCustomerEntity { AssignedBusinessPartnerCode = Country, Code = code, Name = code, IsActive = true };
+                _context.RouteCustomers.Add(shop);
+                _context.SaveChanges();
+            }
+
+            _context.RouteCustomerVisitDays.Add(new RouteCustomerVisitDayEntity { RouteCustomerId = shop.Id, DayOfWeek = day, WeekNumber = trip });
         }
     }
 

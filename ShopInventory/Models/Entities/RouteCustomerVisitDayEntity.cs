@@ -27,8 +27,13 @@ namespace ShopInventory.Models.Entities;
 /// <see cref="RouteCustomerEntity.AssignedBusinessPartnerCode"/>; copying the route here as well
 /// would create a second answer that drifts the first time someone reassigns a shop.
 /// </para>
+/// <para>
+/// A town truck calls every week. An upcountry truck runs trips, a different set of towns each time, and
+/// a shop is called on only on its own: <see cref="WeekNumber"/> says which. Nothing here says which trip
+/// a given week is; the reports read that off the calls the truck made
+/// (<see cref="Features.VanSalesReports.Queries.VanDayPlans"/>).
+/// </para>
 /// </remarks>
-[Index(nameof(RouteCustomerId), nameof(DayOfWeek), IsUnique = true)]
 [Index(nameof(DayOfWeek))]
 public class RouteCustomerVisitDayEntity
 {
@@ -50,6 +55,12 @@ public class RouteCustomerVisitDayEntity
     /// customer's delivery a day and read as a plausible schedule while doing it.
     /// </remarks>
     public DayOfWeek DayOfWeek { get; set; }
+
+    /// <summary>
+    /// The trip of an upcountry truck's cycle the call belongs to, from 1, numbered as
+    /// <see cref="RouteStopEntity.WeekNumber"/> is. Null for a call made every week.
+    /// </summary>
+    public int? WeekNumber { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

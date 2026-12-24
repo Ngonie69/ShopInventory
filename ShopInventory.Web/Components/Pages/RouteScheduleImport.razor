@@ -25,9 +25,9 @@
             <div class="ops-kicker nmb-wide">Field capture</div>
             <h1>Calling schedule</h1>
             <p class="nmb-wide">
-                Upload the route workbook — a sheet per truck, the outlets under each weekday. The names
-                are matched to the shops each van holds, and the days become the shops each truck is
-                due to call on. That is the round the CCR is measured against: shops checked into
+                Upload the route workbook — a sheet per truck, or per trip for an upcountry truck, with the
+                outlets under each weekday. The names are matched to the shops each van holds, and the days
+                become the shops each truck is due to call on. That is the round the CCR is measured against: shops checked into
                 &divide; shops due that day.
             </p>
         </div>
@@ -88,16 +88,17 @@
                         <span class="ops-figure-rule"></span>@account.AccountCode@(account.RouteName is null ? null : $" · {account.RouteName}")
                     </div>
                     <div class="ops-figure-num">@account.ScheduledAfter.ToString("N0") <span class="ops-sub">of @account.ActiveShopCount.ToString("N0") shops</span></div>
-                    <div class="ops-figure-sub">
-                        @if (account.ShopsPerDay.Count > 0)
+                    @if (account.ShopsPerDay.Count > 0)
+                    {
+                        foreach (var line in DayLines(account))
                         {
-                            @string.Join(" · ", account.ShopsPerDay.Select(day => $"{day.Day.ToString()[..3]} {day.Shops}"))
+                            <div class="ops-figure-sub">@line</div>
                         }
-                        else
-                        {
-                            @account.Note
-                        }
-                    </div>
+                    }
+                    else
+                    {
+                        <div class="ops-figure-sub">@account.Note</div>
+                    }
                     <div class="ops-figure-sub">@account.ScheduledBefore.ToString("N0") scheduled before@(account.Applied ? " · saved" : null)</div>
                 </div>
             }
@@ -177,6 +178,10 @@
                                 {
                                     <span> &middot; truck worked out from the sheet name — check it</span>
                                 }
+                                @if (sheet.WeekGuessed)
+                                {
+                                    <span> &middot; trip worked out from the towns in the name — check it</span>
+                                }
                             </div>
                         </div>
                         <div class="ops-rcsi-truck">
@@ -185,8 +190,27 @@
                                             ValueChanged="@(account => OnTruckChangedAsync(sheet.Name, account))"
                                             Caption="Truck (van account)" AriaLabel="@($"Truck for sheet {sheet.Name}")"
                                             Placeholder="Choose the truck" Disabled="IsBusy" />
+                            @if (sheet.Trips > 0 || sheet.WeekNumber > 0)
+                            {
+                                <NocturneSelect TValue="int" Class="nsel-block nsel-end" Options="TripOptions(sheet)"
+                                                Value="sheet.WeekNumber"
+                                                ValueChanged="@(trip => OnTripChangedAsync(sheet.Name, trip))"
+                                                Caption="Trip" AriaLabel="@($"Trip for sheet {sheet.Name}")"
+                                                Placeholder="Every week" Disabled="IsBusy" />
+                            }
                         </div>
                     </div>
+
+                    @if (sheet is { Trips: > 0, WeekNumber: 0, AccountCode: not null })
+                    {
+                        <div class="ops-msg ops-fam-warn ops-rcsi-skipmsg" role="note">
+                            <i class="ph ph-warning" aria-hidden="true"></i>
+                            <div class="ops-msg-body">
+                                This truck runs @sheet.Trips trips. Choose which one this sheet is, or its shops count
+                                as due every week.
+                            </div>
+                        </div>
+                    }
 
                     @if (read is { Skipped.Count: > 0 })
                     {
@@ -224,7 +248,7 @@
                                 <tbody>
                                     @foreach (var outlet in rows)
                                     {
-                                        <tr @key="outlet.Ref">
+                                        <tr @key="(outlet.Ref, outlet.Day)">
                                             <td class="nmb-ref">@outlet.Day.ToString()[..3]<span class="nmb-only">, call @outlet.Sequence</span></td>
                                             <td class="ops-num">@outlet.Sequence</td>
                                             <td class="nmb-title">

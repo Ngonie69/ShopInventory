@@ -4110,7 +4110,15 @@ different sixty each weekday, so against the list a perfect Thursday scored 21%.
 truck-day is the shops that are scheduled for that weekday (`RouteCustomerVisitDays`) or that the
 truck checked into or sold to on an earlier day in the same area, over the previous 13 weeks, less
 any shop since deactivated. A town truck's area is its stops for the weekday; an upcountry trip's
-is whatever the rep or the office named.
+is whatever the rep or the office named. Where the stops send a truck to one area on several weekdays
+(the CBD truck is in "CBD town" from Wednesday to Friday), each weekday is a round of its own: an
+earlier Thursday does not add its shops to Wednesday's round.
+
+An upcountry truck's shops can be scheduled for a weekday of one of its trips. Nothing records which trip a
+week is, so it is the one that holds more of the shops the truck called on from that Monday up to the day than
+any other trip does. The round is then that trip's shops for the weekday and no others; a shop the trip has on
+two days is due on the second only if it was not called on already. While no trip is ahead, the day is
+measured as if there were none.
 
 - `planBasis` is `Round` when the row was measured that way. `truckPlannedCustomerCount` is then
   the size of the round and `truckCustomersVisited` the check-ins at shops on it, so the rate
@@ -5082,9 +5090,9 @@ which is how vending writes its vendors through this base route.
 | POST | `/api/route-customers` | `customers.create` | Create one |
 | PUT | `/api/route-customers/{id}` | `customers.edit` | Update one |
 | DELETE | `/api/route-customers/{id}` | `customers.delete` | Delete one |
-| GET | `/api/route-customers/visit-days` | `customers.view` | Which weekdays the van calls (`routeCustomerId`, `assignedBusinessPartnerCode`) |
-| PUT | `/api/route-customers/{id}/visit-days` | `customers.edit` | Replace the calling days for one shop |
-| POST | `/api/route-customers/schedule-import` | `customers.edit` | Check (`validateOnly`) or save the office's route workbook as every truck's calling days; matches outlet names to shops, replaces each matched truck's schedule |
+| GET | `/api/route-customers/visit-days` | `customers.view` | Which weekdays the van calls (`routeCustomerId`, `assignedBusinessPartnerCode`). `visitDays` is the days called on every week; `tripDays` is an upcountry truck's, each a `weekNumber` (the trip, from 1) and a `dayOfWeek` |
+| PUT | `/api/route-customers/{id}/visit-days` | `customers.edit` | Replace the days one shop is called on every week; its `tripDays` are left as they are |
+| POST | `/api/route-customers/schedule-import` | `customers.edit` | Check (`validateOnly`) or save the office's route workbook as every truck's calling days; matches outlet names to shops, replaces each matched truck's schedule. A sheet's `weekNumber` is its trip (`0` every week, null to work it out from the towns in its name) |
 
 | Endpoint | Parameters |
 |----------|------------|

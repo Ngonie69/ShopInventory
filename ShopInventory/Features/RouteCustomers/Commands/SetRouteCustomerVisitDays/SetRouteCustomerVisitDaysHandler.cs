@@ -8,7 +8,8 @@ using ShopInventory.Models.Entities;
 namespace ShopInventory.Features.RouteCustomers.Commands.SetRouteCustomerVisitDays;
 
 /// <summary>
-/// Replaces a shop's calling days with the set supplied.
+/// Replaces the days a shop is called on every week with the set supplied. Its days on an upcountry truck's
+/// trips are left alone: a request that cannot name a trip must not be able to erase one.
 /// </summary>
 /// <remarks>
 /// The existing rows are deleted and the new ones inserted in one save, so a customer is never
@@ -42,7 +43,7 @@ public sealed class SetRouteCustomerVisitDaysHandler(
             .ToList();
 
         await context.RouteCustomerVisitDays
-            .Where(d => d.RouteCustomerId == routeCustomer.Id)
+            .Where(d => d.RouteCustomerId == routeCustomer.Id && d.WeekNumber == null)
             .ExecuteDeleteAsync(cancellationToken);
 
         if (days.Count > 0)
@@ -62,10 +63,19 @@ public sealed class SetRouteCustomerVisitDaysHandler(
             routeCustomer.Code,
             days.Count == 0 ? "(none)" : string.Join(", ", days));
 
+        var tripDays = await context.RouteCustomerVisitDays
+            .AsNoTracking()
+            .Where(d => d.RouteCustomerId == routeCustomer.Id && d.WeekNumber != null)
+            .OrderBy(d => d.WeekNumber)
+            .ThenBy(d => d.DayOfWeek)
+            .Select(d => new RouteCustomerTripDay(d.WeekNumber!.Value, d.DayOfWeek))
+            .ToListAsync(cancellationToken);
+
         return new RouteCustomerVisitDaysResult(
             routeCustomer.Id,
             routeCustomer.Code,
             routeCustomer.Name,
-            days);
+            days,
+            tripDays);
     }
 }
