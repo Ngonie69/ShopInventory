@@ -319,14 +319,23 @@ public class DesktopSaleEntity
     public int FiscalizationAttempts { get; set; }
 
     /// <summary>
-    /// The platform could not say whether the receipt was signed, so this sale must not be retried.
+    /// The platform could not say whether the receipt was signed, so this sale must not be sent again
+    /// until the platform has settled that.
     /// </summary>
     /// <remarks>
-    /// The one failure that is worse to retry than to leave alone. A receipt may already exist at FDMS
-    /// under this sale's reference, and a second submission cannot be withdrawn — so the sweep skips
-    /// these and a human looks the receipt up instead.
+    /// A receipt may already exist at FDMS under this sale's reference, and a second submission cannot be
+    /// withdrawn. The platform holds the invoice number until the question is settled, by itself or by a
+    /// person, and does not tell us when that happens. So the sweep asks again every
+    /// <c>DesktopSalePostingSettings.UnresolvedFiscalRetryMinutes</c>, and the platform refuses while it is
+    /// still open.
     /// </remarks>
     public bool FiscalizationRequiresReconciliation { get; set; }
+
+    /// <summary>
+    /// When an attempt last ended without an answer. Paces the sweep's next question about a sale marked
+    /// <see cref="FiscalizationRequiresReconciliation"/>. Null for sales marked before the column existed.
+    /// </summary>
+    public DateTime? FiscalizationUnresolvedAtUtc { get; set; }
 
     /// <summary>
     /// The ZIMRA receipt's global number, and the counter within its fiscal day.

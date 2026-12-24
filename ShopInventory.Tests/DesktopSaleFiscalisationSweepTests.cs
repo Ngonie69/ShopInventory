@@ -50,7 +50,8 @@ public sealed class DesktopSaleFiscalisationSweepTests : IDisposable
         string sourceSystem = SaleSourceSystems.Vending,
         DesktopSaleFiscalizationStatus status = DesktopSaleFiscalizationStatus.Pending,
         int attempts = 0,
-        bool requiresReconciliation = false)
+        bool requiresReconciliation = false,
+        DateTime? unresolvedAt = null)
     {
         var sale = new DesktopSaleEntity
         {
@@ -66,6 +67,7 @@ public sealed class DesktopSaleFiscalisationSweepTests : IDisposable
             FiscalizationStatus = status,
             FiscalizationAttempts = attempts,
             FiscalizationRequiresReconciliation = requiresReconciliation,
+            FiscalizationUnresolvedAtUtc = unresolvedAt,
             ConsolidationStatus = DesktopSaleConsolidationStatus.Pending,
             CreatedAt = DateTime.UtcNow,
         };
@@ -74,7 +76,25 @@ public sealed class DesktopSaleFiscalisationSweepTests : IDisposable
         return sale;
     }
 
-    private static DesktopSaleFiscaliser BuildFiscaliser(
+    private int _notifications;
+
+    private Task<int> Notified()
+    {
+        _notifications++;
+        return Task.FromResult(0);
+    }
+
+    private static FiscalizationResult Unresolved() => new()
+    {
+        Success = false,
+        Message = "The fiscal outcome is unresolved.",
+        RequiresReconciliation = true
+    };
+
+    private static DateTime PastTheWait() =>
+        DateTime.UtcNow.AddMinutes(-new DesktopSalePostingSettings().UnresolvedFiscalRetryMinutes - 1);
+
+    private DesktopSaleFiscaliser BuildFiscaliser(
         Func<FiscalizationResult> respond,
         int callBudget = 50,
         Func<FiscalizationResult?>? existingReceipt = null)
@@ -96,7 +116,7 @@ public sealed class DesktopSaleFiscalisationSweepTests : IDisposable
 
         var notifications = StubProxy.For<INotificationService>((method, _) => method.Name switch
         {
-            nameof(INotificationService.CreateNotificationAsync) => Task.FromResult(0),
+            nameof(INotificationService.CreateNotificationAsync) => Notified(),
             _ => throw new InvalidOperationException($"INotificationService.{method.Name} was not expected.")
         });
 
@@ -110,14 +130,15 @@ public sealed class DesktopSaleFiscalisationSweepTests : IDisposable
     private DesktopSaleFiscalisationSweep BuildSweep(
         Func<FiscalizationResult> respond,
         int callBudget = 50,
-        Func<FiscalizationResult?>? existingReceipt = null)
+        Func<FiscalizationResult?>? existingReceipt = null,
+        DesktopSalePostingSettings? settings = null)
     {
         // The pre-submission lookup answering null means "the platform positively has no receipt for
         // this sale", which is what lets the submission proceed.
         return new DesktopSaleFiscalisationSweep(
             _context,
             BuildFiscaliser(respond, callBudget, existingReceipt),
-            Options.Create(new DesktopSalePostingSettings()),
+            Options.Create(settings ?? new DesktopSalePostingSettings()),
             NullLogger<DesktopSaleFiscalisationSweep>.Instance);
     }
 
@@ -153,11 +174,10 @@ public sealed class DesktopSaleFiscalisationSweepTests : IDisposable
     }
 
     [Fact]
-    public async Task A_sale_that_needs_reconciliation_is_never_offered_again_on_the_platform()
+    public async Task An_unresolved_sale_is_not_asked_about_again_before_the_wait_is_over()
     {
-        // The one failure worse to retry than to leave alone: the platform could not say whether the
-        // receipt was signed, its receipt check can lag, and a second submission cannot be withdrawn.
-        Seed("VEND-20260813-0002", requiresReconciliation: true);
+        Seed("VEND-20260813-0002", status: DesktopSaleFiscalizationStatus.Failed, attempts: 1,
+            requiresReconciliation: true, unresolvedAt: DateTime.UtcNow.AddMinutes(-1));
         await _context.SaveChangesAsync();
 
         // callBudget 0 — any call to the platform fails the test.
@@ -167,8 +187,86 @@ public sealed class DesktopSaleFiscalisationSweepTests : IDisposable
         Assert.Equal(0, result.Total);
     }
 
+    /// <summary>
+    /// The reported case: KEF-FAC-20261219-42E113C1E3EF got no answer from ZIMRA, the platform released it
+    /// 12 minutes later, and nothing here ever asked again, so it reached SAP four days late.
+    /// </summary>
     [Fact]
-    public async Task A_reconciliation_verdict_stops_the_retries_from_then_on_on_the_platform()
+    public async Task An_unresolved_sale_the_platform_has_released_is_signed_after_the_wait()
+    {
+        Seed("TILL-20261219-0001", SaleSourceSystems.ShopTill, DesktopSaleFiscalizationStatus.Failed,
+            attempts: 1, requiresReconciliation: true, unresolvedAt: PastTheWait());
+        await _context.SaveChangesAsync();
+
+        var lookups = 0;
+        var result = await BuildSweep(Signed, existingReceipt: () => { lookups++; return null; })
+            .FiscalisePendingSalesAsync(CancellationToken.None);
+
+        Assert.Equal(1, result.Fiscalised);
+        Assert.Equal(1, lookups); // asked before anything was sent
+
+        _context.ChangeTracker.Clear();
+        var sale = await _context.DesktopSales.SingleAsync();
+        Assert.Equal(DesktopSaleFiscalizationStatus.Success, sale.FiscalizationStatus);
+        Assert.False(sale.FiscalizationRequiresReconciliation);
+        Assert.Null(DesktopSalePostEligibility.Refusal(sale));
+    }
+
+    [Fact]
+    public async Task An_unresolved_sale_ZIMRA_turned_out_to_hold_is_adopted_not_signed_again()
+    {
+        Seed("TILL-20261219-0002", SaleSourceSystems.ShopTill, DesktopSaleFiscalizationStatus.Failed,
+            attempts: 1, requiresReconciliation: true, unresolvedAt: PastTheWait());
+        await _context.SaveChangesAsync();
+
+        var result = await BuildSweep(
+                Signed,
+                callBudget: 0,
+                existingReceipt: () => new FiscalizationResult { Success = true, ReceiptGlobalNo = "34099" })
+            .FiscalisePendingSalesAsync(CancellationToken.None);
+
+        Assert.Equal(1, result.Fiscalised);
+        Assert.Equal("34099", (await _context.DesktopSales.SingleAsync()).FiscalReceiptNumber);
+    }
+
+    [Fact]
+    public async Task A_sale_the_platform_still_refuses_waits_again_without_spending_an_attempt_or_notifying()
+    {
+        Seed("TILL-20261219-0003", SaleSourceSystems.ShopTill, DesktopSaleFiscalizationStatus.Failed,
+            attempts: 1, requiresReconciliation: true, unresolvedAt: PastTheWait());
+        await _context.SaveChangesAsync();
+
+        await BuildSweep(Unresolved).FiscalisePendingSalesAsync(CancellationToken.None);
+
+        _context.ChangeTracker.Clear();
+        var sale = await _context.DesktopSales.SingleAsync();
+        Assert.True(sale.FiscalizationRequiresReconciliation);
+        Assert.Equal(1, sale.FiscalizationAttempts);
+        Assert.InRange(sale.FiscalizationUnresolvedAtUtc!.Value, DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow);
+        Assert.Equal(0, _notifications);
+
+        _context.ChangeTracker.Clear();
+        var second = await BuildSweep(Signed, callBudget: 0).FiscalisePendingSalesAsync(CancellationToken.None);
+        Assert.Equal(0, second.Total);
+    }
+
+    [Fact]
+    public async Task Unresolved_sales_are_left_for_a_person_when_the_wait_is_switched_off()
+    {
+        Seed("VEND-20261219-0004", status: DesktopSaleFiscalizationStatus.Failed, attempts: 1,
+            requiresReconciliation: true);
+        await _context.SaveChangesAsync();
+
+        var result = await BuildSweep(
+                Signed, callBudget: 0,
+                settings: new DesktopSalePostingSettings { UnresolvedFiscalRetryMinutes = 0 })
+            .FiscalisePendingSalesAsync(CancellationToken.None);
+
+        Assert.Equal(0, result.Total);
+    }
+
+    [Fact]
+    public async Task A_reconciliation_verdict_is_recorded_and_notified_once_and_the_next_pass_leaves_it_alone()
     {
         Seed("VEND-20260813-0003");
         await _context.SaveChangesAsync();
@@ -185,6 +283,9 @@ public sealed class DesktopSaleFiscalisationSweepTests : IDisposable
         var sale = await _context.DesktopSales.SingleAsync();
         Assert.Equal(DesktopSaleFiscalizationStatus.Failed, sale.FiscalizationStatus);
         Assert.True(sale.FiscalizationRequiresReconciliation);
+        Assert.NotNull(sale.FiscalizationUnresolvedAtUtc);
+        Assert.Equal(1, sale.FiscalizationAttempts);
+        Assert.Equal(1, _notifications);
 
         // And the next pass leaves it alone: the budget of 0 means any further call fails the test.
         _context.ChangeTracker.Clear();
@@ -251,19 +352,17 @@ public sealed class DesktopSaleFiscalisationSweepTests : IDisposable
     }
 
     [Fact]
-    public async Task An_unresolved_sale_that_has_run_out_of_attempts_is_left_for_a_human()
+    public async Task An_unresolved_sale_is_asked_about_even_when_its_attempts_are_spent()
     {
+        // The budget rations submissions. Asking whether an open question has been settled is not one.
         Seed("VEND-20260919-0005", status: DesktopSaleFiscalizationStatus.Failed,
-            attempts: new DesktopSalePostingSettings().MaxFiscalisationAttempts, requiresReconciliation: true);
+            attempts: new DesktopSalePostingSettings().MaxFiscalisationAttempts, requiresReconciliation: true,
+            unresolvedAt: PastTheWait());
         await _context.SaveChangesAsync();
 
-        var result = await BuildSweep(
-                Signed,
-                callBudget: 0,
-                existingReceipt: () => throw new InvalidOperationException("the device should not be asked"))
-            .FiscalisePendingSalesAsync(CancellationToken.None);
+        var result = await BuildSweep(Signed).FiscalisePendingSalesAsync(CancellationToken.None);
 
-        Assert.Equal(0, result.Total);
+        Assert.Equal(1, result.Fiscalised);
     }
 
     [Fact]

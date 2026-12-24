@@ -49,6 +49,19 @@ public class DesktopSalePostingSettings
     public int MaxFiscalisationAttempts { get; set; } = 5;
 
     /// <summary>
+    /// How long the sweep waits before it asks again about a sale whose signing ended without an answer
+    /// from ZIMRA. Zero or less leaves every such sale for a person to retry.
+    /// </summary>
+    /// <remarks>
+    /// The fiscalisation platform usually settles these itself in 10 to 12 minutes, but it does not tell us,
+    /// so a sale it had released stayed unsigned until someone pressed Retry: KEF-FAC-20261219-42E113C1E3EF
+    /// was released after 12 minutes and reached SAP four days later. Asking early is harmless, because the
+    /// platform refuses the invoice number until the question is settled. These refusals do not count
+    /// against <see cref="MaxFiscalisationAttempts"/>.
+    /// </remarks>
+    public int UnresolvedFiscalRetryMinutes { get; set; } = 15;
+
+    /// <summary>
     /// How far back a pass looks. More than a day so a sale that failed just before midnight is not
     /// stranded when the date rolls over.
     /// </summary>

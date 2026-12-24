@@ -44,6 +44,9 @@ public sealed class DesktopSaleFiscalisationSweep(
         // Pending and holds it Pending for the whole round trip.
         var inlineCutoff = DateTime.UtcNow - DesktopSaleFiscalisationRetry.InlineRequestWindow;
 
+        var asksUnresolved = options.UnresolvedFiscalRetryMinutes > 0;
+        var unresolvedCutoff = DateTime.UtcNow.AddMinutes(-options.UnresolvedFiscalRetryMinutes);
+
         var pending = await context.DesktopSales
             .Include(s => s.Lines)
             .Include(s => s.Payments)
@@ -55,12 +58,15 @@ public sealed class DesktopSaleFiscalisationSweep(
                         (s.FiscalizationStatus == DesktopSaleFiscalizationStatus.Failed ||
                          (s.FiscalizationStatus == DesktopSaleFiscalizationStatus.Pending &&
                           (s.SourceSystem != SaleSourceSystems.ShopTill || s.CreatedAt < inlineCutoff))) &&
-                        // The receipt may already exist, and a second submission cannot be withdrawn.
-                        // A sale marked for reconciliation is left for a person: the platform's reservation
-                        // for its number refuses every resubmission until the console resolves it, so a
-                        // retry here would only be refused, every pass. See ManualRefusal.
-                        !s.FiscalizationRequiresReconciliation &&
-                        s.FiscalizationAttempts < options.MaxFiscalisationAttempts)
+                        // A sale marked for reconciliation may already have a receipt. The platform's
+                        // reservation for its number refuses every resubmission until that is settled, and
+                        // nothing tells us when it is, so it is asked about again after a wait rather than
+                        // every pass. The attempt budget is not applied: a refusal is not an attempt.
+                        ((s.FiscalizationRequiresReconciliation &&
+                          asksUnresolved &&
+                          (s.FiscalizationUnresolvedAtUtc == null || s.FiscalizationUnresolvedAtUtc <= unresolvedCutoff)) ||
+                         (!s.FiscalizationRequiresReconciliation &&
+                          s.FiscalizationAttempts < options.MaxFiscalisationAttempts)))
             .OrderBy(s => s.Id)
             .Take(options.BatchSize)
             .ToListAsync(cancellationToken);

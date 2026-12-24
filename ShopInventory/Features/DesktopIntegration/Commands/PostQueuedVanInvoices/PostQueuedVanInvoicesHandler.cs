@@ -137,6 +137,11 @@ public sealed class PostQueuedVanInvoicesHandler(
             return await DeferAsync(entry, waitingOnOrder);
         }
 
+        // The day the sale was made, not the day the queue caught up with it. An invoice dated today for
+        // goods that left last week misstates the day's takings on both.
+        var saleDay = (await SaleDayAsync(entry, cancellationToken))
+            .ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
         ConfirmReservationResponseDto confirmed;
 
         try
@@ -145,10 +150,8 @@ public sealed class PostQueuedVanInvoicesHandler(
                 new ConfirmReservationRequest
                 {
                     ReservationId = entry.ReservationId,
-                    // The day the sale was made, not the day the queue caught up with it. An invoice
-                    // dated today for goods that left last week misstates the day's takings on both.
-                    DocDate = AuditService.ToCAT(entry.CreatedAt).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                    DocDueDate = AuditService.ToCAT(entry.CreatedAt).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    DocDate = saleDay,
+                    DocDueDate = saleDay,
                     Comments = string.IsNullOrWhiteSpace(entry.Notes) ? null : entry.Notes,
                     Fiscalize = false,
                     // The receipt the queue signed, onto U_Fiscal_Code / U_Fiscal_Url for the SAP layout.
@@ -194,6 +197,39 @@ public sealed class PostQueuedVanInvoicesHandler(
             : await SendForReviewAsync(
                 entry,
                 $"SAP did not take this fiscalised van sale (reservation {reservationStatus ?? "missing"}): {reason}");
+    }
+
+    /// <summary>
+    /// The day the sale was made: its own document date, which is what every other route posts it under, or
+    /// the day its stock was reserved when it has no row of its own.
+    /// </summary>
+    /// <remarks>
+    /// Not when the entry was queued. The two are the same day for a sale its handset queued, but one the
+    /// office signs days later is queued then, and its invoice was dated that day.
+    /// </remarks>
+    private async Task<DateTime> SaleDayAsync(InvoiceQueueEntity entry, CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrWhiteSpace(entry.ExternalReference))
+        {
+            var docDate = await db.DesktopSales
+                .AsNoTracking()
+                .Where(sale => sale.ExternalReferenceId == entry.ExternalReference)
+                .Select(sale => (DateTime?)sale.DocDate)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (docDate is { } day)
+            {
+                return day;
+            }
+        }
+
+        var reservedAt = await db.StockReservations
+            .AsNoTracking()
+            .Where(reservation => reservation.ReservationId == entry.ReservationId)
+            .Select(reservation => (DateTime?)reservation.CreatedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return AuditService.ToCAT(reservedAt ?? entry.CreatedAt);
     }
 
     /// <summary>
