@@ -584,4 +584,5 @@ public class CredentialsModel
     public bool PasswordChangeRequired { get; set; }
     public string? PasswordChangeReason { get; set; }
     public bool PasswordExpiringSoon { get; set; }
+    public DateTime? PasswordRulesChangeFrom { get; set; }
 }

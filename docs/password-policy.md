@@ -11,6 +11,8 @@ The company policy, and how much of it the system enforces.
 5. Passwords must remain confidential and must never be shared.
 6. Passwords must be changed immediately if they are suspected to have been compromised.
 7. Passwords must be renewed every 3 months.
+8. From 1 January 2027, passwords must have an uppercase letter, a lowercase letter, a number and a
+   symbol.
 
 ## What enforces each rule
 
@@ -23,6 +25,7 @@ The company policy, and how much of it the system enforces.
 | 5. Confidential | Partly | A password typed by an administrator — a new account, or a reset — is known to two people, so its holder is made to replace it at the next sign-in (`RequireChangeAfterAdminSet`). The rest is conduct. |
 | 6. Changed when compromised | **Require Password Change** on User Management | Signs the account out on every device at once and holds it to choosing a new password at the next sign-in. Any user can also change their own at any time, which signs out every other session. An administrator's reset now signs the account out too; it did not before. |
 | 7. Renewed every 3 months | `UserPasswords.StandingOf` | Staff accounts. A password is good through the day three calendar months after it was set and lapses at midnight, Harare time, so it is met at the start of a day and never in the middle of a shift. |
+| 8. The character mix | `PasswordPolicy.Check` with `requireMix` | Every route, from the day in `Security:PasswordPolicy:StrictFrom`. See *The rules from 1 January 2027* below. |
 
 Rules 1–3 are one source file, `ShopInventory/Common/Security/PasswordPolicy.cs`, compiled into the
 API and into the Web (portal customer accounts never pass through the API). Everything that sets a
@@ -38,19 +41,40 @@ taken" would tell the person typing it that it opens somebody else's account. Th
 the three that are enforced — a password that is not common, not derived from its owner, and not
 recycled is not one two people arrive at independently.
 
+## The rules from 1 January 2027
+
+`Security:PasswordPolicy:StrictFrom` is the day, in Harare, that rule 8 starts. From midnight:
+
+- **Every new password needs the mix**, whoever sets it: an administrator creating an account or
+  resetting one, the van app's change-password screen, and an operator setting up a shop on the
+  ordering app. Changing your own on the Web and the emailed reset link always asked for it.
+- **Staff whose password is not known to meet all the rules must choose a new one.** On the Web they
+  are taken to Security and nothing else opens until they do, including in a session that was already
+  open. In the days before, a bar on every page names the date.
+
+Passwords are stored as hashes, so an old one cannot be checked where it lies. It is checked when its
+owner next signs in with it: `Users.PasswordMeetsPolicy` turns true if it passes, and that person is
+never asked. It also turns true when a password that passes is set. False means *not known to*, not
+*weak*, so the table is not a list of the weak ones. Somebody who stays signed in, or signs in with a
+passkey, may be asked although their password was good.
+
+**Tills, the van app, the merchandiser app and the POD app are not held to it yet.** Their sign-in reply
+does not ask for a change on this account until `EnforceOnApiClients` is on, because the newer builds
+act on the ask. Turning it on, in the order given below, is what brings rule 8 to them.
+
+Not asked to change on the day: service accounts (exempt from renewal too), portal customers (the
+portal has always asked for the mix), and shops on the ordering app (an operator sets theirs, and the
+mix applies the next time one is set).
+
 ## Which accounts
 
-| Accounts | Rules 1–3 | No reuse | Renewal |
+| Accounts | Rules 1–3 and 8 | No reuse | Renewal |
 |----------|-----------|----------|---------|
 | Staff (`Users`): portal, tills, vans, merchandisers, POD | Yes | Last 5 | Every 3 months |
 | Service accounts (role `ApiUser`, or named in `ExpiryExemptUsernames`) | Yes | Last 5 | Never — nothing can show a service a "choose a new one" screen |
 | Portal customers | Yes, in addition to the portal's own character rules | Already kept by the portal | Already 90 days, by the portal |
 | Shops on the ordering app | Yes | No | No — an operator sets these for the shopkeeper |
 | SAP user accounts | No — SAP applies its own policy | | |
-
-Self-service change and the emailed reset link also ask for an upper-case letter, a lower-case
-letter, a digit and a symbol. They did before the policy and still do; the policy does not ask for
-it, and the other routes do not.
 
 ## What a user sees
 
@@ -111,12 +135,13 @@ in the portal.
 
 | Setting | Default | Meaning |
 |---------|---------|---------|
+| `StrictFrom` | 2027-01-01 | The day, in Harare, rule 8 starts. Leave empty for never. |
 | `MaxAgeMonths` | 3 | Renewal period. 0 switches renewal off. |
 | `ExpiryWarningDays` | 14 | How far ahead `passwordExpiringSoon` turns on. |
 | `RememberedPasswords` | 5 | Passwords, the current one included, that cannot be chosen again. |
 | `RequireChangeAfterAdminSet` | true | A password an administrator typed must be replaced by its holder. |
 | `ExpiryExemptRoles` | `["ApiUser"]` | Roles that never expire and are never flagged. |
 | `ExpiryExemptUsernames` | `[]` | Individual accounts likewise. |
-| `EnforceOnApiClients` | false | Hold accounts that owe a change to the password routes, on every client. |
+| `EnforceOnApiClients` | false | Hold accounts that owe a change to the password routes, on every client, and bring `StrictFrom` to the tills and handsets. |
 
-What a password must look like (rules 1–3) is not configurable.
+What a password must look like (rules 1–3 and 8) is not configurable, only the day rule 8 starts.

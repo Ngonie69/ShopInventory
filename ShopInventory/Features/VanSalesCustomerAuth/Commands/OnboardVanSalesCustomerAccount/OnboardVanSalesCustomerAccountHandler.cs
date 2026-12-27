@@ -26,6 +26,7 @@ public sealed class OnboardVanSalesCustomerAccountHandler(
     ApplicationDbContext context,
     IAuditService auditService,
     IOptions<VanSalesCustomerAuthSettings> authSettings,
+    IOptionsMonitor<PasswordPolicySettings> passwordPolicy,
     ILogger<OnboardVanSalesCustomerAccountHandler> logger)
     : IRequestHandler<OnboardVanSalesCustomerAccountCommand, ErrorOr<VanSalesCustomerAccountResult>>
 {
@@ -94,7 +95,7 @@ public sealed class OnboardVanSalesCustomerAccountHandler(
             {
                 PhoneNumber = phone,
                 Other = [command.DisplayName, routeCustomer.Code, routeCustomer.Name]
-            });
+            }, requireMix: passwordPolicy.CurrentValue.IsStrictAt(now));
 
             if (brokenRules.Count > 0)
             {

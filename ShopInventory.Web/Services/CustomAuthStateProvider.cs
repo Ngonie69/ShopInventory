@@ -644,7 +644,7 @@ public class CustomAuthStateProvider : AuthenticationStateProvider, IHostEnviron
     {
         if (_cachedPasswordStanding is not null)
         {
-            return _cachedPasswordStanding;
+            return _cachedPasswordStanding.AsOf(DateTime.UtcNow);
         }
 
         try
@@ -656,7 +656,7 @@ public class CustomAuthStateProvider : AuthenticationStateProvider, IHostEnviron
             _logger.LogDebug("Could not read password standing from the browser session: {Message}", ex.Message);
         }
 
-        return _cachedPasswordStanding;
+        return _cachedPasswordStanding?.AsOf(DateTime.UtcNow);
     }
 
     public Task UpdateUserProfileAsync(string username, string? email)

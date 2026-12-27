@@ -22,6 +22,7 @@ public class LoginResponse
     public DateTime? PasswordExpiresAt { get; set; }
     public int? PasswordExpiresInDays { get; set; }
     public bool PasswordExpiringSoon { get; set; }
+    public DateTime? PasswordRulesChangeFrom { get; set; }
 }
 
 /// <summary>
@@ -29,25 +30,43 @@ public class LoginResponse
 /// account's password has to be renewed.
 /// </summary>
 /// <param name="ChangeRequired">A new password is owed now; nothing else is reachable until it is chosen.</param>
-/// <param name="Reason"><c>Expired</c> or <c>Required</c> when a change is owed.</param>
+/// <param name="Reason"><c>Expired</c>, <c>Required</c> or <c>RulesChanged</c> when a change is owed.</param>
 /// <param name="ExpiresAt">The renewal date in UTC, or null for an account whose password does not age.</param>
 /// <param name="ExpiresInDays">Whole days until then, rounded up.</param>
 /// <param name="ExpiringSoon">Close enough to the date to start reminding.</param>
+/// <param name="RulesChangeFrom">
+/// When, in UTC, a password not known to meet the tightened rules stops being enough; null for one that is.
+/// </param>
 public sealed record PasswordStandingInfo(
     bool ChangeRequired,
     string? Reason,
     DateTime? ExpiresAt,
     int? ExpiresInDays,
-    bool ExpiringSoon)
+    bool ExpiringSoon,
+    DateTime? RulesChangeFrom = null)
 {
     public const string Expired = "Expired";
+    public const string RulesChanged = "RulesChanged";
+
+    /// <summary>
+    /// This standing at a given moment: once <see cref="RulesChangeFrom"/> has come, a change is owed.
+    /// </summary>
+    /// <remarks>
+    /// Worked out when it is read, so a session that is open when the day comes is held from then
+    /// and not from its next token.
+    /// </remarks>
+    public PasswordStandingInfo AsOf(DateTime utcNow) =>
+        !ChangeRequired && utcNow >= RulesChangeFrom
+            ? this with { ChangeRequired = true, Reason = RulesChanged }
+            : this;
 
     public static PasswordStandingInfo From(LoginResponse response) => new(
         response.PasswordChangeRequired,
         response.PasswordChangeReason,
         response.PasswordExpiresAt,
         response.PasswordExpiresInDays,
-        response.PasswordExpiringSoon);
+        response.PasswordExpiringSoon,
+        response.PasswordRulesChangeFrom);
 }
 
 public class UserInfo

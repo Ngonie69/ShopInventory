@@ -87,6 +87,55 @@ public sealed class PasswordRenewalTextTests
         Assert.Equal(expected, PasswordRenewalText.Headline(standing));
     }
 
+    private static readonly DateTime NewYear = new(2026, 12, 31, 22, 0, 0, DateTimeKind.Utc);
+
+    [Fact]
+    public void A_session_open_when_the_rules_change_is_held_from_that_moment()
+    {
+        var standing = new PasswordStandingInfo(false, null, NewYear.AddDays(14), 15, false, NewYear);
+
+        Assert.False(standing.AsOf(NewYear.AddSeconds(-1)).ChangeRequired);
+
+        var held = standing.AsOf(NewYear);
+        Assert.True(held.ChangeRequired);
+        Assert.Equal("Choose a stronger password to carry on", PasswordRenewalText.Headline(held));
+        Assert.Contains("an uppercase letter, a lowercase letter, a number and a symbol", PasswordRenewalText.Detail(held));
+    }
+
+    [Fact]
+    public void An_expired_password_is_still_called_expired_after_the_rules_change()
+    {
+        var standing = new PasswordStandingInfo(true, PasswordStandingInfo.Expired, NewYear, 0, false, NewYear);
+
+        Assert.Equal(PasswordStandingInfo.Expired, standing.AsOf(NewYear.AddDays(1)).Reason);
+    }
+
+    [Fact]
+    public void The_reminder_names_the_day_the_rules_change_in_Harare()
+    {
+        var standing = new PasswordStandingInfo(false, null, NewYear.AddDays(14), 18, false, NewYear);
+
+        Assert.True(PasswordRenewalText.HasReminder(standing));
+        Assert.Equal("New password rules start on 1 January 2027", PasswordRenewalText.Headline(standing));
+    }
+
+    [Fact]
+    public void A_password_that_expires_before_the_rules_change_is_reminded_of_that_instead()
+    {
+        var standing = new PasswordStandingInfo(false, null, NewYear.AddDays(-2), 3, true, NewYear);
+
+        Assert.True(PasswordRenewalText.HasReminder(standing));
+        Assert.Equal("Your password expires in 3 days", PasswordRenewalText.Headline(standing));
+    }
+
+    [Fact]
+    public void An_account_with_nothing_coming_up_is_told_nothing()
+    {
+        var standing = new PasswordStandingInfo(false, null, NewYear.AddDays(60), 60, false);
+
+        Assert.False(PasswordRenewalText.HasReminder(standing.AsOf(NewYear.AddDays(1))));
+    }
+
     [Fact]
     public void The_portal_judges_passwords_with_the_same_policy_as_the_api()
     {
@@ -98,6 +147,9 @@ public sealed class PasswordRenewalTextTests
             Assert.Equal(
                 ShopInventory.Common.Security.PasswordPolicy.Check(sample),
                 ShopInventory.Web.Common.Security.PasswordPolicy.Check(sample));
+            Assert.Equal(
+                ShopInventory.Common.Security.PasswordPolicy.Check(sample, requireMix: true),
+                ShopInventory.Web.Common.Security.PasswordPolicy.Check(sample, requireMix: true));
         }
     }
 }

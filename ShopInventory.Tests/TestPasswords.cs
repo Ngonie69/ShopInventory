@@ -14,5 +14,15 @@ internal static class TestPasswords
         ApplicationDbContext context,
         PasswordPolicySettings? settings = null,
         TimeProvider? clock = null) =>
-        new(context, Options.Create(settings ?? new PasswordPolicySettings()), clock ?? TimeProvider.System);
+        new(context, new FixedPasswordPolicy(settings ?? new PasswordPolicySettings()), clock ?? TimeProvider.System);
+}
+
+/// <summary>Password policy settings that do not change unless the test changes them.</summary>
+internal sealed class FixedPasswordPolicy(PasswordPolicySettings value) : IOptionsMonitor<PasswordPolicySettings>
+{
+    public PasswordPolicySettings CurrentValue => value;
+
+    public PasswordPolicySettings Get(string? name) => value;
+
+    public IDisposable? OnChange(Action<PasswordPolicySettings, string?> listener) => null;
 }

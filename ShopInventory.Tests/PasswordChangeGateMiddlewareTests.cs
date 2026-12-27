@@ -94,6 +94,7 @@ public sealed class PasswordChangeGateMiddlewareTests
     [Theory]
     [InlineData(PasswordStanding.Expired, "three months old")]
     [InlineData(PasswordStanding.Required, "has to be changed")]
+    [InlineData(PasswordStanding.RulesChanged, "an uppercase letter, a lowercase letter, a number and a symbol")]
     public async Task The_refusal_carries_its_sentence_under_every_name_a_client_reads(string reason, string says)
     {
         var outcome = await SendAsync("/api/invoice", marked: reason, enforce: true);
@@ -129,7 +130,7 @@ public sealed class PasswordChangeGateMiddlewareTests
                 reached = true;
                 return Task.CompletedTask;
             },
-            new FixedSettings(new PasswordPolicySettings { EnforceOnApiClients = enforce }),
+            new FixedPasswordPolicy(new PasswordPolicySettings { EnforceOnApiClients = enforce }),
             NullLogger<PasswordChangeGateMiddleware>.Instance);
 
         var claims = new List<Claim> { new(ClaimTypes.Name, "wellington.moyo") };
@@ -163,13 +164,4 @@ public sealed class PasswordChangeGateMiddlewareTests
     }
 
     private sealed record Outcome(bool ReachedEndpoint, int Status, string ContentType, string Body);
-
-    private sealed class FixedSettings(PasswordPolicySettings value) : IOptionsMonitor<PasswordPolicySettings>
-    {
-        public PasswordPolicySettings CurrentValue => value;
-
-        public PasswordPolicySettings Get(string? name) => value;
-
-        public IDisposable? OnChange(Action<PasswordPolicySettings, string?> listener) => null;
-    }
 }

@@ -1,3 +1,5 @@
+using ShopInventory.Services;
+
 namespace ShopInventory.Configuration;
 
 /// <summary>
@@ -5,11 +7,30 @@ namespace ShopInventory.Configuration;
 /// </summary>
 /// <remarks>
 /// Bound from <c>Security:PasswordPolicy</c>. What a password must look like is not configurable and
-/// is not here — see <see cref="Common.Security.PasswordPolicy"/>.
+/// is not here — see <see cref="Common.Security.PasswordPolicy"/>. Only the day the character mix
+/// starts to be asked for everywhere is.
 /// </remarks>
 public class PasswordPolicySettings
 {
     public const string SectionName = "Security:PasswordPolicy";
+
+    /// <summary>
+    /// The day, in Harare, from which every password that is set needs an upper-case letter, a
+    /// lower-case letter, a digit and a symbol, and a staff account whose password is not known to
+    /// have them has to choose a new one. Null for never.
+    /// </summary>
+    /// <remarks>
+    /// The Web holds its users to it from this day. The tills and the handsets follow when
+    /// <see cref="EnforceOnApiClients"/> is turned on, and not before.
+    /// </remarks>
+    public DateOnly? StrictFrom { get; set; }
+
+    /// <summary>The first moment of <see cref="StrictFrom"/>, in UTC.</summary>
+    public DateTime? StrictFromUtc =>
+        StrictFrom is { } day ? AuditService.FromCAT(day.ToDateTime(TimeOnly.MinValue)) : null;
+
+    /// <summary>Whether <see cref="StrictFrom"/> has arrived.</summary>
+    public bool IsStrictAt(DateTime utcNow) => StrictFromUtc is { } from && utcNow >= from;
 
     /// <summary>
     /// How long a password lasts before it has to be renewed. Zero switches renewal off.
@@ -72,6 +93,10 @@ public class PasswordPolicySettings
     /// the start of a trading day, "cope" means the operator is told why nothing loads and can
     /// reach the app's own change-password screen, and that has to be watched happening on the
     /// device rather than assumed from here.
+    /// </para>
+    /// <para>
+    /// It is also what brings <see cref="StrictFrom"/> to those apps. Until it is on, their sign-in
+    /// replies do not ask for a change on that account, because the newer builds act on the ask.
     /// </para>
     /// </remarks>
     public bool EnforceOnApiClients { get; set; }

@@ -1006,6 +1006,14 @@
                 originalCredUsername = credUsername;
                 originalCredEmail = credEmail;
                 passwordStanding = creds;
+
+                // The Web holds an account to the tightened rules from the day they start; the API
+                // names the day.
+                if (!creds.PasswordChangeRequired && DateTime.UtcNow >= creds.PasswordRulesChangeFrom)
+                {
+                    creds.PasswordChangeRequired = true;
+                    creds.PasswordChangeReason = PasswordStandingInfo.RulesChanged;
+                }
             }
 
             // Arriving because a change is owed, or by the reminder's link: the form is what the

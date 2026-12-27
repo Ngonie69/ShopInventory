@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using ShopInventory.Common.Security;
 using ShopInventory.Configuration;
 using ShopInventory.Data;
@@ -245,6 +246,119 @@ public sealed class UserPasswordsTests : IDisposable
         Assert.True(user.MustChangePassword);
         Assert.True(session.IsRevoked);
         Assert.Equal(PasswordStanding.Required, Passwords.StandingOf(user).Reason);
+    }
+
+    // ── the tightened rules ────────────────────────────────────────────────────────────────────
+
+    // Midnight in Harare as 1 January 2027 begins.
+    private static readonly DateTimeOffset NewYear = new(2026, 12, 31, 22, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public async Task The_character_mix_is_asked_for_from_midnight_in_Harare_on_the_day_and_not_before()
+    {
+        _settings.StrictFrom = new DateOnly(2027, 1, 1);
+        var user = await SavedOwnedUserAsync();
+        var newcomer = NewUser("farai.dube");
+
+        _clock.SetUtcNow(NewYear.AddSeconds(-1));
+        Assert.Empty(await CheckAsync(user, "copper-kettle-552"));
+        Assert.Empty(Passwords.CheckForNewAccount(newcomer, "copper-kettle-552"));
+
+        _clock.SetUtcNow(NewYear);
+        Assert.Equal([PasswordPolicy.NoUppercase], await CheckAsync(user, "copper-kettle-552"));
+        Assert.Equal([PasswordPolicy.NoUppercase], Passwords.CheckForNewAccount(newcomer, "copper-kettle-552"));
+        Assert.Empty(await CheckAsync(user, "Copper-kettle-552"));
+    }
+
+    [Fact]
+    public async Task A_password_not_known_to_meet_the_rules_names_the_day_without_asking_the_tills_for_a_change()
+    {
+        _settings.StrictFrom = new DateOnly(2027, 1, 1);
+        var user = await SavedOwnedUserAsync();
+
+        _clock.SetUtcNow(NewYear.AddDays(1));
+        var standing = Passwords.StandingOf(user);
+
+        Assert.Equal(NewYear.UtcDateTime, standing.RulesChangeFromUtc);
+        // Every client reads this one, and the newer till and handset builds act on it.
+        Assert.False(standing.ChangeRequired);
+        Assert.Null(standing.Reason);
+    }
+
+    [Fact]
+    public async Task Turning_enforcement_on_brings_the_rules_to_the_tills_from_the_day_they_start()
+    {
+        _settings.StrictFrom = new DateOnly(2027, 1, 1);
+        _settings.EnforceOnApiClients = true;
+        var user = await SavedOwnedUserAsync();
+
+        _clock.SetUtcNow(NewYear.AddSeconds(-1));
+        Assert.False(Passwords.StandingOf(user).ChangeRequired);
+
+        _clock.SetUtcNow(NewYear);
+        Assert.Equal(PasswordStanding.RulesChanged, Passwords.StandingOf(user).Reason);
+    }
+
+    [Fact]
+    public async Task Choosing_a_password_that_meets_the_rules_before_the_day_settles_it()
+    {
+        _settings.StrictFrom = new DateOnly(2027, 1, 1);
+        _settings.EnforceOnApiClients = true;
+        var user = await SavedOwnedUserAsync();
+
+        await ChangeAsync(user, "Copper-kettle-552", chosenByOwner: true);
+
+        _clock.SetUtcNow(NewYear.AddDays(1));
+        Assert.Null(Passwords.StandingOf(user).RulesChangeFromUtc);
+        Assert.False(Passwords.StandingOf(user).ChangeRequired);
+    }
+
+    [Fact]
+    public async Task Signing_in_shows_a_password_to_be_good_and_never_records_that_one_is_weak()
+    {
+        var user = await SavedOwnedUserAsync();
+
+        Passwords.NoteSignedInWith(user, "river-mbira-907");
+        Assert.False(user.PasswordMeetsPolicy);
+
+        Passwords.NoteSignedInWith(user, "River-mbira-907");
+        Assert.True(user.PasswordMeetsPolicy);
+
+        Passwords.NoteSignedInWith(user, "river-mbira-907");
+        Assert.True(user.PasswordMeetsPolicy);
+    }
+
+    [Fact]
+    public void A_service_account_is_never_held_to_the_day()
+    {
+        _settings.StrictFrom = new DateOnly(2027, 1, 1);
+        _settings.EnforceOnApiClients = true;
+        var api = NewUser("sap-bridge", ApplicationRoles.ApiUser);
+        Passwords.SetOnNewAccount(api, "granite-lantern-41");
+
+        _clock.SetUtcNow(NewYear.AddDays(1));
+
+        Assert.Null(Passwords.StandingOf(api).RulesChangeFromUtc);
+        Assert.False(Passwords.StandingOf(api).ChangeRequired);
+    }
+
+    [Fact]
+    public void The_shipped_settings_tighten_the_rules_on_1_January_2027_and_leave_the_tills_alone()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(directory!.FullName, "ShopInventory.sln")))
+        {
+            directory = directory.Parent;
+        }
+
+        var shipped = new ConfigurationBuilder()
+            .AddJsonFile(Path.Combine(directory.FullName, "ShopInventory", "appsettings.json"))
+            .Build()
+            .GetSection(PasswordPolicySettings.SectionName)
+            .Get<PasswordPolicySettings>()!;
+
+        Assert.Equal(NewYear.UtcDateTime, shipped.StrictFromUtc);
+        Assert.False(shipped.EnforceOnApiClients);
     }
 
     private static User NewUser(string username, string role = ApplicationRoles.Cashier) => new()

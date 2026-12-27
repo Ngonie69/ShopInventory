@@ -21,10 +21,10 @@ public static class VanSalesCustomerPassword
     /// Shortest password an operator may set.
     /// </summary>
     /// <remarks>
-    /// Eight, and no composition rules. The people typing this are shopkeepers on cheap handsets,
-    /// and a rule that demands a symbol produces a password on a note beside the till — which is a
-    /// worse outcome than a longer plain one. The attempt cap and lockout on the account are what
-    /// actually stop guessing.
+    /// The character mix the company policy asks for from
+    /// <see cref="Configuration.PasswordPolicySettings.StrictFrom"/> is checked with the rest of it,
+    /// when the account is set up. The attempt cap and lockout on the account are what actually stop
+    /// guessing.
     /// </remarks>
     public const int MinimumLength = 8;
 

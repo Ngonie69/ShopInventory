@@ -18,6 +18,19 @@ otherwise be surprised.
 
 ### Added
 
+- **From 1 January 2027 every new password needs an uppercase letter, a lowercase letter, a number and a
+  symbol, and staff without one must choose a new password on the Web.** Until now only self-service change
+  and the emailed reset link asked for the mix. From midnight in Harare so do creating an account, an
+  administrator's reset, the van app's change-password screen and setting up a shop on the ordering app; a
+  refusal is the same 400 as before. On the Web, a member of staff whose password is not known to meet the
+  rules is held on Security until they change it; one who has signed in with a password that meets them
+  since this deployed is not asked. **Deploy this before 1 January**, so people have time to be recognised or
+  to change. Migration `AddPasswordMeetsPolicyToUsers`, applied at startup.
+  Sign-in and refresh replies gain `passwordRulesChangeFrom`, for the Web. **Tills and handsets are not asked
+  to change anything** until `Security:PasswordPolicy:EnforceOnApiClients` is on, when
+  `passwordChangeReason` may also be `RulesChanged`. The day is `Security:PasswordPolicy:StrictFrom`. See
+  `docs/password-policy.md`.
+
 - **Calling days can belong to one of an upcountry truck's trips.** The Calling schedule page reads the UPC
   workbooks, a sheet per trip, and works out the truck and trip from the towns in the sheet name; the office can
   change either. Shops the workbook marks 🚫 are left out and listed. The van reports take the week's trip from

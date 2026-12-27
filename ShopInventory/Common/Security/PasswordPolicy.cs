@@ -41,6 +41,10 @@ public sealed record PasswordOwner
 /// <item>not a common password.</item>
 /// </list>
 /// <para>
+/// A fourth, the character mix, is asked for when the caller says so. Staff passwords and the shops'
+/// have needed it since <c>Security:PasswordPolicy:StrictFrom</c>; the portal has always had its own.
+/// </para>
+/// <para>
 /// The rest of the policy needs more than the password to decide and lives elsewhere: reuse and the
 /// three-month renewal are properties of an account's history, so they belong to whoever owns that
 /// history.
@@ -56,6 +60,11 @@ public static class PasswordPolicy
     public const int MinimumLength = 8;
 
     public const string TooShort = "Use at least 8 characters.";
+
+    public const string NoUppercase = "Password must contain at least one uppercase letter.";
+    public const string NoLowercase = "Password must contain at least one lowercase letter.";
+    public const string NoDigit = "Password must contain at least one number.";
+    public const string NoSymbol = "Password must contain at least one special character.";
 
     public const string TooCommon =
         "That password is too common or too easy to guess. Choose one nobody would try.";
@@ -76,18 +85,29 @@ public static class PasswordPolicy
     /// Every rule <paramref name="password"/> breaks, as a sentence fit to show the person typing
     /// it. Empty when it is acceptable.
     /// </summary>
-    public static IReadOnlyList<string> Check(string? password, PasswordOwner? owner = null)
+    /// <param name="password">What was typed.</param>
+    /// <param name="owner">Whose it is to be, when that is known.</param>
+    /// <param name="requireMix">
+    /// Whether it also needs an upper-case letter, a lower-case letter, a digit and a symbol.
+    /// </param>
+    public static IReadOnlyList<string> Check(string? password, PasswordOwner? owner = null, bool requireMix = false)
     {
         var broken = new List<string>(3);
         var value = password ?? string.Empty;
+        var tooShort = value.Length < MinimumLength;
 
-        if (value.Length < MinimumLength)
+        if (tooShort)
         {
             broken.Add(TooShort);
         }
 
+        if (requireMix)
+        {
+            AddMissingFromMix(broken, value);
+        }
+
         // A password too short to keep is not also lectured about being common.
-        if (broken.Count == 0 && IsCommon(value))
+        if (!tooShort && IsCommon(value))
         {
             broken.Add(TooCommon);
         }
@@ -98,6 +118,29 @@ public static class PasswordPolicy
         }
 
         return broken;
+    }
+
+    private static void AddMissingFromMix(List<string> broken, string password)
+    {
+        if (!password.Any(char.IsUpper))
+        {
+            broken.Add(NoUppercase);
+        }
+
+        if (!password.Any(char.IsLower))
+        {
+            broken.Add(NoLowercase);
+        }
+
+        if (!password.Any(char.IsDigit))
+        {
+            broken.Add(NoDigit);
+        }
+
+        if (password.All(char.IsLetterOrDigit))
+        {
+            broken.Add(NoSymbol);
+        }
     }
 
     /// <summary>

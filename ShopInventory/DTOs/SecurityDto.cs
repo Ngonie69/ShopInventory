@@ -243,11 +243,17 @@ public class UpdateCredentialsResponse
     /// <summary>Whether a change is owed now.</summary>
     public bool PasswordChangeRequired { get; set; }
 
-    /// <summary><c>Expired</c> or <c>Required</c> when a change is owed.</summary>
+    /// <summary><c>Expired</c>, <c>Required</c> or <c>RulesChanged</c> when a change is owed.</summary>
     public string? PasswordChangeReason { get; set; }
 
     /// <summary>Whether the renewal date is close enough to remind the user.</summary>
     public bool PasswordExpiringSoon { get; set; }
+
+    /// <summary>
+    /// When the Web asks for a new password, in UTC, because this one is not known to meet the rules;
+    /// null when it does, or the account is exempt.
+    /// </summary>
+    public DateTime? PasswordRulesChangeFrom { get; set; }
 }
 
 #endregion
