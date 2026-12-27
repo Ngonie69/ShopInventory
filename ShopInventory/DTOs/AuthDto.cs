@@ -70,8 +70,9 @@ public class AuthLoginResponse
     public bool PasswordChangeRequired { get; set; }
 
     /// <summary>
-    /// Why: <c>Expired</c> (older than the policy allows) or <c>Required</c> (set by somebody
-    /// else, or flagged by an administrator). Null when no change is owed.
+    /// Why: <c>Expired</c> (older than the policy allows), <c>Required</c> (set by somebody
+    /// else, or flagged by an administrator) or <c>RulesChanged</c> (not known to meet the rules as
+    /// they now are). Null when no change is owed.
     /// </summary>
     public string? PasswordChangeReason { get; set; }
 
@@ -91,6 +92,17 @@ public class AuthLoginResponse
     /// own copy of the number.
     /// </summary>
     public bool PasswordExpiringSoon { get; set; }
+
+    /// <summary>
+    /// When this password stops being enough for the Web, in UTC, because it is not known to meet the
+    /// rules every password has to from that moment. Null when it does, or the account is exempt.
+    /// </summary>
+    /// <remarks>
+    /// The Web asks for a new password from then on. Other clients can ignore it: they are told
+    /// through <see cref="PasswordChangeRequired"/> once
+    /// <c>Security:PasswordPolicy:EnforceOnApiClients</c> is on.
+    /// </remarks>
+    public DateTime? PasswordRulesChangeFrom { get; set; }
 }
 
 /// <summary>

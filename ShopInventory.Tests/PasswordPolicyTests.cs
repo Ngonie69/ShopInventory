@@ -12,6 +12,25 @@ namespace ShopInventory.Tests;
 /// </remarks>
 public sealed class PasswordPolicyTests
 {
+    [Theory]
+    [InlineData("river-lantern-9", new[] { PasswordPolicy.NoUppercase })]
+    [InlineData("RIVER-LANTERN-9", new[] { PasswordPolicy.NoLowercase })]
+    [InlineData("River-lantern", new[] { PasswordPolicy.NoDigit })]
+    [InlineData("RiverLantern9", new[] { PasswordPolicy.NoSymbol })]
+    [InlineData("riverlantern", new[] { PasswordPolicy.NoUppercase, PasswordPolicy.NoDigit, PasswordPolicy.NoSymbol })]
+    [InlineData("River-lantern-9", new string[0])]
+    public void The_character_mix_is_asked_for_only_when_the_caller_says_so(string password, string[] missing)
+    {
+        Assert.Equal(missing, PasswordPolicy.Check(password, requireMix: true));
+        Assert.Empty(PasswordPolicy.Check(password));
+    }
+
+    [Fact]
+    public void A_common_password_dressed_up_with_the_whole_mix_is_still_common()
+    {
+        Assert.Equal([PasswordPolicy.TooCommon], PasswordPolicy.Check("P@ssw0rd!", requireMix: true));
+    }
+
     private static readonly PasswordOwner Tendai = new()
     {
         Username = "t.moyo",

@@ -55,6 +55,16 @@ public class User
     public bool MustChangePassword { get; set; }
 
     /// <summary>
+    /// Whether the password in use is known to meet every rule, the character mix included.
+    /// </summary>
+    /// <remarks>
+    /// False means not known, which is where every password set before the column existed starts:
+    /// only a hash of it is kept. It becomes true when a password that meets the rules is set or
+    /// signed in with.
+    /// </remarks>
+    public bool PasswordMeetsPolicy { get; set; }
+
+    /// <summary>
     /// User role (Admin, User, ApiUser)
     /// </summary>
     [Required]

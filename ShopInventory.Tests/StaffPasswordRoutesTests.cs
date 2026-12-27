@@ -372,6 +372,59 @@ public sealed class StaffPasswordRoutesTests : IDisposable
         Assert.Null(signIn.PasswordExpiresAt);
     }
 
+    [Fact]
+    public async Task Signing_in_with_a_password_short_of_the_rules_names_the_day_and_asks_nothing_of_a_till()
+    {
+        _settings.StrictFrom = Yesterday();
+        _user.PasswordHash = BCrypt.Net.BCrypt.HashPassword("granite-lantern-41", 4);
+        _context.SaveChanges();
+
+        var signIn = await AuthService().AuthenticateAsync(
+            new AuthLoginRequest { Username = _user.Username, Password = "granite-lantern-41" }, Ip);
+
+        Assert.Equal(_settings.StrictFromUtc, signIn!.PasswordRulesChangeFrom);
+        Assert.False(signIn.PasswordChangeRequired);
+        Assert.Null(ClaimOn(signIn.AccessToken));
+        Assert.False(Reloaded().PasswordMeetsPolicy);
+    }
+
+    [Fact]
+    public async Task Signing_in_with_a_password_that_meets_the_rules_is_remembered_and_nothing_is_asked()
+    {
+        _settings.StrictFrom = Yesterday();
+
+        var signIn = await SignInAsync();
+
+        Assert.Null(signIn.PasswordRulesChangeFrom);
+        Assert.True(Reloaded().PasswordMeetsPolicy);
+    }
+
+    [Fact]
+    public async Task A_sign_in_that_still_needs_its_code_remembers_a_good_password_too()
+    {
+        _user.TwoFactorEnabled = true;
+        _context.SaveChanges();
+
+        var response = await AuthService(StubProxy.For<ITwoFactorPendingStore>((_, _) => "challenge"))
+            .AuthenticateAsync(Credentials(), Ip);
+
+        Assert.True(response!.RequiresTwoFactor);
+        Assert.True(Reloaded().PasswordMeetsPolicy);
+    }
+
+    [Fact]
+    public async Task Once_the_rules_are_tightened_an_administrators_reset_needs_the_character_mix()
+    {
+        _settings.StrictFrom = Yesterday();
+
+        var refused = await AdminChangeAsync("copper-kettle-552");
+        var accepted = await AdminChangeAsync("Copper-kettle-552");
+
+        Assert.Equal("Password.PolicyNotMet", refused.FirstError.Code);
+        Assert.Contains(PasswordPolicy.NoUppercase, refused.FirstError.Description);
+        Assert.False(accepted.IsError);
+    }
+
     // ── the guard ──────────────────────────────────────────────────────────────────────────────
 
     /// <summary>
@@ -456,7 +509,9 @@ public sealed class StaffPasswordRoutesTests : IDisposable
             Passwords(),
             Options.Create(new SecuritySettings { MaxFailedLoginAttempts = 5, LockoutDurationMinutes = 15 }));
 
-    private AuthService AuthService() =>
+    private DateOnly Yesterday() => DateOnly.FromDateTime(_clock.GetUtcNow().UtcDateTime.AddDays(-1));
+
+    private AuthService AuthService(ITwoFactorPendingStore? pending = null) =>
         new(_context,
             Options.Create(new JwtSettings
             {
@@ -468,7 +523,7 @@ public sealed class StaffPasswordRoutesTests : IDisposable
             }),
             Options.Create(new SecuritySettings()),
             NullLogger<AuthService>.Instance,
-            StubProxy.Unused<ITwoFactorPendingStore>(),
+            pending ?? StubProxy.Unused<ITwoFactorPendingStore>(),
             StubProxy.Unused<ITwoFactorService>(),
             Passwords());
 

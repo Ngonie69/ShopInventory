@@ -215,6 +215,7 @@ public class AuthService : IAuthService
         }
 
         ClearFailedAttempts(ipAddress, request.Username);
+        _passwords.NoteSignedInWith(user, request.Password);
 
         // If 2FA is enabled, issue a challenge token instead of a real JWT.
         if (user.TwoFactorEnabled)
@@ -225,8 +226,9 @@ public class AuthService : IAuthService
             {
                 user.FailedLoginAttempts = 0;
                 user.LockoutEnd = null;
-                await _dbContext.SaveChangesAsync();
             }
+
+            await _dbContext.SaveChangesAsync();
 
             var challengeToken = _pendingStore.CreateChallenge(user.Id);
             _logger.LogInformation("User {Username} passed password check; 2FA challenge issued from IP: {IpAddress}",
@@ -653,6 +655,7 @@ public class AuthService : IAuthService
         response.PasswordExpiresAt = standing.ExpiresAtUtc;
         response.PasswordExpiresInDays = standing.ExpiresInDays;
         response.PasswordExpiringSoon = _passwords.IsExpiringSoon(standing);
+        response.PasswordRulesChangeFrom = standing.RulesChangeFromUtc;
 
         return response;
     }

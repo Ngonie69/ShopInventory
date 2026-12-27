@@ -197,6 +197,7 @@ public sealed class VanSalesCustomerAccountLifecycleTests : IDisposable
             _context,
             new NoOpAuditService(),
             Options.Create(Settings),
+            new FixedPasswordPolicy(new PasswordPolicySettings()),
             NullLogger<OnboardVanSalesCustomerAccountHandler>.Instance);
 
         var result = await handler.Handle(

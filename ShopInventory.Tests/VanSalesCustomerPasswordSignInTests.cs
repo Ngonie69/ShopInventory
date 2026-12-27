@@ -452,12 +452,29 @@ public sealed class VanSalesCustomerPasswordSignInTests : IDisposable
     private int AccountId() =>
         _context.VanSalesCustomerAccounts.AsNoTracking().Single(a => a.PhoneE164 == StoredNumber).Id;
 
-    private async Task<ErrorOr.ErrorOr<VanSalesCustomerAccountResult>> OnboardAsync(string? password)
+    [Fact]
+    public async Task Once_the_rules_are_tightened_a_shops_password_needs_the_character_mix_too()
+    {
+        await GivenRouteCustomerAsync();
+        var inForce = new PasswordPolicySettings { StrictFrom = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-2)) };
+        var stillToCome = new PasswordPolicySettings { StrictFrom = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(2)) };
+
+        var refused = await OnboardAsync("lantern-and-river", inForce);
+        Assert.True(refused.IsError);
+        Assert.Equal("Password.PolicyNotMet", refused.FirstError.Code);
+
+        Assert.False((await OnboardAsync("lantern-and-river", stillToCome)).IsError);
+        Assert.False((await OnboardAsync("Lantern-and-river-7", inForce)).IsError);
+    }
+
+    private async Task<ErrorOr.ErrorOr<VanSalesCustomerAccountResult>> OnboardAsync(
+        string? password, PasswordPolicySettings? policy = null)
     {
         var handler = new OnboardVanSalesCustomerAccountHandler(
             _context,
             new NoOpAuditService(),
             Options.Create(Settings),
+            new FixedPasswordPolicy(policy ?? new PasswordPolicySettings()),
             NullLogger<OnboardVanSalesCustomerAccountHandler>.Instance);
 
         var result = await handler.Handle(

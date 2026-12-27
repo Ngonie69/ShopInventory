@@ -287,7 +287,8 @@ public class PasswordResetService : IPasswordResetService
             PasswordExpiresInDays = standing.ExpiresInDays,
             PasswordChangeRequired = standing.ChangeRequired,
             PasswordChangeReason = standing.Reason,
-            PasswordExpiringSoon = _passwords.IsExpiringSoon(standing)
+            PasswordExpiringSoon = _passwords.IsExpiringSoon(standing),
+            PasswordRulesChangeFrom = standing.RulesChangeFromUtc
         };
     }
 
@@ -467,47 +468,18 @@ public class PasswordResetService : IPasswordResetService
     /// Everything a password chosen by its owner has to satisfy.
     /// </summary>
     /// <remarks>
-    /// The character mix was already asked for on these two routes and stays. The company policy
-    /// — length, nothing personal, nothing common, nothing this account used recently — is what
-    /// every route asks, and comes from <see cref="UserPasswords"/>. All of it is reported as one
-    /// message, because the callers of this service show <see cref="ServiceResult.Message"/> and
-    /// nothing else.
+    /// These two routes asked for the character mix before every route did, and ask for it whatever
+    /// the date. All of it is reported as one message, because the callers of this service show
+    /// <see cref="ServiceResult.Message"/> and nothing else.
     /// </remarks>
     private async Task<ServiceResult> ValidateNewPasswordAsync(User user, string newPassword)
     {
-        var broken = new List<string>(ValidateCharacterMix(newPassword ?? string.Empty));
-        broken.AddRange(await _passwords.CheckForChangeAsync(user, newPassword, CancellationToken.None));
+        var broken = await _passwords.CheckForChangeAsync(
+            user, newPassword, CancellationToken.None, alwaysMixed: true);
 
         return broken.Count == 0
             ? ServiceResult.Success()
             : ServiceResult.Failure(string.Join(" ", broken));
-    }
-
-    private static List<string> ValidateCharacterMix(string password)
-    {
-        var errors = new List<string>();
-
-        if (!password.Any(char.IsUpper))
-        {
-            errors.Add("Password must contain at least one uppercase letter.");
-        }
-
-        if (!password.Any(char.IsLower))
-        {
-            errors.Add("Password must contain at least one lowercase letter.");
-        }
-
-        if (!password.Any(char.IsDigit))
-        {
-            errors.Add("Password must contain at least one number.");
-        }
-
-        if (!password.Any(c => !char.IsLetterOrDigit(c)))
-        {
-            errors.Add("Password must contain at least one special character.");
-        }
-
-        return errors;
     }
 
     private static string GenerateResetEmailBody(string username, string token)

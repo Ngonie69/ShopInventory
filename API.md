@@ -472,11 +472,12 @@ Login with username and password.
   "passwordChangeReason": null,
   "passwordExpiresAt": "2026-06-30T22:00:00Z",
   "passwordExpiresInDays": 90,
-  "passwordExpiringSoon": false
+  "passwordExpiringSoon": false,
+  "passwordRulesChangeFrom": null
 }
 ```
 
-The five `password*` members report where the account stands against the password policy
+The six `password*` members report where the account stands against the password policy
 (`docs/password-policy.md`). They are on every reply that hands out tokens — this one, the
 two-factor and passkey completions, the biometric sign-in and `/api/Auth/refresh` — so a session
 kept open for weeks still learns that its renewal has come due.
@@ -484,10 +485,11 @@ kept open for weeks still learns that its renewal has come due.
 | Member | Meaning |
 |--------|---------|
 | `passwordChangeRequired` | The account has to choose a new password before doing anything else. The sign-in still succeeds and the tokens are real: take the user to your change-password screen. |
-| `passwordChangeReason` | `Expired` (older than three months) or `Required` (set by somebody else, or flagged by an administrator). `null` when nothing is owed. |
+| `passwordChangeReason` | `Expired` (older than three months), `Required` (set by somebody else, or flagged by an administrator) or `RulesChanged` (not known to meet the rules in force since 1 January 2027; sent only while `EnforceOnApiClients` is on). `null` when nothing is owed. |
 | `passwordExpiresAt` | The renewal date, UTC: midnight in Harare at the end of the last good day. `null` for a service account, whose password does not age. |
 | `passwordExpiresInDays` | Whole days until then, rounded up; `0` once overdue. |
 | `passwordExpiringSoon` | Inside the reminder period (14 days by default). Show a reminder; do not hard-code the number. |
+| `passwordRulesChangeFrom` | When the Web portal asks for a new password, UTC, because this one is not known to meet the rules. `null` when it does. Other clients can ignore it: act on `passwordChangeRequired`. |
 
 While a change is owed the access token carries a `pwd_change` claim. With
 `Security:PasswordPolicy:EnforceOnApiClients` on, the API answers every request made with such a

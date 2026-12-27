@@ -26,7 +26,7 @@ namespace ShopInventory.Features.Password;
 /// </remarks>
 public sealed class UserPasswords(
     ApplicationDbContext db,
-    IOptions<PasswordPolicySettings> options,
+    IOptionsMonitor<PasswordPolicySettings> options,
     TimeProvider clock)
 {
     public const string UsedBefore =
@@ -35,13 +35,14 @@ public sealed class UserPasswords(
     /// <summary>Matches the sign-in path, so no route produces a cheaper hash than another.</summary>
     private const int WorkFactor = 12;
 
-    private readonly PasswordPolicySettings _settings = options.Value;
+    // The gate reads the same settings per request, so both see a change at the same moment.
+    private readonly PasswordPolicySettings _settings = options.CurrentValue;
 
     /// <summary>
     /// What a password for an account that does not exist yet gets wrong. Empty when it will do.
     /// </summary>
     public IReadOnlyList<string> CheckForNewAccount(User user, string? password) =>
-        PasswordPolicy.Check(password, OwnerOf(user));
+        PasswordPolicy.Check(password, OwnerOf(user), MixRequired);
 
     /// <summary>
     /// What a replacement password for an existing account gets wrong. Empty when it will do.
@@ -51,10 +52,17 @@ public sealed class UserPasswords(
     /// because each comparison is a deliberate quarter-second of BCrypt and there is no point
     /// spending five of them on <c>password1</c>.
     /// </remarks>
+    /// <param name="user">Whose password it is to be.</param>
+    /// <param name="password">What was typed.</param>
+    /// <param name="cancellationToken">Cancels the read of the earlier passwords.</param>
+    /// <param name="alwaysMixed">
+    /// True on the routes that asked for the character mix before
+    /// <see cref="PasswordPolicySettings.StrictFrom"/> asked it of all of them.
+    /// </param>
     public async Task<IReadOnlyList<string>> CheckForChangeAsync(
-        User user, string? password, CancellationToken cancellationToken)
+        User user, string? password, CancellationToken cancellationToken, bool alwaysMixed = false)
     {
-        var broken = PasswordPolicy.Check(password, OwnerOf(user));
+        var broken = PasswordPolicy.Check(password, OwnerOf(user), alwaysMixed || MixRequired);
         if (broken.Count > 0)
         {
             return broken;
@@ -86,6 +94,7 @@ public sealed class UserPasswords(
     {
         user.PasswordHash = Hash(password);
         user.PasswordChangedAt = clock.GetUtcNow().UtcDateTime;
+        user.PasswordMeetsPolicy = MeetsPolicy(user, password);
 
         // Whoever is creating the account typed this, so the owner is not the only one who knows it.
         user.MustChangePassword = _settings.RequireChangeAfterAdminSet && !IsExempt(user);
@@ -129,6 +138,7 @@ public sealed class UserPasswords(
 
         user.PasswordHash = Hash(password);
         user.PasswordChangedAt = now;
+        user.PasswordMeetsPolicy = MeetsPolicy(user, password);
         user.MustChangePassword = !chosenByOwner && _settings.RequireChangeAfterAdminSet && !IsExempt(user);
         user.UpdatedAt = now;
 
@@ -137,6 +147,25 @@ public sealed class UserPasswords(
         user.LockoutEnd = null;
 
         await EndSessionsAsync(user.Id, sessionsEndedBecause, cancellationToken);
+    }
+
+    /// <summary>
+    /// Notes that the password an account has just signed in with meets the tightened rules, so its
+    /// owner is not made to replace a good one.
+    /// </summary>
+    /// <remarks>
+    /// Signing in is the only time a password set before the rules were tightened can be looked at:
+    /// what is stored is a hash. It is only ever noted as good. One that falls short is left as it
+    /// was, not known to be good, so the table does not become a list of the weak ones.
+    /// </remarks>
+    /// <param name="user">Tracked by this context. The caller saves.</param>
+    /// <param name="password">Already verified against the account's hash.</param>
+    public void NoteSignedInWith(User user, string password)
+    {
+        if (!user.PasswordMeetsPolicy && MeetsPolicy(user, password))
+        {
+            user.PasswordMeetsPolicy = true;
+        }
     }
 
     /// <summary>
@@ -163,18 +192,30 @@ public sealed class UserPasswords(
         var now = clock.GetUtcNow().UtcDateTime;
         var changedAt = user.PasswordChangedAt ?? user.CreatedAt;
         var expiresAt = ExpiryOf(user, changedAt);
+        var rulesChangeFrom = user.PasswordMeetsPolicy || IsExempt(user) ? null : _settings.StrictFromUtc;
 
-        var reason = user.MustChangePassword
-            ? PasswordStanding.Required
-            : expiresAt is { } due && now >= due
-                ? PasswordStanding.Expired
-                : null;
+        string? reason = null;
+        if (user.MustChangePassword)
+        {
+            reason = PasswordStanding.Required;
+        }
+        else if (now >= expiresAt)
+        {
+            reason = PasswordStanding.Expired;
+        }
+        else if (_settings.EnforceOnApiClients && now >= rulesChangeFrom)
+        {
+            reason = PasswordStanding.RulesChanged;
+        }
 
         int? daysLeft = expiresAt is { } end
             ? Math.Max((int)Math.Ceiling((end - now).TotalDays), 0)
             : null;
 
-        return new PasswordStanding(changedAt, expiresAt, reason is not null, reason, daysLeft);
+        return new PasswordStanding(changedAt, expiresAt, reason is not null, reason, daysLeft)
+        {
+            RulesChangeFromUtc = rulesChangeFrom
+        };
     }
 
     /// <summary>
@@ -204,6 +245,12 @@ public sealed class UserPasswords(
         var lastGoodDay = AuditService.ToCAT(changedAtUtc).Date.AddMonths(_settings.MaxAgeMonths);
         return AuditService.FromCAT(lastGoodDay.AddDays(1));
     }
+
+    /// <summary>Whether the day has come when every route asks for the character mix.</summary>
+    private bool MixRequired => _settings.IsStrictAt(clock.GetUtcNow().UtcDateTime);
+
+    private static bool MeetsPolicy(User user, string password) =>
+        PasswordPolicy.Check(password, OwnerOf(user), requireMix: true).Count == 0;
 
     private bool IsExempt(User user) =>
         _settings.ExpiryExemptRoles.Contains(user.Role, StringComparer.OrdinalIgnoreCase) ||

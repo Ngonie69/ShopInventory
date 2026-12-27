@@ -1,4 +1,5 @@
 using ShopInventory.Web.Models;
+using ShopInventory.Web.Services;
 
 namespace ShopInventory.Web.Components.Layout;
 
@@ -37,13 +38,30 @@ public static class PasswordRenewalText
         return IsChangePage(baseRelativePath) || path.Equals("login", StringComparison.OrdinalIgnoreCase);
     }
 
+    private const string Rules =
+        "at least 8 characters, with an uppercase letter, a lowercase letter, a number and a symbol";
+
+    /// <summary>
+    /// Whether there is anything to remind an account of that does not owe a change yet.
+    /// </summary>
+    public static bool HasReminder(PasswordStandingInfo standing) =>
+        !standing.ChangeRequired && (standing.ExpiringSoon || RulesComeFirst(standing) is not null);
+
     public static string Headline(PasswordStandingInfo standing)
     {
         if (standing.ChangeRequired)
         {
-            return standing.Reason == PasswordStandingInfo.Expired
-                ? "Your password has expired"
-                : "Choose a new password to carry on";
+            return standing.Reason switch
+            {
+                PasswordStandingInfo.Expired => "Your password has expired",
+                PasswordStandingInfo.RulesChanged => "Choose a stronger password to carry on",
+                _ => "Choose a new password to carry on"
+            };
+        }
+
+        if (RulesComeFirst(standing) is { } from)
+        {
+            return $"New password rules start on {IAuditService.ToCAT(from):d MMMM yyyy}";
         }
 
         return standing.ExpiresInDays switch
@@ -56,13 +74,30 @@ public static class PasswordRenewalText
 
     public static string Detail(PasswordStandingInfo standing)
     {
+        if (!standing.ChangeRequired && RulesComeFirst(standing) is not null)
+        {
+            return $"Passwords will need {Rules}. Change yours now to save being stopped on the day.";
+        }
+
         if (!standing.ChangeRequired)
         {
             return "Passwords are renewed every three months. Changing it now saves being stopped at sign-in.";
         }
 
-        return standing.Reason == PasswordStandingInfo.Expired
-            ? "Passwords are renewed every three months. Set a new one below — nothing else opens until you do."
-            : "This one was set for you, or an administrator has asked for it to be changed. Set your own below — nothing else opens until you do.";
+        return standing.Reason switch
+        {
+            PasswordStandingInfo.Expired =>
+                "Passwords are renewed every three months. Set a new one below — nothing else opens until you do.",
+            PasswordStandingInfo.RulesChanged =>
+                $"Passwords now need {Rules}. Set a new one below — nothing else opens until you do.",
+            _ => "This one was set for you, or an administrator has asked for it to be changed. Set your own below — nothing else opens until you do."
+        };
     }
+
+    /// <summary>
+    /// The day the rules change, when that is the next thing to stop this password; one change
+    /// settles both, so only the nearer is mentioned.
+    /// </summary>
+    private static DateTime? RulesComeFirst(PasswordStandingInfo standing) =>
+        standing.RulesChangeFrom is { } from && !(standing.ExpiresAt < from) ? from : null;
 }

@@ -469,8 +469,12 @@
                                     <div class="um-form-field">
                                         <label>Password <span class="required">*</span></label>
                                         <InputText type="password" class="um-input" @bind-Value="userModel.Password"
-                                                   placeholder="Min. 6 characters" />
+                                                   placeholder="Min. 8 characters" />
                                         <ValidationMessage For="@(() => userModel.Password)" />
+                                        <small class="um-form-hint">
+                                            At least 8 characters, with an uppercase letter, a lowercase letter,
+                                            a number and a symbol.
+                                        </small>
                                     </div>
                                     <div class="um-form-field">
                                         <label>Confirm Password <span class="required">*</span></label>
@@ -952,7 +956,8 @@
                                                                        placeholder="Min. 8 characters" />
                                                             <ValidationMessage For="@(() => resetPasswordModel.NewPassword)" />
                                                             <small class="um-form-hint">
-                                                                At least 8 characters, not a common password, and nothing of their
+                                                                At least 8 characters, with an uppercase letter, a lowercase letter,
+                                                                a number and a symbol. Not a common password, and nothing of their
                                                                 name or username. It works once: @resetPasswordUser.Username is signed
                                                                 out everywhere now and has to choose their own at the next sign-in.
                                                             </small>
