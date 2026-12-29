@@ -171,7 +171,7 @@
         {
             var twoFactorOn = twoFactorStatus?.IsEnabled == true;
             var codesLeft = twoFactorStatus?.BackupCodesRemaining ?? 0;
-            var score = CalculateSecurityScore();
+            var score = CalculateSecurityScore(twoFactorOn, codesLeft);
             var scoreFam = ScoreFamily(score);
             var next = NextStep(score);
 
@@ -1465,7 +1465,7 @@ confirmPassword);
         {
             // Turning it on issues a fresh set of ten codes, so it earns the
             // two-factor points and both backup-code steps at once.
-            var gain = Math.Min(100, score + 60) - score;
+            var gain = CalculateSecurityScore(true, 10) - score;
             return new PostureStep("Turn on two-factor authentication",
                 gain > 0 ? $"Worth +{gain} — it also issues backup codes." : "It also issues backup codes.",
                 "Set up", "sec-fam-warn", StartSetup2FA);
@@ -1533,16 +1533,17 @@ confirmPassword);
     private static string ScoreFamily(int score) =>
         score >= 80 ? "sec-fam-good" : score >= 50 ? "sec-fam-warn" : "sec-fam-bad";
 
-    private int CalculateSecurityScore()
+    // Only what protects the account counts, so every missing point is one that
+    // NextStep names. Recent activity is left out: a failed row there is as
+    // likely an invoice SAP refused as a mistyped password, and it is shown in
+    // red in its own section. A passkey is optional, so it earns nothing.
+    internal static int CalculateSecurityScore(bool twoFactorOn, int codesLeft)
     {
-        // A passkey is optional, so it earns nothing: two-factor and a full set
-        // of backup codes already reach 100.
-        var score = 30; // Base score for having an account
-        if (twoFactorStatus?.IsEnabled == true) score += 40;
-        if (twoFactorStatus?.BackupCodesRemaining > 0) score += 15;
-        if (twoFactorStatus?.BackupCodesRemaining >= 5) score += 5;
-        if (recentActivity.All(a => a.IsSuccess)) score += 10;
-        return Math.Min(100, score);
+        var score = 40; // The password every account has
+        if (twoFactorOn) score += 40;
+        if (codesLeft > 0) score += 15;
+        if (codesLeft >= 5) score += 5;
+        return score;
     }
 
     private static string FormatAction(string action)
