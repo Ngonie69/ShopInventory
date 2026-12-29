@@ -40,6 +40,7 @@ public sealed class WaitingTransferEditTests : IDisposable
     private readonly DbContextOptions<ApplicationDbContext> _options;
     private readonly NoOpNotificationService _notifications = new();
     private readonly RecordingPoster _poster;
+    private int _raised;
 
     public WaitingTransferEditTests()
     {
@@ -449,7 +450,7 @@ public sealed class WaitingTransferEditTests : IDisposable
         var pending = new PendingInventoryTransferEntity
         {
             Id = Guid.NewGuid(),
-            DraftNumber = "DT-2026-00901",
+            DraftNumber = $"DT-2026-{++_raised:00000}",
             FromWarehouse = Source,
             ToWarehouse = Destination,
             Status = PendingInventoryTransferStatuses.AwaitingApproval,
