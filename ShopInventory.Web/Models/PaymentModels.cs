@@ -127,5 +127,33 @@ public class PaymentCreditCardRequest
 public class IncomingPaymentCreatedResponse
 {
     public string? Message { get; set; }
+
+    /// <summary>Null when <see cref="WasQueued"/>: SAP has not given the payment a number yet.</summary>
     public IncomingPaymentDto? Payment { get; set; }
+
+    /// <summary>SAP could not be reached, so the API kept the payment to post later.</summary>
+    public bool WasQueued { get; set; }
+    public string? QueueExternalReference { get; set; }
+}
+
+/// <summary>Where a queued payment has got to.</summary>
+public class IncomingPaymentQueueStatus
+{
+    public string? Status { get; set; }
+    public string? LastError { get; set; }
+    public string? SapDocEntry { get; set; }
+    public int? SapDocNum { get; set; }
+}
+
+/// <summary>
+/// A payment that was created but has no proof of payment attached. It has no <see cref="DocEntry"/> while it
+/// waits in the queue under <see cref="QueueReference"/>.
+/// </summary>
+public sealed record PaymentAwaitingProof(int DocEntry, int DocNum, string? QueueReference, string? Customer, decimal Total)
+{
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsInSap => DocEntry > 0;
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Name => IsInSap ? $"Payment #{DocNum} for {Customer} ({Total:N2})" : $"The payment for {Customer} ({Total:N2})";
 }

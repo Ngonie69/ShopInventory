@@ -11,7 +11,14 @@ public interface IPaymentService
     Task<IncomingPaymentDateResponse?> GetPaymentsByDateAsync(DateTime date);
     Task<IncomingPaymentDateResponse?> GetPaymentsByDateRangeAsync(DateTime fromDate, DateTime toDate);
     Task<IncomingPaymentDateResponse?> GetPaymentsByCustomerAsync(string cardCode);
-    Task<(bool Success, string Message, IncomingPaymentDto? Payment)> CreatePaymentAsync(CreateIncomingPaymentRequest request);
+    Task<(bool Success, string Message, IncomingPaymentCreatedResponse? Created)> CreatePaymentAsync(CreateIncomingPaymentRequest request);
+
+    /// <summary>
+    /// The payment with its SAP number, once it has left the queue. Otherwise the payment as it was, and why
+    /// nothing can be attached to it yet.
+    /// </summary>
+    Task<(PaymentAwaitingProof Payment, string? Problem)> FindQueuedPaymentAsync(PaymentAwaitingProof payment);
+
     Task<(bool Success, string Message)> UploadPaymentAttachmentAsync(int docEntry, Stream fileStream, string fileName, string contentType, string? description = null);
 }
 
@@ -134,7 +141,7 @@ public class PaymentService : IPaymentService
         }
     }
 
-    public async Task<(bool Success, string Message, IncomingPaymentDto? Payment)> CreatePaymentAsync(CreateIncomingPaymentRequest request)
+    public async Task<(bool Success, string Message, IncomingPaymentCreatedResponse? Created)> CreatePaymentAsync(CreateIncomingPaymentRequest request)
     {
         try
         {
@@ -157,7 +164,7 @@ public class PaymentService : IPaymentService
                 var result = await response.Content.ReadFromJsonAsync<IncomingPaymentCreatedResponse>();
                 _logger.LogInformation("Incoming payment created successfully: DocNum={DocNum}, DocEntry={DocEntry}",
                     result?.Payment?.DocNum, result?.Payment?.DocEntry);
-                return (true, result?.Message ?? "Incoming payment created successfully", result?.Payment);
+                return (true, result?.Message ?? "Incoming payment created successfully", result);
             }
 
             var errorContent = await response.Content.ReadAsStringAsync();
@@ -211,14 +218,44 @@ public class PaymentService : IPaymentService
         return request.ClientRequestId;
     }
 
+    public async Task<(PaymentAwaitingProof Payment, string? Problem)> FindQueuedPaymentAsync(PaymentAwaitingProof payment)
+    {
+        try
+        {
+            var queued = await _httpClient.GetFromJsonAsync<IncomingPaymentQueueStatus>(
+                $"api/incomingpayment/queue/{Uri.EscapeDataString(payment.QueueReference ?? string.Empty)}");
+
+            if (int.TryParse(queued?.SapDocEntry, out var docEntry) && docEntry > 0)
+            {
+                return (payment with { DocEntry = docEntry, DocNum = queued.SapDocNum ?? 0 }, null);
+            }
+
+            return (payment, queued?.Status switch
+            {
+                "Cancelled" => "It was cancelled before it reached SAP, so there is nothing to attach the proof to. Ask an administrator whether to enter it again.",
+                "RequiresReview" => $"SAP did not take it. Ask an administrator to look at it, and do not enter it again. {queued.LastError}".TrimEnd(),
+                _ => "SAP cannot be reached, so the payment is waiting to be posted. The proof can be attached once it is in SAP: try again in a few minutes. Do not enter the payment again."
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not read where queued payment {QueueReference} has got to", payment.QueueReference);
+            return (payment, "Could not check whether it has reached SAP. Try again, and do not enter the payment again.");
+        }
+    }
+
     public async Task<(bool Success, string Message)> UploadPaymentAttachmentAsync(int docEntry, Stream fileStream, string fileName, string contentType, string? description = null)
     {
         try
         {
+            // Fetched from the browser before the request starts, so a slow phone does not use up its timeout.
+            using var file = new MemoryStream();
+            await fileStream.CopyToAsync(file);
+
             using var content = new MultipartFormDataContent();
-            var streamContent = new StreamContent(fileStream);
-            streamContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(contentType);
-            content.Add(streamContent, "file", fileName);
+            var fileContent = new ByteArrayContent(file.ToArray());
+            fileContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(contentType);
+            content.Add(fileContent, "file", fileName);
             if (!string.IsNullOrWhiteSpace(description))
             {
                 content.Add(new StringContent(description), "description");
@@ -232,12 +269,17 @@ public class PaymentService : IPaymentService
 
             var error = await response.Content.ReadAsStringAsync();
             _logger.LogError("Failed to upload payment attachment. Status: {StatusCode}, Error: {Error}", response.StatusCode, error);
-            return (false, "Failed to upload attachment");
+            return (false, ApiErrorResponse.GetFriendlyMessage(response.StatusCode, error, "The server could not store the file."));
+        }
+        catch (BrowserUploadException ex)
+        {
+            _logger.LogWarning("The proof for payment {DocEntry} did not reach the server: {Reason}", docEntry, ex.Message);
+            return (false, ApiErrorResponse.NormalizeUserMessage(ex.Message) ?? ex.Message);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error uploading payment attachment for DocEntry {DocEntry}", docEntry);
-            return (false, $"Error uploading attachment: {ex.Message}");
+            return (false, ApiErrorResponse.GetFriendlyMessage(ex, "The file could not be uploaded."));
         }
     }
 }
