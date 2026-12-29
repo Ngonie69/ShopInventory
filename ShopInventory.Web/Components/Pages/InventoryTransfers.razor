@@ -3644,6 +3644,8 @@ else if (pendingActionTitle is not null)
         pendingActionDetail = detail;
         pendingActionStartedUtc = DateTime.UtcNow;
         pendingActionElapsedSeconds = 0;
+        // It describes the draft as it was saved, and this action is about to move it on.
+        pendingEditSavedMessage = null;
 
         pendingActionTicker?.Dispose();
         pendingActionTicker = new System.Threading.Timer(
