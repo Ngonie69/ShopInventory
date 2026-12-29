@@ -1668,6 +1668,11 @@ namespace ShopInventory.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<DateTime>("PaymentDate")
                         .HasColumnType("date");
 
@@ -1704,7 +1709,7 @@ namespace ShopInventory.Migrations
 
                     b.HasIndex("Status");
 
-                    b.HasIndex("CardCode", "PaymentDate")
+                    b.HasIndex("CardCode", "PaymentDate", "Method")
                         .IsUnique();
 
                     b.ToTable("DailyIncomingPayments");

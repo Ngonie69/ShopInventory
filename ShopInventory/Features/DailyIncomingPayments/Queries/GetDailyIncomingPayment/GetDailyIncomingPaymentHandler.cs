@@ -39,7 +39,8 @@ public sealed class GetDailyIncomingPaymentHandler(ApplicationDbContext db)
             .Select(sale => new { sale.Id, sale.ExternalReferenceId, sale.DocDate, sale.PaymentMethod, sale.SourceSystem })
             .ToDictionaryAsync(sale => sale.Id, cancellationToken);
 
-        // A sale paid several ways is named by its tenders, "Cash + Ecocash": its line holds both sums.
+        // A sale paid several ways is named by its tenders, "Cash + Ecocash", though this payment carries only
+        // one of them: it is why the line pays less than the invoice.
         var splitPayments = await Common.Sales.SalePayments.ForSalesAsync(
             db.DesktopSales.AsNoTracking().Where(sale => saleIds.Contains(sale.Id)), cancellationToken);
 

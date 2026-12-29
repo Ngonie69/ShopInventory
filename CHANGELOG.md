@@ -16,6 +16,18 @@ otherwise be surprised.
 
 ## Unreleased
 
+### Changed
+
+- **The daily incoming payment is now one SAP document for each method of payment.** A partner whose day was
+  paid in cash, Ecocash and by swipe gets three payments, not one carrying them all. A sale paid two ways is on
+  two of them. The accounts are unchanged: cash to the partner's cash account, everything else to its
+  electronic account. A payment's SAP `Remarks` and `JournalRemarks` now start `DAYPAY-yyyyMMdd-CARDCODE-METHOD`;
+  its `CounterReference` is still `DAYPAY-yyyyMMdd-CARDCODE`, the same on all of the day's. The cash holders
+  still get one email. Payments already claimed when this deploys post as they were, on one document.
+  `GET /api/daily-incoming-payments` gains `method`, **and returns several rows for a partner and day where it
+  returned one**. A desktop sale's `paymentStatus` may be `PartlyPosted`, and it gains `paymentSapDocNums`.
+  Migration `AddDailyPaymentMethod`, applied at startup.
+
 ### Added
 
 - **A transfer can be changed while it waits for approval, and a transfer request's due date and comments can

@@ -1774,10 +1774,16 @@ restart. A partner that is off, or has no mapping, is not paid: its invoices pos
 Switching one on pays its open invoices up to `DailyPaymentLookbackDays` (7) old. A payment claimed before
 its partner was switched off is held (`Pending`, "Daily payments for … are switched off") rather than
 posted, and released the next day if the partner stays off.
-Cash posts to the cash account; Ecocash, Innbucks and swipe post to the electronic account as transfer
-money. Every payment's `DAYPAY-yyyyMMdd-CARDCODE` reference is also its SAP
-`CounterReference` and `JournalRemarks`. Once it posts, the mapping's recipients are emailed the totals
-and the invoice list.
+A partner gets one SAP payment a day **for each method of payment** its invoices were paid in, named by the
+payment's `method`: `Cash`, `Swipe`, `Ecocash` or `Innbucks`. It is empty on a payment made before the methods
+were split, which carries them all. A sale paid two ways is on two payments, each applying what its own method
+paid, and its `paymentStatus` is `PartlyPosted` until both are in SAP. The payments post, fail and are handed to
+the next day separately.
+Cash posts to the cash account; Ecocash, Innbucks and swipe each post to the electronic account as transfer
+money. A payment's `reference`, `DAYPAY-yyyyMMdd-CARDCODE-METHOD`, starts its SAP `Remarks` and is its
+`JournalRemarks`; its `CounterReference` is the day's, `DAYPAY-yyyyMMdd-CARDCODE`, so one look-up finds them
+all. The mapping's recipients get one email for the payments that posted together, with the totals and the
+invoice list.
 
 The `daily-payment-cancelled-check` job asks SAP every `DesktopSalePosting:CancelledPaymentCheckMinutes` (30;
 0 turns it off) whether any daily payment of the last `CancelledPaymentCheckDays` (60) has been cancelled

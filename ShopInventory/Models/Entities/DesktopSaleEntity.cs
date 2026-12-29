@@ -543,12 +543,17 @@ public class DesktopSaleEntity
 
     public int? PaymentSapDocEntry { get; set; }
 
+    /// <summary>
+    /// The SAP payment that settled the invoice. A sale paid several ways has one for each method, and this
+    /// is the last to post; <see cref="DailyIncomingPaymentLineEntity"/> has them all.
+    /// </summary>
     public int? PaymentSapDocNum { get; set; }
 
     public DateTime? PaymentPostedAt { get; set; }
 
     /// <summary>
-    /// Where the settlement got to: null (not attempted), <c>Posted</c>, <c>PostedUnconfirmed</c>
+    /// Where the settlement got to: null (not attempted), <c>Posted</c>, <c>PartlyPosted</c> (paid several
+    /// ways, and only some of those payments are in SAP), <c>PostedUnconfirmed</c>
     /// (SAP already showed the invoice settled, so nothing was sent), <c>Failed</c>, or
     /// <c>Unmapped</c> (the tender does not map to a SAP payment means — see
     /// <see cref="ShopInventory.Common.Sales.TenderTypes"/>).

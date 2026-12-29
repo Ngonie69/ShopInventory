@@ -59,6 +59,11 @@ public partial class DailyIncomingPayments
 
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
     private static readonly string[] RunOrder = [ShopsRun, VansRun];
+
+    private const string CashMethod = "Cash";
+
+    /// <summary>The order a partner's payments for a day are listed in: cash first, then as the tills list them.</summary>
+    private static readonly string[] MethodOrder = [CashMethod, "Swipe", "Ecocash", "Innbucks"];
     private static readonly string?[] RunFilterOptions = [null, ShopsRun, VansRun];
 
     [Inject] private IMediator Mediator { get; set; } = default!;
@@ -575,6 +580,7 @@ public partial class DailyIncomingPayments
                 RunOrder
                     .Select(run => day.Where(payment => RunOf(payment) == run)
                         .OrderBy(payment => payment.CardCode, StringComparer.OrdinalIgnoreCase)
+                        .ThenBy(payment => Array.IndexOf(MethodOrder, payment.Method) is var index and >= 0 ? index : MethodOrder.Length)
                         .ToList())
                     .Where(list => list.Count > 0)
                     .Select(list => new RunGroup(
@@ -724,15 +730,27 @@ public partial class DailyIncomingPayments
     private string AccountName(string? code) =>
         code is not null && accountNames.TryGetValue(code, out var name) ? name : string.Empty;
 
+    /// <summary>Whether cash is on the payment: it is the cash payment, or was made for every method at once.</summary>
+    private static bool CarriesCash(DailyIncomingPaymentSummary payment) => payment.Method is CashMethod or "";
+
+    /// <summary>Whether wallet or swipe money is on the payment.</summary>
+    private static bool CarriesElectronic(DailyIncomingPaymentSummary payment) => payment.Method != CashMethod;
+
     /// <summary>The accounts the payment posted to, or for one not yet posted, the partner's accounts today.</summary>
     private static string AccountsCell(DailyIncomingPaymentSummary payment, IncomingPaymentGlMapping? mapping)
     {
-        var cash = payment.CashAccount ?? mapping?.CashAccount;
-        var electronic = payment.TransferAccount ?? mapping?.ElectronicAccount;
+        var cash = CarriesCash(payment) ? payment.CashAccount ?? mapping?.CashAccount : null;
+        var electronic = CarriesElectronic(payment) ? payment.TransferAccount ?? mapping?.ElectronicAccount : null;
 
         if (cash is null && electronic is null)
         {
             return "not mapped";
+        }
+
+        // A payment for one method has one account.
+        if (payment.Method.Length > 0)
+        {
+            return cash ?? electronic!;
         }
 
         return string.Equals(cash, electronic, StringComparison.OrdinalIgnoreCase)

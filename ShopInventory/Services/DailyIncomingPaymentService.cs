@@ -10,8 +10,9 @@ using ShopInventory.Models.Entities;
 namespace ShopInventory.Services;
 
 /// <summary>
-/// Posts one incoming payment per business partner per day, settling every till, vending, van and older
-/// desktop app invoice posted before the cut-off. No invoice gets a payment of its own.
+/// Posts each business partner's incoming payments for the day, one for each method of payment, settling
+/// every till, vending, van and older desktop app invoice posted before the cut-off. No invoice gets a
+/// payment of its own.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -29,13 +30,13 @@ namespace ShopInventory.Services;
 /// <list type="number">
 /// <item>Asks SAP about payments whose post was sent and never answered.</item>
 /// <item>Hands back the invoices of an earlier day's payment that never reached SAP, so today's picks them up.</item>
-/// <item>Creates the day's payment for each switched-on partner that has none yet, claiming its invoices.
+/// <item>Creates the day's payments for each switched-on partner that has none yet, claiming its invoices.
 /// A partner is switched on by its active <see cref="IncomingPaymentGlMappingEntity"/>; any other partner's
 /// invoices are left open. So are a switched-on partner's invoices dated before
 /// <see cref="IncomingPaymentGlMappingEntity.PaysFrom"/>, the day it was switched on.</item>
 /// <item>Posts the day's payments that have not posted, to the partner's mapped G/L accounts. A payment
 /// whose partner was switched off after it was claimed is held, never posted to SAP's default account.</item>
-/// <item>Emails the people who receive the cash for each payment that has posted.</item>
+/// <item>Emails the people who receive the cash, once for all of a partner's payments that have posted.</item>
 /// </list>
 /// </para>
 /// <para>
@@ -43,6 +44,11 @@ namespace ShopInventory.Services;
 /// anything is sent, and the post marker is committed before the request goes out. SAP is asked for the
 /// payment's reference before every send. An invoice is handed back only once SAP has shown the payment
 /// does not exist.
+/// </para>
+/// <para>
+/// A sale paid several ways is on one payment for each method, and they post, fail and are handed back
+/// separately. It is claimed method by method, so a later day picks up only what has not been paid, and it
+/// is <see cref="DesktopSalePaymentStatuses.PartlyPosted"/> until every method is in SAP.
 /// </para>
 /// </remarks>
 public sealed class DailyIncomingPaymentService(
@@ -328,7 +334,8 @@ public sealed class DailyIncomingPaymentService(
         var oldestLateSale = LateSaleReach.OldestSaleDate(maxExtensionDays, utcNow);
 
         // A customer with any payment for the day is left alone, so a second pass never starts a second
-        // payment. Invoices posted since the first wait for tomorrow's.
+        // set. A day's payments are created together, so finding one means finding them all. Invoices
+        // posted since wait for tomorrow's.
         var alreadyPaid = await context.DailyIncomingPayments
             .Where(payment => payment.PaymentDate == paymentDate)
             .Select(payment => payment.CardCode)
@@ -351,12 +358,15 @@ public sealed class DailyIncomingPaymentService(
                            // Failed is a payment the old per-sale route never managed to send. Unmapped
                            // is looked at again because a card code may have been configured since.
                            && (sale.PaymentStatus == null
+                               || sale.PaymentStatus == DesktopSalePaymentStatuses.PartlyPosted
                                || sale.PaymentStatus == DesktopSalePaymentStatuses.Failed
                                || sale.PaymentStatus == DesktopSalePaymentStatuses.Unmapped)
                            && !alreadyPaid.Contains(sale.CardCode)
-                           && !context.DailyIncomingPaymentLines.Any(line =>
-                               line.DesktopSaleId == sale.Id
-                               && ClaimingStatuses.Contains(line.DailyIncomingPayment!.Status)))
+                           // A split sale may be claimed for one method and not another; that is looked at below.
+                           && (sale.PaymentMethod == SalePayments.Split
+                               || !context.DailyIncomingPaymentLines.Any(line =>
+                                   line.DesktopSaleId == sale.Id
+                                   && ClaimingStatuses.Contains(line.DailyIncomingPayment!.Status))))
             .OrderBy(sale => sale.Id)
             .ToListAsync(cancellationToken);
         sales = sales.Where(sale => scope.Claims(sale.CardCode, sale.DocDate)).ToList();
@@ -367,12 +377,10 @@ public sealed class DailyIncomingPaymentService(
                                     && consolidation.PostedAt < cutoffUtc
                                     && consolidation.ConsolidationDate >= lookbackStart
                                     && (consolidation.PaymentStatus == null
+                                        || consolidation.PaymentStatus == DesktopSalePaymentStatuses.PartlyPosted
                                         || consolidation.PaymentStatus == DesktopSalePaymentStatuses.Failed
                                         || consolidation.PaymentStatus == DesktopSalePaymentStatuses.Unmapped)
-                                    && !alreadyPaid.Contains(consolidation.CardCode)
-                                    && !context.DailyIncomingPaymentLines.Any(line =>
-                                        line.SaleConsolidationId == consolidation.Id
-                                        && ClaimingStatuses.Contains(line.DailyIncomingPayment!.Status)))
+                                    && !alreadyPaid.Contains(consolidation.CardCode))
             .OrderBy(consolidation => consolidation.Id)
             .ToListAsync(cancellationToken);
         consolidations = consolidations
@@ -406,7 +414,12 @@ public sealed class DailyIncomingPaymentService(
                 .Where(sale => sale.ConsolidationId != null && consolidationIds.Contains(sale.ConsolidationId.Value))
                 .ToListAsync(cancellationToken);
 
-        var claims = new List<(string CardCode, string? CardName, DailyIncomingPaymentLineEntity Line)>();
+        var claimed = await ClaimedMethodsAsync(
+            sales.Where(sale => SalePayments.IsSplit(sale.PaymentMethod)).Select(sale => sale.Id).ToList(),
+            consolidationIds,
+            cancellationToken);
+
+        var claims = new List<Claim>();
 
         // In memory: SQLite, which the tests run on, cannot compare decimals.
         foreach (var sale in sales.Where(sale => sale.AmountPaid > 0))
@@ -419,7 +432,13 @@ public sealed class DailyIncomingPaymentService(
                 continue;
             }
 
-            claims.Add((sale.CardCode, sale.CardName, LineFor(split.Split!.Value, sale.SapDocEntry!.Value, sale.SapDocNum, saleId: sale.Id)));
+            claims.Add(new Claim(
+                sale.CardCode,
+                sale.CardName,
+                sale.SapDocEntry!.Value,
+                Unclaimed(split.Parts, claimed.Sales[sale.Id])
+                    .Select(part => (part.Method, LineFor(part.Amount, sale.SapDocEntry.Value, sale.SapDocNum, saleId: sale.Id)))
+                    .ToList()));
         }
 
         foreach (var consolidation in consolidations)
@@ -435,13 +454,13 @@ public sealed class DailyIncomingPaymentService(
                 continue;
             }
 
-            if (split.Split!.Value.Total <= 0m)
-            {
-                continue;
-            }
-
-            claims.Add((consolidation.CardCode, consolidation.CardName,
-                LineFor(split.Split.Value, consolidation.SapDocEntry!.Value, consolidation.SapDocNum, consolidationId: consolidation.Id)));
+            claims.Add(new Claim(
+                consolidation.CardCode,
+                consolidation.CardName,
+                consolidation.SapDocEntry!.Value,
+                Unclaimed(split.Parts, claimed.Consolidations[consolidation.Id])
+                    .Select(part => (part.Method, LineFor(part.Amount, consolidation.SapDocEntry.Value, consolidation.SapDocNum, consolidationId: consolidation.Id)))
+                    .ToList()));
         }
 
         foreach (var reservation in reservations)
@@ -456,57 +475,108 @@ public sealed class DailyIncomingPaymentService(
                 continue;
             }
 
-            var line = LineFor(split.Split!.Value, reservation.SAPDocEntry!.Value, reservation.SAPDocNum, reservationId: reservation.Id);
+            // One tender, so one part.
+            var part = split.Parts.Single();
+            var line = LineFor(part.Amount, reservation.SAPDocEntry!.Value, reservation.SAPDocNum, reservationId: reservation.Id);
             line.PayOpenBalance = true;
-            claims.Add((reservation.CardCode, reservation.CardName, line));
+            claims.Add(new Claim(reservation.CardCode, reservation.CardName, line.InvoiceDocEntry, [(part.Method, line)]));
         }
 
         await context.SaveChangesAsync(CancellationToken.None);
 
-        foreach (var group in claims.GroupBy(claim => claim.CardCode, StringComparer.OrdinalIgnoreCase))
+        foreach (var group in claims
+            .Where(claim => claim.Lines.Count > 0)
+            .GroupBy(claim => claim.CardCode, StringComparer.OrdinalIgnoreCase))
         {
-            // One invoice, one line, whichever record it was found through.
-            var lines = group
-                .Select(claim => claim.Line)
-                .GroupBy(line => line.InvoiceDocEntry)
-                .Select(same => same.First())
-                .ToList();
-            var payment = new DailyIncomingPaymentEntity
-            {
-                CardCode = group.First().CardCode,
-                CardName = group.Select(claim => claim.CardName).FirstOrDefault(name => !string.IsNullOrWhiteSpace(name)),
-                PaymentDate = paymentDate,
-                Reference = DailyIncomingPaymentBuilder.ReferenceFor(paymentDate, group.First().CardCode),
-                Status = DailyIncomingPaymentStatus.Pending,
-                Lines = lines
-            };
-            RecomputeSums(payment);
+            var cardCode = group.First().CardCode;
+            var cardName = group.Select(claim => claim.CardName).FirstOrDefault(name => !string.IsNullOrWhiteSpace(name));
 
-            context.DailyIncomingPayments.Add(payment);
+            // Each invoice once, whichever record it was found through, then a payment for each method.
+            var payments = group
+                .GroupBy(claim => claim.InvoiceDocEntry)
+                .SelectMany(same => same.First().Lines)
+                .GroupBy(claim => claim.Method, claim => claim.Line, StringComparer.OrdinalIgnoreCase)
+                .OrderBy(method => DailyIncomingPaymentBuilder.MethodOrder(method.Key))
+                .Select(method => new DailyIncomingPaymentEntity
+                {
+                    CardCode = cardCode,
+                    CardName = cardName,
+                    PaymentDate = paymentDate,
+                    Method = method.Key,
+                    Reference = DailyIncomingPaymentBuilder.ReferenceFor(paymentDate, cardCode, method.Key),
+                    Status = DailyIncomingPaymentStatus.Pending,
+                    Lines = method.ToList()
+                })
+                .ToList();
+            payments.ForEach(RecomputeSums);
+
+            context.DailyIncomingPayments.AddRange(payments);
 
             try
             {
-                // One customer at a time, so a clash on the unique index costs that customer only.
+                // One customer at a time, so a clash on the unique index costs that customer only. All of its
+                // payments at once, because the next pass takes one of them to mean the day is claimed.
                 await context.SaveChangesAsync(CancellationToken.None);
-                result.Created++;
+                result.Created += payments.Count;
             }
             catch (DbUpdateException ex)
             {
-                context.Entry(payment).State = EntityState.Detached;
-                foreach (var line in lines)
+                foreach (var payment in payments)
                 {
-                    context.Entry(line).State = EntityState.Detached;
+                    var lines = payment.Lines.ToList();
+                    context.Entry(payment).State = EntityState.Detached;
+                    foreach (var line in lines)
+                    {
+                        context.Entry(line).State = EntityState.Detached;
+                    }
                 }
 
+                var reference = DailyIncomingPaymentBuilder.DayReferenceFor(paymentDate, cardCode);
                 result.Failed++;
-                result.Errors.Add($"{payment.Reference}: {ex.GetBaseException().Message}");
+                result.Errors.Add($"{reference}: {ex.GetBaseException().Message}");
 
                 logger.LogWarning(
                     ex,
                     "Could not claim {Reference}: another pass may have created it. Left for that pass.",
-                    payment.Reference);
+                    reference);
             }
         }
+    }
+
+    /// <summary>One invoice to be paid, with a line for each method that has yet to pay its part.</summary>
+    private sealed record Claim(
+        string CardCode,
+        string? CardName,
+        int InvoiceDocEntry,
+        IReadOnlyList<(string Method, DailyIncomingPaymentLineEntity Line)> Lines);
+
+    /// <summary>The methods that already hold a claim on each of these sales and consolidations.</summary>
+    private async Task<(ILookup<int, string> Sales, ILookup<int, string> Consolidations)> ClaimedMethodsAsync(
+        IReadOnlyCollection<int> saleIds,
+        IReadOnlyCollection<int> consolidationIds,
+        CancellationToken cancellationToken)
+    {
+        var lines = saleIds.Count + consolidationIds.Count == 0
+            ? []
+            : await context.DailyIncomingPaymentLines
+                .Where(line => ClaimingStatuses.Contains(line.DailyIncomingPayment!.Status)
+                               && ((line.DesktopSaleId != null && saleIds.Contains(line.DesktopSaleId.Value))
+                                   || (line.SaleConsolidationId != null && consolidationIds.Contains(line.SaleConsolidationId.Value))))
+                .Select(line => new { line.DesktopSaleId, line.SaleConsolidationId, line.DailyIncomingPayment!.Method })
+                .ToListAsync(cancellationToken);
+
+        return (
+            lines.Where(line => line.DesktopSaleId != null).ToLookup(line => line.DesktopSaleId!.Value, line => line.Method),
+            lines.Where(line => line.SaleConsolidationId != null).ToLookup(line => line.SaleConsolidationId!.Value, line => line.Method));
+    }
+
+    /// <summary>The parts no payment has claimed yet. A payment for every method claims them all.</summary>
+    private static IEnumerable<MethodPart> Unclaimed(IReadOnlyList<MethodPart> parts, IEnumerable<string> claimedMethods)
+    {
+        var claimed = claimedMethods.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return claimed.Contains(DailyIncomingPaymentEntity.AllMethods)
+            ? []
+            : parts.Where(part => !claimed.Contains(part.Method));
     }
 
     private static DailyIncomingPaymentLineEntity LineFor(
@@ -698,6 +768,10 @@ public sealed class DailyIncomingPaymentService(
     /// Takes out what SAP shows as already settled or gone, and reduces a till line to what its invoice
     /// still owes.
     /// </summary>
+    /// <remarks>
+    /// An invoice paid several ways is also on the day's other payments. What those have not sent yet has to
+    /// come out of the same balance, so they are reduced with this one, not left to find what remains.
+    /// </remarks>
     private async Task FitLinesToBalancesAsync(
         DailyIncomingPaymentEntity payment,
         IReadOnlyDictionary<int, Invoice> invoices,
@@ -705,6 +779,7 @@ public sealed class DailyIncomingPaymentService(
         CancellationToken cancellationToken)
     {
         var (sales, consolidations) = await LoadMembersAsync(payment, cancellationToken);
+        var unsent = await UnsentElsewhereAsync(payment, cancellationToken);
 
         foreach (var line in payment.Lines.ToList())
         {
@@ -728,7 +803,7 @@ public sealed class DailyIncomingPaymentService(
                     consolidation.LastError = reason;
                 }
 
-                DropLine(payment, line);
+                DropLine(line);
                 continue;
             }
 
@@ -740,7 +815,7 @@ public sealed class DailyIncomingPaymentService(
                 // An online van sale: the invoice decides the amount, in the tender the line was claimed in.
                 if (open <= 0m)
                 {
-                    DropLine(payment, line);
+                    DropLine(line);
                     continue;
                 }
 
@@ -756,22 +831,25 @@ public sealed class DailyIncomingPaymentService(
                 // paid again.
                 if (sale is not null)
                 {
-                    sale.PaymentStatus = DesktopSalePaymentStatuses.PostedUnconfirmed;
+                    sale.PaymentStatus = SettledElsewhere(sale.PaymentStatus);
                     sale.PaymentPostedAt = utcNow;
                     sale.LastPaymentError = null;
                 }
 
                 if (consolidation is not null)
                 {
-                    consolidation.PaymentStatus = DesktopSalePaymentStatuses.PostedUnconfirmed;
+                    consolidation.PaymentStatus = SettledElsewhere(consolidation.PaymentStatus);
                     consolidation.PaymentPostedAt = utcNow;
                 }
 
-                DropLine(payment, line);
+                DropLine(line);
                 continue;
             }
 
-            if (open >= line.SumApplied)
+            List<DailyIncomingPaymentLineEntity> unpaid = [line, .. unsent[line.InvoiceDocEntry]];
+            var due = unpaid.Sum(part => part.SumApplied);
+
+            if (open >= due)
             {
                 continue;
             }
@@ -782,24 +860,73 @@ public sealed class DailyIncomingPaymentService(
                 // person decides.
                 consolidation.PaymentStatus = DesktopSalePaymentStatuses.NeedsReview;
                 consolidation.LastError = Truncate(
-                    $"Invoice {invoice.DocNum} owes {open:N2} but its sales paid {line.SumApplied:N2}. It is partly "
+                    $"Invoice {invoice.DocNum} owes {open:N2} but its sales paid {due:N2}. It is partly "
                     + "settled in SAP already, so the daily payment left it for a person to settle.");
-                DropLine(payment, line);
+                unpaid.ForEach(DropLine);
                 continue;
             }
 
-            var capped = DailyIncomingPaymentBuilder.CapTo(
-                new TenderSplit(line.CashAmount, line.TransferAmount, line.CreditAmount), open);
-            line.CashAmount = capped.Cash;
-            line.TransferAmount = capped.Transfer;
-            line.CreditAmount = capped.Credit;
+            var shares = DailyIncomingPaymentBuilder.ShareOut(
+                open,
+                unpaid.Select(part => new TenderSplit(part.CashAmount, part.TransferAmount, part.CreditAmount)).ToList());
+
+            foreach (var (part, share) in unpaid.Zip(shares))
+            {
+                part.CashAmount = share.Cash;
+                part.TransferAmount = share.Transfer;
+                part.CreditAmount = share.Credit;
+
+                if (share.Total == 0m)
+                {
+                    DropLine(part);
+                }
+                else
+                {
+                    RecomputeSums(part.DailyIncomingPayment!);
+                }
+            }
         }
     }
 
-    private void DropLine(DailyIncomingPaymentEntity payment, DailyIncomingPaymentLineEntity line)
+    /// <summary>
+    /// The lines the day's other payments hold on the same invoices and have not sent, by invoice.
+    /// </summary>
+    /// <remarks>
+    /// Only payments still waiting. One sent without a reply may already be in the balance SAP gives, and it
+    /// was reduced to fit before it went.
+    /// </remarks>
+    private async Task<ILookup<int, DailyIncomingPaymentLineEntity>> UnsentElsewhereAsync(
+        DailyIncomingPaymentEntity payment,
+        CancellationToken cancellationToken)
     {
+        var invoices = payment.Lines.Select(line => line.InvoiceDocEntry).ToList();
+
+        var lines = await context.DailyIncomingPaymentLines
+            .Include(line => line.DailyIncomingPayment!)
+            .ThenInclude(other => other.Lines)
+            .Where(line => line.DailyIncomingPaymentId != payment.Id
+                           && line.DailyIncomingPayment!.Status == DailyIncomingPaymentStatus.Pending
+                           && invoices.Contains(line.InvoiceDocEntry))
+            .ToListAsync(cancellationToken);
+
+        return lines.ToLookup(line => line.InvoiceDocEntry);
+    }
+
+    /// <summary>
+    /// What a sale becomes when SAP shows its invoice owing nothing: settled by us if one of its payments
+    /// already posted, otherwise by somebody else.
+    /// </summary>
+    private static string SettledElsewhere(string? status) =>
+        status is DesktopSalePaymentStatuses.PartlyPosted or DesktopSalePaymentStatuses.Posted
+            ? DesktopSalePaymentStatuses.Posted
+            : DesktopSalePaymentStatuses.PostedUnconfirmed;
+
+    private void DropLine(DailyIncomingPaymentLineEntity line)
+    {
+        var payment = line.DailyIncomingPayment!;
         payment.Lines.Remove(line);
         context.DailyIncomingPaymentLines.Remove(line);
+        RecomputeSums(payment);
     }
 
     private async Task RecordPostedAsync(
@@ -815,13 +942,16 @@ public sealed class DailyIncomingPaymentService(
         payment.LastError = null;
 
         var (sales, consolidations) = await LoadMembersAsync(payment, CancellationToken.None);
+        var owed = await StillOwedAsync(payment);
 
         foreach (var sale in sales.Values)
         {
             sale.PaymentSapDocEntry = docEntry;
             sale.PaymentSapDocNum = docNum;
             sale.PaymentPostedAt = utcNow;
-            sale.PaymentStatus = DesktopSalePaymentStatuses.Posted;
+            sale.PaymentStatus = owed.Sales.Contains(sale.Id)
+                ? DesktopSalePaymentStatuses.PartlyPosted
+                : DesktopSalePaymentStatuses.Posted;
             sale.LastPaymentError = null;
         }
 
@@ -830,10 +960,58 @@ public sealed class DailyIncomingPaymentService(
             consolidation.PaymentSapDocEntry = docEntry;
             consolidation.PaymentSapDocNum = docNum;
             consolidation.PaymentPostedAt = utcNow;
-            consolidation.PaymentStatus = DesktopSalePaymentStatuses.Posted;
+
+            // Another of its payments left the rest to a person, and this one posting does not settle that.
+            if (consolidation.PaymentStatus != DesktopSalePaymentStatuses.NeedsReview)
+            {
+                consolidation.PaymentStatus = owed.Consolidations.Contains(consolidation.Id)
+                    ? DesktopSalePaymentStatuses.PartlyPosted
+                    : DesktopSalePaymentStatuses.Posted;
+            }
         }
 
         await context.SaveChangesAsync(CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Which of a payment's sales and consolidations another method has still to pay: it has a line for that
+    /// method, waiting or handed back, and none on a payment that posted.
+    /// </summary>
+    private async Task<(IReadOnlySet<int> Sales, IReadOnlySet<int> Consolidations)> StillOwedAsync(
+        DailyIncomingPaymentEntity payment)
+    {
+        var saleIds = payment.Lines.Where(line => line.DesktopSaleId != null).Select(line => line.DesktopSaleId!.Value).ToList();
+        var consolidationIds = payment.Lines.Where(line => line.SaleConsolidationId != null).Select(line => line.SaleConsolidationId!.Value).ToList();
+
+        // A payment for every method leaves nothing owed, and one that was handed back was claimed again
+        // method by method, so its own lines say nothing.
+        var others = payment.Method == DailyIncomingPaymentEntity.AllMethods
+            ? []
+            : await context.DailyIncomingPaymentLines
+                .AsNoTracking()
+                .Where(line => line.DailyIncomingPaymentId != payment.Id
+                               && line.DailyIncomingPayment!.Method != DailyIncomingPaymentEntity.AllMethods
+                               && line.DailyIncomingPayment.Method != payment.Method
+                               && ((line.DesktopSaleId != null && saleIds.Contains(line.DesktopSaleId.Value))
+                                   || (line.SaleConsolidationId != null && consolidationIds.Contains(line.SaleConsolidationId.Value))))
+                .Select(line => new
+                {
+                    line.DesktopSaleId,
+                    line.SaleConsolidationId,
+                    line.DailyIncomingPayment!.Method,
+                    Posted = line.DailyIncomingPayment.Status == DailyIncomingPaymentStatus.Posted
+                })
+                .ToListAsync(CancellationToken.None);
+
+        var owed = others
+            .GroupBy(line => new { line.DesktopSaleId, line.SaleConsolidationId, line.Method })
+            .Where(method => !method.Any(line => line.Posted))
+            .Select(method => method.Key)
+            .ToList();
+
+        return (
+            owed.Where(key => key.DesktopSaleId != null).Select(key => key.DesktopSaleId!.Value).ToHashSet(),
+            owed.Where(key => key.SaleConsolidationId != null).Select(key => key.SaleConsolidationId!.Value).ToHashSet());
     }
 
     private async Task<(Dictionary<int, DesktopSaleEntity> Sales, Dictionary<int, SaleConsolidationEntity> Consolidations)>
@@ -890,9 +1068,16 @@ public sealed class DailyIncomingPaymentService(
     // ---- 5. Tell the people holding the cash ----------------------------------------------------------
 
     /// <summary>
-    /// Emails each posted payment's recipients once. A payment is stamped only after at least one address
-    /// took it, so a mail outage is retried by the next pass for as long as <see cref="EmailWindow"/>.
+    /// Emails each partner's recipients once about the day's payments that have posted, all in one message:
+    /// the cash holders count one day's takings, however many SAP documents carry them. A payment is stamped
+    /// only after at least one address took it, so a mail outage is retried by the next pass for as long as
+    /// <see cref="EmailWindow"/>.
     /// </summary>
+    /// <remarks>
+    /// A payment that posts on a later pass than the rest of its day is sent on its own then, and says what
+    /// it leaves out. Holding the message for it would keep the cash figure from the counter all evening
+    /// over a wallet SAP refused.
+    /// </remarks>
     private async Task SendEmailsAsync(
         IReadOnlyDictionary<string, IncomingPaymentGlMappingEntity> mappings,
         DateTime utcNow,
@@ -913,14 +1098,18 @@ public sealed class DailyIncomingPaymentService(
             .OrderBy(payment => payment.Id)
             .ToListAsync(cancellationToken);
 
-        foreach (var payment in posted)
+        foreach (var day in posted.GroupBy(payment => (CardCode: payment.CardCode.ToUpperInvariant(), payment.PaymentDate)))
         {
+            var payments = day.OrderBy(payment => DailyIncomingPaymentBuilder.MethodOrder(payment.Method)).ToList();
+            var first = payments[0];
+            var reference = DailyIncomingPaymentBuilder.DayReferenceFor(first.PaymentDate, first.CardCode);
+
             if (cancellationToken.IsCancellationRequested)
             {
                 break;
             }
 
-            var recipients = mappings.TryGetValue(payment.CardCode, out var mapping)
+            var recipients = mappings.TryGetValue(first.CardCode, out var mapping)
                 ? IncomingPaymentGlMappingAddresses.Parse(mapping.NotifyEmails)
                 : [];
 
@@ -929,14 +1118,22 @@ public sealed class DailyIncomingPaymentService(
                 continue;
             }
 
-            var lines = await EmailLinesAsync(payment, cancellationToken);
-            var partnerName = DailyIncomingPaymentEmailBody.PartnerName(payment, mapping?.CardName);
-            var subject = DailyIncomingPaymentEmailBody.Subject(payment, partnerName, lines);
-            var body = DailyIncomingPaymentEmailBody.Render(payment, partnerName, lines);
+            var covered = payments.Select(payment => payment.Id).ToList();
+            var others = await context.DailyIncomingPayments.AsNoTracking()
+                .Where(payment => payment.CardCode == first.CardCode
+                                  && payment.PaymentDate == first.PaymentDate
+                                  && ClaimingStatuses.Contains(payment.Status)
+                                  && !covered.Contains(payment.Id))
+                .ToListAsync(cancellationToken);
+
+            var lines = await EmailLinesAsync(payments, cancellationToken);
+            var partnerName = DailyIncomingPaymentEmailBody.PartnerName(first, mapping?.CardName);
+            var subject = DailyIncomingPaymentEmailBody.Subject(payments, partnerName, lines, others);
+            var body = DailyIncomingPaymentEmailBody.Render(payments, partnerName, lines, others);
             List<(byte[] content, string fileName, string mimeType)> attachments =
             [
-                (DailyIncomingPaymentWorkbook.Build(payment, partnerName, lines),
-                 DailyIncomingPaymentWorkbook.FileName(payment, partnerName),
+                (DailyIncomingPaymentWorkbook.Build(payments, partnerName, lines),
+                 DailyIncomingPaymentWorkbook.FileName(first.PaymentDate, partnerName),
                  DailyIncomingPaymentWorkbook.ContentType)
             ];
 
@@ -952,7 +1149,7 @@ public sealed class DailyIncomingPaymentService(
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    logger.LogWarning(ex, "Daily payment email for {Reference} to {Recipient} failed.", payment.Reference, recipient);
+                    logger.LogWarning(ex, "Daily payment email for {Reference} to {Recipient} failed.", reference, recipient);
                     delivered = false;
                 }
 
@@ -966,27 +1163,32 @@ public sealed class DailyIncomingPaymentService(
                 }
             }
 
-            if (sent > 0)
+            foreach (var payment in payments)
             {
-                payment.EmailSentAtUtc = utcNow;
-                result.Emailed++;
+                payment.EmailSentAtUtc = sent > 0 ? utcNow : null;
+                payment.EmailError = failed.Count == 0
+                    ? null
+                    : Truncate($"Not delivered to {string.Join(", ", failed)}.", 1000);
             }
 
-            payment.EmailError = failed.Count == 0
-                ? null
-                : Truncate($"Not delivered to {string.Join(", ", failed)}.", 1000);
+            if (sent > 0)
+            {
+                result.Emailed++;
+            }
 
             await context.SaveChangesAsync(CancellationToken.None);
         }
     }
 
+    /// <summary>One row for each invoice, with what all of the payments applied to it.</summary>
     private async Task<List<DailyPaymentEmailLine>> EmailLinesAsync(
-        DailyIncomingPaymentEntity payment,
+        IReadOnlyList<DailyIncomingPaymentEntity> payments,
         CancellationToken cancellationToken)
     {
-        var saleIds = payment.Lines.Where(line => line.DesktopSaleId != null).Select(line => line.DesktopSaleId!.Value).ToList();
-        var consolidationIds = payment.Lines.Where(line => line.SaleConsolidationId != null).Select(line => line.SaleConsolidationId!.Value).ToList();
-        var reservationIds = payment.Lines.Where(line => line.StockReservationId != null).Select(line => line.StockReservationId!.Value).ToList();
+        var lines = payments.SelectMany(payment => payment.Lines).ToList();
+        var saleIds = lines.Where(line => line.DesktopSaleId != null).Select(line => line.DesktopSaleId!.Value).ToList();
+        var consolidationIds = lines.Where(line => line.SaleConsolidationId != null).Select(line => line.SaleConsolidationId!.Value).ToList();
+        var reservationIds = lines.Where(line => line.StockReservationId != null).Select(line => line.StockReservationId!.Value).ToList();
 
         var sales = await context.DesktopSales.AsNoTracking()
             .Where(sale => saleIds.Contains(sale.Id))
@@ -1016,10 +1218,12 @@ public sealed class DailyIncomingPaymentService(
                     DailyPaymentLineSources.VanOnline),
                 cancellationToken);
 
-        return payment.Lines
-            .OrderBy(line => line.InvoiceDocNum ?? line.InvoiceDocEntry)
-            .Select(line =>
+        return lines
+            .GroupBy(line => line.InvoiceDocEntry)
+            .OrderBy(invoice => invoice.First().InvoiceDocNum ?? invoice.Key)
+            .Select(invoice =>
             {
+                var line = invoice.First();
                 var sale = line.DesktopSaleId is { } saleId ? sales.GetValueOrDefault(saleId)
                     : line.SaleConsolidationId is { } consolidationId ? consolidations.GetValueOrDefault(consolidationId)
                     : line.StockReservationId is { } reservationId ? reservations.GetValueOrDefault(reservationId)
@@ -1029,8 +1233,8 @@ public sealed class DailyIncomingPaymentService(
                     line.InvoiceDocNum,
                     line.InvoiceDocEntry,
                     sale?.Reference,
-                    line.CashAmount,
-                    line.TransferAmount + line.CreditAmount,
+                    invoice.Sum(part => part.CashAmount),
+                    invoice.Sum(part => part.TransferAmount + part.CreditAmount),
                     sale?.Date,
                     sale?.Source);
             })

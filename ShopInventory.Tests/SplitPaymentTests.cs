@@ -555,6 +555,41 @@ public sealed class SplitPaymentTests : IDisposable
         return result.Value;
     }
 
+    [Fact]
+    public async Task The_sales_list_gives_every_SAP_payment_that_settled_a_split_sale()
+    {
+        await SeedAsync();
+        var sales = await _context.DesktopSales.ToListAsync();
+        var split = sales.Single(sale => sale.PaymentMethod == SalePayments.Split);
+        split.PaymentSapDocNum = 9002;
+        sales.Single(sale => sale.PaymentMethod == TenderTypes.Cash).PaymentSapDocNum = 9001;
+        _context.DailyIncomingPayments.AddRange(
+            Settling(split, TenderTypes.Cash, 9001, DailyIncomingPaymentStatus.Posted),
+            Settling(split, TenderTypes.Ecocash, 9002, DailyIncomingPaymentStatus.Posted),
+            // Handed back: its lines are on the payment that posted.
+            Settling(split, TenderTypes.Innbucks, null, DailyIncomingPaymentStatus.Released));
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        var listed = (await ListAsync(null)).Sales;
+
+        Assert.Equal([9001, 9002], listed.Single(sale => sale.PaymentMethod == SalePayments.Split).PaymentSapDocNums);
+        Assert.Equal([9001], listed.Single(sale => sale.PaymentMethod == TenderTypes.Cash).PaymentSapDocNums);
+        Assert.Empty(listed.Single(sale => sale.PaymentMethod == TenderTypes.Ecocash).PaymentSapDocNums);
+    }
+
+    private static DailyIncomingPaymentEntity Settling(
+        DesktopSaleEntity sale, string method, int? docNum, DailyIncomingPaymentStatus status) => new()
+        {
+            CardCode = sale.CardCode,
+            PaymentDate = Day,
+            Method = method,
+            Reference = DailyIncomingPaymentBuilder.ReferenceFor(Day, sale.CardCode, method),
+            Status = status,
+            SapDocNum = docNum,
+            Lines = [new DailyIncomingPaymentLineEntity { DesktopSaleId = sale.Id, InvoiceDocEntry = 1 }]
+        };
+
     private static (int Count, decimal Total) Tender(DesktopSalesCurrencyAnalysis usd, string tender)
     {
         var row = usd.ByPaymentMethod.Single(row => row.PaymentMethod == tender);

@@ -690,6 +690,12 @@ public static class DesktopSalePaymentStatuses
 {
     public const string Posted = "Posted";
 
+    /// <summary>
+    /// Paid several ways, and only some of those payments have posted. The daily payment goes on claiming
+    /// the rest.
+    /// </summary>
+    public const string PartlyPosted = "PartlyPosted";
+
     /// <summary>SAP already showed the invoice settled, so nothing was sent.</summary>
     public const string PostedUnconfirmed = "PostedUnconfirmed";
 

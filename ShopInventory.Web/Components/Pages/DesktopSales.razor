@@ -1116,9 +1116,9 @@
                                 <span class="ops-ds-state @PaymentFamily(selectedSale.PaymentStatus)">
                                     <span class="ops-dot"></span>@PaymentLabel(selectedSale.PaymentStatus)
                                 </span>
-                                @if (selectedSale.PaymentSapDocNum.HasValue)
+                                @if (selectedSale.PaymentSapDocNums.Count > 0)
                                 {
-                                    <div class="ops-sub">Payment #@selectedSale.PaymentSapDocNum</div>
+                                    <div class="ops-sub">@(selectedSale.PaymentSapDocNums.Count == 1 ? "Payment" : "Payments") @string.Join(", ", selectedSale.PaymentSapDocNums.Select(number => $"#{number}"))</div>
                                 }
                             </div>
                         </div>
@@ -3416,6 +3416,7 @@
         DesktopSalePaymentStatuses.PostedUnconfirmed => "ops-fam-good",
         DesktopSalePaymentStatuses.Failed => "ops-fam-bad",
         DesktopSalePaymentStatuses.Unmapped => "ops-fam-warn",
+        DesktopSalePaymentStatuses.PartlyPosted => "ops-fam-warn",
         _ => "ops-fam-accent"
     };
 
@@ -3426,6 +3427,7 @@
         // already paid, so nothing was sent — and an operator reading "PostedUnconfirmed" would
         // reasonably go looking for a payment this system never made.
         DesktopSalePaymentStatuses.PostedUnconfirmed => "Already settled in SAP",
+        DesktopSalePaymentStatuses.PartlyPosted => "Partly settled · the rest is on the next daily payment",
         // Both are picked up again by the customer's next daily payment, rather than retried alone.
         DesktopSalePaymentStatuses.Failed => "Payment failed · on the next daily payment",
         DesktopSalePaymentStatuses.Unmapped => "Tender not mapped",

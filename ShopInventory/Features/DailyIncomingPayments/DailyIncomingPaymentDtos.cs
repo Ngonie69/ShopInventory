@@ -16,7 +16,8 @@ public sealed record IncomingPaymentGlMappingDto(
 
 /// <summary>
 /// One daily incoming payment, as the list shows it. <c>Status</c> is <c>Cancelled</c> for a posted payment
-/// SAP has since been seen holding as cancelled.
+/// SAP has since been seen holding as cancelled. <c>Method</c> is the method of payment it carries, one of a
+/// partner's several for the day, and empty on a payment made before each method had its own.
 /// </summary>
 public sealed record DailyIncomingPaymentSummaryDto(
     int Id,
@@ -35,7 +36,8 @@ public sealed record DailyIncomingPaymentSummaryDto(
     string? LastError,
     DateTime? EmailSentAtUtc,
     string? EmailError,
-    DateTime? CancelledSeenAtUtc = null);
+    DateTime? CancelledSeenAtUtc = null,
+    string Method = "");
 
 /// <summary>One invoice on a daily incoming payment, and the sale it came from.</summary>
 public sealed record DailyIncomingPaymentLineDto(
