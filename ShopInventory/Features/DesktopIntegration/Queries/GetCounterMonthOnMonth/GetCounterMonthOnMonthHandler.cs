@@ -17,11 +17,15 @@ namespace ShopInventory.Features.DesktopIntegration.Queries.GetCounterMonthOnMon
 /// Counters only (<see cref="SaleBusinesses.AtCounters"/>): the vans have their own reports. The figures
 /// are grouped in the database, as the sales analysis does, and credits are taken off through
 /// <see cref="CreditedSales"/> so a credited sale counts here as it does there. Item values are line totals,
-/// which are before VAT; tender values are sale totals, which include it.
+/// which are before VAT; tender values are sale totals, which include it. ZiG sales are grouped by SAP's rate
+/// on the day they are reported on (<see cref="SapDayRates"/>), so the caller states them in USD as SAP books them.
 /// </remarks>
-public sealed class GetCounterMonthOnMonthHandler(ApplicationDbContext db, IAuditService auditService)
+public sealed class GetCounterMonthOnMonthHandler(
+    ApplicationDbContext db, SapDayRates dayRates, IAuditService auditService)
     : IRequestHandler<GetCounterMonthOnMonthQuery, ErrorOr<CounterMonthOnMonthResult>>
 {
+    private const string Usd = "USD";
+
     public async Task<ErrorOr<CounterMonthOnMonthResult>> Handle(
         GetCounterMonthOnMonthQuery request, CancellationToken cancellationToken)
     {
@@ -75,6 +79,11 @@ public sealed class GetCounterMonthOnMonthHandler(ApplicationDbContext db, IAudi
         var items = new List<CounterItemRow>();
         var days = new Dictionary<(DateTime Month, string Business, string Warehouse), int>();
 
+        var rates = await RatesAsync(Counters(), [previous, current], cancellationToken);
+        var perUsd = rates.ToDictionary(r => (r.Currency, r.Day), r => r.PerUsd);
+        decimal? PerUsd(string currency, DateTime? day) =>
+            day is { } d ? perUsd.GetValueOrDefault((currency, d.Date)) : null;
+
         foreach (var month in new[] { previous, current })
         {
             var from = month;
@@ -86,35 +95,44 @@ public sealed class GetCounterMonthOnMonthHandler(ApplicationDbContext db, IAudi
             // sale is counted under each of them, as its takings are.
             var creditedByTender = credited
                 .SelectMany(c => c.CreditByTender(), (c, share) => (Business: SaleBusinesses.Of(c.SourceSystem), Warehouse: c.WarehouseCode ?? "",
-                    Currency: CurrencyKey(c.Currency), share.Tender, share.Amount))
-                .GroupBy(c => (c.Business, c.Warehouse, c.Currency, c.Tender))
+                    Currency: CurrencyKey(c.Currency), share.Tender, PerUsd: PerUsd(CurrencyKey(c.Currency), c.DocDate), share.Amount))
+                .GroupBy(c => (c.Business, c.Warehouse, c.Currency, c.Tender, c.PerUsd))
                 .ToDictionary(g => g.Key, g => (Sales: g.Count(), Amount: g.Sum(c => c.Amount)));
             var creditedByItem = credited
                 .SelectMany(c => c.Lines, (c, line) => (Business: SaleBusinesses.Of(c.SourceSystem), Warehouse: c.WarehouseCode ?? "",
-                    Currency: CurrencyKey(c.Currency), ItemCode: line.ItemCode.Trim().ToUpperInvariant(), line.Quantity, line.Value))
-                .GroupBy(x => (x.Business, x.Warehouse, x.Currency, x.ItemCode))
+                    Currency: CurrencyKey(c.Currency), ItemCode: line.ItemCode.Trim().ToUpperInvariant(), PerUsd: PerUsd(CurrencyKey(c.Currency), c.DocDate), line.Quantity, line.Value))
+                .GroupBy(x => (x.Business, x.Warehouse, x.Currency, x.ItemCode, x.PerUsd))
                 .ToDictionary(g => g.Key, g => (Quantity: g.Sum(x => x.Quantity), Value: g.Sum(x => x.Value)));
 
+            // Only a currency with a rate is split by day; the dollars stay one group for the month.
             var tenderCells = (await sales
                     .WithOneTender()
-                    .GroupBy(s => new { s.SourceSystem, s.WarehouseCode, s.Currency, s.PaymentMethod })
+                    .GroupBy(s => new
+                    {
+                        s.SourceSystem,
+                        s.WarehouseCode,
+                        s.Currency,
+                        s.PaymentMethod,
+                        Day = s.Currency == Usd ? null : (DateTime?)(s.PostingDate ?? s.DocDate)
+                    })
                     .Select(g => new
                     {
                         g.Key.SourceSystem,
                         g.Key.WarehouseCode,
                         g.Key.Currency,
                         g.Key.PaymentMethod,
+                        g.Key.Day,
                         Sales = g.Count(),
                         Gross = g.Sum(s => s.TotalAmount),
                         Vat = g.Sum(s => s.VatAmount)
                     })
                     .ToListAsync(cancellationToken))
-                .Select(c => (SourceSystem: (string?)c.SourceSystem, WarehouseCode: (string?)c.WarehouseCode, Currency: (string?)c.Currency, Tender: TenderTypes.ReportingName(c.PaymentMethod), c.Sales, c.Gross, c.Vat))
+                .Select(c => (SourceSystem: (string?)c.SourceSystem, WarehouseCode: (string?)c.WarehouseCode, Currency: (string?)c.Currency, c.Day, Tender: TenderTypes.ReportingName(c.PaymentMethod), c.Sales, c.Gross, c.Vat))
                 // A sale paid several ways under each tender it was paid in, with that tender's money.
                 .Concat(await SplitTenderCellsAsync(sales, cancellationToken))
                 // Legacy spellings and sources fold together only after grouping, as the analysis does.
                 .GroupBy(c => (Business: SaleBusinesses.Of(c.SourceSystem), Warehouse: c.WarehouseCode ?? "",
-                    Currency: CurrencyKey(c.Currency), c.Tender))
+                    Currency: CurrencyKey(c.Currency), c.Tender, PerUsd: PerUsd(CurrencyKey(c.Currency), c.Day)))
                 .ToList();
 
             foreach (var cell in tenderCells)
@@ -122,7 +140,8 @@ public sealed class GetCounterMonthOnMonthHandler(ApplicationDbContext db, IAudi
                 creditedByTender.TryGetValue(cell.Key, out var back);
                 tenders.Add(new CounterTenderRow(
                     month, cell.Key.Business, cell.Key.Warehouse, cell.Key.Currency, cell.Key.Tender,
-                    cell.Sum(c => c.Sales), cell.Sum(c => c.Gross), cell.Sum(c => c.Vat), back.Sales, back.Amount));
+                    cell.Sum(c => c.Sales), cell.Sum(c => c.Gross), cell.Sum(c => c.Vat), back.Sales, back.Amount,
+                    cell.Key.PerUsd));
             }
 
             var itemCells = (await sales
@@ -131,17 +150,19 @@ public sealed class GetCounterMonthOnMonthHandler(ApplicationDbContext db, IAudi
                         s.SourceSystem,
                         s.WarehouseCode,
                         s.Currency,
+                        Day = s.Currency == Usd ? null : (DateTime?)(s.PostingDate ?? s.DocDate),
                         line.ItemCode,
                         line.ItemDescription,
                         line.Quantity,
                         line.LineTotal
                     })
-                    .GroupBy(x => new { x.SourceSystem, x.WarehouseCode, x.Currency, x.ItemCode })
+                    .GroupBy(x => new { x.SourceSystem, x.WarehouseCode, x.Currency, x.Day, x.ItemCode })
                     .Select(g => new
                     {
                         g.Key.SourceSystem,
                         g.Key.WarehouseCode,
                         g.Key.Currency,
+                        g.Key.Day,
                         g.Key.ItemCode,
                         ItemName = g.Max(x => x.ItemDescription),
                         Quantity = g.Sum(x => x.Quantity),
@@ -149,7 +170,8 @@ public sealed class GetCounterMonthOnMonthHandler(ApplicationDbContext db, IAudi
                     })
                     .ToListAsync(cancellationToken))
                 .GroupBy(c => (Business: SaleBusinesses.Of(c.SourceSystem), Warehouse: c.WarehouseCode ?? "",
-                    Currency: CurrencyKey(c.Currency), ItemCode: c.ItemCode.Trim().ToUpperInvariant()))
+                    Currency: CurrencyKey(c.Currency), ItemCode: c.ItemCode.Trim().ToUpperInvariant(),
+                    PerUsd: PerUsd(CurrencyKey(c.Currency), c.Day)))
                 .ToList();
 
             foreach (var cell in itemCells)
@@ -160,7 +182,7 @@ public sealed class GetCounterMonthOnMonthHandler(ApplicationDbContext db, IAudi
                 items.Add(new CounterItemRow(
                     month, cell.Key.Business, cell.Key.Warehouse, cell.Key.Currency, cell.Key.ItemCode,
                     cell.Select(c => c.ItemName).Where(n => !string.IsNullOrWhiteSpace(n)).Max(StringComparer.Ordinal),
-                    sold - back.Quantity, value - back.Value, back.Quantity, back.Value));
+                    sold - back.Quantity, value - back.Value, back.Quantity, back.Value, cell.Key.PerUsd));
             }
 
             var dayCells = await sales
@@ -215,7 +237,35 @@ public sealed class GetCounterMonthOnMonthHandler(ApplicationDbContext db, IAudi
             .ThenBy(p => p.WarehouseCode, StringComparer.Ordinal)
             .ToList();
 
-        return new CounterMonthOnMonthResult(previous, current, places, tenders, items);
+        return new CounterMonthOnMonthResult(previous, current, places, tenders, items, rates);
+    }
+
+    /// <summary>SAP's rate on each day the months have sales in a currency it could have one for.</summary>
+    private async Task<List<CounterDayRate>> RatesAsync(
+        IQueryable<DesktopSaleEntity> counters, DateTime[] months, CancellationToken cancellationToken)
+    {
+        var sold = new HashSet<(string Currency, DateOnly Day)>();
+        foreach (var from in months)
+        {
+            var to = from.AddMonths(1);
+            var cells = await counters
+                .Where(s => s.Currency != Usd && (s.PostingDate ?? s.DocDate) >= from && (s.PostingDate ?? s.DocDate) < to)
+                .Select(s => new { s.Currency, Day = s.PostingDate ?? s.DocDate })
+                .Distinct()
+                .ToListAsync(cancellationToken);
+            sold.UnionWith(cells
+                .Select(c => (Currency: CurrencyKey(c.Currency), Day: DateOnly.FromDateTime(c.Day)))
+                .Where(c => c.Currency is not (Usd or GetManagementSalesReport.ManagementSalesRollup.NotRecorded)));
+        }
+
+        var perUsd = await dayRates.PerUsdAsync(sold, cancellationToken);
+
+        return sold
+            .OrderBy(c => c.Currency, StringComparer.Ordinal)
+            .ThenBy(c => c.Day)
+            .Select(c => new CounterDayRate(
+                c.Currency, c.Day.ToDateTime(TimeOnly.MinValue), perUsd.TryGetValue(c, out var rate) ? rate : null))
+            .ToList();
     }
 
     private static DateTime FirstOfMonth(DateTime date) => new(date.Year, date.Month, 1, 0, 0, 0, DateTimeKind.Unspecified);
@@ -224,12 +274,12 @@ public sealed class GetCounterMonthOnMonthHandler(ApplicationDbContext db, IAudi
     /// The split sales among <paramref name="sales"/> as one cell per tender each: one sale, that tender's
     /// amount and its share of the VAT. A split sale is counted under every tender that paid part of it.
     /// </summary>
-    private static async Task<List<(string? SourceSystem, string? WarehouseCode, string? Currency, string Tender, int Sales, decimal Gross, decimal Vat)>> SplitTenderCellsAsync(
+    private static async Task<List<(string? SourceSystem, string? WarehouseCode, string? Currency, DateTime? Day, string Tender, int Sales, decimal Gross, decimal Vat)>> SplitTenderCellsAsync(
         IQueryable<DesktopSaleEntity> sales, CancellationToken cancellationToken)
     {
         var split = await sales
             .WithSeveralTenders()
-            .Select(s => new { s.Id, s.SourceSystem, s.WarehouseCode, s.Currency, s.PaymentMethod, s.TotalAmount, s.VatAmount })
+            .Select(s => new { s.Id, s.SourceSystem, s.WarehouseCode, s.Currency, Day = s.PostingDate ?? s.DocDate, s.PaymentMethod, s.TotalAmount, s.VatAmount })
             .ToListAsync(cancellationToken);
 
         if (split.Count == 0)
@@ -242,7 +292,7 @@ public sealed class GetCounterMonthOnMonthHandler(ApplicationDbContext db, IAudi
         return split
             .SelectMany(s => SalePayments
                 .ByTender(SalePayments.Of(s.PaymentMethod, null, s.TotalAmount, payments.GetValueOrDefault(s.Id)), s.VatAmount)
-                .Select(share => ((string?)s.SourceSystem, (string?)s.WarehouseCode, (string?)s.Currency, share.Tender, 1, share.Amount, share.VatAmount)))
+                .Select(share => ((string?)s.SourceSystem, (string?)s.WarehouseCode, (string?)s.Currency, (DateTime?)s.Day, share.Tender, 1, share.Amount, share.VatAmount)))
             .ToList();
     }
 

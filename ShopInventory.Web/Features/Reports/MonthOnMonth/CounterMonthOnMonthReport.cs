@@ -91,7 +91,6 @@ public sealed record MonthOnMonthProductLineRow(
 public sealed record CounterMonthOnMonthReport(
     DateTime PreviousMonth,
     DateTime CurrentMonth,
-    decimal? ZigRate,
     IReadOnlyList<string> Notes,
     IReadOnlyList<MonthOnMonthPlace> Places,
     IReadOnlyList<MonthOnMonthGroupSection> Groups,

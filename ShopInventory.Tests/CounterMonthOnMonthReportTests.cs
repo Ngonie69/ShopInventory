@@ -70,17 +70,18 @@ public sealed class CounterMonthOnMonthReportTests
             Item(Sep, "vending", "KEFBYC", "ICS003", 10, 500m),
             Item(Oct, "vending", "KEFBYC", "ICS003", 18, 900m),
             .. extraItems
-        ]);
+        ],
+        []);
 
     private static CounterTenderRow Tender(DateTime month, string business, string warehouse, string tender, int sales, decimal gross,
-        string currency = "USD", decimal credited = 0m) =>
-        new(month, business, warehouse, currency, tender, sales, gross, Math.Round(gross * 0.13m, 2), credited > 0 ? 1 : 0, credited);
+        string currency = "USD", decimal credited = 0m, decimal? perUsd = null) =>
+        new(month, business, warehouse, currency, tender, sales, gross, Math.Round(gross * 0.13m, 2), credited > 0 ? 1 : 0, credited, perUsd);
 
-    private static CounterItemRow Item(DateTime month, string business, string warehouse, string code, decimal qty, decimal value, string currency = "USD") =>
-        new(month, business, warehouse, currency, code, code, qty, value, 0, 0);
+    private static CounterItemRow Item(DateTime month, string business, string warehouse, string code, decimal qty, decimal value, string currency = "USD", decimal? perUsd = null) =>
+        new(month, business, warehouse, currency, code, code, qty, value, 0, 0, perUsd);
 
-    private static CounterMonthOnMonthReport Build(CounterMonthOnMonthData? data = null, decimal? zigRate = null, DateTime? today = null) =>
-        CounterMonthOnMonthReportBuilder.Build(data ?? Data(), Groups, Items, ItemGroups, Warehouses, zigRate, today ?? AfterOctober);
+    private static CounterMonthOnMonthReport Build(CounterMonthOnMonthData? data = null, DateTime? today = null) =>
+        CounterMonthOnMonthReportBuilder.Build(data ?? Data(), Groups, Items, ItemGroups, Warehouses, today ?? AfterOctober);
 
     [Fact]
     public void An_item_group_member_brings_in_items_added_to_that_group_later()
@@ -173,17 +174,58 @@ public sealed class CounterMonthOnMonthReportTests
     }
 
     [Fact]
-    public void ZiG_is_shown_in_usd_at_the_rate_given_and_left_out_without_one()
+    public void ZiG_is_shown_in_usd_at_SAPs_rate_for_each_sale()
     {
-        var data = Data(Item(Oct, "shops", "KEFSHOP", "ICS024", 1, 3000m, currency: "ZWG"));
-        Assert.True(CounterMonthOnMonthReportBuilder.NeedsZigRate(data));
+        var data = Data(
+            Item(Oct, "shops", "KEFSHOP", "ICS024", 1, 3000m, currency: "ZIG", perUsd: 30m),
+            Item(Oct, "shops", "KEFSHOP", "ICS024", 1, 3000m, currency: "ZIG", perUsd: 25m)) with
+        {
+            Rates = [new("ZIG", new DateTime(2026, 10, 9), 30m), new("ZIG", new DateTime(2026, 10, 10), 25m)]
+        };
+        data.Tenders.Add(Tender(Oct, "shops", "KEFSHOP", "Cash", 1, 3000m, currency: "ZIG", credited: 300m, perUsd: 30m));
 
-        var converted = Build(data, zigRate: 30m).Groups.Single(g => g.Name == "Shamiso new flavours");
-        Assert.Equal(500m, converted.Places.Single(r => r.Place.WarehouseCode == "KEFSHOP").Value.Current);
+        var report = Build(data);
 
-        var withoutRate = Build(data);
-        Assert.Equal(400m, withoutRate.Groups.Single(g => g.Name == "Shamiso new flavours").TotalValue.Current);
-        Assert.Contains(withoutRate.Notes, n => n.Contains("ZWG"));
+        var shamiso = report.Groups.Single(g => g.Name == "Shamiso new flavours");
+        Assert.Equal(400m + 100m + 120m, shamiso.Places.Single(r => r.Place.WarehouseCode == "KEFSHOP").Value.Current);
+        var factory = report.Places.Single(p => p.WarehouseCode == "KEFSHOP");
+        Assert.Equal((2000m + 100m, 50m + 10m), (factory.Takings.Current, factory.Credits.Current));
+        Assert.Contains("ZiG sales are shown in USD at SAP's rate on the day of each sale, from 25 to 30 ZiG to 1 USD.", report.Notes);
+    }
+
+    [Fact]
+    public void One_rate_all_month_is_stated_as_that_rate()
+    {
+        var data = Data(Item(Oct, "shops", "KEFSHOP", "ICS024", 1, 3000m, currency: "ZIG", perUsd: 30m)) with
+        {
+            Rates = [new("ZIG", new DateTime(2026, 10, 9), 30m), new("ZIG", new DateTime(2026, 10, 10), 30m)]
+        };
+
+        Assert.Contains("ZiG sales are shown in USD at SAP's rate, 30 ZiG to 1 USD.", Build(data).Notes);
+    }
+
+    [Fact]
+    public void ZiG_on_a_day_SAP_has_no_rate_for_is_left_out_and_the_day_named()
+    {
+        var data = Data(Item(Oct, "shops", "KEFSHOP", "ICS024", 1, 3000m, currency: "ZIG")) with
+        {
+            Rates = [new("ZIG", new DateTime(2026, 10, 9), null)]
+        };
+
+        var report = Build(data);
+
+        Assert.Equal(400m, report.Groups.Single(g => g.Name == "Shamiso new flavours").TotalValue.Current);
+        Assert.Contains("No SAP rate was found for ZiG on 09 Oct 2026, so ZiG sales on that day are left out.", report.Notes);
+        // Said once, by day, not again as a currency that cannot be shown.
+        Assert.DoesNotContain(report.Notes, n => n.StartsWith("Left out", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_sale_that_recorded_no_currency_is_still_named_as_left_out()
+    {
+        var data = Data(Item(Oct, "shops", "KEFSHOP", "ICS024", 1, 3000m, currency: "Not recorded"));
+
+        Assert.Contains(Build(data).Notes, n => n.StartsWith("Left out", StringComparison.Ordinal) && n.Contains("Not recorded"));
     }
 
     [Fact]
@@ -221,7 +263,7 @@ public sealed class CounterMonthOnMonthReportTests
             new(1, "Ice cream: 5L / 2L [new]", null, 1, true, Sep, null, null, [new(ReportProductGroupMemberKind.Item, "ICS024", null)]),
             new(2, "Ice cream- 5L - 2L -new-", null, 2, true, Sep, null, null, [new(ReportProductGroupMemberKind.Item, "ICS003", null)]),
         };
-        var report = CounterMonthOnMonthReportBuilder.Build(Data(), groups, Items, ItemGroups, Warehouses, null, AfterOctober);
+        var report = CounterMonthOnMonthReportBuilder.Build(Data(), groups, Items, ItemGroups, Warehouses, AfterOctober);
 
         using var workbook = new XLWorkbook(new MemoryStream(new ReportExportService().ExportCounterMonthOnMonthToExcel(report)));
 
