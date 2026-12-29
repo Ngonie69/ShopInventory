@@ -1780,6 +1780,23 @@
     font-variant-numeric: tabular-nums;
 }
 
+/* A payment waiting for its proof: the card is alone on the page, with its own actions. */
+.sfm-grid.is-proof {
+    grid-template-columns: minmax(0, 680px);
+}
+
+.sfm-proof-acts {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.sfm-proof-acts .sfm-btn-solid {
+    width: auto;
+    padding: 11px 22px;
+}
+
 /* ── Payment means ──────────────────────────────────────────────────────────
    Cash, transfer or cheque. A segmented control rather than a select: there
    are three, they are the form's main branch, and which one is chosen decides

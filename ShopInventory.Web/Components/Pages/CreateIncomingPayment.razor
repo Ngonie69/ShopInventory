@@ -46,9 +46,18 @@
         <!-- ── Head ───────────────────────────────────────────────────── -->
         <div class="sfm-head">
             <div class="sfm-head-main">
-                <h1>Create incoming payment</h1>
-                <p class="nmb-wide">Records a receipt from a customer &middot; posts directly to SAP Business One</p>
+                @if (awaitingProof is null)
+                {
+                    <h1>Create incoming payment</h1>
+                    <p class="nmb-wide">Records a receipt from a customer &middot; posts directly to SAP Business One</p>
+                }
+                else
+                {
+                    <h1>Attach proof of payment</h1>
+                }
             </div>
+            @if (awaitingProof is null)
+            {
             <div class="sfm-stats nmb-wide">
                 <div class="sfm-stat">
                     <div class="sfm-stat-k">Method</div>
@@ -63,6 +72,7 @@
                     <div class="sfm-stat-v is-total">@TotalPayment.ToString("N2")</div>
                 </div>
             </div>
+            }
         </div>
 
         <!-- ── Alerts ─────────────────────────────────────────────────── -->
@@ -89,9 +99,34 @@
             </div>
         }
 
-        <div class="sfm-grid">
+        @* A payment that exists without its proof takes the page over, so that it cannot be missed, or entered
+           again. The attachment card is the same one throughout: its input holds the file for another try. *@
+        @if (awaitingProof is not null)
+        {
+            <div class="sfm-alert @(isSubmitting ? "is-ok" : "is-err")" role="status">
+                @if (isSubmitting)
+                {
+                    <span class="sfm-spin"></span>
+                    <div class="sfm-alert-bd">@awaitingProof.Name is @(awaitingProof.IsInSap ? "created" : "saved"). Attaching its proof of payment&hellip;</div>
+                }
+                else
+                {
+                    <i class="ph-fill ph-warning-octagon"></i>
+                    <div class="sfm-alert-bd">
+                        <strong>@awaitingProof.Name is @(awaitingProof.IsInSap ? "created" : "saved"), but its proof of payment is not attached.</strong>
+                        @(proofProblem ?? "Choose the file again to attach it.")
+                        @* The reasons for one still in the queue say this themselves: a cancelled one may have to be entered again. *@
+                        @(awaitingProof.IsInSap || proofProblem is null ? "Do not enter the payment again." : "")
+                    </div>
+                }
+            </div>
+        }
+
+        <div class="sfm-grid @(awaitingProof is null ? "" : "is-proof")">
             <div class="sfm-main">
 
+                @if (awaitingProof is null)
+                {
                 <!-- ── Customer ───────────────────────────────────────── -->
                 <section class="sfm-card">
                     <div class="sfm-card-hd">
@@ -366,6 +401,8 @@
                     </div>
                 </section>
 
+                }
+
                 <!-- ── Attachment ─────────────────────────────────────── -->
                 <section class="sfm-card">
                     <div class="sfm-card-hd">
@@ -374,7 +411,7 @@
                         <span class="sfm-spacer"></span>
                         @if (paymentAttachment != null)
                         {
-                            <span class="sfm-tag">Uploaded</span>
+                            <span class="sfm-tag">File chosen</span>
                         }
                     </div>
                     <div class="sfm-card-bd">
@@ -390,7 +427,7 @@
                             @* The label is the drop zone; the input is hidden visually but
                                stays in the tab order, and .sfm-upload:focus-within draws its
                                focus ring. See the sheet. *@
-                            <UploadInput OnChange="OnAttachmentSelected" accept=".pdf,.jpg,.jpeg,.png,.webp" />
+                            <UploadInput OnChange="OnAttachmentSelected" accept=".pdf,.jpg,.jpeg,.png,.webp" disabled="@isSubmitting" />
                             <span class="sfm-upload-i">
                                 <i class="ph @(paymentAttachment != null ? "ph-file-text" : "ph-cloud-arrow-up")"></i>
                             </span>
@@ -409,17 +446,35 @@
                                     <div class="sfm-file-s">@FormatFileSize(paymentAttachment.Size)</div>
                                 </div>
                                 <button type="button" class="sfm-btn-x" title="Remove attachment"
-                                        aria-label="Remove attachment" @onclick="RemoveAttachment">
+                                        aria-label="Remove attachment" @onclick="RemoveAttachment" disabled="@isSubmitting">
                                     <svg viewBox="0 0 256 256" aria-hidden="true" focusable="false">
                                         <path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z" />
                                     </svg>
                                 </button>
                             </div>
                         }
+
+                        @if (awaitingProof is not null)
+                        {
+                            <div class="sfm-proof-acts">
+                                <div class="nmb-actionbar">
+                                    <button type="button" class="sfm-btn sfm-btn-danger" @onclick="LeaveWithoutProof"
+                                            disabled="@isSubmitting">
+                                        Leave without it
+                                    </button>
+                                    <button type="button" class="sfm-btn-solid nmb-cta" @onclick="RetryProof"
+                                            disabled="@(isSubmitting || paymentAttachment is null)">
+                                        @(isSubmitting ? "Attaching…" : "Attach proof")
+                                    </button>
+                                </div>
+                            </div>
+                        }
                     </div>
                 </section>
             </div>
 
+            @if (awaitingProof is null)
+            {
             <!-- ── Aside ──────────────────────────────────────────────── -->
             <aside class="sfm-aside">
                 <div class="sfm-card sfm-total-card">
@@ -506,7 +561,7 @@
                         </div>
                         <div class="sfm-checks-i @(HasAttachment ? "" : "is-no")">
                             <span class="sfm-checks-ic"><i class="ph-fill @(HasAttachment ? "ph-check" : "ph-x")"></i></span>
-                            <span>Attachment uploaded</span>
+                            <span>Attachment chosen</span>
                         </div>
                     </div>
                 </div>
@@ -521,6 +576,7 @@
                     </div>
                 </div>
             </aside>
+            }
         </div>
     </div>
 </div>
@@ -660,7 +716,13 @@ new()
     private List<InvoiceLineModel> invoiceLines = new();
 
     // Attachment (mandatory)
+    private const long MaxAttachmentSize = 20 * 1024 * 1024;
+    private const string AttachmentTooLarge = "Attachment is too large. Maximum size is 20MB";
     private IBrowserFile? paymentAttachment;
+    // Set from the moment a payment exists until its proof is attached. It is kept in the draft, so a page
+    // that reloads in between still asks for the proof.
+    private PaymentAwaitingProof? awaitingProof;
+    private string? proofProblem;
 
     // Validation
     private Dictionary<string, string> validationErrors = new();
@@ -736,6 +798,7 @@ new()
         CreditSum = creditSum,
         CreditVoucherNum = creditVoucherNum,
         ClientRequestId = clientRequestId,
+        AwaitingProof = awaitingProof,
         Lines = invoiceLines.Select(l => new PaymentDraft.Line
         {
             DocEntry = l.DocEntry,
@@ -752,6 +815,14 @@ new()
         }
 
         var draft = restored.State;
+        if (draft.AwaitingProof is not null)
+        {
+            // The form was cleared when that payment was created, so there is nothing else to bring back.
+            awaitingProof = draft.AwaitingProof;
+            StateHasChanged();
+            return;
+        }
+
         docDate = draft.DocDate ?? docDate;
         remarks = draft.Remarks;
         if (!string.IsNullOrWhiteSpace(draft.PaymentMethod) && AllPaymentMethods.ContainsKey(draft.PaymentMethod))
@@ -1014,9 +1085,9 @@ new()
         {
             validationErrors["Attachment"] = "An attachment is required to create a payment";
         }
-        else if (paymentAttachment.Size > 20 * 1024 * 1024)
+        else if (paymentAttachment.Size > MaxAttachmentSize)
         {
-            validationErrors["Attachment"] = "Attachment is too large. Maximum size is 20MB";
+            validationErrors["Attachment"] = AttachmentTooLarge;
         }
 
         // Validate invoice lines
@@ -1043,6 +1114,12 @@ new()
 
     private async Task SubmitPayment()
     {
+        // A second tap that was already on its way when the first one disabled the button.
+        if (isSubmitting)
+        {
+            return;
+        }
+
         errorMessage = null;
         successMessage = null;
 
@@ -1122,37 +1199,30 @@ VoucherNum = creditVoucherNum
             Logger.LogInformation("Creating incoming payment for customer {CardCode}, Total: {Total}",
             cardCode, TotalPayment);
 
-            var (success, message, payment) = await PaymentService.CreatePaymentAsync(request);
+            var (success, message, created) = await PaymentService.CreatePaymentAsync(request);
 
             if (success)
             {
-                // Upload the mandatory attachment
-                if (paymentAttachment != null && payment?.DocEntry > 0)
-                {
-                    try
-                    {
-                        using var attachStream = paymentAttachment.OpenReadStream(maxAllowedSize: 20 * 1024 * 1024);
-                        var (attachSuccess, attachMsg) = await PaymentService.UploadPaymentAttachmentAsync(
-                            payment.DocEntry, attachStream, paymentAttachment.Name, paymentAttachment.ContentType,
-                            $"Payment #{payment.DocNum} attachment");
+                var payment = created?.Payment;
+                awaitingProof = new PaymentAwaitingProof(
+                    payment?.DocEntry ?? 0,
+                    payment?.DocNum ?? 0,
+                    created?.QueueExternalReference,
+                    payment?.CardName ?? selectedBusinessPartner?.CardName ?? cardCode,
+                    payment?.DocTotal ?? TotalPayment);
+                var proof = paymentAttachment;
+                ClearForm();
+                paymentAttachment = proof;
 
-                        if (!attachSuccess)
-                        {
-                            Logger.LogWarning("Payment created but attachment upload failed: {Message}", attachMsg);
-                        }
-                    }
-                    catch (Exception attachEx)
-                    {
-                        Logger.LogError(attachEx, "Error uploading attachment for payment #{DocNum}", payment.DocNum);
-                    }
-                }
-
-                Logger.LogInformation("Incoming payment #{DocNum} (DocEntry: {DocEntry}) created successfully",
-                payment?.DocNum, payment?.DocEntry);
-                successMessage = $"Payment #{payment?.DocNum} created successfully! Total: {payment?.DocTotal:N2}";
+                Logger.LogInformation("Incoming payment #{DocNum} (DocEntry: {DocEntry}, queued as {QueueReference}) created successfully",
+                    payment?.DocNum, payment?.DocEntry, created?.QueueExternalReference);
                 // Audit log: payment created
                 await AuditService.LogAsync(AuditActions.CreatePayment, "Payment", payment?.DocNum.ToString());
-                ClearForm();
+
+                if (await AttachProof())
+                {
+                    successMessage = $"Payment #{payment?.DocNum} created successfully! Total: {payment?.DocTotal:N2}";
+                }
             }
             else
             {
@@ -1192,6 +1262,87 @@ VoucherNum = creditVoucherNum
         {
             isSubmitting = false;
         }
+    }
+
+    /// <summary>Attaches the chosen file to the payment waiting for it. False leaves the page asking for it.</summary>
+    private async Task<bool> AttachProof()
+    {
+        proofProblem = null;
+        StateHasChanged();
+
+        try
+        {
+            if (!awaitingProof!.IsInSap)
+            {
+                (awaitingProof, proofProblem) = await PaymentService.FindQueuedPaymentAsync(awaitingProof);
+            }
+
+            if (proofProblem is null)
+            {
+                using var proof = paymentAttachment!.OpenReadStream(MaxAttachmentSize);
+                var (attached, message) = await PaymentService.UploadPaymentAttachmentAsync(
+                    awaitingProof.DocEntry, proof, paymentAttachment.Name, paymentAttachment.ContentType,
+                    $"Payment #{awaitingProof.DocNum} attachment");
+                proofProblem = attached ? null : message;
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Error attaching the proof of payment to payment #{DocNum}", awaitingProof?.DocNum);
+            proofProblem = "Something went wrong while attaching it.";
+        }
+
+        if (proofProblem is not null)
+        {
+            Logger.LogWarning("Payment #{DocNum} (queued as {QueueReference}) has no proof attached: {Problem}",
+                awaitingProof?.DocNum, awaitingProof?.QueueReference, proofProblem);
+            return false;
+        }
+
+        successMessage = $"{awaitingProof!.Name} now has its proof of payment attached.";
+        awaitingProof = null;
+        paymentAttachment = null;
+        return true;
+    }
+
+    private async Task RetryProof()
+    {
+        if (isSubmitting || awaitingProof is null || paymentAttachment is null)
+        {
+            return;
+        }
+
+        if (paymentAttachment.Size > MaxAttachmentSize)
+        {
+            proofProblem = AttachmentTooLarge + ".";
+            return;
+        }
+
+        isSubmitting = true;
+        try
+        {
+            await AttachProof();
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private async Task LeaveWithoutProof()
+    {
+        if (isSubmitting || awaitingProof is null)
+        {
+            return;
+        }
+
+        var payment = awaitingProof;
+        awaitingProof = null;
+        paymentAttachment = null;
+        errorMessage = $"{payment.Name} was left without its proof of payment.";
+        await AuditService.LogAsync(AuditActions.CreatePayment, "Payment",
+            payment.IsInSap ? payment.DocNum.ToString() : payment.QueueReference,
+            "Left without its proof of payment", false, proofProblem);
     }
 
     private void ClearForm()
@@ -1269,11 +1420,13 @@ VoucherNum = creditVoucherNum
         public decimal CreditSum { get; set; }
         public string? CreditVoucherNum { get; set; }
         public string? ClientRequestId { get; set; }
+        public PaymentAwaitingProof? AwaitingProof { get; set; }
         public List<Line>? Lines { get; set; } = new();
 
         [System.Text.Json.Serialization.JsonIgnore]
         public bool IsEmpty =>
-            string.IsNullOrWhiteSpace(CardCode)
+            AwaitingProof is null
+            && string.IsNullOrWhiteSpace(CardCode)
             && string.IsNullOrWhiteSpace(SearchTerm)
             && CashSum == 0 && TransferSum == 0 && CheckSum == 0 && CreditSum == 0
             && (Lines is null || Lines.Count == 0)
