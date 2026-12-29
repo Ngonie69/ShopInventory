@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using ErrorOr;
 using ShopInventory.Common.Errors;
+using ShopInventory.Common.Sales;
 using ShopInventory.Common.Sap;
 using ShopInventory.Features.CreditNotes;
 using ShopInventory.Models;
@@ -134,7 +135,9 @@ internal static class CreditNoteInvoiceRoom
         // A memo the platform has already filed is in its figure; counting it again would refuse a credit
         // that fits. One it has not is added, as the platform adds it when it fiscalises a SAP memo.
         var filed = standing.Credits.Select(credit => credit.SapDocNum).OfType<int>().ToHashSet();
-        var notYetFiled = earlier.Where(memo => !filed.Contains(memo.DocNum)).ToList();
+        var notYetFiled = earlier
+            .Where(memo => !filed.Contains(memo.DocNum) && !(standing.IsConsole && IsMemoOfAFiledCredit(memo)))
+            .ToList();
 
         return new Room(invoice, notYetFiled, namedOverCopiedLines, standing);
     }
@@ -382,6 +385,18 @@ ORDER BY T1."DocEntry"
 
     private static string Money(Room room, decimal amount) => $"{room.Currency} {amount.ToString("N2", CultureInfo.InvariantCulture)}";
 
+    /// <summary>
+    /// Whether this is the SAP memo of a credit raised at a till, van or vending machine. That credit is filed
+    /// with ZIMRA first, under the number the memo carries in Customer Ref. No., and only a filed one is posted
+    /// to SAP (<c>DesktopCreditSapPoster</c>), so the platform's total for its own receipt holds it already.
+    /// </summary>
+    /// <remarks>
+    /// Told by the number and not by finding it among <see cref="PlatformCreditStanding.Credits"/>: the total
+    /// counts credits filed on every device, while the list names only those on the receipt's own.
+    /// </remarks>
+    private static bool IsMemoOfAFiledCredit(SAPCreditNote memo) =>
+        memo.NumAtCard?.Trim().StartsWith(DesktopCreditNoteNumber.FiledPrefix, StringComparison.OrdinalIgnoreCase) == true;
+
     /// <summary>Asks the platform; any failure becomes the note the drawer shows, never a refusal of its own.</summary>
     private static async Task<(PlatformCreditStanding? Standing, string? Note)> TryReadPlatformAsync(
         IPlatformCreditStanding platform,
@@ -391,7 +406,8 @@ ORDER BY T1."DocEntry"
     {
         try
         {
-            var standing = await platform.ReadAsync(invoice.DocNum.ToString(CultureInfo.InvariantCulture), cancellationToken);
+            var standing = await platform.ReadAsync(
+                invoice.DocNum.ToString(CultureInfo.InvariantCulture), invoice.U_Van_saleorder, cancellationToken);
             return standing switch
             {
                 null => (null, null),

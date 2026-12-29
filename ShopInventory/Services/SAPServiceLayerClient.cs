@@ -2649,8 +2649,9 @@ public partial class SAPServiceLayerClient : ISAPServiceLayerClient
         // A handful at most — one per numbering series — so one page of 50 holds them all.
         const int pageSize = 50;
         var response = await ReadSapJsonAsync<SAPResponse<Invoice>>(
-            // DocDate and DocTotal for the credit memo approval guard, which weighs a memo against the invoice it names.
-            $"Invoices?$filter=DocNum eq {docNum}&$select=DocEntry,DocNum,DocDate,CardCode,CardName,DocTotal,DocTotalFc,DocCurrency,Cancelled,CancelStatus,Comments&$top={pageSize}",
+            // DocDate and DocTotal for the credit memo approval guard, which weighs a memo against the invoice it names,
+            // and U_Van_saleorder because a till, van or vending sale's receipt is filed under that and not the DocNum.
+            $"Invoices?$filter=DocNum eq {docNum}&$select=DocEntry,DocNum,DocDate,CardCode,CardName,DocTotal,DocTotalFc,DocCurrency,Cancelled,CancelStatus,Comments,U_Van_saleorder&$top={pageSize}",
             $"read invoices with DocNum {docNum}",
             cancellationToken,
             pageSize);

@@ -16,10 +16,17 @@ namespace ShopInventory.Features.CreditNoteApprovals;
 public interface IPlatformCreditStanding
 {
     /// <summary>
-    /// The standing of the invoice filed as <paramref name="invoiceNo"/>, or null when this app does not
-    /// fiscalise through the platform, so there is nothing to ask. Throws when the platform cannot be asked.
+    /// The standing of the receipt a credit memo against this SAP invoice is filed against, or null when this
+    /// app does not fiscalise through the platform, so there is nothing to ask. Throws when the platform cannot
+    /// be asked.
     /// </summary>
-    Task<PlatformCreditStanding?> ReadAsync(string invoiceNo, CancellationToken cancellationToken);
+    /// <param name="invoiceNo">The invoice's SAP DocNum.</param>
+    /// <param name="saleReference">
+    /// The invoice's own <c>U_Van_saleorder</c>. A till, van or vending sale is fiscalised under it before SAP
+    /// has the invoice, so the platform holds nothing under the DocNum.
+    /// </param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    Task<PlatformCreditStanding?> ReadAsync(string invoiceNo, string? saleReference, CancellationToken cancellationToken);
 }
 
 /// <param name="Origin">Console (the platform filed it), Legacy (a registered REVMax invoice), NotFound, or Ambiguous.</param>
@@ -41,6 +48,9 @@ public sealed record PlatformCreditStanding(
     /// <summary>Whether the platform holds the original, so its figure is the one ZIMRA will be asked about.</summary>
     public bool Found => Origin is ConsoleOrigin or LegacyOrigin;
 
+    /// <summary>Whether the platform filed the original itself.</summary>
+    public bool IsConsole => Origin == ConsoleOrigin;
+
     public bool IsLegacy => Origin == LegacyOrigin;
 }
 
@@ -49,11 +59,18 @@ public sealed record PlatformCreditStanding(
 public sealed record PlatformCredit(string DocumentNo, int? SapDocNum, decimal Amount, bool FiledByRevMax);
 
 /// <summary>Asks the platform's <c>GET /api/receipts/credit-standing</c>.</summary>
+/// <remarks>
+/// The endpoint finds a receipt by the number it was filed under and never reads SAP, so the sale reference is
+/// this side's to send. The order is the one the platform picks a SAP credit memo's original in
+/// (<c>SapCreditNoteLinkResolver</c>, Fiscalisation #506): a receipt it filed under the DocNum, else one it filed
+/// under the sale's reference, else the invoice REVMax filed under the DocNum. A sale both of them filed is
+/// therefore weighed against the platform's receipt, the one the memo will be filed against.
+/// </remarks>
 internal sealed class PlatformCreditStandingReader(
     IFiscalisationApiClient client,
     IOptions<FiscalisationSettings> settings) : IPlatformCreditStanding
 {
-    public async Task<PlatformCreditStanding?> ReadAsync(string invoiceNo, CancellationToken cancellationToken)
+    public async Task<PlatformCreditStanding?> ReadAsync(string invoiceNo, string? saleReference, CancellationToken cancellationToken)
     {
         var current = settings.Value;
         if (!current.Enabled || string.IsNullOrWhiteSpace(invoiceNo))
@@ -61,6 +78,18 @@ internal sealed class PlatformCreditStandingReader(
             return null;
         }
 
+        var underDocNum = await AskAsync(invoiceNo, cancellationToken);
+        if (underDocNum.IsConsole || string.IsNullOrWhiteSpace(saleReference))
+        {
+            return underDocNum;
+        }
+
+        var underReference = await AskAsync(current.BuildPreSapInvoiceNo(saleReference), cancellationToken);
+        return underReference.IsConsole ? underReference : underDocNum;
+    }
+
+    private async Task<PlatformCreditStanding> AskAsync(string invoiceNo, CancellationToken cancellationToken)
+    {
         var response = await client.GetCreditStandingAsync(invoiceNo, cancellationToken);
 
         return new PlatformCreditStanding(

@@ -146,6 +146,26 @@ public class SapCustomerFanOutTests
         Assert.Equal("KEF-FAC-20260930-ABC", Assert.Single(invoices).U_Van_saleorder);
     }
 
+    /// <summary>
+    /// The credit note approvals weigh a draft against the invoice its Customer Ref. No. names, which is this
+    /// read, and ask the fiscal platform what it holds for it. A van or till sale is filed there under
+    /// U_Van_saleorder, so without the field the platform reads as holding nothing.
+    /// </summary>
+    [Fact]
+    public async Task An_invoice_found_by_its_number_carries_the_sale_it_was_posted_for()
+    {
+        var sap = new QueryRecorder
+        {
+            InvoiceRows = { new { DocEntry = 2394292, DocNum = 849538, CardCode = "VAN009", U_Van_saleorder = "VAN009-INV-20261225-EE6C42" } }
+        };
+
+        var invoices = await CreateClient(sap).GetInvoiceHeadersByDocNumAsync(849538);
+
+        var select = Uri.UnescapeDataString(Assert.Single(sap.Urls)).Split("$select=")[1].Split('&')[0];
+        Assert.Contains("U_Van_saleorder", select.Split(','));
+        Assert.Equal("VAN009-INV-20261225-EE6C42", Assert.Single(invoices).U_Van_saleorder);
+    }
+
     private static SAPServiceLayerClient CreateClient(QueryRecorder sap)
     {
         var httpClient = new HttpClient(sap) { BaseAddress = new Uri("https://sap.invalid/b1s/v1/") };

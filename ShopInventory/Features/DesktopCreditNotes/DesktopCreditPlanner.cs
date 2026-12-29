@@ -1,3 +1,4 @@
+using ShopInventory.Common.Sales;
 using ShopInventory.Services.Fiscalisation;
 
 namespace ShopInventory.Features.DesktopCreditNotes;
@@ -51,7 +52,7 @@ public static class DesktopCreditPlanner
         return new DesktopCreditPlan(source, request.Lines.OrderBy(l => l.LineNo).ToList(),
             new SubmitReceiptApiRequest
             {
-                InvoiceNo = $"DCN-{request.RequestKey}", ReceiptType = ReceiptType.CreditNote,
+                InvoiceNo = $"{DesktopCreditNoteNumber.FiledPrefix}{request.RequestKey}", ReceiptType = ReceiptType.CreditNote,
                 Currency = source.Currency, ReceiptDate = now, TaxInclusive = true,
                 PaymentType = MoneyType.Credit, PaymentAmount = -amount, Lines = lines,
                 ReceiptNotes = notes, ReceiptPrintForm = ReceiptPrintForm.InvoiceA4,
