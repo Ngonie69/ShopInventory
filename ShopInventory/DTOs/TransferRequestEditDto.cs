@@ -4,7 +4,8 @@ namespace ShopInventory.DTOs;
 
 /// <summary>
 /// A proposed change to an SAP transfer request: quantities may be adjusted, lines dropped or added,
-/// and either warehouse reassigned. The lines listed are what the request should be left with.
+/// either warehouse reassigned, and the due date and comments changed. The lines listed are what the
+/// request should be left with.
 /// </summary>
 public class EditTransferRequestDto
 {
@@ -25,6 +26,19 @@ public class EditTransferRequestDto
     /// </summary>
     [MaxLength(50)]
     public string? ToWarehouse { get; set; }
+
+    /// <summary>
+    /// The date the stock is needed by, as yyyy-MM-dd. Omit or leave blank to keep the request's own.
+    /// It cannot be before the date the request was raised.
+    /// </summary>
+    public string? DueDate { get; set; }
+
+    /// <summary>
+    /// What the comments should say. Omit to keep the request's own; send empty to clear them. The
+    /// requester's name and email, which SAP keeps in the same field, are carried over and are not
+    /// part of this: it replaces <see cref="InventoryTransferRequestDto.CommentText"/>.
+    /// </summary>
+    public string? Comments { get; set; }
 
     /// <summary>Why the change is being made. Shown to the approver when the edit is held.</summary>
     public string? Reason { get; set; }
@@ -97,6 +111,12 @@ public class PendingTransferRequestEditDto
 
     /// <summary>The destination warehouse the change would move the request to, when it reassigns one.</summary>
     public string? ProposedToWarehouse { get; set; }
+
+    /// <summary>The due date the change would give the request, when it changes it.</summary>
+    public DateOnly? ProposedDueDate { get; set; }
+
+    /// <summary>What the change would make the comments say, when it changes them. Empty clears them.</summary>
+    public string? ProposedComments { get; set; }
 
     /// <summary>AwaitingApproval, Rejected, Applied, ApplyFailed or Cancelled.</summary>
     public string Status { get; set; } = string.Empty;

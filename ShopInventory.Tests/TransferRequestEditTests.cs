@@ -520,6 +520,129 @@ public sealed class TransferRequestEditTests : IDisposable
         Assert.Equal(new TransferRequestLineChange(null, "ITEM-9", 3m, "CORMACH", "KEFBYC"), sap.LastLines![1]);
     }
 
+    // ── Due date and comments ───────────────────────────
+
+    private const string Stored = "Requester: Tendai Moyo | Email: tendai@example.test | Weekend cover";
+
+    [Fact]
+    public async Task The_due_date_and_comments_change_and_the_requester_stays()
+    {
+        // SAP has no requester fields here. The approval process reads them back out of the comments,
+        // so losing them would lose track of who may not approve the request.
+        var user = await AddUserAsync(ApplicationRoles.DepotController, "CORMACH");
+        var sap = new RecordingSapClient(Raised(Document(("ITEM-1", 10m))));
+
+        var result = await Handler(sap).Handle(
+            Edit(user.Id, lines: [Keep(0, 10m)], dueDate: "2027-01-20", comments: " Needed for the long weekend "), default);
+
+        Assert.False(result.IsError, result.IsError ? result.FirstError.Description : null);
+        Assert.Equal(new DateOnly(2027, 1, 20), sap.LastDueDate);
+        Assert.Equal(
+            "Requester: Tendai Moyo | Email: tendai@example.test | Needed for the long weekend", sap.LastComments);
+    }
+
+    [Fact]
+    public async Task What_was_not_sent_or_did_not_change_is_not_written()
+    {
+        var user = await AddUserAsync(ApplicationRoles.DepotController, "CORMACH");
+        var sap = new RecordingSapClient(Raised(Document(("ITEM-1", 10m))));
+
+        await Handler(sap).Handle(Edit(user.Id, lines: [Keep(0, 6m)]), default);
+        Assert.Equal((1, null, null), (sap.Updates, sap.LastDueDate, sap.LastComments));
+
+        await Handler(sap).Handle(
+            Edit(user.Id, lines: [Keep(0, 6m)], dueDate: "2027-01-10", comments: "Weekend cover"), default);
+        Assert.Equal((2, null, null), (sap.Updates, sap.LastDueDate, sap.LastComments));
+
+        // On their own, the values the request already has are no change at all.
+        var nothing = await Handler(sap).Handle(
+            Edit(user.Id, lines: [Keep(0, 10m)], dueDate: "2027-01-10", comments: "Weekend cover"), default);
+        Assert.True(nothing.IsError);
+        Assert.Equal(2, sap.Updates);
+    }
+
+    [Fact]
+    public async Task Empty_comments_clear_the_words_and_keep_the_requester()
+    {
+        var user = await AddUserAsync(ApplicationRoles.DepotController, "CORMACH");
+        var sap = new RecordingSapClient(Raised(Document(("ITEM-1", 10m))));
+
+        var result = await Handler(sap).Handle(Edit(user.Id, lines: [Keep(0, 10m)], comments: ""), default);
+
+        Assert.False(result.IsError);
+        Assert.Equal("Requester: Tendai Moyo | Email: tendai@example.test", sap.LastComments);
+    }
+
+    [Theory]
+    [InlineData("2027-01-04", null, "before 5 Jan 2027")]
+    [InlineData("20 January", null, "yyyy-MM-dd")]
+    [InlineData("01/02/2027", null, "yyyy-MM-dd")]
+    [InlineData(null, "ok | Email: someone.else@example.test", "cannot name a requester")]
+    [InlineData(null, "requester: Someone Else", "cannot name a requester")]
+    public async Task A_due_date_or_comments_that_cannot_stand_are_refused(string? dueDate, string? comments, string says)
+    {
+        var user = await AddUserAsync(ApplicationRoles.DepotController, "CORMACH");
+        var sap = new RecordingSapClient(Raised(Document(("ITEM-1", 10m))));
+
+        var result = await Handler(sap).Handle(
+            Edit(user.Id, lines: [Keep(0, 6m)], dueDate: dueDate, comments: comments), default);
+
+        Assert.True(result.IsError);
+        Assert.Contains(says, result.FirstError.Description);
+        Assert.Equal(0, sap.Updates);
+    }
+
+    [Fact]
+    public async Task Comments_longer_than_SAP_keeps_are_refused_counting_the_requester()
+    {
+        // SAP keeps 254 characters. Cutting the end off would lose words without saying so.
+        var user = await AddUserAsync(ApplicationRoles.DepotController, "CORMACH");
+        var sap = new RecordingSapClient(Raised(Document(("ITEM-1", 10m))));
+        var room = 254 - "Requester: Tendai Moyo | Email: tendai@example.test | ".Length;
+
+        var over = await Handler(sap).Handle(
+            Edit(user.Id, lines: [Keep(0, 10m)], comments: new string('x', room + 1)), default);
+        var fits = await Handler(sap).Handle(
+            Edit(user.Id, lines: [Keep(0, 10m)], comments: new string('x', room)), default);
+
+        Assert.Contains("1 character too long", over.FirstError.Description);
+        Assert.False(fits.IsError);
+        Assert.Equal(254, sap.LastComments!.Length);
+    }
+
+    [Fact]
+    public async Task A_held_change_carries_the_due_date_and_comments_to_SAP_once_approved()
+    {
+        var proposer = await AddUserAsync(ApplicationRoles.DepotController, "KEFBYC");
+        var document = Raised(Document(("ITEM-1", 10m)));
+        var sap = new RecordingSapClient(document);
+
+        var result = await Handler(sap).Handle(
+            Edit(proposer.Id, lines: [Keep(0, 10m)], dueDate: "2027-01-20", comments: "Now for Monday"), default);
+
+        Assert.True(result.Value.RequiresApproval);
+        Assert.Equal(new DateOnly(2027, 1, 20), result.Value.PendingEdit!.ProposedDueDate);
+        Assert.Equal("Now for Monday", result.Value.PendingEdit.ProposedComments);
+        Assert.Equal(0, sap.Updates);
+
+        var held = await _context.PendingTransferRequestEdits.AsTracking().SingleAsync();
+        var applied = await Applier(sap).ApplyAsync(held, proposer.Id, default);
+
+        Assert.False(applied.IsError, applied.IsError ? applied.FirstError.Description : null);
+        Assert.Equal(new DateOnly(2027, 1, 20), sap.LastDueDate);
+        Assert.Equal("Requester: Tendai Moyo | Email: tendai@example.test | Now for Monday", sap.LastComments);
+    }
+
+    [Fact]
+    public void Comments_with_no_requester_are_all_the_persons_own()
+    {
+        Assert.Equal("Top shelf | bottom shelf", TransferRequestComments.TextOf(" Top shelf | bottom shelf "));
+        Assert.Equal("Weekend cover", TransferRequestComments.TextOf(Stored));
+        Assert.Equal("", TransferRequestComments.TextOf(null));
+        Assert.Equal("New words", TransferRequestComments.WithText(null, "New words"));
+        Assert.Equal(Stored, TransferRequestComments.Build("Tendai Moyo", "tendai@example.test", "Weekend cover"));
+    }
+
     // ── Approval routing for held changes ───────────────
 
     [Fact]
@@ -617,6 +740,15 @@ public sealed class TransferRequestEditTests : IDisposable
             .ToList()
     };
 
+    /// <summary>The request with its dates and comments, the dates as SAP answers with them.</summary>
+    private static InventoryTransferRequest Raised(InventoryTransferRequest document)
+    {
+        document.DocDate = "2027-01-05T00:00:00Z";
+        document.DueDate = "2027-01-10T00:00:00Z";
+        document.Comments = Stored;
+        return document;
+    }
+
     private static PendingTransferRequestEditEntity HeldEdit(Guid proposerId) => new()
     {
         RequestDocEntry = 501,
@@ -658,13 +790,17 @@ public sealed class TransferRequestEditTests : IDisposable
         Guid userId,
         string? fromWarehouse = null,
         string? toWarehouse = null,
-        List<EditTransferRequestLineDto>? lines = null) =>
+        List<EditTransferRequestLineDto>? lines = null,
+        string? dueDate = null,
+        string? comments = null) =>
         new(501,
             new EditTransferRequestDto
             {
                 Lines = lines ?? [Keep(0, 6m)],
                 FromWarehouse = fromWarehouse,
                 ToWarehouse = toWarehouse,
+                DueDate = dueDate,
+                Comments = comments,
                 Reason = "Depot out of stock"
             },
             userId);
@@ -692,6 +828,8 @@ public sealed class TransferRequestEditTests : IDisposable
         public int Updates { get; private set; }
         public string? LastFromWarehouse { get; private set; }
         public string? LastToWarehouse { get; private set; }
+        public DateOnly? LastDueDate { get; private set; }
+        public string? LastComments { get; private set; }
         public IReadOnlyList<TransferRequestLineChange>? LastLines { get; private set; }
 
         public ISAPServiceLayerClient AsClient() =>
@@ -700,17 +838,21 @@ public sealed class TransferRequestEditTests : IDisposable
                 nameof(ISAPServiceLayerClient.GetInventoryTransferRequestByDocEntryAsync) =>
                     (object)Task.FromResult<InventoryTransferRequest?>(document),
                 nameof(ISAPServiceLayerClient.UpdateInventoryTransferRequestAsync) =>
-                    Update((IReadOnlyList<TransferRequestLineChange>)args![1]!, (string?)args[2], (string?)args[3]),
+                    Update((IReadOnlyList<TransferRequestLineChange>)args![1]!, (string?)args[2], (string?)args[3],
+                        (DateOnly?)args[4], (string?)args[5]),
                 _ => throw new InvalidOperationException($"Unexpected SAP call: {method.Name}")
             });
 
         private Task<InventoryTransferRequest> Update(
-            IReadOnlyList<TransferRequestLineChange> lines, string? fromWarehouse, string? toWarehouse)
+            IReadOnlyList<TransferRequestLineChange> lines, string? fromWarehouse, string? toWarehouse,
+            DateOnly? dueDate, string? comments)
         {
             Updates++;
             LastLines = lines;
             LastFromWarehouse = fromWarehouse;
             LastToWarehouse = toWarehouse;
+            LastDueDate = dueDate;
+            LastComments = comments;
             return Task.FromResult(document);
         }
     }

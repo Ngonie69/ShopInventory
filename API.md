@@ -1867,12 +1867,12 @@ provider's webhook configuration at. `/refund` is the one route on this controll
 | POST | `/api/InventoryTransfer/pending/{id}/cancel` | Cancel a held transfer |
 | GET | `/api/InventoryTransfer/pending/{id}/stock-check` | Measure a held transfer's lines against the depot's stock now |
 | POST | `/api/InventoryTransfer/pending/{id}/post-in-stock` | Post only the lines in stock, leaving the short ones out |
-| PUT | `/api/InventoryTransfer/pending/{id}/lines` | Change, take out or add lines of an approved transfer before it posts |
+| PUT | `/api/InventoryTransfer/pending/{id}/lines` | Change, take out or add lines of a transfer awaiting approval, or approved and not yet posted |
 | POST | `/api/InventoryTransfer/pending/{id}/withdraw` | Withdraw an approved transfer that failed to post |
 | POST | `/api/InventoryTransfer/pending/{id}/record-sap-document` | Record a transfer found in SAP after a timed-out post |
 | POST | `/api/InventoryTransfer/request` | Raise a transfer request — ask a warehouse for stock |
 | GET | `/api/InventoryTransfer/requests` | List transfer requests, newest first (`page`, `pageSize`, `status`; `fromWarehouse` and `toWarehouse` keep requests whose header names that warehouse at that end) |
-| PATCH | `/api/InventoryTransfer/request/{docEntry}` | Change an open request's lines and warehouses. Admin, StockController, WashBay, DepotController, ShopStock, Manager |
+| PATCH | `/api/InventoryTransfer/request/{docEntry}` | Change an open request's lines, warehouses, due date and comments. Admin, StockController, WashBay, DepotController, ShopStock, Manager |
 | POST | `/api/InventoryTransfer/request/{docEntry}/convert` | Authorize a request and generate the SAP transfer. Admin, StockController, WashBay, DepotController, ShopStock |
 | GET | `/api/InventoryTransfer/request/{docEntry}/stock` | The source warehouse's live stock of each item on a request, and which lines it cannot fill (`fromWarehouse`, `item`). Admin, StockController, WashBay, DepotController, ShopStock, Manager |
 | POST | `/api/InventoryTransfer/request/{docEntry}/close` | Close a request in SAP without converting it. Admin, StockController, WashBay, DepotController, ShopStock |
@@ -2039,23 +2039,42 @@ repeat returns the existing held transfer rather than opening a second approval.
 |--------|----------|-------------|
 | GET | `/api/InventoryTransfer/pending` | List held transfers. `status` (default `AwaitingApproval`, or `all`), `warehouseCode`, `mineOnly`, `page`, `pageSize` |
 | GET | `/api/InventoryTransfer/pending/{id}` | Held transfer with lines and per-stage approval progress |
-| POST | `/api/InventoryTransfer/pending/{id}/decision` | Approve or reject. Admin, StockController, WashBay, DepotController, ShopStock, Manager. The person who raised the transfer, or who sent it back by raising its lines, cannot approve it (403 `InventoryTransfer.SelfApprovalNotAllowed`); they may reject it |
+| POST | `/api/InventoryTransfer/pending/{id}/decision` | Approve or reject. Admin, StockController, WashBay, DepotController, ShopStock, Manager. The person who raised the transfer, or who sent it back by raising its lines, cannot approve it (403 `InventoryTransfer.SelfApprovalNotAllowed`); they may reject it. Send the held transfer's `linesVersion` to have the decision refused (409 `InventoryTransfer.LinesChangedSinceOpened`) if its lines have changed since you read them |
 | POST | `/api/InventoryTransfer/pending/{id}/post` | Retry the SAP post after a `PostFailed`. Any attempt after the first looks the transfer up in SAP by its draft number (`U_OrderNumber`) and records the document it finds instead of posting again. A failed lookup posts nothing. A timeout recorded before posts carried the draft number is refused with 409 `InventoryTransfer.PostOutcomeUnsearchable`: record its number or withdraw it. For a **factory** transfer (`transferType: "Factory"`) it is the next step through SAP's approval, also allowed at `HeldInSap`: it sends the transfer to SAP as a draft (or posts it where no SAP template covers the route), reports where the draft stands, and adds it once SAP has approved it. `status` in the answer says where it now is; `transfer` is set once it is in SAP |
 | POST | `/api/InventoryTransfer/pending/{id}/cancel` | Withdraw. Submitter or Admin only, while `AwaitingApproval` |
 | GET | `/api/InventoryTransfer/pending/{id}/stock-check` | Each line against the source warehouse now: `InStock`, `Short` (with the available figure) or `Unread` |
 | POST | `/api/InventoryTransfer/pending/{id}/post-in-stock` | Post the lines the depot can fill from an `Approved`/`PostFailed` transfer; short lines are left out and kept in `DroppedLinesJson`. Refused after a timed-out post until SAP is checked |
-| PUT | `/api/InventoryTransfer/pending/{id}/lines` | `{ "lines": [{ "lineNum", "quantity" }], "addedLines": [{ "itemCode", "quantity", "uoMCode"? }], "reason"? }`. Change an `Approved`/`PostFailed` transfer before it posts: a quantity may go up or down, `0` takes a line out, at least one line stays, and items not already on a kept line can be added. Lowering or taking out lines keeps the approval and leaves it `Approved` for **post**. Raising a line, or adding an item beyond what the transfer was approved with, clears every decision and sends it back to `AwaitingApproval`; the approvers are notified again, and the editor cannot approve it. Every change is audited with the reason. A raised line loses its batch selection, which the post picks again; a serial-numbered line can only be taken out. Clears the failure. Refused after a timed-out post until SAP is checked, and while a post is running |
+| PUT | `/api/InventoryTransfer/pending/{id}/lines` | `{ "lines": [{ "lineNum", "quantity" }], "addedLines": [{ "itemCode", "quantity", "uoMCode"? }], "reason"?, "linesVersion"? }`. Change an `AwaitingApproval`, `Approved` or `PostFailed` transfer before it posts: a quantity may go up or down, `0` takes a line out, at least one line stays, and items not already on a kept line can be added. Lowering or taking out lines keeps the approval and leaves it `Approved` for **post**. Raising a line, or adding an item beyond what the transfer was approved with, clears every decision and sends it back to `AwaitingApproval`; the approvers are notified again, and the editor cannot approve it. Every change is audited with the reason. A raised line loses its batch selection, which the post picks again; a serial-numbered line can only be taken out. Clears the failure. Refused after a timed-out post until SAP is checked, and while a post is running. See [Changing a transfer that is waiting for approval](#changing-a-transfer-that-is-waiting-for-approval) |
 | POST | `/api/InventoryTransfer/pending/{id}/withdraw` | `{ "reason" }`. Close a `PostFailed` transfer instead of retrying it; the approval time is kept |
 | POST | `/api/InventoryTransfer/pending/{id}/record-sap-document` | `{ "sapDocNum" }`. Close a transfer against the document SAP created when its post timed out; the number is checked against SAP first |
 
 **Decision body:**
 
 ```json
-{ "decision": "Approved", "stageId": null, "remarks": "Confirmed against stock count" }
+{ "decision": "Approved", "stageId": null, "remarks": "Confirmed against stock count", "linesVersion": "9F2C41D07A3BE655" }
 ```
 
 `decision` is `Approved` or `NotApproved`. Omit `stageId` to let the API pick the caller's pending
 stage. `POST /api/approval-process/transfers/{id}/decision` is an equivalent route.
+
+##### Changing a transfer that is waiting for approval
+
+`PUT /api/InventoryTransfer/pending/{id}/lines` works on an `AwaitingApproval` transfer as well as an
+approved one.
+
+- **Who.** The person who raised it, whatever warehouse it draws on, and anyone who runs its source
+  warehouse. Only the person who raised it or an administrator may ask for more: raise a quantity, add an
+  item, or take out the last line of one of its warehouses. Anyone else gets 403
+  `InventoryTransfer.LineIncreaseNotAllowed`, and may still lower a quantity or take a line out.
+- **Asking for less** keeps every approval given so far, and the transfer goes on waiting.
+- **Asking for more** clears every decision and asks the approvers again. An administrator's change does not
+  approve a waiting transfer, though it does keep an approved one approved.
+
+Each held transfer carries `canCurrentUserEditLines` and `canCurrentUserAskForMore` for the caller, and
+`linesVersion`, which changes whenever its lines do. Send `linesVersion` back with a decision or a change and
+either is refused with 409 `InventoryTransfer.LinesChangedSinceOpened` if somebody changed the lines in
+between; leave it out and it applies to whatever is there. A decision and a change at the same moment give one
+of them 409 `InventoryTransfer.PendingTransferBusy`.
 
 **Statuses:** `AwaitingApproval` → `Approved` → `Posted`, or `Rejected` / `Cancelled`.
 `PostFailed` means the approval stands but SAP rejected the post; `lastError` explains why and the
@@ -2087,9 +2106,17 @@ the new ones when the change moves it. An item already on a kept line cannot be 
   "lines": [{ "lineNum": 0, "quantity": 6 }, { "lineNum": null, "itemCode": "YOG143", "quantity": 12 }],
   "fromWarehouse": "WH02",
   "toWarehouse": null,
+  "dueDate": "2027-01-20",
+  "comments": "Needed for the long weekend",
   "reason": "WH01 cannot cover this"
 }
 ```
+
+`dueDate` (`yyyy-MM-dd`) and `comments` are optional. Leave either out to keep the request's own; an empty
+`comments` clears it. The due date cannot be before the day the request was raised. SAP keeps the requester's
+name and email in the same field as the comments, so `comments` replaces only what the request returns as
+`commentText`: the requester's details are carried over, count towards SAP's 254 characters, and cannot be
+typed in. Any of these that cannot stand returns `400`.
 
 The SAP write sends `B1S-ReplaceCollectionsOnPatch: true`. Without it the Service Layer merges the
 lines it is sent into the document and keeps the rest, so a removed line stayed on the request.
@@ -2101,8 +2128,8 @@ from a warehouse to itself returns `400`.
 
 Callers assigned the request's source warehouse write straight to SAP (`200`). Anyone else has the
 change held for approval (`202`, `requiresApproval: true`) and it reaches SAP only on the final
-approval — the held record carries `proposedFromWarehouse` / `proposedToWarehouse` so the approver
-sees the move. One held change per request; a second returns `409`
+approval — the held record carries `proposedFromWarehouse` / `proposedToWarehouse`, `proposedDueDate` and
+`proposedComments` so the approver sees what would change. One held change per request; a second returns `409`
 `InventoryTransfer.TransferRequestEditInFlight`.
 
 #### Checking a request's stock before converting it

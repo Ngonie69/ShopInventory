@@ -165,7 +165,29 @@ public static partial class Errors
         public static Error LineEditNotAllowed(string status) =>
             Error.Conflict(
                 "InventoryTransfer.LineEditNotAllowed",
-                $"Only an approved transfer that has not reached SAP can have its lines changed; this one is {status}.");
+                $"Only a transfer waiting for approval, or approved and not yet in SAP, can have its lines changed; this one is {status}.");
+
+        /// <summary>
+        /// Someone who did not raise the transfer asked for more of it while it waits. They may be one of
+        /// its approvers, and asking for more would make them unable to approve it.
+        /// </summary>
+        public static readonly Error LineIncreaseNotAllowed =
+            Error.Forbidden(
+                "InventoryTransfer.LineIncreaseNotAllowed",
+                "While a transfer waits for approval, only the person who raised it or an administrator can ask for more " +
+                "stock, add an item, or drop one of its warehouses. You can lower a quantity or take a line out.");
+
+        /// <summary>The lines are not the ones the person was shown when they decided on, or changed, them.</summary>
+        public static readonly Error LinesChangedSinceOpened =
+            Error.Conflict(
+                "InventoryTransfer.LinesChangedSinceOpened",
+                "The lines of this transfer changed after you opened it, so nothing was recorded. Check them and try again.");
+
+        /// <summary>A decision and a line change on the same waiting transfer, at the same moment.</summary>
+        public static readonly Error PendingTransferBusy =
+            Error.Conflict(
+                "InventoryTransfer.PendingTransferBusy",
+                "Someone else is changing or deciding this transfer right now. Refresh and try again.");
 
         public static Error SapTransferNotFound(int docNum, string toWarehouse) =>
             Error.NotFound(

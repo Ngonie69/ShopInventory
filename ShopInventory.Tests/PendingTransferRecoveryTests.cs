@@ -478,12 +478,12 @@ public sealed class PendingTransferRecoveryTests : IDisposable
         Assert.Contains("Fractional quantities are only allowed for KG items", result.FirstError.Description);
     }
 
+    // One still waiting for approval can be changed too: see WaitingTransferEditTests.
     [Theory]
-    [InlineData(PendingInventoryTransferStatuses.AwaitingApproval)]
     [InlineData(PendingInventoryTransferStatuses.Posted)]
     [InlineData(PendingInventoryTransferStatuses.Cancelled)]
     [InlineData(PendingInventoryTransferStatuses.Rejected)]
-    public async Task Only_an_approved_unposted_transfer_can_be_edited(string status)
+    public async Task A_transfer_that_is_finished_with_cannot_be_edited(string status)
     {
         var pending = await GivenFailedTransferAsync(("YOG144", 720));
         await SetStatusAsync(pending.Id, status);

@@ -24,6 +24,12 @@ public sealed class DecidePendingTransferHandler(
     ILogger<DecidePendingTransferHandler> logger)
     : IRequestHandler<DecidePendingTransferCommand, ErrorOr<PendingInventoryTransferDecisionResponseDto>>
 {
+    /// <summary>
+    /// How long a decision may hold the transfer while it is recorded. That is a few database writes; the
+    /// limit only matters if the process dies partway, when it frees the transfer for the next attempt.
+    /// </summary>
+    private static readonly TimeSpan RecordingLease = TimeSpan.FromMinutes(2);
+
     public async Task<ErrorOr<PendingInventoryTransferDecisionResponseDto>> Handle(
         DecidePendingTransferCommand command,
         CancellationToken cancellationToken)
@@ -53,11 +59,21 @@ public sealed class DecidePendingTransferHandler(
         if (scopeCheck.IsError)
             return scopeCheck.Errors;
 
+        // A change that asks for more clears the decisions and asks everyone again, so the same person
+        // approving the same stage is a new decision rather than a repeat of their first.
+        var round = await context.ApprovalRequests.AsNoTracking()
+            .Where(item => item.DocumentType == document.DocumentType && item.DocumentKey == document.DocumentKey)
+            .Select(item => item.ReopenedAtUtc)
+            .FirstOrDefaultAsync(cancellationToken);
+
         long? idempotencyRequestId = null;
+        long? recordingClaimId = null;
         var release = false;
         try
         {
             var key = $"{pending.Id}:{command.StageId?.ToString() ?? "auto"}:{command.UserId}:{command.Decision}";
+            if (round is { } reopenedAt)
+                key += $":{reopenedAt.Ticks}";
             var acquired = await idempotencyRequestStore.TryAcquireAsync<PendingInventoryTransferDecisionResponseDto>(
                 "pending-inventory-transfer-decision", key,
                 new { command.PendingTransferId, command.StageId, command.UserId, command.Decision }, cancellationToken);
@@ -69,6 +85,23 @@ public sealed class DecidePendingTransferHandler(
                 case IdempotencyAcquireOutcome.Acquired: idempotencyRequestId = acquired.RequestId; release = true; break;
             }
 
+            // The claim a post and a line change take, held while the decision is recorded and let go
+            // before the post takes it. Without it the lines could change between being checked here and
+            // being approved, and the approval would stand on lines nobody read.
+            var claim = await idempotencyRequestStore.TryAcquireAsync<InventoryTransferDto>(
+                PendingInventoryTransferPoster.IdempotencyScope, pending.Id.ToString(),
+                new { PendingTransferId = pending.Id }, RecordingLease, cancellationToken);
+            if (claim.Outcome != IdempotencyAcquireOutcome.Acquired)
+                return Errors.InventoryTransfer.PendingTransferBusy;
+            recordingClaimId = claim.RequestId;
+
+            await context.Entry(pending).ReloadAsync(cancellationToken);
+            if (pending.Status != PendingInventoryTransferStatuses.AwaitingApproval)
+                return Errors.InventoryTransfer.PendingTransferNotActionable(pending.Status);
+            if (!PendingInventoryTransferMapper.IsLinesVersion(pending, command.LinesVersion))
+                return Errors.InventoryTransfer.LinesChangedSinceOpened;
+
+            document = ApprovalDocumentContext.ForPendingTransfer(pending);
             var decision = await approvalService.SubmitDecisionAsync(
                 document,
                 command.UserId,
@@ -111,6 +144,10 @@ public sealed class DecidePendingTransferHandler(
                 pending.DecidedAtUtc = DateTime.UtcNow;
                 await context.SaveChangesAsync(cancellationToken);
 
+                // The post takes this claim for itself.
+                await ReleaseAsync(recordingClaimId);
+                recordingClaimId = null;
+
                 var posted = await poster.PostAsync(pending, command.UserId);
                 if (posted.IsError)
                 {
@@ -143,11 +180,16 @@ public sealed class DecidePendingTransferHandler(
         }
         finally
         {
-            if (release && idempotencyRequestId.HasValue)
-            {
-                try { await idempotencyRequestStore.ReleaseAsync(idempotencyRequestId.Value, CancellationToken.None); }
-                catch (Exception exception) { logger.LogWarning(exception, "Failed to release the pending transfer decision lock"); }
-            }
+            await ReleaseAsync(recordingClaimId);
+            if (release)
+                await ReleaseAsync(idempotencyRequestId);
         }
+    }
+
+    private async Task ReleaseAsync(long? requestId)
+    {
+        if (requestId is null) return;
+        try { await idempotencyRequestStore.ReleaseAsync(requestId.Value, CancellationToken.None); }
+        catch (Exception exception) { logger.LogWarning(exception, "Failed to release the pending transfer decision lock"); }
     }
 }

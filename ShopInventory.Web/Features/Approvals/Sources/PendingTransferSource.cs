@@ -51,7 +51,8 @@ public sealed class PendingTransferSource(IInventoryTransferService transfers) :
     public async Task<ErrorOr<ApprovalOutcome>> DecideAsync(ApprovalItem item, ApprovalDecision decision, CancellationToken cancellationToken)
     {
         var (success, message, _) = await transfers.DecidePendingTransferAsync(
-            Guid.Parse(item.Key), decision.Approve ? "Approved" : "NotApproved", remarks: decision.Reason);
+            Guid.Parse(item.Key), decision.Approve ? "Approved" : "NotApproved", remarks: decision.Reason,
+            linesVersion: decision.Token);
         return success ? new ApprovalOutcome(message) : Errors.Approval.DecisionFailed(message);
     }
 
@@ -82,6 +83,8 @@ public sealed class PendingTransferSource(IInventoryTransferService transfers) :
 
         return new ApprovalDetail
         {
+            // The requester may still change the lines, so the decision names the ones shown here.
+            Token = transfer.LinesVersion,
             Reason = ApprovalText.Clean(transfer.Comments),
             Warnings = shortLines.Count == 0
                 ? []

@@ -1209,11 +1209,7 @@ else if (pendingActionTitle is not null)
             }
             else if (pendingEditLines is not null)
             {
-                <p class="itx-note">
-                    Lower a quantity or take a line out and the transfer stays approved. Raise a quantity or
-                    add an item and it goes back for approval by someone other than you. Each change is
-                    recorded against your name with the reason.
-                </p>
+                <p class="itx-note">@PendingEditRules(selectedPendingTransfer)</p>
                 @if (isCheckingPendingEditStock)
                 {
                     <div class="itx-loading">
@@ -1309,13 +1305,16 @@ else if (pendingActionTitle is not null)
                     </table>
                 </div>
 
-                <div class="itx-add-line">
-                    <NocturnePicker Class="npick-block" Options="pendingEditItemOptions"
-                                    Value="@null" ValueChanged="@(code => AddPendingEditItem(code))"
-                                    Loading="isLoadingPendingEditItems" Disabled="isSavingPendingEdit"
-                                    Placeholder="Add an item…" EmptyText="No items to add"
-                                    Caption="Add an item" AriaLabel="Add an item to the transfer" />
-                </div>
+                @if (selectedPendingTransfer.CanCurrentUserAskForMore)
+                {
+                    <div class="itx-add-line">
+                        <NocturnePicker Class="npick-block" Options="pendingEditItemOptions"
+                                        Value="@null" ValueChanged="@(code => AddPendingEditItem(code))"
+                                        Loading="isLoadingPendingEditItems" Disabled="isSavingPendingEdit"
+                                        Placeholder="Add an item…" EmptyText="No items to add"
+                                        Caption="Add an item" AriaLabel="Add an item to the transfer" />
+                    </div>
+                }
 
                 <label class="itx-label" for="itx-pending-edit-reason">Reason (optional)</label>
                 <textarea id="itx-pending-edit-reason" class="itx-input" rows="2" maxlength="500"
@@ -1368,7 +1367,8 @@ else if (pendingActionTitle is not null)
                 </div>
             }
 
-            @if (canWriteTransfers && selectedPendingTransfer.CanCurrentUserDecide)
+            @* Not while changing the lines: the decision would be on the saved ones, not those on screen. *@
+            @if (canWriteTransfers && selectedPendingTransfer.CanCurrentUserDecide && pendingEditLines is null)
             {
                 <label class="itx-label" for="itx-pending-remarks">Remarks (optional)</label>
                 <textarea id="itx-pending-remarks" class="itx-input" rows="2"
@@ -1389,7 +1389,11 @@ else if (pendingActionTitle is not null)
         <div class="itx-drawer-foot nmb-drawer-foot">
         @if (pendingEditLines is not null)
         {
-            <p class="itx-note nmb-say">Saving changes the draft only; post it to SAP afterwards.</p>
+            <p class="itx-note nmb-say">
+                @(selectedPendingTransfer.Status == PendingTransferStatuses.AwaitingApproval
+                    ? "Saving changes the draft only; it posts to SAP once it is approved."
+                    : "Saving changes the draft only; post it to SAP afterwards.")
+            </p>
             <button type="button" class="itx-btn" disabled="@isSavingPendingEdit" @onclick="CancelPendingLineEdit">Cancel</button>
             <button type="button" class="itx-btn itx-btn-primary nmb-cta" disabled="@isSavingPendingEdit"
                     @onclick="SavePendingLineEditAsync">
@@ -1759,6 +1763,26 @@ else if (pendingActionTitle is not null)
                                 <strong>@HeldEditEffectiveFrom(heldEditForSelectedRequest) → @HeldEditEffectiveTo(heldEditForSelectedRequest)</strong>.
                             </div>
                         }
+                        @if (heldEditForSelectedRequest.ProposedDueDate is { } proposedDueDate)
+                        {
+                            <div style="margin-top:.25rem;">
+                                Due date: <strong>@FormatDate(selectedTransferRequest.DueDate)</strong> would become
+                                <strong>@proposedDueDate.ToString("dd MMM yyyy")</strong>.
+                            </div>
+                        }
+                        @if (heldEditForSelectedRequest.ProposedComments is { } proposedComments)
+                        {
+                            <div style="margin-top:.25rem;">
+                                @if (proposedComments.Length == 0)
+                                {
+                                    <text>Comments would be cleared.</text>
+                                }
+                                else
+                                {
+                                    <text>Comments would read: <strong>@proposedComments</strong></text>
+                                }
+                            </div>
+                        }
                         @if (!string.IsNullOrWhiteSpace(heldEditForSelectedRequest.Reason))
                         {
                             <div style="font-style:italic;margin-top:.25rem;">@heldEditForSelectedRequest.Reason</div>
@@ -1951,6 +1975,20 @@ else if (pendingActionTitle is not null)
                             its current warehouses are listed so you can leave them as they are.
                         </div>
                     }
+                    <div class="itx-toolbar" style="margin-bottom:.6rem;">
+                        <div class="itx-field">
+                            <label for="itx-edit-due">Due date</label>
+                            <NocturneDateField Id="itx-edit-due" @bind-Date="requestEditDueDate" Disabled="@isSavingRequestEdit" />
+                        </div>
+                        <div class="itx-grow">
+                            <div class="itx-field">
+                                <label for="itx-edit-comments">Comments</label>
+                                <textarea id="itx-edit-comments" class="itx-input" rows="2" maxlength="254"
+                                          disabled="@isSavingRequestEdit"
+                                          @bind="requestEditComments"></textarea>
+                            </div>
+                        </div>
+                    </div>
 
                     <div class="itx-lines-wrap nmb-lines">
                         <table class="itx-lines nmb-list nmb-entry">
@@ -2065,7 +2103,7 @@ else if (pendingActionTitle is not null)
                         </div>
                         <label class="itx-label" for="itx-edit-reason">Reason for the change</label>
                         <textarea id="itx-edit-reason" class="itx-input" rows="2"
-                                  placeholder="Tell the approver why these lines should change"
+                                  placeholder="Tell the approver why this request should change"
                                   value="@requestEditReason"
                                   @oninput="e => requestEditReason = e.Value?.ToString()"></textarea>
                     }
@@ -2342,6 +2380,10 @@ else if (pendingActionTitle is not null)
     private string requestEditToWarehouse = string.Empty;
     private string requestEditOriginalFromWarehouse = string.Empty;
     private string requestEditOriginalToWarehouse = string.Empty;
+    private DateTime? requestEditDueDate;
+    private DateTime? requestEditOriginalDueDate;
+    private string requestEditComments = string.Empty;
+    private string requestEditOriginalComments = string.Empty;
     private string? requestEditReason;
     private string? requestEditDecisionRemarks;
     private PendingTransferRequestEditDto? heldEditForSelectedRequest;
@@ -3271,14 +3313,30 @@ else if (pendingActionTitle is not null)
     }
 
     /// <summary>
-    /// Approved and not in SAP: the only drafts whose lines can still change. The API holds the same
-    /// line, and also refuses a draft whose last post timed out, since that one may already be in SAP.
+    /// Whether this person may change the draft's lines, which only the API can say: it depends on who
+    /// raised the draft and where it is in its approval. The API also refuses a draft whose last post
+    /// timed out, since that one may already be in SAP.
     /// </summary>
     private bool CanEditPendingLines(PendingInventoryTransferDto pending) =>
         canWriteTransfers
-        && pending.Status is PendingTransferStatuses.Approved or PendingTransferStatuses.PostFailed
+        && pending.CanCurrentUserEditLines
         && pending.Lines.Count > 0
         && !isLoadingPendingDetail;
+
+    /// <summary>What a change to the draft's lines does to its approval, said before it is made.</summary>
+    private static string PendingEditRules(PendingInventoryTransferDto pending)
+    {
+        const string recorded = " Each change is recorded against your name with the reason.";
+        if (pending.Status != PendingTransferStatuses.AwaitingApproval)
+            return "Lower a quantity or take a line out and the transfer stays approved. Raise a quantity or add an item " +
+                   "and it goes back for approval by someone other than you." + recorded;
+
+        return pending.CanCurrentUserAskForMore
+            ? "Lower a quantity or take a line out and any approval already given still counts. Raise a quantity or add " +
+              "an item and every approver is asked again." + recorded
+            : "You can lower a quantity or take a line out, and any approval already given still counts. Only the person " +
+              "who raised this transfer, or an administrator, can ask for more." + recorded;
+    }
 
     private async Task BeginPendingLineEdit()
     {
@@ -3510,6 +3568,14 @@ else if (pendingActionTitle is not null)
             return;
         }
 
+        var raised = pendingEditLines.FirstOrDefault(line => !line.Removed && line.Quantity > line.OriginalQuantity);
+        if (raised is not null && !pending.CanCurrentUserAskForMore)
+        {
+            pendingEditError = $"{raised.ItemCode} can only be lowered from {QuantityDisplay.Format(raised.OriginalQuantity, raised.UoMCode)}. " +
+                               "Only the person who raised this transfer, or an administrator, can ask for more.";
+            return;
+        }
+
         var changed = pendingEditLines
             .Where(line => !line.IsNew && (line.Removed || line.Quantity != line.OriginalQuantity))
             .Select(line => new EditPendingTransferLineRequest
@@ -3543,7 +3609,8 @@ else if (pendingActionTitle is not null)
                 {
                     Lines = changed,
                     AddedLines = added,
-                    Reason = string.IsNullOrWhiteSpace(pendingEditReason) ? null : pendingEditReason.Trim()
+                    Reason = string.IsNullOrWhiteSpace(pendingEditReason) ? null : pendingEditReason.Trim(),
+                    LinesVersion = pending.LinesVersion
                 });
 
             if (!success)
@@ -3626,7 +3693,7 @@ else if (pendingActionTitle is not null)
         try
         {
             var (success, message, _) = await TransferService.DecidePendingTransferAsync(
-                pending.Id, decision, remarks: pendingDecisionRemarks);
+                pending.Id, decision, remarks: pendingDecisionRemarks, linesVersion: pending.LinesVersion);
             if (success)
             {
                 successMessage = message;
@@ -4661,6 +4728,10 @@ else if (pendingActionTitle is not null)
         requestEditOriginalToWarehouse = request.ToWarehouse?.Trim() ?? string.Empty;
         requestEditFromWarehouse = requestEditOriginalFromWarehouse;
         requestEditToWarehouse = requestEditOriginalToWarehouse;
+        requestEditOriginalDueDate = DateTime.TryParse(request.DueDate, out var dueDate) ? dueDate.Date : null;
+        requestEditDueDate = requestEditOriginalDueDate;
+        requestEditOriginalComments = request.CommentText?.Trim() ?? string.Empty;
+        requestEditComments = requestEditOriginalComments;
         requestEditReason = null;
         isEditingRequestLines = true;
         ApplyRequestStockToEditLines();
@@ -4694,6 +4765,8 @@ else if (pendingActionTitle is not null)
         requestEditToWarehouse = string.Empty;
         requestEditOriginalFromWarehouse = string.Empty;
         requestEditOriginalToWarehouse = string.Empty;
+        requestEditDueDate = requestEditOriginalDueDate = null;
+        requestEditComments = requestEditOriginalComments = string.Empty;
         requestEditReason = null;
         requestEditItemOptions = [];
         requestEditCachedStock.Clear();
@@ -4898,9 +4971,22 @@ else if (pendingActionTitle is not null)
             return;
         }
 
+        // Blank is how the date reads when it has been cleared or not understood, and SAP needs one.
+        if (requestEditDueDate is null && requestEditOriginalDueDate is not null)
+        {
+            errorMessage = "A transfer request needs a due date.";
+            return;
+        }
+
+        var newDueDate = requestEditDueDate?.Date != requestEditOriginalDueDate
+            ? requestEditDueDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
+            : null;
+        var comments = (requestEditComments ?? string.Empty).Trim();
+        var newComments = comments != requestEditOriginalComments ? comments : null;
+
         var linesUnchanged = kept.Count == requestEditLines.Count &&
                              kept.All(line => !line.IsNew && line.Quantity == line.OriginalQuantity);
-        if (linesUnchanged && newFromWarehouse is null && newToWarehouse is null)
+        if (linesUnchanged && newFromWarehouse is null && newToWarehouse is null && newDueDate is null && newComments is null)
         {
             errorMessage = "Nothing has changed on this request.";
             return;
@@ -4926,6 +5012,8 @@ else if (pendingActionTitle is not null)
                         .ToList(),
                     FromWarehouse = newFromWarehouse,
                     ToWarehouse = newToWarehouse,
+                    DueDate = newDueDate,
+                    Comments = newComments,
                     Reason = requestEditReason
                 });
 

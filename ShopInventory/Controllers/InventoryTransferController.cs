@@ -156,7 +156,7 @@ public class InventoryTransferController(IMediator mediator, ICallerAccountReade
             return Unauthorized();
 
         var result = await mediator.Send(
-            new DecidePendingTransferCommand(id, userId.Value, request.Decision, request.StageId, request.Remarks), cancellationToken);
+            new DecidePendingTransferCommand(id, userId.Value, request.Decision, request.StageId, request.Remarks, request.LinesVersion), cancellationToken);
         return result.Match(value => Ok(value), errors => Problem(errors));
     }
 
@@ -209,13 +209,15 @@ public class InventoryTransferController(IMediator mediator, ICallerAccountReade
     }
 
     /// <summary>
-    /// Changes the lines of an approved transfer that has not reached SAP — lowers, raises or takes
-    /// out a line, or adds an item — so it can post. The transfer stays approved; each change is audited.
+    /// Changes the lines of a transfer that is waiting for approval, or approved and not yet in SAP:
+    /// lowers, raises or takes out a line, or adds an item. Asking for less keeps the approvals given so
+    /// far; asking for more clears them and asks the approvers again. Each change is audited.
     /// </summary>
     [HttpPut("pending/{id:guid}/lines")]
     [Authorize(Roles = "Admin,StockController,WashBay,DepotController,ShopStock")]
     [ProducesResponseType(typeof(PendingInventoryTransferDecisionResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> EditPendingInventoryTransferLines(
         Guid id,
@@ -227,7 +229,7 @@ public class InventoryTransferController(IMediator mediator, ICallerAccountReade
             return Unauthorized();
 
         var result = await mediator.Send(
-            new EditPendingTransferLinesCommand(id, userId.Value, request.Lines, request.Reason, request.AddedLines),
+            new EditPendingTransferLinesCommand(id, userId.Value, request.Lines, request.Reason, request.AddedLines, request.LinesVersion),
             cancellationToken);
         return result.Match(value => Ok(value), errors => Problem(errors));
     }
@@ -446,8 +448,8 @@ public class InventoryTransferController(IMediator mediator, ICallerAccountReade
     }
 
     /// <summary>
-    /// Changes an open transfer request: quantities may be adjusted, lines dropped, and either
-    /// warehouse reassigned. Callers assigned the source warehouse write straight to SAP; anyone
+    /// Changes an open transfer request: quantities may be adjusted, lines dropped or added, either
+    /// warehouse reassigned, and the due date and comments changed. Callers assigned the source warehouse write straight to SAP; anyone
     /// else has the change held for approval, so this can answer 202 Accepted. A warehouse-scoped
     /// caller may only name warehouses assigned to them, which is refused with 403 rather than
     /// held.

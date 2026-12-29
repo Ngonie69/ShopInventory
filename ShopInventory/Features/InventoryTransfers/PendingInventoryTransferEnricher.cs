@@ -10,7 +10,8 @@ using ShopInventory.Services;
 namespace ShopInventory.Features.InventoryTransfers;
 
 /// <summary>
-/// Attaches approval progress to held transfers and works out whether the caller may decide on them.
+/// Attaches approval progress to held transfers and works out whether the caller may decide on them
+/// or change their lines.
 /// </summary>
 public interface IPendingInventoryTransferEnricher
 {
@@ -61,6 +62,15 @@ public sealed class PendingInventoryTransferEnricher(
                 IsInScope(scope, document) &&
                 stages.Any(stage => stage.Status == ApprovalRequestStatuses.Pending &&
                                     InventoryTransferApprovalService.CanAdvance(viewer, stage));
+
+            // Mirrors EditPendingTransferLinesHandler, which holds everyone but the requester to the
+            // header's source warehouse.
+            dto.CanCurrentUserEditLines = viewer is not null && PendingTransferLineEditRules.MayEdit(
+                pending, viewer,
+                scope is null || scope.Contains(pending.FromWarehouse ?? string.Empty, StringComparer.OrdinalIgnoreCase));
+            dto.CanCurrentUserAskForMore = dto.CanCurrentUserEditLines &&
+                (pending.Status != PendingInventoryTransferStatuses.AwaitingApproval ||
+                 PendingTransferLineEditRules.MayAskForMoreWhileWaiting(pending, viewer!));
 
             results.Add(dto);
         }

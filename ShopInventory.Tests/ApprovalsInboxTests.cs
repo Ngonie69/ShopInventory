@@ -287,6 +287,49 @@ public sealed class ApprovalsInboxTests : IDisposable
         Assert.Equal("Not counted", CashUpApprovalSource.Variances([("USD", null)]));
     }
 
+    /// <summary>The requester may change a transfer while it waits, so the API is told which lines were read.</summary>
+    [Fact]
+    public async Task A_transfer_decision_names_the_lines_that_were_shown()
+    {
+        object?[]? sent = null;
+        var source = new PendingTransferSource(StubProxy.For<IInventoryTransferService>((method, args) =>
+        {
+            switch (method.Name)
+            {
+                case nameof(IInventoryTransferService.GetPendingTransferAsync):
+                    return Task.FromResult<PendingInventoryTransferDto?>(new() { LinesVersion = "9F2C41D07A3BE655" });
+                case nameof(IInventoryTransferService.CheckPendingTransferStockAsync):
+                    return Task.FromResult<PendingTransferStockCheck?>(null);
+                default:
+                    Assert.Equal(nameof(IInventoryTransferService.DecidePendingTransferAsync), method.Name);
+                    sent = args;
+                    return Task.FromResult<(bool, string, InventoryTransferDto?)>((true, "Approved.", null));
+            }
+        }));
+        var item = Item(ApprovalSourceKind.Transfers) with { Key = Guid.NewGuid().ToString() };
+
+        var detail = await source.LoadDetailAsync(item, Caller("StockController"), default);
+        await source.DecideAsync(item, Approve() with { Token = detail.Value.Token }, default);
+
+        Assert.Equal("9F2C41D07A3BE655", sent!.Last());
+    }
+
+    [Fact]
+    public void A_request_change_shows_the_due_date_and_comments_it_would_set()
+    {
+        var both = TransferRequestChangeSource.ToDetail(new()
+        {
+            ProposedDueDate = new DateOnly(2027, 1, 20), ProposedComments = "Needed for Friday"
+        });
+        var cleared = TransferRequestChangeSource.ToDetail(new() { ProposedComments = "" });
+        var neither = TransferRequestChangeSource.ToDetail(new());
+
+        Assert.Contains(both.Facts, fact => fact.ToString().Contains("Changed to 20 Jan 2027"));
+        Assert.Contains(both.Facts, fact => fact.ToString().Contains("Needed for Friday"));
+        Assert.Contains(cleared.Facts, fact => fact.ToString().Contains("Cleared"));
+        Assert.Equal(3, neither.Facts.Count);
+    }
+
     private DecideApprovalHandler Decide(IApprovalSource source) => new([source], Audit(), NullLogger<DecideApprovalHandler>.Instance);
 
     private IAuditService Audit() => StubProxy.For<IAuditService>((method, args) =>

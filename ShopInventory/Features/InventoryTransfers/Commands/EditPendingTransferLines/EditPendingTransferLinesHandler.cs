@@ -32,8 +32,16 @@ public sealed class EditPendingTransferLinesHandler(
         if (pending is null)
             return Errors.InventoryTransfer.PendingTransferNotFound(command.PendingTransferId);
 
-        if (pending.Status is not (PendingInventoryTransferStatuses.Approved or PendingInventoryTransferStatuses.PostFailed))
+        if (pending.Status is not (PendingInventoryTransferStatuses.AwaitingApproval
+            or PendingInventoryTransferStatuses.Approved or PendingInventoryTransferStatuses.PostFailed))
+        {
             return Errors.InventoryTransfer.LineEditNotAllowed(pending.Status);
+        }
+
+        if (!PendingInventoryTransferMapper.IsLinesVersion(pending, command.LinesVersion))
+            return Errors.InventoryTransfer.LinesChangedSinceOpened;
+
+        var waiting = pending.Status == PendingInventoryTransferStatuses.AwaitingApproval;
 
         // A post whose answer was lost may already be in SAP. Changing the lines and posting again
         // would put a second, different document beside it, so SAP has to be checked first.
@@ -43,10 +51,27 @@ public sealed class EditPendingTransferLinesHandler(
             return Errors.InventoryTransfer.PostOutcomeUnknown;
         }
 
-        var scopeCheck = await warehouseAuthorizer.EnsureCanActOnSourceAsync(
-            command.UserId, pending.FromWarehouse, cancellationToken);
-        if (scopeCheck.IsError)
-            return scopeCheck.Errors;
+        // Whoever raised a transfer may correct it while it waits, as they may withdraw it, even when it
+        // draws on a warehouse they do not run. Everyone else is held to the source warehouse.
+        var raisedIt = pending.CreatedByUserId == command.UserId;
+        var mayAskForMore = true;
+        if (waiting)
+        {
+            var editor = await context.Users.AsNoTracking()
+                .FirstOrDefaultAsync(user => user.Id == command.UserId && user.IsActive, cancellationToken);
+            if (editor is null)
+                return Errors.InventoryTransfer.ApproverNotAuthenticated;
+
+            mayAskForMore = PendingTransferLineEditRules.MayAskForMoreWhileWaiting(pending, editor);
+        }
+
+        if (!(waiting && raisedIt))
+        {
+            var scopeCheck = await warehouseAuthorizer.EnsureCanActOnSourceAsync(
+                command.UserId, pending.FromWarehouse, cancellationToken);
+            if (scopeCheck.IsError)
+                return scopeCheck.Errors;
+        }
 
         CreateInventoryTransferRequest payload;
         try
@@ -69,10 +94,22 @@ public sealed class EditPendingTransferLinesHandler(
             return edited.Errors;
 
         var (lines, changes, needsApproval) = edited.Value;
+        var editedPayload = PendingInventoryTransferMapper.SerializePayload(
+            PendingInventoryTransferMapper.WithLines(payload, lines));
+
+        if (waiting)
+        {
+            // Taking out a warehouse's only line leaves the approval asking that warehouse about stock it
+            // no longer gives or gets, so the stages have to be aimed again, as they are for more stock.
+            needsApproval |= ChangesWarehouses(pending, editedPayload);
+            if (needsApproval && !mayAskForMore)
+                return Errors.InventoryTransfer.LineIncreaseNotAllowed;
+        }
 
         // A post in flight leaves the record reading Approved or PostFailed until SAP answers, and
         // reads this payload when it starts. Taking the poster's own claim stops the lines changing
-        // under a post, and a post completing after the record was read being edited afterwards.
+        // under a post, and a post completing after the record was read being edited afterwards. A
+        // decision being recorded holds the same claim, so an approval cannot land on changing lines.
         var acquired = await idempotencyRequestStore.TryAcquireAsync<InventoryTransferDto>(
             PendingInventoryTransferPoster.IdempotencyScope,
             pending.Id.ToString(),
@@ -81,7 +118,7 @@ public sealed class EditPendingTransferLinesHandler(
         switch (acquired.Outcome)
         {
             case IdempotencyAcquireOutcome.InProgress:
-                return Errors.InventoryTransfer.PostInProgress;
+                return waiting ? Errors.InventoryTransfer.PendingTransferBusy : Errors.InventoryTransfer.PostInProgress;
             case IdempotencyAcquireOutcome.ReplayAvailable:
                 return Errors.InventoryTransfer.LineEditNotAllowed(PendingInventoryTransferStatuses.Posted);
             case IdempotencyAcquireOutcome.RequestMismatch:
@@ -90,8 +127,16 @@ public sealed class EditPendingTransferLinesHandler(
 
         try
         {
-            pending.PayloadJson = PendingInventoryTransferMapper.SerializePayload(
-                PendingInventoryTransferMapper.WithLines(payload, lines));
+            // The record was read before the claim was held. A decision or another edit may have finished
+            // in between, and this change was worked out from the lines and status as they were then.
+            var asItStands = await context.PendingInventoryTransfers.AsNoTracking()
+                .Where(item => item.Id == pending.Id)
+                .Select(item => new { item.Status, item.PayloadJson })
+                .FirstOrDefaultAsync(cancellationToken);
+            if (asItStands?.Status != pending.Status || asItStands.PayloadJson != pending.PayloadJson)
+                return Errors.InventoryTransfer.PendingTransferBusy;
+
+            pending.PayloadJson = editedPayload;
             pending.LineCount = lines.Count;
             pending.TotalQuantity = lines.Sum(line => line.Quantity);
             // The failure was against the lines as they were. Left in place it would go on saying the
@@ -107,9 +152,12 @@ public sealed class EditPendingTransferLinesHandler(
             {
                 pending.Status = PendingInventoryTransferStatuses.AwaitingApproval;
                 pending.DecidedAtUtc = null;
-                await context.SaveChangesAsync(cancellationToken);
+                // Not saved first: the approval service works on this same context, so the new lines and
+                // the cleared approvals are written together. Saved apart, a failure between the two
+                // would leave approvals standing against lines nobody approved.
                 var reopened = await approvalService.ReopenAsync(
                     ApprovalDocumentContext.ForPendingTransfer(pending), command.UserId, cancellationToken);
+                await context.SaveChangesAsync(cancellationToken);
 
                 // An administrator's change is approved as they make it, so the transfer stays ready
                 // to post rather than waiting on a decision nobody else needs to give.
@@ -123,7 +171,8 @@ public sealed class EditPendingTransferLinesHandler(
             }
             else
             {
-                pending.Status = PendingInventoryTransferStatuses.Approved;
+                if (!waiting)
+                    pending.Status = PendingInventoryTransferStatuses.Approved;
                 await context.SaveChangesAsync(cancellationToken);
             }
         }
@@ -144,16 +193,16 @@ public sealed class EditPendingTransferLinesHandler(
         var reason = string.IsNullOrWhiteSpace(command.Reason) ? null : command.Reason.Trim();
 
         logger.LogInformation(
-            "Lines of approved inventory transfer {PendingId} from {FromWarehouse} to {ToWarehouse} changed before posting: {Changes}",
-            pending.Id, pending.FromWarehouse, pending.ToWarehouse, summary);
+            "Lines of {State} inventory transfer {PendingId} from {FromWarehouse} to {ToWarehouse} changed before posting: {Changes}",
+            waiting ? "waiting" : "approved", pending.Id, pending.FromWarehouse, pending.ToWarehouse, summary);
 
         try
         {
             await auditService.LogAsync(
                 AuditActions.EditPendingTransferLines, "PendingInventoryTransfer", pending.Id.ToString(),
-                $"Changed approved transfer {pending.DraftNumber ?? pending.Id.ToString()} from {pending.FromWarehouse} " +
+                $"Changed {(waiting ? "waiting" : "approved")} transfer {pending.DraftNumber ?? pending.Id.ToString()} from {pending.FromWarehouse} " +
                 $"to {pending.ToWarehouse} before posting: {summary}" + (reason is null ? "" : $". Reason: {reason}") +
-                (needsApproval ? ". Sent back for approval." : ""),
+                (needsApproval ? waiting ? ". Approvers asked again." : ". Sent back for approval." : ""),
                 true);
         }
         catch { }
@@ -162,13 +211,38 @@ public sealed class EditPendingTransferLinesHandler(
         {
             PendingTransferId = pending.Id,
             Status = pending.Status,
-            ApprovalProcessComplete = !needsApproval,
-            Message = needsApproval
-                ? $"Saved {summary}. More stock than was approved needs approving again, so the transfer is back " +
-                  "awaiting approval, and someone other than you has to approve it."
-                : $"Saved {summary}. Post it to SAP when ready."
+            ApprovalProcessComplete = pending.Status == PendingInventoryTransferStatuses.Approved,
+            Message = (waiting, needsApproval) switch
+            {
+                (true, true) =>
+                    $"Saved {summary}. The approvers have been asked again, and any approval already given has to be given again.",
+                (true, false) when pending.Status == PendingInventoryTransferStatuses.AwaitingApproval =>
+                    $"Saved {summary}. The transfer is still waiting for approval.",
+                (false, true) =>
+                    $"Saved {summary}. More stock than was approved needs approving again, so the transfer is back " +
+                    "awaiting approval, and someone other than you has to approve it.",
+                _ => $"Saved {summary}. Post it to SAP when ready."
+            }
         };
     }
+
+    /// <summary>Whether the edited lines draw on, or deliver to, a different set of warehouses.</summary>
+    private static bool ChangesWarehouses(PendingInventoryTransferEntity pending, string editedPayload)
+    {
+        var before = ApprovalDocumentContext.ForPendingTransfer(pending);
+        var after = ApprovalDocumentContext.ForPendingTransfer(new PendingInventoryTransferEntity
+        {
+            Id = pending.Id,
+            FromWarehouse = pending.FromWarehouse,
+            ToWarehouse = pending.ToWarehouse,
+            PayloadJson = editedPayload
+        });
+        return !SameCodes(before.SourceWarehouses, after.SourceWarehouses) ||
+               !SameCodes(before.DestinationWarehouses, after.DestinationWarehouses);
+    }
+
+    private static bool SameCodes(IReadOnlyList<string> one, IReadOnlyList<string> other)
+        => one.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(other);
 
     /// <summary>
     /// The transfer's lines with <paramref name="edits"/> applied and <paramref name="added"/> put on

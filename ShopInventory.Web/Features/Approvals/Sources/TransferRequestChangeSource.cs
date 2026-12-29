@@ -82,6 +82,10 @@ public sealed class TransferRequestChangeSource(IInventoryTransferService transf
             new("To", Moved(change.ToWarehouse, change.ProposedToWarehouse)),
             new("Transfer request", change.RequestDocNum.ToString())
         };
+        if (change.ProposedDueDate is { } dueDate)
+            facts.Add(new("Due date", $"Changed to {dueDate:d MMM yyyy}"));
+        if (change.ProposedComments is { } comments)
+            facts.Add(new("Comments", comments.Length == 0 ? "Cleared" : $"Changed to \"{comments}\""));
 
         return new ApprovalDetail
         {
@@ -93,7 +97,7 @@ public sealed class TransferRequestChangeSource(IInventoryTransferService transf
             CanApprove = change.CanCurrentUserDecide,
             CanTurnDown = change.CanCurrentUserDecide,
             BlockedNote = change.CanCurrentUserDecide ? null : "This change is waiting on somebody else.",
-            ApproveNote = "Once every stage has approved, the request's lines are changed in SAP."
+            ApproveNote = "Once every stage has approved, the request is changed in SAP."
         };
     }
 

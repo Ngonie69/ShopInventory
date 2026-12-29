@@ -78,7 +78,24 @@ public class PendingInventoryTransferDto
     /// <summary>Whether the caller may record a decision on this transfer right now.</summary>
     public bool CanCurrentUserDecide { get; set; }
 
+    /// <summary>Whether the caller may change this transfer's lines right now.</summary>
+    public bool CanCurrentUserEditLines { get; set; }
+
+    /// <summary>
+    /// Whether that change may ask for more: raise a quantity or add an item. False for somebody who may
+    /// only lower a waiting transfer's lines or take them out.
+    /// </summary>
+    public bool CanCurrentUserAskForMore { get; set; }
+
     public List<PendingInventoryTransferLineDto> Lines { get; set; } = [];
+
+    /// <summary>
+    /// Identifies the lines as they stand, always populated. Send it back with a decision
+    /// (<see cref="SubmitPendingTransferDecisionDto.LinesVersion"/>) or a line change
+    /// (<see cref="EditPendingTransferLinesDto.LinesVersion"/>) so it cannot land on lines that were
+    /// changed after the person read them.
+    /// </summary>
+    public string? LinesVersion { get; set; }
 
     /// <summary>
     /// The distinct item codes on the transfer, always populated. The list endpoint answers
@@ -146,8 +163,9 @@ public class WithdrawPendingTransferDto
 }
 
 /// <summary>
-/// Changes to the lines of an approved transfer that has not reached SAP. Lines not named keep their
-/// quantity; a quantity of zero takes the line out; <see cref="AddedLines"/> are items put on.
+/// Changes to the lines of a transfer that is waiting for approval, or approved and not yet in SAP.
+/// Lines not named keep their quantity; a quantity of zero takes the line out;
+/// <see cref="AddedLines"/> are items put on.
 /// </summary>
 public class EditPendingTransferLinesDto
 {
@@ -158,6 +176,13 @@ public class EditPendingTransferLinesDto
 
     /// <summary>Optional; recorded in the audit log beside what changed.</summary>
     public string? Reason { get; set; }
+
+    /// <summary>
+    /// The <see cref="PendingInventoryTransferDto.LinesVersion"/> the change was made on. Lines are named
+    /// by position, so when they have changed since, the change is refused with 409 rather than applied to
+    /// whatever now holds that position. Omit to apply it to whatever is there.
+    /// </summary>
+    public string? LinesVersion { get; set; }
 }
 
 public class EditPendingTransferLineDto
@@ -190,4 +215,10 @@ public class SubmitPendingTransferDecisionDto
     public string Decision { get; set; } = string.Empty;
     public Guid? StageId { get; set; }
     public string? Remarks { get; set; }
+
+    /// <summary>
+    /// The <see cref="PendingInventoryTransferDto.LinesVersion"/> the decision was made on. When the
+    /// lines have changed since, the decision is refused with 409. Omit to decide on whatever is there.
+    /// </summary>
+    public string? LinesVersion { get; set; }
 }

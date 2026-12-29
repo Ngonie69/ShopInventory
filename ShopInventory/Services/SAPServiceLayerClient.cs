@@ -18,6 +18,7 @@ using ShopInventory.Common.Security;
 using ShopInventory.Common.Validation;
 using ShopInventory.Configuration;
 using ShopInventory.DTOs;
+using ShopInventory.Features.InventoryTransfers;
 using ShopInventory.Models;
 using ShopInventory.Services.Fiscalisation;
 
@@ -13722,24 +13723,10 @@ ORDER BY T0.""ItemCode"", T0.""DistNumber""";
                 ResolveSapDocumentDate(request.DueDate, nameof(request.DueDate), GetCurrentSapBusinessDate()));
         }
 
-        // Build comments including requester info (SAP doesn't have dedicated requester fields)
-        var commentParts = new List<string>();
-        if (!string.IsNullOrWhiteSpace(request.RequesterName))
+        // Comments carry the requester too (SAP doesn't have dedicated requester fields)
+        if (TransferRequestComments.Build(request.RequesterName, request.RequesterEmail, request.Comments) is { } comments)
         {
-            commentParts.Add($"Requester: {request.RequesterName}");
-        }
-        if (!string.IsNullOrWhiteSpace(request.RequesterEmail))
-        {
-            commentParts.Add($"Email: {request.RequesterEmail}");
-        }
-        if (!string.IsNullOrWhiteSpace(request.Comments))
-        {
-            commentParts.Add(request.Comments);
-        }
-
-        if (commentParts.Count > 0)
-        {
-            payload["Comments"] = string.Join(" | ", commentParts);
+            payload["Comments"] = comments;
         }
 
         var jsonPayload = JsonSerializer.Serialize(payload);
@@ -14015,8 +14002,8 @@ ORDER BY T0.""ItemCode"", T0.""DistNumber""";
     }
 
     /// <summary>
-    /// Rewrites the lines of an open inventory transfer request, and optionally its warehouses,
-    /// via PATCH InventoryTransferRequests({docEntry}).
+    /// Rewrites the lines of an open inventory transfer request, and optionally its warehouses, due
+    /// date and comments, via PATCH InventoryTransferRequests({docEntry}).
     /// </summary>
     /// <remarks>
     /// The Service Layer treats a document's line collection as a whole on PATCH: lines are
@@ -14034,6 +14021,8 @@ ORDER BY T0.""ItemCode"", T0.""DistNumber""";
         IReadOnlyList<TransferRequestLineChange> lines,
         string? fromWarehouse = null,
         string? toWarehouse = null,
+        DateOnly? dueDate = null,
+        string? comments = null,
         CancellationToken cancellationToken = default)
     {
         if (lines.Count == 0)
@@ -14068,6 +14057,8 @@ ORDER BY T0.""ItemCode"", T0.""DistNumber""";
 
         if (newFromWarehouse is not null) payload["FromWarehouse"] = newFromWarehouse;
         if (newToWarehouse is not null) payload["ToWarehouse"] = newToWarehouse;
+        if (dueDate is { } newDueDate) payload["DueDate"] = FormatSapDocumentDate(newDueDate);
+        if (comments is not null) payload["Comments"] = comments;
 
         var jsonPayload = JsonSerializer.Serialize(payload);
         static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
