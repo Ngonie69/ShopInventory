@@ -58,6 +58,10 @@ public class FiscalisationSettings
     /// <summary>
     /// HTTP request timeout in seconds.
     /// </summary>
+    /// <remarks>
+    /// Keep it well over 20: before a credit note approval adds a draft, the platform may spend that long reading
+    /// ZIMRA's page for what is already credited (<c>GET /api/receipts/credit-standing</c>).
+    /// </remarks>
     public int TimeoutSeconds { get; set; } = 90;
 
     /// <summary>

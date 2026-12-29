@@ -30,8 +30,12 @@ public class CreditNoteInvoiceRoomCandidateTests
         new() { DocEntry = 77002, DocNum = 4400, DocDate = "2026-11-02T00:00:00Z", CardCode = Customer, DocTotal = 500m, DocCurrency = "USD" },
         new() { DocEntry = 77003, DocNum = 15501, DocDate = "2026-11-12T00:00:00Z", CardCode = Customer, DocTotal = 800m, DocCurrency = "USD" },
         new() { DocEntry = 78001, DocNum = 55010, DocDate = "2026-11-10T00:00:00Z", CardCode = "SPA060", DocTotal = 300m, DocCurrency = "USD" },
-        new() { DocEntry = 78002, DocNum = 5501, DocDate = "2026-11-09T00:00:00Z", CardCode = "SPA060", DocTotal = 300m, DocCurrency = "USD" }
+        new() { DocEntry = 78002, DocNum = 5501, DocDate = "2026-11-09T00:00:00Z", CardCode = "SPA060", DocTotal = 300m, DocCurrency = "USD" },
+        new() { DocEntry = 79001, DocNum = 661791, DocDate = "2026-02-10T00:00:00Z", CardCode = ExampleStores, DocTotal = 1120.35m, DocCurrency = "USD" },
+        new() { DocEntry = 79002, DocNum = 830777, DocDate = "2026-11-12T00:00:00Z", CardCode = ExampleStores, DocTotal = 355.05m, DocTotalFc = 10651.41m, DocCurrency = "ZiG" }
     ];
+
+    private const string ExampleStores = "CUS900";
 
     [Fact]
     public async Task The_narrow_read_weighs_the_same_credit_notes_as_reading_them_all()
@@ -235,17 +239,162 @@ public class CreditNoteInvoiceRoomCandidateTests
         Assert.DoesNotContain(" IN ", CreditNoteInvoiceRoom.CandidateSql, StringComparison.OrdinalIgnoreCase);
     }
 
+    // ── What ZIMRA shows credited ────────────────────────────────────────────────
+
+    /// <summary>
+    /// Invoice 661791 on 29 December 2026: REVMax filed it, nobody registered it, and REVMax's credit note 37787 took
+    /// all of it. SAP's two memos come to 749.69, and the page said 370.66 was left.
+    /// </summary>
+    [Fact]
+    public async Task An_unregistered_REVMax_invoice_credited_in_full_at_ZIMRA_has_nothing_left()
+    {
+        var console = new CreditStandingConsole(("661791", CreditStandingConsole.CreditedInFullAtZimra));
+
+        var room = await ReadExampleStoresRoom(console);
+
+        Assert.Equal([("661791", "USD", "1120.35")], console.Asked);
+        Assert.Equal(749.69m, room.CreditedInSapOnly);
+        Assert.Equal(1120.35m, room.AlreadyCredited);
+        Assert.Equal(0m, room.Left);
+        Assert.False(room.Admits(new SAPCreditNote { DocTotal = 370.66m, DocCurrency = "USD" }));
+        Assert.Equal(
+            "invoice 661791, filed by REVMax before the fiscal console, is USD 1,120.35, and ZIMRA already shows USD 1,120.35 credited "
+            + "against it. Nothing is left to credit on it.",
+            CreditNoteInvoiceRoom.Standing(room));
+        Assert.Equal([CreditNoteInvoiceRoom.OtherCreditsAtZimra], CreditNoteInvoiceRoom.CreditLabels(room));
+        Assert.Null(room.PlatformNote);
+    }
+
+    /// <summary>
+    /// The unlisted amount may be the SAP memos the platform does not list, so the larger of the two counts beside the
+    /// credits it does list, and never their sum.
+    /// </summary>
+    [Theory]
+    [InlineData(0, 749.69, 370.66)]
+    [InlineData(500, 749.69, 370.66)]
+    [InlineData(749.69, 749.69, 370.66)]
+    [InlineData(749.70, 749.70, 370.65)]
+    [InlineData(900, 900, 220.35)]
+    public async Task The_larger_of_ZIMRAs_unlisted_credit_and_SAPs_memos_is_counted(double unlisted, double credited, double left)
+    {
+        var room = await ReadExampleStoresRoom(Standing((decimal)unlisted));
+
+        Assert.Equal((decimal)credited, room.AlreadyCredited);
+        Assert.Equal((decimal)left, room.Left);
+    }
+
+    [Fact]
+    public async Task SAP_memos_larger_than_the_unlisted_credit_are_named_as_before()
+    {
+        var room = await ReadExampleStoresRoom(Standing(500m, new PlatformCredit("3180-59000", 59000, 100m, FiledByRevMax: true)));
+
+        // 100.00 the platform lists, and SAP's 749.69 rather than ZIMRA's 500.00.
+        Assert.Equal(849.69m, room.AlreadyCredited);
+        Assert.Equal(
+            "invoice 661791, filed by REVMax before the fiscal console, is USD 1,120.35, and credit notes 3180-59000 (filed by REVMax), "
+            + "60001, 60002 have already credited USD 849.69 of it. Only USD 270.66 is left to credit.",
+            CreditNoteInvoiceRoom.Standing(room));
+        Assert.Equal(["3180-59000 (filed by REVMax)", "60001", "60002"], CreditNoteInvoiceRoom.CreditLabels(room));
+    }
+
+    /// <summary>A memo the platform lists is not among the ones the unlisted amount is weighed against.</summary>
+    [Fact]
+    public async Task What_ZIMRA_shows_names_the_credit_notes_known_to_be_in_it()
+    {
+        var room = await ReadExampleStoresRoom(Standing(500m, new PlatformCredit("60001", 60001, 400m, FiledByRevMax: false)));
+
+        // 400.00 listed; of the rest, ZIMRA's 500.00 rather than the 349.69 of memo 60002.
+        Assert.Equal(900m, room.AlreadyCredited);
+        Assert.Equal(
+            "invoice 661791, filed by REVMax before the fiscal console, is USD 1,120.35, and ZIMRA already shows USD 900.00 credited "
+            + "against it, credit note 60001 included. Only USD 220.35 is left to credit.",
+            CreditNoteInvoiceRoom.Standing(room));
+        Assert.Equal(["60001", CreditNoteInvoiceRoom.OtherCreditsAtZimra], CreditNoteInvoiceRoom.CreditLabels(room));
+    }
+
+    /// <summary>A platform without the change ignores the invoice's currency and total, and its figure is weighed as it always was.</summary>
+    [Fact]
+    public async Task An_old_consoles_answers_are_weighed_as_before()
+    {
+        var notFound = await ReadExampleStoresRoom(new CreditStandingConsole(("661791", CreditStandingConsole.OldConsoleNotFound)));
+
+        Assert.Equal((749.69m, 370.66m), (notFound.AlreadyCredited, notFound.Left));
+        Assert.Equal(
+            "invoice 661791 is USD 1,120.35, and credit notes 60001, 60002 have already credited USD 749.69 of it. "
+            + "Only USD 370.66 is left to credit.",
+            CreditNoteInvoiceRoom.Standing(notFound));
+        Assert.Contains("no legacy original is registered", notFound.PlatformNote);
+
+        var registered = await ReadExampleStoresRoom(new CreditStandingConsole(("661791", CreditStandingConsole.OldConsoleRegistered)));
+
+        // 400.00 is memo 60001, which the platform lists; 60002's 349.69 is added to it.
+        Assert.Equal((749.69m, 370.66m), (registered.AlreadyCredited, registered.Left));
+        Assert.Equal(
+            "invoice 661791, filed by REVMax before the fiscal console, is USD 1,120.35, and credit notes 3180-60001 (filed by REVMax), "
+            + "60002 have already credited USD 749.69 of it. Only USD 370.66 is left to credit.",
+            CreditNoteInvoiceRoom.Standing(registered));
+        Assert.Null(registered.PlatformNote);
+    }
+
+    /// <summary>A figure ZIMRA's page is not in is still the best there is, and may be short: the drawer says why.</summary>
+    [Fact]
+    public async Task A_figure_ZIMRAs_page_could_not_be_read_for_says_so()
+    {
+        const string unread = "What ZIMRA shows credited against the invoice could not be read just now.";
+
+        var room = await ReadExampleStoresRoom(Standing(0m) with { Detail = unread });
+
+        Assert.Equal(749.69m, room.AlreadyCredited);
+        Assert.Equal(unread, room.PlatformNote);
+    }
+
+    /// <summary>SAP keeps a ZiG invoice's own total in its foreign total, and its USD value beside it.</summary>
+    [Fact]
+    public async Task A_ZiG_invoice_is_asked_about_with_its_total_in_ZiG()
+    {
+        var console = new CreditStandingConsole();
+
+        await ReadRoom(new Sap([]), ExampleStores, console.Reader(), copiedFrom: 79002);
+
+        Assert.Equal([("830777", "ZiG", "10651.41")], console.Asked);
+    }
+
+    private static PlatformCreditStanding Standing(decimal unlisted, params PlatformCredit[] listed) => new(
+        PlatformCreditStanding.LegacyOrigin, "USD", 1120.35m, listed.Sum(credit => credit.Amount) + unlisted, listed, null, unlisted);
+
+    /// <summary>The room on invoice 661791, with SAP's two live memos against it: 60001 for 400.00 and 60002 for 349.69.</summary>
+    private static async Task<CreditNoteInvoiceRoom.Room> ReadExampleStoresRoom(IPlatformCreditStanding platform)
+    {
+        var first = Note(90001, "661791", [Line(-1, null)]);
+        first.DocTotal = -400m;
+        var second = Note(90002, null, [Line(13, 79001)]);
+        second.DocTotal = -349.69m;
+        first.CardCode = second.CardCode = ExampleStores;
+
+        return (await ReadRoom(new Sap([first, second]), ExampleStores, platform, copiedFrom: 79001))!;
+    }
+
+    private static Task<CreditNoteInvoiceRoom.Room> ReadExampleStoresRoom(CreditStandingConsole console) => ReadExampleStoresRoom(console.Reader());
+
+    private static Task<CreditNoteInvoiceRoom.Room> ReadExampleStoresRoom(PlatformCreditStanding standing) =>
+        ReadExampleStoresRoom(StubProxy.For<IPlatformCreditStanding>((_, _) => Task.FromResult<PlatformCreditStanding?>(standing)));
+
     private static readonly DateTime From = new(2026, 11, 9);
     private static DateTime To => DateTime.UtcNow.Date.AddYears(1);
 
-    private static Task<CreditNoteInvoiceRoom.Room?> ReadRoom(Sap sap, string cardCode = Customer, CancellationToken cancellationToken = default) =>
+    private static Task<CreditNoteInvoiceRoom.Room?> ReadRoom(
+        Sap sap,
+        string cardCode = Customer,
+        IPlatformCreditStanding? platform = null,
+        int copiedFrom = 77001,
+        CancellationToken cancellationToken = default) =>
         CreditNoteInvoiceRoom.ReadAsync(
             sap.Client,
-            StubProxy.For<IPlatformCreditStanding>((_, _) => Task.FromResult<PlatformCreditStanding?>(null)),
+            platform ?? StubProxy.For<IPlatformCreditStanding>((_, _) => Task.FromResult<PlatformCreditStanding?>(null)),
             new SAPCreditNote
             {
                 DocEntry = 88123, CardCode = cardCode, DocTotal = 100m, DocCurrency = "USD",
-                DocumentLines = [new SAPCreditNoteLine { LineNum = 0, ItemCode = "CHE011", Quantity = 1, BaseType = 13, BaseEntry = 77001 }]
+                DocumentLines = [new SAPCreditNoteLine { LineNum = 0, ItemCode = "CHE011", Quantity = 1, BaseType = 13, BaseEntry = copiedFrom }]
             },
             NullLogger.Instance,
             cancellationToken);

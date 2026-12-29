@@ -162,5 +162,7 @@ Delete the block between `-- KEF credit memo guard` and `-- end KEF credit memo 
   console's Legacy originals page shows them under "Credited"). HANA cannot ask the fiscal console, so
   the guard can let such a draft through. ShopInventory's approval drawer and add check do count them:
   they ask the console's `GET /api/receipts/credit-standing` (the preflight's own figure) and add the
-  SAP memos it has not fiscalised yet. The console's preflight refuses anything still over before ZIMRA
+  SAP memos it has not fiscalised yet. The console also reads the total ZIMRA's page shows credited, so a
+  REVMax credit with no document anywhere counts too. That part may be the same SAP memos, so the larger
+  of the two is counted, never both. The console's preflight refuses anything still over before ZIMRA
   sees it.

@@ -890,6 +890,83 @@ public sealed class CreditNoteApprovalAddTests : IDisposable
     }
 
     /// <summary>
+    /// Invoice 661791 on 29 December 2026: ZIMRA showed all USD 1,120.35 of it credited, by a REVMax credit note no
+    /// document here stands for, while SAP's two memos of 749.69 left 370.66. A draft for that would have been added
+    /// in SAP and refused by ZIMRA. The drawer says what the add says.
+    /// </summary>
+    [Fact]
+    public async Task An_invoice_ZIMRA_shows_credited_in_full_takes_no_more_though_SAPs_memos_leave_room()
+    {
+        var first = CreditNote(70001);
+        first.DocNum = 60001;
+        first.DocTotal = 400m;
+        var second = CreditNote(70002);
+        second.DocNum = 60002;
+        second.DocTotal = 349.69m;
+        var platform = new FakePlatform
+        {
+            Answer = new PlatformCreditStanding(
+                PlatformCreditStanding.LegacyOrigin, "USD", 1120.35m, 1120.35m, [], null, UnlistedCredit: 1120.35m)
+        };
+        RecordingSap Sap() => new(Approved(3110), OverInvoiceDraft(88123, total: 370.66m))
+        {
+            SaveReturns = 9001,
+            InvoiceTotal = 1120.35m,
+            CustomerCreditNotes = [first, second]
+        };
+        const string standing =
+            "invoice 5501, filed by REVMax before the fiscal console, is USD 1,120.35, and ZIMRA already shows USD 1,120.35 "
+            + "credited against it. Nothing is left to credit on it.";
+
+        var sap = Sap();
+        var result = await Handler(sap, new RecordingFiscalisation(), new RecordingAuditService(), platform: platform)
+            .Handle(Command(3110), CancellationToken.None);
+
+        Assert.Equal("CreditNoteApproval.ExceedsInvoice", result.FirstError.Code);
+        Assert.StartsWith($"Not added: this credit note is USD 370.66, but {standing}", result.FirstError.Description);
+        Assert.Equal([new CreditStandingInvoiceTotal("USD", 1120.35m)], platform.AskedTotals);
+        Assert.Empty(sap.Saves);
+
+        var detail = await Detail(Sap(), platform).Handle(new GetCreditNoteApprovalQuery(3110, Ngoni), CancellationToken.None);
+
+        var room = Assert.IsType<CreditNoteApprovalInvoiceRoomDto>(detail.Value.InvoiceRoom);
+        Assert.Equal((1120.35m, 1120.35m, 0m), (room.AlreadyCredited, room.CreditedOnPlatform, room.Left));
+        Assert.True(room.Exceeds);
+        Assert.Equal(standing, room.Summary);
+        Assert.Equal(["other credits at ZIMRA"], room.Credits);
+    }
+
+    /// <summary>
+    /// SAP's memos come to more than the amount only ZIMRA shows, which may be some of them: they are the count, and a
+    /// draft for exactly what they leave is added rather than refused for a sum of the two.
+    /// </summary>
+    [Fact]
+    public async Task A_draft_that_fits_beside_the_larger_of_the_two_counts_is_added()
+    {
+        var memo = CreditNote(70001);
+        memo.DocNum = 60001;
+        memo.DocTotal = 749.69m;
+        var platform = new FakePlatform
+        {
+            Answer = new PlatformCreditStanding(
+                PlatformCreditStanding.LegacyOrigin, "USD", 1120.35m, 500m, [], null, UnlistedCredit: 500m)
+        };
+        var sap = new RecordingSap(Approved(3110), OverInvoiceDraft(88123, total: 370.66m))
+        {
+            SaveReturns = 9001,
+            DraftAfterSave = ClosedDraft(88123),
+            InvoiceTotal = 1120.35m,
+            CustomerCreditNotes = [memo]
+        };
+
+        var added = await Handler(sap, new RecordingFiscalisation(), new RecordingAuditService(), platform: platform)
+            .Handle(Command(3110), CancellationToken.None);
+
+        Assert.False(added.IsError, string.Join("; ", added.Errors.Select(error => error.Description)));
+        Assert.Single(sap.Saves);
+    }
+
+    /// <summary>
     /// A SAP credit memo the platform has not fiscalised yet will be counted once it is, so it is counted now,
     /// beside the platform's figure; one it has fiscalised is in that figure and is not counted twice.
     /// </summary>
@@ -1241,13 +1318,16 @@ public sealed class CreditNoteApprovalAddTests : IDisposable
         public PlatformCreditStanding? Answer { get; init; }
         public bool Unreachable { get; init; }
         public List<string> Asked { get; } = [];
+        public List<CreditStandingInvoiceTotal?> AskedTotals { get; } = [];
         public List<string?> AskedReferences { get; } = [];
 
-        public Task<PlatformCreditStanding?> ReadAsync(string invoiceNo, string? saleReference, CancellationToken cancellationToken)
+        public Task<PlatformCreditStanding?> ReadAsync(
+            string invoiceNo, CreditStandingInvoiceTotal? sapInvoice, string? saleReference, CancellationToken cancellationToken)
         {
             lock (Asked)
             {
                 Asked.Add(invoiceNo);
+                AskedTotals.Add(sapInvoice);
                 AskedReferences.Add(saleReference);
             }
 

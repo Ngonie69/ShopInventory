@@ -55,7 +55,7 @@ public sealed class FiscalReceiptTotalTests
             => Task.FromResult(new PreflightReceiptApiResponse { Valid = true });
 
         public Task<CreditStandingApiResponse> GetCreditStandingAsync(
-            string invoiceNo, CancellationToken cancellationToken = default)
+            string invoiceNo, CreditStandingInvoiceTotal? sapInvoice = null, CancellationToken cancellationToken = default)
             => throw new NotSupportedException();
 
         public Task<CheckFiscalisedReceiptApiResponse> CheckReceiptAsync(

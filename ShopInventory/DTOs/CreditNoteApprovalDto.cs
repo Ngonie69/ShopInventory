@@ -244,13 +244,19 @@ public sealed class CreditNoteApprovalInvoiceRoomDto
     /// <summary>The draft as raised, in <see cref="Currency"/>; the page scales it by the quantities typed.</summary>
     public decimal DraftTotal { get; set; }
 
-    /// <summary>Every credit counted, by the number it is known under; REVMax's are marked.</summary>
+    /// <summary>
+    /// Every credit counted, by the number it is known under; REVMax's are marked. What ZIMRA shows credited
+    /// without a document is "other credits at ZIMRA".
+    /// </summary>
     public List<string> Credits { get; set; } = [];
 
     /// <summary>Console or Legacy when the fiscal platform's figure is in the count; null when it is not.</summary>
     public string? PlatformOrigin { get; set; }
 
-    /// <summary>Why the platform's figure is not in the count, when it was asked.</summary>
+    /// <summary>
+    /// Why the platform's figure is not in the count, when it was asked; or, when it is, that ZIMRA's page could
+    /// not be read, so it may be short.
+    /// </summary>
     public string? PlatformNote { get; set; }
 
     /// <summary>Customer Ref. No. named this invoice while the lines were copied from another.</summary>

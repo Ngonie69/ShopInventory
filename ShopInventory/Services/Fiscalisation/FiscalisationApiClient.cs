@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -128,6 +129,7 @@ public class FiscalisationApiClient : IFiscalisationApiClient
 
     public async Task<CreditStandingApiResponse> GetCreditStandingAsync(
         string invoiceNo,
+        CreditStandingInvoiceTotal? sapInvoice = null,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(invoiceNo))
@@ -137,9 +139,14 @@ public class FiscalisationApiClient : IFiscalisationApiClient
 
         ThrowIfNoApiKey();
 
-        using var response = await _httpClient.GetAsync(
-            $"api/receipts/credit-standing?invoiceNo={Uri.EscapeDataString(invoiceNo.Trim())}",
-            cancellationToken);
+        var requestUri = $"api/receipts/credit-standing?invoiceNo={Uri.EscapeDataString(invoiceNo.Trim())}";
+        if (sapInvoice is not null)
+        {
+            requestUri += $"&currency={Uri.EscapeDataString(sapInvoice.Currency)}"
+                          + $"&total={sapInvoice.Total.ToString(CultureInfo.InvariantCulture)}";
+        }
+
+        using var response = await _httpClient.GetAsync(requestUri, cancellationToken);
 
         return await ReadResponseAsync<CreditStandingApiResponse>(response, cancellationToken);
     }
@@ -247,7 +254,7 @@ public class FiscalisationApiClient : IFiscalisationApiClient
     /// </remarks>
     private static string DeviceQuery(int deviceId) =>
         deviceId > 0
-            ? $"?deviceId={deviceId.ToString(System.Globalization.CultureInfo.InvariantCulture)}"
+            ? $"?deviceId={deviceId.ToString(CultureInfo.InvariantCulture)}"
             : string.Empty;
 
     /// <summary>
