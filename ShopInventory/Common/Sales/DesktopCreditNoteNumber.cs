@@ -24,6 +24,12 @@ public static class DesktopCreditNoteNumber
 {
     public const string Prefix = "CN";
 
+    /// <summary>
+    /// How a credit's stored number starts: the number it was filed with at ZIMRA, which its SAP credit memo
+    /// carries in Customer Ref. No.
+    /// </summary>
+    public const string FiledPrefix = "DCN-";
+
     /// <param name="saleId">The id of the sale the credit is against.</param>
     /// <param name="ordinal">1 for the sale's first credit, 2 for the second, and so on.</param>
     public static string Format(int saleId, int ordinal) =>

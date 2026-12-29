@@ -925,6 +925,107 @@ public sealed class CreditNoteApprovalAddTests : IDisposable
     }
 
     /// <summary>
+    /// A van sale is fiscalised under its own reference before SAP has the invoice, so the platform is asked by
+    /// that beside the DocNum, whichever way the draft names its invoice. Asked by the DocNum alone it held
+    /// nothing for 849538, filed as VAN009-INV-20261225-EE6C42, and the draft was weighed on SAP's memos only.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_platform_is_asked_for_a_van_sale_by_its_reference_as_well_as_its_DocNum(bool namedInCustomerRef)
+    {
+        const string reference = "VAN009-INV-20261225-EE6C42";
+        var platform = new FakePlatform
+        {
+            Answer = new PlatformCreditStanding(
+                PlatformCreditStanding.ConsoleOrigin, "USD", 300m, 200m,
+                [new PlatformCredit("DCN-0f3c", null, 200m, FiledByRevMax: false)],
+                null)
+        };
+        var draft = OverInvoiceDraft(88123, total: 245.60m);
+        draft.NumAtCard = namedInCustomerRef ? "5501" : null;
+        var sap = new RecordingSap(Approved(3110), draft) { SaveReturns = 9001, InvoiceTotal = 300m, InvoiceSaleReference = reference };
+
+        var result = await Handler(sap, new RecordingFiscalisation(), new RecordingAuditService(), platform: platform)
+            .Handle(Command(3110), CancellationToken.None);
+
+        Assert.Equal(["5501"], platform.Asked);
+        Assert.Equal([reference], platform.AskedReferences);
+        Assert.Equal("CreditNoteApproval.ExceedsInvoice", result.FirstError.Code);
+        Assert.Contains("Only USD 100.00 is left to credit", result.FirstError.Description);
+        Assert.Empty(sap.Saves);
+    }
+
+    /// <summary>
+    /// A return taken at the till is filed with ZIMRA as DCN-… and its SAP memo, which carries that number in
+    /// Customer Ref. No., follows. It is in the platform's figure already: counted again, the 100.00 left on
+    /// the sale would read as nothing and a credit that fits would be refused. The platform lists only the
+    /// credits filed on the receipt's own device, so one filed on another is told by its number.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_SAP_memo_of_a_till_credit_is_not_counted_beside_the_platforms_figure(bool listedByThePlatform)
+    {
+        var memo = CreditNote(70001, numAtCard: "DCN-0f3c");
+        memo.DocNum = 64900;
+        memo.DocTotal = 200m;
+        var platform = new FakePlatform
+        {
+            Answer = new PlatformCreditStanding(
+                PlatformCreditStanding.ConsoleOrigin, "USD", 300m, 200m,
+                listedByThePlatform ? [new PlatformCredit("DCN-0f3c", null, 200m, FiledByRevMax: false)] : [],
+                null)
+        };
+        var sap = new RecordingSap(Approved(3110), OverInvoiceDraft(88123, total: 100m))
+        {
+            SaveReturns = 9001,
+            DraftAfterSave = ClosedDraft(88123),
+            InvoiceTotal = 300m,
+            InvoiceSaleReference = "KEF-FAC-20261220-AA11",
+            CustomerCreditNotes = [memo]
+        };
+
+        var added = await Handler(sap, new RecordingFiscalisation(), new RecordingAuditService(), platform: platform)
+            .Handle(Command(3110), CancellationToken.None);
+
+        Assert.False(added.IsError, string.Join("; ", added.Errors.Select(error => error.Description)));
+        Assert.Single(sap.Saves);
+    }
+
+    /// <summary>
+    /// The same memo when the platform holds nothing for the invoice, or could not be asked: SAP's memos are
+    /// then all there is to weigh, so it counts.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_SAP_memo_of_a_till_credit_counts_when_the_platform_has_no_figure(bool unreachable)
+    {
+        var memo = CreditNote(70001, numAtCard: "DCN-0f3c");
+        memo.DocNum = 64900;
+        memo.DocTotal = 200m;
+        var platform = new FakePlatform
+        {
+            Unreachable = unreachable,
+            Answer = new PlatformCreditStanding("NotFound", null, 0m, 0m, [], "No receipt.")
+        };
+        var sap = new RecordingSap(Approved(3110), OverInvoiceDraft(88123, total: 150m))
+        {
+            SaveReturns = 9001,
+            InvoiceTotal = 300m,
+            CustomerCreditNotes = [memo]
+        };
+
+        var result = await Handler(sap, new RecordingFiscalisation(), new RecordingAuditService(), platform: platform)
+            .Handle(Command(3110), CancellationToken.None);
+
+        Assert.Equal("CreditNoteApproval.ExceedsInvoice", result.FirstError.Code);
+        Assert.Contains("credit note 64900 has already credited USD 200.00 of it", result.FirstError.Description);
+        Assert.Empty(sap.Saves);
+    }
+
+    /// <summary>
     /// The platform is a second opinion on SAP's count, and its own preflight still refuses an over-credit
     /// before ZIMRA sees it: when it cannot be asked, SAP's count stands, the add goes ahead on it, and the
     /// drawer says the platform's figure is missing.
@@ -1140,12 +1241,14 @@ public sealed class CreditNoteApprovalAddTests : IDisposable
         public PlatformCreditStanding? Answer { get; init; }
         public bool Unreachable { get; init; }
         public List<string> Asked { get; } = [];
+        public List<string?> AskedReferences { get; } = [];
 
-        public Task<PlatformCreditStanding?> ReadAsync(string invoiceNo, CancellationToken cancellationToken)
+        public Task<PlatformCreditStanding?> ReadAsync(string invoiceNo, string? saleReference, CancellationToken cancellationToken)
         {
             lock (Asked)
             {
                 Asked.Add(invoiceNo);
+                AskedReferences.Add(saleReference);
             }
 
             return Unreachable
@@ -1572,13 +1675,17 @@ public sealed class CreditNoteApprovalAddTests : IDisposable
         public string InvoiceCurrency { get; init; } = "USD";
         public decimal InvoiceTotalFc { get; init; }
 
+        /// <summary>Invoice 77001's U_Van_saleorder, set when it is a till, van or vending sale.</summary>
+        public string? InvoiceSaleReference { get; init; }
+
         /// <summary>The customer's other invoices, found by DocEntry or by DocNum beside 77001 (DocNum 5501).</summary>
         public List<Invoice> OtherInvoices { get; init; } = [];
 
         private Invoice BaseInvoice => new()
         {
             DocEntry = 77001, DocNum = 5501, DocDate = "2026-11-09T00:00:00Z", CardCode = "SPA059",
-            DocTotal = InvoiceTotal, DocTotalFc = InvoiceTotalFc, DocCurrency = InvoiceCurrency, Comments = BaseInvoiceComments
+            DocTotal = InvoiceTotal, DocTotalFc = InvoiceTotalFc, DocCurrency = InvoiceCurrency, Comments = BaseInvoiceComments,
+            U_Van_saleorder = InvoiceSaleReference
         };
 
         private IEnumerable<Invoice> AllInvoices => OtherInvoices.Prepend(BaseInvoice);
