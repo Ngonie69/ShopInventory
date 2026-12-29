@@ -225,13 +225,17 @@ public sealed class EditTransferRequestHandler(
         }
         catch { }
 
+        // The caller has just proposed it, so it is theirs to withdraw, and not theirs to decide.
+        var held = TransferRequestEditMapper.ToDto(edit);
+        held.CanCurrentUserWithdraw = true;
+
         return new TransferRequestEditResponseDto
         {
             Message = $"You are not assigned to warehouse {document.FromWarehouse}, so this change was sent for approval. " +
                       "It will be applied to the transfer request once approved.",
             RequestDocEntry = command.DocEntry,
             RequiresApproval = true,
-            PendingEdit = TransferRequestEditMapper.ToDto(edit)
+            PendingEdit = held
         };
     }
 

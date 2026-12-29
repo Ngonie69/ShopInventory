@@ -623,6 +623,8 @@ public sealed class TransferRequestEditTests : IDisposable
         Assert.True(result.Value.RequiresApproval);
         Assert.Equal(new DateOnly(2027, 1, 20), result.Value.PendingEdit!.ProposedDueDate);
         Assert.Equal("Now for Monday", result.Value.PendingEdit.ProposedComments);
+        // The page shows this copy straight after the save, and draws Withdraw change from it.
+        Assert.True(result.Value.PendingEdit.CanCurrentUserWithdraw);
         Assert.Equal(0, sap.Updates);
 
         var held = await _context.PendingTransferRequestEdits.AsTracking().SingleAsync();
