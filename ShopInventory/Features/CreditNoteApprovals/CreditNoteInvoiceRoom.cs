@@ -7,6 +7,7 @@ using ShopInventory.Common.Sap;
 using ShopInventory.Features.CreditNotes;
 using ShopInventory.Models;
 using ShopInventory.Services;
+using ShopInventory.Services.Fiscalisation;
 
 namespace ShopInventory.Features.CreditNoteApprovals;
 
@@ -33,6 +34,13 @@ namespace ShopInventory.Features.CreditNoteApprovals;
 /// HANA guard <c>KEF_CREDIT_MEMO_CHECK</c> counts them, and the drawer says the platform was not asked.
 /// </para>
 /// <para>
+/// For an invoice REVMax filed, the platform's count also holds what ZIMRA's own page shows credited beyond every
+/// credit note it has a document for. That amount names no document, so it may be the very SAP memos the platform
+/// does not list: the larger of the two counts, never both. Invoice 661791 (USD 1,120.35) is why: SAP's two memos
+/// come to 749.69 and left 370.66 here on 29 December 2026, while ZIMRA showed all of it credited, by a REVMax
+/// credit note no SAP memo stands for.
+/// </para>
+/// <para>
 /// Amounts are in the invoice's currency, as ZIMRA compares them: a document's foreign total when SAP holds
 /// one, else its total. Only memos in the invoice's currency count; ZIMRA files no other against it.
 /// </para>
@@ -57,7 +65,10 @@ internal static class CreditNoteInvoiceRoom
     /// the case where the invoice is not the one the person sees in "Based On".
     /// </param>
     /// <param name="Platform">The platform's standing of the receipt, when it holds the original.</param>
-    /// <param name="PlatformNote">Why the platform's figure is not in the count, when it was asked and is not.</param>
+    /// <param name="PlatformNote">
+    /// Why the platform's figure is not in the count, when it was asked and is not; or what it may be missing, when
+    /// ZIMRA's page could not be read for it.
+    /// </param>
     internal sealed record Room(
         Invoice Invoice,
         IReadOnlyList<SAPCreditNote> EarlierCreditNotes,
@@ -73,9 +84,22 @@ internal static class CreditNoteInvoiceRoom
 
         public decimal CreditedOnPlatform => Platform?.TotalCredited ?? 0m;
 
+        /// <summary>The part of <see cref="CreditedOnPlatform"/> ZIMRA shows and nobody holds a document for.</summary>
+        public decimal UnlistedCredit => Platform?.UnlistedCredit ?? 0m;
+
         public decimal CreditedInSapOnly => EarlierCreditNotes.Sum(AmountOf);
 
-        public decimal AlreadyCredited => CreditedOnPlatform + CreditedInSapOnly;
+        /// <summary>
+        /// Whether ZIMRA shows more credited than the SAP memos the platform does not list come to. The count is
+        /// then ZIMRA's, and those memos are taken to be in it.
+        /// </summary>
+        public bool ZimraShowsMore => UnlistedCredit > CreditedInSapOnly;
+
+        /// <summary>
+        /// The credits the platform has documents for, plus the larger of what only ZIMRA shows and what only SAP
+        /// does: the one may be the other, so adding both could count a credit note twice.
+        /// </summary>
+        public decimal AlreadyCredited => CreditedOnPlatform - UnlistedCredit + Math.Max(UnlistedCredit, CreditedInSapOnly);
 
         public decimal Left => Math.Max(0m, InvoiceTotal - AlreadyCredited);
 
@@ -139,7 +163,7 @@ internal static class CreditNoteInvoiceRoom
             .Where(memo => !filed.Contains(memo.DocNum) && !(standing.IsConsole && IsMemoOfAFiledCredit(memo)))
             .ToList();
 
-        return new Room(invoice, notYetFiled, namedOverCopiedLines, standing);
+        return new Room(invoice, notYetFiled, namedOverCopiedLines, standing, note);
     }
 
     /// <summary>The SAP query object <see cref="CandidateSql"/> runs under.</summary>
@@ -324,8 +348,8 @@ ORDER BY T1."DocEntry"
         }
 
         logger.LogWarning(
-            "Draft {DraftEntry} credits {DraftTotal} {Currency} against invoice {InvoiceDocNum} of {InvoiceTotal} with {Credited} already credited ({OnPlatform} on the platform); refusing the add",
-            draft.DocEntry, AmountOf(draft), room.Currency, room.Invoice.DocNum, room.InvoiceTotal, room.AlreadyCredited, room.CreditedOnPlatform);
+            "Draft {DraftEntry} credits {DraftTotal} {Currency} against invoice {InvoiceDocNum} of {InvoiceTotal} with {Credited} already credited ({OnPlatform} on the platform, {Unlisted} of it shown only by ZIMRA); refusing the add",
+            draft.DocEntry, AmountOf(draft), room.Currency, room.Invoice.DocNum, room.InvoiceTotal, room.AlreadyCredited, room.CreditedOnPlatform, room.UnlistedCredit);
         return Errors.CreditNoteApproval.ExceedsInvoice(Describe(draft, room));
     }
 
@@ -337,13 +361,18 @@ ORDER BY T1."DocEntry"
 
     /// <summary>
     /// "invoice 820986 is USD 1,027.95, and credit note 64117 has already credited USD 150.15 of it. Only
-    /// USD 877.80 is left to credit." — the invoice's standing, for the refusal and the approval drawer.
+    /// USD 877.80 is left to credit." — the invoice's standing, for the refusal and the approval drawer. When
+    /// ZIMRA shows more than the credit notes known by number: "…, and ZIMRA already shows USD 1,120.35 credited
+    /// against it. Nothing is left to credit on it."
     /// </summary>
     public static string Standing(Room room)
     {
-        var credits = CreditLabels(room);
+        var credits = room.ZimraShowsMore ? PlatformLabels(room) : CreditLabels(room);
         var earlier = credits.Count switch
         {
+            0 when room.ZimraShowsMore => $", and ZIMRA already shows {Money(room, room.AlreadyCredited)} credited against it",
+            1 when room.ZimraShowsMore => $", and ZIMRA already shows {Money(room, room.AlreadyCredited)} credited against it, credit note {credits[0]} included",
+            _ when room.ZimraShowsMore => $", and ZIMRA already shows {Money(room, room.AlreadyCredited)} credited against it, credit notes {string.Join(", ", credits)} included",
             0 when room.AlreadyCredited > 0 => $", and {Money(room, room.AlreadyCredited)} of it is already credited",
             0 => string.Empty,
             1 => $", and credit note {credits[0]} has already credited {Money(room, room.AlreadyCredited)} of it",
@@ -365,14 +394,23 @@ ORDER BY T1."DocEntry"
 
     /// <summary>
     /// Every credit counted, by the number it is known under: the platform's (REVMax's marked), then the SAP
-    /// memos it has not filed yet.
+    /// memos it has not filed yet, or, when ZIMRA shows more than those come to, what it shows, which has no number.
     /// </summary>
     public static IReadOnlyList<string> CreditLabels(Room room) =>
     [
-        .. (room.Platform?.Credits ?? [])
-            .Select(credit => credit.FiledByRevMax ? $"{credit.DocumentNo.Trim()} (filed by REVMax)" : credit.DocumentNo.Trim()),
-        .. room.EarlierCreditNotes.Select(note => note.DocNum.ToString(CultureInfo.InvariantCulture))
+        .. PlatformLabels(room),
+        .. room.ZimraShowsMore
+            ? [OtherCreditsAtZimra]
+            : room.EarlierCreditNotes.Select(note => note.DocNum.ToString(CultureInfo.InvariantCulture))
     ];
+
+    /// <summary>What the fiscal console calls the credits ZIMRA shows without a document.</summary>
+    internal const string OtherCreditsAtZimra = "other credits at ZIMRA";
+
+    private static List<string> PlatformLabels(Room room) =>
+        (room.Platform?.Credits ?? [])
+        .Select(credit => credit.FiledByRevMax ? $"{credit.DocumentNo.Trim()} (filed by REVMax)" : credit.DocumentNo.Trim())
+        .ToList();
 
     /// <summary>A document's amount in its own currency, as ZIMRA holds it: the foreign total when SAP has one.</summary>
     public static decimal AmountOf(SAPCreditNote document) => AmountOf(document.DocTotalFc, document.DocTotal);
@@ -407,11 +445,15 @@ ORDER BY T1."DocEntry"
         try
         {
             var standing = await platform.ReadAsync(
-                invoice.DocNum.ToString(CultureInfo.InvariantCulture), invoice.U_Van_saleorder, cancellationToken);
+                invoice.DocNum.ToString(CultureInfo.InvariantCulture),
+                CreditStandingInvoiceTotal.Of(invoice.DocCurrency, AmountOf(invoice.DocTotalFc, invoice.DocTotal)),
+                invoice.U_Van_saleorder,
+                cancellationToken);
             return standing switch
             {
                 null => (null, null),
-                { Found: true } => (standing, null),
+                // Its detail, when there is one, says ZIMRA's page could not be read, so the figure may be short.
+                { Found: true } => (standing, standing.Detail),
                 _ => (standing, standing.Detail
                     ?? $"The fiscal console holds no receipt for invoice {invoice.DocNum}, so only SAP's credit notes are counted.")
             };

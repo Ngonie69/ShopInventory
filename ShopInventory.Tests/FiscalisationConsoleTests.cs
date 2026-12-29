@@ -1205,7 +1205,7 @@ public sealed class FiscalisationConsoleTests : IDisposable
             throw new NotSupportedException();
 
         public Task<CreditStandingApiResponse> GetCreditStandingAsync(
-            string invoiceNo, CancellationToken cancellationToken = default)
+            string invoiceNo, CreditStandingInvoiceTotal? sapInvoice = null, CancellationToken cancellationToken = default)
             => throw new NotSupportedException();
 
         public Task<CheckFiscalisedReceiptApiResponse> CheckReceiptAsync(int deviceId, string invoiceNo, ReceiptType receiptType, CancellationToken cancellationToken = default) =>

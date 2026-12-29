@@ -213,12 +213,31 @@ public sealed class SapFiscaliseReceiptApiRequest
 }
 
 /// <summary>
+/// A SAP invoice's currency and total, sent with the credit standing question. The platform reads an invoice
+/// REVMax filed and nobody registered from ZIMRA only when the receipt there agrees with both: SAP gave out some
+/// numbers REVMax had already filed other sales under, so a number alone could answer with a stranger's receipt.
+/// </summary>
+/// <param name="Currency">The invoice's currency, as SAP spells it.</param>
+/// <param name="Total">Its total in that currency: <c>DocTotalFc</c> on a foreign-currency invoice.</param>
+public sealed record CreditStandingInvoiceTotal(string Currency, decimal Total)
+{
+    /// <summary>The pair, or null when either is missing: the platform refuses one without the other, and a total of zero.</summary>
+    public static CreditStandingInvoiceTotal? Of(string? currency, decimal total) =>
+        string.IsNullOrWhiteSpace(currency) || total <= 0m ? null : new(currency.Trim(), total);
+}
+
+/// <summary>
 /// The platform's <c>GET /api/receipts/credit-standing</c>: what ZIMRA is known to hold against an invoice's
 /// receipt, in the receipt's currency. Mirrors the Fiscalisation repo's <c>CreditStandingApiResponse</c>.
 /// </summary>
+/// <remarks>
+/// <see cref="UnlistedCredit"/>, <see cref="IsRegistered"/> and <see cref="CreditStandingCreditApiModel.Unlisted"/>
+/// came with the platform reading ZIMRA's own credited total. A platform without that leaves them out, and they
+/// read as 0 and false.
+/// </remarks>
 public sealed class CreditStandingApiResponse
 {
-    /// <summary>Console (the platform filed it), Legacy (a registered REVMax invoice), NotFound, or Ambiguous.</summary>
+    /// <summary>Console (the platform filed it), Legacy (an invoice REVMax filed), NotFound, or Ambiguous.</summary>
     public string Origin { get; set; } = string.Empty;
     public string InvoiceNo { get; set; } = string.Empty;
     public int DeviceId { get; set; }
@@ -228,8 +247,22 @@ public sealed class CreditStandingApiResponse
 
     /// <summary>The preflight's RCPT035 figure: credit notes the platform filed, and REVMax's own for a legacy original.</summary>
     public decimal TotalCredited { get; set; }
+
+    /// <summary>
+    /// The part of <see cref="TotalCredited"/> ZIMRA shows and the platform has no document for. A SAP credit memo
+    /// not among <see cref="Credits"/> may be in it: count the larger of the two, never both.
+    /// </summary>
+    public decimal UnlistedCredit { get; set; }
     public decimal Remaining { get; set; }
+
+    /// <summary>
+    /// False for a REVMax invoice read from ZIMRA just now, which the platform's register does not hold; false too
+    /// from a platform that does not send it.
+    /// </summary>
+    public bool IsRegistered { get; set; }
     public List<CreditStandingCreditApiModel> Credits { get; set; } = [];
+
+    /// <summary>Why nothing was found, for NotFound and Ambiguous; for Legacy, what the figure may be missing.</summary>
     public string? Detail { get; set; }
 }
 
@@ -242,6 +275,9 @@ public sealed class CreditStandingCreditApiModel
     public int? SapDocNum { get; set; }
     public decimal Amount { get; set; }
     public bool FiledByRevMax { get; set; }
+
+    /// <summary>True for the one entry that is <see cref="CreditStandingApiResponse.UnlistedCredit"/>, not a document.</summary>
+    public bool Unlisted { get; set; }
 }
 
 public sealed class CheckFiscalisedReceiptApiResponse

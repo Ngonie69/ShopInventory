@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Options;
 using ShopInventory.Configuration;
 using ShopInventory.Features.CreditNoteApprovals;
@@ -14,13 +15,14 @@ public class PlatformCreditStandingReaderTests
 {
     private const string DocNum = "849538";
     private const string VanReference = "VAN009-INV-20261225-EE6C42";
+    private static readonly CreditStandingInvoiceTotal SapInvoice = new("USD", 300m);
 
     [Fact]
     public async Task A_van_sale_the_platform_does_not_hold_under_its_DocNum_is_found_under_its_reference()
     {
         var platform = new Platform { [VanReference] = Console(VanReference, 300m, 200m) };
 
-        var standing = await platform.Reader().ReadAsync(DocNum, $" {VanReference} ", CancellationToken.None);
+        var standing = await platform.Reader().ReadAsync(DocNum, SapInvoice, $" {VanReference} ", CancellationToken.None);
 
         Assert.Equal([DocNum, VanReference], platform.Asked);
         Assert.True(standing!.IsConsole);
@@ -37,7 +39,7 @@ public class PlatformCreditStandingReaderTests
             ["SI-700123"] = Console("SI-700123", 300m, 0m)
         };
 
-        var standing = await platform.Reader().ReadAsync(DocNum, "700123", CancellationToken.None);
+        var standing = await platform.Reader().ReadAsync(DocNum, SapInvoice, "700123", CancellationToken.None);
 
         Assert.Equal([DocNum, "SI-700123"], platform.Asked);
         Assert.Equal(300m, standing!.OriginalTotal);
@@ -48,7 +50,7 @@ public class PlatformCreditStandingReaderTests
     {
         var platform = new Platform { [DocNum] = Console(DocNum, 500m, 0m), [VanReference] = Console(VanReference, 300m, 0m) };
 
-        var standing = await platform.Reader().ReadAsync(DocNum, VanReference, CancellationToken.None);
+        var standing = await platform.Reader().ReadAsync(DocNum, SapInvoice, VanReference, CancellationToken.None);
 
         Assert.Equal([DocNum], platform.Asked);
         Assert.Equal(500m, standing!.OriginalTotal);
@@ -60,7 +62,7 @@ public class PlatformCreditStandingReaderTests
     {
         var platform = new Platform { [DocNum] = Legacy(DocNum, 300m, 300m), [VanReference] = Console(VanReference, 300m, 0m) };
 
-        var standing = await platform.Reader().ReadAsync(DocNum, VanReference, CancellationToken.None);
+        var standing = await platform.Reader().ReadAsync(DocNum, SapInvoice, VanReference, CancellationToken.None);
 
         Assert.True(standing!.IsConsole);
         Assert.Equal(0m, standing.TotalCredited);
@@ -72,7 +74,7 @@ public class PlatformCreditStandingReaderTests
     {
         var platform = new Platform { [DocNum] = Legacy(DocNum, 300m, 120m), [VanReference] = Legacy(VanReference, 999m, 0m) };
 
-        var standing = await platform.Reader().ReadAsync(DocNum, VanReference, CancellationToken.None);
+        var standing = await platform.Reader().ReadAsync(DocNum, SapInvoice, VanReference, CancellationToken.None);
 
         Assert.True(standing!.IsLegacy);
         Assert.Equal((300m, 120m), (standing.OriginalTotal, standing.TotalCredited));
@@ -86,7 +88,7 @@ public class PlatformCreditStandingReaderTests
     {
         var platform = new Platform();
 
-        var standing = await platform.Reader().ReadAsync(DocNum, reference, CancellationToken.None);
+        var standing = await platform.Reader().ReadAsync(DocNum, SapInvoice, reference, CancellationToken.None);
 
         Assert.False(standing!.Found);
         Assert.Equal($"No receipt for {DocNum}.", standing.Detail);
@@ -102,7 +104,7 @@ public class PlatformCreditStandingReaderTests
     {
         var platform = new Platform { FailsOn = VanReference };
 
-        await Assert.ThrowsAsync<HttpRequestException>(() => platform.Reader().ReadAsync(DocNum, VanReference, CancellationToken.None));
+        await Assert.ThrowsAsync<HttpRequestException>(() => platform.Reader().ReadAsync(DocNum, SapInvoice, VanReference, CancellationToken.None));
     }
 
     [Fact]
@@ -110,9 +112,87 @@ public class PlatformCreditStandingReaderTests
     {
         var platform = new Platform();
 
-        Assert.Null(await platform.Reader(enabled: false).ReadAsync(DocNum, VanReference, CancellationToken.None));
+        Assert.Null(await platform.Reader(enabled: false).ReadAsync(DocNum, SapInvoice, VanReference, CancellationToken.None));
         Assert.Empty(platform.Asked);
     }
+
+    /// <summary>
+    /// The invoice's currency and total have the platform look for a receipt REVMax filed. REVMax filed SAP invoices
+    /// under their DocNum, so they never go with a sale's reference.
+    /// </summary>
+    [Fact]
+    public async Task The_invoices_currency_and_total_are_sent_with_its_DocNum_and_never_with_the_sales_reference()
+    {
+        var console = new CreditStandingConsole();
+
+        await console.Reader().ReadAsync(DocNum, new CreditStandingInvoiceTotal("ZiG", 10651.41m), VanReference, CancellationToken.None);
+
+        Assert.Equal([(DocNum, "ZiG", "10651.41"), (VanReference, null, null)], console.Asked);
+    }
+
+    /// <summary>The platform refuses a currency without a total, a total without a currency, and a total of zero.</summary>
+    [Theory]
+    [InlineData(null, 300)]
+    [InlineData("  ", 300)]
+    [InlineData("USD", 0)]
+    [InlineData("USD", -300)]
+    public async Task An_invoice_SAP_gives_no_currency_or_total_for_is_asked_about_by_its_number_alone(string? currency, int total)
+    {
+        var console = new CreditStandingConsole();
+
+        await console.Reader().ReadAsync(DocNum, CreditStandingInvoiceTotal.Of(currency, total), null, CancellationToken.None);
+
+        Assert.Equal([(DocNum, null, null)], console.Asked);
+    }
+
+    /// <summary>A machine set to write a comma for the decimal point still sends a total the platform can read.</summary>
+    [Fact]
+    public async Task The_total_is_sent_the_same_way_whatever_the_machines_culture()
+    {
+        var culture = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = new CultureInfo("de-DE");
+            var console = new CreditStandingConsole();
+
+            await console.Reader().ReadAsync(DocNum, new CreditStandingInvoiceTotal("USD", 1120.35m), null, CancellationToken.None);
+
+            Assert.Equal([(DocNum, "USD", "1120.35")], console.Asked);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = culture;
+        }
+    }
+
+    /// <summary>What ZIMRA shows without a document is an amount, so it is not among the credits that name one.</summary>
+    [Fact]
+    public async Task The_credit_only_ZIMRA_shows_is_carried_as_an_amount_and_not_as_a_document()
+    {
+        var console = new CreditStandingConsole(("661791", CreditStandingConsole.CreditedInFullAtZimra));
+
+        var standing = await console.Reader().ReadAsync("661791", new CreditStandingInvoiceTotal("USD", 1120.35m), null, CancellationToken.None);
+
+        Assert.True(standing!.IsLegacy);
+        Assert.Equal((1120.35m, 1120.35m, 1120.35m), (standing.OriginalTotal, standing.TotalCredited, standing.UnlistedCredit));
+        Assert.Empty(standing.Credits);
+    }
+
+    [Fact]
+    public async Task A_platform_that_does_not_read_ZIMRAs_total_yet_has_no_unlisted_credit()
+    {
+        var console = new CreditStandingConsole(("661791", CreditStandingConsole.OldConsoleRegistered));
+
+        var standing = await console.Reader().ReadAsync("661791", new CreditStandingInvoiceTotal("USD", 1120.35m), null, CancellationToken.None);
+
+        Assert.Equal((400m, 0m), (standing!.TotalCredited, standing.UnlistedCredit));
+        Assert.Equal(new PlatformCredit("3180-60001", 60001, 400m, FiledByRevMax: true), Assert.Single(standing.Credits));
+    }
+
+    /// <summary>The platform gives itself 20 s to read ZIMRA's page, so the client has to wait longer than that.</summary>
+    [Fact]
+    public void The_client_waits_longer_than_the_platform_gives_ZIMRAs_page() =>
+        Assert.True(new FiscalisationSettings().TimeoutSeconds >= 60);
 
     private static CreditStandingApiResponse Console(string invoiceNo, decimal total, decimal credited) =>
         new() { Origin = PlatformCreditStanding.ConsoleOrigin, InvoiceNo = invoiceNo, Currency = "USD", OriginalTotal = total, TotalCredited = credited };

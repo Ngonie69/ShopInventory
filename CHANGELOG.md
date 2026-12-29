@@ -18,6 +18,16 @@ otherwise be surprised.
 
 ### Changed
 
+- **A credit note approval counts what ZIMRA shows credited against a REVMax invoice.** The approval page and
+  Add used to count the credit notes the fiscal console and SAP hold, so invoice 661791 showed USD 370.66 left
+  while ZIMRA had all USD 1,120.35 of it credited. When ZIMRA shows more, the page says "ZIMRA already shows
+  USD … credited against it" and Add refuses a draft for more than that leaves. Opening such an approval, and
+  adding one, can take a few seconds longer while the console reads ZIMRA's page. When it cannot be read, the
+  page says so and counts what is known. **This needs the fiscal console release that reads ZIMRA's credited
+  total**; until then the figures are as before. In the approval's `invoiceRoom`, `credits` may hold
+  `other credits at ZIMRA`, which is not a document number, and `platformNote` may be set beside a
+  `platformOrigin`.
+
 - **The daily incoming payment is now one SAP document for each method of payment.** A partner whose day was
   paid in cash, Ecocash and by swipe gets three payments, not one carrying them all. A sale paid two ways is on
   two of them. The accounts are unchanged: cash to the partner's cash account, everything else to its

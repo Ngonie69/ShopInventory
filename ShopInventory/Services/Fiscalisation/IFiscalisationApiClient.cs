@@ -89,8 +89,19 @@ public interface IFiscalisationApiClient
     /// it as a legacy original. The figure its credit-note preflight checks RCPT035 against, credits REVMax
     /// filed itself included. <c>GET /api/receipts/credit-standing</c>; needs a key that may read every device.
     /// </summary>
+    /// <remarks>
+    /// For a REVMax invoice the platform reads ZIMRA's own page first, which takes a few seconds and is given
+    /// 20 s at most, well inside <see cref="Configuration.FiscalisationSettings.TimeoutSeconds"/>.
+    /// </remarks>
+    /// <param name="invoiceNo">The number the original was filed under.</param>
+    /// <param name="sapInvoice">
+    /// The SAP invoice's currency and total when <paramref name="invoiceNo"/> is its DocNum: with them the
+    /// platform also answers for a REVMax invoice nobody registered, which is otherwise NotFound.
+    /// </param>
+    /// <param name="cancellationToken">Cancels the request.</param>
     Task<CreditStandingApiResponse> GetCreditStandingAsync(
         string invoiceNo,
+        CreditStandingInvoiceTotal? sapInvoice = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>
