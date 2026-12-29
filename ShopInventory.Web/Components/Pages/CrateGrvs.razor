@@ -50,7 +50,7 @@
                         </div>
                         <div class="col-12">
                             <label class="crt-label"><i class="ph ph-paperclip" aria-hidden="true"></i>GRV Document</label>
-                            <InputFile @key="grvFileKey" OnChange="OnGrvFileSelected" class="crt-form-control" accept=".jpg,.jpeg,.png,.webp,.pdf" />
+                            <UploadInput @key="grvFileKey" OnChange="OnGrvFileSelected" class="crt-form-control" accept=".jpg,.jpeg,.png,.webp,.pdf" />
                         </div>
                         <div class="col-12">
                             <button type="button" class="crt-btn crt-btn-primary w-100" @onclick="SubmitGrvAsync" disabled="@isSubmittingGrv">

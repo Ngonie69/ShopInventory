@@ -53,7 +53,7 @@
         </div>
         <div class="ops-rcsi-upload">
             <label class="ops-btn ops-btn-primary ops-rcsi-file @(IsBusy ? "is-busy" : null)">
-                <InputFile @key="fileKey" OnChange="OnFileSelected" accept=".xlsx" disabled="@IsBusy" />
+                <UploadInput @key="fileKey" OnChange="OnFileSelected" accept=".xlsx" disabled="@IsBusy" />
                 @if (isReading)
                 {
                     <span class="ops-spin"></span>

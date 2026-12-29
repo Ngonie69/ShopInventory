@@ -135,12 +135,11 @@ try
         })
         .AddHubOptions(options =>
         {
-            // Increase SignalR message size to speed up file uploads (default 32KB is too small).
-            // IBrowserFile.OpenReadStream reads data through SignalR in chunks of this size,
-            // so a 5MB file at 32KB = ~160 round trips vs ~5 at 1MB.
+            // The default 32 KB is too small for a drawn signature, or for the names of a bulk POD
+            // selection. The files themselves do not come this way; see BrowserUploads.
             options.MaximumReceiveMessageSize = 1024 * 1024; // 1 MB
 
-            // Allow enough parallel invocations for bulk POD uploads (5 concurrent file reads + UI updates).
+            // Allow enough parallel invocations for bulk POD uploads (5 at a time + UI updates).
             options.MaximumParallelInvocationsPerClient = 10;
         });
     builder.Services.AddProblemDetails(options =>
@@ -287,6 +286,8 @@ try
         services.GetRequiredService<IDataProtectionProvider>(),
         TimeProvider.System));
     builder.Services.AddScoped<IBrowserSession, BrowserSessionContext>();
+    // One for the whole site: the request that brings a file is not on the circuit that waits for it.
+    builder.Services.AddSingleton<BrowserUploads>();
 
     // Add Authentication State Provider
     builder.Services.AddScoped<CustomAuthStateProvider>();
@@ -629,6 +630,10 @@ try
         .AllowAnonymous();
 
     app.MapBrowserSessionCookies();
+
+    // Files chosen on a page. The ticket is the permission; see BrowserUploads.
+    app.MapPost(BrowserUploads.PathPrefix + "{ticket}", (string ticket, HttpContext context, BrowserUploads uploads) =>
+        uploads.AcceptAsync(ticket, context)).AllowAnonymous();
 
     // Minimal API endpoint for backup file downloads.
     app.MapGet("/download/backup/{id:int}", async (

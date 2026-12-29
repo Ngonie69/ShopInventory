@@ -1,0 +1,156 @@
+@* Use this for every file input, never Blazor's InputFile: that one loses files on a phone. The pages are given
+   the same IBrowserFile either way. See BrowserUploads. *@
+@using Microsoft.AspNetCore.StaticFiles
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject BrowserUploads Uploads
+@inject ILogger<UploadInput> Logger
+
+<input type="file" @ref="_input" @attributes="AdditionalAttributes" />
+
+@code {
+    private static readonly TimeSpan AnswerTimeout = TimeSpan.FromSeconds(5);
+    private static readonly FileExtensionContentTypeProvider ContentTypes = new();
+
+    private readonly string _key = Guid.NewGuid().ToString("N");
+    private ElementReference _input;
+    private DotNetObjectReference<UploadInput>? _self;
+    private int _lastChoice;
+    private bool _disposed;
+
+    [Parameter]
+    public EventCallback<InputFileChangeEventArgs> OnChange { get; set; }
+
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        // A call made while the connection is down is lost rather than kept, and an input that was never
+        // attached takes a file and does nothing with it.
+        _self = DotNetObjectReference.Create(this);
+        while (!_disposed)
+        {
+            using var answer = new CancellationTokenSource(AnswerTimeout);
+            try
+            {
+                await JS.InvokeVoidAsync("browserUpload.attach", answer.Token, _key, _input, _self);
+                return;
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (JSDisconnectedException)
+            {
+                return;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Called by browser-upload.js, again and again until it is answered, because the connection may be down
+    /// when the picker closes. So it answers at once, and passes each choice on only once.
+    /// </summary>
+    [JSInvokable]
+    public void FilesChosen(int choice, ChosenFile[] files)
+    {
+        if (choice <= _lastChoice)
+        {
+            return;
+        }
+
+        _lastChoice = choice;
+        _ = TellPageAsync(new InputFileChangeEventArgs([.. files.Select(file => new BrowserFile(this, file))]));
+    }
+
+    private async Task TellPageAsync(InputFileChangeEventArgs chosen)
+    {
+        try
+        {
+            await OnChange.InvokeAsync(chosen);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "The page could not take the {Count} file(s) chosen", chosen.FileCount);
+        }
+    }
+
+    private async Task<byte[]> FetchAsync(ChosenFile file, CancellationToken cancellationToken)
+    {
+        string? asked = null;
+        try
+        {
+            return await Uploads.ReceiveAsync(file.Size, async (ticket, restart, token) =>
+            {
+                asked = ticket;
+                using var answer = CancellationTokenSource.CreateLinkedTokenSource(token);
+                answer.CancelAfter(AnswerTimeout);
+                try
+                {
+                    return await JS.InvokeAsync<string>("browserUpload.send", answer.Token, _key, file.Id, ticket, restart);
+                }
+                catch (OperationCanceledException) when (!token.IsCancellationRequested)
+                {
+                    return null;
+                }
+            }, cancellationToken);
+        }
+        finally
+        {
+            if (asked is not null)
+            {
+                _ = TellBrowserAsync("browserUpload.forget", asked);
+            }
+        }
+    }
+
+    private async Task TellBrowserAsync(string function, string argument)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync(function, argument);
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or OperationCanceledException)
+        {
+            // The browser has gone, and what it held with it.
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        if (_self is not null)
+        {
+            await TellBrowserAsync("browserUpload.release", _key);
+            _self.Dispose();
+        }
+    }
+
+    /// <summary>A file as browser-upload.js describes it.</summary>
+    public sealed record ChosenFile(int Id, string Name, long LastModified, long Size, string ContentType);
+
+    private sealed class BrowserFile(UploadInput input, ChosenFile file) : IBrowserFile
+    {
+        public string Name => file.Name;
+
+        public DateTimeOffset LastModified => DateTimeOffset.FromUnixTimeMilliseconds(file.LastModified);
+
+        public long Size => file.Size;
+
+        // Some Android file apps hand a photo over without saying what it is.
+        public string ContentType { get; } =
+            !string.IsNullOrWhiteSpace(file.ContentType) ? file.ContentType
+            : ContentTypes.TryGetContentType(file.Name, out var known) ? known
+            : "application/octet-stream";
+
+        public Stream OpenReadStream(long maxAllowedSize = 512000, CancellationToken cancellationToken = default) =>
+            Size > maxAllowedSize
+                ? throw new IOException($"Supplied file with size {Size} bytes exceeds the maximum of {maxAllowedSize} bytes.")
+                : new BrowserUploadStream(Size, token => input.FetchAsync(file, token), cancellationToken);
+    }
+}

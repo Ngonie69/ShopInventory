@@ -390,7 +390,7 @@
                             @* The label is the drop zone; the input is hidden visually but
                                stays in the tab order, and .sfm-upload:focus-within draws its
                                focus ring. See the sheet. *@
-                            <InputFile OnChange="OnAttachmentSelected" accept=".pdf,.jpg,.jpeg,.png,.webp" />
+                            <UploadInput OnChange="OnAttachmentSelected" accept=".pdf,.jpg,.jpeg,.png,.webp" />
                             <span class="sfm-upload-i">
                                 <i class="ph @(paymentAttachment != null ? "ph-file-text" : "ph-cloud-arrow-up")"></i>
                             </span>

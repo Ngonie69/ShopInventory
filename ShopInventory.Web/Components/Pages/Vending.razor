@@ -537,7 +537,7 @@
                             <strong>Upload it to check</strong>
                             <p>Every row is checked first. Nothing is added until you import.</p>
                             <label class="vend-import-drop @(isReadingFile ? "is-busy" : null)">
-                                <InputFile @key="importFileKey" OnChange="OnImportFileSelected" accept=".xlsx"
+                                <UploadInput @key="importFileKey" OnChange="OnImportFileSelected" accept=".xlsx"
                                            disabled="@(isReadingFile || isSaving)" />
                                 <i class="bi @(isReadingFile ? "bi-hourglass-split" : "bi-cloud-arrow-up")"></i>
                                 <span>

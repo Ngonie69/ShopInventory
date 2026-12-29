@@ -225,8 +225,9 @@ public class SimpleRateLimitMiddleware
         var ip = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
         var path = context.Request.Path.Value?.ToLowerInvariant() ?? "";
 
-        // Skip rate limiting for static files
-        if (path.StartsWith("/_content") || path.StartsWith("/_framework") ||
+        // Skip rate limiting for static files, and for the files of a bulk upload, which come one request
+        // each and from an office that shares one address. BrowserUploads refuses any it did not ask for.
+        if (path.StartsWith(Services.BrowserUploads.PathPrefix) || path.StartsWith("/_content") || path.StartsWith("/_framework") ||
             path.StartsWith("/css") || path.StartsWith("/js") || path.StartsWith("/images") ||
             path.EndsWith(".css") || path.EndsWith(".js") || path.EndsWith(".woff2"))
         {
