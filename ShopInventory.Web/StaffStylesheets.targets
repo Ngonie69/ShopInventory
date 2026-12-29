@@ -109,6 +109,9 @@
     <!-- /van-sales/invoices and /van-sales/credit-notes, under `vsd-`. Hand-written from the Van
          Sales Redesign canvas, on the desktop sales drawer's pattern. Aliases nocturne-tokens.css. -->
     <StaffStylesheetLate Include="wwwroot/css/van-sales-documents.css" />
+    <!-- /van-sales/statements. The statement itself wears account-statement.css, which App.razor links
+         for the portal and staff alike; this is only its staff palette and its place on the page. -->
+    <StaffStylesheetLate Include="wwwroot/css/van-sales-statements.css" />
     <!-- /van-sales/reports/replenishment, under `vrp-`. Built from the Van Replenishment Redesign
          canvas; its drawer sits outside the page in `.vrp-overlay`, which takes the same aliases of
          nocturne-tokens.css. -->

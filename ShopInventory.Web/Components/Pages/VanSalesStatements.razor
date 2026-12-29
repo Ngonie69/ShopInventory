@@ -1,0 +1,303 @@
+@page "/van-sales/statements"
+@using System.Globalization
+@attribute [Authorize(Roles = "Admin,Manager,Cashier")]
+@rendermode InteractiveServer
+@inject ICustomerStatementService StatementService
+@inject IMasterDataCacheService MasterDataCache
+@inject IAuditService AuditService
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+@inject ILogger<VanSalesStatements> Logger
+
+<PageTitle>Van Statements - Shop Inventory</PageTitle>
+
+@* One van's account, as SAP has it. A van invoices every sale to its own business partner
+   (VAN008 to VAN020), so that account's statement is what the van sold, what was paid in for
+   it and what is still open.
+
+   The statement is AccountStatementView, the one a customer reads in the portal, so it wears
+   account-statement.css; van-sales-statements.css only gives it the staff palette.
+
+   Two things differ from the portal because of how much a van trades. The page opens on this
+   month rather than on nothing, and the quick ranges stop at three months: every line comes
+   from SAP while the reader waits. And Expand brings the folded entries back a few hundred at
+   a time. *@
+
+<div class="cst cst-staff nmb-page">
+    <div class="cst-hero">
+        <div>
+            <div class="cst-hero-kicker">
+                <span class="cst-tag">Van sales</span>
+                <span class="cst-period">@PeriodLabel</span>
+            </div>
+            <h1 class="cst-title">Van statements</h1>
+            <p class="cst-lede">@Lede</p>
+        </div>
+        <div class="cst-hero-actions">
+            <button type="button" class="cst-btn cst-btn-secondary" @onclick="DownloadPdfAsync"
+                    disabled="@(statement is null || isDownloading)">
+                @if (isDownloading)
+                {
+                    <span class="cst-spin" aria-hidden="true"></span>
+                    <span>Preparing&#8230;</span>
+                }
+                else
+                {
+                    <i class="ph ph-download-simple" aria-hidden="true"></i>
+                    <span>Download PDF</span>
+                }
+            </button>
+        </div>
+    </div>
+
+    <div class="cst-filters">
+        @* Not <label>s: each field carries a button and a popup, and a label would swallow the
+           clicks of both. *@
+        <div class="cst-field cst-field-wide">
+            <span class="cst-label">Van</span>
+            <NocturneSelect Class="nsel-block" TValue="string" Options="VanOptions"
+                            Value="@selectedVan" ValueChanged="@(code => OnVanChosenAsync(code))"
+                            Caption="Choose a van" AriaLabel="Van" Placeholder="Choose a van"
+                            Disabled="@isLoading" />
+        </div>
+        <div class="cst-field">
+            <span class="cst-label">From</span>
+            <NocturneDateField @bind-Date="fromDate" AriaLabel="Statement period start" Disabled="@isLoading" />
+        </div>
+        <div class="cst-field">
+            <span class="cst-label">To</span>
+            <NocturneDateField @bind-Date="toDate" AriaLabel="Statement period end" Disabled="@isLoading" />
+        </div>
+        <button type="button" class="cst-btn cst-btn-primary" @onclick="LoadAsync"
+                disabled="@(isLoading || !CanLoad)">
+            @if (isLoading)
+            {
+                <span class="cst-spin" aria-hidden="true"></span>
+                <span>Generating&#8230;</span>
+            }
+            else
+            {
+                <span>Generate statement</span>
+            }
+        </button>
+        <div class="cst-quick">
+            @foreach (var range in VanStatementPeriod.QuickRanges(Today))
+            {
+                <button type="button" class="cst-btn cst-btn-ghost" disabled="@isLoading"
+                        aria-pressed="@(fromDate?.Date == range.From && toDate?.Date == range.To ? "true" : "false")"
+                        @onclick="() => ApplyRangeAsync(range)">
+                    @range.Label
+                </button>
+            }
+        </div>
+    </div>
+
+    @if (PeriodIsInverted)
+    {
+        <div class="cst-msg" role="alert">
+            <i class="ph ph-warning-circle" aria-hidden="true"></i>
+            <span>The From date falls after the To date. Swap them to generate a statement.</span>
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="cst-msg" role="alert">
+            <i class="ph ph-warning-circle" aria-hidden="true"></i>
+            <span>@errorMessage</span>
+        </div>
+    }
+
+    @if (isLoading)
+    {
+        <div class="cst-loading">
+            <span class="cst-spin" aria-hidden="true"></span>
+            <span>Reading @(SelectedLabel)&#8217;s account from SAP&#8230;</span>
+        </div>
+    }
+    else if (statement is not null)
+    {
+        <AccountStatementView Statement="statement" AccountName="@StatementName" ExpandBy="200" />
+
+        <footer class="cst-foot">
+            Read from SAP @IAuditService.ToCAT(statement.GeneratedAt).ToString("dd MMMM yyyy, HH:mm", CultureInfo.InvariantCulture) CAT.
+            A statement generated again within a few minutes shows the same reading.
+        </footer>
+    }
+    else if (string.IsNullOrWhiteSpace(errorMessage) && string.IsNullOrEmpty(selectedVan))
+    {
+        <div class="cst-prompt">
+            <i class="ph ph-truck" aria-hidden="true"></i>
+            <h2>Choose a van</h2>
+            <p>Its statement opens for this month. Change the dates to read another period.</p>
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>Opens the page on one van, so a van's statement can be linked to.</summary>
+    [SupplyParameterFromQuery(Name = "van")]
+    public string? VanQuery { get; set; }
+
+    private List<VanSalesAccountOption> vans = VanSalesAccountOption.All([]);
+    private string selectedVan = string.Empty;
+    private DateTime? fromDate;
+    private DateTime? toDate;
+
+    private CustomerStatementResponse? statement;
+    private bool isLoading;
+    private bool isDownloading;
+    private string? errorMessage;
+
+    private static DateTime Today => IAuditService.ToCAT(DateTime.UtcNow).Date;
+
+    private bool PeriodIsInverted => fromDate > toDate;
+
+    private bool CanLoad =>
+        !string.IsNullOrEmpty(selectedVan) && fromDate.HasValue && toDate.HasValue && !PeriodIsInverted;
+
+    private IEnumerable<NocturneSelectOption<string>> VanOptions =>
+        vans.Select(van => new NocturneSelectOption<string>(van.CardCode, van.Label));
+
+    private string SelectedLabel => LabelOf(selectedVan);
+
+    private string LabelOf(string code) =>
+        vans.FirstOrDefault(van => string.Equals(van.CardCode, code, StringComparison.OrdinalIgnoreCase))?.Label ?? code;
+
+    private string StatementName =>
+        string.IsNullOrWhiteSpace(statement?.Customer.CardName) ? SelectedLabel : statement.Customer.CardName;
+
+    private string Lede => statement is null
+        ? "What each van was invoiced, what was paid in for it, and what its account still owes."
+        : $"{StatementName} \u00b7 account {statement.Customer.CardCode} \u00b7 all figures in US dollars";
+
+    private string PeriodLabel => (statement?.FromDate ?? fromDate, statement?.ToDate ?? toDate) is ({ } from, { } to)
+        ? $"{Day(from)} \u2014 {Day(to)}"
+        : "No period selected";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var month = VanStatementPeriod.QuickRanges(Today)[0];
+        (fromDate, toDate) = (month.From, month.To);
+
+        await LoadVanNamesAsync();
+
+        // Only ever a van: this page is not a way round to any other customer's account.
+        if (VanSalesAccounts.IsVanSalesAccount(VanQuery))
+        {
+            selectedVan = VanQuery!.Trim().ToUpperInvariant();
+            await LoadAsync();
+        }
+    }
+
+    private async Task LoadVanNamesAsync()
+    {
+        try
+        {
+            vans = VanSalesAccountOption.All(
+                await MasterDataCache.GetBusinessPartnersAsync(includeInactive: true));
+        }
+        catch (Exception ex)
+        {
+            // Costs the names, not the page: a van is recognisable from its code alone.
+            Logger.LogWarning(ex, "Van account names could not be loaded; showing codes");
+        }
+    }
+
+    private async Task OnVanChosenAsync(string? code)
+    {
+        if (isLoading || !VanSalesAccounts.IsVanSalesAccount(code))
+        {
+            return;
+        }
+
+        selectedVan = code!;
+        // So that a refresh, or the address sent to somebody else, opens the same van.
+        Navigation.NavigateTo($"/van-sales/statements?van={Uri.EscapeDataString(selectedVan)}", replace: true);
+
+        // One van's figures must not stand under another's name while the dates are being put right.
+        statement = null;
+        errorMessage = null;
+
+        await LoadAsync();
+    }
+
+    private async Task ApplyRangeAsync(VanStatementPeriod range)
+    {
+        (fromDate, toDate) = (range.From, range.To);
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (isLoading || !CanLoad)
+        {
+            return;
+        }
+
+        isLoading = true;
+        errorMessage = null;
+        statement = null;
+        StateHasChanged();
+
+        try
+        {
+            statement = await StatementService.GetStatementAsync(
+                selectedVan, RequestFor(selectedVan, fromDate!.Value, toDate!.Value));
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Statement for van {CardCode} could not be loaded", selectedVan);
+            errorMessage = ApiErrorResponse.GetFriendlyMessage(
+                ex, "We couldn't load this van's statement right now. Please try again.");
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task DownloadPdfAsync()
+    {
+        if (statement is null || isDownloading)
+        {
+            return;
+        }
+
+        // The statement on screen, not what the fields say now: the dates may have been changed since.
+        var code = statement.Customer.CardCode;
+        var (from, to) = (statement.FromDate, statement.ToDate);
+
+        isDownloading = true;
+        errorMessage = null;
+        StateHasChanged();
+
+        try
+        {
+            var pdf = await StatementService.GenerateStatementPdfAsync(code, RequestFor(code, from, to));
+            var fileName = $"Statement_{code}_{from:yyyyMMdd}-{to:yyyyMMdd}.pdf";
+
+            await JS.InvokeVoidAsync("downloadFile", fileName, Convert.ToBase64String(pdf));
+            await AuditService.LogAsync(AuditActions.GenerateStatement, "Customer", code);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Statement PDF for van {CardCode} could not be downloaded", code);
+            errorMessage = ApiErrorResponse.GetFriendlyMessage(
+                ex, "We couldn't generate this statement PDF right now. Please try again.");
+        }
+        finally
+        {
+            isDownloading = false;
+        }
+    }
+
+    private static CustomerStatementRequest RequestFor(string cardCode, DateTime from, DateTime to) => new()
+    {
+        FromDate = from,
+        ToDate = to,
+        CardCodes = [cardCode]
+    };
+
+    private static string Day(DateTime date) => date.ToString("dd MMM yyyy", CultureInfo.InvariantCulture);
+}

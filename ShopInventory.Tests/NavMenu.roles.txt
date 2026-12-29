@@ -126,6 +126,7 @@ Van Sales
     Customer Orders  /van-sales-customer-orders
     Van Invoices  /van-sales/invoices
     Van Credit Notes  /van-sales/credit-notes
+    Van Statements  /van-sales/statements
 Van Reports
     Van Activity  /van-sales/activity
     Daily Truck Report  /van-sales/reports/daily
@@ -199,6 +200,7 @@ Van Sales
     Customer Orders  /van-sales-customer-orders
     Van Invoices  /van-sales/invoices
     Van Credit Notes  /van-sales/credit-notes
+    Van Statements  /van-sales/statements
     Customer App Access  /van-sales-customer-accounts
 Van Reports
     Route Sales Report  /route-sales-report
@@ -396,6 +398,7 @@ Van Sales
     Market Breakages  /market-breakages
     Van Invoices  /van-sales/invoices
     Van Credit Notes  /van-sales/credit-notes
+    Van Statements  /van-sales/statements
     Customer App Access  /van-sales-customer-accounts
 Van Reports
     Van Activity  /van-sales/activity

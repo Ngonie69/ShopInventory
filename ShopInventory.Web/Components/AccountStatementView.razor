@@ -1,0 +1,369 @@
+@using System.Globalization
+@using ShopInventory.Web.Common
+@using ShopInventory.Web.Models
+
+@* A statement as SAP gave it: the four figures, the ledger and the aging. The page round it
+   says whose it is and for when — /customer-portal/statements for a customer reading their
+   own, /van-sales/statements for the office reading a van's.
+
+   Dressed by wwwroot/css/account-statement.css, so it has to sit inside a `.cst` root.
+
+   The ledger folds its middle. A three-month statement runs to seventy-odd rows, of which the
+   ones anybody opens the page for are at the two ends, so those stay and the rest collapse to
+   one line that still carries their count, their span and their totals. Nothing is hidden
+   without being counted, and Expand puts it back. *@
+
+<section class="cst-figures">
+    <div class="cst-figure">
+        <div class="cst-figure-label">Opening balance</div>
+        <div class="cst-figure-num">@FormatCurrency(Statement.OpeningBalance)</div>
+        <div class="cst-figure-sub">as at @FormatDate(Statement.FromDate)</div>
+    </div>
+    <div class="cst-figure">
+        <div class="cst-figure-label">Total debits</div>
+        <div class="cst-figure-num">@FormatCurrency(Statement.TotalDebits)</div>
+        <div class="cst-figure-sub">@Pluralise(DebitCount, "entry", "entries") charged</div>
+    </div>
+    <div class="cst-figure">
+        <div class="cst-figure-label">Total credits</div>
+        <div class="cst-figure-num">@FormatCurrency(Statement.TotalCredits)</div>
+        <div class="cst-figure-sub">receipts &amp; adjustments</div>
+    </div>
+    <div class="cst-figure cst-figure-close">
+        <div class="cst-figure-label">Closing balance</div>
+        <div class="cst-figure-num">@FormatCurrency(Statement.ClosingBalance)</div>
+        <div class="cst-figure-delta">
+            <span class="cst-figure-mark" aria-hidden="true"></span>
+            <span>@MovementLabel</span>
+        </div>
+    </div>
+</section>
+
+<section class="cst-section">
+    <div class="cst-section-head">
+        <h2>Transaction detail</h2>
+        <span class="cst-section-note">
+            @Pluralise(Statement.Lines.Count, "entry", "entries") &middot; balance carried forward
+        </span>
+        <span class="cst-section-aside">@PeriodLabel</span>
+    </div>
+
+    @if (Statement.Lines.Any())
+    {
+        <div class="cst-ledger-wrap">
+            <table class="cst-ledger">
+                <caption class="visually-hidden-cst">
+                    Ledger entries for @AccountName between @PeriodLabel, with a running balance.
+                </caption>
+                <colgroup>
+                    <col /><col /><col /><col /><col /><col /><col />
+                </colgroup>
+                <thead>
+                    <tr>
+                        <th scope="col">Date</th>
+                        <th scope="col">Type</th>
+                        <th scope="col">Ref</th>
+                        <th scope="col">Details</th>
+                        <th scope="col" class="cst-num">Debit</th>
+                        <th scope="col" class="cst-num">Credit</th>
+                        <th scope="col" class="cst-num">Balance</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr class="cst-row-open">
+                        <td data-label="Date" class="cst-date">@FormatDate(Statement.FromDate)</td>
+                        <td data-label="Summary" colspan="3" class="cst-row-label">Opening balance</td>
+                        <td data-label="Debit" class="cst-num cst-nil">&#8212;</td>
+                        <td data-label="Credit" class="cst-num cst-nil">&#8212;</td>
+                        <td data-label="Balance" class="cst-num cst-row-label">
+                            @FormatCurrency(Statement.OpeningBalance)
+                        </td>
+                    </tr>
+
+                    @foreach (var line in Statement.Lines.Take(_fold.Head))
+                    {
+                        @LedgerRow(line)
+                    }
+
+                    @if (_fold.Folded > 0)
+                    {
+                        var folded = Statement.Lines.GetRange(_fold.Head, _fold.Folded);
+                        @* The folded entries' totals sit in the Debit and Credit
+                           columns, so they line up with the figures above and below
+                           them, and Expand takes the Balance column. *@
+                        <tr class="cst-row-fold">
+                            <td colspan="4">
+                                <div class="cst-fold">
+                                    <span class="cst-fold-span">
+                                        @Pluralise(folded.Count, "entry", "entries") between
+                                        @FormatDate(folded[0].Date) and
+                                        @FormatDate(folded[^1].Date)
+                                    </span>
+                                    <span class="cst-fold-rule" aria-hidden="true"></span>
+                                </div>
+                            </td>
+                            <td data-label="Debit" class="cst-num cst-fold-sum">
+                                @FormatCurrency(folded.Sum(l => l.Debit))
+                            </td>
+                            <td data-label="Credit" class="cst-num cst-fold-sum">
+                                @FormatCurrency(folded.Sum(l => l.Credit))
+                            </td>
+                            <td class="cst-num cst-fold-action">
+                                <button type="button" class="cst-btn cst-btn-ghost"
+                                        @onclick="Expand">
+                                    @ExpandLabel
+                                </button>
+                            </td>
+                        </tr>
+
+                        @foreach (var line in Statement.Lines.Skip(_fold.Head + _fold.Folded))
+                        {
+                            @LedgerRow(line)
+                        }
+                    }
+
+                    <tr class="cst-row-close">
+                        <td data-label="Date" class="cst-date">@FormatDate(Statement.ToDate)</td>
+                        <td data-label="Summary" colspan="3" class="cst-row-label">Closing balance</td>
+                        <td data-label="Debit" class="cst-num cst-total">
+                            @FormatCurrency(Statement.TotalDebits)
+                        </td>
+                        <td data-label="Credit" class="cst-num cst-total">
+                            @FormatCurrency(Statement.TotalCredits)
+                        </td>
+                        <td data-label="Balance" class="cst-num cst-closing">
+                            @FormatCurrency(Statement.ClosingBalance)
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    }
+    else
+    {
+        <p class="cst-empty">No transactions were posted to this account in the selected period.</p>
+    }
+</section>
+
+<section class="cst-section cst-section-ruled">
+    <div class="cst-section-head">
+        <h2>Aging</h2>
+        <span class="cst-section-note">across all open invoices, not only this period</span>
+        @if (Statement.AgingAvailable)
+        {
+            <span class="cst-aging-total">
+                @FormatCurrency(Statement.Aging.Total) <span>outstanding</span>
+            </span>
+        }
+    </div>
+
+    @* When SAP could not answer the aging read the buckets are empty, not the customer's:
+       showing them printed "0.00 outstanding" for accounts that owed money. *@
+    @if (!Statement.AgingAvailable)
+    {
+        <p class="cst-empty" role="status">
+            Aging couldn't be loaded just now. The transactions and balances above are
+            complete. Generate the statement again to retry the aging.
+        </p>
+    }
+    else
+    {
+        var buckets = AgingBuckets;
+
+        <div class="cst-aging-bar" role="img" aria-label="@AgingBarLabel">
+            @foreach (var bucket in buckets.Where(b => b.Share > 0))
+            {
+                <span class="cst-aging-seg cst-age-@bucket.Rank"
+                      style="flex-basis: @FormatPercent(bucket.Share)"></span>
+            }
+        </div>
+
+        <div class="cst-buckets">
+            @foreach (var bucket in buckets)
+            {
+                <div class="cst-bucket @(bucket.Amount > 0 ? "" : "cst-bucket-nil")">
+                    <div class="cst-bucket-head">
+                        <span class="cst-dot @(bucket.Amount > 0 ? $"cst-age-{bucket.Rank}" : "cst-age-nil")"
+                              aria-hidden="true"></span>
+                        <span class="cst-bucket-label">@bucket.Label</span>
+                    </div>
+                    <div class="cst-bucket-num">@FormatCurrency(bucket.Amount)</div>
+                </div>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public CustomerStatementResponse Statement { get; set; } = default!;
+
+    /// <summary>Whose account it is, for the table's caption.</summary>
+    [Parameter, EditorRequired]
+    public string AccountName { get; set; } = string.Empty;
+
+    /// <summary>
+    /// How many of the folded entries each press of Expand brings back. Null for all of them.
+    /// </summary>
+    /// <remarks>
+    /// A van invoices every sale to its own account, so its month is over a thousand entries where a
+    /// shop's is a few dozen, and drawing them all at once holds up the page.
+    /// </remarks>
+    [Parameter]
+    public int? ExpandBy { get; set; }
+
+    private CustomerStatementResponse? _folded;
+    private int _head = StatementLedgerFold.OpeningHead;
+    private StatementLedgerFold _fold;
+
+    protected override void OnParametersSet()
+    {
+        // A new statement is a new ledger; carrying the previous one's expansion over would
+        // silently un-fold a statement the reader never opened.
+        if (!ReferenceEquals(_folded, Statement))
+        {
+            _folded = Statement;
+            _head = StatementLedgerFold.OpeningHead;
+        }
+
+        _fold = StatementLedgerFold.For(Statement.Lines.Count, _head);
+    }
+
+    private void Expand()
+    {
+        _head = ExpandBy is { } step ? _head + step : int.MaxValue;
+        _fold = StatementLedgerFold.For(Statement.Lines.Count, _head);
+    }
+
+    private string ExpandLabel =>
+        ExpandBy is { } step && _fold.Folded > step ? $"Show {step:N0} more" : "Expand";
+
+    private RenderFragment LedgerRow(StatementLine line) =>
+    @<tr class="cst-row">
+        <td data-label="Date" class="cst-date">@FormatDate(line.Date)</td>
+        <td data-label="Type">
+            <span class="cst-tag cst-tag-neutral">
+                @(string.IsNullOrWhiteSpace(line.OriginCode) ? line.DocumentType : line.OriginCode)
+            </span>
+        </td>
+        <td data-label="Ref" class="cst-ref">@(line.OriginNumber ?? line.DocumentNumber)</td>
+        @* One element between the cell and its contents, not two. On a phone the
+           cell is a subgrid of [label | value], and a second child would be laid
+           into the next row's label track — which put the Txn line in the
+           gutter, under the label rather than under the description. *@
+        <td data-label="Details">
+            <div class="cst-detail">
+                <div>@(line.Description ?? line.DocumentType)</div>
+                @if (line.TransactionNumber > 0)
+                {
+                    <div class="cst-txn">Txn @line.TransactionNumber</div>
+                }
+            </div>
+        </td>
+        <td data-label="Debit" class="cst-num @(line.Debit > 0 ? "" : "cst-nil")">
+            @(line.Debit > 0 ? FormatCurrency(line.Debit) : "—")
+        </td>
+        <td data-label="Credit" class="cst-num @(line.Credit > 0 ? "cst-credit" : "cst-nil")">
+            @(line.Credit > 0 ? FormatCurrency(line.Credit) : "—")
+        </td>
+        <td data-label="Balance" class="cst-num">@FormatCurrency(line.Balance)</td>
+    </tr>;
+
+    // — The aging row ————————————————————————————————————————————————————————
+
+    /// <param name="Rank">
+    /// 1-5, settled through seriously overdue. It picks the colour class rather than
+    /// the sheet naming five buckets, so the labels stay SAP's and only the position
+    /// in the ramp is ours.
+    /// </param>
+    /// <param name="Label">
+    /// SAP's own name for the bucket, carried through untouched. Only "Current" is ours; the rest
+    /// come off the aging summary, because a shop reading the portal and a clerk reading B1 should
+    /// be looking at the same words.
+    /// </param>
+    /// <param name="Amount">
+    /// What is outstanding in the bucket. It can be negative — an unapplied credit lands here like
+    /// anything else — which is why the bar clamps rather than trusting it to be positive.
+    /// </param>
+    /// <param name="Share">
+    /// The bucket's percentage of the bar, off the summed buckets rather than <c>Aging.Total</c>,
+    /// which is computed separately and would give segments that did not add up to their own bar.
+    /// A negative amount contributes nothing rather than eating another bucket's width.
+    /// </param>
+    private sealed record AgingBucket(int Rank, string Label, decimal Amount, decimal Share);
+
+    private List<AgingBucket> AgingBuckets
+    {
+        get
+        {
+            var aging = Statement.Aging;
+
+            var amounts = new (string Label, decimal Amount)[]
+            {
+                ("Current", aging.Current),
+                (aging.Bucket1Label, aging.Days1To30),
+                (aging.Bucket2Label, aging.Days31To60),
+                (aging.Bucket3Label, aging.Days61To90),
+                (aging.Bucket4Label, aging.Over90Days)
+            };
+
+            // Off the buckets, not off Aging.Total: the two are computed separately
+            // and a total that disagreed with its parts would give the bar segments
+            // that did not add up to the bar.
+            var span = amounts.Sum(a => Math.Max(a.Amount, 0m));
+
+            return amounts
+                .Select((a, i) => new AgingBucket(
+                    i + 1,
+                    a.Label,
+                    a.Amount,
+                    span > 0 ? Math.Max(a.Amount, 0m) / span * 100m : 0m))
+                .ToList();
+        }
+    }
+
+    private string AgingBarLabel =>
+        string.Join(", ", AgingBuckets
+            .Where(b => b.Amount > 0)
+            .Select(b => $"{b.Label} {FormatCurrency(b.Amount)}"))
+        is { Length: > 0 } parts
+            ? $"Outstanding by age: {parts}"
+            : "Nothing outstanding";
+
+    // — Labels ———————————————————————————————————————————————————————————————
+
+    private string PeriodLabel => $"{FormatDate(Statement.FromDate)} — {FormatDate(Statement.ToDate)}";
+
+    private int DebitCount => Statement.Lines.Count(l => l.Debit > 0);
+
+    private string MovementLabel
+    {
+        get
+        {
+            var movement = Statement.ClosingBalance - Statement.OpeningBalance;
+
+            if (movement == 0)
+            {
+                return "unchanged over the period";
+            }
+
+            return $"{(movement > 0 ? "up" : "down")} {FormatCurrency(Math.Abs(movement))} over the period";
+        }
+    }
+
+    private static string Pluralise(int count, string one, string many) =>
+        $"{count:N0} {(count == 1 ? one : many)}";
+
+    private static string FormatDate(DateTime date) =>
+        date.ToString("dd MMM yyyy", CultureInfo.InvariantCulture);
+
+    // Invariant, not current: a comma decimal separator in a flex-basis is not a
+    // length, and the bar would silently lay out with every segment at auto.
+    private static string FormatPercent(decimal share) =>
+        Math.Round(share, 3).ToString("0.###", CultureInfo.InvariantCulture) + "%";
+
+    private string FormatCurrency(decimal amount)
+    {
+        return $"${amount:N2}";
+    }
+}
