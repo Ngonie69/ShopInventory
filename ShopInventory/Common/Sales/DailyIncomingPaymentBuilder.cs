@@ -15,23 +15,46 @@ public readonly record struct TenderSplit(decimal Cash, decimal Transfer, decima
 }
 
 /// <summary>
-/// Either a tender split, or the reason there isn't one.
+/// What one method of payment paid against an invoice. Each method goes to SAP on a document of its own.
+/// </summary>
+/// <param name="Method">The method's reporting name (<see cref="TenderTypes.ReportingName"/>).</param>
+/// <param name="Amount">What it paid, in the one payment sum the method belongs in.</param>
+public sealed record MethodPart(string Method, TenderSplit Amount);
+
+/// <summary>
+/// Either what each method of payment paid, or the reason that isn't known.
 /// </summary>
 public sealed class TenderSplitResult
 {
-    private TenderSplitResult(TenderSplit? split, string? reason)
+    private TenderSplitResult(IReadOnlyList<MethodPart>? parts, string? reason)
     {
-        Split = split;
+        Parts = parts ?? [];
+        Split = parts?.Aggregate(new TenderSplit(0m, 0m, 0m), (sum, part) => sum.Add(part.Amount));
         Reason = reason;
     }
 
+    /// <summary>One part for each method that paid something, cash first. Empty when nothing maps.</summary>
+    public IReadOnlyList<MethodPart> Parts { get; }
+
+    /// <summary>The parts added together by payment sum.</summary>
     public TenderSplit? Split { get; }
 
     public string? Reason { get; }
 
     public bool IsMapped => Split is not null;
 
-    public static TenderSplitResult Mapped(TenderSplit split) => new(split, null);
+    /// <summary>Several payments in one method are one part: they share a document.</summary>
+    public static TenderSplitResult Mapped(IEnumerable<MethodPart> parts) =>
+        new(
+            parts
+                .GroupBy(part => part.Method, StringComparer.OrdinalIgnoreCase)
+                .Select(method => new MethodPart(
+                    method.Key,
+                    method.Aggregate(new TenderSplit(0m, 0m, 0m), (sum, part) => sum.Add(part.Amount))))
+                .Where(part => part.Amount.Total != 0m)
+                .OrderBy(part => DailyIncomingPaymentBuilder.MethodOrder(part.Method))
+                .ToList(),
+            null);
 
     public static TenderSplitResult NotMapped(string reason) => new(null, reason);
 }
@@ -46,15 +69,15 @@ public readonly record struct PaymentAccounts(string CashAccount, string Electro
 }
 
 /// <summary>
-/// Turns a day's till, vending, van and consolidated invoices into the one SAP incoming payment that
-/// settles them for a business partner.
+/// Turns a day's till, vending, van and consolidated invoices into the SAP incoming payments that settle
+/// them for a business partner, one for each method of payment.
 /// </summary>
 /// <remarks>
 /// <para>
-/// SAP stores payment means as separate sums on one document, not as a type field. So a payment
-/// covering many sales carries each tender's total in its own sum: cash in CashSum, the wallets in
-/// TransferSum. Before this, the older consolidation put the whole day under whichever tender was most
-/// common, which booked wallet and card money as cash.
+/// SAP stores payment means as separate sums on a document, not as a type field: cash goes in CashSum, the
+/// wallets and swipes in TransferSum. One document could carry both, but Ecocash, Innbucks and swipe would
+/// then be a single figure nobody can check against a wallet or bank statement. So each method has its own
+/// document, and a sale paid two ways is on two.
 /// </para>
 /// <para>
 /// Every account is named, from the partner's <see cref="IncomingPaymentGlMappingEntity"/>. Left unset,
@@ -71,10 +94,23 @@ public static class DailyIncomingPaymentBuilder
 
     /// <summary>
     /// The payment's business key. It goes at the start of the SAP Remarks, and a lost reply is
-    /// resolved by looking for it there. It is also the payment's SAP Reference, for audit.
+    /// resolved by looking for it there, so no two of a day's payments may share one.
     /// </summary>
-    public static string ReferenceFor(DateTime paymentDate, string cardCode) =>
+    public static string ReferenceFor(DateTime paymentDate, string cardCode, string method) =>
+        $"{DayReferenceFor(paymentDate, cardCode)}-{method.Trim().ToUpperInvariant()}";
+
+    /// <summary>
+    /// What all of a partner's payments for a day share: their SAP Reference, and what the email tells the
+    /// cash holders to quote.
+    /// </summary>
+    public static string DayReferenceFor(DateTime paymentDate, string cardCode) =>
         $"DAYPAY-{paymentDate:yyyyMMdd}-{cardCode.Trim()}";
+
+    /// <summary>Where a method comes among a day's payments: cash first, then as the till lists them.</summary>
+    public static int MethodOrder(string method) =>
+        Array.IndexOf(TenderTypes.SupportedTenders, method) is var index and >= 0
+            ? index
+            : TenderTypes.SupportedTenders.Length;
 
     /// <summary>
     /// What a till or vending sale paid, by tender.
@@ -103,7 +139,7 @@ public static class DailyIncomingPaymentBuilder
                 "The sale was paid several ways but its payments were not read, so it cannot be settled automatically.");
         }
 
-        var split = new TenderSplit(0m, 0m, 0m);
+        var parts = new List<MethodPart>();
         foreach (var (payment, index) in SalePayments.Of(sale).Select((payment, index) => (payment, index)))
         {
             var part = SplitAmount(payment.Tender, payment.Amount);
@@ -113,15 +149,16 @@ public static class DailyIncomingPaymentBuilder
                     $"Payment {index + 1} of {sale.Payments.Count} ({DescribeTender(payment)} {payment.Amount:0.00}): {part.Reason}");
             }
 
-            split = split.Add(part.Split!.Value);
+            parts.AddRange(part.Parts);
         }
 
-        return TenderSplitResult.Mapped(split);
+        return TenderSplitResult.Mapped(parts);
     }
 
     /// <summary>
-    /// Whether a sale's settlement lands in more than one payment sum — cash and transfer — so that
-    /// reducing it to what an invoice still owes would mean choosing which tender gave the refund.
+    /// Whether a line lands in more than one payment sum — cash and transfer — so that reducing it to what
+    /// an invoice still owes would mean choosing which tender gave the refund. Only a line on a payment for
+    /// <see cref="DailyIncomingPaymentEntity.AllMethods"/> can.
     /// </summary>
     public static bool SpansSums(TenderSplit split) =>
         (split.Cash != 0m ? 1 : 0) + (split.Transfer != 0m ? 1 : 0) + (split.Credit != 0m ? 1 : 0) > 1;
@@ -142,7 +179,7 @@ public static class DailyIncomingPaymentBuilder
     {
         var amount = Math.Max(reservation.TotalValue, 0.01m);
         return string.IsNullOrWhiteSpace(reservation.PaymentMethod)
-            ? TenderSplitResult.Mapped(new TenderSplit(amount, 0m, 0m))
+            ? SplitAmount(TenderTypes.Cash, amount)
             : SplitAmount(reservation.PaymentMethod, amount);
     }
 
@@ -155,14 +192,14 @@ public static class DailyIncomingPaymentBuilder
     /// A consolidation also folds in fiscalised queue entries. Those are never saved as sales, so they
     /// have no rows here. The consolidation always treated each one as paid in full in cash, so what the
     /// linked sales do not account for is taken as cash. Any sale whose tender cannot be mapped makes the
-    /// whole invoice unmappable: one payment cannot be split, and guessing cash is exactly the error this
-    /// replaces.
+    /// whole invoice unmappable: settling the rest would leave it part paid, and guessing cash is exactly
+    /// the error this replaces.
     /// </remarks>
     public static TenderSplitResult SplitConsolidation(
         SaleConsolidationEntity consolidation,
         IReadOnlyCollection<DesktopSaleEntity> linkedSales)
     {
-        var split = new TenderSplit(0m, 0m, 0m);
+        var parts = new List<MethodPart>();
 
         foreach (var sale in linkedSales.Where(sale => sale.AmountPaid > 0))
         {
@@ -172,16 +209,36 @@ public static class DailyIncomingPaymentBuilder
                 return TenderSplitResult.NotMapped($"Sale {sale.ExternalReferenceId}: {part.Reason}");
             }
 
-            split = split.Add(part.Split!.Value);
+            parts.AddRange(part.Parts);
         }
 
         var queued = consolidation.TotalAmount - linkedSales.Sum(sale => sale.TotalAmount);
         if (queued > 0)
         {
-            split = split.Add(new TenderSplit(queued, 0m, 0m));
+            parts.Add(new MethodPart(TenderTypes.Cash, new TenderSplit(queued, 0m, 0m)));
         }
 
-        return TenderSplitResult.Mapped(split);
+        return TenderSplitResult.Mapped(parts);
+    }
+
+    /// <summary>
+    /// Shares what an invoice still owes between the lines that have yet to pay it, one for each method.
+    /// </summary>
+    /// <remarks>
+    /// When the invoice owes less than they add up to, each is reduced in proportion. A credit on a sale paid
+    /// several ways does not record which method the refund left as, and this is the rule the reports use to
+    /// net one by tender, so SAP and the reports agree. Reducing only the last to post would take the whole
+    /// credit off whichever method that happened to be.
+    /// </remarks>
+    public static IReadOnlyList<TenderSplit> ShareOut(decimal openBalance, IReadOnlyList<TenderSplit> unpaid)
+    {
+        if (unpaid.Sum(part => part.Total) <= openBalance)
+        {
+            return unpaid;
+        }
+
+        var shares = SalePayments.Apportion(Math.Max(0m, openBalance), unpaid.Select(part => part.Total).ToList());
+        return unpaid.Select((part, index) => CapTo(part, shares[index])).ToList();
     }
 
     /// <summary>
@@ -194,11 +251,9 @@ public static class DailyIncomingPaymentBuilder
     /// </para>
     /// <para>
     /// A sale paid into one payment sum has no choice about which to reduce: the refund left the till as
-    /// the same tender. A split sale whose payments land in more than one (<see cref="SpansSums"/>) does
-    /// not record which tender a refund left as, so each sum is reduced in proportion to what it paid —
-    /// the same rule the reports use to net a credit on a split sale by tender, so SAP and the reports
-    /// agree. Its amounts are already net of change, so a split sale only reaches this when it was
-    /// credited or partly settled by hand.
+    /// the same tender. A line in more than one (<see cref="SpansSums"/>) does not record which tender a
+    /// refund left as, so each sum is reduced in proportion to what it paid, as <see cref="ShareOut"/>
+    /// does between methods.
     /// </para>
     /// </remarks>
     public static TenderSplit CapTo(TenderSplit split, decimal openBalance)
@@ -230,13 +285,19 @@ public static class DailyIncomingPaymentBuilder
     }
 
     /// <summary>
-    /// Builds the SAP incoming payment for a business partner's day from its claimed lines.
+    /// Builds the SAP incoming payment for one method of a business partner's day from its claimed lines.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// Card money stays recorded on the lines as card money, so reports can still tell a swipe from a
     /// wallet. It reaches SAP as transfer money: the acquirer pays the bank, and this company database
-    /// has no credit card records. So wallets and swipes share TransferSum and the partner's electronic
-    /// account, and the payment carries no card line.
+    /// has no credit card records. So wallets and swipes both fill TransferSum and name the partner's
+    /// electronic account, each on its own document, and no payment carries a card line.
+    /// </para>
+    /// <para>
+    /// The SAP Reference is the day's, without the method, so looking it up finds all of the day's payments
+    /// together. The method is in the Remarks and the journal remark.
+    /// </para>
     /// </remarks>
     public static CreateIncomingPaymentRequest BuildRequest(
         DailyIncomingPaymentEntity payment,
@@ -252,14 +313,16 @@ public static class DailyIncomingPaymentBuilder
         var cash = lines.Sum(line => line.CashAmount);
         var transferSum = lines.Sum(line => line.TransferAmount + line.CreditAmount);
         var date = payment.PaymentDate.ToString("yyyy-MM-dd");
+        var what = payment.Method == DailyIncomingPaymentEntity.AllMethods
+            ? "daily payment"
+            : $"daily {payment.Method} payment";
 
         var request = new CreateIncomingPaymentRequest
         {
             CardCode = payment.CardCode,
             DocDate = date,
-            Remarks = Truncate(
-                $"{payment.Reference}: daily payment for {lines.Count} invoice(s)", MaxRemarksLength),
-            CounterReference = payment.Reference,
+            Remarks = Truncate($"{payment.Reference}: {what} for {lines.Count} invoice(s)", MaxRemarksLength),
+            CounterReference = DayReferenceFor(payment.PaymentDate, payment.CardCode),
             JournalRemarks = Truncate(payment.Reference, MaxJournalRemarksLength),
             ClientRequestId = payment.Reference,
             CashSum = cash,
@@ -303,12 +366,12 @@ public static class DailyIncomingPaymentBuilder
                     : $"Payment method '{paymentMethod}' does not map to a SAP payment means.");
         }
 
-        return TenderSplitResult.Mapped(paymentSum switch
+        return TenderSplitResult.Mapped([new MethodPart(TenderTypes.ReportingName(paymentMethod), paymentSum switch
         {
             PaymentSum.Cash => new TenderSplit(amount, 0m, 0m),
             PaymentSum.Transfer => new TenderSplit(0m, amount, 0m),
             _ => new TenderSplit(0m, 0m, amount)
-        });
+        })]);
     }
 
     private static string Truncate(string value, int maxLength) =>

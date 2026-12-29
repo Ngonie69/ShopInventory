@@ -60,6 +60,20 @@ public sealed class CancelledDailyPaymentMonitorTests : IDisposable
     }
 
     [Fact]
+    public async Task A_cancelled_payment_is_named_by_its_method()
+    {
+        Given("CIS006", new DateTime(2026, 12, 29), 94001, 100m, 0m, method: "Cash");
+        Given("CIS006", new DateTime(2026, 12, 29), 94002, 0m, 40m, method: "Ecocash");
+        _cancelledInSap.Add(94002);
+
+        Assert.Equal(1, await CheckAsync());
+
+        var bell = Assert.Single(_bell);
+        Assert.Equal("Daily payment cancelled in SAP: CIS006 Ecocash, 29 Dec 2026, 40.00", bell.Title);
+        Assert.Equal(["Cash", "Ecocash"], (await ListAsync(null)).Select(payment => payment.Method).Order());
+    }
+
+    [Fact]
     public async Task A_cancelled_payment_still_claims_its_invoices()
     {
         Given("CIS006", new DateTime(2026, 12, 7), 93446, 100m, 0m);
@@ -166,13 +180,15 @@ public sealed class CancelledDailyPaymentMonitorTests : IDisposable
         int? docNum,
         decimal cash,
         decimal transfer,
-        DailyIncomingPaymentStatus status = DailyIncomingPaymentStatus.Posted)
+        DailyIncomingPaymentStatus status = DailyIncomingPaymentStatus.Posted,
+        string method = DailyIncomingPaymentEntity.AllMethods)
     {
         using var context = NewContext();
         context.DailyIncomingPayments.Add(new DailyIncomingPaymentEntity
         {
             CardCode = cardCode,
             PaymentDate = day,
+            Method = method,
             Reference = $"DAYPAY-{day:yyyyMMdd}-{cardCode}",
             Status = status,
             CashSum = cash,

@@ -29,14 +29,18 @@ public enum DailyIncomingPaymentStatus
 }
 
 /// <summary>
-/// The one incoming payment a business partner gets for a day's till and vending invoices, and for the
-/// older desktop app's consolidated invoice.
+/// The incoming payment a business partner gets for one method of payment on a day's till and vending
+/// invoices, and on the older desktop app's consolidated invoice.
 /// </summary>
 /// <remarks>
 /// <para>
-/// One row per customer per day, and the unique index is what holds that: a second pass on the same day
-/// finds the row and leaves the customer alone, so an invoice posted after the day's payment went out
-/// waits for the next day's rather than getting a payment of its own.
+/// One row per customer, day and <see cref="Method"/>, and the unique index is what holds that. A day's
+/// rows are created together, so a second pass on the same day finds them and leaves the customer alone:
+/// an invoice posted after the day's payments went out waits for the next day's rather than getting a
+/// payment of its own.
+/// </para>
+/// <para>
+/// An invoice paid two ways is on two of the day's payments, each carrying what its own method paid.
 /// </para>
 /// <para>
 /// The invoices it settles are claimed before anything is sent, as <see cref="Lines"/>, so the same
@@ -45,11 +49,16 @@ public enum DailyIncomingPaymentStatus
 /// </para>
 /// </remarks>
 [Table("DailyIncomingPayments")]
-[Index(nameof(CardCode), nameof(PaymentDate), IsUnique = true)]
+[Index(nameof(CardCode), nameof(PaymentDate), nameof(Method), IsUnique = true)]
 // Every pass asks which rows are not finished.
 [Index(nameof(Status))]
 public class DailyIncomingPaymentEntity
 {
+    /// <summary>
+    /// The <see cref="Method"/> of a payment made before each method had its own: every tender on one document.
+    /// </summary>
+    public const string AllMethods = "";
+
     [Key]
     public int Id { get; set; }
 
@@ -63,6 +72,13 @@ public class DailyIncomingPaymentEntity
     /// <summary>The trading day the payment closes, in CAT. It is also the payment's SAP DocDate.</summary>
     [Column(TypeName = "date")]
     public DateTime PaymentDate { get; set; }
+
+    /// <summary>
+    /// The method of payment this document carries, by its reporting name (Cash, Ecocash, Innbucks, Swipe),
+    /// or <see cref="AllMethods"/>.
+    /// </summary>
+    [MaxLength(20)]
+    public string Method { get; set; } = AllMethods;
 
     /// <summary>
     /// The payment's business key, written at the start of its SAP Remarks.
@@ -139,7 +155,8 @@ public class DailyIncomingPaymentEntity
 /// Exactly one of <see cref="DesktopSaleId"/>, <see cref="SaleConsolidationId"/> and
 /// <see cref="StockReservationId"/> is set: a till, vending or offline van sale's own invoice, the older
 /// desktop app's consolidated invoice, or an online van sale's invoice. The amounts are what the till
-/// recorded as paid, reduced to the invoice's open balance when SAP is read just before posting.
+/// recorded as paid, reduced to the invoice's open balance when SAP is read just before posting. A line on
+/// a payment for one method fills only that method's amount.
 /// </remarks>
 [Table("DailyIncomingPaymentLines")]
 [Index(nameof(InvoiceDocEntry))]

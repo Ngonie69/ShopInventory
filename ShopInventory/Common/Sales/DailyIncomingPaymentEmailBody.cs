@@ -29,8 +29,8 @@ public sealed record DailyPaymentEmailLine(
 
 /// <summary>
 /// The email sent to the people who receive a business partner's cash on the ground, once the day's
-/// incoming payment has posted. Every invoice it settles goes with it as a workbook
-/// (<see cref="DailyIncomingPaymentWorkbook"/>).
+/// incoming payments have posted, one for each method of payment. Every invoice they settle goes with it as
+/// a workbook (<see cref="DailyIncomingPaymentWorkbook"/>).
 /// </summary>
 /// <remarks>
 /// Its job is reconciliation at the counter: how much cash should be in hand, how much should have arrived
@@ -49,6 +49,8 @@ public static class DailyIncomingPaymentEmailBody
 
     private static readonly CultureInfo Money = CultureInfo.InvariantCulture;
 
+    private const string EveryElectronicMethod = "Ecocash, Innbucks and swipe";
+
     private const string Font = "font-family:'Segoe UI',Arial,Helvetica,sans-serif";
     private const string Ink = "#1b1c26";
     private const string Ink2 = "#35374a";
@@ -66,14 +68,35 @@ public static class DailyIncomingPaymentEmailBody
         ?? NameOrNull(mappedName, payment.CardCode)
         ?? payment.CardCode;
 
-    public static string Subject(DailyIncomingPaymentEntity payment, string partnerName, IReadOnlyList<DailyPaymentEmailLine> lines) =>
-        $"Daily takings posted: {partnerName}, {payment.PaymentDate.ToString("ddd dd MMM yyyy", Money)} · {Amount(lines.Sum(line => line.Total))} ({payment.Reference})";
+    /// <param name="payments">The day's payments this email announces, cash first.</param>
+    /// <param name="partnerName">The partner, by name.</param>
+    /// <param name="lines">The invoices they settle.</param>
+    /// <param name="others">The day's payments it does not announce. With any, the subject names the methods it does.</param>
+    public static string Subject(
+        IReadOnlyList<DailyIncomingPaymentEntity> payments,
+        string partnerName,
+        IReadOnlyList<DailyPaymentEmailLine> lines,
+        IReadOnlyList<DailyIncomingPaymentEntity> others)
+    {
+        var methods = others.Count == 0 ? string.Empty : string.Join(" + ", payments.Select(MethodName)) + " ";
+        return $"Daily takings posted: {partnerName}, {payments[0].PaymentDate.ToString("ddd dd MMM yyyy", Money)} · "
+               + $"{methods}{Amount(lines.Sum(line => line.Total))} ({DayReference(payments)})";
+    }
 
-    public static string Render(DailyIncomingPaymentEntity payment, string partnerName, IReadOnlyList<DailyPaymentEmailLine> lines)
+    /// <inheritdoc cref="Subject"/>
+    public static string Render(
+        IReadOnlyList<DailyIncomingPaymentEntity> payments,
+        string partnerName,
+        IReadOnlyList<DailyPaymentEmailLine> lines,
+        IReadOnlyList<DailyIncomingPaymentEntity> others)
     {
         var cash = lines.Sum(line => line.Cash);
         var electronic = lines.Sum(line => line.Electronic);
-        var attachment = DailyIncomingPaymentWorkbook.FileName(payment, partnerName);
+        var paymentDate = payments[0].PaymentDate;
+        var reference = DayReference(payments);
+        var cashPayment = payments.FirstOrDefault(payment => payment.CashSum != 0m);
+        var electronicPayments = payments.Where(payment => payment.TransferSum + payment.CreditSum != 0m).ToList();
+        var attachment = DailyIncomingPaymentWorkbook.FileName(paymentDate, partnerName);
 
         var html = new StringBuilder();
         html.Append(CultureInfo.InvariantCulture, $"<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background:#f4f4f8;{Font}\">");
@@ -84,28 +107,52 @@ public static class DailyIncomingPaymentEmailBody
         html.Append(CultureInfo.InvariantCulture, $"<tr><td style=\"padding:28px 32px 22px;border-bottom:1px solid {Rule}\">");
         html.Append("<div style=\"font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#5f52c4\">Daily takings &middot; posted to SAP</div>");
         html.Append(CultureInfo.InvariantCulture, $"<div style=\"margin:10px 0 6px;font-size:22px;line-height:28px;font-weight:700;color:{Ink}\">{E(partnerName)}</div>");
-        html.Append(CultureInfo.InvariantCulture, $"<div style=\"font-size:14px;line-height:20px;color:{Mute}\">{payment.PaymentDate.ToString("dddd d MMMM yyyy", Money)} &middot; {Count(lines.Count, "invoice")} settled</div>");
+        html.Append(CultureInfo.InvariantCulture, $"<div style=\"font-size:14px;line-height:20px;color:{Mute}\">{paymentDate.ToString("dddd d MMMM yyyy", Money)} &middot; {Count(lines.Count, "invoice")} settled</div>");
         html.Append("</td></tr>");
 
-        // The cash to hand in, largest on the page.
-        html.Append("<tr><td style=\"padding:24px 32px 8px\">");
-        html.Append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background:#f4f4f8;border-radius:8px\"><tr>");
-        html.Append(CultureInfo.InvariantCulture, $"<td style=\"padding:18px 20px\"><div style=\"font-size:14px;font-weight:600;color:{Ink2}\">Cash to hand in</div><div style=\"font-size:13px;color:{Mute2};margin-top:3px\">Booked to G/L {E(payment.CashAccount ?? "-")}</div></td>");
-        html.Append(CultureInfo.InvariantCulture, $"<td align=\"right\" style=\"padding:18px 20px;font-size:32px;line-height:36px;font-weight:700;color:{Ink};white-space:nowrap\">{Amount(cash)}</td>");
-        html.Append("</tr></table></td></tr>");
+        // The cash to hand in, largest on the page. Left out when the day's cash is on a payment this email
+        // does not announce: a zero there would read as no cash to hand in.
+        if (cashPayment is not null || others.Count == 0)
+        {
+            html.Append("<tr><td style=\"padding:24px 32px 8px\">");
+            html.Append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"background:#f4f4f8;border-radius:8px\"><tr>");
+            html.Append(CultureInfo.InvariantCulture, $"<td style=\"padding:18px 20px\"><div style=\"font-size:14px;font-weight:600;color:{Ink2}\">Cash to hand in</div><div style=\"font-size:13px;color:{Mute2};margin-top:3px\">{Booked(cashPayment?.CashAccount, cashPayment)}</div></td>");
+            html.Append(CultureInfo.InvariantCulture, $"<td align=\"right\" style=\"padding:18px 20px;font-size:32px;line-height:36px;font-weight:700;color:{Ink};white-space:nowrap\">{Amount(cash)}</td>");
+            html.Append("</tr></table></td></tr>");
+        }
 
-        // Electronic and the total.
+        // Each electronic method on its own row, because each is its own SAP payment, and the total.
         html.Append("<tr><td style=\"padding:4px 32px 0\"><table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\">");
-        html.Append(CultureInfo.InvariantCulture, $"<tr><td style=\"padding:12px 0;border-bottom:1px solid {Rule};font-size:14px;color:{Ink2}\">Ecocash, Innbucks and swipe<div style=\"font-size:13px;color:{Mute2};margin-top:2px\">Booked to G/L {E(payment.TransferAccount ?? "-")}</div></td>");
-        html.Append(CultureInfo.InvariantCulture, $"<td align=\"right\" style=\"padding:12px 0;border-bottom:1px solid {Rule};font-size:16px;font-weight:600;white-space:nowrap\">{Amount(electronic)}</td></tr>");
+        foreach (var payment in electronicPayments)
+        {
+            html.Append(ElectronicRow(
+                payment.Method == DailyIncomingPaymentEntity.AllMethods ? EveryElectronicMethod : payment.Method,
+                Booked(payment.TransferAccount, payment),
+                payment.TransferSum + payment.CreditSum));
+        }
+
+        if (electronicPayments.Count == 0 && others.Count == 0)
+        {
+            html.Append(ElectronicRow(EveryElectronicMethod, "None today", 0m));
+        }
+
         html.Append(CultureInfo.InvariantCulture, $"<tr><td style=\"padding:12px 0;font-size:14px;font-weight:700\">Total settled</td><td align=\"right\" style=\"padding:12px 0;font-size:16px;font-weight:700;white-space:nowrap\">{Amount(cash + electronic)}</td></tr>");
         html.Append("</table></td></tr>");
 
-        // The reference to quote, and SAP's own number.
+        if (others.Count > 0)
+        {
+            var leftOut = string.Join("; ", others
+                .OrderBy(payment => DailyIncomingPaymentBuilder.MethodOrder(payment.Method))
+                .Select(payment => $"{MethodName(payment)} {Amount(payment.CashSum + payment.TransferSum + payment.CreditSum)}"
+                                   + (payment.SapDocNum is { } docNum ? $" (SAP payment {docNum.ToString(Money)}, sent separately)" : " (not in SAP yet)")));
+            html.Append(CultureInfo.InvariantCulture, $"<tr><td style=\"padding:8px 32px 4px;font-size:13px;line-height:19px;color:{Mute}\"><strong>Not in these figures:</strong> {E(leftOut)}.</td></tr>");
+        }
+
+        // The reference to quote, the same on every one of the day's payments, and SAP's own numbers.
         html.Append("<tr><td style=\"padding:12px 32px 0\">");
         html.Append(CultureInfo.InvariantCulture, $"<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border:1px solid {Edge};border-radius:8px;border-collapse:separate\"><tr>");
-        html.Append(CultureInfo.InvariantCulture, $"<td style=\"padding:14px 18px;border-right:1px solid {Edge}\">{Label("Quote to finance")}<div style=\"margin-top:4px;font-size:15px;font-weight:700;font-family:Consolas,'Courier New',monospace;color:{Ink}\">{E(payment.Reference)}</div></td>");
-        html.Append(CultureInfo.InvariantCulture, $"<td width=\"120\" style=\"padding:14px 18px\">{Label("SAP payment")}<div style=\"margin-top:4px;font-size:15px;font-weight:700;color:{Ink}\">{payment.SapDocNum?.ToString(Money) ?? "-"}</div></td>");
+        html.Append(CultureInfo.InvariantCulture, $"<td style=\"padding:14px 18px;border-right:1px solid {Edge}\">{Label("Quote to finance")}<div style=\"margin-top:4px;font-size:15px;font-weight:700;font-family:Consolas,'Courier New',monospace;color:{Ink}\">{E(reference)}</div></td>");
+        html.Append(CultureInfo.InvariantCulture, $"<td width=\"120\" style=\"padding:14px 18px\">{Label(payments.Count == 1 ? "SAP payment" : "SAP payments")}<div style=\"margin-top:4px;font-size:15px;font-weight:700;color:{Ink}\">{string.Join(", ", payments.Select(payment => payment.SapDocNum?.ToString(Money) ?? "-"))}</div></td>");
         html.Append("</tr></table></td></tr>");
 
         // The first invoices; the workbook has them all.
@@ -153,7 +200,7 @@ public static class DailyIncomingPaymentEmailBody
 
         // What to do when the count is off.
         html.Append("<tr><td style=\"padding:28px 32px 0\">");
-        html.Append(CultureInfo.InvariantCulture, $"<div style=\"padding:14px 18px;background:#fdf6e6;border:1px solid #e5cd94;border-radius:8px;font-size:14px;line-height:21px;color:#6b4c12\"><strong>Cash in hand doesn't match?</strong> Count again against the attached sheet, then send the difference to finance quoting <strong>{E(payment.Reference)}</strong>.</div>");
+        html.Append(CultureInfo.InvariantCulture, $"<div style=\"padding:14px 18px;background:#fdf6e6;border:1px solid #e5cd94;border-radius:8px;font-size:14px;line-height:21px;color:#6b4c12\"><strong>Cash in hand doesn't match?</strong> Count again against the attached sheet, then send the difference to finance quoting <strong>{E(reference)}</strong>.</div>");
         html.Append("</td></tr>");
 
         html.Append(CultureInfo.InvariantCulture, $"<tr><td style=\"padding:22px 32px 26px;font-size:12px;line-height:18px;color:{Mute2}\">Attached: {E(attachment)}<br>Sent automatically by Shop Inventory once SAP accepted the payment. You get this because you are listed for {E(partnerName)} under Daily incoming payments &rsaquo; G/L accounts.</td></tr>");
@@ -162,6 +209,22 @@ public static class DailyIncomingPaymentEmailBody
 
         return html.ToString();
     }
+
+    private static string DayReference(IReadOnlyList<DailyIncomingPaymentEntity> payments) =>
+        DailyIncomingPaymentBuilder.DayReferenceFor(payments[0].PaymentDate, payments[0].CardCode);
+
+    private static string MethodName(DailyIncomingPaymentEntity payment) =>
+        payment.Method == DailyIncomingPaymentEntity.AllMethods ? "All methods" : payment.Method;
+
+    /// <summary>The account a sum was booked to, and the SAP payment that booked it.</summary>
+    private static string Booked(string? account, DailyIncomingPaymentEntity? payment) =>
+        payment is null
+            ? "None today"
+            : $"Booked to G/L {E(account ?? "-")} &middot; SAP payment {payment.SapDocNum?.ToString(Money) ?? "-"}";
+
+    private static string ElectronicRow(string method, string booked, decimal amount) =>
+        $"<tr><td style=\"padding:12px 0;border-bottom:1px solid {Rule};font-size:14px;color:{Ink2}\">{E(method)}<div style=\"font-size:13px;color:{Mute2};margin-top:2px\">{booked}</div></td>"
+        + $"<td align=\"right\" style=\"padding:12px 0;border-bottom:1px solid {Rule};font-size:16px;font-weight:600;white-space:nowrap\">{Amount(amount)}</td></tr>";
 
     private static string Label(string text) =>
         $"<div style=\"font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:{Mute2}\">{E(text)}</div>";

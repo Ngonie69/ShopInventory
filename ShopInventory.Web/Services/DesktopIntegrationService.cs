@@ -1280,6 +1280,9 @@ public class DesktopSaleDto
     public string? PaymentStatus { get; set; }
     public int? PaymentSapDocNum { get; set; }
 
+    /// <summary>Every SAP payment that settled the sale: one for each method it was paid in.</summary>
+    public List<int> PaymentSapDocNums { get; set; } = [];
+
     /// <summary>
     /// Why this sale may not be posted on request, or null when it may be.
     /// </summary>
@@ -1485,6 +1488,9 @@ public static class DesktopSalePostOutcomes
 public static class DesktopSalePaymentStatuses
 {
     public const string Posted = "Posted";
+
+    /// <summary>Paid several ways, and only some of those payments are in SAP.</summary>
+    public const string PartlyPosted = "PartlyPosted";
 
     /// <summary>SAP already showed the invoice settled, so no payment was sent.</summary>
     public const string PostedUnconfirmed = "PostedUnconfirmed";

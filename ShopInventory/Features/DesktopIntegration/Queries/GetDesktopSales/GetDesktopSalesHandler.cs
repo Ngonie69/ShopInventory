@@ -356,6 +356,23 @@ public sealed class GetDesktopSalesHandler(
         var creditBySale = await SaleCredits.ForSalesAsync(
             db, rows.Select(row => (row.Sale.Id, row.Sale.SapDocEntry)), cancellationToken);
 
+        // A sale paid several ways has a SAP payment for each, and its row holds only the last to post.
+        var splitIds = rows
+            .Where(row => SalePayments.IsSplit(row.Sale.PaymentMethod) && row.Sale.PaymentSapDocNum != null)
+            .Select(row => row.Sale.Id)
+            .ToList();
+        var splitSettlements = (splitIds.Count == 0
+                ? []
+                : await db.DailyIncomingPaymentLines
+                    .AsNoTracking()
+                    .Where(line => line.DesktopSaleId != null
+                                   && splitIds.Contains(line.DesktopSaleId.Value)
+                                   && line.DailyIncomingPayment!.Status == DailyIncomingPaymentStatus.Posted
+                                   && line.DailyIncomingPayment.SapDocNum != null)
+                    .Select(line => new { SaleId = line.DesktopSaleId!.Value, DocNum = line.DailyIncomingPayment!.SapDocNum!.Value })
+                    .ToListAsync(cancellationToken))
+            .ToLookup(line => line.SaleId, line => line.DocNum);
+
         var nowUtc = DateTime.UtcNow;
 
         var sales = rows
@@ -374,6 +391,9 @@ public sealed class GetDesktopSalesHandler(
                     row.Sale.CreatedAt,
                     nowUtc),
                 PostHeldUntilUtc = PostHeldUntil(row.Sale, row.PostIssuedAtUtc, nowUtc),
+                PaymentSapDocNums = splitSettlements.Contains(row.Sale.Id)
+                    ? splitSettlements[row.Sale.Id].Order().ToList()
+                    : row.Sale.PaymentSapDocNum is { } paymentDocNum ? [paymentDocNum] : [],
                 CreditedAmount = creditBySale.GetValueOrDefault(row.Sale.Id)?.Amount ?? 0m,
                 CreditNoteNumbers = creditBySale.GetValueOrDefault(row.Sale.Id)?.Numbers ?? [],
                 Payments = SalePayments.Of(

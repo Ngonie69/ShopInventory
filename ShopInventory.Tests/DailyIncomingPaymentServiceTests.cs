@@ -14,9 +14,9 @@ using ShopInventory.Services;
 namespace ShopInventory.Tests;
 
 /// <summary>
-/// Pins the rule the business asked for: one incoming payment per business partner per day, posted at
-/// 17:00, settling every invoice that customer had posted by then, and no invoice with a payment of its
-/// own.
+/// Pins the rule the business asked for: one incoming payment per business partner per day for each method
+/// of payment, posted at 17:00, settling every invoice that customer had posted by then, and no invoice
+/// with a payment of its own.
 /// </summary>
 /// <remarks>
 /// SAP has no idempotency for a payment, so most of these are about never sending one twice: a second
@@ -56,7 +56,7 @@ public sealed class DailyIncomingPaymentServiceTests : IDisposable
         DateTime.SpecifyKind(day.Date.AddHours(hour - 2).AddMinutes(minute), DateTimeKind.Utc);
 
     [Fact]
-    public async Task Every_invoice_a_customer_had_posted_by_17_00_goes_on_one_payment()
+    public async Task Every_invoice_a_customer_had_posted_by_17_00_goes_on_its_methods_payment()
     {
         await GivenSaleAsync("BP-1", docEntry: 101, TenderTypes.Cash, 25m, postedAt: Cat(Day, 9, 0));
         await GivenSaleAsync("BP-1", docEntry: 102, TenderTypes.Ecocash, 10m, postedAt: Cat(Day, 16, 59));
@@ -65,27 +65,194 @@ public sealed class DailyIncomingPaymentServiceTests : IDisposable
 
         var result = await Run(Cat(Day, 17, 0));
 
-        Assert.Equal(2, result.Created);
-        Assert.Equal(2, result.Posted);
-        Assert.Equal(2, _sap.CreateCalls);
+        Assert.Equal(3, result.Created);
+        Assert.Equal(3, result.Posted);
+        Assert.Equal(3, _sap.CreateCalls);
 
-        var bp1 = _sap.Held.Single(held => held.Request.CardCode == "BP-1");
-        Assert.Equal([101, 102, 103], bp1.Request.PaymentInvoices!.Select(line => line.DocEntry).Order());
-        Assert.Equal(75m, bp1.Request.CashSum);
-        Assert.Equal(10m, bp1.Request.TransferSum);
-        Assert.Equal("2026-09-14", bp1.Request.DocDate);
+        var cash = _sap.For("BP-1", TenderTypes.Cash);
+        Assert.Equal([101, 103], cash.Request.PaymentInvoices!.Select(line => line.DocEntry).Order());
+        Assert.Equal(75m, cash.Request.CashSum);
+        Assert.Equal(0m, cash.Request.TransferSum);
+        Assert.Equal("2026-09-14", cash.Request.DocDate);
 
-        // Every invoice points at the one payment that settled it.
+        var ecocash = _sap.For("BP-1", TenderTypes.Ecocash);
+        Assert.Equal(102, Assert.Single(ecocash.Request.PaymentInvoices!).DocEntry);
+        Assert.Equal(0m, ecocash.Request.CashSum);
+        Assert.Equal(10m, ecocash.Request.TransferSum);
+        Assert.Equal("2026-09-14", ecocash.Request.DocDate);
+
+        // Every invoice points at the payment that settled it.
         var sales = await _context.DesktopSales.AsNoTracking().Where(sale => sale.CardCode == "BP-1" && sale.ConsolidationId == null).ToListAsync();
         Assert.All(sales, sale =>
         {
             Assert.Equal(DesktopSalePaymentStatuses.Posted, sale.PaymentStatus);
-            Assert.Equal(bp1.Payment.DocNum, sale.PaymentSapDocNum);
+            Assert.Equal((sale.PaymentMethod == TenderTypes.Cash ? cash : ecocash).Payment.DocNum, sale.PaymentSapDocNum);
         });
 
         var consolidation = await _context.SaleConsolidations.AsNoTracking().SingleAsync();
         Assert.Equal(DesktopSalePaymentStatuses.Posted, consolidation.PaymentStatus);
-        Assert.Equal(bp1.Payment.DocNum, consolidation.PaymentSapDocNum);
+        Assert.Equal(cash.Payment.DocNum, consolidation.PaymentSapDocNum);
+    }
+
+    // ---- A sale paid several ways ----------------------------------------------------------------------
+
+    [Fact]
+    public async Task A_sale_paid_two_ways_is_settled_by_two_payments()
+    {
+        var sale = await GivenSplitSaleAsync("BP-1", docEntry: 101, Cat(Day, 9, 0), (TenderTypes.Cash, 60m), (TenderTypes.Ecocash, 40m));
+        await GivenSaleAsync("BP-1", docEntry: 102, TenderTypes.Cash, 5m, postedAt: Cat(Day, 9, 5));
+
+        var result = await Run(Cat(Day, 17, 0));
+
+        Assert.Equal(2, result.Posted);
+        Assert.Equal(65m, _sap.For("BP-1", TenderTypes.Cash).Request.CashSum);
+        var ecocash = Assert.Single(_sap.For("BP-1", TenderTypes.Ecocash).Request.PaymentInvoices!);
+        Assert.Equal((101, 40m), (ecocash.DocEntry, ecocash.SumApplied));
+        Assert.Equal(100m, _sap.Invoices[101].PaidToDate);
+        Assert.Equal(DesktopSalePaymentStatuses.Posted, (await Reload(sale)).PaymentStatus);
+    }
+
+    [Fact]
+    public async Task A_sale_is_settled_only_once_every_method_has_posted()
+    {
+        var sale = await GivenSplitSaleAsync("BP-1", docEntry: 101, Cat(Day, 9, 0), (TenderTypes.Cash, 60m), (TenderTypes.Ecocash, 40m));
+        _sap.Decide = request => request.TransferSum > 0m ? CreateOutcome.Refuse : null;
+
+        var first = await Run(Cat(Day, 17, 0));
+
+        Assert.Equal((1, 1), (first.Posted, first.Failed));
+        Assert.Equal(DesktopSalePaymentStatuses.PartlyPosted, (await Reload(sale)).PaymentStatus);
+
+        _sap.Decide = null;
+        var retry = await Run(Cat(Day, 17, 10));
+
+        Assert.Equal((0, 1), (retry.Created, retry.Posted));
+        Assert.Equal(100m, _sap.Invoices[101].PaidToDate);
+        Assert.Equal(DesktopSalePaymentStatuses.Posted, (await Reload(sale)).PaymentStatus);
+    }
+
+    [Fact]
+    public async Task Only_the_method_that_never_posted_goes_to_the_next_day()
+    {
+        var sale = await GivenSplitSaleAsync("BP-1", docEntry: 101, Cat(Day, 9, 0), (TenderTypes.Cash, 60m), (TenderTypes.Ecocash, 40m));
+        _sap.Decide = request => request.TransferSum > 0m ? CreateOutcome.Refuse : null;
+        await Run(Cat(Day, 17, 0));
+
+        _sap.Decide = null;
+        var nextDay = await Run(Cat(Day.AddDays(1), 17, 0));
+
+        Assert.Equal((1, 1, 1), (nextDay.Released, nextDay.Created, nextDay.Posted));
+        Assert.Equal(2, _sap.Held.Count);
+        var ecocash = _sap.For("BP-1", TenderTypes.Ecocash).Request;
+        Assert.Equal("2026-09-15", ecocash.DocDate);
+        Assert.Equal(40m, Assert.Single(ecocash.PaymentInvoices!).SumApplied);
+        Assert.Equal(100m, _sap.Invoices[101].PaidToDate);
+        Assert.Equal(DesktopSalePaymentStatuses.Posted, (await Reload(sale)).PaymentStatus);
+
+        var third = await Run(Cat(Day.AddDays(2), 17, 0));
+        Assert.Equal(0, third.Created);
+    }
+
+    [Fact]
+    public async Task A_credit_on_a_sale_paid_two_ways_comes_off_both_payments_in_proportion()
+    {
+        await GivenSplitSaleAsync("BP-1", docEntry: 101, Cat(Day, 9, 0), (TenderTypes.Cash, 60m), (TenderTypes.Ecocash, 40m));
+        // A 20.00 return was credited against it at the counter.
+        _sap.Invoices[101].PaidToDate = 20m;
+
+        await Run(Cat(Day, 17, 0));
+
+        Assert.Equal(48m, _sap.For("BP-1", TenderTypes.Cash).Request.CashSum);
+        Assert.Equal(32m, _sap.For("BP-1", TenderTypes.Ecocash).Request.TransferSum);
+        Assert.Equal(100m, _sap.Invoices[101].PaidToDate);
+
+        var stored = await _context.DailyIncomingPayments.AsNoTracking().ToListAsync();
+        Assert.Equal(48m, stored.Single(payment => payment.Method == TenderTypes.Cash).CashSum);
+        Assert.Equal(32m, stored.Single(payment => payment.Method == TenderTypes.Ecocash).TransferSum);
+    }
+
+    [Theory]
+    [InlineData(CreateOutcome.CommitThenLoseReply)]
+    [InlineData(CreateOutcome.LoseRequest)]
+    public async Task A_lost_reply_on_one_method_neither_stops_nor_repeats_the_other(CreateOutcome outcome)
+    {
+        var sale = await GivenSplitSaleAsync("BP-1", docEntry: 101, Cat(Day, 9, 0), (TenderTypes.Cash, 60m), (TenderTypes.Ecocash, 40m));
+        _sap.Invoices[101].PaidToDate = 20m;
+        _sap.Decide = request => request.CashSum > 0m ? outcome : null;
+
+        var first = await Run(Cat(Day, 17, 0));
+
+        Assert.Equal((1, 1), (first.Unresolved, first.Posted));
+        Assert.Equal(DesktopSalePaymentStatuses.PartlyPosted, (await Reload(sale)).PaymentStatus);
+
+        _sap.Decide = null;
+        await Run(Cat(Day, 17, 20));
+
+        Assert.Equal(2, _sap.Held.Count);
+        Assert.Equal(48m, _sap.For("BP-1", TenderTypes.Cash).Request.CashSum);
+        Assert.Equal(32m, _sap.For("BP-1", TenderTypes.Ecocash).Request.TransferSum);
+        Assert.Equal(100m, _sap.Invoices[101].PaidToDate);
+        Assert.Equal(DesktopSalePaymentStatuses.Posted, (await Reload(sale)).PaymentStatus);
+    }
+
+    [Fact]
+    public async Task A_consolidated_invoice_partly_settled_in_SAP_is_left_off_every_methods_payment()
+    {
+        await GivenConsolidationAsync("BP-1", docEntry: 103, total: 60m, postedAt: Cat(Day, 16, 46), ecocash: 40m);
+        await GivenSaleAsync("BP-1", docEntry: 101, TenderTypes.Cash, 25m, postedAt: Cat(Day, 9, 0));
+        _sap.Invoices[103].PaidToDate = 50m;
+
+        var result = await Run(Cat(Day, 17, 0));
+
+        // The Ecocash payment had only that invoice.
+        Assert.Equal((1, 1), (result.Posted, result.NothingToPay));
+        Assert.Equal(101, Assert.Single(Assert.Single(_sap.Held).Request.PaymentInvoices!).DocEntry);
+        var consolidation = await _context.SaleConsolidations.AsNoTracking().SingleAsync();
+        Assert.Equal(DesktopSalePaymentStatuses.NeedsReview, consolidation.PaymentStatus);
+        Assert.Contains("owes 50.00 but its sales paid 100.00", consolidation.LastError);
+    }
+
+    [Fact]
+    public async Task A_consolidated_invoice_paid_two_ways_is_settled_by_two_payments()
+    {
+        await GivenConsolidationAsync("BP-1", docEntry: 103, total: 60m, postedAt: Cat(Day, 16, 46), ecocash: 40m);
+
+        await Run(Cat(Day, 17, 0));
+
+        Assert.Equal(60m, _sap.For("BP-1", TenderTypes.Cash).Request.CashSum);
+        Assert.Equal(40m, _sap.For("BP-1", TenderTypes.Ecocash).Request.TransferSum);
+        Assert.Equal(DesktopSalePaymentStatuses.Posted, (await _context.SaleConsolidations.AsNoTracking().SingleAsync()).PaymentStatus);
+    }
+
+    // ---- Payments claimed before the methods were split --------------------------------------------------
+
+    [Fact]
+    public async Task A_payment_claimed_before_the_split_posts_as_it_was_on_one_document()
+    {
+        var sale = await GivenSplitSaleAsync("BP-1", docEntry: 101, Cat(Day, 9, 0), (TenderTypes.Cash, 60m), (TenderTypes.Ecocash, 40m));
+        await GivenUnsplitPaymentAsync("BP-1", sale, cash: 60m, transfer: 40m);
+
+        var result = await Run(Cat(Day, 17, 10));
+
+        Assert.Equal((0, 1), (result.Created, result.Posted));
+        var request = Assert.Single(_sap.Held).Request;
+        Assert.Equal((60m, 40m), (request.CashSum, request.TransferSum));
+        Assert.StartsWith("DAYPAY-20260914-BP-1: daily payment for 1 invoice(s)", request.Remarks);
+        Assert.Equal(DesktopSalePaymentStatuses.Posted, (await Reload(sale)).PaymentStatus);
+    }
+
+    [Fact]
+    public async Task A_payment_claimed_before_the_split_that_never_posted_is_split_the_next_day()
+    {
+        var sale = await GivenSplitSaleAsync("BP-1", docEntry: 101, Cat(Day, 9, 0), (TenderTypes.Cash, 60m), (TenderTypes.Ecocash, 40m));
+        await GivenUnsplitPaymentAsync("BP-1", sale, cash: 60m, transfer: 40m);
+
+        var result = await Run(Cat(Day.AddDays(1), 17, 0));
+
+        Assert.Equal((1, 2, 2), (result.Released, result.Created, result.Posted));
+        Assert.Equal(60m, _sap.For("BP-1", TenderTypes.Cash).Request.CashSum);
+        Assert.Equal(40m, _sap.For("BP-1", TenderTypes.Ecocash).Request.TransferSum);
+        Assert.Equal(DesktopSalePaymentStatuses.Posted, (await Reload(sale)).PaymentStatus);
     }
 
     [Fact]
@@ -168,14 +335,17 @@ public sealed class DailyIncomingPaymentServiceTests : IDisposable
 
         await Run(Cat(Day, 17, 0));
 
-        var request = Assert.Single(_sap.Held).Request;
-        Assert.Equal("700610", request.CashAccount);
-        Assert.Equal("701100", request.TransferAccount);
-        Assert.Equal("DAYPAY-20260914-BP-2", request.CounterReference);
+        var cash = _sap.For("BP-2", TenderTypes.Cash).Request;
+        Assert.Equal(("700610", null), (cash.CashAccount, cash.TransferAccount));
+        var ecocash = _sap.For("BP-2", TenderTypes.Ecocash).Request;
+        Assert.Equal((null, "701100"), (ecocash.CashAccount, ecocash.TransferAccount));
 
-        var payment = await _context.DailyIncomingPayments.AsNoTracking().SingleAsync();
-        Assert.Equal("700610", payment.CashAccount);
-        Assert.Equal("701100", payment.TransferAccount);
+        // One SAP Reference finds the day; the Remarks tell its payments apart.
+        Assert.All(_sap.Held, held => Assert.Equal("DAYPAY-20260914-BP-2", held.Request.CounterReference));
+
+        var payments = await _context.DailyIncomingPayments.AsNoTracking().ToListAsync();
+        Assert.Equal("700610", payments.Single(payment => payment.Method == TenderTypes.Cash).CashAccount);
+        Assert.Equal("701100", payments.Single(payment => payment.Method == TenderTypes.Ecocash).TransferAccount);
     }
 
     [Fact]
@@ -280,7 +450,7 @@ public sealed class DailyIncomingPaymentServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task A_swipe_is_banked_to_the_electronic_account_alongside_the_days_wallets()
+    public async Task A_swipe_is_banked_to_the_electronic_account_on_a_payment_of_its_own()
     {
         var swipe = await GivenSaleAsync("BP-1", docEntry: 101, TenderTypes.Swipe, 40m, postedAt: Cat(Day, 9, 0));
         await GivenSaleAsync("BP-1", docEntry: 102, TenderTypes.Ecocash, 12.50m, postedAt: Cat(Day, 9, 5));
@@ -288,9 +458,12 @@ public sealed class DailyIncomingPaymentServiceTests : IDisposable
 
         await Run(Cat(Day, 17, 0));
 
-        var request = Assert.Single(_sap.Held).Request;
-        Assert.Equal(25m, request.CashSum);
-        Assert.Equal(52.50m, request.TransferSum);
+        Assert.Equal(3, _sap.Held.Count);
+        Assert.Equal(25m, _sap.For("BP-1", TenderTypes.Cash).Request.CashSum);
+        Assert.Equal(12.50m, _sap.For("BP-1", TenderTypes.Ecocash).Request.TransferSum);
+
+        var request = _sap.For("BP-1", TenderTypes.Swipe).Request;
+        Assert.Equal(40m, request.TransferSum);
         Assert.Equal(0m, request.CreditSum);
         Assert.Equal("701100", request.TransferAccount);
         Assert.Equal(DesktopSalePaymentStatuses.Posted, (await Reload(swipe)).PaymentStatus);
@@ -310,12 +483,14 @@ public sealed class DailyIncomingPaymentServiceTests : IDisposable
 
         var evening = await Run(Cat(Day, 20, 0));
 
-        Assert.Equal(1, evening.Posted);
-        var request = Assert.Single(_sap.Held).Request;
-        Assert.Equal("2026-09-14", request.DocDate);
-        Assert.Equal([801, 802], request.PaymentInvoices!.Select(line => line.DocEntry).Order());
-        Assert.Equal("700610", request.CashAccount);
-        Assert.Equal("700610", request.TransferAccount);
+        Assert.Equal(2, evening.Posted);
+        Assert.All(_sap.Held, held => Assert.Equal("2026-09-14", held.Request.DocDate));
+        var cash = _sap.For("VAN008", TenderTypes.Cash).Request;
+        Assert.Equal(801, Assert.Single(cash.PaymentInvoices!).DocEntry);
+        Assert.Equal("700610", cash.CashAccount);
+        var ecocash = _sap.For("VAN008", TenderTypes.Ecocash).Request;
+        Assert.Equal(802, Assert.Single(ecocash.PaymentInvoices!).DocEntry);
+        Assert.Equal("700610", ecocash.TransferAccount);
     }
 
     [Fact]
@@ -330,14 +505,16 @@ public sealed class DailyIncomingPaymentServiceTests : IDisposable
 
         await Run(Cat(Day, 20, 0));
 
-        var request = Assert.Single(_sap.Held).Request;
-        Assert.Equal([811, 812], request.PaymentInvoices!.Select(line => line.DocEntry).Order());
-        Assert.Equal(100m, request.CashSum);
-        Assert.Equal(50m, request.TransferSum);
+        var cash = _sap.For("VAN008", TenderTypes.Cash).Request;
+        Assert.Equal(811, Assert.Single(cash.PaymentInvoices!).DocEntry);
+        Assert.Equal(100m, cash.CashSum);
+        var ecocash = _sap.For("VAN008", TenderTypes.Ecocash).Request;
+        Assert.Equal(812, Assert.Single(ecocash.PaymentInvoices!).DocEntry);
+        Assert.Equal(50m, ecocash.TransferSum);
 
         // Claimed once: a second evening pass leaves it alone.
         await Run(Cat(Day, 20, 10));
-        Assert.Equal(1, _sap.CreateCalls);
+        Assert.Equal(2, _sap.CreateCalls);
     }
 
     [Fact]
@@ -377,9 +554,60 @@ public sealed class DailyIncomingPaymentServiceTests : IDisposable
         Assert.Contains("700300", body);
         Assert.Contains("701100", body);
 
+        // One message for the day, naming the SAP payment behind each figure.
+        Assert.Contains($"SAP payment {_sap.For("BP-1", TenderTypes.Cash).Payment.DocNum}", body);
+        Assert.Contains($"SAP payment {_sap.For("BP-1", TenderTypes.Ecocash).Payment.DocNum}", body);
+
         await Run(Cat(Day, 17, 10));
         Assert.Equal(2, _emails.Count);
-        Assert.NotNull((await _context.DailyIncomingPayments.AsNoTracking().SingleAsync()).EmailSentAtUtc);
+        Assert.All(
+            await _context.DailyIncomingPayments.AsNoTracking().ToListAsync(),
+            payment => Assert.NotNull(payment.EmailSentAtUtc));
+    }
+
+    [Fact]
+    public async Task A_payment_that_posts_later_is_emailed_on_its_own_and_says_what_it_leaves_out()
+    {
+        GivenMapping("BP-1", "700300", "701100", emails: "shop@example.com", cardName: "Factory shop");
+        await GivenSaleAsync("BP-1", docEntry: 101, TenderTypes.Cash, 25m, postedAt: Cat(Day, 9, 0));
+        await GivenSaleAsync("BP-1", docEntry: 102, TenderTypes.Ecocash, 10m, postedAt: Cat(Day, 9, 5));
+        _sap.Decide = request => request.TransferSum > 0m ? CreateOutcome.Refuse : null;
+        await Run(Cat(Day, 17, 0));
+
+        var cash = Assert.Single(_emails);
+        Assert.Equal("Daily takings posted: Factory shop, Mon 14 Sep 2026 · Cash 25.00 (DAYPAY-20260914-BP-1)", cash.Subject);
+        Assert.Contains("Cash to hand in", cash.Body);
+        Assert.Contains("Ecocash 10.00 (not in SAP yet)", cash.Body);
+
+        _sap.Decide = null;
+        await Run(Cat(Day, 17, 10));
+
+        Assert.Equal(2, _emails.Count);
+        Assert.Contains("Ecocash 10.00 (DAYPAY-20260914-BP-1)", _emails[1].Subject);
+        // A zero there would read as no cash to hand in.
+        Assert.DoesNotContain("Cash to hand in", _emails[1].Body);
+        Assert.Contains($"Cash 25.00 (SAP payment {_sap.For("BP-1", TenderTypes.Cash).Payment.DocNum}, sent separately)", _emails[1].Body);
+    }
+
+    [Fact]
+    public async Task An_invoice_paid_two_ways_is_one_row_of_the_email()
+    {
+        GivenMapping("BP-1", "700300", "701100", emails: "shop@example.com");
+        await GivenSplitSaleAsync("BP-1", docEntry: 101, Cat(Day, 9, 0), (TenderTypes.Cash, 60m), (TenderTypes.Ecocash, 40m));
+
+        await Run(Cat(Day, 17, 0));
+
+        var email = Assert.Single(_emails);
+        Assert.Contains("1 invoice settled", email.Body);
+        using var workbook = new XLWorkbook(new MemoryStream(Assert.Single(email.Attachments).Content));
+        var sheet = workbook.Worksheet("Invoices");
+        const int row = DailyIncomingPaymentWorkbook.HeaderRow + 1;
+        Assert.Equal(
+            [60m, 40m, 100m],
+            Enumerable.Range(7, 3).Select(column => sheet.Cell(row, column).GetValue<decimal>()));
+        Assert.Equal(
+            $"Cash {_sap.For("BP-1", TenderTypes.Cash).Payment.DocNum} · Ecocash {_sap.For("BP-1", TenderTypes.Ecocash).Payment.DocNum}",
+            sheet.Cell(4, 9).GetString());
     }
 
     [Fact]
@@ -808,7 +1036,44 @@ public sealed class DailyIncomingPaymentServiceTests : IDisposable
         return sale;
     }
 
-    private async Task GivenConsolidationAsync(string cardCode, int docEntry, decimal total, DateTime postedAt)
+    /// <summary>A till sale paid several ways: its header says Split and its payments say how.</summary>
+    private async Task<DesktopSaleEntity> GivenSplitSaleAsync(
+        string cardCode, int docEntry, DateTime postedAt, params (string Tender, decimal Amount)[] payments)
+    {
+        var sale = await GivenSaleAsync(cardCode, docEntry, SalePayments.Split, payments.Sum(payment => payment.Amount), postedAt);
+        sale.Payments = payments
+            .Select((payment, index) => new DesktopSalePaymentEntity { LineNum = index, Tender = payment.Tender, Amount = payment.Amount })
+            .ToList();
+        await _context.SaveChangesAsync();
+        return sale;
+    }
+
+    /// <summary>A payment for the day as it was claimed before each method had its own: every tender on it, unsent.</summary>
+    private async Task GivenUnsplitPaymentAsync(string cardCode, DesktopSaleEntity sale, decimal cash, decimal transfer)
+    {
+        _context.DailyIncomingPayments.Add(new DailyIncomingPaymentEntity
+        {
+            CardCode = cardCode,
+            PaymentDate = Day,
+            Reference = DailyIncomingPaymentBuilder.DayReferenceFor(Day, cardCode),
+            CashSum = cash,
+            TransferSum = transfer,
+            Lines =
+            [
+                new DailyIncomingPaymentLineEntity
+                {
+                    DesktopSaleId = sale.Id,
+                    InvoiceDocEntry = sale.SapDocEntry!.Value,
+                    CashAmount = cash,
+                    TransferAmount = transfer
+                }
+            ]
+        });
+        await _context.SaveChangesAsync();
+    }
+
+    private async Task GivenConsolidationAsync(
+        string cardCode, int docEntry, decimal total, DateTime postedAt, decimal ecocash = 0m)
     {
         var consolidation = new SaleConsolidationEntity
         {
@@ -818,7 +1083,7 @@ public sealed class DailyIncomingPaymentServiceTests : IDisposable
             SapDocNum = docEntry,
             PostedAt = postedAt,
             Status = ConsolidationStatus.Posted,
-            TotalAmount = total,
+            TotalAmount = total + ecocash,
             SaleCount = 1
         };
 
@@ -827,11 +1092,16 @@ public sealed class DailyIncomingPaymentServiceTests : IDisposable
 
         await GivenSaleAsync(cardCode, docEntry, TenderTypes.Cash, total, postedAt,
             source: SaleSourceSystems.LegacyDesktop, consolidationId: consolidation.Id);
+        if (ecocash > 0m)
+        {
+            await GivenSaleAsync(cardCode, docEntry, TenderTypes.Ecocash, ecocash, postedAt,
+                source: SaleSourceSystems.LegacyDesktop, consolidationId: consolidation.Id);
+        }
 
-        _sap.Invoices[docEntry] = new Invoice { DocEntry = docEntry, DocNum = docEntry, DocTotal = total, DocCurrency = "USD" };
+        _sap.Invoices[docEntry] = new Invoice { DocEntry = docEntry, DocNum = docEntry, DocTotal = total + ecocash, DocCurrency = "USD" };
     }
 
-    private enum CreateOutcome
+    public enum CreateOutcome
     {
         Succeed,
 
@@ -854,6 +1124,14 @@ public sealed class DailyIncomingPaymentServiceTests : IDisposable
         public List<(CreateIncomingPaymentRequest Request, IncomingPayment Payment)> Held { get; } = [];
         public CreateOutcome NextCreate { get; set; } = CreateOutcome.Succeed;
         public bool RefuseAll { get; set; }
+
+        /// <summary>What becomes of one payment by what is on it, whichever order they are sent in; null for the usual.</summary>
+        public Func<CreateIncomingPaymentRequest, CreateOutcome?>? Decide { get; set; }
+
+        /// <summary>The one payment SAP holds for a partner's method, told by its Remarks as a person would.</summary>
+        public (CreateIncomingPaymentRequest Request, IncomingPayment Payment) For(string cardCode, string method) =>
+            Held.Single(held => held.Request.CardCode == cardCode && held.Request.Remarks!.Contains($"daily {method} payment"));
+
         public int CreateCalls { get; private set; }
 
         private int _nextDocNum = 9000;
@@ -881,7 +1159,7 @@ public sealed class DailyIncomingPaymentServiceTests : IDisposable
         private Task<IncomingPayment> Create(CreateIncomingPaymentRequest request)
         {
             CreateCalls++;
-            var outcome = RefuseAll ? CreateOutcome.Refuse : NextCreate;
+            var outcome = RefuseAll ? CreateOutcome.Refuse : Decide?.Invoke(request) ?? NextCreate;
             NextCreate = CreateOutcome.Succeed;
 
             if (outcome == CreateOutcome.Refuse)

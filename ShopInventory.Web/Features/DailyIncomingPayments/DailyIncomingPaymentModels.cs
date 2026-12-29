@@ -17,7 +17,10 @@ public sealed record IncomingPaymentGlMapping(
     string? UpdatedBy,
     DateTime? PaysFrom = null);
 
-/// <summary>One daily incoming payment, as the list shows it.</summary>
+/// <summary>
+/// One daily incoming payment, as the list shows it. <c>Method</c> is the method of payment it carries, and
+/// empty on a payment made before each method had its own.
+/// </summary>
 public sealed record DailyIncomingPaymentSummary(
     int Id,
     string Reference,
@@ -35,7 +38,8 @@ public sealed record DailyIncomingPaymentSummary(
     string? LastError,
     DateTime? EmailSentAtUtc,
     string? EmailError,
-    DateTime? CancelledSeenAtUtc = null)
+    DateTime? CancelledSeenAtUtc = null,
+    string Method = "")
 {
     public decimal Total => CashSum + ElectronicSum;
 }

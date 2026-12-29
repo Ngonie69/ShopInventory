@@ -108,7 +108,7 @@ public sealed class CancelledDailyPaymentMonitor(
         }
 
         var title = payments.Count == 1
-            ? $"Daily payment cancelled in SAP: {payments[0].CardCode}, {Day(payments[0])}, {Money(Total(payments[0]))}"
+            ? $"Daily payment cancelled in SAP: {Partner(payments[0])}, {Day(payments[0])}, {Money(Total(payments[0]))}"
             : $"{payments.Count} daily payments cancelled in SAP, {Money(payments.Sum(Total))} in total";
 
         var named = string.Join(" ", payments.Take(NamedPayments).Select(Describe));
@@ -196,8 +196,12 @@ public sealed class CancelledDailyPaymentMonitor(
         + "are unpaid. Shop Inventory will not pay them again by itself.";
 
     private static string Describe(DailyIncomingPaymentEntity payment) =>
-        $"{payment.CardCode}, {Day(payment)}: SAP payment {payment.SapDocNum?.ToString(Invariant) ?? "-"} for "
+        $"{Partner(payment)}, {Day(payment)}: SAP payment {payment.SapDocNum?.ToString(Invariant) ?? "-"} for "
         + $"{Money(Total(payment))}, {payment.Lines.Count} invoice{(payment.Lines.Count == 1 ? string.Empty : "s")}.";
+
+    /// <summary>The partner, and which of its day's payments this is: "CIS006 Ecocash".</summary>
+    private static string Partner(DailyIncomingPaymentEntity payment) =>
+        $"{payment.CardCode} {payment.Method}".TrimEnd();
 
     private static decimal Total(DailyIncomingPaymentEntity payment) =>
         payment.CashSum + payment.TransferSum + payment.CreditSum;

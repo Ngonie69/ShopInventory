@@ -5,8 +5,8 @@
 
 <PageTitle>Daily Incoming Payments - Shop Inventory</PageTitle>
 
-@* The one incoming payment each business partner gets per day for its till, vending and van
-   invoices, the invoices each one settles, and the G/L accounts each partner's payment posts to.
+@* The incoming payments each business partner gets per day for its till, vending and van invoices,
+   one for each method of payment, the invoices each one settles, and the G/L accounts each partner's payment posts to.
    Built from the "Daily Incoming Payments redesign" canvas: payments grouped by day and run, the
    ones that need a person pulled out on top, and a drawer for one payment or one partner's accounts.
 
@@ -28,7 +28,7 @@
                 <h2 class="dpy-title">Daily incoming payments</h2>
                 <p class="dpy-subtitle">
                     @(tab == Tab.Payments
-                        ? "One SAP payment per business partner per day. Each settles that day's till, vending and van invoices and carries a DAYPAY reference."
+                        ? "One SAP payment for each method of payment, per business partner per day. Together they settle that day's till, vending and van invoices, and all carry the day's DAYPAY reference."
                         : "Which partners are paid each day, where each one's payment lands in the ledger, and who is told when it posts.")
                 </p>
             </div>
@@ -54,7 +54,7 @@
                 <strong>Daily payments are off for every partner</strong>
                 <span>
                     Invoices still post to SAP, but no incoming payment is created. Switch a partner on under
-                    G/L accounts and it is paid from that day on, one payment a day. Its earlier invoices stay open for
+                    G/L accounts and it is paid from that day on, one payment a day for each method. Its earlier invoices stay open for
                     finance, so receipts its cashier already posted are never paid twice.
                 </span>
             </div>
@@ -137,7 +137,7 @@
                                 <i class="bi @(tone == "info" ? "bi-envelope-exclamation" : "bi-exclamation-triangle")"></i>
                             </span>
                             <div class="dpy-attn-text">
-                                <span class="dpy-attn-title">@payment.CardCode · @AttentionTitle(payment)</span>
+                                <span class="dpy-attn-title">@($"{payment.CardCode} {payment.Method}".TrimEnd()) · @AttentionTitle(payment)</span>
                                 <span class="dpy-attn-meta">@Day(payment.PaymentDate) · @Money(payment.Total) · @AttentionReason(payment)</span>
                             </div>
                             @if (held && isAdmin)
@@ -220,7 +220,7 @@
                 <span class="dpy-kpi-value">@Money(settledElectronic)</span>
                 <span class="dpy-kpi-meta">@(posted.Count == 0 ? 0 : 100 - cashShare)% of settled</span>
             </div>
-            <div class="dpy-kpi">
+            <div class="dpy-kpi" title="An invoice paid two ways is on two payments, and counts on each.">
                 <span class="dpy-kpi-label">Invoices settled</span>
                 <span class="dpy-kpi-value">@posted.Sum(p => p.InvoiceCount).ToString("N0", Invariant)</span>
                 <span class="dpy-kpi-meta">across @Plural(posted.Count, "posted payment")</span>
@@ -340,8 +340,12 @@
                                                             @onclick="() => OpenAsync(payment)" @onclick:stopPropagation="true">
                                                         <span class="dpy-primary">@PartnerName(payment)</span>
                                                     </button>
+                                                    @if (payment.Method.Length > 0)
+                                                    {
+                                                        <span class="dpy-sub">@payment.Method</span>
+                                                    }
                                                 </td>
-                                                <td class="dpy-num">@Money(payment.CashSum)</td>
+                                                <td class="dpy-num @(payment.CashSum == 0 ? "dpy-faint" : null)">@(payment.CashSum == 0 ? "—" : Money(payment.CashSum))</td>
                                                 <td class="dpy-num @(payment.ElectronicSum == 0 ? "dpy-faint" : null)">@(payment.ElectronicSum == 0 ? "—" : Money(payment.ElectronicSum))</td>
                                                 <td class="dpy-num dpy-strong">@Money(payment.Total)</td>
                                                 <td class="dpy-ident">@AccountsCell(payment, mapping)</td>
@@ -601,7 +605,7 @@
                     </button>
                 </div>
                 <h2 id="dpy-pay-title" class="dpy-drawer-title">@(current.CardName ?? current.CardCode)</h2>
-                <span class="dpy-drawer-sub">@current.CardCode · @current.PaymentDate.ToString("dddd d MMMM yyyy", Invariant) · @RunLabel(RunOf(current))</span>
+                <span class="dpy-drawer-sub">@($"{current.CardCode} · {current.Method}".TrimEnd(' ', '·')) · @current.PaymentDate.ToString("dddd d MMMM yyyy", Invariant) · @RunLabel(RunOf(current))</span>
                 <div class="dpy-drawer-status">
                     <span class="dpy-chip @StatusChip(current)">@StatusLabel(current)</span>
                     <span>
@@ -640,21 +644,26 @@
                         <span class="dpy-split-el"></span>
                     </div>
                     <div class="dpy-posts">
-                        <span class="dpy-key dpy-key-cash" aria-hidden="true"></span>
-                        <span class="dpy-posts-what">
-                            Cash
-                            <span class="dpy-sub">→ <span class="dpy-acct">@(cashAccount ?? "—")</span> @(cashAccount is null ? "not mapped" : AccountName(cashAccount))</span>
-                        </span>
-                        <span class="dpy-num">@Money(current.CashSum)</span>
-
-                        <span class="dpy-key dpy-key-el" aria-hidden="true"></span>
-                        <span class="dpy-posts-what">
-                            Ecocash, Innbucks &amp; swipe
-                            <span class="dpy-sub">→ <span class="dpy-acct">@(electronicAccount ?? "—")</span> @(electronicAccount is null ? "not mapped" : AccountName(electronicAccount))</span>
-                        </span>
-                        <span class="dpy-num">@Money(current.ElectronicSum)</span>
+                        @if (CarriesCash(current))
+                        {
+                            <span class="dpy-key dpy-key-cash" aria-hidden="true"></span>
+                            <span class="dpy-posts-what">
+                                Cash
+                                <span class="dpy-sub">→ <span class="dpy-acct">@(cashAccount ?? "—")</span> @(cashAccount is null ? "not mapped" : AccountName(cashAccount))</span>
+                            </span>
+                            <span class="dpy-num">@Money(current.CashSum)</span>
+                        }
+                        @if (CarriesElectronic(current))
+                        {
+                            <span class="dpy-key dpy-key-el" aria-hidden="true"></span>
+                            <span class="dpy-posts-what">
+                                @(current.Method.Length > 0 ? current.Method : "Ecocash, Innbucks & swipe")
+                                <span class="dpy-sub">→ <span class="dpy-acct">@(electronicAccount ?? "—")</span> @(electronicAccount is null ? "not mapped" : AccountName(electronicAccount))</span>
+                            </span>
+                            <span class="dpy-num">@Money(current.ElectronicSum)</span>
+                        }
                     </div>
-                    @if (current.CashAccount is null && mapping is not null)
+                    @if (current.CashAccount is null && current.TransferAccount is null && mapping is not null)
                     {
                         <span class="dpy-form-hint">Not posted yet, so these are the partner's accounts today.</span>
                     }
@@ -846,8 +855,8 @@
                     <span>
                         <span class="dpy-primary">Pay this partner's invoices daily</span>
                         <span class="dpy-sub">
-                            Off: its invoices post to SAP and stay open. On: one payment a day for its invoices
-                            from the day it is switched on. Earlier ones stay open for finance, so the cashier's own
+                            Off: its invoices post to SAP and stay open. On: one payment a day for each
+                            method of payment, for its invoices from the day it is switched on. Earlier ones stay open for finance, so the cashier's own
                             receipts are never paid twice; from that day the cashier stops posting them.
                         </span>
                     </span>

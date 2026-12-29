@@ -33,7 +33,8 @@ internal static class DailyIncomingPaymentProjection
             payment.LastError,
             payment.EmailSentAtUtc,
             payment.EmailError,
-            payment.CancelledSeenAtUtc);
+            payment.CancelledSeenAtUtc,
+            payment.Method);
 
     public static DailyIncomingPaymentSummaryDto ToDto(SummaryRow row) =>
         new(
@@ -53,7 +54,8 @@ internal static class DailyIncomingPaymentProjection
             row.LastError,
             row.EmailSentAtUtc,
             row.EmailError,
-            row.CancelledSeenAtUtc);
+            row.CancelledSeenAtUtc,
+            row.Method);
 
     internal sealed record SummaryRow(
         int Id,
@@ -72,5 +74,6 @@ internal static class DailyIncomingPaymentProjection
         string? LastError,
         DateTime? EmailSentAtUtc,
         string? EmailError,
-        DateTime? CancelledSeenAtUtc);
+        DateTime? CancelledSeenAtUtc,
+        string Method);
 }

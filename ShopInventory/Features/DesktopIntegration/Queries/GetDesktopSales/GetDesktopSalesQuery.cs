@@ -249,11 +249,11 @@ public sealed record DesktopSaleListItemDto(
     int PostingAttempts,
     string? LastPostingError,
 
-    // How the settlement went: null (not attempted), "Posted", "PostedUnconfirmed", "Failed" or
-    // "Unmapped". Reported beside the invoice because the two fail independently — an invoice can
+    // How the settlement went: null (not attempted), "Posted", "PartlyPosted" (paid several ways, and only
+    // some of those payments are in SAP), "PostedUnconfirmed", "Failed" or "Unmapped". Reported beside the invoice because the two fail independently — an invoice can
     // post and its payment not, leaving a real open A/R document that must not be re-invoiced.
     // The payment's own document number goes with it, because chasing an unsettled invoice in SAP
-    // starts with knowing whether there is a payment to look at.
+    // starts with knowing whether there is a payment to look at. PaymentSapDocNums has every one.
     string? PaymentStatus,
     int? PaymentSapDocNum,
 
@@ -269,6 +269,12 @@ public sealed record DesktopSaleListItemDto(
     List<DesktopSaleLineItemDto> Lines
 )
 {
+    /// <summary>
+    /// Every SAP payment that settled the sale: one for each method of payment, so a sale paid several ways
+    /// has several. <see cref="PaymentSapDocNum"/> is the last of them to post.
+    /// </summary>
+    public List<int> PaymentSapDocNums { get; init; } = [];
+
     /// <summary>Whether the console should offer this sale a "Retry fiscalisation" button.</summary>
     public bool CanRetryFiscalisation => FiscaliseRefusal is null;
 

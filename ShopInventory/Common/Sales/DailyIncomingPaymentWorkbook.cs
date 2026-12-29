@@ -5,7 +5,7 @@ using ShopInventory.Models.Entities;
 namespace ShopInventory.Common.Sales;
 
 /// <summary>
-/// The workbook attached to the daily takings email: one row for every invoice the payment settles, so
+/// The workbook attached to the daily takings email: one row for every invoice the payments settle, so
 /// the cash holders can count against it and finance can trace any invoice back to the sale it came from.
 /// </summary>
 /// <remarks>
@@ -33,15 +33,27 @@ public static class DailyIncomingPaymentWorkbook
     private static readonly char[] Unsafe = [.. Path.GetInvalidFileNameChars(), '/', '\\', ':', '*', '?', '"', '<', '>', '|'];
 
     /// <summary>The attachment's name: the day and the partner, which is what a person searches their mail for.</summary>
-    public static string FileName(DailyIncomingPaymentEntity payment, string partnerName)
+    public static string FileName(DateTime paymentDate, string partnerName)
     {
         var name = new string(partnerName.Select(c => Array.IndexOf(Unsafe, c) >= 0 ? ' ' : c).ToArray());
         name = string.Join(' ', name.Split(' ', StringSplitOptions.RemoveEmptyEntries));
-        return $"Daily takings {payment.PaymentDate.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)} - {name}.xlsx";
+        return $"Daily takings {paymentDate.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)} - {name}.xlsx";
     }
 
-    public static byte[] Build(DailyIncomingPaymentEntity payment, string partnerName, IReadOnlyList<DailyPaymentEmailLine> lines)
+    /// <param name="payments">The day's payments the invoices are on, one for each method, cash first.</param>
+    /// <param name="partnerName">The partner, by name.</param>
+    /// <param name="lines">The invoices, each once.</param>
+    public static byte[] Build(
+        IReadOnlyList<DailyIncomingPaymentEntity> payments,
+        string partnerName,
+        IReadOnlyList<DailyPaymentEmailLine> lines)
     {
+        var paymentDate = payments[0].PaymentDate;
+        var reference = DailyIncomingPaymentBuilder.DayReferenceFor(paymentDate, payments[0].CardCode);
+        XLCellValue sapPayments = payments.Count > 1
+            ? string.Join(" · ", payments.Select(payment => $"{payment.Method} {payment.SapDocNum?.ToString(CultureInfo.InvariantCulture) ?? "-"}"))
+            : payments[0].SapDocNum is { } docNum ? docNum : Blank.Value;
+
         using var workbook = new XLWorkbook();
         var sheet = workbook.AddWorksheet("Invoices");
         sheet.Style.Font.FontName = "Calibri";
@@ -53,13 +65,13 @@ public static class DailyIncomingPaymentWorkbook
         sheet.Cell(1, 1).Value = $"Daily incoming payment · {partnerName}";
         sheet.Cell(1, 1).Style.Font.SetBold().Font.SetFontSize(15);
         sheet.Row(1).Height = 22;
-        sheet.Cell(2, 1).Value = $"{payment.PaymentDate.ToString("dddd d MMMM yyyy", CultureInfo.InvariantCulture)} · posted to SAP";
+        sheet.Cell(2, 1).Value = $"{paymentDate.ToString("dddd d MMMM yyyy", CultureInfo.InvariantCulture)} · posted to SAP";
         sheet.Cell(2, 1).Style.Font.FontColor = LabelInk;
 
-        Pair(sheet, 4, 1, "Reference", payment.Reference, bold: true);
-        Pair(sheet, 4, 7, "SAP payment", payment.SapDocNum is { } docNum ? docNum : Blank.Value, bold: true);
-        Pair(sheet, 5, 1, "Cash G/L", Account(payment.CashAccount));
-        Pair(sheet, 5, 7, "Electronic G/L", Account(payment.TransferAccount));
+        Pair(sheet, 4, 1, "Reference", reference, bold: true);
+        Pair(sheet, 4, 7, payments.Count > 1 ? "SAP payments" : "SAP payment", sapPayments, bold: true);
+        Pair(sheet, 5, 1, "Cash G/L", Account(payments.Select(payment => payment.CashAccount).FirstOrDefault(code => code is not null)));
+        Pair(sheet, 5, 7, "Electronic G/L", Account(payments.Select(payment => payment.TransferAccount).FirstOrDefault(code => code is not null)));
         Pair(sheet, 6, 1, "Cash to hand in", cash, bold: true, money: true);
         Pair(sheet, 6, 7, "Ecocash, Innbucks & swipe", electronic, bold: true, money: true);
 

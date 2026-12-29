@@ -102,6 +102,59 @@ public sealed class DailyIncomingPaymentBuilderTests
         Assert.False(split.IsMapped);
     }
 
+    // ---- One document for each method ------------------------------------------------------------------
+
+    [Fact]
+    public void Each_method_is_a_part_of_its_own_and_several_payments_in_one_method_are_one_part()
+    {
+        var sale = Sale(SalePayments.Split, amountPaid: 60m, totalAmount: 60m);
+        sale.Payments =
+        [
+            new DesktopSalePaymentEntity { LineNum = 0, Tender = TenderTypes.Ecocash, Amount = 10m },
+            new DesktopSalePaymentEntity { LineNum = 1, Tender = TenderTypes.Innbucks, Amount = 5m },
+            new DesktopSalePaymentEntity { LineNum = 2, Tender = TenderTypes.Cash, Amount = 20m },
+            new DesktopSalePaymentEntity { LineNum = 3, Tender = TenderTypes.Ecocash, Amount = 25m }
+        ];
+
+        var split = DailyIncomingPaymentBuilder.SplitSale(sale);
+
+        Assert.Equal(
+            [
+                new MethodPart(TenderTypes.Cash, new TenderSplit(20m, 0m, 0m)),
+                new MethodPart(TenderTypes.Ecocash, new TenderSplit(0m, 35m, 0m)),
+                new MethodPart(TenderTypes.Innbucks, new TenderSplit(0m, 5m, 0m))
+            ],
+            split.Parts);
+        Assert.Equal(60m, split.Split!.Value.Total);
+    }
+
+    [Fact]
+    public void What_an_invoice_still_owes_is_shared_between_the_methods_in_proportion()
+    {
+        TenderSplit[] unpaid = [new(60m, 0m, 0m), new(0m, 40m, 0m)];
+
+        Assert.Equal(unpaid, DailyIncomingPaymentBuilder.ShareOut(100m, unpaid));
+        Assert.Equal([new(48m, 0m, 0m), new(0m, 32m, 0m)], DailyIncomingPaymentBuilder.ShareOut(80m, unpaid));
+        // To the cent, whatever the rounding.
+        Assert.Equal(33.33m, DailyIncomingPaymentBuilder.ShareOut(33.33m, unpaid).Sum(part => part.Total));
+    }
+
+    [Fact]
+    public void A_methods_payment_names_it_and_shares_the_days_SAP_reference()
+    {
+        var payment = PaymentWith(new DailyIncomingPaymentLineEntity { InvoiceDocEntry = 101, TransferAmount = 12.50m });
+        payment.Method = TenderTypes.Ecocash;
+        payment.Reference = DailyIncomingPaymentBuilder.ReferenceFor(payment.PaymentDate, payment.CardCode, payment.Method);
+
+        var request = DailyIncomingPaymentBuilder.BuildRequest(payment, Factory);
+
+        Assert.Equal("DAYPAY-20260913-KEFSHOP-BP-ECOCASH: daily Ecocash payment for 1 invoice(s)", request.Remarks);
+        Assert.Equal("DAYPAY-20260913-KEFSHOP-BP-ECOCASH", request.JournalRemarks);
+        Assert.Equal("DAYPAY-20260913-KEFSHOP-BP", request.CounterReference);
+        Assert.Equal(12.50m, request.TransferSum);
+        Assert.Equal(0m, request.CashSum);
+    }
+
     [Theory]
     [InlineData(25, 25)]
     [InlineData(40, 25)]
@@ -230,7 +283,7 @@ public sealed class DailyIncomingPaymentBuilderTests
         {
             CardCode = "KEFSHOP-BP",
             PaymentDate = new DateTime(2026, 9, 13),
-            Reference = DailyIncomingPaymentBuilder.ReferenceFor(new DateTime(2026, 9, 13), "KEFSHOP-BP"),
+            Reference = DailyIncomingPaymentBuilder.DayReferenceFor(new DateTime(2026, 9, 13), "KEFSHOP-BP"),
             Lines = [.. lines]
         };
 }
