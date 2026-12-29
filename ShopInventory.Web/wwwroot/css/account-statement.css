@@ -565,21 +565,22 @@
     width: 126px;
 }
 
-/* Three classes deep, not two, and `.cpx` is why. app.css carries
+/* Three classes deep, not two, by naming `.cst` twice. app.css carries
        .dark-theme .customer-shell table thead th { background: #0f172a; color: #94a3b8 }
        .dark-theme .customer-shell table tbody td  { color: #e2e8f0 }
    which are (0,2,3): two classes and three elements, on the same element the
    portal layout puts `.cpx` and `.customer-shell` on together. A `.cst .cst-x`
    selector is (0,2,x) and loses the type count, so in dark the ledger came back
    with a navy header band and one flat ink for every column — measured, not
-   guessed. Adding `.cpx` makes these (0,3,x), which wins outright rather than
-   on load order. Every rule that paints a cell needs it; the ones that only set
+   guessed. The second `.cst` makes these (0,3,x), which wins outright rather than
+   on load order. It used to be `.cpx`, the portal's own scope, until the staff
+   read vans' statements through the same markup outside it. Every rule that paints a cell needs it; the ones that only set
    layout or weight do not, because app.css does not set those.
 
    Colour-bearing cell rules are therefore kept together in this block rather
    than filed by column, so the next person changing one cannot quietly drop the
-   prefix off a single rule and reintroduce half the bug. */
-.cpx .cst .cst-ledger th {
+   second class off a single rule and reintroduce half the bug. */
+.cst.cst .cst-ledger th {
     padding: var(--cst-s2);
     border: none;
     background: transparent;
@@ -595,7 +596,7 @@
 /* The money headings take their figures' right edge. The rule above outranks
    `.cst .cst-num`, so without this DEBIT, CREDIT and BALANCE sat on the left of
    their columns while every amount under them sat on the right. */
-.cpx .cst .cst-ledger th.cst-num {
+.cst.cst .cst-ledger th.cst-num {
     text-align: right;
 }
 
@@ -603,30 +604,30 @@
     background: var(--cst-rule) no-repeat bottom / 100% 1px;
 }
 
-.cpx .cst .cst-ledger td {
+.cst.cst .cst-ledger td {
     padding: var(--cst-s2);
     border: none;
     vertical-align: top;
     color: var(--cst-ink);
 }
 
-.cpx .cst .cst-ledger .cst-nil {
+.cst.cst .cst-ledger .cst-nil {
     color: var(--cst-t35);
 }
 
-.cpx .cst .cst-ledger .cst-fold-sum {
+.cst.cst .cst-ledger .cst-fold-sum {
     color: var(--cst-t50);
 }
 
-.cpx .cst .cst-ledger .cst-credit {
+.cst.cst .cst-ledger .cst-credit {
     color: var(--cst-accent-text);
 }
 
-.cpx .cst .cst-ledger .cst-date {
+.cst.cst .cst-ledger .cst-date {
     color: var(--cst-t70);
 }
 
-.cpx .cst .cst-ledger .cst-closing {
+.cst.cst .cst-ledger .cst-closing {
     color: var(--cst-accent-text);
 }
 
@@ -1038,8 +1039,8 @@
        empty, while at 390px — where min-content already exceeded the container —
        the same markup looked right. Blocks all the way down, and `width: 100%`
        means what it says. */
-    .cpx .cst .cst-ledger,
-    .cpx .cst .cst-ledger tbody {
+    .cst.cst .cst-ledger,
+    .cst.cst .cst-ledger tbody {
         display: block;
         width: 100%;
         min-width: 0;
@@ -1076,10 +1077,10 @@
         background: var(--cst-accent-soft);
     }
 
-    /* Carries `.cpx` for the same reason the desktop rule does, and for one
+    /* Names `.cst` twice for the same reason the desktop rule does, and for one
        more: without it this would also lose its padding to that rule, which is
        now a class heavier than this one. */
-    .cpx .cst .cst-ledger td {
+    .cst.cst .cst-ledger td {
         display: grid;
         grid-column: 1 / -1;
         grid-template-columns: subgrid;
@@ -1135,8 +1136,8 @@
        the two tracks onto each other. Stacked is the safe shape. */
     @supports not (grid-template-columns: subgrid) {
 
-        .cpx .cst .cst-ledger tbody tr,
-        .cpx .cst .cst-ledger td {
+        .cst.cst .cst-ledger tbody tr,
+        .cst.cst .cst-ledger td {
             display: block;
         }
     }

@@ -274,6 +274,38 @@ public class VanSalesAccountOption
 
     /// <summary>The registration already using this account, when one is.</summary>
     public string? LinkedTo { get; set; }
+
+    /// <summary>"VAN010 — Van Sales CBD", or the code alone where no name is known.</summary>
+    public string Label => string.IsNullOrWhiteSpace(CardName) ? CardCode : CardCode + " — " + CardName;
+
+    /// <summary>
+    /// Every van account, in code order, named from <paramref name="partners"/> where it can be.
+    /// </summary>
+    /// <remarks>
+    /// The set is <see cref="Common.VanSalesAccounts"/>, not the partners: a code with no cached name
+    /// is still a van, and an ordinary customer never is.
+    /// </remarks>
+    public static List<VanSalesAccountOption> All(IEnumerable<BusinessPartnerDto> partners)
+    {
+        var names = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var partner in partners)
+        {
+            if (partner.CardCode is { } code && Common.VanSalesAccounts.IsVanSalesAccount(code))
+            {
+                names[code.Trim()] = partner.CardName;
+            }
+        }
+
+        return Common.VanSalesAccounts.CardCodes
+            .OrderBy(code => code, StringComparer.Ordinal)
+            .Select(code => new VanSalesAccountOption
+            {
+                CardCode = code,
+                CardName = names.GetValueOrDefault(code)
+            })
+            .ToList();
+    }
 }
 
 /// <summary>What one fleet-page cell shows: the figure, a line beneath it, and how it is inked.</summary>

@@ -655,6 +655,14 @@
                                     </span>
                                     <span class="snav-text">Van Credit Notes</span>
                                 </NavLink>
+                                @* Each van's own SAP account. The API gates a statement on reports.view,
+                                   which these three roles hold as well. *@
+                                <NavLink class="snav-link" href="/van-sales/statements" Match="NavLinkMatch.All">
+                                    <span class="snav-icon">
+                                        <i class="ph ph-notebook" aria-hidden="true"></i>
+                                    </span>
+                                    <span class="snav-text">Van Statements</span>
+                                </NavLink>
                             </Authorized>
                         </AuthorizeView>
                         @* Who may order in the app at all: the roles that own the customer

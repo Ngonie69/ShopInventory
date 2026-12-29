@@ -424,35 +424,18 @@
     /// </remarks>
     private async Task LoadAccountsAsync()
     {
-        var names = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-
         try
         {
-            var partners = await MasterDataCache.GetBusinessPartnersAsync(includeInactive: true);
-
-            foreach (var partner in partners)
-            {
-                if (partner.CardCode is { } code && VanSalesAccounts.IsVanSalesAccount(code))
-                {
-                    names[code] = partner.CardName;
-                }
-            }
+            accounts = VanSalesAccountOption.All(
+                await MasterDataCache.GetBusinessPartnersAsync(includeInactive: true));
         }
         catch (Exception ex)
         {
             // A cache that will not load costs the names, not the picker: the codes are known
             // without it and a van account is recognisable from its code alone.
             error = $"Van account names could not be loaded ({ex.Message}). Codes are still shown.";
+            accounts = VanSalesAccountOption.All([]);
         }
-
-        accounts = VanSalesAccounts.CardCodes
-            .OrderBy(code => code, StringComparer.Ordinal)
-            .Select(code => new VanSalesAccountOption
-            {
-                CardCode = code,
-                CardName = names.GetValueOrDefault(code)
-            })
-            .ToList();
     }
 
     /// <summary>
@@ -485,9 +468,7 @@
 
             return new NocturneSelectOption<string>(
                 account.CardCode,
-                account.CardName is { Length: > 0 } name
-                    ? account.CardCode + " — " + name
-                    : account.CardCode,
+                account.Label,
                 taken is null ? null : "warn")
             {
                 Hint = taken is null ? null : "on " + taken,

@@ -1,0 +1,83 @@
+/* ==========================================================================
+   Van statements — /van-sales/statements
+
+   The page is the customer portal's statement read by the office, so it wears
+   account-statement.css under `.cst` and this sheet holds only what being a
+   staff page changes: the palette, the face and the page's own edges.
+
+   account-statement.css takes its colours from the portal's `--cpx-*` tokens,
+   which exist only inside `.cpx`. They are given their staff values here, on the
+   same element, from nocturne-tokens.css — so that sheet needs no second set of
+   names, and both schemes follow the root.
+   ========================================================================== */
+
+.cst.cst-staff {
+    --cpx-surface: var(--noct-surface);
+    --cpx-surface-2: var(--noct-bg);
+    --cpx-ink: var(--noct-ink);
+    --cpx-ink-rgb: 27, 28, 38;
+    --cpx-divider: var(--noct-divider);
+    --cpx-edge: var(--noct-field-edge);
+    --cpx-edge-hi: var(--noct-field-edge-hi);
+    --cpx-accent: var(--noct-accent);
+    --cpx-accent-rgb: var(--noct-accent-rgb);
+    --cpx-accent-text: var(--noct-accent-text);
+    --cpx-accent-soft: rgba(var(--noct-accent-rgb), .14);
+    --cpx-on-accent: var(--noct-on-accent);
+    --cpx-tag-bg: var(--noct-avatar-bg);
+    --cpx-tag-ink: var(--noct-mute);
+    --cpx-ok: var(--noct-fam-good);
+    --cpx-warn: var(--noct-fam-warn);
+    --cpx-bad: var(--noct-fam-bad);
+    --cpx-bad-rgb: var(--noct-fam-bad-rgb);
+    --cpx-bad-bg: rgba(var(--noct-fam-bad-rgb), .08);
+    --cpx-bad-edge: rgba(var(--noct-fam-bad-rgb), .35);
+    --cpx-shadow-lg: var(--noct-shadow-pop);
+
+    /* The date fields stand level with the van's dropdown and the button beside them. */
+    --ndf-h: 40px;
+
+    min-height: 100vh;
+    margin: 0 auto;
+    padding: 30px 28px 64px;
+    background: var(--noct-bg);
+    color-scheme: var(--noct-scheme);
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 14px;
+}
+
+/* The one token nocturne-tokens.css does not hold in both schemes. */
+.dark-theme .cst.cst-staff {
+    --cpx-ink-rgb: 233, 233, 237;
+}
+
+/* The portal sets its headings in Space Grotesk; every staff page's are Inter. */
+.cst.cst-staff .cst-title,
+.cst.cst-staff .cst-section-head h2,
+.cst.cst-staff .cst-prompt h2 {
+    font-family: 'Inter', system-ui, sans-serif;
+}
+
+.cst.cst-staff .cst-title {
+    font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2rem);
+}
+
+.cst.cst-staff .cst-btn i,
+.cst.cst-staff .cst-msg i {
+    flex: none;
+    font-size: 16px;
+    line-height: 1;
+}
+
+.cst.cst-staff .cst-prompt i {
+    font-size: 40px;
+    color: var(--cst-t40);
+}
+
+/* A line of its own on a phone: beside a date the van's name does not fit. */
+@media (max-width: 767.98px) {
+
+    .cst.cst-staff .cst-field-wide {
+        flex: 1 1 100%;
+    }
+}
