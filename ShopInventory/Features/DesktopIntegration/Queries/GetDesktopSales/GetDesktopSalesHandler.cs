@@ -6,6 +6,7 @@ using ShopInventory.Common.Errors;
 using ShopInventory.Common.Sales;
 using ShopInventory.Configuration;
 using ShopInventory.Data;
+using ShopInventory.Features.DesktopIntegration.Queries.GetManagementSalesReport;
 using ShopInventory.Models;
 using ShopInventory.Models.Entities;
 using ShopInventory.Services;
@@ -102,8 +103,9 @@ public sealed class GetDesktopSalesHandler(
         var fiscalStatuses = ParseStatuses<DesktopSaleFiscalizationStatus>(
             Combine(null, request.FiscalizationStatuses));
         var paymentMethods = Combine(null, request.PaymentMethods);
+        var currencies = Combine(null, request.Currencies);
 
-        // Everything that is not one of the five chip groups: the period, the caller's scope, the search,
+        // Everything that is not one of the six chip groups: the period, the caller's scope, the search,
         // the customer, the amount window and the tender comparison. It is the floor every count on this
         // page stands on — a facet lifts its own group and nothing else.
         IQueryable<DesktopSaleEntity> Common()
@@ -153,7 +155,7 @@ public sealed class GetDesktopSalesHandler(
         }
 
         // One filtered query, with one chip group lifted. `FilterGroup.None` is the real list — the page,
-        // the total and the "filtered from" denominator's numerator — and each of the five others is the
+        // the total and the "filtered from" denominator's numerator — and each of the six others is the
         // query behind that group's counts.
         IQueryable<DesktopSaleEntity> Filtered(FilterGroup lift)
         {
@@ -186,6 +188,17 @@ public sealed class GetDesktopSalesHandler(
                     : q.Where(s => s.PaymentMethod != null
                                    && (named.Contains(s.PaymentMethod)
                                        || (s.PaymentMethod == SalePayments.Split && s.Payments.Any(p => named.Contains(p.Tender)))));
+            }
+
+            // Compared in the case and spacing the facet folds away, so a chip reaches every row it counted.
+            if (lift != FilterGroup.Currency && currencies.Count > 0)
+            {
+                var (named, blank) = SplitBlank(currencies);
+                var spellings = named.SelectMany(CurrencySpellings).Distinct().ToList();
+
+                q = blank
+                    ? q.Where(s => s.Currency == null || s.Currency.Trim() == "" || spellings.Contains(s.Currency.Trim().ToUpper()))
+                    : q.Where(s => s.Currency != null && spellings.Contains(s.Currency.Trim().ToUpper()));
             }
 
             if (!string.IsNullOrEmpty(request.CardCode))
@@ -437,7 +450,17 @@ public sealed class GetDesktopSalesHandler(
         Fiscalization,
         Warehouse,
         PaymentMethod,
-        Source
+        Source,
+        Currency
+    }
+
+    /// <summary>
+    /// Every upper-cased spelling a sale in this currency may be stored under: both of ZiG's, or the one code.
+    /// </summary>
+    private static string[] CurrencySpellings(string currency)
+    {
+        var key = ManagementSalesRollup.CurrencyKey(currency);
+        return key == ManagementSalesRollup.Zig ? [ManagementSalesRollup.Zig, "ZWG"] : [key];
     }
 
     /// <summary>
@@ -518,7 +541,7 @@ public sealed class GetDesktopSalesHandler(
     /// What each chip group would return, counted with that group's own selection lifted.
     /// </summary>
     /// <remarks>
-    /// Five grouped counts over the same window the list is drawn from. They are grouped rather than
+    /// Six grouped counts over the same window the list is drawn from. They are grouped rather than
     /// counted per value so that a group costs one query whatever its number of chips — the payment
     /// methods and warehouses are whatever the tills have actually written, not a list this code knows.
     /// </remarks>
@@ -563,12 +586,22 @@ public sealed class GetDesktopSalesHandler(
             .Select(g => new TextFacetRow(g.Key, g.Count()))
             .ToListAsync(cancellationToken);
 
+        var currency = await filtered(FilterGroup.Currency)
+            .GroupBy(s => s.Currency)
+            .Select(g => new TextFacetRow(g.Key, g.Count()))
+            .ToListAsync(cancellationToken);
+
         return new DesktopSalesFacets(
             consolidation.Select(row => new DesktopSalesFacet(row.Value.ToString()!, row.Count)).ToList(),
             fiscalization.Select(row => new DesktopSalesFacet(row.Value.ToString()!, row.Count)).ToList(),
             Text(warehouse),
             Text(payment),
-            Text(source));
+            Text(source),
+            // Keyed before they are folded, so ZiG's two spellings are one chip. A blank is left for Text to
+            // name: CurrencyKey has a word of its own for it, which the filter would not recognise.
+            Text(currency.Select(row => string.IsNullOrWhiteSpace(row.Value)
+                ? row
+                : row with { Value = ManagementSalesRollup.CurrencyKey(row.Value) })));
     }
 
     private sealed record StatusFacetRow<TStatus>(TStatus Value, int Count) where TStatus : struct, Enum;

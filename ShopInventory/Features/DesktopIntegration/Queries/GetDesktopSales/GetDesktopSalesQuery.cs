@@ -29,8 +29,14 @@ namespace ShopInventory.Features.DesktopIntegration.Queries.GetDesktopSales;
 /// and <c>SourceSystems</c> each stand beside a singular parameter that predates them, and a caller may
 /// use either. The singular is folded into the plural before anything is filtered — see
 /// <see cref="Warehouses"/> and its siblings' resolvers on the handler — so the two cannot disagree, and
-/// the many existing callers that pass one string keep working unchanged. <c>FiscalizationStatuses</c> and
-/// <c>PaymentMethods</c> have no singular twin because nothing ever filtered on them.
+/// the many existing callers that pass one string keep working unchanged. <c>FiscalizationStatuses</c>,
+/// <c>PaymentMethods</c> and <c>Currencies</c> have no singular twin because nothing ever filtered on them.
+/// </para>
+///
+/// <para>
+/// <b>ZiG is one currency however a till spelt it.</b> <c>Currencies</c> takes either spelling, <c>ZWG</c> or
+/// <c>ZiG</c>, in any case, and matches both; the currency facet counts both under <c>ZIG</c>, the key the
+/// reports file ZiG under. See <c>ManagementSalesRollup.CurrencyKey</c>.
 /// </para>
 ///
 /// <para>
@@ -62,12 +68,13 @@ public sealed record GetDesktopSalesQuery(
     IReadOnlyList<string>? FiscalizationStatuses = null,
     IReadOnlyList<string>? PaymentMethods = null,
     IReadOnlyList<string>? SourceSystems = null,
+    IReadOnlyList<string>? Currencies = null,
     decimal? MinTotal = null,
     decimal? MaxTotal = null,
     string? PaymentDifference = null,
     string? Sort = null,
 
-    // Off unless a caller says it will draw them. Facets are five grouped counts and a second total over
+    // Off unless a caller says it will draw them. Facets are six grouped counts and a second total over
     // the same window as the list — worth it for a console whose filter panel shows what each chip would
     // give, and pure waste for a till polling for its own recent sales.
     bool IncludeFacets = false
@@ -143,10 +150,11 @@ public sealed record DesktopSalesFacets(
     List<DesktopSalesFacet> Fiscalization,
     List<DesktopSalesFacet> Warehouse,
     List<DesktopSalesFacet> PaymentMethod,
-    List<DesktopSalesFacet> SourceSystem
+    List<DesktopSalesFacet> SourceSystem,
+    List<DesktopSalesFacet> Currency
 )
 {
-    public static DesktopSalesFacets Empty => new([], [], [], [], []);
+    public static DesktopSalesFacets Empty => new([], [], [], [], [], []);
 }
 
 public sealed record DesktopSalesListResult(

@@ -423,6 +423,7 @@ public class DesktopIntegrationService : IDesktopIntegrationService
             Many("fiscalizationStatuses", query.FiscalizationStatuses);
             Many("paymentMethods", query.PaymentMethods);
             Many("sourceSystems", query.SourceSystems);
+            Many("currencies", query.Currencies);
 
             if (query.FromDate.HasValue)
                 queryParams.Add($"fromDate={query.FromDate.Value:yyyy-MM-dd}");
@@ -1082,6 +1083,9 @@ public sealed record DesktopSalesQuery
     public IReadOnlyList<string>? PaymentMethods { get; init; }
     public IReadOnlyList<string>? SourceSystems { get; init; }
 
+    /// <summary>Currency codes; the API reads "ZWG" and "ZiG" as one, so either lists every ZiG sale.</summary>
+    public IReadOnlyList<string>? Currencies { get; init; }
+
     public DateTime? FromDate { get; init; }
     public DateTime? ToDate { get; init; }
 
@@ -1101,7 +1105,7 @@ public sealed record DesktopSalesQuery
     /// Ask for the per-group counts and the unfiltered total for the period.
     /// </summary>
     /// <remarks>
-    /// Five extra grouped counts on the API side, so it is off unless the caller draws them. The console's
+    /// Six extra grouped counts on the API side, so it is off unless the caller draws them. The console's
     /// filter panel does; the vending page, which reads this endpoint for two totals, does not.
     /// </remarks>
     public bool IncludeFacets { get; init; }
@@ -1140,6 +1144,7 @@ public class DesktopSalesFacetsDto
     public List<DesktopSalesFacetDto> Warehouse { get; set; } = new();
     public List<DesktopSalesFacetDto> PaymentMethod { get; set; } = new();
     public List<DesktopSalesFacetDto> SourceSystem { get; set; } = new();
+    public List<DesktopSalesFacetDto> Currency { get; set; } = new();
 }
 
 /// <summary>
