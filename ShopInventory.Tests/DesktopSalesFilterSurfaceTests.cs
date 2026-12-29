@@ -171,6 +171,71 @@ public sealed class DesktopSalesFilterSurfaceTests : IDisposable
             Refs(await ListAsync(q => q with { SourceSystems = [SaleSourceSystems.VanSalesOnline] })));
     }
 
+    [Fact]
+    public async Task Currency_is_a_filter_and_ZiG_is_one_currency_however_the_till_spelt_it()
+    {
+        Sell(currency: "USD");   // SALE-1
+        Sell(currency: "ZWG");   // SALE-2
+        Sell(currency: "ZiG");   // SALE-3
+        Sell(currency: "ZWL");   // SALE-4 — the old Zimbabwe dollar, which is not ZiG
+        await _context.SaveChangesAsync();
+
+        var facets = (await ListAsync(q => q with { IncludeFacets = true })).Facets!.Currency;
+        Assert.Equal(1, Count(facets, "USD"));
+        Assert.Equal(2, Count(facets, "ZIG"));
+        Assert.Equal(1, Count(facets, "ZWL"));
+        Assert.Equal(3, facets.Count);
+
+        Assert.Equal(["SALE-1"], Refs(await ListAsync(q => q with { Currencies = ["USD"] })));
+
+        // The value the chip carries, and both spellings a caller might send, reach the rows it counted.
+        foreach (var spelling in new[] { "ZIG", "ZWG", "ZiG" })
+        {
+            Assert.Equal(["SALE-2", "SALE-3"], Refs(await ListAsync(q => q with { Currencies = [spelling] })));
+        }
+
+        Assert.Equal(
+            ["SALE-1", "SALE-2", "SALE-3"],
+            Refs(await ListAsync(q => q with { Currencies = ["USD", "ZIG"] })));
+    }
+
+    [Fact]
+    public async Task Currency_counts_lift_their_own_pick_and_keep_every_other_filter()
+    {
+        Sell(warehouse: Shop, currency: "USD");
+        Sell(warehouse: Shop, currency: "ZWG");
+        Sell(warehouse: Depot, currency: "ZWG");
+        await _context.SaveChangesAsync();
+
+        var found = await ListAsync(q => q with
+        {
+            Warehouses = [Shop],
+            Currencies = ["USD"],
+            IncludeFacets = true
+        });
+
+        Assert.Equal(1, found.TotalCount);
+        Assert.Equal(1, Count(found.Facets!.Currency, "USD"));
+        Assert.Equal(1, Count(found.Facets!.Currency, "ZIG"));
+
+        // And the other groups are counted within the currency picked.
+        Assert.Equal(1, Count(found.Facets!.Warehouse, Shop));
+        Assert.Equal(0, Count(found.Facets!.Warehouse, Depot));
+    }
+
+    [Fact]
+    public async Task A_sale_with_no_currency_is_counted_as_blank_and_reachable_by_it()
+    {
+        Sell(currency: "USD");   // SALE-1
+        Sell(currency: "");      // SALE-2
+        await _context.SaveChangesAsync();
+
+        var found = await ListAsync(q => q with { IncludeFacets = true });
+
+        Assert.Equal(1, Count(found.Facets!.Currency, ApiValues.Blank));
+        Assert.Equal(["SALE-2"], Refs(await ListAsync(q => q with { Currencies = [ApiValues.Blank] })));
+    }
+
     // ── The amount window and the tender comparison ────────────────────────
 
     [Fact]
@@ -480,6 +545,7 @@ public sealed class DesktopSalesFilterSurfaceTests : IDisposable
         string? cardName = "Kefalos Cheese",
         string source = SaleSourceSystems.ShopTill,
         string? tender = TenderTypes.Cash,
+        string currency = "USD",
         DesktopSaleFiscalizationStatus fiscal = DesktopSaleFiscalizationStatus.Success,
         DesktopSaleConsolidationStatus consolidation = DesktopSaleConsolidationStatus.Pending,
         DateTime? at = null,
@@ -496,7 +562,7 @@ public sealed class DesktopSalesFilterSurfaceTests : IDisposable
             TotalAmount = total,
             VatAmount = Math.Round(total * 0.13m, 2),
             AmountPaid = paid ?? total,
-            Currency = "USD",
+            Currency = currency,
             PaymentMethod = tender,
             FiscalizationStatus = fiscal,
             ConsolidationStatus = consolidation,

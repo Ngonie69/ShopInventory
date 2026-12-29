@@ -1171,8 +1171,13 @@ public class DesktopIntegrationController(
     /// </para>
     ///
     /// <para>
+    /// <paramref name="currencies"/> is repeatable too. <c>ZWG</c> and <c>ZiG</c> are one currency here:
+    /// naming either lists the sales stored under both.
+    /// </para>
+    ///
+    /// <para>
     /// <paramref name="includeFacets"/> adds, per filter group, what each value would return if it were
-    /// the one selected, and the count this period holds unfiltered. Off by default: it is five extra
+    /// the one selected, and the count this period holds unfiltered. Off by default: it is six extra
     /// grouped counts, which a console's filter panel needs and a polling till does not.
     /// </para>
     /// </remarks>
@@ -1192,6 +1197,7 @@ public class DesktopIntegrationController(
         [FromQuery] string[]? fiscalizationStatuses = null,
         [FromQuery] string[]? paymentMethods = null,
         [FromQuery] string[]? sourceSystems = null,
+        [FromQuery] string[]? currencies = null,
         [FromQuery] decimal? minTotal = null,
         [FromQuery] decimal? maxTotal = null,
         [FromQuery] string? paymentDifference = null,
@@ -1207,7 +1213,7 @@ public class DesktopIntegrationController(
             new GetDesktopSalesQuery(
                 userId.Value, warehouseCode, cardCode, consolidationStatus, fromDate, toDate, page, pageSize,
                 sourceSystem, search,
-                warehouses, consolidationStatuses, fiscalizationStatuses, paymentMethods, sourceSystems,
+                warehouses, consolidationStatuses, fiscalizationStatuses, paymentMethods, sourceSystems, currencies,
                 minTotal, maxTotal, paymentDifference, sort, includeFacets),
             cancellationToken);
         return result.Match(value => Ok(value), errors => Problem(errors));

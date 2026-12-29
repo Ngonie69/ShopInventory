@@ -54,7 +54,7 @@
    could not be drawn against the API this page had: it filtered on one
    warehouse, one status and one channel, sorted on nothing, and counted nothing.
    So `GET sales` grew the plural filters, the amount window, the tender
-   comparison, a sort and — behind `includeFacets`, because five grouped counts
+   comparison, a sort and — behind `includeFacets`, because six grouped counts
    are not a till's business — the per-group counts the chips carry. Every one of
    them is proved in DesktopSalesFilterSurfaceTests.
 
@@ -63,7 +63,7 @@
    give, not what is already showing: counted the other way, every unpicked chip
    in a group that has a pick reads 0 and the whole panel looks like a dead end.
 
-   **Warehouse, tender and channel are drawn from the data**, not from a list
+   **Warehouse, tender, currency and channel are drawn from the data**, not from a list
    this page keeps. The tenders are whatever the tills have actually written and
    the design's four guesses (Cash, Swipe, Transfer, On account) are not them —
    this app takes Cash, Swipe, EcoCash and InnBucks — so a chip exists where a
@@ -1782,6 +1782,10 @@
     private DesktopSaleDto? selectedSale;
     private EndOfDayReportDto? report;
 
+    /// <summary>What to call a currency the API counted: "ZiG" for its key, any other code as it came.</summary>
+    private static string CurrencyName(string? code) =>
+        code == DesktopSalesFilterValues.Blank ? "Not recorded" : CurrencyLabel(code);
+
     private bool isLoading;
 
     [CascadingParameter] private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
@@ -1905,7 +1909,7 @@
 
     // ── Filters ──────────────────────────────────────────────────────────
     //
-    // Five of these are sets rather than single values, which is the change the design's third
+    // Six of these are sets rather than single values, which is the change the design's third
     // revision asked for and the reason `GET sales` grew plural parameters. Held as ordered sets so
     // that the pills below read in the order the chips were pressed rather than in an order that
     // shuffles as a HashSet rehashes.
@@ -1918,6 +1922,7 @@
     private readonly List<string> pickedConsolidation = [];
     private readonly List<string> pickedFiscal = [];
     private readonly List<string> pickedPayments = [];
+    private readonly List<string> pickedCurrencies = [];
     private readonly List<string> pickedChannels = [];
 
     private string filterSearch = "";
@@ -2016,6 +2021,7 @@
                 FiscalizationStatuses = pickedFiscal,
                 PaymentMethods = pickedPayments,
                 SourceSystems = pickedChannels,
+                Currencies = pickedCurrencies,
                 MinTotal = Amount(amountMin),
                 MaxTotal = Amount(amountMax),
                 PaymentDifference = paidCompare == PaidAny ? null : paidCompare,
@@ -2027,7 +2033,7 @@
                 Page = currentPage,
                 PageSize = pageSize,
 
-                // The filter panel draws them, so they are worth the five grouped counts they cost.
+                // The filter panel draws them, so they are worth the six grouped counts they cost.
                 IncludeFacets = true
             });
 
@@ -2184,6 +2190,7 @@
         ChipGroupKey.Fiscal => pickedFiscal,
         ChipGroupKey.Warehouse => pickedWarehouses,
         ChipGroupKey.Payment => pickedPayments,
+        ChipGroupKey.Currency => pickedCurrencies,
         _ => pickedChannels
     };
 
@@ -2201,6 +2208,7 @@
         pickedConsolidation.Clear();
         pickedFiscal.Clear();
         pickedPayments.Clear();
+        pickedCurrencies.Clear();
         pickedChannels.Clear();
 
         filterSearch = "";
@@ -2218,12 +2226,13 @@
     // chip a promise: it exists because a sale exists behind it, and the number on it is what
     // pressing it would give. The two enum groups are ordered as a person reads them — awaiting,
     // closed, broken, left out — rather than by count, which would reshuffle the row on every
-    // reload; the three open-ended ones keep the API's order, which is largest first.
+    // reload; currency puts dollars first, as every figure on this page does; the three open-ended
+    // ones keep the API's order, which is largest first.
     //
     // A value that is picked but has nothing left to match keeps a chip at zero. Dropping it would
     // leave a filter that is on, is narrowing the list, and has no control anywhere to turn it off.
 
-    private enum ChipGroupKey { Consolidation, Fiscal, Warehouse, Payment, Channel }
+    private enum ChipGroupKey { Consolidation, Fiscal, Warehouse, Payment, Currency, Channel }
 
     private sealed record Chip(string Value, string Label, int Count, string? Family, bool IsOn);
 
@@ -2231,6 +2240,7 @@
 
     private static readonly string[] ConsolidationOrder = ["Pending", "Consolidated", "Failed", "Excluded"];
     private static readonly string[] FiscalOrder = ["Success", "Pending", "Failed", "Skipped"];
+    private static readonly string[] CurrencyOrder = [SaleCurrency.Usd, SaleCurrency.Zig];
 
     private List<ChipGroup> ChipGroups =>
     [
@@ -2242,6 +2252,8 @@
             Chips(facets?.Warehouse, pickedWarehouses, Blank, _ => null)),
         new(ChipGroupKey.Payment, "Payment method",
             Chips(facets?.PaymentMethod, pickedPayments, TenderName, _ => null)),
+        new(ChipGroupKey.Currency, "Currency",
+            Chips(facets?.Currency, pickedCurrencies, CurrencyName, _ => null, CurrencyOrder)),
         new(ChipGroupKey.Channel, "Channel",
             Chips(facets?.SourceSystem, pickedChannels, ChannelName, _ => null))
     ];
@@ -2311,6 +2323,7 @@
             Group(ChipGroupKey.Fiscal, "Fiscal", Blank);
             Group(ChipGroupKey.Warehouse, "Warehouse", Blank);
             Group(ChipGroupKey.Payment, "Payment", TenderName);
+            Group(ChipGroupKey.Currency, "Currency", CurrencyName);
             Group(ChipGroupKey.Channel, "Channel", ChannelName);
 
             if (!string.IsNullOrWhiteSpace(filterSearch))

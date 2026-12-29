@@ -3900,7 +3900,7 @@
     border-top: 1px solid var(--ops-divider);
 }
 
-/* An auto-fit grid here where the row above is a flex: these eight groups are
+/* An auto-fit grid here where the row above is a flex: these nine groups are
    peers of the same weight, and evening them out is the point. */
 .ops-ds .ops-ds-fgrid {
     display: grid;
