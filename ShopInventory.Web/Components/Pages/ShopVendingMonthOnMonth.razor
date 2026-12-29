@@ -60,18 +60,6 @@
         </div>
     }
 
-    @if (needsZigRate && data is not null)
-    {
-        <section class="mom-zig">
-            <div class="mom-field">
-                <label class="mom-label" for="mom-zig">ZiG per US dollar</label>
-                <input id="mom-zig" class="mom-input" inputmode="decimal" placeholder="e.g. 30" @bind="zigRateText" @bind:event="oninput" />
-            </div>
-            <p class="mom-zig-text">These months include ZiG sales. Enter the rate to show them in USD; without it they are left out.</p>
-            <button type="button" class="mom-btn" @onclick="ApplyZigRateAsync">Apply rate</button>
-        </section>
-    }
-
     @if (loading && report is null)
     {
         <div class="mom-empty"><span class="mom-spin" aria-hidden="true"></span><p>Reading @MonthName(previousMonth) and @MonthName(currentMonth)…</p></div>

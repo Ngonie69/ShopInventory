@@ -2,19 +2,28 @@ namespace ShopInventory.Features.DesktopIntegration.Queries.GetCounterMonthOnMon
 
 /// <summary>
 /// The raw figures of a month-on-month report: everything is per month, per place and per currency, so
-/// the caller can group items its own way (product groups, SAP item groups) and convert currencies.
+/// the caller can group items its own way (product groups, SAP item groups). Amounts stay in the currency
+/// they were sold in, each beside the SAP rate that states it in USD.
 /// </summary>
 /// <param name="PreviousMonth">First day of the earlier month.</param>
 /// <param name="CurrentMonth">First day of the later month.</param>
 /// <param name="Places">Each shop or vending point that sold in either month.</param>
 /// <param name="Tenders">Takings by month, place, currency and tender.</param>
 /// <param name="Items">Sales by month, place, currency and item, net of what was credited back.</param>
+/// <param name="Rates">SAP's rate on each day either month has sales in a currency other than USD; empty when none has.</param>
 public sealed record CounterMonthOnMonthResult(
     DateTime PreviousMonth,
     DateTime CurrentMonth,
     IReadOnlyList<CounterPlaceRow> Places,
     IReadOnlyList<CounterTenderRow> Tenders,
-    IReadOnlyList<CounterItemRow> Items);
+    IReadOnlyList<CounterItemRow> Items,
+    IReadOnlyList<CounterDayRate> Rates);
+
+/// <summary>SAP's rate for a currency on a day it was sold in.</summary>
+/// <param name="Currency">The currency, spelt as on the tender and item rows.</param>
+/// <param name="Day">The day the sales are reported on.</param>
+/// <param name="PerUsd">How many units one US dollar buys; null when SAP has no rate for the day or could not be read.</param>
+public sealed record CounterDayRate(string Currency, DateTime Day, decimal? PerUsd);
 
 /// <summary>A shop or vending point that sold in either month.</summary>
 /// <param name="Business">shops or vending (<c>SaleBusinesses</c>).</param>
@@ -43,6 +52,10 @@ public sealed record CounterPlaceRow(
 /// <param name="Vat">The VAT in those takings.</param>
 /// <param name="CreditedSales">How many of those sales have been credited back, in whole or part.</param>
 /// <param name="CreditedAmount">What those credits gave back, including VAT.</param>
+/// <param name="PerUsd">
+/// SAP's rate on the days of these sales, as units of <paramref name="Currency"/> to 1 USD: a month whose
+/// rate changed has a row for each. Null for USD, which needs none, and for days with no rate.
+/// </param>
 public sealed record CounterTenderRow(
     DateTime Month,
     string Business,
@@ -53,9 +66,13 @@ public sealed record CounterTenderRow(
     decimal Gross,
     decimal Vat,
     int CreditedSales,
-    decimal CreditedAmount);
+    decimal CreditedAmount,
+    decimal? PerUsd);
 
-/// <summary>One item's sales, before VAT, with what was credited back already taken off.</summary>
+/// <summary>
+/// One item's sales, before VAT, with what was credited back already taken off. <c>PerUsd</c> is as on
+/// <see cref="CounterTenderRow"/>.
+/// </summary>
 public sealed record CounterItemRow(
     DateTime Month,
     string Business,
@@ -66,4 +83,5 @@ public sealed record CounterItemRow(
     decimal Quantity,
     decimal NetValue,
     decimal CreditedQuantity,
-    decimal CreditedNetValue);
+    decimal CreditedNetValue,
+    decimal? PerUsd);

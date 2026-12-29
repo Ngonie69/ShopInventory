@@ -32,11 +32,9 @@ public partial class ShopVendingMonthOnMonth
     private NocturneSelectOption<string>[] monthOptions = [];
     private string previousMonth = string.Empty;
     private string currentMonth = string.Empty;
-    private string zigRateText = string.Empty;
 
     private bool loading;
     private bool exporting;
-    private bool needsZigRate;
     private bool perDay;
     private string? error;
     private CounterMonthOnMonthData? data;
@@ -94,7 +92,6 @@ public partial class ShopVendingMonthOnMonth
             }
 
             data = result.Value;
-            needsZigRate = CounterMonthOnMonthReportBuilder.NeedsZigRate(data);
             await BuildAsync();
         }
         catch (Exception ex)
@@ -108,7 +105,7 @@ public partial class ShopVendingMonthOnMonth
         }
     }
 
-    /// <summary>Applies product groups, the product master and the ZiG rate to the figures already read.</summary>
+    /// <summary>Applies product groups and the product master to the figures already read.</summary>
     private async Task BuildAsync()
     {
         if (data is null)
@@ -132,22 +129,7 @@ public partial class ShopVendingMonthOnMonth
             .ToDictionary(g => g.Key, g => g.First().WarehouseName ?? g.Key, StringComparer.OrdinalIgnoreCase);
 
         report = CounterMonthOnMonthReportBuilder.Build(
-            data, groups.Value, master.Items, master.ItemGroupNames, warehouseNames, ZigRate, DateTime.Today);
-    }
-
-    private decimal? ZigRate =>
-        decimal.TryParse(zigRateText, NumberStyles.Number, CultureInfo.InvariantCulture, out var rate) && rate > 0 ? rate : null;
-
-    private async Task ApplyZigRateAsync()
-    {
-        if (ZigRate is null)
-        {
-            error = "Enter how many ZiG make one US dollar, e.g. 30.";
-            return;
-        }
-
-        error = null;
-        await BuildAsync();
+            data, groups.Value, master.Items, master.ItemGroupNames, warehouseNames, DateTime.Today);
     }
 
     private async Task DownloadAsync()

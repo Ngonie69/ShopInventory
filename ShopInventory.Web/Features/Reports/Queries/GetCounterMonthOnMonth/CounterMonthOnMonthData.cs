@@ -9,7 +9,14 @@ public sealed record CounterMonthOnMonthData(
     DateTime CurrentMonth,
     List<CounterPlaceRow> Places,
     List<CounterTenderRow> Tenders,
-    List<CounterItemRow> Items);
+    List<CounterItemRow> Items,
+    List<CounterDayRate> Rates);
+
+/// <summary>
+/// SAP's rate on a day either month has sales in a currency other than USD: <c>PerUsd</c> units to 1 USD,
+/// null when SAP has none for the day or could not be read.
+/// </summary>
+public sealed record CounterDayRate(string Currency, DateTime Day, decimal? PerUsd);
 
 public sealed record CounterPlaceRow(
     string Business,
@@ -29,7 +36,8 @@ public sealed record CounterTenderRow(
     decimal Gross,
     decimal Vat,
     int CreditedSales,
-    decimal CreditedAmount);
+    decimal CreditedAmount,
+    decimal? PerUsd);
 
 public sealed record CounterItemRow(
     DateTime Month,
@@ -41,4 +49,5 @@ public sealed record CounterItemRow(
     decimal Quantity,
     decimal NetValue,
     decimal CreditedQuantity,
-    decimal CreditedNetValue);
+    decimal CreditedNetValue,
+    decimal? PerUsd);

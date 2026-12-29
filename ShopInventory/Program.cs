@@ -890,6 +890,7 @@ try
     builder.Services.AddScoped<IExchangeRateService, ExchangeRateService>();
     builder.Services.AddScoped<ExchangeRateMonitor>();
     builder.Services.AddScoped<ExchangeRateMonitorStatusReader>();
+    builder.Services.AddScoped<SapDayRates>();
 
     // REVMax filed everything until ZIMRA issued the in-house platform its production devices. Its code was
     // removed on 2026-12-08 and it is never called; only its last filing day is still read, from the Revmax

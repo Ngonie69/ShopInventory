@@ -1,4 +1,5 @@
 using System.Globalization;
+using ShopInventory.Web.Common;
 using ShopInventory.Web.Features.ReportProductGroups;
 using ShopInventory.Web.Features.Reports.Queries.GetCounterMonthOnMonth;
 
@@ -12,7 +13,8 @@ public sealed record MonthOnMonthItemInfo(string? ItemName, int? ItemsGroupCode)
 /// </summary>
 /// <remarks>
 /// Done here rather than in the API because only the Web holds the product master's item groups (the API's
-/// own Products table is never filled). Every amount comes out in USD: ZiG at the rate the caller passes.
+/// own Products table is never filled). Every amount comes out in USD: ZiG at SAP's rate on the day of the
+/// sale, which the API states on each row.
 /// A product group applies its current members to both months, so the two are measured on the same products.
 /// </remarks>
 public static class CounterMonthOnMonthReportBuilder
@@ -21,11 +23,8 @@ public static class CounterMonthOnMonthReportBuilder
     public const string Vending = "vending";
     public const string NotInProductMaster = "Not in the product master";
 
-    private static readonly HashSet<string> ZigSpellings = new(StringComparer.OrdinalIgnoreCase) { "ZWG", "ZIG", "ZWL" };
-
-    /// <summary>True when the months hold any ZiG sales, which need a rate to be shown in USD.</summary>
-    public static bool NeedsZigRate(CounterMonthOnMonthData data) =>
-        data.Tenders.Any(t => ZigSpellings.Contains(t.Currency)) || data.Items.Any(i => ZigSpellings.Contains(i.Currency));
+    /// <summary>The most days a note lists one by one before it gives their number and span instead.</summary>
+    private const int DaysListed = 5;
 
     public static CounterMonthOnMonthReport Build(
         CounterMonthOnMonthData data,
@@ -33,7 +32,6 @@ public static class CounterMonthOnMonthReportBuilder
         IReadOnlyDictionary<string, MonthOnMonthItemInfo> items,
         IReadOnlyDictionary<int, string> itemGroupNames,
         IReadOnlyDictionary<string, string> warehouseNames,
-        decimal? zigRate,
         DateTime today)
     {
         var notes = new List<string>();
@@ -41,16 +39,16 @@ public static class CounterMonthOnMonthReportBuilder
         var previous = data.PreviousMonth;
         var current = data.CurrentMonth;
 
-        decimal? Usd(decimal amount, string currency)
+        decimal? Usd(decimal amount, string currency, decimal? perUsd)
         {
             if (string.Equals(currency, "USD", StringComparison.OrdinalIgnoreCase))
             {
                 return amount;
             }
 
-            if (ZigSpellings.Contains(currency) && zigRate is > 0)
+            if (perUsd is > 0)
             {
-                return amount / zigRate.Value;
+                return amount / perUsd.Value;
             }
 
             unconverted.Add(currency);
@@ -61,12 +59,12 @@ public static class CounterMonthOnMonthReportBuilder
 
         // Items in USD, keyed by place; an amount in a currency that cannot be converted is left out and named.
         var itemRows = data.Items
-            .Select(i => (Row: i, Value: Usd(i.NetValue, i.Currency)))
+            .Select(i => (Row: i, Value: Usd(i.NetValue, i.Currency, i.PerUsd)))
             .Where(x => x.Value is not null)
             .Select(x => (x.Row, Value: x.Value!.Value, Key: $"{x.Row.Business}|{x.Row.WarehouseCode}"))
             .ToList();
         var tenderRows = data.Tenders
-            .Select(t => (Row: t, Gross: Usd(t.Gross, t.Currency), Credited: Usd(t.CreditedAmount, t.Currency)))
+            .Select(t => (Row: t, Gross: Usd(t.Gross, t.Currency, t.PerUsd), Credited: Usd(t.CreditedAmount, t.Currency, t.PerUsd)))
             .Where(x => x.Gross is not null)
             .Select(x => (x.Row, Gross: x.Gross!.Value, Credited: x.Credited ?? 0, Key: $"{x.Row.Business}|{x.Row.WarehouseCode}"))
             .ToList();
@@ -230,9 +228,10 @@ public static class CounterMonthOnMonthReportBuilder
             }
         }
 
-        if (zigRate is > 0 && NeedsZigRate(data))
+        foreach (var currency in data.Rates.GroupBy(r => r.Currency, StringComparer.OrdinalIgnoreCase))
         {
-            notes.Add($"ZiG sales are shown in USD at {zigRate.Value.ToString("0.####", CultureInfo.InvariantCulture)} ZiG to 1 USD.");
+            notes.AddRange(RateNotes(SaleCurrency.Label(currency.Key), currency.ToList()));
+            unconverted.Remove(currency.Key);
         }
 
         if (unconverted.Count > 0)
@@ -241,7 +240,33 @@ public static class CounterMonthOnMonthReportBuilder
         }
 
         return new CounterMonthOnMonthReport(
-            previous, current, zigRate, notes, places, sections, tenders, productLines, otherTenders.ToList());
+            previous, current, notes, places, sections, tenders, productLines, otherTenders.ToList());
+    }
+
+    /// <summary>What SAP rate a currency's sales are shown at, and the days left out for want of one.</summary>
+    private static IEnumerable<string> RateNotes(string currency, IReadOnlyList<CounterDayRate> days)
+    {
+        static string Number(decimal rate) => rate.ToString("0.####", CultureInfo.InvariantCulture);
+        static string Day(DateTime day) => day.ToString("dd MMM yyyy", CultureInfo.InvariantCulture);
+
+        var rates = days.Where(d => d.PerUsd is > 0).Select(d => d.PerUsd!.Value).Distinct().Order().ToList();
+        if (rates.Count == 1)
+        {
+            yield return $"{currency} sales are shown in USD at SAP's rate, {Number(rates[0])} {currency} to 1 USD.";
+        }
+        else if (rates.Count > 1)
+        {
+            yield return $"{currency} sales are shown in USD at SAP's rate on the day of each sale, from {Number(rates[0])} to {Number(rates[^1])} {currency} to 1 USD.";
+        }
+
+        var unpriced = days.Where(d => d.PerUsd is not > 0).Select(d => d.Day).Order().ToList();
+        if (unpriced.Count > 0)
+        {
+            var when = unpriced.Count <= DaysListed
+                ? string.Join(", ", unpriced.Select(Day))
+                : $"{unpriced.Count} days from {Day(unpriced[0])} to {Day(unpriced[^1])}";
+            yield return $"No SAP rate was found for {currency} on {when}, so {currency} sales on {(unpriced.Count == 1 ? "that day" : "those days")} are left out.";
+        }
     }
 
     /// <summary>Which column a stored tender lands in.</summary>

@@ -368,24 +368,6 @@
     cursor: pointer;
 }
 
-.mom .mom-zig {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: 12px;
-    padding: 16px 18px;
-    border-radius: 14px;
-    background: var(--noct-surface);
-    border: 1px solid var(--noct-divider);
-}
-
-.mom .mom-zig-text {
-    margin: 0 0 10px;
-    flex: 1 1 260px;
-    font-size: 13px;
-    color: var(--noct-mute);
-}
-
 .mom .mom-empty {
     display: flex;
     flex-direction: column;

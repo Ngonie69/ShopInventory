@@ -238,6 +238,12 @@ otherwise be surprised.
 
 ### Changed
 
+- **`GET /api/DesktopIntegration/sales/month-on-month` prices ZiG at SAP's rate, and can give a tender or item
+  more than one row a month.** Each row of `tenders` and `items` gains `perUsd`, SAP's rate on the days of its
+  sales (null for USD, and for days SAP has none for), and a new `rates` list gives it by day. ZiG rows are split
+  by rate, so a caller that expected one row per month, place, currency and tender or item must add them up. The
+  Web page no longer asks for a rate; **deploy the API and the Web together**, or the page cannot build the report.
+
 - **The van sales daily report counts only the day's customers, and the CBD truck's round is one weekday's.**
   The email and its workbook no longer have the Route column. Planned is the day's round; a truck with no
   round known for the day (an upcountry trip whose area nobody named) shows a dash there and for its CCR,

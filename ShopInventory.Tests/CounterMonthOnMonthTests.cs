@@ -1,10 +1,14 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using ShopInventory.Common.Sales;
+using ShopInventory.Configuration;
 using ShopInventory.Data;
 using ShopInventory.Features.DesktopIntegration.Queries.GetCounterMonthOnMonth;
 using ShopInventory.Models;
 using ShopInventory.Models.Entities;
+using ShopInventory.Services;
 
 namespace ShopInventory.Tests;
 
@@ -99,9 +103,64 @@ public sealed class CounterMonthOnMonthTests : IDisposable
             }).ToList()
         };
 
-    private async Task<CounterMonthOnMonthResult> Read(Guid? caller = null)
+    private static DesktopSaleEntity InZig(DesktopSaleEntity sale, string currency = "ZWG")
     {
-        var result = await new GetCounterMonthOnMonthHandler(_context, new RecordingAuditService())
+        sale.Currency = currency;
+        return sale;
+    }
+
+    /// <summary>What the rate monitor recorded: SAP's rate for each day of a run.</summary>
+    private void RecordRate(decimal rate, DateOnly from, DateOnly to, DateTime? supersededAt = null)
+    {
+        for (var day = from; day <= to; day = day.AddDays(1))
+        {
+            _context.ExchangeRateObservations.Add(new ExchangeRateObservationEntity
+            {
+                Currency = "ZiG",
+                RateDate = day,
+                Rate = rate,
+                IndirectQuotation = true,
+                LocalCurrency = "USD",
+                FirstSeenAtUtc = DateTime.UtcNow,
+                LastSeenAtUtc = DateTime.UtcNow,
+                SupersededAtUtc = supersededAt
+            });
+        }
+
+        _context.SaveChanges();
+    }
+
+    /// <summary>A SAP that answers the rate for a day, and notes the days it was asked for.</summary>
+    private static ISAPServiceLayerClient Sap(Func<DateOnly, decimal?> rateFor, List<DateOnly> asked)
+    {
+        return StubProxy.For<ISAPServiceLayerClient>((method, args) => method.Name switch
+        {
+            nameof(ISAPServiceLayerClient.GetCurrencyRateSettingsAsync) =>
+                Task.FromResult(new SapCurrencyRateSettings("USD", "USD", IndirectQuotation: true)),
+            nameof(ISAPServiceLayerClient.GetCurrencyRateAsync) => Answer((string)args![0]!, DateOnly.FromDateTime((DateTime)args[1]!)),
+            _ => throw new InvalidOperationException($"{method.Name} was not expected.")
+        });
+
+        Task<SapCurrencyRateLookup> Answer(string currency, DateOnly day)
+        {
+            Assert.Equal("ZiG", currency);
+            asked.Add(day);
+            return Task.FromResult(rateFor(day) is { } rate
+                ? SapCurrencyRateLookup.Found(rate)
+                : SapCurrencyRateLookup.NotKeyed("Update the exchange rate"));
+        }
+    }
+
+    /// <param name="caller">Who reads the report; the admin when not given.</param>
+    /// <param name="sap">SAP, or null for a server with SAP switched off, where asking it fails the test.</param>
+    private async Task<CounterMonthOnMonthResult> Read(Guid? caller = null, ISAPServiceLayerClient? sap = null)
+    {
+        var rates = new SapDayRates(
+            _context,
+            sap ?? StubProxy.Unused<ISAPServiceLayerClient>(),
+            Options.Create(new SAPSettings { Enabled = sap is not null }),
+            NullLogger<SapDayRates>.Instance);
+        var result = await new GetCounterMonthOnMonthHandler(_context, rates, new RecordingAuditService())
             .Handle(new GetCounterMonthOnMonthQuery(caller ?? _adminId, new DateTime(2026, 9, 14), new DateTime(2026, 10, 31)), default);
         Assert.False(result.IsError, result.IsError ? result.FirstError.Description : null);
         return result.Value;
@@ -258,12 +317,6 @@ public sealed class CounterMonthOnMonthTests : IDisposable
     public async Task ZiG_sent_as_ZWG_and_as_ZiG_is_one_currency_beside_the_dollars()
     {
         // The factory shop's till sells ZiG from 21 December; its builds spell it "ZWG" or "ZiG".
-        static DesktopSaleEntity InZig(DesktopSaleEntity sale, string currency)
-        {
-            sale.Currency = currency;
-            return sale;
-        }
-
         _context.DesktopSales.AddRange(
             InZig(Sale("Z1", "KEFSHOP", new DateTime(2026, 10, 6), "Cash", 575m, ("ICS024", 2, 500m)), "ZWG"),
             InZig(Sale("Z2", "KEFSHOP", new DateTime(2026, 10, 7), "cash", 287.5m, ("ics024", 1, 250m)), "ZiG"),
@@ -282,6 +335,72 @@ public sealed class CounterMonthOnMonthTests : IDisposable
 
         var zigVanilla = result.Items.Single(i => i.Month == October && i.Currency == "ZIG" && i.ItemCode == "ICS024");
         Assert.Equal((3m, 750m), (zigVanilla.Quantity, zigVanilla.NetValue));
+    }
+
+    [Fact]
+    public async Task ZiG_is_priced_at_the_rate_SAP_holds_for_the_day_of_the_sale()
+    {
+        RecordRate(30m, new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 9));
+        RecordRate(25m, new DateOnly(2026, 10, 10), new DateOnly(2026, 10, 31));
+        // A value SAP no longer holds for the day is not its rate.
+        RecordRate(99m, new DateOnly(2026, 10, 6), new DateOnly(2026, 10, 6), supersededAt: DateTime.UtcNow);
+
+        var postedLater = InZig(Sale("Z3", "KEFSHOP", new DateTime(2026, 10, 9), "Cash", 50m, ("ICS024", 1, 40m)));
+        postedLater.PostingDate = new DateTime(2026, 10, 12);
+        _context.DesktopSales.AddRange(
+            InZig(Sale("Z1", "KEFSHOP", new DateTime(2026, 10, 6), "Cash", 300m, ("ICS024", 2, 260m))),
+            InZig(Sale("Z2", "KEFSHOP", new DateTime(2026, 10, 7), "Cash", 600m, ("ICS024", 4, 520m)), "ZiG"),
+            postedLater);
+        await _context.SaveChangesAsync();
+        var saleId = await _context.DesktopSales.Where(s => s.ExternalReferenceId == "Z1").Select(s => s.Id).SingleAsync();
+        await SaleCreditSeed.TillCreditAsync(_context, saleId, 150m, lines: (ReceiptLine: 1, Quantity: 1m, UnitPrice: 130m));
+
+        var result = await Read();
+
+        // One row per rate: the two days at 30 together, and the sale posted on the 12th at the 12th's 25.
+        var zigCash = result.Tenders.Where(t => t.Currency == "ZIG").OrderByDescending(t => t.PerUsd).ToList();
+        Assert.Equal([(30m, 2, 900m, 150m), (25m, 1, 50m, 0m)], zigCash.Select(t => (t.PerUsd!.Value, t.Sales, t.Gross, t.CreditedAmount)));
+        var zigItems = result.Items.Where(i => i.Currency == "ZIG").OrderByDescending(i => i.PerUsd).ToList();
+        Assert.Equal([(30m, 5m, 650m), (25m, 1m, 40m)], zigItems.Select(i => (i.PerUsd!.Value, i.Quantity, i.NetValue)));
+
+        Assert.Equal(
+            [("ZIG", new DateTime(2026, 10, 6), 30m), ("ZIG", new DateTime(2026, 10, 7), 30m), ("ZIG", new DateTime(2026, 10, 12), 25m)],
+            result.Rates.Select(r => (r.Currency, r.Day, r.PerUsd!.Value)));
+        // Dollars need no rate and stay one row for the month.
+        Assert.All(result.Tenders.Where(t => t.Currency == "USD"), t => Assert.Null(t.PerUsd));
+        Assert.Single(result.Tenders, t => t.Month == October && t.WarehouseCode == "KEFSHOP" && t.Currency == "USD" && t.Tender == TenderTypes.Cash);
+    }
+
+    [Fact]
+    public async Task SAP_is_asked_only_for_the_days_the_monitor_did_not_record()
+    {
+        RecordRate(30m, new DateOnly(2026, 10, 6), new DateOnly(2026, 10, 6));
+        _context.DesktopSales.AddRange(
+            InZig(Sale("Z1", "KEFSHOP", new DateTime(2026, 10, 6), "Cash", 300m, ("ICS024", 2, 260m))),
+            InZig(Sale("Z2", "KEFSHOP", new DateTime(2026, 10, 7), "Cash", 280m, ("ICS024", 2, 240m))),
+            InZig(Sale("Z3", "KEFSHOP", new DateTime(2026, 10, 8), "Cash", 100m, ("ICS024", 1, 90m))));
+        await _context.SaveChangesAsync();
+        var asked = new List<DateOnly>();
+
+        var result = await Read(sap: Sap(day => day.Day == 7 ? 28m : null, asked));
+
+        Assert.Equal([new DateOnly(2026, 10, 7), new DateOnly(2026, 10, 8)], asked.Order());
+        Assert.Equal([30m, 28m, null], result.Rates.Select(r => r.PerUsd));
+        Assert.Equal(100m, result.Tenders.Single(t => t.Currency == "ZIG" && t.PerUsd is null).Gross);
+    }
+
+    [Fact]
+    public async Task A_report_with_no_ZiG_never_asks_SAP_and_one_with_SAP_down_is_still_read()
+    {
+        var down = StubProxy.For<ISAPServiceLayerClient>((_, _) => throw new HttpRequestException("SAP is down."));
+        Assert.Empty((await Read(sap: StubProxy.Unused<ISAPServiceLayerClient>())).Rates);
+
+        _context.DesktopSales.Add(InZig(Sale("Z1", "KEFSHOP", new DateTime(2026, 10, 6), "Cash", 300m, ("ICS024", 2, 260m))));
+        await _context.SaveChangesAsync();
+        var result = await Read(sap: down);
+
+        Assert.Null(Assert.Single(result.Rates).PerUsd);
+        Assert.Equal(300m, result.Tenders.Single(t => t.Currency == "ZIG").Gross);
     }
 
     [Fact]
