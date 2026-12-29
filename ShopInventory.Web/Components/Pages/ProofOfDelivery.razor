@@ -85,7 +85,7 @@
                                 <div class="podx-field">
                                     <label for="podx-docnum">Invoice number</label>
                                     <input id="podx-docnum" class="podx-input podx-input-num" type="number"
-                                           placeholder="e.g. 10001" @bind="uploadDocNum" />
+                                           placeholder="e.g. 10001" @bind="uploadDocNum" @bind:event="oninput" />
                                 </div>
                                 <div class="podx-field">
                                     <label>&nbsp;</label>
@@ -133,7 +133,7 @@
                             <div class="podx-fields">
                                 <div class="podx-field">
                                     <label for="podx-files">POD file(s)</label>
-                                    <InputFile id="podx-files" @key="inputFileKey" OnChange="OnFilesSelected"
+                                    <UploadInput id="podx-files" @key="inputFileKey" OnChange="OnFilesSelected"
                                                class="podx-input" accept=".jpg,.jpeg,.png,.webp,.pdf" multiple />
                                     <div class="podx-hint">JPG, PNG, WebP, PDF — max 20MB each. Select multiple files.</div>
                                 </div>
@@ -200,7 +200,7 @@
                             <div class="podx-fields">
                                 <div class="podx-field is-wide">
                                     <label for="podx-bulk-files">Select POD files</label>
-                                    <InputFile id="podx-bulk-files" @key="bulkInputFileKey" OnChange="OnBulkFilesSelected"
+                                    <UploadInput id="podx-bulk-files" @key="bulkInputFileKey" OnChange="OnBulkFilesSelected"
                                                class="podx-input" accept=".jpg,.jpeg,.png,.webp,.pdf" multiple />
                                     <div class="podx-hint">Each filename must start with the invoice number.</div>
                                 </div>
@@ -848,6 +848,7 @@
     private static readonly HashSet<string> ExcludedCardCodes = ShopInventory.Web.Common.Pods.PodExclusions.ExcludedCardCodes;
 
     // Single upload state
+    private const int MaxFilesPerInvoice = 20;
     private int? uploadDocNum;
     private int inputFileKey;
     private List<IBrowserFile> selectedFiles = new();
@@ -890,6 +891,8 @@
         public BulkFileStatus Status { get; set; } = BulkFileStatus.Pending;
         public string? ErrorMessage { get; set; }
         public int ExistingPodCount { get; set; }
+        /// <summary>The batch has more files for the same invoice.</summary>
+        public bool IsOneOfSeveral { get; set; }
     }
 
     // Viewer state
@@ -1178,7 +1181,15 @@ filterUploadedFromLocation.Trim();
     {
         if (!canUploadPods) return;
 
-        selectedFiles = e.GetMultipleFiles(20).ToList();
+        if (e.FileCount > MaxFilesPerInvoice)
+        {
+            selectedFiles.Clear();
+            uploadSuccess = false;
+            uploadMessage = $"Choose up to {MaxFilesPerInvoice} files at a time. You chose {e.FileCount}.";
+            return;
+        }
+
+        selectedFiles = e.GetMultipleFiles(MaxFilesPerInvoice).ToList();
         uploadMessage = null;
     }
 
@@ -1209,12 +1220,13 @@ filterUploadedFromLocation.Trim();
 
                 using var stream = file.OpenReadStream(maxAllowedSize: 20 * 1024 * 1024);
                 var (success, message, _) = await PodService.UploadPodAsync(
-                    lookupInvoice.DocEntry, stream, file.Name, file.ContentType, uploadDescription, currentUsername);
+                    lookupInvoice.DocEntry, stream, file.Name, file.ContentType, uploadDescription, currentUsername,
+                    isOneOfSeveral: total > 1);
 
                 if (success)
                     successCount++;
                 else
-                    failedFiles.Add(file.Name);
+                    failedFiles.Add($"{file.Name} ({message.TrimEnd('.')})");
             }
 
             if (failedFiles.Count == 0)
@@ -1462,6 +1474,12 @@ filterUploadedFromLocation.Trim();
             FileSize = f.Size,
             Status = BulkFileStatus.Pending
         }).ToList();
+
+        foreach (var pages in bulkMappings.GroupBy(m => m.DocNum).Where(g => g.Count() > 1))
+        {
+            foreach (var page in pages)
+                page.IsOneOfSeveral = true;
+        }
     }
 
     private static int? ExtractDocNumFromFileName(string fileName)
@@ -1774,7 +1792,7 @@ BulkFileStatus.ValidWithWarning).ToList();
                         using var stream = map.File.OpenReadStream(maxAllowedSize: 20 * 1024 * 1024);
                         var (success, message, _) = await PodService.UploadPodAsync(
                             map.DocEntry!.Value, stream, map.File.Name, map.File.ContentType,
-                            bulkDescription, currentUsername);
+                            bulkDescription, currentUsername, map.IsOneOfSeveral);
 
                         if (success)
                         {

@@ -203,7 +203,7 @@
                             </div>
                             <div class="podx-field">
                                 <label for="crx-file">Document</label>
-                                <InputFile id="crx-file" @key="podFileKey" OnChange="OnPodFileSelected"
+                                <UploadInput id="crx-file" @key="podFileKey" OnChange="OnPodFileSelected"
                                            class="podx-input" accept=".jpg,.jpeg,.png,.webp,.pdf" />
                                 <div class="podx-hint">JPG, PNG, WebP or PDF. One file per submission.</div>
                             </div>
@@ -284,7 +284,7 @@
                         <div class="podx-fields">
                             <div class="podx-field is-wide">
                                 <label for="crx-bulk-files">Crate POD files</label>
-                                <InputFile id="crx-bulk-files" @key="bulkPodFileKey" OnChange="OnBulkPodFilesSelected"
+                                <UploadInput id="crx-bulk-files" @key="bulkPodFileKey" OnChange="OnBulkPodFilesSelected"
                                            class="podx-input" accept=".jpg,.jpeg,.png,.webp,.pdf" multiple />
                                 <div class="podx-hint">Each file is matched on its leading invoice number and role marker.</div>
                             </div>

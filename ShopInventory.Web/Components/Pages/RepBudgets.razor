@@ -319,7 +319,7 @@
                         <i class="ph ph-microsoft-excel-logo" aria-hidden="true"></i>
                         @(importing ? "Reading…" : $"Fill from the {budgetMonth.ToString("MMMM", Invariant)} workbook")
                     </label>
-                    <InputFile id="rbg-workbook" class="rbg-file" @key="fileKey" OnChange="OnWorkbookChosenAsync" accept=".xlsx" disabled="@Busy" />
+                    <UploadInput id="rbg-workbook" class="rbg-file" @key="fileKey" OnChange="OnWorkbookChosenAsync" accept=".xlsx" disabled="@Busy" />
                     <button type="button" class="vs-btn" id="rbg-copy" @onclick="CopyPreviousBudgets" disabled="@(Busy || !editing.Stores.Any(store => store.PreviousBudget is not null))">
                         <i class="ph ph-copy" aria-hidden="true"></i> Copy @budgetMonth.AddMonths(-1).ToString("MMMM", Invariant)'s budgets
                     </button>

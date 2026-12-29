@@ -13,7 +13,7 @@ public interface IPodService
     Task<DocumentAttachmentListResponse?> GetInvoicePodsAsync(int docEntry);
     Task<BulkPodValidationResponse?> ValidateBulkPodsAsync(IEnumerable<int> docNums, CancellationToken cancellationToken = default);
     Task<BulkPodValidationResponse?> ValidateBulkSalesOrderPodsAsync(IEnumerable<int> salesOrderDocNums, CancellationToken cancellationToken = default);
-    Task<(bool Success, string Message, DocumentAttachmentDto? Attachment)> UploadPodAsync(int docEntry, Stream fileStream, string fileName, string contentType, string? description = null, string? uploadedByUsername = null);
+    Task<(bool Success, string Message, DocumentAttachmentDto? Attachment)> UploadPodAsync(int docEntry, Stream fileStream, string fileName, string contentType, string? description = null, string? uploadedByUsername = null, bool isOneOfSeveral = false);
     Task<byte[]?> DownloadPodAsync(int docEntry, int attachmentId);
     Task<bool> DeletePodAsync(int attachmentId);
     Task<PodUploadStatusReport?> GetPodUploadStatusAsync(
@@ -222,14 +222,19 @@ public class PodService : IPodService
         }
     }
 
+    /// <remarks>
+    /// <c>isOneOfSeveral</c>: more than one file was chosen for this invoice. The API takes a second POD from
+    /// one person within 15 seconds for the first sent twice, and answers with the first, unless it is told
+    /// that this is another page.
+    /// </remarks>
     public async Task<(bool Success, string Message, DocumentAttachmentDto? Attachment)> UploadPodAsync(
-        int docEntry, Stream fileStream, string fileName, string contentType, string? description = null, string? uploadedByUsername = null)
+        int docEntry, Stream fileStream, string fileName, string contentType, string? description = null, string? uploadedByUsername = null, bool isOneOfSeveral = false)
     {
         try
         {
-            // Buffer the Blazor BrowserFileStream into memory. BrowserFileStream is non-seekable
-            // (reads via SignalR) and causes MultipartFormDataContent to fail computing
-            // content-length; buffering also lets the body be rebuilt if the send is retried.
+            // Buffer the browser's file into memory. Its stream is non-seekable and causes
+            // MultipartFormDataContent to fail computing content-length; buffering also lets the
+            // body be rebuilt if the send is retried.
             using var memoryStream = new MemoryStream();
             await fileStream.CopyToAsync(memoryStream);
             var fileBytes = memoryStream.ToArray();
@@ -255,6 +260,11 @@ public class PodService : IPodService
                     content.Add(new StringContent(uploadedByUsername), "uploadedByUsername");
                 }
 
+                if (isOneOfSeveral)
+                {
+                    content.Add(new StringContent("true"), "isAdditionalPage");
+                }
+
                 using var request = new HttpRequestMessage(HttpMethod.Post, $"api/invoice/{docEntry}/pod")
                 {
                     Content = content
@@ -271,7 +281,12 @@ public class PodService : IPodService
 
             var error = await response.Content.ReadAsStringAsync();
             _logger.LogWarning("POD upload failed for invoice {DocEntry}: {StatusCode} {Error}", docEntry, (int)response.StatusCode, error);
-            return (false, $"Upload failed ({(int)response.StatusCode}). Please try again.", null);
+            return (false, ApiErrorResponse.TryGetUserMessage(error) ?? $"Upload failed ({(int)response.StatusCode}). Please try again.", null);
+        }
+        catch (BrowserUploadException ex)
+        {
+            _logger.LogWarning("POD for invoice {DocEntry} did not reach the server: {Reason}", docEntry, ex.Message);
+            return (false, ex.Message, null);
         }
         catch (Exception ex)
         {
