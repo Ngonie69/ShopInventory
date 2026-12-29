@@ -1,4 +1,5 @@
 using ShopInventory.DTOs;
+using ShopInventory.Features.InventoryTransfers;
 using ShopInventory.Models;
 
 namespace ShopInventory.Mappings;
@@ -282,6 +283,7 @@ public static class MappingExtensions
             FromWarehouse = model.FromWarehouse,
             ToWarehouse = model.ToWarehouse,
             Comments = model.Comments,
+            CommentText = TransferRequestComments.TextOf(model.Comments),
             DocumentStatus = model.DocumentStatus,
             RequesterEmail = model.RequesterEmail,
             RequesterName = model.RequesterName,

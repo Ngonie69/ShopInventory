@@ -26,7 +26,7 @@ public interface IInventoryTransferService
     /// </summary>
     Task<PendingInventoryTransferListResponse?> GetPendingTransfersAsync(string? status = null, string? warehouseCode = null, bool mineOnly = false, int page = 1, int pageSize = 20, DateTime? fromDate = null, DateTime? toDate = null);
     Task<PendingInventoryTransferDto?> GetPendingTransferAsync(Guid id);
-    Task<(bool Success, string Message, InventoryTransferDto? Transfer)> DecidePendingTransferAsync(Guid id, string decision, Guid? stageId = null, string? remarks = null);
+    Task<(bool Success, string Message, InventoryTransferDto? Transfer)> DecidePendingTransferAsync(Guid id, string decision, Guid? stageId = null, string? remarks = null, string? linesVersion = null);
     Task<(bool Success, string Message, InventoryTransferDto? Transfer)> RetryPendingTransferPostAsync(Guid id);
     Task<(bool Success, string Message)> CancelPendingTransferAsync(Guid id);
 
@@ -450,10 +450,13 @@ public class InventoryTransferService : IInventoryTransferService
     }
 
     public Task<(bool Success, string Message, InventoryTransferDto? Transfer)> DecidePendingTransferAsync(
-        Guid id, string decision, Guid? stageId = null, string? remarks = null)
+        Guid id, string decision, Guid? stageId = null, string? remarks = null, string? linesVersion = null)
         => SendPendingTransferActionAsync(
             $"api/inventorytransfer/pending/{id}/decision",
-            JsonContent.Create(new SubmitPendingTransferDecisionRequest { Decision = decision, StageId = stageId, Remarks = remarks }),
+            JsonContent.Create(new SubmitPendingTransferDecisionRequest
+            {
+                Decision = decision, StageId = stageId, Remarks = remarks, LinesVersion = linesVersion
+            }),
             "We couldn't record that decision right now. Please try again.");
 
     public Task<(bool Success, string Message, InventoryTransferDto? Transfer)> RetryPendingTransferPostAsync(Guid id)

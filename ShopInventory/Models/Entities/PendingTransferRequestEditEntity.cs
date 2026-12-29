@@ -43,6 +43,16 @@ public sealed class PendingTransferRequestEditEntity
     [MaxLength(50)]
     public string? ProposedToWarehouse { get; set; }
 
+    /// <summary>The due date the change gives the request, or <c>null</c> when it leaves it alone.</summary>
+    public DateOnly? ProposedDueDate { get; set; }
+
+    /// <summary>
+    /// What the change makes the comments say, without the requester details SAP keeps beside them.
+    /// <c>null</c> leaves the comments alone; empty clears them.
+    /// </summary>
+    [MaxLength(254)]
+    public string? ProposedComments { get; set; }
+
     /// <summary>
     /// JSON serialised <c>TransferRequestEditLine</c> list: the lines the request should be left
     /// with. Lines absent from it are the ones being removed.

@@ -91,13 +91,18 @@ public sealed class PendingTransferRequestEditApplier(
                 return Errors.InventoryTransfer.InvalidOperation(message);
             }
 
+            // The comments are put beside the requester details the request carries now, not the ones
+            // it carried when the change was proposed.
+            var headerChange = new TransferRequestEditMapper.HeaderChange(edit.ProposedDueDate, edit.ProposedComments);
+
             var updated = await sapClient.UpdateInventoryTransferRequestAsync(
                 edit.RequestDocEntry,
                 TransferRequestEditMapper.ToSapLines(
                     proposedLines,
                     Blank(edit.ProposedFromWarehouse) ?? current.FromWarehouse,
                     Blank(edit.ProposedToWarehouse) ?? current.ToWarehouse),
-                edit.ProposedFromWarehouse, edit.ProposedToWarehouse, cancellationToken);
+                edit.ProposedFromWarehouse, edit.ProposedToWarehouse,
+                headerChange.DueDate, headerChange.CommentsFor(current), cancellationToken);
 
             edit.Status = PendingTransferRequestEditStatuses.Applied;
             edit.AppliedAtUtc = DateTime.UtcNow;
@@ -112,7 +117,9 @@ public sealed class PendingTransferRequestEditApplier(
                 await auditService.LogAsync(
                     AuditActions.EditTransferRequest, "TransferRequest", edit.RequestDocEntry.ToString(),
                     $"Transfer request #{edit.RequestDocNum} changed to {proposedLines.Count} line(s) after approval" +
-                    (Reassigns(edit) ? $", reassigned to {EffectiveFrom(edit)} → {EffectiveTo(edit)}" : string.Empty), true);
+                    (Reassigns(edit) ? $", reassigned to {EffectiveFrom(edit)} → {EffectiveTo(edit)}" : string.Empty) +
+                    (edit.ProposedDueDate is { } dueDate ? $", due {TransferRequestEditMapper.FormatDate(dueDate)}" : string.Empty) +
+                    (edit.ProposedComments is null ? string.Empty : ", comments changed"), true);
             }
             catch { }
 

@@ -2,6 +2,7 @@ using ErrorOr;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using ShopInventory.Common.Errors;
+using ShopInventory.Common.Idempotency;
 using ShopInventory.Data;
 using ShopInventory.DTOs;
 using ShopInventory.Models;
@@ -12,7 +13,9 @@ namespace ShopInventory.Features.InventoryTransfers.Commands.CancelPendingTransf
 
 public sealed class CancelPendingTransferHandler(
     ApplicationDbContext context,
-    IAuditService auditService)
+    IIdempotencyRequestStore idempotencyRequestStore,
+    IAuditService auditService,
+    ILogger<CancelPendingTransferHandler> logger)
     : IRequestHandler<CancelPendingTransferCommand, ErrorOr<PendingInventoryTransferDecisionResponseDto>>
 {
     public async Task<ErrorOr<PendingInventoryTransferDecisionResponseDto>> Handle(
@@ -33,28 +36,65 @@ public sealed class CancelPendingTransferHandler(
         if (user is null)
             return Errors.InventoryTransfer.ApproverNotAuthenticated;
 
-        var isAdmin = string.Equals(user.Role, ApplicationRoles.Admin, StringComparison.OrdinalIgnoreCase);
-        if (pending.CreatedByUserId != command.UserId && !isAdmin)
+        if (!PendingTransferLineEditRules.MayWithdraw(pending, user))
             return Error.Forbidden(
                 "InventoryTransfer.CancelNotAllowed",
                 "Only the person who submitted this transfer, or an administrator, can withdraw it.");
 
-        pending.Status = PendingInventoryTransferStatuses.Cancelled;
-        pending.DecidedAtUtc = DateTime.UtcNow;
-
-        if (pending.ApprovalRequestId is { } approvalRequestId)
+        // The claim a decision, a line change and a post all take. Without it a withdrawal could land
+        // while the last approval was posting, and the transfer would read Cancelled with a SAP
+        // document behind it.
+        var acquired = await idempotencyRequestStore.TryAcquireAsync<InventoryTransferDto>(
+            PendingInventoryTransferPoster.IdempotencyScope,
+            pending.Id.ToString(),
+            new { PendingTransferId = pending.Id },
+            cancellationToken);
+        switch (acquired.Outcome)
         {
-            var approvalRequest = await context.ApprovalRequests
-                .AsTracking()
-                .FirstOrDefaultAsync(item => item.Id == approvalRequestId, cancellationToken);
-            if (approvalRequest is not null)
-            {
-                approvalRequest.Status = ApprovalRequestStatuses.Cancelled;
-                approvalRequest.CompletedAtUtc ??= DateTime.UtcNow;
-            }
+            case IdempotencyAcquireOutcome.InProgress:
+                return Errors.InventoryTransfer.PendingTransferBusy;
+            case IdempotencyAcquireOutcome.ReplayAvailable:
+                return Errors.InventoryTransfer.PendingTransferNotActionable(PendingInventoryTransferStatuses.Posted);
+            case IdempotencyAcquireOutcome.RequestMismatch:
+                return Errors.Idempotency.RequestMismatch("inventory transfer withdrawal");
         }
 
-        await context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            // Read before the claim was held, so it may have been decided in between.
+            await context.Entry(pending).ReloadAsync(cancellationToken);
+            if (pending.Status != PendingInventoryTransferStatuses.AwaitingApproval)
+                return Errors.InventoryTransfer.PendingTransferNotActionable(pending.Status);
+
+            pending.Status = PendingInventoryTransferStatuses.Cancelled;
+            pending.DecidedAtUtc = DateTime.UtcNow;
+
+            if (pending.ApprovalRequestId is { } approvalRequestId)
+            {
+                var approvalRequest = await context.ApprovalRequests
+                    .AsTracking()
+                    .FirstOrDefaultAsync(item => item.Id == approvalRequestId, cancellationToken);
+                if (approvalRequest is not null)
+                {
+                    approvalRequest.Status = ApprovalRequestStatuses.Cancelled;
+                    approvalRequest.CompletedAtUtc ??= DateTime.UtcNow;
+                }
+            }
+
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        finally
+        {
+            if (acquired.RequestId is { } requestId)
+            {
+                try { await idempotencyRequestStore.ReleaseAsync(requestId, CancellationToken.None); }
+                catch (Exception exception)
+                {
+                    logger.LogWarning(exception,
+                        "Failed to release the post claim after withdrawing pending inventory transfer {PendingId}", pending.Id);
+                }
+            }
+        }
 
         try
         {

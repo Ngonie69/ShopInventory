@@ -120,6 +120,28 @@ public class PendingInventoryTransferDto
     [JsonPropertyName("canCurrentUserDecide")]
     public bool CanCurrentUserDecide { get; set; }
 
+    /// <summary>Whether the signed-in user may change this transfer's lines right now.</summary>
+    [JsonPropertyName("canCurrentUserEditLines")]
+    public bool CanCurrentUserEditLines { get; set; }
+
+    /// <summary>
+    /// Whether that change may raise a quantity or add an item. False for somebody who may only lower a
+    /// waiting transfer's lines or take them out.
+    /// </summary>
+    [JsonPropertyName("canCurrentUserAskForMore")]
+    public bool CanCurrentUserAskForMore { get; set; }
+
+    /// <summary>Whether the signed-in user may withdraw this transfer right now.</summary>
+    [JsonPropertyName("canCurrentUserWithdraw")]
+    public bool CanCurrentUserWithdraw { get; set; }
+
+    /// <summary>
+    /// Identifies the lines as they were read. Sent back with a decision or a change, so neither lands
+    /// on lines somebody else has changed since.
+    /// </summary>
+    [JsonPropertyName("linesVersion")]
+    public string? LinesVersion { get; set; }
+
     [JsonPropertyName("lines")]
     public List<PendingInventoryTransferLineDto> Lines { get; set; } = [];
 
@@ -205,6 +227,9 @@ public class EditPendingTransferLinesRequest
 
     [JsonPropertyName("reason")]
     public string? Reason { get; set; }
+
+    [JsonPropertyName("linesVersion")]
+    public string? LinesVersion { get; set; }
 }
 
 public class EditPendingTransferLineRequest
@@ -238,6 +263,10 @@ public class SubmitPendingTransferDecisionRequest
 
     [JsonPropertyName("remarks")]
     public string? Remarks { get; set; }
+
+    /// <summary>The held transfer's lines as the approver was shown them. Not used for a request change.</summary>
+    [JsonPropertyName("linesVersion")]
+    public string? LinesVersion { get; set; }
 }
 
 /// <summary>Statuses a held transfer can be in.</summary>

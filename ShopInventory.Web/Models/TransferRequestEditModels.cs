@@ -3,7 +3,8 @@ using System.Text.Json.Serialization;
 namespace ShopInventory.Web.Models;
 
 /// <summary>
-/// A proposed change to an SAP transfer request: the lines it should be left with.
+/// A proposed change to an SAP transfer request: the lines it should be left with, and anything on its
+/// header that should change.
 /// </summary>
 public class EditTransferRequestRequest
 {
@@ -17,6 +18,14 @@ public class EditTransferRequestRequest
     /// <summary>The destination warehouse to move the request onto. Null leaves the request's own.</summary>
     [JsonPropertyName("toWarehouse")]
     public string? ToWarehouse { get; set; }
+
+    /// <summary>The new due date, as yyyy-MM-dd. Null leaves the request's own.</summary>
+    [JsonPropertyName("dueDate")]
+    public string? DueDate { get; set; }
+
+    /// <summary>What the comments should say. Null leaves the request's own; empty clears them.</summary>
+    [JsonPropertyName("comments")]
+    public string? Comments { get; set; }
 
     [JsonPropertyName("reason")]
     public string? Reason { get; set; }
@@ -101,6 +110,14 @@ public class PendingTransferRequestEditDto
     [JsonPropertyName("proposedToWarehouse")]
     public string? ProposedToWarehouse { get; set; }
 
+    /// <summary>Set when the change moves the due date.</summary>
+    [JsonPropertyName("proposedDueDate")]
+    public DateOnly? ProposedDueDate { get; set; }
+
+    /// <summary>Set when the change rewrites the comments; empty when it clears them.</summary>
+    [JsonPropertyName("proposedComments")]
+    public string? ProposedComments { get; set; }
+
     [JsonPropertyName("status")]
     public string Status { get; set; } = string.Empty;
 
@@ -142,6 +159,10 @@ public class PendingTransferRequestEditDto
 
     [JsonPropertyName("canCurrentUserDecide")]
     public bool CanCurrentUserDecide { get; set; }
+
+    /// <summary>Whether the signed-in user may withdraw this change right now.</summary>
+    [JsonPropertyName("canCurrentUserWithdraw")]
+    public bool CanCurrentUserWithdraw { get; set; }
 
     [JsonPropertyName("originalLines")]
     public List<TransferRequestEditLineDto> OriginalLines { get; set; } = [];

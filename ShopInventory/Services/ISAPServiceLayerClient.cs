@@ -100,13 +100,18 @@ public interface ISAPServiceLayerClient
     /// warehouse. The collection passed is the complete set the request should be left with — any
     /// existing line missing from it is removed, and a line without a LineNum is added — so callers
     /// must send every line they intend to keep. A warehouse given here replaces the header's and
-    /// every kept line's, because a reassignment moves the whole document.
+    /// every kept line's, because a reassignment moves the whole document. A null
+    /// <paramref name="dueDate"/> or <paramref name="comments"/> leaves the request's own; empty
+    /// comments clear them. Comments are written as given, so the caller keeps the requester details
+    /// they carry (<c>TransferRequestComments</c>).
     /// </summary>
     Task<InventoryTransferRequest> UpdateInventoryTransferRequestAsync(
         int docEntry,
         IReadOnlyList<TransferRequestLineChange> lines,
         string? fromWarehouse = null,
         string? toWarehouse = null,
+        DateOnly? dueDate = null,
+        string? comments = null,
         CancellationToken cancellationToken = default);
 
     // Goods Issue Operations

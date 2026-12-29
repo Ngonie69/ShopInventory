@@ -101,6 +101,12 @@ public class InventoryTransferRequestDto
     public string? FromWarehouse { get; set; }
     public string? ToWarehouse { get; set; }
     public string? Comments { get; set; }
+
+    /// <summary>
+    /// <see cref="Comments"/> without the requester's name and email, which SAP keeps in the same
+    /// field: what an edit's comments replace.
+    /// </summary>
+    public string? CommentText { get; set; }
     public string? DocumentStatus { get; set; }
     public string? RequesterEmail { get; set; }
     public string? RequesterName { get; set; }

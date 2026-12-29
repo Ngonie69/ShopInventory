@@ -5393,6 +5393,13 @@ namespace ShopInventory.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("ProposedComments")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<DateOnly?>("ProposedDueDate")
+                        .HasColumnType("date");
+
                     b.Property<string>("ProposedFromWarehouse")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");

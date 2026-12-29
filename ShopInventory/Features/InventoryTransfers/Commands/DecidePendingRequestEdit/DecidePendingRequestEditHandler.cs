@@ -54,6 +54,7 @@ public sealed class DecidePendingRequestEditHandler(
             return Errors.InventoryTransfer.SelfApprovalNotAllowed;
 
         long? idempotencyRequestId = null;
+        long? claimId = null;
         var release = false;
         try
         {
@@ -68,6 +69,16 @@ public sealed class DecidePendingRequestEditHandler(
                 case IdempotencyAcquireOutcome.RequestMismatch: return Errors.Idempotency.RequestMismatch("transfer request change decision");
                 case IdempotencyAcquireOutcome.Acquired: idempotencyRequestId = acquired.RequestId; release = true; break;
             }
+
+            // Held until SAP has answered. The change reads AwaitingApproval all that time, and without
+            // this the proposer could withdraw it while SAP was being changed.
+            var claim = await PendingRequestEditClaim.TryAcquireAsync(idempotencyRequestStore, edit.Id, cancellationToken);
+            if (claim is null) return Errors.InventoryTransfer.PendingEditBusy;
+            claimId = claim;
+
+            await context.Entry(edit).ReloadAsync(cancellationToken);
+            if (edit.Status != PendingTransferRequestEditStatuses.AwaitingApproval)
+                return Errors.InventoryTransfer.PendingEditNotActionable(edit.Status);
 
             var decision = await approvalService.SubmitDecisionAsync(
                 ApprovalDocumentContext.ForRequestEdit(edit),
@@ -146,6 +157,7 @@ public sealed class DecidePendingRequestEditHandler(
         }
         finally
         {
+            await PendingRequestEditClaim.ReleaseAsync(idempotencyRequestStore, claimId, logger);
             if (release && idempotencyRequestId.HasValue)
             {
                 try { await idempotencyRequestStore.ReleaseAsync(idempotencyRequestId.Value, CancellationToken.None); }
@@ -160,7 +172,9 @@ public sealed class DecidePendingRequestEditHandler(
 /// </summary>
 public sealed class CancelPendingRequestEditHandler(
     ApplicationDbContext context,
-    IAuditService auditService)
+    IIdempotencyRequestStore idempotencyRequestStore,
+    IAuditService auditService,
+    ILogger<CancelPendingRequestEditHandler> logger)
     : IRequestHandler<CancelPendingRequestEditCommand, ErrorOr<PendingTransferRequestEditDecisionResponseDto>>
 {
     public async Task<ErrorOr<PendingTransferRequestEditDecisionResponseDto>> Handle(
@@ -179,9 +193,25 @@ public sealed class CancelPendingRequestEditHandler(
         if (edit.Status != PendingTransferRequestEditStatuses.AwaitingApproval)
             return Errors.InventoryTransfer.PendingEditNotActionable(edit.Status);
 
-        edit.Status = PendingTransferRequestEditStatuses.Cancelled;
-        edit.DecidedAtUtc = DateTime.UtcNow;
-        await context.SaveChangesAsync(cancellationToken);
+        var claimId = await PendingRequestEditClaim.TryAcquireAsync(idempotencyRequestStore, edit.Id, cancellationToken);
+        if (claimId is null)
+            return Errors.InventoryTransfer.PendingEditBusy;
+
+        try
+        {
+            // Read before the claim was held, so it may have been decided in between.
+            await context.Entry(edit).ReloadAsync(cancellationToken);
+            if (edit.Status != PendingTransferRequestEditStatuses.AwaitingApproval)
+                return Errors.InventoryTransfer.PendingEditNotActionable(edit.Status);
+
+            edit.Status = PendingTransferRequestEditStatuses.Cancelled;
+            edit.DecidedAtUtc = DateTime.UtcNow;
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        finally
+        {
+            await PendingRequestEditClaim.ReleaseAsync(idempotencyRequestStore, claimId, logger);
+        }
 
         try
         {

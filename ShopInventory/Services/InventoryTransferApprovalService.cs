@@ -185,10 +185,14 @@ public interface IInventoryTransferApprovalService
     Task<bool> CanAuthorizePendingStageAsync(ApprovalDocumentContext document, Guid userId, Guid? stageId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Sends an approved document back to its approvers because it has changed since they approved
-    /// it. Every earlier decision is cleared, the approvers are told again, and the person who made
-    /// the change may not approve it.
+    /// Sends a document back to its approvers because it has changed since they approved it, or since
+    /// they were asked to. Every earlier decision is cleared, the approvers are told again, and the
+    /// person who made the change may not approve it.
     /// </summary>
+    /// <remarks>
+    /// An administrator's change to an approved document stands approved. Their change to one still
+    /// waiting does not approve it: they were correcting it, and nobody had decided it yet.
+    /// </remarks>
     Task<ApprovalRequestEntity> ReopenAsync(ApprovalDocumentContext document, Guid reopenedByUserId, CancellationToken cancellationToken);
     Task MarkGeneratedAsync(int requestDocEntry, int transferDocEntry, int transferDocNum, Guid generatedByUserId, bool byAuthorizer, CancellationToken cancellationToken);
     Task MarkGeneratedAsync(string documentType, string documentKey, int generatedDocEntry, int generatedDocNum, Guid generatedByUserId, bool byAuthorizer, CancellationToken cancellationToken);
@@ -744,6 +748,21 @@ public sealed class InventoryTransferApprovalService(
             request.StageSnapshotsJson = Serialize(stages);
         }
 
+        // Judged by who made this change, not who first raised it: an administrator's change stands
+        // approved, and anyone else's change to an administrator's transfer waits like any other.
+        var reopenedBy = await context.Users.AsNoTracking()
+            .FirstOrDefaultAsync(user => user.Id == reopenedByUserId, cancellationToken);
+        var stillWaiting = request.Status == ApprovalRequestStatuses.Pending;
+
+        // Whoever raised it past its approval is barred until somebody else approves. A second change
+        // before that must not lift the bar: the requester is barred as the requester, and an
+        // administrator is never barred, so neither needs the one place it is kept.
+        var earlierBarStands = stillWaiting && request.ReopenedByUserId is not null &&
+                               (request.OriginatorUserId == reopenedByUserId ||
+                                (reopenedBy is not null && IsAdministrator(reopenedBy)));
+        if (!earlierBarStands)
+            request.ReopenedByUserId = reopenedByUserId;
+
         // The approvals were given to the document as it was. Kept, they would count towards the
         // changed one and it would read as approved again before anyone had looked. The audit log
         // still holds each of them.
@@ -751,7 +770,6 @@ public sealed class InventoryTransferApprovalService(
         request.Decisions.Clear();
         request.Status = ApprovalRequestStatuses.Pending;
         request.CompletedAtUtc = null;
-        request.ReopenedByUserId = reopenedByUserId;
         request.ReopenedAtUtc = DateTime.UtcNow;
 
         // The change may have put stock on another warehouse, so a warehouse-scoped stage is aimed at
@@ -765,11 +783,7 @@ public sealed class InventoryTransferApprovalService(
         // Re-aimed by the same rule it was opened under — and added if the request predates it, or
         // first delivered only to vans and now delivers somewhere that has an owner.
         await AddReceivingOwnerStageAsync(snapshots, document, originator, cancellationToken);
-        // Judged by who made this change, not who first raised it: an administrator's change stands
-        // approved, and anyone else's change to an administrator's transfer waits like any other.
-        var reopenedBy = await context.Users.AsNoTracking()
-            .FirstOrDefaultAsync(user => user.Id == reopenedByUserId, cancellationToken);
-        MarkApprovedByAdministrator(snapshots, reopenedBy);
+        MarkApprovedByAdministrator(snapshots, stillWaiting ? null : reopenedBy);
         request.StageSnapshotsJson = Serialize(snapshots);
         request.FromWarehouse = RouteLabel(document.SourceWarehouses, document.FromWarehouse);
         request.ToWarehouse = RouteLabel(document.DestinationWarehouses, document.ToWarehouse);

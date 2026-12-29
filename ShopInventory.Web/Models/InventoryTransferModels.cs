@@ -204,6 +204,10 @@ public class InventoryTransferRequestDto
     [JsonPropertyName("comments")]
     public string? Comments { get; set; }
 
+    /// <summary>The comments without the requester's name and email, which SAP keeps in the same field.</summary>
+    [JsonPropertyName("commentText")]
+    public string? CommentText { get; set; }
+
     [JsonPropertyName("documentStatus")]
     public string? DocumentStatus { get; set; }
 

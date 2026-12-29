@@ -14,8 +14,8 @@ using ShopInventory.Services;
 namespace ShopInventory.Features.InventoryTransfers.Commands.EditTransferRequest;
 
 /// <summary>
-/// Changes an SAP transfer request: quantities may be adjusted, lines dropped or added, and either
-/// warehouse reassigned.
+/// Changes an SAP transfer request: quantities may be adjusted, lines dropped or added, either
+/// warehouse reassigned, and the due date and comments changed.
 /// </summary>
 /// <remarks>
 /// Where the change lands depends on the editor's warehouse scope. Someone who runs the source
@@ -85,6 +85,11 @@ public sealed class EditTransferRequestHandler(
         if (warehouseError is not null)
             return Errors.InventoryTransfer.ValidationFailed(warehouseError);
 
+        var (headerChange, headerError) = TransferRequestEditMapper.BuildHeaderChange(
+            document, command.Request.DueDate, command.Request.Comments);
+        if (headerError is not null)
+            return Errors.InventoryTransfer.ValidationFailed(headerError);
+
         // Refused outright, before hold-or-apply: an editor may only name their own warehouses.
         foreach (var warehouse in warehouseChange.NamedWarehouses)
         {
@@ -95,15 +100,16 @@ public sealed class EditTransferRequestHandler(
         }
 
         var originalLines = TransferRequestEditMapper.FromDocument(document);
-        if (!warehouseChange.ChangesAnything && TransferRequestEditMapper.IsNoOp(originalLines, proposedLines!))
+        if (!warehouseChange.ChangesAnything && !headerChange.ChangesAnything &&
+            TransferRequestEditMapper.IsNoOp(originalLines, proposedLines!))
             return Errors.InventoryTransfer.ValidationFailed("The request already reads exactly as submitted.");
 
         var scopeCheck = await warehouseAuthorizer.EnsureCanActOnSourceAsync(
             command.UserId, document.FromWarehouse, cancellationToken);
 
         return scopeCheck.IsError
-            ? await HoldForApprovalAsync(command, document, editor, originalLines, proposedLines!, warehouseChange, cancellationToken)
-            : await ApplyDirectlyAsync(command, document, proposedLines!, warehouseChange, cancellationToken);
+            ? await HoldForApprovalAsync(command, document, editor, originalLines, proposedLines!, warehouseChange, headerChange, cancellationToken)
+            : await ApplyDirectlyAsync(command, document, proposedLines!, warehouseChange, headerChange, cancellationToken);
     }
 
     private async Task<ErrorOr<TransferRequestEditResponseDto>> ApplyDirectlyAsync(
@@ -111,6 +117,7 @@ public sealed class EditTransferRequestHandler(
         InventoryTransferRequest document,
         List<TransferRequestEditLineDto> proposedLines,
         TransferRequestEditMapper.WarehouseChange warehouseChange,
+        TransferRequestEditMapper.HeaderChange headerChange,
         CancellationToken cancellationToken)
     {
         try
@@ -121,14 +128,15 @@ public sealed class EditTransferRequestHandler(
                     proposedLines,
                     warehouseChange.FromWarehouse ?? document.FromWarehouse,
                     warehouseChange.ToWarehouse ?? document.ToWarehouse),
-                warehouseChange.FromWarehouse, warehouseChange.ToWarehouse, cancellationToken);
+                warehouseChange.FromWarehouse, warehouseChange.ToWarehouse,
+                headerChange.DueDate, headerChange.CommentsFor(document), cancellationToken);
 
             try
             {
                 await auditService.LogAsync(
                     AuditActions.EditTransferRequest, "TransferRequest", command.DocEntry.ToString(),
                     $"Transfer request #{document.DocNum} changed to {proposedLines.Count} line(s)" +
-                    DescribeWarehouseChange(document, warehouseChange), true);
+                    DescribeWarehouseChange(document, warehouseChange) + DescribeHeaderChange(headerChange), true);
             }
             catch { }
 
@@ -158,6 +166,7 @@ public sealed class EditTransferRequestHandler(
         List<TransferRequestEditLineDto> originalLines,
         List<TransferRequestEditLineDto> proposedLines,
         TransferRequestEditMapper.WarehouseChange warehouseChange,
+        TransferRequestEditMapper.HeaderChange headerChange,
         CancellationToken cancellationToken)
     {
         // One held change at a time per request: a second proposal would be reviewed against
@@ -177,6 +186,8 @@ public sealed class EditTransferRequestHandler(
             ToWarehouse = document.ToWarehouse?.Trim() ?? string.Empty,
             ProposedFromWarehouse = warehouseChange.FromWarehouse,
             ProposedToWarehouse = warehouseChange.ToWarehouse,
+            ProposedDueDate = headerChange.DueDate,
+            ProposedComments = headerChange.CommentText,
             OriginalLinesJson = TransferRequestEditMapper.Serialize(originalLines),
             ProposedLinesJson = TransferRequestEditMapper.Serialize(proposedLines),
             Status = PendingTransferRequestEditStatuses.AwaitingApproval,
@@ -210,9 +221,13 @@ public sealed class EditTransferRequestHandler(
             await auditService.LogAsync(
                 AuditActions.SubmitTransferRequestEditForApproval, "TransferRequestEdit", edit.Id.ToString(),
                 $"Change to transfer request #{document.DocNum} ({document.FromWarehouse} → {document.ToWarehouse}) " +
-                $"submitted for approval{DescribeWarehouseChange(document, warehouseChange)}", true);
+                $"submitted for approval{DescribeWarehouseChange(document, warehouseChange)}{DescribeHeaderChange(headerChange)}", true);
         }
         catch { }
+
+        // The caller has just proposed it, so it is theirs to withdraw, and not theirs to decide.
+        var held = TransferRequestEditMapper.ToDto(edit);
+        held.CanCurrentUserWithdraw = true;
 
         return new TransferRequestEditResponseDto
         {
@@ -220,7 +235,7 @@ public sealed class EditTransferRequestHandler(
                       "It will be applied to the transfer request once approved.",
             RequestDocEntry = command.DocEntry,
             RequiresApproval = true,
-            PendingEdit = TransferRequestEditMapper.ToDto(edit)
+            PendingEdit = held
         };
     }
 
@@ -235,6 +250,16 @@ public sealed class EditTransferRequestHandler(
         var to = change.ToWarehouse ?? document.ToWarehouse;
         return $", reassigned from {document.FromWarehouse} → {document.ToWarehouse} to {from} → {to}";
     }
+
+    /// <summary>Audit trail suffix for the due date and comments, or nothing when neither changed.</summary>
+    private static string DescribeHeaderChange(TransferRequestEditMapper.HeaderChange change) =>
+        (change.DueDate is { } dueDate ? $", due {TransferRequestEditMapper.FormatDate(dueDate)}" : string.Empty) +
+        (change.CommentText switch
+        {
+            null => string.Empty,
+            "" => ", comments cleared",
+            var text => $", comments now \"{text}\""
+        });
 
     private static bool IsClosed(string? documentStatus) =>
         string.Equals(documentStatus, "bost_Close", StringComparison.OrdinalIgnoreCase) ||

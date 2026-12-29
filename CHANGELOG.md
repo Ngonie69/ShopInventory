@@ -18,6 +18,18 @@ otherwise be surprised.
 
 ### Added
 
+- **A transfer can be changed while it waits for approval, and a transfer request's due date and comments can
+  be changed.** `PUT /api/InventoryTransfer/pending/{id}/lines` now accepts an `AwaitingApproval` transfer.
+  Asking for less keeps the approvals already given; asking for more clears them and asks the approvers again,
+  and is for the person who raised it or an administrator. Held transfers gain `linesVersion`,
+  `canCurrentUserEditLines`, `canCurrentUserAskForMore` and `canCurrentUserWithdraw`; held changes to a request
+  gain `canCurrentUserWithdraw`. **A client that approves transfers should send
+  `linesVersion` back with its decision**, or it may approve lines that changed after they were shown; without
+  it decisions work as before.
+  `PATCH /api/InventoryTransfer/request/{docEntry}` takes `dueDate` and `comments`; requests gain `commentText`
+  and held changes `proposedDueDate` and `proposedComments`. Migration
+  `AddTransferRequestEditDueDateAndComments`, applied at startup.
+
 - **From 1 January 2027 every new password needs an uppercase letter, a lowercase letter, a number and a
   symbol, and staff without one must choose a new password on the Web.** Until now only self-service change
   and the emailed reset link asked for the mix. From midnight in Harare so do creating an account, an

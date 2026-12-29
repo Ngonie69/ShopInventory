@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using ShopInventory.DTOs;
 using ShopInventory.Models.Entities;
@@ -37,6 +39,21 @@ public static class PendingInventoryTransferMapper
 
         return payload;
     }
+
+    /// <summary>
+    /// Identifies the payload a held transfer carries now. Two transfers with the same lines and header
+    /// share one; any line change gives a new one.
+    /// </summary>
+    public static string LinesVersion(PendingInventoryTransferEntity pending)
+        => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(pending.PayloadJson)))[..16];
+
+    /// <summary>
+    /// Whether <paramref name="version"/> is the payload the transfer carries now. A caller that sent
+    /// none is taken to mean whatever is there.
+    /// </summary>
+    public static bool IsLinesVersion(PendingInventoryTransferEntity pending, string? version)
+        => string.IsNullOrWhiteSpace(version) ||
+           string.Equals(version.Trim(), LinesVersion(pending), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>A copy of the payload carrying only <paramref name="lines"/>; every header field is kept.</summary>
     public static CreateInventoryTransferRequest WithLines(
@@ -83,6 +100,7 @@ public static class PendingInventoryTransferMapper
             SapApprovalState = pending.SapApprovalState,
             SapApprovalTemplates = pending.SapApprovalTemplates,
             SapCheckedAtUtc = pending.SapCheckedAtUtc,
+            LinesVersion = LinesVersion(pending),
             FromWarehouses = [pending.FromWarehouse],
             ToWarehouses = [pending.ToWarehouse]
         };

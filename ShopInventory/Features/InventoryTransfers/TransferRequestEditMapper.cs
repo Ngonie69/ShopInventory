@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using ShopInventory.DTOs;
 using ShopInventory.Models;
@@ -174,6 +175,75 @@ public static class TransferRequestEditMapper
         return string.Equals(trimmed, current?.Trim(), StringComparison.OrdinalIgnoreCase) ? null : trimmed;
     }
 
+    /// <summary>
+    /// A change to a request's due date or comments. Each is <c>null</c> when the edit leaves it as the
+    /// document has it; an empty <see cref="CommentText"/> clears the comments.
+    /// </summary>
+    public readonly record struct HeaderChange(DateOnly? DueDate, string? CommentText)
+    {
+        public bool ChangesAnything => DueDate is not null || CommentText is not null;
+
+        /// <summary>
+        /// The comments to write to SAP: the new text beside the requester details
+        /// <paramref name="document"/> carries now, or <c>null</c> to leave them.
+        /// </summary>
+        public string? CommentsFor(InventoryTransferRequest document) =>
+            CommentText is null ? null : TransferRequestComments.WithText(document.Comments, CommentText);
+    }
+
+    /// <summary>
+    /// Works out whether the edit changes the due date or the comments. A value the request already
+    /// carries is not a change, and neither is one that was not sent.
+    /// </summary>
+    public static (HeaderChange Change, string? Error) BuildHeaderChange(
+        InventoryTransferRequest document,
+        string? requestedDueDate,
+        string? requestedComments)
+    {
+        DateOnly? dueDate = null;
+        if (!string.IsNullOrWhiteSpace(requestedDueDate))
+        {
+            // Exactly this form: a looser read takes 01/02/2027 as 2 January without saying so.
+            if (!DateOnly.TryParseExact(requestedDueDate.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                    DateTimeStyles.None, out var requested))
+                return (default, "The due date could not be read. Send it as yyyy-MM-dd.");
+
+            if (requested != ParseSapDate(document.DueDate))
+            {
+                if (ParseSapDate(document.DocDate) is { } raised && requested < raised)
+                {
+                    return (default,
+                        $"The due date cannot be before {FormatDate(raised)}, the day the request was raised.");
+                }
+
+                dueDate = requested;
+            }
+        }
+
+        string? commentText = null;
+        if (requestedComments is not null)
+        {
+            var requested = requestedComments.Trim();
+            if (requested != TransferRequestComments.TextOf(document.Comments))
+            {
+                if (TransferRequestComments.WhyNotAllowed(document.Comments, requested) is { } notAllowed)
+                    return (default, notAllowed);
+
+                commentText = requested;
+            }
+        }
+
+        return (new HeaderChange(dueDate, commentText), null);
+    }
+
+    public static string FormatDate(DateOnly date) => date.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+
+    /// <summary>A date as SAP answers with it: a plain date, or one with a time on the end.</summary>
+    private static DateOnly? ParseSapDate(string? value) =>
+        DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var timestamp)
+            ? DateOnly.FromDateTime(timestamp.DateTime)
+            : null;
+
     /// <summary>True when the proposal leaves every line exactly as it already is.</summary>
     public static bool IsNoOp(
         IReadOnlyList<TransferRequestEditLineDto> original,
@@ -204,6 +274,8 @@ public static class TransferRequestEditMapper
         ToWarehouse = edit.ToWarehouse,
         ProposedFromWarehouse = edit.ProposedFromWarehouse,
         ProposedToWarehouse = edit.ProposedToWarehouse,
+        ProposedDueDate = edit.ProposedDueDate,
+        ProposedComments = edit.ProposedComments,
         Status = edit.Status,
         CreatedByName = edit.CreatedByName,
         CreatedByRole = edit.CreatedByRole,

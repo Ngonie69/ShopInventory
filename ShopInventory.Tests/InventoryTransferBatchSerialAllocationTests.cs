@@ -327,6 +327,30 @@ public sealed class InventoryTransferBatchSerialAllocationTests
         Assert.Equal("ITEM-B", lines[1].GetProperty("ItemCode").GetString());
         Assert.Equal("WH-1", lines[1].GetProperty("FromWarehouseCode").GetString());
         Assert.Equal("WH-2", lines[1].GetProperty("WarehouseCode").GetString());
+
+        // Neither was changed, so neither is sent for SAP to overwrite.
+        Assert.False(patch.RootElement.TryGetProperty("DueDate", out _));
+        Assert.False(patch.RootElement.TryGetProperty("Comments", out _));
+    }
+
+    [Fact]
+    public async Task Editing_a_requests_due_date_and_comments_sends_them_to_SAP()
+    {
+        var sap = new AllocationServiceLayer
+        {
+            TransferRequest = """
+                {"DocEntry":55,"DocNum":900,"FromWarehouse":"WH-1","ToWarehouse":"WH-2","DocumentStatus":"bost_Open",
+                 "StockTransferLines":[{"LineNum":0,"ItemCode":"ITEM-A","Quantity":2,"FromWarehouseCode":"WH-1","WarehouseCode":"WH-2"}]}
+                """
+        };
+
+        await CreateClient(sap).UpdateInventoryTransferRequestAsync(
+            55, [new TransferRequestLineChange(0, "ITEM-A", 2m)], dueDate: new DateOnly(2027, 1, 15), comments: "");
+
+        using var patch = JsonDocument.Parse(sap.PatchedRequest!);
+        Assert.StartsWith("2027-01-15", patch.RootElement.GetProperty("DueDate").GetString());
+        // Empty is sent rather than left out: it is how the comments are cleared.
+        Assert.Equal("", patch.RootElement.GetProperty("Comments").GetString());
     }
 
     [Fact]

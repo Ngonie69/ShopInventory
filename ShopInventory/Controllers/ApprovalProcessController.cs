@@ -156,7 +156,7 @@ public sealed class ApprovalProcessController(
         if (userId is null) return Unauthorized();
 
         var result = await mediator.Send(
-            new DecidePendingTransferCommand(pendingTransferId, userId.Value, request.Decision, request.StageId, request.Remarks),
+            new DecidePendingTransferCommand(pendingTransferId, userId.Value, request.Decision, request.StageId, request.Remarks, request.LinesVersion),
             cancellationToken);
         return result.Match(value => Ok(value), errors => Problem(errors));
     }
