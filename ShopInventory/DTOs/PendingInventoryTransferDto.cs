@@ -87,6 +87,9 @@ public class PendingInventoryTransferDto
     /// </summary>
     public bool CanCurrentUserAskForMore { get; set; }
 
+    /// <summary>Whether the caller may withdraw this transfer while it waits for approval.</summary>
+    public bool CanCurrentUserWithdraw { get; set; }
+
     public List<PendingInventoryTransferLineDto> Lines { get; set; } = [];
 
     /// <summary>

@@ -54,6 +54,11 @@ public sealed class PendingTransferRequestEditEnricher(
                 edit.CreatedByUserId != viewer.Id &&
                 stages.Any(stage => stage.Status == ApprovalRequestStatuses.Pending && IsAuthorizer(viewer, stage));
 
+            // Mirrors CancelPendingRequestEditHandler: nobody else may, an administrator included.
+            dto.CanCurrentUserWithdraw =
+                edit.Status == PendingTransferRequestEditStatuses.AwaitingApproval &&
+                edit.CreatedByUserId == viewer?.Id;
+
             results.Add(dto);
         }
 

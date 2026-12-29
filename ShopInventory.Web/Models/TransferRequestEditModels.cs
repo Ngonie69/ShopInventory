@@ -160,6 +160,10 @@ public class PendingTransferRequestEditDto
     [JsonPropertyName("canCurrentUserDecide")]
     public bool CanCurrentUserDecide { get; set; }
 
+    /// <summary>Whether the signed-in user may withdraw this change right now.</summary>
+    [JsonPropertyName("canCurrentUserWithdraw")]
+    public bool CanCurrentUserWithdraw { get; set; }
+
     [JsonPropertyName("originalLines")]
     public List<TransferRequestEditLineDto> OriginalLines { get; set; } = [];
 

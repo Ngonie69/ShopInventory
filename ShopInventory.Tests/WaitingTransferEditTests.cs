@@ -9,8 +9,11 @@ using ShopInventory.Configuration;
 using ShopInventory.Data;
 using ShopInventory.DTOs;
 using ShopInventory.Features.InventoryTransfers;
+using ShopInventory.Features.InventoryTransfers.Commands.CancelPendingTransfer;
+using ShopInventory.Features.InventoryTransfers.Commands.DecidePendingRequestEdit;
 using ShopInventory.Features.InventoryTransfers.Commands.DecidePendingTransfer;
 using ShopInventory.Features.InventoryTransfers.Commands.EditPendingTransferLines;
+using ShopInventory.Features.InventoryTransfers.Queries.GetPendingRequestEdits;
 using ShopInventory.Models;
 using ShopInventory.Models.Entities;
 using ShopInventory.Services;
@@ -18,8 +21,8 @@ using ShopInventory.Services;
 namespace ShopInventory.Tests;
 
 /// <summary>
-/// Changing a held transfer while its approvers are still deciding: who may, what it does to the
-/// approvals already given, and that a decision only ever lands on the lines the approver read.
+/// Changing or withdrawing a held transfer while its approvers are still deciding: who may, what it does
+/// to the approvals already given, and that a decision only ever lands on the lines the approver read.
 /// </summary>
 /// <remarks>
 /// The edit, the decision and the approval process are the real ones over one database, because what can
@@ -298,6 +301,88 @@ public sealed class WaitingTransferEditTests : IDisposable
         Assert.Equal([700m], Assert.Single(_poster.Posted));
     }
 
+    // ── Withdrawing it ──────────────────────────────
+
+    [Fact]
+    public async Task Whoever_raised_it_or_an_administrator_may_withdraw_it_and_the_transfer_says_so()
+    {
+        var raiser = await AddUserAsync(ApplicationRoles.DepotController, OtherSource);
+        var officer = await AddUserAsync(ApplicationRoles.StockController);
+        var admin = await AddUserAsync(ApplicationRoles.Admin);
+        var first = await RaiseAsync(raiser, ("YOG144", 720));
+        var second = await RaiseAsync(raiser, ("RMA001", 40));
+
+        Assert.False(await SaysWithdrawAsync(first, officer));
+        Assert.Equal("InventoryTransfer.CancelNotAllowed", (await WithdrawAsync(first, officer)).FirstError.Code);
+
+        foreach (var (pending, person) in new[] { (first, raiser), (second, admin) })
+        {
+            Assert.True(await SaysWithdrawAsync(pending, person));
+            var withdrawn = await WithdrawAsync(pending, person);
+            Assert.False(withdrawn.IsError, Describe(withdrawn));
+            Assert.Equal(PendingInventoryTransferStatuses.Cancelled, (await ReadAsync(pending.Id)).Status);
+            Assert.False(await SaysWithdrawAsync(pending, person));
+        }
+
+        Assert.Equal("InventoryTransfer.PendingTransferNotActionable", (await ApproveAsync(first, officer)).FirstError.Code);
+        Assert.Empty(_poster.Posted);
+    }
+
+    [Fact]
+    public async Task It_cannot_be_withdrawn_while_it_is_being_decided_or_posted()
+    {
+        var raiser = await AddUserAsync(ApplicationRoles.DepotController, Source);
+        var pending = await RaiseAsync(raiser, ("YOG144", 720));
+        var store = Store();
+        var held = await store.TryAcquireAsync<InventoryTransferDto>(
+            PendingInventoryTransferPoster.IdempotencyScope, pending.Id.ToString(),
+            new { PendingTransferId = pending.Id }, default);
+
+        Assert.Equal("InventoryTransfer.PendingTransferBusy", (await WithdrawAsync(pending, raiser)).FirstError.Code);
+        Assert.Equal(PendingInventoryTransferStatuses.AwaitingApproval, (await ReadAsync(pending.Id)).Status);
+
+        await store.ReleaseAsync(held.RequestId!.Value, default);
+        Assert.False((await WithdrawAsync(pending, raiser)).IsError);
+    }
+
+    [Fact]
+    public async Task A_request_change_is_withdrawn_by_its_proposer_alone_and_not_while_SAP_is_being_changed()
+    {
+        var proposer = await AddUserAsync(ApplicationRoles.DepotController, Source);
+        var admin = await AddUserAsync(ApplicationRoles.Admin);
+        var approved = await ProposeAsync(proposer, 7001);
+        var withdrawn = await ProposeAsync(proposer, 7002);
+
+        Assert.False(await SaysWithdrawChangeAsync(withdrawn, admin));
+        Assert.Equal("InventoryTransfer.NotEditOriginator", (await WithdrawChangeAsync(withdrawn, admin)).FirstError.Code);
+        Assert.True(await SaysWithdrawChangeAsync(withdrawn, proposer));
+        Assert.False((await WithdrawChangeAsync(withdrawn, proposer)).IsError);
+        Assert.False(await SaysWithdrawChangeAsync(withdrawn, proposer));
+
+        // The proposer presses Withdraw while the approval is writing the change to SAP.
+        ErrorOr<PendingTransferRequestEditDecisionResponseDto>? during = null;
+        var applier = StubProxy.For<IPendingTransferRequestEditApplier>((_, args) => ApplyAsync((PendingTransferRequestEditEntity)args![0]!));
+        async Task<ErrorOr<InventoryTransferRequestDto>> ApplyAsync(PendingTransferRequestEditEntity edit)
+        {
+            during = await WithdrawChangeAsync(edit, proposer);
+            await SetChangeStatusAsync(edit.Id, PendingTransferRequestEditStatuses.Applied);
+            return new InventoryTransferRequestDto();
+        }
+
+        await using (var context = NewContext())
+        {
+            var decided = await new DecidePendingRequestEditHandler(
+                context, Approvals(context), applier, Store(), Audit(),
+                Options.Create(new SAPSettings { Enabled = true }), NullLogger<DecidePendingRequestEditHandler>.Instance)
+                .Handle(new DecidePendingRequestEditCommand(approved.Id, admin.Id, ApprovalDecisionValues.Approved, null, null), default);
+            Assert.False(decided.IsError, Describe(decided));
+        }
+
+        Assert.Equal("InventoryTransfer.PendingEditBusy", during!.Value.FirstError.Code);
+        // Once it is in SAP there is nothing to withdraw, and the claim has been let go.
+        Assert.Equal("InventoryTransfer.PendingEditNotActionable", (await WithdrawChangeAsync(approved, proposer)).FirstError.Code);
+    }
+
     // ── What the web app is told ────────────────────────
 
     [Fact]
@@ -419,7 +504,62 @@ public sealed class WaitingTransferEditTests : IDisposable
             new DecidePendingTransferCommand(pending.Id, approver.Id, ApprovalDecisionValues.Approved, LinesVersion: version), default);
     }
 
+    private async Task<ErrorOr<PendingInventoryTransferDecisionResponseDto>> WithdrawAsync(
+        PendingInventoryTransferEntity pending, User person)
+    {
+        await using var context = NewContext();
+        return await new CancelPendingTransferHandler(context, Store(), Audit(), NullLogger<CancelPendingTransferHandler>.Instance)
+            .Handle(new CancelPendingTransferCommand(pending.Id, person.Id), default);
+    }
+
+    private async Task<PendingTransferRequestEditEntity> ProposeAsync(User proposer, int docEntry)
+    {
+        var edit = new PendingTransferRequestEditEntity
+        {
+            RequestDocEntry = docEntry, RequestDocNum = docEntry, FromWarehouse = Source, ToWarehouse = Destination,
+            OriginalLinesJson = "[]", ProposedLinesJson = "[]", ProposedComments = "Send it Friday instead",
+            CreatedByUserId = proposer.Id, CreatedByName = proposer.Username, CreatedByRole = proposer.Role
+        };
+        await using var context = NewContext();
+        context.PendingTransferRequestEdits.Add(edit);
+        await context.SaveChangesAsync();
+        await Approvals(context).EnsureRequestAsync(ApprovalDocumentContext.ForRequestEdit(edit), proposer.Id, default);
+        return edit;
+    }
+
+    private async Task<ErrorOr<PendingTransferRequestEditDecisionResponseDto>> WithdrawChangeAsync(
+        PendingTransferRequestEditEntity edit, User person)
+    {
+        await using var context = NewContext();
+        return await new CancelPendingRequestEditHandler(context, Store(), Audit(), NullLogger<CancelPendingRequestEditHandler>.Instance)
+            .Handle(new CancelPendingRequestEditCommand(edit.Id, person.Id), default);
+    }
+
+    private async Task<bool> SaysWithdrawChangeAsync(PendingTransferRequestEditEntity edit, User viewer)
+    {
+        await using var context = NewContext();
+        var stored = await context.PendingTransferRequestEdits.AsNoTracking().FirstAsync(item => item.Id == edit.Id);
+        return Assert.Single(await new PendingTransferRequestEditEnricher(context, Approvals(context))
+            .EnrichAsync([stored], viewer.Id, default)).CanCurrentUserWithdraw;
+    }
+
+    private async Task SetChangeStatusAsync(Guid id, string status)
+    {
+        await using var context = NewContext();
+        await context.PendingTransferRequestEdits.Where(item => item.Id == id)
+            .ExecuteUpdateAsync(set => set.SetProperty(item => item.Status, status));
+    }
+
     private async Task<(bool MayEdit, bool MayAskForMore)> FlagsAsync(PendingInventoryTransferEntity pending, User viewer)
+    {
+        var dto = await AsSeenByAsync(pending, viewer);
+        return (dto.CanCurrentUserEditLines, dto.CanCurrentUserAskForMore);
+    }
+
+    private async Task<bool> SaysWithdrawAsync(PendingInventoryTransferEntity pending, User viewer)
+        => (await AsSeenByAsync(pending, viewer)).CanCurrentUserWithdraw;
+
+    private async Task<PendingInventoryTransferDto> AsSeenByAsync(PendingInventoryTransferEntity pending, User viewer)
     {
         await using var context = NewContext();
         var stored = await context.PendingInventoryTransfers.AsNoTracking().FirstAsync(item => item.Id == pending.Id);
@@ -428,7 +568,7 @@ public sealed class WaitingTransferEditTests : IDisposable
             StubProxy.Unused<ISAPServiceLayerClient>(), Options.Create(new SAPSettings()));
         var dto = Assert.Single(await enricher.EnrichAsync([stored], viewer.Id, includeLines: false, default));
         Assert.Equal(PendingInventoryTransferMapper.LinesVersion(stored), dto.LinesVersion);
-        return (dto.CanCurrentUserEditLines, dto.CanCurrentUserAskForMore);
+        return dto;
     }
 
     private async Task<User> AddUserAsync(string role, params string[] warehouseCodes)

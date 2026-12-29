@@ -138,6 +138,9 @@ public class PendingTransferRequestEditDto
     /// <summary>Whether the caller may record a decision on this change right now.</summary>
     public bool CanCurrentUserDecide { get; set; }
 
+    /// <summary>Whether the caller proposed this change and may still withdraw it.</summary>
+    public bool CanCurrentUserWithdraw { get; set; }
+
     public List<TransferRequestEditLineDto> OriginalLines { get; set; } = [];
     public List<TransferRequestEditLineDto> ProposedLines { get; set; } = [];
 }

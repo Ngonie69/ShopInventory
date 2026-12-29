@@ -131,6 +131,10 @@ public class PendingInventoryTransferDto
     [JsonPropertyName("canCurrentUserAskForMore")]
     public bool CanCurrentUserAskForMore { get; set; }
 
+    /// <summary>Whether the signed-in user may withdraw this transfer right now.</summary>
+    [JsonPropertyName("canCurrentUserWithdraw")]
+    public bool CanCurrentUserWithdraw { get; set; }
+
     /// <summary>
     /// Identifies the lines as they were read. Sent back with a decision or a change, so neither lands
     /// on lines somebody else has changed since.

@@ -1881,7 +1881,7 @@ provider's webhook configuration at. `/refund` is the one route on this controll
 | GET | `/api/InventoryTransfer/request-edits` | List changes held for approval (`status`, `requestDocEntry`, `page`, `pageSize`) |
 | GET | `/api/InventoryTransfer/request-edits/{id}` | One held change |
 | POST | `/api/InventoryTransfer/request-edits/{id}/decision` | Approve or reject a held change |
-| POST | `/api/InventoryTransfer/request-edits/{id}/cancel` | Withdraw a change the caller proposed |
+| POST | `/api/InventoryTransfer/request-edits/{id}/cancel` | Withdraw a change the caller proposed, while it waits for approval (`canCurrentUserWithdraw`). 409 `InventoryTransfer.PendingEditBusy` while an approval is being recorded or written to SAP |
 
 ##### POST `/api/InventoryTransfer/request`
 
@@ -2073,8 +2073,9 @@ approved one.
 Each held transfer carries `canCurrentUserEditLines` and `canCurrentUserAskForMore` for the caller, and
 `linesVersion`, which changes whenever its lines do. Send `linesVersion` back with a decision or a change and
 either is refused with 409 `InventoryTransfer.LinesChangedSinceOpened` if somebody changed the lines in
-between; leave it out and it applies to whatever is there. A decision and a change at the same moment give one
-of them 409 `InventoryTransfer.PendingTransferBusy`.
+between; leave it out and it applies to whatever is there. Deciding, changing and withdrawing a transfer at
+the same moment give all but one of them 409 `InventoryTransfer.PendingTransferBusy`. `canCurrentUserWithdraw`
+says whether the caller may withdraw it with `/cancel`.
 
 **Statuses:** `AwaitingApproval` → `Approved` → `Posted`, or `Rejected` / `Cancelled`.
 `PostFailed` means the approval stands but SAP rejected the post; `lastError` explains why and the

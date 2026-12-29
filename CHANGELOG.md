@@ -22,7 +22,8 @@ otherwise be surprised.
   be changed.** `PUT /api/InventoryTransfer/pending/{id}/lines` now accepts an `AwaitingApproval` transfer.
   Asking for less keeps the approvals already given; asking for more clears them and asks the approvers again,
   and is for the person who raised it or an administrator. Held transfers gain `linesVersion`,
-  `canCurrentUserEditLines` and `canCurrentUserAskForMore`. **A client that approves transfers should send
+  `canCurrentUserEditLines`, `canCurrentUserAskForMore` and `canCurrentUserWithdraw`; held changes to a request
+  gain `canCurrentUserWithdraw`. **A client that approves transfers should send
   `linesVersion` back with its decision**, or it may approve lines that changed after they were shown; without
   it decisions work as before.
   `PATCH /api/InventoryTransfer/request/{docEntry}` takes `dueDate` and `comments`; requests gain `commentText`

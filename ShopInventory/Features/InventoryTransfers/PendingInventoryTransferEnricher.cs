@@ -11,7 +11,7 @@ namespace ShopInventory.Features.InventoryTransfers;
 
 /// <summary>
 /// Attaches approval progress to held transfers and works out whether the caller may decide on them
-/// or change their lines.
+/// or change their lines or withdraw them.
 /// </summary>
 public interface IPendingInventoryTransferEnricher
 {
@@ -71,6 +71,8 @@ public sealed class PendingInventoryTransferEnricher(
             dto.CanCurrentUserAskForMore = dto.CanCurrentUserEditLines &&
                 (pending.Status != PendingInventoryTransferStatuses.AwaitingApproval ||
                  PendingTransferLineEditRules.MayAskForMoreWhileWaiting(pending, viewer!));
+
+            dto.CanCurrentUserWithdraw = viewer is not null && PendingTransferLineEditRules.MayWithdraw(pending, viewer);
 
             results.Add(dto);
         }

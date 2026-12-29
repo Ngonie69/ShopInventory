@@ -928,7 +928,7 @@ else if (pendingActionTitle is not null)
                                                     }
                                                 </button>
                                             }
-                                            else if (canWriteTransfers && pending.Status == PendingTransferStatuses.AwaitingApproval && pending.CreatedByUserId == currentUserId)
+                                            else if (canWriteTransfers && pending.CanCurrentUserWithdraw)
                                             {
                                                 <button type="button" class="itx-btn itx-btn-sm" disabled="@isDecidingPending"
                                                         @onclick="() => CancelPendingTransferAsync(pending)">
@@ -1443,8 +1443,7 @@ else if (pendingActionTitle is not null)
                 </button>
             }
             @* On a desktop this is on the row. *@
-            @if (canWriteTransfers && selectedPendingTransfer.Status == PendingTransferStatuses.AwaitingApproval
-                 && selectedPendingTransfer.CreatedByUserId == currentUserId && !selectedPendingTransfer.CanCurrentUserDecide)
+            @if (canWriteTransfers && selectedPendingTransfer.CanCurrentUserWithdraw && !selectedPendingTransfer.CanCurrentUserDecide)
             {
                 <button type="button" class="itx-btn nmb-only" disabled="@isDecidingPending"
                         @onclick="() => CancelPendingTransferAsync(selectedPendingTransfer)">
@@ -1849,7 +1848,7 @@ else if (pendingActionTitle is not null)
                         </button>
                     </div>
                 }
-                else if (canWriteTransfers && heldEditForSelectedRequest.CreatedByUserId == currentUserId)
+                else if (canWriteTransfers && heldEditForSelectedRequest.CanCurrentUserWithdraw)
                 {
                     <div class="itx-actions">
                         <button type="button" class="itx-btn itx-btn-sm" disabled="@isDecidingRequestEdit"

@@ -230,6 +230,11 @@ public static partial class Errors
         public static Error PendingEditNotFound(Guid id) =>
             Error.NotFound("InventoryTransfer.PendingEditNotFound", $"Pending transfer request change {id} was not found.");
 
+        public static readonly Error PendingEditBusy =
+            Error.Conflict(
+                "InventoryTransfer.PendingEditBusy",
+                "Someone else is deciding or withdrawing this change right now. Refresh and try again.");
+
         public static Error PendingEditNotActionable(string status) =>
             Error.Conflict("InventoryTransfer.PendingEditNotActionable", $"This change is {status} and can no longer be actioned.");
 
