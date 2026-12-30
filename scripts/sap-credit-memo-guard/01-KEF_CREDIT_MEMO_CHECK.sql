@@ -34,6 +34,9 @@
 --   * hand-typed lines next to copied ones (nearly all crates). They are allowed; their amount counts
 --     toward the total, which is what ZIMRA checks.
 --   * updates to a credit memo that is already added, so remarks can still be edited on old ones.
+--   * a credit memo whose Customer Ref. No. starts with DCN-. ShopInventory files those credits with ZIMRA
+--     first and posts the memo afterwards (DesktopCreditSapPoster), so refusing one here would leave a
+--     credit at ZIMRA that SAP never gets. It still counts against its invoice for the next memo.
 --
 -- Amounts are compared in the invoice's currency: DocTotal when that is the local currency,
 -- DocTotalFC otherwise. Compared to the cent.
@@ -70,6 +73,8 @@ BEGIN
     DECLARE kef_inv_total  DECIMAL(21, 6) := 0;
     DECLARE kef_credited   DECIMAL(21, 6) := 0;
     DECLARE kef_left       DECIMAL(21, 6) := 0;
+    DECLARE kef_latest     INT := 0;   -- DocNum of the newest memo already crediting the invoice
+    DECLARE kef_same       INT := 0;   -- ... and of the newest one for exactly this memo's amount
     -- Credits added before this one count against the invoice. At add time that is every other credit
     -- memo; for a draft, every credit memo. Bounding by DocEntry is what lets the replay script ask
     -- the same question of a credit memo added weeks ago.
@@ -111,6 +116,11 @@ BEGIN
               INTO kef_invoices, kef_invoice
               FROM DRF1
              WHERE "DocEntry" = :kef_entry AND "BaseType" = 13 AND "BaseEntry" IS NOT NULL;
+        END IF;
+
+        -- Already filed with ZIMRA by ShopInventory: SAP has to take it (see the header).
+        IF :kef_ref LIKE 'DCN-%' THEN
+            kef_found := 0;
         END IF;
 
         -- Customer Ref. No. first: the DocNum of exactly one of this customer's invoices names the invoice,
@@ -166,35 +176,36 @@ BEGIN
             ELSEIF :kef_inv_found > 0 THEN
                 -- Every earlier credit memo the platform files against this invoice, at its full total, its
                 -- invoice picked by the same rule: the one of its customer's invoices its Customer Ref. No.
-                -- names ("Named", 0 for none or several), else the one invoice its lines were copied from.
-                -- Only a memo naming this invoice or copied from it can be one, which bounds the read.
-                -- "Named" compares text, so a Customer Ref. No. that is not a number is never converted.
-                SELECT IFNULL(SUM(c."Amount"), 0)
-                  INTO kef_credited
-                  FROM (SELECT CASE WHEN o."DocCur" = :kef_main_cur THEN o."DocTotal" ELSE o."DocTotalFC" END AS "Amount",
-                               (SELECT CASE WHEN COUNT(*) = 1 THEN MAX(i."DocEntry") ELSE 0 END
-                                  FROM OINV i
-                                 WHERE i."CardCode" = o."CardCode"
-                                   AND i."CANCELED" <> 'Y'
-                                   AND TO_NVARCHAR(i."DocNum") = LTRIM(TRIM(o."NumAtCard"), '0')) AS "Named",
-                               (SELECT COUNT(DISTINCT l."BaseEntry")
-                                  FROM RIN1 l
-                                 WHERE l."DocEntry" = o."DocEntry" AND l."BaseType" = 13 AND l."BaseEntry" IS NOT NULL) AS "Copied",
-                               (SELECT IFNULL(MIN(l."BaseEntry"), 0)
-                                  FROM RIN1 l
-                                 WHERE l."DocEntry" = o."DocEntry" AND l."BaseType" = 13 AND l."BaseEntry" IS NOT NULL) AS "CopiedFrom"
-                          FROM ORIN o
+                -- names ("Names" counts them: none or several names nothing), else the one invoice its lines
+                -- were copied from. Only a memo copied from this invoice or naming it can be one, so the read
+                -- starts from those. The number is compared as text, so a Customer Ref. No. that is not a
+                -- number is never converted. Joins only, no correlated subqueries.
+                SELECT IFNULL(SUM(c."Amount"), 0),
+                       IFNULL(MAX(c."DocNum"), 0),
+                       IFNULL(MAX(CASE WHEN ROUND(c."Amount", 2) = ROUND(:kef_total, 2) THEN c."DocNum" END), 0)
+                  INTO kef_credited, kef_latest, kef_same
+                  FROM (SELECT o."DocNum",
+                               CASE WHEN o."DocCur" = :kef_main_cur THEN o."DocTotal" ELSE o."DocTotalFC" END AS "Amount",
+                               COUNT(DISTINCT i."DocEntry")  AS "Names",
+                               MAX(i."DocEntry")             AS "Named",
+                               COUNT(DISTINCT l."BaseEntry") AS "Copied",
+                               MIN(l."BaseEntry")            AS "CopiedFrom"
+                          FROM (SELECT "DocEntry" FROM RIN1
+                                 WHERE "BaseType" = 13 AND "BaseEntry" = :kef_invoice
+                                UNION
+                                SELECT "DocEntry" FROM ORIN
+                                 WHERE "CardCode" = :kef_inv_card
+                                   AND LTRIM(TRIM("NumAtCard"), '0') = TO_NVARCHAR(:kef_inv_num)) k
+                         INNER JOIN ORIN o ON o."DocEntry" = k."DocEntry"
+                          LEFT JOIN RIN1 l ON l."DocEntry" = o."DocEntry" AND l."BaseType" = 13
+                          LEFT JOIN OINV i ON i."CardCode" = o."CardCode" AND i."CANCELED" <> 'Y'
+                                          AND TO_NVARCHAR(i."DocNum") = LTRIM(TRIM(o."NumAtCard"), '0')
                          WHERE o."CANCELED" = 'N'
                            AND o."DocCur" = :kef_inv_cur
                            AND o."DocEntry" < :kef_before
-                           AND (EXISTS (SELECT 1 FROM RIN1 l
-                                         WHERE l."DocEntry" = o."DocEntry"
-                                           AND l."BaseType" = 13
-                                           AND l."BaseEntry" = :kef_invoice)
-                                OR (o."CardCode" = :kef_inv_card
-                                    AND LTRIM(TRIM(o."NumAtCard"), '0') = TO_NVARCHAR(:kef_inv_num)))) c
-                 WHERE c."Named" = :kef_invoice
-                    OR (c."Named" = 0 AND c."Copied" = 1 AND c."CopiedFrom" = :kef_invoice);
+                         GROUP BY o."DocEntry", o."DocNum", o."DocCur", o."DocTotal", o."DocTotalFC") c
+                 WHERE (c."Names" = 1 AND c."Named" = :kef_invoice)
+                    OR (c."Names" <> 1 AND c."Copied" = 1 AND c."CopiedFrom" = :kef_invoice);
 
                 kef_left := :kef_inv_total - :kef_credited;
 
@@ -204,7 +215,16 @@ BEGIN
                         || N' is more than is left on invoice ' || TO_NVARCHAR(:kef_inv_num) || N': '
                         || TO_NVARCHAR(TO_DECIMAL(:kef_inv_total, 19, 2)) || N' invoiced, '
                         || TO_NVARCHAR(TO_DECIMAL(:kef_credited, 19, 2)) || N' already credited, '
-                        || TO_NVARCHAR(TO_DECIMAL(GREATEST(:kef_left, 0), 19, 2)) || N' left. Reduce the credit note.', 200);
+                        || TO_NVARCHAR(TO_DECIMAL(GREATEST(:kef_left, 0), 19, 2)) || N' left.'
+                        -- The same amount again is nearly always the same return keyed twice, or a replacement
+                        -- for a memo nobody cancelled, so that memo is the one to name.
+                        || CASE WHEN :kef_same > 0
+                                THEN N' Credit note ' || TO_NVARCHAR(:kef_same)
+                                     || N' is for the same amount: if this replaces it, cancel it first.'
+                                WHEN :kef_latest > 0
+                                THEN N' Reduce it, or cancel the one it replaces first (latest: '
+                                     || TO_NVARCHAR(:kef_latest) || N').'
+                                ELSE N' Reduce the credit note.' END, 200);
                 END IF;
             END IF;
         END IF;
