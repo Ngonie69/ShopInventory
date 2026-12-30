@@ -17,38 +17,41 @@
    Carried by the `vsm-` block in wwwroot/css/van-sales.css on the shared `vs-` chrome, and the section
    chips and headings the performance report already uses (`vsp-sections`, `vsp-heading`). *@
 
-<div class="vs vsk vsm">
+<div class="vs vsk vsm nmb-page">
 
     <div class="vs-head vsk-head">
         <div>
-            <div class="vsk-crumb">Van sales / Reports</div>
+            <div class="vsk-crumb nmb-wide">Van sales / Reports</div>
             <h2 class="vs-title">Management report</h2>
-            <p class="vs-subtitle">
+            <p class="vs-subtitle nmb-wide">
                 The month against target, what is driving it and what to look at: the office's van sales
                 workbook, counted from the handsets and the invoices. Every amount is US dollars before VAT. Van
                 sales include Ecocash; account sales are shown on their own and are not in van sales.
             </p>
         </div>
         <div class="vs-actions">
-            <a class="vs-btn" href="@VanReportLinks.DailyTruck(truckReport?.FromDate ?? fromDate ?? VanReportPeriod.TodayCat, truckReport?.ToDate ?? toDate ?? VanReportPeriod.TodayCat)">
-                <i class="ph ph-calendar-check" aria-hidden="true"></i>
-                Every truck, every day
-            </a>
-            <button type="button" class="vs-btn" id="vsm-export" @onclick="ExportAsync" disabled="@(isLoading || isExporting || report is null)">
-                <i class="ph ph-download-simple" aria-hidden="true"></i>
-                @(isExporting ? "Exporting…" : "Export")
-            </button>
+            <div class="nmb-actionbar">
+                <a class="vs-btn" href="@VanReportLinks.DailyTruck(truckReport?.FromDate ?? fromDate ?? VanReportPeriod.TodayCat, truckReport?.ToDate ?? toDate ?? VanReportPeriod.TodayCat)">
+                    <i class="ph ph-calendar-check" aria-hidden="true"></i>
+                    Every truck, every day
+                </a>
+                <button type="button" class="vs-btn" id="vsm-export" @onclick="ExportAsync" disabled="@(isLoading || isExporting || report is null)">
+                    <i class="ph ph-download-simple" aria-hidden="true"></i>
+                    @(isExporting ? "Exporting…" : "Export")
+                </button>
+            </div>
         </div>
     </div>
 
-    <VanReportPeriodBar IdPrefix="vsm" @bind-From="fromDate" @bind-To="toDate" WholeMonths="true"
-                        OnRun="LoadAsync" Loading="isLoading" ReadAtUtc="truckReport?.GeneratedAtUtc"
-                        ShownFrom="truckReport?.FromDate" ShownTo="truckReport?.ToDate">
+    <VanReportPeriodSheet IdPrefix="vsm" @bind-From="fromDate" @bind-To="toDate" WholeMonths="true"
+                          OnRun="LoadAsync" Loading="isLoading" ReadAtUtc="truckReport?.GeneratedAtUtc"
+                          ShownFrom="truckReport?.FromDate" ShownTo="truckReport?.ToDate"
+                          OnReset="ResetAsync">
         <NocturneSelect Id="vsm-group" Class="nsel-block" TValue="string"
                         Options="GroupOptions" @bind-Value="selectedGroup"
                         OnChanged="GroupChangedAsync" Caption="Product group counted"
                         AriaLabel="Product group counted" Placeholder="No product group" />
-    </VanReportPeriodBar>
+    </VanReportPeriodSheet>
 
     @if (error is not null)
     {
@@ -82,7 +85,7 @@
     {
         var total = report.Total;
 
-        <div class="vs-summary" id="vsm-kpis">
+        <div class="vs-summary nmb-stats" id="vsm-kpis">
             <div class="vs-summary-cell">
                 <div class="vs-summary-value">@Money(total.Sales)</div>
                 <div class="vs-summary-label">Van sales to date</div>
@@ -127,7 +130,7 @@
             </AuthorizeView>
         </p>
 
-        <div class="vsp-sections" role="tablist" aria-label="Report sections">
+        <div class="vsp-sections nmb-chips" role="tablist" aria-label="Report sections">
             @foreach (var option in Sections)
             {
                 <button type="button" role="tab" aria-selected="@(section == option.Key ? "true" : "false")"
@@ -186,7 +189,7 @@
 
         <h3 class="vsp-heading">Trucks ranked by sales</h3>
         <div class="vs-table-wrap">
-            <table class="vs-table vsm-table">
+            <table class="vs-table vsm-table nmb-list nmb-figures">
                 <thead>
                     <tr>
                         <th class="vs-num">#</th>
@@ -203,12 +206,12 @@
                     {
                         <tr>
                             <td class="vs-num">@(index + 1)</td>
-                            <td class="vs-primary">@truck.RouteName</td>
-                            <td class="vs-num">@Cents(truck.Sales)</td>
-                            <td>@Achieved(truck.TargetAchieved)</td>
-                            <td class="vs-num">@Cents(truck.SalesPerKilometre)</td>
-                            <td class="vs-num">@Percent(truck.ProductiveCallRate)</td>
-                            <td class="vs-num">@Cents(truck.AverageOrderValue)</td>
+                            <td class="vs-primary nmb-title">@truck.RouteName</td>
+                            <td class="vs-num nmb-figure">@Cents(truck.Sales)</td>
+                            <td class="nmb-kv" data-label="Target achieved">@Achieved(truck.TargetAchieved)</td>
+                            <td class="vs-num nmb-kv" data-label="Sales / km">@Cents(truck.SalesPerKilometre)</td>
+                            <td class="vs-num nmb-kv" data-label="PCR">@Percent(truck.ProductiveCallRate)</td>
+                            <td class="vs-num nmb-kv" data-label="Average order">@Cents(truck.AverageOrderValue)</td>
                         </tr>
                     }
                 </tbody>
@@ -254,7 +257,7 @@
     private RenderFragment OverviewView(VanManagementReport report) => @<div id="vsm-overview">
         <h3 class="vsp-heading">Each truck against its target</h3>
         <div class="vs-table-wrap">
-            <table class="vs-table vsm-table">
+            <table class="vs-table vsm-table nmb-list nmb-figures">
                 <thead>
                     <tr>
                         <th>Truck</th>
@@ -277,39 +280,39 @@
                     @foreach (var truck in report.Trucks)
                     {
                         <tr>
-                            <td class="vs-primary">@truck.RouteName</td>
-                            <td class="vs-num">@Money(truck.PeriodTarget)</td>
-                            <td class="vs-num">@Cents(truck.Sales)</td>
-                            <td class="vs-num">@Cents(truck.BalanceToTarget)</td>
-                            <td>@Achieved(truck.TargetAchieved)</td>
-                            <td class="vs-num @(truck.DaysReported < truck.WorkingDaysElapsed ? "vsm-short" : "")">@truck.DaysReported / @truck.WorkingDaysElapsed</td>
-                            <td class="vs-num">@Count(truck.CustomersVisited)</td>
-                            <td class="vs-num">@Count(truck.NewCustomers)</td>
-                            <td class="vs-num">@Percent(truck.CallComplianceRate)</td>
-                            <td class="vs-num">@Percent(truck.ProductiveCallRate)</td>
-                            <td class="vs-num">@Cents(truck.AverageOrderValue)</td>
-                            <td class="vs-num">@(truck.Kilometres > 0 ? truck.Kilometres.ToString("N0") : "—")</td>
-                            <td class="vs-num">@(truck.FuelLitres > 0 ? truck.FuelLitres.ToString("N0") : "—")</td>
-                            <td class="vs-num">@(truck.KilometresPerLitre is { } kmL ? kmL.ToString("N2") : "—")</td>
+                            <td class="vs-primary nmb-title">@truck.RouteName</td>
+                            <td class="vs-num nmb-kv" data-label="Month target">@Money(truck.PeriodTarget)</td>
+                            <td class="vs-num nmb-figure">@Cents(truck.Sales)</td>
+                            <td class="vs-num nmb-kv" data-label="Balance">@Cents(truck.BalanceToTarget)</td>
+                            <td class="nmb-kv" data-label="% of target">@Achieved(truck.TargetAchieved)</td>
+                            <td class="vs-num @(truck.DaysReported < truck.WorkingDaysElapsed ? "vsm-short" : "") nmb-kv" data-label="Days reported">@truck.DaysReported / @truck.WorkingDaysElapsed</td>
+                            <td class="vs-num nmb-kv" data-label="Customers">@Count(truck.CustomersVisited)</td>
+                            <td class="vs-num nmb-kv" data-label="New">@Count(truck.NewCustomers)</td>
+                            <td class="vs-num nmb-kv" data-label="CCR">@Percent(truck.CallComplianceRate)</td>
+                            <td class="vs-num nmb-kv" data-label="PCR">@Percent(truck.ProductiveCallRate)</td>
+                            <td class="vs-num nmb-kv" data-label="Average order">@Cents(truck.AverageOrderValue)</td>
+                            <td class="vs-num nmb-kv" data-label="Km">@(truck.Kilometres > 0 ? truck.Kilometres.ToString("N0") : "—")</td>
+                            <td class="vs-num nmb-kv" data-label="Fuel (L)">@(truck.FuelLitres > 0 ? truck.FuelLitres.ToString("N0") : "—")</td>
+                            <td class="vs-num nmb-kv" data-label="Km / L">@(truck.KilometresPerLitre is { } kmL ? kmL.ToString("N2") : "—")</td>
                         </tr>
                     }
                 </tbody>
                 <tfoot>
                     <tr class="vsm-total">
-                        <td>All trucks</td>
-                        <td class="vs-num">@Money(report.Total.PeriodTarget)</td>
-                        <td class="vs-num">@Cents(report.Total.Sales)</td>
-                        <td class="vs-num">@Cents(report.Total.BalanceToTarget)</td>
-                        <td>@Achieved(report.Total.TargetAchieved)</td>
-                        <td class="vs-num">@report.Total.DaysReported / @report.Total.WorkingDaysElapsed</td>
-                        <td class="vs-num">@Count(report.Total.CustomersVisited)</td>
-                        <td class="vs-num">@Count(report.Total.NewCustomers)</td>
-                        <td class="vs-num">@Percent(report.Total.CallComplianceRate)</td>
-                        <td class="vs-num">@Percent(report.Total.ProductiveCallRate)</td>
-                        <td class="vs-num">@Cents(report.Total.AverageOrderValue)</td>
-                        <td class="vs-num">@(report.Total.Kilometres > 0 ? report.Total.Kilometres.ToString("N0") : "—")</td>
-                        <td class="vs-num">@(report.Total.FuelLitres > 0 ? report.Total.FuelLitres.ToString("N0") : "—")</td>
-                        <td class="vs-num">@(report.Total.KilometresPerLitre is { } fleetKmL ? fleetKmL.ToString("N2") : "—")</td>
+                        <td class="nmb-title">All trucks</td>
+                        <td class="vs-num nmb-kv" data-label="Month target">@Money(report.Total.PeriodTarget)</td>
+                        <td class="vs-num nmb-figure">@Cents(report.Total.Sales)</td>
+                        <td class="vs-num nmb-kv" data-label="Balance">@Cents(report.Total.BalanceToTarget)</td>
+                        <td class="nmb-kv" data-label="% of target">@Achieved(report.Total.TargetAchieved)</td>
+                        <td class="vs-num nmb-kv" data-label="Days reported">@report.Total.DaysReported / @report.Total.WorkingDaysElapsed</td>
+                        <td class="vs-num nmb-kv" data-label="Customers">@Count(report.Total.CustomersVisited)</td>
+                        <td class="vs-num nmb-kv" data-label="New">@Count(report.Total.NewCustomers)</td>
+                        <td class="vs-num nmb-kv" data-label="CCR">@Percent(report.Total.CallComplianceRate)</td>
+                        <td class="vs-num nmb-kv" data-label="PCR">@Percent(report.Total.ProductiveCallRate)</td>
+                        <td class="vs-num nmb-kv" data-label="Average order">@Cents(report.Total.AverageOrderValue)</td>
+                        <td class="vs-num nmb-kv" data-label="Km">@(report.Total.Kilometres > 0 ? report.Total.Kilometres.ToString("N0") : "—")</td>
+                        <td class="vs-num nmb-kv" data-label="Fuel (L)">@(report.Total.FuelLitres > 0 ? report.Total.FuelLitres.ToString("N0") : "—")</td>
+                        <td class="vs-num nmb-kv" data-label="Km / L">@(report.Total.KilometresPerLitre is { } fleetKmL ? fleetKmL.ToString("N2") : "—")</td>
                     </tr>
                 </tfoot>
             </table>
@@ -348,14 +351,14 @@
             </div>
             <div class="vsm-card" id="vsm-exceptions">
                 <h3 class="vsp-heading">Exception monitor</h3>
-                <table class="vs-table vsm-table">
+                <table class="vs-table vsm-table nmb-list nmb-figures">
                     <thead><tr><th>Rule</th><th class="vs-num">Truck-days</th></tr></thead>
                     <tbody>
                         @foreach (var check in report.ExceptionChecks)
                         {
                             <tr title="@check.Meaning">
-                                <td>@check.Rule</td>
-                                <td class="vs-num"><span class="vs-chip @(check.Count > 0 ? "vs-chip-warn" : "vs-chip-clean")">@check.Count</span></td>
+                                <td class="nmb-title">@check.Rule</td>
+                                <td class="vs-num nmb-figure"><span class="vs-chip @(check.Count > 0 ? "vs-chip-warn" : "vs-chip-clean")">@check.Count</span></td>
                             </tr>
                         }
                     </tbody>
@@ -365,7 +368,7 @@
 
         <h3 class="vsp-heading">Account customer sales · separate from van sales</h3>
         <div class="vs-table-wrap">
-            <table class="vs-table vsm-table">
+            <table class="vs-table vsm-table nmb-list nmb-figures">
                 <thead>
                     <tr>
                         <th>Truck</th>
@@ -378,19 +381,19 @@
                     @foreach (var truck in report.Trucks)
                     {
                         <tr>
-                            <td class="vs-primary">@truck.RouteName</td>
-                            <td class="vs-num">@Cents(truck.AccountSales)</td>
-                            <td class="vs-num">@Cents(truck.Sales)</td>
-                            <td class="vs-num">@Percent(truck.Sales > 0 ? (double)(truck.AccountSales / truck.Sales) : null)</td>
+                            <td class="vs-primary nmb-title">@truck.RouteName</td>
+                            <td class="vs-num nmb-kv" data-label="Account sales">@Cents(truck.AccountSales)</td>
+                            <td class="vs-num nmb-kv" data-label="Van sales">@Cents(truck.Sales)</td>
+                            <td class="vs-num nmb-kv" data-label="Accounts / van sales">@Percent(truck.Sales > 0 ? (double)(truck.AccountSales / truck.Sales) : null)</td>
                         </tr>
                     }
                 </tbody>
                 <tfoot>
                     <tr class="vsm-total">
-                        <td>All trucks</td>
-                        <td class="vs-num">@Cents(report.Total.AccountSales)</td>
-                        <td class="vs-num">@Cents(report.Total.Sales)</td>
-                        <td class="vs-num">@Percent(report.Payments.AccountsShare)</td>
+                        <td class="nmb-title">All trucks</td>
+                        <td class="vs-num nmb-kv" data-label="Account sales">@Cents(report.Total.AccountSales)</td>
+                        <td class="vs-num nmb-kv" data-label="Van sales">@Cents(report.Total.Sales)</td>
+                        <td class="vs-num nmb-kv" data-label="Accounts / van sales">@Percent(report.Payments.AccountsShare)</td>
                     </tr>
                 </tfoot>
             </table>
@@ -404,16 +407,16 @@
         else
         {
             <div class="vs-table-wrap">
-                <table class="vs-table vsm-table">
+                <table class="vs-table vsm-table nmb-list nmb-figures">
                     <thead><tr><th>Date</th><th>Truck</th><th>Operating issue</th><th class="vs-num">Sales that day</th></tr></thead>
                     <tbody>
                         @foreach (var day in report.OperatingIssues)
                         {
                             <tr>
-                                <td>@day.TradingDate.ToString("ddd d MMM")</td>
-                                <td class="vs-primary">@day.RouteName</td>
-                                <td>@day.Notes</td>
-                                <td class="vs-num">@(day.HasActivity ? Cents(day.Sales) : "No sale reported")</td>
+                                <td class="nmb-ref">@day.TradingDate.ToString("ddd d MMM")</td>
+                                <td class="vs-primary nmb-title">@day.RouteName</td>
+                                <td class="nmb-state">@day.Notes</td>
+                                <td class="vs-num nmb-figure">@(day.HasActivity ? Cents(day.Sales) : "No sale reported")</td>
                             </tr>
                         }
                     </tbody>
@@ -466,7 +469,7 @@
             </div>
 
             <div class="vs-table-wrap">
-                <table class="vs-table vsm-table">
+                <table class="vs-table vsm-table nmb-list nmb-figures">
                     <thead>
                         <tr>
                             <th>Truck (SAP business partner)</th>
@@ -483,27 +486,27 @@
                         @foreach (var row in rows)
                         {
                             <tr class="@(row.Day?.HasActivity == true ? "" : "vsm-silent")">
-                                <td class="vs-primary">@row.Truck.RouteName</td>
-                                <td>@(row.Day?.AreaName ?? "—")</td>
-                                <td class="vs-num">@(row.Day?.HasActivity == true ? Cents(row.Day.Sales) : "not reported")</td>
-                                <td class="vs-num">@Cents(row.ToDate.Sales)</td>
-                                <td>@Achieved(row.ToDate.TargetAchieved)</td>
-                                <td class="vs-num">@(row.Day?.HasActivity == true ? Count(row.Day.CustomersVisited) : "—")</td>
-                                <td class="vs-num">@(row.Day?.Kilometres is { } km ? km.ToString("N0") : "—")</td>
-                                <td class="vs-num">@Cents(row.Day?.AccountSales)</td>
+                                <td class="vs-primary nmb-title">@row.Truck.RouteName</td>
+                                <td class="nmb-kv" data-label="Area worked">@(row.Day?.AreaName ?? "—")</td>
+                                <td class="vs-num nmb-figure">@(row.Day?.HasActivity == true ? Cents(row.Day.Sales) : "not reported")</td>
+                                <td class="vs-num nmb-kv" data-label="MTD sales">@Cents(row.ToDate.Sales)</td>
+                                <td class="nmb-kv" data-label="Target met">@Achieved(row.ToDate.TargetAchieved)</td>
+                                <td class="vs-num nmb-kv" data-label="Customers">@(row.Day?.HasActivity == true ? Count(row.Day.CustomersVisited) : "—")</td>
+                                <td class="vs-num nmb-kv" data-label="Km today">@(row.Day?.Kilometres is { } km ? km.ToString("N0") : "—")</td>
+                                <td class="vs-num nmb-kv" data-label="Account sales*">@Cents(row.Day?.AccountSales)</td>
                             </tr>
                         }
                     </tbody>
                     <tfoot>
                         <tr class="vsm-total">
-                            <td>Total</td>
-                            <td></td>
-                            <td class="vs-num">@Cents(daySales)</td>
-                            <td class="vs-num">@Cents(rows.Sum(row => row.ToDate.Sales))</td>
-                            <td>@Achieved(report.Total.PeriodTarget is > 0 ? (double)(rows.Sum(row => row.ToDate.Sales) / report.Total.PeriodTarget.Value) : null)</td>
-                            <td class="vs-num">@Count(rows.Sum(row => row.Day?.CustomersVisited ?? 0))</td>
-                            <td class="vs-num">@rows.Sum(row => row.Day?.Kilometres ?? 0).ToString("N0")</td>
-                            <td class="vs-num">@Cents(rows.Sum(row => row.Day?.AccountSales ?? 0m))</td>
+                            <td class="nmb-title">Total</td>
+                            <td class="nmb-kv" data-label="Area worked"></td>
+                            <td class="vs-num nmb-figure">@Cents(daySales)</td>
+                            <td class="vs-num nmb-kv" data-label="MTD sales">@Cents(rows.Sum(row => row.ToDate.Sales))</td>
+                            <td class="nmb-kv" data-label="Target met">@Achieved(report.Total.PeriodTarget is > 0 ? (double)(rows.Sum(row => row.ToDate.Sales) / report.Total.PeriodTarget.Value) : null)</td>
+                            <td class="vs-num nmb-kv" data-label="Customers">@Count(rows.Sum(row => row.Day?.CustomersVisited ?? 0))</td>
+                            <td class="vs-num nmb-kv" data-label="Km today">@rows.Sum(row => row.Day?.Kilometres ?? 0).ToString("N0")</td>
+                            <td class="vs-num nmb-kv" data-label="Account sales*">@Cents(rows.Sum(row => row.Day?.AccountSales ?? 0m))</td>
                         </tr>
                     </tfoot>
                 </table>
@@ -597,35 +600,35 @@
                 <div class="vsm-grid">
                     <div class="vsm-card">
                         <h3 class="vsp-heading">Selected week · truck detail</h3>
-                        <table class="vs-table vsm-table">
+                        <table class="vs-table vsm-table nmb-list nmb-figures">
                             <thead><tr><th>Truck</th><th class="vs-num">Weekly sales</th><th class="vs-num">Days reported</th><th class="vs-num">Share of week</th></tr></thead>
                             <tbody>
                                 @foreach (var truck in week.Trucks.OrderByDescending(truck => truck.Sales))
                                 {
                                     <tr>
-                                        <td class="vs-primary">@truck.RouteName</td>
-                                        <td class="vs-num">@Cents(truck.Sales)</td>
-                                        <td class="vs-num">@truck.Submissions</td>
-                                        <td class="vs-num">@Percent(truck.Share)</td>
+                                        <td class="vs-primary nmb-title">@truck.RouteName</td>
+                                        <td class="vs-num nmb-figure">@Cents(truck.Sales)</td>
+                                        <td class="vs-num nmb-kv" data-label="Days reported">@truck.Submissions</td>
+                                        <td class="vs-num nmb-kv" data-label="Share of week">@Percent(truck.Share)</td>
                                     </tr>
                                 }
                             </tbody>
                             <tfoot>
-                                <tr class="vsm-total"><td>Total</td><td class="vs-num">@Cents(week.Sales)</td><td class="vs-num">@week.Submissions</td><td class="vs-num">@(week.Sales > 0 ? "100.0%" : "—")</td></tr>
+                                <tr class="vsm-total"><td class="nmb-title">Total</td><td class="vs-num nmb-figure">@Cents(week.Sales)</td><td class="vs-num nmb-kv" data-label="Days reported">@week.Submissions</td><td class="vs-num nmb-kv" data-label="Share of week">@(week.Sales > 0 ? "100.0%" : "—")</td></tr>
                             </tfoot>
                         </table>
                     </div>
                     <div class="vsm-card">
                         <h3 class="vsp-heading">Daily pattern</h3>
-                        <table class="vs-table vsm-table">
+                        <table class="vs-table vsm-table nmb-list nmb-figures">
                             <thead><tr><th>Date</th><th class="vs-num">Van sales</th><th class="vs-num">Trucks reporting</th></tr></thead>
                             <tbody>
                                 @foreach (var day in week.Days)
                                 {
                                     <tr class="@(day.Submissions == 0 ? "vsm-silent" : "")">
-                                        <td>@day.Date.ToString("ddd d MMM")</td>
-                                        <td class="vs-num">@(day.Submissions == 0 ? "—" : Cents(day.Sales))</td>
-                                        <td class="vs-num">@day.Submissions</td>
+                                        <td class="nmb-title">@day.Date.ToString("ddd d MMM")</td>
+                                        <td class="vs-num nmb-figure">@(day.Submissions == 0 ? "—" : Cents(day.Sales))</td>
+                                        <td class="vs-num nmb-kv" data-label="Trucks reporting">@day.Submissions</td>
                                     </tr>
                                 }
                             </tbody>
@@ -636,17 +639,17 @@
 
             <h3 class="vsp-heading">Week index · the first and last weeks hold this period's dates only</h3>
             <div class="vs-table-wrap">
-                <table class="vs-table vsm-table">
+                <table class="vs-table vsm-table nmb-list nmb-figures">
                     <thead><tr><th>Week start</th><th>Week end</th><th class="vs-num">Van sales</th><th class="vs-num">Truck-days reported</th><th class="vs-num">Trucks reporting</th></tr></thead>
                     <tbody>
                         @foreach (var row in report.Weeks)
                         {
                             <tr class="@(row.HasData ? "" : "vsm-silent") @(row == week ? "vsm-chosen" : "")">
-                                <td>@row.Start.ToString("ddd d MMM")</td>
-                                <td>@row.End.ToString("ddd d MMM")</td>
-                                <td class="vs-num">@(row.HasData ? Cents(row.Sales) : "—")</td>
-                                <td class="vs-num">@row.Submissions</td>
-                                <td class="vs-num">@row.TrucksReporting</td>
+                                <td class="nmb-title">@row.Start.ToString("ddd d MMM")</td>
+                                <td class="nmb-kv" data-label="Week end">@row.End.ToString("ddd d MMM")</td>
+                                <td class="vs-num nmb-figure">@(row.HasData ? Cents(row.Sales) : "—")</td>
+                                <td class="vs-num nmb-kv" data-label="Truck-days reported">@row.Submissions</td>
+                                <td class="vs-num nmb-kv" data-label="Trucks reporting">@row.TrucksReporting</td>
                             </tr>
                         }
                     </tbody>
@@ -690,18 +693,18 @@
             }
 
             <div class="vs-table-wrap">
-                <table class="vs-table vsm-table">
+                <table class="vs-table vsm-table nmb-list nmb-figures">
                     <thead><tr><th class="vs-num">#</th><th>Area worked</th><th>Trucks</th><th class="vs-num">Days</th><th class="vs-num">Van sales</th><th class="vs-num">Per day</th></tr></thead>
                     <tbody>
                         @foreach (var (route, index) in report.Routes.Ranked.Select((route, index) => (route, index)))
                         {
                             <tr>
                                 <td class="vs-num">@(index + 1)</td>
-                                <td class="vs-primary">@route.Area</td>
-                                <td>@route.Trucks</td>
-                                <td class="vs-num">@route.Days</td>
-                                <td class="vs-num">@Cents(route.Sales)</td>
-                                <td class="vs-num">@Cents(route.Days > 0 ? route.Sales / route.Days : null)</td>
+                                <td class="vs-primary nmb-title">@route.Area</td>
+                                <td class="nmb-kv" data-label="Trucks">@route.Trucks</td>
+                                <td class="vs-num nmb-kv" data-label="Days">@route.Days</td>
+                                <td class="vs-num nmb-figure">@Cents(route.Sales)</td>
+                                <td class="vs-num nmb-kv" data-label="Per day">@Cents(route.Days > 0 ? route.Sales / route.Days : null)</td>
                             </tr>
                         }
                     </tbody>
@@ -749,19 +752,19 @@
             <div class="vsm-grid">
                 <div class="vsm-card">
                     <h3 class="vsp-heading">By truck</h3>
-                    <table class="vs-table vsm-table">
+                    <table class="vs-table vsm-table nmb-list nmb-figures">
                         <thead><tr><th>Truck</th><th class="vs-num">Units</th><th class="vs-num">Value before VAT</th></tr></thead>
                         <tbody>
                             @foreach (var truck in products.Trucks.OrderByDescending(truck => truck.Units))
                             {
                                 <tr class="@(truck.Units == 0 ? "vsm-silent" : "")">
-                                    <td class="vs-primary">@truck.RouteName</td>
-                                    <td class="vs-num">@Units(truck.Units)</td>
-                                    <td class="vs-num">@Cents(truck.Value)</td>
+                                    <td class="vs-primary nmb-title">@truck.RouteName</td>
+                                    <td class="vs-num nmb-kv" data-label="Units">@Units(truck.Units)</td>
+                                    <td class="vs-num nmb-figure">@Cents(truck.Value)</td>
                                 </tr>
                             }
                         </tbody>
-                        <tfoot><tr class="vsm-total"><td>All trucks</td><td class="vs-num">@Units(products.Units)</td><td class="vs-num">@Cents(products.Value)</td></tr></tfoot>
+                        <tfoot><tr class="vsm-total"><td class="nmb-title">All trucks</td><td class="vs-num nmb-kv" data-label="Units">@Units(products.Units)</td><td class="vs-num nmb-figure">@Cents(products.Value)</td></tr></tfoot>
                     </table>
                 </div>
                 <div class="vsm-card">
@@ -772,15 +775,15 @@
                     }
                     else
                     {
-                        <table class="vs-table vsm-table">
+                        <table class="vs-table vsm-table nmb-list nmb-figures">
                             <thead><tr><th>Item</th><th class="vs-num">Units</th><th class="vs-num">Value before VAT</th></tr></thead>
                             <tbody>
                                 @foreach (var item in products.Items)
                                 {
                                     <tr>
-                                        <td><span class="vs-primary">@(item.ItemName ?? item.ItemCode)</span> <span class="vs-meta">@item.ItemCode</span></td>
-                                        <td class="vs-num">@Units(item.Units)</td>
-                                        <td class="vs-num">@Cents(item.Value)</td>
+                                        <td class="nmb-title"><span class="vs-primary">@(item.ItemName ?? item.ItemCode)</span> <span class="vs-meta">@item.ItemCode</span></td>
+                                        <td class="vs-num nmb-kv" data-label="Units">@Units(item.Units)</td>
+                                        <td class="vs-num nmb-figure">@Cents(item.Value)</td>
                                     </tr>
                                 }
                             </tbody>
@@ -836,30 +839,30 @@
             <div class="vsm-grid">
                 <div class="vsm-card">
                     <h3 class="vsp-heading">By truck</h3>
-                    <table class="vs-table vsm-table">
+                    <table class="vs-table vsm-table nmb-list nmb-figures">
                         <thead><tr><th>Truck</th><th class="vs-num">Lines</th><th class="vs-num">Units</th><th class="vs-num">Value</th></tr></thead>
                         <tbody>
                             @foreach (var truck in breakages.Trucks)
                             {
                                 <tr class="@(truck.Lines == 0 ? "vsm-silent" : "")">
-                                    <td class="vs-primary">@truck.RouteName</td>
-                                    <td class="vs-num">@truck.Lines</td>
-                                    <td class="vs-num">@Units(truck.Units)</td>
-                                    <td class="vs-num">@Cents(truck.Value)</td>
+                                    <td class="vs-primary nmb-title">@truck.RouteName</td>
+                                    <td class="vs-num nmb-kv" data-label="Lines">@truck.Lines</td>
+                                    <td class="vs-num nmb-kv" data-label="Units">@Units(truck.Units)</td>
+                                    <td class="vs-num nmb-figure">@Cents(truck.Value)</td>
                                 </tr>
                             }
                         </tbody>
-                        <tfoot><tr class="vsm-total"><td>Total</td><td class="vs-num">@breakages.Lines.Count</td><td class="vs-num">@Units(breakages.Units)</td><td class="vs-num">@Cents(breakages.Value)</td></tr></tfoot>
+                        <tfoot><tr class="vsm-total"><td class="nmb-title">Total</td><td class="vs-num nmb-kv" data-label="Lines">@breakages.Lines.Count</td><td class="vs-num nmb-kv" data-label="Units">@Units(breakages.Units)</td><td class="vs-num nmb-figure">@Cents(breakages.Value)</td></tr></tfoot>
                     </table>
                 </div>
                 <div class="vsm-card">
                     <h3 class="vsp-heading">By cause</h3>
-                    <table class="vs-table vsm-table">
+                    <table class="vs-table vsm-table nmb-list nmb-figures">
                         <thead><tr><th>Cause</th><th class="vs-num">Lines</th><th class="vs-num">Units</th><th class="vs-num">Value</th></tr></thead>
                         <tbody>
                             @foreach (var cause in breakages.Causes)
                             {
-                                <tr><td>@cause.Cause</td><td class="vs-num">@cause.Lines</td><td class="vs-num">@Units(cause.Units)</td><td class="vs-num">@Cents(cause.Value)</td></tr>
+                                <tr><td class="nmb-title">@cause.Cause</td><td class="vs-num nmb-kv" data-label="Lines">@cause.Lines</td><td class="vs-num nmb-kv" data-label="Units">@Units(cause.Units)</td><td class="vs-num nmb-figure">@Cents(cause.Value)</td></tr>
                             }
                         </tbody>
                     </table>
@@ -868,21 +871,21 @@
 
             <h3 class="vsp-heading">Breakages log</h3>
             <div class="vs-table-wrap">
-                <table class="vs-table vsm-table">
+                <table class="vs-table vsm-table nmb-list nmb-figures">
                     <thead><tr><th>Date</th><th>Truck</th><th>Rep</th><th>Shop</th><th>Item</th><th>Cause</th><th class="vs-num">Units</th><th class="vs-num">Value</th><th>Status</th></tr></thead>
                     <tbody>
                         @foreach (var line in breakages.Lines)
                         {
                             <tr>
-                                <td>@line.TradingDate.ToString("ddd d MMM")</td>
-                                <td>@(report.Trucks.FirstOrDefault(truck => truck.RouteId == line.RouteId)?.RouteName ?? "No route")</td>
-                                <td>@line.ReportedBy</td>
-                                <td>@(line.CustomerName ?? "—")</td>
-                                <td><span class="vs-primary">@(line.ItemDescription ?? line.ItemCode)</span> <span class="vs-meta">@line.ItemCode</span></td>
-                                <td>@(line.Reason ?? "—")</td>
-                                <td class="vs-num">@Units(line.Units)@(line.IsConfirmed ? "" : " ·")</td>
-                                <td class="vs-num">@Cents(line.ValueBeforeVat)</td>
-                                <td><span class="vs-chip @(line.Status == "Transferred" ? "vs-chip-good" : line.Status == "TransferFailed" ? "vs-chip-bad" : "vs-chip-neutral")">@line.Status</span></td>
+                                <td class="nmb-kv" data-label="Date">@line.TradingDate.ToString("ddd d MMM")</td>
+                                <td class="nmb-kv" data-label="Truck">@(report.Trucks.FirstOrDefault(truck => truck.RouteId == line.RouteId)?.RouteName ?? "No route")</td>
+                                <td class="nmb-kv" data-label="Rep">@line.ReportedBy</td>
+                                <td class="nmb-kv" data-label="Shop">@(line.CustomerName ?? "—")</td>
+                                <td class="nmb-title"><span class="vs-primary">@(line.ItemDescription ?? line.ItemCode)</span> <span class="vs-meta">@line.ItemCode</span></td>
+                                <td class="nmb-kv" data-label="Cause">@(line.Reason ?? "—")</td>
+                                <td class="vs-num nmb-kv" data-label="Units">@Units(line.Units)@(line.IsConfirmed ? "" : " ·")</td>
+                                <td class="vs-num nmb-figure">@Cents(line.ValueBeforeVat)</td>
+                                <td class="nmb-state"><span class="vs-chip @(line.Status == "Transferred" ? "vs-chip-good" : line.Status == "TransferFailed" ? "vs-chip-bad" : "vs-chip-neutral")">@line.Status</span></td>
                             </tr>
                         }
                     </tbody>

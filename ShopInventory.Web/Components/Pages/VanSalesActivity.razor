@@ -39,26 +39,29 @@
    time is the rep's own clock rather than the server's, which is the right answer
    but one a supervisor should be able to see they are relying on. *@
 
-<div class="vs vsa">
+<div class="vs vsa nmb-page">
 
     <div class="vs-head">
         <div>
             <h2 class="vs-title">Van sales activity</h2>
-            <p class="vs-subtitle">
+            <p class="vs-subtitle nmb-wide">
                 Check-in and check-out for the vans, grouped into rounds.
                 Merchandiser visits are on the Timesheets page.
             </p>
         </div>
         <div class="vsa-head-actions">
-            <button class="vs-btn" @onclick="ExportAsync" disabled="@(isLoading || filtered.Count == 0)">
-                Export
-            </button>
+            <div class="nmb-actionbar">
+                <button class="vs-btn" @onclick="ExportAsync" disabled="@(isLoading || filtered.Count == 0)">
+                    Export
+                </button>
+            </div>
         </div>
     </div>
 
-    <VanReportPeriodBar IdPrefix="vsa" @bind-From="fromDate" @bind-To="toDate" RecentDays="RecentDays"
-                        OnRun="RunAsync" Loading="isLoading" ReadAtUtc="readAtUtc"
-                        ShownFrom="shownFrom" ShownTo="shownTo">
+    <VanReportPeriodSheet IdPrefix="vsa" @bind-From="fromDate" @bind-To="toDate" RecentDays="RecentDays"
+                          OnRun="RunAsync" Loading="isLoading" ReadAtUtc="readAtUtc"
+                          ShownFrom="shownFrom" ShownTo="shownTo"
+                          OnReset="ResetAsync" ActiveCount="ActiveFilterCount">
         <div class="vsa-search">
             <span class="vsa-search-icon" aria-hidden="true">⌕</span>
             <input class="vsa-search-input"
@@ -68,7 +71,7 @@
                    aria-label="Filter rounds"
                    placeholder="Rep, van, route, customer or code" />
         </div>
-    </VanReportPeriodBar>
+    </VanReportPeriodSheet>
 
     <div class="vsa-bar">
         @if (repFilter is { } chosenRep)
@@ -81,7 +84,7 @@
             </button>
         }
 
-        <div class="vsa-flags" role="group" aria-label="Exception filters">
+        <div class="vsa-flags nmb-chips" role="group" aria-label="Exception filters">
             @foreach (var flag in FlagOptions)
             {
                 <button type="button"
@@ -93,7 +96,7 @@
             }
         </div>
 
-        <button type="button" class="vs-btn vsa-reset" @onclick="ResetAsync" disabled="@isLoading">Reset</button>
+        <button type="button" class="vs-btn vsa-reset nmb-wide" @onclick="ResetAsync" disabled="@isLoading">Reset</button>
     </div>
 
     <div class="vsa-summary-line">@SummaryLine()</div>
@@ -119,7 +122,7 @@
     }
     else
     {
-        <div class="vsa-metrics">
+        <div class="vsa-metrics nmb-stats">
             @foreach (var metric in Metrics())
             {
                 <div class="vsa-metric">
@@ -196,8 +199,8 @@
                                     }
                                 </span>
 
-                                <span class="vsa-right vsa-num">@round.Calls</span>
-                                <span class="vsa-right vsa-num">@FormatMinutes(round.OnSiteMinutes)</span>
+                                <span class="vsa-right vsa-num nmb-cell" data-label="Calls">@round.Calls</span>
+                                <span class="vsa-right vsa-num nmb-cell" data-label="On site">@FormatMinutes(round.OnSiteMinutes)</span>
 
                                 <span class="vsa-chips">
                                     @foreach (var chip in round.Chips)
@@ -221,7 +224,8 @@
                                         </div>
                                         @if (round.Stops.Count > 0)
                                         {
-                                            <div class="vsa-detail-hint">Click a call to pin it on the map →</div>
+                                            <div class="vsa-detail-hint nmb-wide">Click a call to pin it on the map →</div>
+                                            <button type="button" class="nmb-only vs-btn vsa-tomap" @onclick="ShowMapAsync">See the round on the map</button>
                                         }
                                     </div>
 
@@ -247,10 +251,10 @@
                                                 <span class="vsa-where">@call.Visit.CustomerCode</span>
                                             </span>
 
-                                            <span class="vsa-num">@call.InLabel</span>
-                                            <span class="vsa-num">@call.OutLabel</span>
+                                            <span class="vsa-num nmb-cell" data-label="In">@call.InLabel</span>
+                                            <span class="vsa-num nmb-cell" data-label="Out">@call.OutLabel</span>
 
-                                            <span class="vsa-cell">
+                                            <span class="vsa-cell nmb-cell" data-label="Duration">
                                                 <span class="vsa-num">@call.DurationLabel</span>
                                                 <span class="vsa-dur-track">
                                                     <span class="vsa-dur-bar @(call.IsOpen ? "vsa-tone-info" : "")"
@@ -305,7 +309,7 @@
             </div>
 
             <div class="vsa-rail">
-                <div class="vsa-map-card">
+                <div class="vsa-map-card" @ref="mapCard" tabindex="-1">
                     <div class="vsa-map-head">
                         <div class="vsa-map-kicker">Round on the ground</div>
                         <div class="vsa-map-title">@(MapRound?.RepName ?? "No round selected")</div>
@@ -657,6 +661,9 @@
         Refilter();
     }
 
+    private int ActiveFilterCount =>
+        (string.IsNullOrWhiteSpace(query) ? 0 : 1);
+
     private async Task ResetAsync()
     {
         query = string.Empty;
@@ -682,6 +689,21 @@
     {
         expandedId = expandedId == id ? null : id;
         activeStop = -1;
+    }
+
+    private ElementReference mapCard;
+
+    /// <summary>On a phone the map is under the rounds: focus brings it into view.</summary>
+    private async Task ShowMapAsync()
+    {
+        try
+        {
+            await mapCard.FocusAsync();
+        }
+        catch (JSException)
+        {
+            // The page moved on before the press was handled; there is nothing to show.
+        }
     }
 
     private void PinStop(int stopIndex)

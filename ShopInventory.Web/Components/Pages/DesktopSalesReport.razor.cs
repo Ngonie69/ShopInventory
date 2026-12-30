@@ -103,6 +103,9 @@ public partial class DesktopSalesReport : IDisposable
 
     private string warehouse = "";
 
+    /// <summary>The filter sheet, on a phone.</summary>
+    private bool filterSheetOpen;
+
     /// <summary>The business partner the page is confined to, by CardCode; empty for every partner.</summary>
     private string partner = "";
 
@@ -863,6 +866,23 @@ public partial class DesktopSalesReport : IDisposable
 
     private string ShopChip =>
         DepotName(warehouse) ?? (WarehouseName(warehouse) is { Length: > 0 } name ? name : warehouse);
+
+    /// <summary>The period in the fields, on the button that opens the sheet.</summary>
+    private string PeriodShown =>
+        fromDate is { } from && toDate is { } to ? VanReportPeriod.Describe(from, to) : "Choose a period";
+
+    /// <summary>What the sheet's button counts: the picker in it. The period is said on the button beside it.</summary>
+    private int FieldsSet => (warehouse != "" ? 1 : 0) + (partner != "" ? 1 : 0);
+
+    /// <summary>The sheet's Clear: the thirty days the page opens on, and nothing picked.</summary>
+    private Task ResetFieldsAsync()
+    {
+        var today = DateTime.Today;
+        period = PeriodThirtyDays;
+        (fromDate, toDate) = (today.AddDays(-29), today);
+        loaded.Clear();
+        return ClearAllAsync();
+    }
 
     private bool HasChips => warehouse != "" || partner != "" || method != null || day != null;
 

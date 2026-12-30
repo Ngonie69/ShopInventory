@@ -22,6 +22,8 @@
                     its own to open it (one that has marks it nmb-opens)
        --nmb-tone   set by the page on a cell whose colour says something, such as a
                     shortfall: the list's own colour gives way to it
+     nmb-cell       on a cell of a row that is not a table: its heading over it, from
+                    data-label
      nmb-stepper    round a count with its one-more and one-fewer buttons
      nmb-foot       on a list's footer: the range at one end, the pager at the other
      nmb-tabs       a row of quick filters
@@ -989,6 +991,20 @@
         content: attr(data-label) "\00a0";
         color: var(--noct-mute-3);
         font-weight: 400;
+    }
+
+    /* The same heading over one cell of a row that is not a table. */
+    :is(.nmb-page, .nmb-overlay) .nmb-cell[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        color: var(--noct-mute-3);
+        font-size: 12px;
+        font-weight: 400;
+        line-height: 16px;
+        letter-spacing: 0;
+        text-align: left;
+        text-transform: none;
+        white-space: nowrap;
     }
 
     /* Rows that are mostly numbers, and open nothing: the name and the figure that

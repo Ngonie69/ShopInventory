@@ -1558,7 +1558,7 @@
     }
 
     .ops-sbd .ops-sbd-controls,
-    .ops-sbd .ops-sbd-controls > .ops-field,
+    .ops-sbd .ops-sbd-fields > .ops-field,
     .ops-sbd .ops-sbd-dates {
         flex: 1 1 100%;
     }
@@ -1652,5 +1652,307 @@
     .ops-sbd .ops-sbd-peak {
         padding-bottom: 0;
         text-align: left;
+    }
+}
+
+/* The filter fields' own wrapper is for the sheet they become on a phone. */
+.ops-sbd .ops-sbd-fields {
+    display: contents;
+}
+
+/* ── On a phone ───────────────────────────────────────────────────────── */
+
+@media (max-width: 699.98px) {
+
+    /* Pinned, the head would hold the sheet under the page's own top bar. */
+    .ops-sbd.nmb-page .ops-sbd-head {
+        position: static;
+        margin: 0;
+        padding: 0;
+        background: none;
+    }
+
+    .ops-sbd.nmb-page .ops-rule-fade {
+        display: none;
+    }
+
+    /* The title and what it can do on one line, the period under them. */
+    .ops-sbd.nmb-page .ops-sbd-head-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 10px 8px;
+        align-items: center;
+        padding: 0;
+    }
+
+    .ops-sbd.nmb-page .ops-sbd-controls {
+        display: contents;
+    }
+
+    .ops-sbd.nmb-page .ops-sbd-controls > .nfs {
+        grid-area: 2 / 1 / auto / -1;
+        min-width: 0;
+        margin: 0;
+    }
+
+    .ops-sbd.nmb-page .ops-sbd-actions {
+        grid-area: 1 / 2;
+        gap: 4px;
+    }
+
+    .ops-sbd.nmb-page .ops-sbd-title h1 {
+        font-size: 1.15rem;
+        letter-spacing: 0;
+    }
+
+    .ops-sbd.nmb-page .ops-kicker {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .ops-sbd.nmb-page .ops-sbd-fields {
+        display: grid;
+    }
+
+    .ops-sbd.nmb-page .ops-sbd-fields > .ops-field,
+    .ops-sbd.nmb-page .ops-sbd-dates .ops-field {
+        width: 100%;
+    }
+
+    .ops-sbd.nmb-page .ops-sbd-dates {
+        display: grid;
+        gap: 12px;
+    }
+
+    .ops-sbd.nmb-page .ops-sbd-fields .ops-ds-seg {
+        display: flex;
+        width: 100%;
+    }
+
+    .ops-sbd.nmb-page .ops-ds-seg-opt {
+        flex: 1 1 auto;
+        min-height: 44px;
+        justify-content: center;
+        font-size: 14px;
+    }
+
+    .ops-sbd.nmb-page .ops-ds-card .ops-ds-seg.ops-sbd-head-end .ops-ds-seg-opt {
+        font-size: 13px;
+    }
+
+    .ops-sbd.nmb-page .ops-label {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    /* The partner list opens in the sheet, like every other menu in one. */
+    .ops-sbd.nmb-page .sbp {
+        flex-wrap: wrap;
+    }
+
+    .ops-sbd.nmb-page .sbp-btn {
+        flex: 1 0 100%;
+    }
+
+    .ops-sbd.nmb-page .sbp-search {
+        height: 44px;
+    }
+
+    .ops-sbd.nmb-page .sbp-tab {
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+    .ops-sbd.nmb-page .sbp-menu :is(.sbp-count, .sbp-meta, .sbp-tile, span) {
+        font-size: max(12px, 1em);
+    }
+
+    /* Who is being picked is said in full. */
+    .ops-sbd.nmb-page .sbp-row :is(.sbp-name, .sbp-meta) {
+        white-space: normal;
+    }
+
+    .ops-sbd.nmb-page .sbp-btn {
+        height: 44px;
+        font-size: 16px;
+    }
+
+    .ops-sbd.nmb-page .sbp-menu {
+        position: relative;
+        top: 0;
+        width: 100%;
+        max-width: none;
+        max-height: 56vh;
+        margin-top: 6px;
+    }
+
+    /* What is in force beyond the period: nothing, most of the time. */
+    .ops-sbd.nmb-page .ops-sbd-scope {
+        margin: 10px 0 0;
+    }
+
+    .ops-sbd.nmb-page .ops-sbd-scope:not(:has(button, .ops-spin)) {
+        display: none;
+    }
+
+    .ops-sbd.nmb-page :is(.ops-sbd-chip, .ops-sbd-clear) {
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+    .ops-sbd.nmb-page .ops-sbd-body {
+        gap: 12px;
+        margin-top: 0;
+    }
+
+    .ops-sbd.nmb-page .ops-sbd-headline {
+        gap: 8px;
+    }
+
+    .ops-sbd.nmb-page .ops-sbd-kpi {
+        gap: 4px;
+        padding: 12px 14px;
+        border-radius: 10px;
+    }
+
+    .ops-sbd.nmb-page .ops-sbd-kpi-rule {
+        display: none;
+    }
+
+    .ops-sbd.nmb-page.nmb-page :is(.ops-sbd-kpi-cur, .ops-sbd-kpi-credits small, .ops-sbd-method-share, .ops-sbd-share, .ops-code, .gpx-tag, .gpx-sub, .gpx-none) {
+        font-size: 12px;
+    }
+
+    /* An amount that does not fit beside its currency goes under it, and is never cut short. */
+    .ops-sbd.nmb-page :is(.ops-sbd-fig-num, .ops-sbd-kpi-num) {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        overflow: visible;
+    }
+
+    .ops-sbd.nmb-page .ops-sbd-headline > .ops-sbd-kpi .ops-sbd-kpi-cur {
+        font-size: 18px;
+    }
+
+    .ops-sbd.nmb-page .ops-sbd-headline > .ops-sbd-kpi .ops-sbd-kpi-num {
+        font-size: 30px;
+        font-weight: 600;
+    }
+
+    .ops-sbd.nmb-page .ops-sbd-alert-cta {
+        font-size: 13px;
+    }
+
+    .ops-sbd.nmb-page .ops-sbd-peak-label {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .ops-sbd.nmb-page .ops-sbd-kpi-head {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--ops-mute);
+    }
+
+    .ops-sbd.nmb-page :is(.ops-sbd-kpi-change, .ops-sbd-kpi-sub, .ops-sbd-kpi-share, .ops-sbd-kpi-credits) {
+        font-size: 13px;
+    }
+
+    .ops-sbd.nmb-page .ops-sbd-figures {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .ops-sbd.nmb-page .ops-sbd-figures > .ops-sbd-kpi:last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+    }
+
+    .ops-sbd.nmb-page .ops-sbd-headline .ops-sbd-fig-num {
+        font-size: 18px;
+        font-weight: 600;
+    }
+
+    .ops-sbd.nmb-page .ops-sbd-headline .ops-sbd-fig-sub {
+        font-size: 12px;
+        white-space: normal;
+    }
+
+    .ops-sbd.nmb-page .ops-sbd-alert {
+        min-height: 48px;
+        font-size: 14px;
+    }
+
+    .ops-sbd.nmb-page .ops-ds-card {
+        padding: 14px;
+    }
+
+    .ops-sbd.nmb-page .ops-ds-card-label {
+        font-size: 16px;
+        font-weight: 600;
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--ops-ink);
+    }
+
+    .ops-sbd.nmb-page :is(.ops-sbd-hint, .ops-sbd-legend-key, .ops-sbd-peak-sub, .ops-sbd-peak-note, .ops-sbd-gp-note, .ops-sbd-foot) {
+        font-size: 13px;
+    }
+
+    .ops-sbd.nmb-page .ops-sbd-legend-key {
+        min-height: 44px;
+    }
+
+    .ops-sbd.nmb-page :is(.ops-sbd-axis, .ops-sbd-hour-axis) span {
+        font-size: 12px;
+    }
+
+    .ops-sbd.nmb-page .ops-sbd-hour-axis span:nth-child(even) {
+        visibility: hidden;
+    }
+
+    .ops-sbd.nmb-page .ops-sbd-hour-axis span {
+        overflow: visible;
+        white-space: nowrap;
+    }
+
+    .ops-sbd.nmb-page .ops-sbd-method {
+        min-height: 48px;
+        font-size: 14px;
+    }
+
+    .ops-sbd.nmb-page .ops-sbd-method-sub {
+        font-size: 12px;
+    }
+
+    .ops-sbd.nmb-page .ops-sbd-table.nmb-list.nmb-list > tbody > tr {
+        padding-right: 0;
+        padding-left: 0;
+    }
+
+    .ops-sbd.nmb-page .ops-sbd-table .nmb-title :is(.ops-sbd-row-link, .ops-sbd-row-name) {
+        font-size: 15px;
+        font-weight: 600;
+        text-align: left;
+    }
+
+    .ops-sbd.nmb-page .ops-sbd-table .ops-sub {
+        font-size: 12px;
+        font-weight: 400;
+    }
+
+    /* A row's first button is what filters by it: a finger's height, in the space it has. */
+    .ops-sbd.nmb-page .ops-sbd-row-link {
+        margin: -12px 0;
+        padding: 12px 0;
+    }
+
+    .ops-sbd.nmb-page .ops-sbd-foot {
+        flex-direction: column;
+        gap: 8px;
     }
 }

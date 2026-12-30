@@ -60,20 +60,10 @@
         </div>
     </div>
 
-    @* The period and the two filters are a bar on a desktop and a sheet on a phone, where the
-       button that opens it says which period is on screen. *@
-    <NocturneFilterSheet Title="Period and filters" ApplyText="Run report" @bind-Open="filterSheetOpen"
-                         ActiveCount="ActiveFilterCount" Busy="isLoading" OnApply="LoadAsync" OnClear="ResetAsync">
-        <Lead>
-            <button type="button" class="vsp-period" @onclick="() => filterSheetOpen = true">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14v14H5zM5 10h14M9 3.5V7M15 3.5V7"></path></svg>
-                <span class="visually-hidden">Period: </span>@PeriodShown
-            </button>
-        </Lead>
-        <ChildContent>
-    <VanReportPeriodBar IdPrefix="vsp" @bind-From="fromDate" @bind-To="toDate" RecentDays="RecentDays"
-                        OnRun="RunAsync" Loading="isLoading" ReadAtUtc="readAtUtc"
-                        ShownFrom="report?.FromDate" ShownTo="report?.ToDate">
+    <VanReportPeriodSheet IdPrefix="vsp" @bind-From="fromDate" @bind-To="toDate" RecentDays="RecentDays"
+                          OnRun="LoadAsync" Loading="isLoading" ReadAtUtc="readAtUtc"
+                          ShownFrom="report?.FromDate" ShownTo="report?.ToDate"
+                          OnReset="ResetAsync" ActiveCount="ActiveFilterCount">
         <NocturneSelect Id="vsp-route" Class="nsel-block" TValue="string"
                         Options="RouteFilterOptions" @bind-Value="selectedRouteCode"
                         OnChanged="LoadAsync" AriaLabel="Filter by route"
@@ -85,9 +75,7 @@
                         Options="RepFilterOptions" @bind-Value="selectedRepId"
                         OnChanged="LoadAsync" AriaLabel="Filter by rep"
                         Placeholder="All reps" />
-    </VanReportPeriodBar>
-        </ChildContent>
-    </NocturneFilterSheet>
+    </VanReportPeriodSheet>
 
     @if (loadError is not null)
     {
@@ -222,26 +210,7 @@
             @(showAllFigures ? "Show fewer figures" : $"Show {figureCount - PhoneFigures} more figures")
         </button>
 
-        @* The caveats strip. Hidden entirely when there is nothing to say, so its presence is
-           itself the signal — a reader should not have to check a permanently visible panel to
-           find out that nothing is wrong. *@
-        @if (!report.Coverage.IsClean)
-        {
-            <div class="vsp-caveats @(showCaveats ? "is-open" : null)">
-                <div class="vsp-caveats-head nmb-wide">What this period could not answer</div>
-                <button type="button" class="nmb-only vsp-caveats-open" aria-expanded="@(showCaveats ? "true" : "false")"
-                        @onclick="() => showCaveats = !showCaveats">
-                    What this period could not answer
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
-                </button>
-                <ul class="vsp-caveats-list">
-                    @foreach (var caveat in report.Coverage.Caveats)
-                    {
-                        <li>@caveat</li>
-                    }
-                </ul>
-            </div>
-        }
+        <VanReportCaveats Items="report.Coverage.Caveats" />
 
         <div class="vsp-toolbar">
             <div class="vsp-sections nmb-chips" role="tablist" aria-label="Report sections">
@@ -929,10 +898,7 @@
     /// <summary>The figures a phone opens with; the rest are one tap further.</summary>
     private const int PhoneFigures = 4;
 
-    private bool filterSheetOpen;
     private bool showAllFigures;
-    private bool showCaveats;
-
     /// <summary>The day the phone's chart is read out for, as an index into <see cref="chartDaily"/>.</summary>
     private int pickedDay;
 
@@ -999,18 +965,6 @@
 
     private int ActiveFilterCount =>
         (string.IsNullOrWhiteSpace(selectedRouteCode) ? 0 : 1) + (string.IsNullOrWhiteSpace(selectedRepId) ? 0 : 1);
-
-    private string PeriodShown =>
-        (report?.FromDate ?? fromDate, report?.ToDate ?? toDate) is ({ } from, { } to)
-            ? VanReportPeriod.Describe(from, to)
-            : "Choose a period";
-
-    /// <summary>A preset or Run in the bar: on a phone the sheet it stands in goes with it.</summary>
-    private Task RunAsync()
-    {
-        filterSheetOpen = false;
-        return LoadAsync();
-    }
 
     private Task ResetAsync()
     {

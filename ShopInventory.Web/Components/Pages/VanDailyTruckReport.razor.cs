@@ -52,11 +52,9 @@ public partial class VanDailyTruckReport : IDisposable
     /// </summary>
     protected override async Task OnInitializedAsync()
     {
-        var today = VanReportPeriod.TodayCat;
-        var monthStart = new DateTime(today.Year, today.Month, 1);
-
+        var (monthStart, monthEnd) = ThisMonth();
         fromDate = VanReportPeriod.ParseDay(FromQuery) ?? monthStart;
-        toDate = VanReportPeriod.ParseDay(ToQuery) ?? monthStart.AddMonths(1).AddDays(-1);
+        toDate = VanReportPeriod.ParseDay(ToQuery) ?? monthEnd;
 
         if (Enum.TryParse<DayCheck>(CheckQuery, ignoreCase: true, out var check))
         {
@@ -64,6 +62,19 @@ public partial class VanDailyTruckReport : IDisposable
         }
 
         await LoadAsync();
+    }
+
+    private static (DateTime From, DateTime To) ThisMonth()
+    {
+        var today = VanReportPeriod.TodayCat;
+        var start = new DateTime(today.Year, today.Month, 1);
+        return (start, start.AddMonths(1).AddDays(-1));
+    }
+
+    private Task ResetAsync()
+    {
+        (fromDate, toDate) = ThisMonth();
+        return LoadAsync();
     }
 
     private async Task LoadAsync()

@@ -24,24 +24,27 @@
    post whose answer was lost needs somebody to look in SAP before anything else,
    an approval whose post never ran needs its post run. *@
 
-<div class="vrp">
+<div class="vrp nmb-page">
     <div class="vrp-shell">
 
         <header class="vrp-head">
             <div class="vrp-head-text">
                 <h1 class="vrp-title">Van replenishment</h1>
-                <p class="vrp-sub">Whether each van got what it asked the depot for, how long it waited, and what it is still going without.</p>
+                <p class="vrp-sub nmb-wide">Whether each van got what it asked the depot for, how long it waited, and what it is still going without.</p>
             </div>
-            <button type="button" class="vrp-btn vrp-btn-ghost" @onclick="ExportAsync" disabled="@(isLoading || report is null)">
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13h10" /></svg>
-                Export
-            </button>
+            <div class="nmb-actionbar">
+                <button type="button" class="vrp-btn vrp-btn-ghost" @onclick="ExportAsync" disabled="@(isLoading || report is null)">
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13h10" /></svg>
+                    Export
+                </button>
+            </div>
         </header>
 
         @* GeneratedAt is the API's CAT clock; the bar takes UTC. *@
-        <VanReportPeriodBar IdPrefix="vrp" @bind-From="fromDate" @bind-To="toDate" RecentDays="RecentDays"
-                            OnRun="LoadAsync" Loading="isLoading" ReadAtUtc="@(report?.GeneratedAt.AddHours(-2))"
-                            ShownFrom="report?.FromDate" ShownTo="report?.ToDate">
+        <VanReportPeriodSheet IdPrefix="vrp" @bind-From="fromDate" @bind-To="toDate" RecentDays="RecentDays"
+                              OnRun="LoadAsync" Loading="isLoading" ReadAtUtc="@(report?.GeneratedAt.AddHours(-2))"
+                              ShownFrom="report?.FromDate" ShownTo="report?.ToDate"
+                              OnReset="ResetAsync" ActiveCount="ActiveFilterCount">
             <NocturneSelect Id="vrp-van" Class="nsel-block" TValue="string"
                             Options="VanFilterOptions" @bind-Value="selectedVan"
                             OnChanged="LoadAsync" AriaLabel="Filter by van"
@@ -58,7 +61,7 @@
                     }
                 </div>
             }
-        </VanReportPeriodBar>
+        </VanReportPeriodSheet>
 
         @if (loadError is not null)
         {
@@ -87,7 +90,7 @@
         {
             var summary = report.Summary;
 
-            <section class="vrp-figs" aria-label="The period in figures">
+            <section class="vrp-figs nmb-stats" aria-label="The period in figures">
                 <div class="vrp-fig">
                     <div class="vrp-lbl">Filled within a day</div>
                     <div class="vrp-fig-val">@Rate(summary.FilledWithinDayRate)</div>
@@ -444,7 +447,7 @@
                                 }
                             </span>
                             <span role="cell" class="vrp-mute">@(van.DepotWarehouses.Count == 0 ? "—" : string.Join(", ", van.DepotWarehouses))</span>
-                            <span role="cell" class="vrp-num">@van.RequestCount.ToString("N0")</span>
+                            <span role="cell" class="vrp-num nmb-cell" data-label="Requests">@van.RequestCount.ToString("N0")</span>
                             <span role="cell" class="vrp-outcome">
                                 @if (van.RequestCount > 0)
                                 {
@@ -456,7 +459,7 @@
                                 }
                                 <span class="vrp-note" title="@Outcome(van)">@Outcome(van)</span>
                             </span>
-                            <span role="cell" class="vrp-num vrp-strong @FillClass(van.FilledWithinDayRate)">
+                            <span role="cell" class="vrp-num vrp-strong @FillClass(van.FilledWithinDayRate) nmb-cell" data-label="Filled in a day">
                                 @if (van.FilledWithinDayRate is { } rate)
                                 {
                                     @($"{rate:P0} · {van.FilledWithinDayCount:N0} of {van.FillBase:N0}")
@@ -466,9 +469,9 @@
                                     <text>—</text>
                                 }
                             </span>
-                            <span role="cell" class="vrp-num vrp-mute">@Wait(van.MedianHoursToPosting)</span>
-                            <span role="cell" class="vrp-num vrp-mute">@Wait(van.SlowestHoursToPosting)</span>
-                            <span role="cell" class="vrp-last">
+                            <span role="cell" class="vrp-num vrp-mute nmb-cell" data-label="Middle wait">@Wait(van.MedianHoursToPosting)</span>
+                            <span role="cell" class="vrp-num vrp-mute nmb-cell" data-label="Slowest">@Wait(van.SlowestHoursToPosting)</span>
+                            <span role="cell" class="vrp-last nmb-cell" data-label="Last load">
                                 @if (van.LastPostedAt is { } posted)
                                 {
                                     <span>@posted.ToString("d MMM")</span>
@@ -512,9 +515,9 @@
 {
     var request = drawer.Request;
 
-    <div class="vrp-overlay">
+    <div class="vrp-overlay nmb-overlay">
         <div class="vrp-scrim" @onclick="CloseDrawer"></div>
-        <aside class="vrp-drawer" role="dialog" aria-modal="true" aria-labelledby="vrp-drawer-h">
+        <aside class="vrp-drawer nmb-drawer" role="dialog" aria-modal="true" aria-labelledby="vrp-drawer-h">
             <div class="vrp-drawer-head">
                 <div class="vrp-drawer-top">
                     <span class="vrp-note">@(request.DraftNumber ?? "Held transfer")</span>
@@ -534,7 +537,7 @@
                 </div>
             </div>
 
-            <div class="vrp-drawer-body">
+            <div class="vrp-drawer-body nmb-drawer-body">
                 <section aria-labelledby="vrp-steps-h">
                     <h3 id="vrp-steps-h" class="vrp-lbl">What happened</h3>
                     <ol class="vrp-steps">
@@ -611,9 +614,9 @@
                                             <span class="vrp-note">batch @line.BatchNumber</span>
                                         }
                                     </span>
-                                    <span role="cell" class="vrp-num vrp-mute">@Qty(line.Quantity) @line.UoMCode</span>
-                                    <span role="cell" class="vrp-num vrp-mute">@(line.IsUnread ? "unread" : line.AvailableQuantity is { } available ? Qty(available) : "in stock")</span>
-                                    <span role="cell" class="vrp-num @(line.IsShort ? "vrp-minus" : "vrp-faint")">@(line.IsShort && line.AvailableQuantity is { } have ? $"−{Qty(line.Quantity - have)}" : "—")</span>
+                                    <span role="cell" class="vrp-num vrp-mute nmb-cell" data-label="Asked">@Qty(line.Quantity) @line.UoMCode</span>
+                                    <span role="cell" class="vrp-num vrp-mute nmb-cell" data-label="@($"At {request.DepotWarehouseCode}")">@(line.IsUnread ? "unread" : line.AvailableQuantity is { } available ? Qty(available) : "in stock")</span>
+                                    <span role="cell" class="vrp-num @(line.IsShort ? "vrp-minus" : "vrp-faint") nmb-cell" data-label="Short">@(line.IsShort && line.AvailableQuantity is { } have ? $"−{Qty(line.Quantity - have)}" : "—")</span>
                                 </div>
                             }
                         </div>

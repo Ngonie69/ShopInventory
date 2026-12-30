@@ -90,11 +90,9 @@ public partial class VanSalesManagementReport : IDisposable
     /// </summary>
     protected override async Task OnInitializedAsync()
     {
-        var today = VanReportPeriod.TodayCat;
-        var monthStart = new DateTime(today.Year, today.Month, 1);
-
+        var (monthStart, monthEnd) = ThisMonth();
         fromDate = VanReportPeriod.ParseDay(FromQuery) ?? monthStart;
-        toDate = VanReportPeriod.ParseDay(ToQuery) ?? monthStart.AddMonths(1).AddDays(-1);
+        toDate = VanReportPeriod.ParseDay(ToQuery) ?? monthEnd;
         selectedDay = VanReportPeriod.ParseDay(DayQuery)?.ToString("yyyy-MM-dd") ?? string.Empty;
         selectedWeek = VanReportPeriod.ParseDay(WeekQuery)?.ToString("yyyy-MM-dd") ?? string.Empty;
 
@@ -140,6 +138,19 @@ public partial class VanSalesManagementReport : IDisposable
             int.TryParse(GroupQuery, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) ? id : null);
 
         selectedGroup = chosen?.Id.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+    }
+
+    private static (DateTime From, DateTime To) ThisMonth()
+    {
+        var today = VanReportPeriod.TodayCat;
+        var start = new DateTime(today.Year, today.Month, 1);
+        return (start, start.AddMonths(1).AddDays(-1));
+    }
+
+    private Task ResetAsync()
+    {
+        (fromDate, toDate) = ThisMonth();
+        return LoadAsync();
     }
 
     private async Task LoadAsync()

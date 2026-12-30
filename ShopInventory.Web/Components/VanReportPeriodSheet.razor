@@ -1,0 +1,83 @@
+@using ShopInventory.Web.Models
+@*
+    The period bar of a dated van report, folded away on a phone.
+
+    Above 700px this is VanReportPeriodBar and nothing else. Below that the bar would fill the
+    first screen before a figure was drawn, so it moves into the filter sheet, and one button
+    says which period is on screen and opens it.
+*@
+
+<NocturneFilterSheet Title="@(ChildContent is null ? "Period" : "Period and filters")" ApplyText="Run report" @bind-Open="open"
+                     ActiveCount="ActiveCount" Busy="Loading" OnApply="OnRun" OnClear="OnReset">
+    <Lead>
+        <button type="button" class="vrb-open @(ChildContent is null ? "is-only" : null)" aria-haspopup="dialog" @onclick="() => open = true">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14v14H5zM5 10h14M9 3.5V7M15 3.5V7"></path></svg>
+            <span class="visually-hidden">Period: </span>@PeriodShown
+        </button>
+    </Lead>
+    <ChildContent>
+        <VanReportPeriodBar IdPrefix="@IdPrefix" From="From" FromChanged="OnFromChangedAsync" To="To" ToChanged="OnToChangedAsync"
+                            RecentDays="RecentDays" WholeMonths="WholeMonths" OnRun="RunAsync" Loading="Loading"
+                            ReadAtUtc="ReadAtUtc" ShownFrom="ShownFrom" ShownTo="ShownTo" ChildContent="ChildContent" />
+    </ChildContent>
+</NocturneFilterSheet>
+
+@code {
+    /// <summary>First day of the period in the boxes.</summary>
+    [Parameter] public DateTime? From { get; set; }
+    [Parameter] public EventCallback<DateTime?> FromChanged { get; set; }
+
+    /// <summary>Last day of the period in the boxes.</summary>
+    [Parameter] public DateTime? To { get; set; }
+    [Parameter] public EventCallback<DateTime?> ToChanged { get; set; }
+
+    [Parameter] public IEnumerable<int>? RecentDays { get; set; }
+    [Parameter] public bool WholeMonths { get; set; }
+
+    /// <summary>Runs the report for the period in the boxes.</summary>
+    [Parameter] public EventCallback OnRun { get; set; }
+
+    /// <summary>The sheet's Clear: the page puts its own period and filters back, and runs.</summary>
+    [Parameter] public EventCallback OnReset { get; set; }
+
+    [Parameter] public bool Loading { get; set; }
+
+    /// <summary>The period the report on screen covers.</summary>
+    [Parameter] public DateTime? ShownFrom { get; set; }
+    [Parameter] public DateTime? ShownTo { get; set; }
+    [Parameter] public DateTime? ReadAtUtc { get; set; }
+
+    /// <summary>How many of the page's own filters are set. The period is said on the button.</summary>
+    [Parameter] public int ActiveCount { get; set; }
+
+    /// <summary>The page's own filters, drawn between the dates and Run.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    [Parameter] public string IdPrefix { get; set; } = "vrb";
+
+    private bool open;
+
+    private string PeriodShown =>
+        (ShownFrom ?? From, ShownTo ?? To) is ({ } from, { } to)
+            ? VanReportPeriod.Describe(from, to)
+            : "Choose a period";
+
+    private async Task OnFromChangedAsync(DateTime? value)
+    {
+        From = value;
+        await FromChanged.InvokeAsync(value);
+    }
+
+    private async Task OnToChangedAsync(DateTime? value)
+    {
+        To = value;
+        await ToChanged.InvokeAsync(value);
+    }
+
+    /// <summary>A preset or Run in the bar: the sheet it stands in goes with it.</summary>
+    private Task RunAsync()
+    {
+        open = false;
+        return OnRun.InvokeAsync();
+    }
+}

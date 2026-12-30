@@ -3002,33 +3002,6 @@
     overflow-wrap: anywhere;
 }
 
-.vs .vsg-caveats {
-    margin: 1rem 0 1.25rem;
-    padding: 0.85rem 1rem 0.95rem;
-    border: 1px solid rgba(var(--vs-flag-rgb), 0.35);
-    border-left: 3px solid var(--vs-flag);
-    border-radius: 8px;
-    background: rgba(var(--vs-flag-rgb), 0.06);
-}
-
-.vs .vsg-caveats-head {
-    font-size: 0.78rem;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--vs-flag);
-    margin-bottom: 0.4rem;
-}
-
-.vs .vsg-caveats-list {
-    margin: 0;
-    padding-left: 1.1rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    font-size: 0.86rem;
-    color: var(--vs-ink-2);
-}
-
 .vs .vsg-sections {
     display: flex;
     flex-wrap: wrap;
@@ -3156,33 +3129,6 @@
 .vs .vst-stale strong {
     color: var(--vs-ink);
     font-weight: 500;
-}
-
-.vs .vst-caveats {
-    margin: 1rem 0 1.25rem;
-    padding: 0.85rem 1rem 0.95rem;
-    border: 1px solid rgba(var(--vs-flag-rgb), 0.35);
-    border-left: 3px solid var(--vs-flag);
-    border-radius: 8px;
-    background: rgba(var(--vs-flag-rgb), 0.06);
-}
-
-.vs .vst-caveats-head {
-    font-size: 0.78rem;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--vs-flag);
-    margin-bottom: 0.4rem;
-}
-
-.vs .vst-caveats-list {
-    margin: 0;
-    padding-left: 1.1rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    font-size: 0.86rem;
-    color: var(--vs-ink-2);
 }
 
 .vs .vst-heading {
@@ -8421,8 +8367,9 @@
    lists, and the daily chart is read a day at a time, since there is no hover to read
    it with. */
 
-/* The button that says the period is the filter sheet's Lead, so it is not drawn above
-   a phone; the readout and the span under the chart are nmb-only. */
+/* The figures, the caveats, the section chips and the notes are worn by the other van reports
+   too, so their rules are for any page on this chrome. The readout and the span under the
+   chart are nmb-only. */
 @media (max-width: 699.98px) {
 
     .vs.vsp.nmb-page .nmb-actionbar > .vs-btn {
@@ -8431,25 +8378,7 @@
         justify-content: center;
     }
 
-    .vs.vsp.nmb-page .vsp-period {
-        flex: 1 1 auto;
-        min-width: 0;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        height: 44px;
-        padding: 0 12px;
-        border: 1px solid var(--noct-field-edge);
-        border-radius: var(--noct-r-md);
-        background: var(--noct-surface);
-        color: var(--noct-ink-2);
-        font-size: 14px;
-        font-weight: 500;
-        font-variant-numeric: tabular-nums;
-        white-space: nowrap;
-    }
-
-    .vs.vsp.nmb-page :is(.vsp-period, .vsp-day, .vsp-caveats-open) svg {
+    .vs.nmb-page.nmb-page :is(.vsp-day, .vsp-caveats-open) svg {
         flex: none;
         width: 18px;
         height: 18px;
@@ -8460,48 +8389,7 @@
         stroke-linejoin: round;
     }
 
-    /* The bar is a card on the page; in the sheet it is the sheet's own content, and
-       the sheet has its own button to run the report. */
-    .vs.vsp.nmb-page .nfs .vrb {
-        padding: 0;
-        border: 0;
-        background: none;
-        box-shadow: none;
-    }
-
-    .vs.vsp.nmb-page .nfs .vrb-run {
-        display: none;
-    }
-
-    .vs.vsp.nmb-page .nfs .vrb-seg {
-        flex-wrap: wrap;
-    }
-
-    .vs.vsp.nmb-page .nfs .vrb-filters {
-        flex-direction: column;
-        align-items: stretch;
-    }
-
-    .vs.vsp.nmb-page .nfs .vrb-filters > * {
-        flex: none;
-        width: 100%;
-        max-width: none;
-    }
-
-    /* A calendar opens in the sheet, under its own date, which takes the width it needs. */
-    .vs.vsp.nmb-page .nfs .vrb-dates:has(.ndf-pop) {
-        flex-wrap: wrap;
-    }
-
-    .vs.vsp.nmb-page .nfs .vrb-dates:has(.ndf-pop) > .ndf {
-        flex: 1 0 100%;
-    }
-
-    .vs.vsp.nmb-page .nfs .vrb-dates:has(.ndf-pop) > .vrb-to {
-        display: none;
-    }
-
-    .vs.vsp.nmb-page .vsp-kpis {
+    .vs.nmb-page.nmb-page :is(.vsp-kpis, .vsg-kpis) {
         margin: 12px 0 0;
         border: 0;
         border-radius: 0;
@@ -8509,7 +8397,7 @@
         overflow: visible;
     }
 
-    .vs.vsp.nmb-page .vsp-kpis > .vsp-kpi.vsp-kpi {
+    .vs.nmb-page.nmb-page :is(.vsp-kpis, .vsg-kpis) > div:is(.vsp-kpi, .vsg-kpi) {
         grid-column: auto;
         gap: 0;
         border: 1px solid var(--vs-rule);
@@ -8525,7 +8413,7 @@
         grid-column: 1 / -1;
     }
 
-    .vs.vsp.nmb-page .vsp-kpi-label {
+    .vs.nmb-page.nmb-page :is(.vsp-kpi-label, .vsg-kpi-label) {
         order: -1;
         font-size: 13px;
         line-height: 18px;
@@ -8533,14 +8421,14 @@
         text-transform: none;
     }
 
-    .vs.vsp.nmb-page .vsp-kpi-value {
+    .vs.nmb-page.nmb-page :is(.vsp-kpi-value, .vsg-kpi-value) {
         font-size: 18px;
         font-weight: 600;
         line-height: 26px;
         letter-spacing: -.01em;
     }
 
-    .vs.vsp.nmb-page .vsp-kpi-sub {
+    .vs.nmb-page.nmb-page :is(.vsp-kpi-sub, .vsg-kpi-sub) {
         font-size: 12px;
         line-height: 16px;
         color: var(--vs-mute-2);
@@ -8557,12 +8445,12 @@
         font-size: 14px;
     }
 
-    .vs.vsp.nmb-page .vsp-caveats {
+    .vs.nmb-page.nmb-page .vsp-caveats {
         margin: 12px 0 0;
         padding: 0 14px;
     }
 
-    .vs.vsp.nmb-page .vsp-caveats-open {
+    .vs.nmb-page.nmb-page .vsp-caveats-open {
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -8577,15 +8465,15 @@
         text-align: left;
     }
 
-    .vs.vsp.nmb-page .vsp-caveats.is-open .vsp-caveats-open svg {
+    .vs.nmb-page.nmb-page .vsp-caveats.is-open .vsp-caveats-open svg {
         transform: rotate(180deg);
     }
 
-    .vs.vsp.nmb-page .vsp-caveats:not(.is-open) .vsp-caveats-list {
+    .vs.nmb-page.nmb-page .vsp-caveats:not(.is-open) .vsp-caveats-list {
         display: none;
     }
 
-    .vs.vsp.nmb-page .vsp-caveats-list {
+    .vs.nmb-page.nmb-page .vsp-caveats-list {
         padding-bottom: 12px;
         font-size: 14px;
     }
@@ -8601,25 +8489,25 @@
         width: 100%;
     }
 
-    .vs.vsp.nmb-page .vsp-sections > .vs-chip {
+    .vs.nmb-page.nmb-page :is(.vsp-sections, .vsg-sections) > .vs-chip {
         padding: 0 14px;
         border: 1px solid var(--vs-rule);
         border-radius: 999px;
         font-weight: 500;
     }
 
-    .vs.vsp.nmb-page .vsp-sections > .vs-chip:not(.vs-chip-info) {
+    .vs.nmb-page.nmb-page :is(.vsp-sections, .vsg-sections) > .vs-chip:not(.vs-chip-info) {
         background: var(--vs-surface);
         color: var(--vs-ink-2);
     }
 
-    .vs.vsp.nmb-page .vsp-sections > .vs-chip-info {
+    .vs.nmb-page.nmb-page :is(.vsp-sections, .vsg-sections) > .vs-chip-info {
         border-color: var(--vs-accent);
         background: rgba(var(--vs-accent-rgb), .13);
         color: var(--vs-accent-text);
     }
 
-    .vs.vsp.nmb-page .vsp-section-count {
+    .vs.nmb-page.nmb-page :is(.vsp-section-count, .vsg-section-count) {
         font-size: 12px;
         color: inherit;
         opacity: .8;
@@ -8636,8 +8524,8 @@
 
     .vs.vsp.nmb-page .vsp-currency-btn {
         min-width: 64px;
-        height: 40px;
-        min-height: 40px;
+        height: 44px;
+        min-height: 44px;
         font-size: 14px;
     }
 
@@ -8885,14 +8773,14 @@
 
     /* ── Tables ──────────────────────────────────────────────────────── */
 
-    .vs.vsp.nmb-page .vsp-heading {
+    .vs:is(.vsp, .vsadr, .vsg, .vsm, .vst).nmb-page :is(.vsp-heading, .vsg-heading) {
         margin: 16px 0 6px;
         font-size: 16px;
         font-weight: 600;
         letter-spacing: 0;
     }
 
-    .vs.vsp.nmb-page .vsp-note {
+    .vs.nmb-page.nmb-page :is(.vsp-note, .vsg-note) {
         margin-bottom: 10px;
         font-size: 14px;
     }
@@ -8907,45 +8795,1156 @@
         text-transform: none;
     }
 
-    .vs.vsp.nmb-page .vs-table :is(.vsp-sub, .vs-chip) {
+    .vs:is(.vsp, .vsadr, .vsg, .vsm, .vst).nmb-page .vs-table :is(.vsp-sub, .vs-chip) {
         font-size: 12px;
     }
 
     /* The whole line of the name, for a finger. */
-    .vs.vsp.nmb-page .vs-table .vrb-link {
+    .vs:is(.vsp, .vsadr, .vsg, .vsm, .vst).nmb-page .vs-table .vrb-link {
         display: inline-block;
         margin: -12px 0;
         padding: 12px 0;
     }
 
-    .vs.vsp.nmb-page .vs-table .vsp-inline-chip {
+    .vs:is(.vsp, .vsadr, .vsg, .vsm, .vst).nmb-page .vs-table .vsp-inline-chip {
         margin-left: 0;
     }
 
-    .vs.vsp.nmb-page .vs-table .vsp-money {
+    .vs:is(.vsp, .vsadr, .vsg, .vsm, .vst).nmb-page .vs-table .vsp-money {
         display: block;
     }
 
-    .vs.vsp.nmb-page .vs-table .vs-meter {
+    .vs:is(.vsp, .vsadr, .vsg, .vsm, .vst).nmb-page .vs-table .vs-meter {
         display: none;
     }
 
     /* Profit is a line of its own at the end: the figure, its margin and what it was measured on. */
-    .vs.vsp.nmb-page .vs-table.nmb-figures.nmb-list > tbody > tr > .gpx-list.nmb-kv.nmb-kv {
+    .vs:is(.vsp, .vsadr, .vsg, .vsm, .vst).nmb-page .vs-table.nmb-figures.nmb-list > tbody > tr > .gpx-list.nmb-kv.nmb-kv {
         grid-column: 1 / -1;
         order: 1;
     }
 
-    .vs.vsp.nmb-page .vs-table .gpx-list .gpx-line {
+    .vs:is(.vsp, .vsadr, .vsg, .vsm, .vst).nmb-page .vs-table .gpx-list .gpx-line {
         white-space: normal;
     }
 
-    .vs.vsp.nmb-page .vs-table .gpx-list :is(.gpx-tag, .gpx-sub, .gpx-none) {
+    .vs:is(.vsp, .vsadr, .vsg, .vsm, .vst).nmb-page .vs-table .gpx-list :is(.gpx-tag, .gpx-sub, .gpx-none) {
         font-size: 12px;
     }
 
-    .vs.vsp.nmb-page .vs-table .gpx-list .gpx-sub {
+    .vs:is(.vsp, .vsadr, .vsg, .vsm, .vst).nmb-page .vs-table .gpx-list .gpx-sub {
         flex-basis: auto;
+    }
+}
+
+/* The rest of the van reports on a phone. The period is the sheet of VanReportPeriodSheet; the
+   tables are nmb-list lists; and the pages that draw their rows as grids lay the same cells
+   out again here, each under its own heading (nmb-cell). */
+@media (max-width: 699.98px) {
+
+    /* The page's own actions, side by side in the pinned bar. */
+    .vs.nmb-page .nmb-actionbar:has(> .vs-btn) {
+        display: flex;
+        gap: 10px;
+    }
+
+    .vs.nmb-page.nmb-page .nmb-actionbar > .vs-btn {
+        flex: 1 1 0;
+        min-width: 0;
+        min-height: 48px;
+        justify-content: center;
+        white-space: nowrap;
+    }
+
+    .vs.nmb-page.nmb-page.nmb-page .vs-table-wrap {
+        margin-bottom: 12px;
+    }
+
+    /* A title of its own, and the shop's code or the rep's route under it. */
+    .vs.nmb-page.nmb-page .nmb-title > :is(.vsp-sub, .vsg-sub, .vst-sub) {
+        font-size: 13px;
+        font-weight: 400;
+        color: var(--vs-mute-2);
+    }
+
+    .vs.nmb-page.nmb-page .nmb-list :is(.vsg-inline-chip, .vsp-inline-chip) {
+        margin-left: 0;
+    }
+
+    .vs.nmb-page.nmb-page .nmb-list .nmb-figure .vsp-sub {
+        font-weight: 400;
+    }
+
+    /* ── Rows that are grids: the compliance day, the truck, the round ── */
+
+    .vs.nmb-page.nmb-page .vsc-sheet {
+        overflow: visible;
+    }
+
+    .vs.nmb-page.nmb-page .vsc-track,
+    .vs.nmb-page.nmb-page .vsk-track {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px 12px;
+        align-items: start;
+        min-width: 0;
+        padding-right: 14px;
+        padding-left: 14px;
+    }
+
+    .vs.nmb-page.nmb-page :is(.vsc-row, .vsk-row, .vsc-foot, .vsk-foot) {
+        padding-top: 12px;
+        padding-bottom: 12px;
+    }
+
+    .vs.nmb-page.nmb-page :is(.vsc-track, .vsk-track, .vsk-day-track) > :is(.vsc-right, .vs-right) {
+        text-align: left;
+    }
+
+    .vs.nmb-page.nmb-page .vsc-sheet :is(.vsc-num, .vsc-strong, .vsc-time, .vsc-day, .vsc-rate-value) {
+        font-size: 14px;
+    }
+
+    .vs.nmb-page.nmb-page .vsc-sheet :is(.vsc-sub, .vsc-where, .vsc-rate-note, .vsk-of-sm, .vsk-tag, .vsk-flagline, .vsc-item-note) {
+        font-size: 12px;
+        white-space: normal;
+    }
+
+    .vs.nmb-page.nmb-page .vsc-sheet :is(.vsc-name-text, .vsk-name) {
+        font-size: 15px;
+        font-weight: 600;
+    }
+
+    .vs.nmb-page.nmb-page .vsc-caret {
+        display: none;
+    }
+
+    /* What the columns sort by, as chips over the list. */
+    .vs.nmb-page.nmb-page .vsc-cols {
+        display: flex;
+        gap: 8px;
+        overflow-x: auto;
+        scrollbar-width: none;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .vs.nmb-page.nmb-page .vsc-cols::before {
+        content: "Sort";
+        flex: none;
+        align-self: center;
+        font-size: 13px;
+        color: var(--vs-mute-2);
+    }
+
+    .vs.nmb-page.nmb-page .vsc-cols > span,
+    .vs.nmb-page.nmb-page .vsk-track.vsk-cols {
+        display: none;
+    }
+
+    .vs.nmb-page.nmb-page .vsc-cols > .vsc-sort {
+        flex: none;
+        min-height: 44px;
+        padding: 0 10px;
+        font-size: 14px;
+        color: var(--vs-mute-2);
+    }
+
+    .vs.nmb-page.nmb-page .vsc-cols > .vsc-sort-on {
+        font-weight: 600;
+        color: var(--vs-accent-text);
+    }
+
+    .vs.nmb-page.nmb-page .vsc-detail {
+        min-width: 0;
+        padding: 14px;
+    }
+
+    .vs.nmb-page.nmb-page .vsc-panel-title {
+        font-size: 14px;
+        font-weight: 600;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .vs.nmb-page.nmb-page :is(.vsc-item-label, .vsc-item-value) {
+        font-size: 14px;
+    }
+
+    .vs.nmb-page.nmb-page .vsc-item {
+        padding: 7px 0;
+    }
+
+    .vs.nmb-page.nmb-page :is(.vsc-detail-links, .vsk-ledger-links, .vsa-detail-links) {
+        flex-wrap: wrap;
+        gap: 0 16px;
+        font-size: 14px;
+    }
+
+    .vs.nmb-page.nmb-page :is(.vsc-detail-links, .vsk-ledger-links, .vsa-detail-links) > a {
+        padding: 11px 0;
+    }
+
+    .vs.nmb-page.nmb-page :is(.vsc-detail-foot, .vsc-mileage-trail, .vsc-vehicle-none, .vsk-form-note) {
+        font-size: 13px;
+    }
+
+    .vs.nmb-page.nmb-page .vsk-form {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+    .vs.nmb-page.nmb-page .vsk-form-actions .vs-btn {
+        flex: 1;
+        justify-content: center;
+        min-height: 46px;
+    }
+
+    /* The chips that narrow the list, on one line under their label. */
+    .vs.nmb-page.nmb-page :is(.vsc-chips, .vsk-checks) {
+        margin-bottom: 10px;
+    }
+
+    .vs.nmb-page.nmb-page :is(.vsc-chips-label, .vsk-checks-label) {
+        flex: none;
+        align-self: center;
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--vs-mute-2);
+    }
+
+    .vs.nmb-page.nmb-page :is(.vsc-chip, .vsk-chip, .vsa-flag) {
+        flex: none;
+        min-height: 44px;
+        padding: 0 14px;
+        font-size: 14px;
+    }
+
+    .vs.nmb-page.nmb-page :is(.vsc-chip-count, .vsa-flag-count) {
+        font-size: 13px;
+    }
+
+    .vs.nmb-page.nmb-page .vsc-chips > .vsc-period {
+        display: none;
+    }
+
+    .vs.nmb-page.nmb-page .vsc-chips > .vsc-telematics-note {
+        display: block;
+        flex: 0 0 240px;
+        align-self: center;
+        white-space: normal;
+    }
+
+    /* ── Departure compliance ─────────────────────────────────────── */
+
+    .vs.nmb-page.nmb-page .vsc-kpi {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .vs.nmb-page.nmb-page .vsc-kpi-mark {
+        display: none;
+    }
+
+    .vs.nmb-page.nmb-page .vsc-kpi-label {
+        order: -1;
+        margin: 0;
+        font-size: 13px;
+        line-height: 18px;
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--vs-mute-2);
+    }
+
+    .vs.nmb-page.nmb-page .vsc-kpi-value {
+        font-size: 18px;
+        font-weight: 600;
+        line-height: 26px;
+    }
+
+    .vs.nmb-page.nmb-page .vsc-kpi-sub {
+        margin: 0;
+        font-size: 12px;
+        line-height: 16px;
+    }
+
+    /* Who and what they sold; when; the two rates and the distance; what was declared. */
+    .vs.vsc.nmb-page .vsc-row > .vsc-who {
+        grid-area: 1 / 1 / auto / span 2;
+    }
+
+    .vs.vsc.nmb-page .vsc-row > .vsc-strong {
+        grid-area: 1 / 3;
+        font-size: 15px;
+        font-weight: 600;
+        text-align: right;
+    }
+
+    .vs.vsc.nmb-page .vsc-row > :first-child {
+        grid-area: 2 / 1;
+    }
+
+    .vs.vsc.nmb-page .vsc-row > :nth-child(3) {
+        grid-area: 2 / 2 / auto / span 2;
+    }
+
+    .vs.vsc.nmb-page .vsc-name {
+        flex-wrap: wrap;
+        gap: 2px 8px;
+    }
+
+    .vs.vsc.nmb-page .vsc-flag {
+        font-size: 12px;
+    }
+
+    .vs.vsc.nmb-page .vsc-foot > :nth-child(-n + 2) {
+        grid-column: 1 / -1;
+        font-size: 14px;
+    }
+
+    .vs.vsc.nmb-page .vsc-foot > .vsc-foot-label {
+        margin-bottom: -8px;
+        font-weight: 600;
+    }
+
+    .vs.vsc.nmb-page .vsc-foot > :is(:nth-child(3), :last-child) {
+        display: none;
+    }
+
+    .vs.vsc.nmb-page .vsc-foot > .vsc-strong {
+        text-align: left;
+    }
+
+    .vs.vsc.nmb-page .vsc-foot > .vsc-strong::before {
+        content: "Sales";
+        display: block;
+        font-size: 12px;
+        font-weight: 400;
+        line-height: 16px;
+        color: var(--vs-mute-3);
+    }
+
+    /* ── Daily truck report ───────────────────────────────────────── */
+
+    .vs.nmb-page .vsk-hero {
+        gap: 14px;
+        margin: 12px 0;
+        padding: 14px;
+    }
+
+    .vs.nmb-page .vsk-pace {
+        flex: 1 1 100%;
+    }
+
+    .vs.nmb-page .vsk-big {
+        font-size: 26px;
+    }
+
+    .vs.nmb-page :is(.vsk-of, .vsk-pace-note, .vsk-pace-facts) {
+        font-size: 14px;
+    }
+
+    .vs.nmb-page .vsk-pace-facts {
+        display: grid;
+        gap: 4px;
+    }
+
+    .vs.nmb-page :is(.vsk-meter-scale, .vsk-figure-sub) {
+        font-size: 12px;
+    }
+
+    .vs.nmb-page.nmb-page .vsk-figures {
+        flex: 1 1 100%;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        padding: 12px 0 0;
+        border-top: 1px solid var(--vs-rule);
+    }
+
+    .vs.nmb-page .vsk-figure-l {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .vs.nmb-page .vsk-figure-n {
+        font-size: 18px;
+    }
+
+    .vs.nmb-page .vsk-aside {
+        font-size: 14px;
+    }
+
+    .vs.vsk.nmb-page .vsk-row > :is(:first-child, .vsk-strip, .vsk-mtd),
+    .vs.vsk.nmb-page .vsk-foot > :is(:first-child, .vsk-key, :nth-child(3)) {
+        grid-column: 1 / -1;
+        min-width: 0;
+    }
+
+    .vs.vsk.nmb-page .vsk-strip {
+        width: 100%;
+        --vsk-strip-h: 40px;
+    }
+
+    .vs.vsk.nmb-page .vsk-key {
+        flex-wrap: wrap;
+        font-size: 13px;
+    }
+
+    .vs.vsk.nmb-page .vsk-foot > .vsc-foot-label {
+        font-size: 15px;
+        font-weight: 600;
+    }
+
+    .vs.vsk.nmb-page .vsk-foot > :last-child {
+        display: none;
+    }
+
+    /* A day of the truck's: the date and its sales, where it went, then the counts. */
+    .vs.nmb-page.nmb-page .vsc-detail.vsk-ledger {
+        padding: 0;
+    }
+
+    .vs.nmb-page.nmb-page .vsk-ledger-links {
+        padding: 0 14px;
+    }
+
+    .vs.nmb-page.nmb-page .vsk-day-cols {
+        display: none;
+    }
+
+    .vs.nmb-page.nmb-page .vsk-day-track.vsk-day {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px 12px;
+        align-items: start;
+        min-width: 0;
+        padding: 12px 14px;
+    }
+
+    .vs.nmb-page.nmb-page .vsk-day > :first-child {
+        grid-area: 1 / 1 / auto / span 2;
+    }
+
+    .vs.nmb-page.nmb-page .vsk-day > .vsc-strong {
+        grid-area: 1 / 3 / auto / span 2;
+        text-align: right;
+    }
+
+    .vs.nmb-page.nmb-page .vsk-day > .vsk-area-cell {
+        grid-area: 2 / 1 / auto / span 2;
+    }
+
+    .vs.nmb-page.nmb-page .vsk-day > :nth-child(3) {
+        grid-area: 2 / 3 / auto / span 2;
+        text-align: right;
+    }
+
+    .vs.nmb-page.nmb-page .vsk-area {
+        font-size: 14px;
+    }
+
+    .vs.nmb-page.nmb-page .vsk-day > :last-child {
+        grid-column: 1 / -1;
+    }
+
+    .vs.nmb-page.nmb-page .vsk-day > :last-child .vs-btn {
+        width: 100%;
+        justify-content: center;
+    }
+
+    /* A day that reported nothing is its date and the way to enter it. */
+    .vs.nmb-page.nmb-page .vsk-day-quiet > :not(:first-child, :last-child) {
+        display: none;
+    }
+
+    .vs.nmb-page.nmb-page .vsk-day-quiet > :last-child {
+        grid-area: 1 / 3 / auto / span 2;
+    }
+
+    .vs.nmb-page .vsk-form {
+        margin: 0;
+        padding: 14px;
+    }
+
+    .vs.nmb-page .vsk-notes {
+        font-size: 14px;
+    }
+
+    .vs.nmb-page .vsk-notes > summary {
+        padding: 12px 0;
+        font-size: 14px;
+    }
+
+    /* ── Management report ────────────────────────────────────────── */
+
+    .vs.vsm.nmb-page .vs-summary {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        margin-bottom: 12px;
+    }
+
+    .vs.vsm.nmb-page .vs-summary > .vs-summary-cell {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        padding: 10px 14px;
+    }
+
+    .vs.vsm.nmb-page .vs-summary > .vs-summary-cell:last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+    }
+
+    .vs.vsm.nmb-page .vs-summary-label {
+        order: -1;
+        margin: 0;
+        line-height: 18px;
+    }
+
+    .vs.vsm.nmb-page .vs-summary-value {
+        font-size: 18px;
+        font-weight: 600;
+        line-height: 26px;
+    }
+
+    .vs.vsm.nmb-page .vsm-name {
+        font-size: 15px;
+        line-height: 20px;
+        white-space: normal;
+    }
+
+    .vs.vsm.nmb-page .vsm-insight-title {
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .vs.vsm.nmb-page :is(.vsm-insight-body, .vsm-issues, .vsm-facts) {
+        font-size: 14px;
+    }
+
+    .vs.vsm.nmb-page .vsm-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+    }
+
+    .vs.vsm.nmb-page .vsm-cards {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .vs.vsm.nmb-page .vsm-truck-table :is(td, th) {
+        font-size: 14px;
+    }
+
+    .vs.vsm.nmb-page .vsm-toolbar .nsel {
+        width: 100%;
+    }
+
+    .vs.vsm.nmb-page .vsm-bars {
+        gap: 2px;
+        overflow: hidden;
+    }
+
+    .vs.vsm.nmb-page .vsm-bar {
+        min-width: 0;
+    }
+
+    /* ── ADR performance and order conversion ─────────────────────── */
+
+    .vs.vsadr.nmb-page .vsadr-card {
+        padding: 14px;
+    }
+
+    .vs.vsadr.nmb-page .vsadr-card.vsadr-flush {
+        padding: 0;
+    }
+
+    .vs.vsadr.nmb-page .vsadr-pair {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+    }
+
+    .vs.vsadr.nmb-page .vsadr-card .nmb-list.nmb-figures.nmb-list > tbody > tr {
+        padding-right: 0;
+        padding-left: 0;
+    }
+
+    .vs.vsadr.nmb-page .vsadr-card.vsadr-flush .nmb-list.nmb-figures.nmb-list > tbody > tr {
+        padding-right: 14px;
+        padding-left: 14px;
+    }
+
+    .vs.vsadr.nmb-page .vsadr-card-title {
+        font-size: 16px;
+        font-weight: 600;
+    }
+
+    /* ── Van stock ────────────────────────────────────────────────── */
+
+    .vs.vst.nmb-page .vs-head {
+        flex-direction: row;
+        align-items: center;
+    }
+
+    .vs.vst.nmb-page .vst-fresh {
+        max-width: 100%;
+        font-size: 13px;
+        white-space: normal;
+    }
+
+    .vs.vst.nmb-page .vst-vans-head,
+    .vs.vst.nmb-page .vst-ledger-head {
+        display: none;
+    }
+
+    /* A van: its state, its mornings, the four counts, and what to do. */
+    .vs.vst.nmb-page :is(.vst-van, .vst-morning) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px 12px;
+        align-items: start;
+        min-width: 0;
+        padding: 12px 14px;
+        font-size: 14px;
+    }
+
+    .vs.vst.nmb-page .vst-van > .nmb-cell.nmb-cell.nmb-cell {
+        display: block;
+    }
+
+    .vs.vst.nmb-page .vst-van > :is(.vst-van-id, .vst-strip, .vst-action),
+    .vs.vst.nmb-page .vst-morning > :is(.vst-morning-date, :last-child) {
+        grid-column: 1 / -1;
+        grid-row: auto;
+    }
+
+    .vs.vst.nmb-page .vst-van > .vst-chev {
+        display: none;
+    }
+
+    .vs.vst.nmb-page .vst-van-code,
+    .vs.vst.nmb-page .vst-morning-date {
+        font-size: 15px;
+        font-weight: 600;
+    }
+
+    .vs.vst.nmb-page .vst-ledger {
+        overflow: visible;
+    }
+
+    .vs.vst.nmb-page :is(.vst-opened, .vst-panel) {
+        padding: 14px;
+        overflow: visible;
+    }
+
+    .vs.vst.nmb-page .vst-table.nmb-list.nmb-figures > tbody > tr {
+        padding-right: 0;
+        padding-left: 0;
+    }
+
+    .vs.vst.nmb-page .vst-table.nmb-list > tbody > tr.vst-subrow {
+        display: block;
+        padding-left: 14px;
+        background: none;
+    }
+
+    .vs.vst.nmb-page :is(.vst-note, .vst-answer-text, .vst-verdict-text, .vst-vans-foot, .vst-figure-sub) {
+        font-size: 14px;
+    }
+
+    .vs.vst.nmb-page :is(.vst-link, .vst-back) {
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+    .vs.vst.nmb-page .vst-figures {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .vs.vst.nmb-page .vst-figure {
+        padding: 10px 14px;
+    }
+
+    .vs.vst.nmb-page .vst-figure-value {
+        font-size: 18px;
+    }
+
+    .vs.vst.nmb-page .vst-figure-sub {
+        font-size: 12px;
+    }
+
+    /* ── Van sales activity ───────────────────────────────────────── */
+
+    .vs.vsa.nmb-page .vsa-bar {
+        margin: 10px 0;
+        padding: 0;
+        border: 0;
+        background: none;
+        box-shadow: none;
+    }
+
+    .vs.vsa.nmb-page .vsa-flags {
+        width: 100%;
+    }
+
+    .vs.vsa.nmb-page .vsa-search {
+        order: 0;
+        height: 44px;
+    }
+
+    .vs.vsa.nmb-page .vsa-summary-line {
+        margin-bottom: 10px;
+        font-size: 13px;
+        color: var(--vs-mute-2);
+    }
+
+    .vs.vsa.nmb-page .vsa-metrics {
+        margin-bottom: 12px;
+        border-radius: 0;
+        background: none;
+        overflow: visible;
+    }
+
+    .vs.vsa.nmb-page .vsa-metric {
+        display: flex;
+        flex-direction: column;
+        border: 1px solid var(--vs-rule);
+        border-radius: 10px;
+    }
+
+    .vs.vsa.nmb-page .vsa-metric:last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+    }
+
+    .vs.vsa.nmb-page .vsa-metric-label {
+        order: -1;
+        font-size: 13px;
+        line-height: 18px;
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--vs-mute-2);
+    }
+
+    .vs.vsa.nmb-page .vsa-metric-value {
+        font-size: 18px;
+        font-weight: 600;
+        line-height: 26px;
+    }
+
+    .vs.vsa.nmb-page .vsa-metric-aside {
+        font-size: 12px;
+        color: var(--vs-mute-2);
+    }
+
+    .vs.vsa.nmb-page .vsa-metric-track {
+        display: none;
+    }
+
+    .vs.vsa.nmb-page .vsa-body {
+        align-items: stretch;
+    }
+
+    .vs.vsa.nmb-page .vsa-ledger {
+        overflow: visible;
+    }
+
+    .vs.vsa.nmb-page :is(.vsa-cols, .vsa-rule, .vsa-call-cols, .vsa-axis-row, .vsa-chevron) {
+        display: none;
+    }
+
+    .vs.vsa.nmb-page .vsa-round {
+        margin-bottom: 8px;
+        border: 1px solid var(--vs-rule);
+        border-radius: 10px;
+        background: var(--vs-surface);
+        overflow: hidden;
+    }
+
+    /* Who and which day, the round's shape across the row, then its two counts and
+       what needs a look. The coloured rail stays down the left. */
+    .vs.vsa.nmb-page .vsa-row {
+        grid-template-columns: auto auto minmax(0, 1fr) auto;
+        gap: 8px 16px;
+        align-items: start;
+        min-width: 0;
+        padding: 12px 14px;
+        border-radius: 0;
+    }
+
+    .vs.vsa.nmb-page .vsa-row > .vsa-status {
+        position: absolute;
+        left: 0;
+        height: 40px;
+    }
+
+    .vs.vsa.nmb-page .vsa-rowbtn {
+        position: relative;
+    }
+
+    .vs.vsa.nmb-page .vsa-row > :nth-child(2) {
+        grid-area: 1 / 1 / auto / span 3;
+    }
+
+    .vs.vsa.nmb-page .vsa-row > :nth-child(3) {
+        grid-area: 1 / 4;
+        text-align: right;
+    }
+
+    .vs.vsa.nmb-page .vsa-row > .vsa-strip {
+        grid-area: 2 / 1 / auto / -1;
+    }
+
+    .vs.vsa.nmb-page .vsa-row > .vsa-right {
+        text-align: left;
+    }
+
+    .vs.vsa.nmb-page .vsa-row > .vsa-chips {
+        grid-column: 3 / -1;
+        justify-content: flex-end;
+        align-self: end;
+    }
+
+    .vs.vsa.nmb-page .vsa-who {
+        font-size: 15px;
+        font-weight: 600;
+    }
+
+    .vs.vsa.nmb-page :is(.vsa-day, .vsa-num, .vsa-call-name) {
+        font-size: 14px;
+    }
+
+    .vs.vsa.nmb-page .vsa-where {
+        font-size: 12px;
+        color: var(--vs-mute-2);
+    }
+
+    .vs.vsa.nmb-page .vsa-detail {
+        min-width: 0;
+        padding: 12px 14px 4px;
+    }
+
+    .vs.vsa.nmb-page .vsa-detail-head {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 4px;
+    }
+
+    .vs.vsa.nmb-page .vsa-detail-line {
+        font-size: 14px;
+    }
+
+    .vs.vsa.nmb-page .vsa-tomap {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .vs.vsa.nmb-page .vsa-call {
+        grid-template-columns: 22px repeat(3, minmax(0, 1fr));
+        gap: 6px 10px;
+        align-items: start;
+        min-width: 0;
+        padding: 12px 0;
+    }
+
+    .vs.vsa.nmb-page .vsa-call > :nth-child(2) {
+        grid-column: 2 / -1;
+    }
+
+    .vs.vsa.nmb-page .vsa-call > :nth-child(3) {
+        grid-column: 2;
+    }
+
+    .vs.vsa.nmb-page .vsa-call > .vsa-pos {
+        grid-column: 2 / -1;
+    }
+
+    .vs.vsa.nmb-page .vsa-foot {
+        flex-wrap: wrap;
+        gap: 10px;
+        padding: 12px 0;
+    }
+
+    .vs.vsa.nmb-page .vsa-foot-label {
+        font-size: 13px;
+    }
+
+    .vs.vsa.nmb-page .vsa-map-card {
+        scroll-margin-top: 70px;
+    }
+
+    .vs.vsa.nmb-page .vsa-map-card:focus {
+        outline: none;
+    }
+
+    .vs.vsa.nmb-page .vsa-map {
+        height: 260px;
+    }
+
+    .vs.vsa.nmb-page :is(.vsa-map-kicker, .vsa-legend) {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    /* ── What a second look at the phone changed ── */
+
+    /* A date still running says so beside itself. */
+    .vs.nmb-page.nmb-page .nmb-list .nmb-title > .vsg-inline-chip {
+        margin-left: 6px;
+    }
+
+    .vs.nmb-page.nmb-page .vsc-foot-label {
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .vs.vsm.nmb-page .vs-summary + *,
+    .vs.vsadr.nmb-page .vsp-kpis + p.vsp-note {
+        margin-top: 10px;
+        margin-bottom: 12px;
+    }
+
+    .vs.vsadr.nmb-page :is(.vsp-caveats, .vsadr-card, .vsadr-pair) {
+        margin-bottom: 12px;
+    }
+
+    .vs.vsadr.nmb-page .vsadr-flush > div:not([class*="wrap"]) {
+        padding: 14px 14px 10px;
+    }
+
+    .vs.vsadr.nmb-page .vsadr-flush .vs-table-wrap {
+        margin: 0;
+        border: 0;
+        box-shadow: none;
+    }
+
+    /* The ADRs' own line in the order book is tinted as one, not cell by cell. */
+    .vs.vsadr.nmb-page .nmb-list tr.vsadr-self {
+        background: rgba(var(--vs-accent-rgb), .08);
+        box-shadow: -10px 0 0 rgba(var(--vs-accent-rgb), .08), 10px 0 0 rgba(var(--vs-accent-rgb), .08);
+    }
+
+    .vs.vsadr.nmb-page .nmb-list tr.vsadr-self > td {
+        background: none;
+        box-shadow: none;
+    }
+
+    .vs.vsadr.nmb-page .nmb-list tr > .nmb-ref {
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--vs-ink);
+    }
+
+    /* A month of days has to fit: thinner columns, and a date under every fifth. */
+    .vs.vsadr.nmb-page .vsadr-chart-wrap {
+        overflow: visible;
+    }
+
+    .vs.vsadr.nmb-page .vsadr-chart {
+        grid-template-columns: repeat(var(--vsadr-cols, 24), minmax(0, 1fr));
+        gap: 2px;
+        min-width: 0;
+        height: 180px;
+    }
+
+    .vs.vsadr.nmb-page .vsadr-col-label {
+        right: -8px;
+        left: -8px;
+        font-size: 12px;
+    }
+
+    .vs.vsadr.nmb-page .vsadr-chart:has(> .vsadr-col:nth-child(13)) > .vsadr-col:not(:nth-child(5n + 1)) .vsadr-col-label {
+        display: none;
+    }
+
+    .vs.vsadr.nmb-page .vsadr-legend {
+        flex-wrap: wrap;
+        gap: 4px 16px;
+        font-size: 13px;
+    }
+
+    .vs.vsoc.nmb-page .vsoc-raisers {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+        margin-bottom: 12px;
+    }
+
+    /* The page's button rule centres what is in a button; these are cards. */
+    .vs.vsoc.nmb-page .vsoc-raiser.vsoc-raiser {
+        align-items: stretch;
+        justify-content: flex-start;
+        gap: 10px;
+        padding: 14px 16px;
+        text-align: left;
+    }
+
+    .vs.vsoc.nmb-page .vsoc-raiser-value {
+        font-size: 1.6rem;
+    }
+
+    .vs.vst.nmb-page :is(.vst-answer-kicker, .vst-panel-head) {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .vs.vst.nmb-page .vst-answer {
+        padding: 14px;
+    }
+
+    .vs.vst.nmb-page .vst-answer-value {
+        font-size: 1.3rem;
+    }
+
+    .vs.vst.nmb-page .vst-answers {
+        gap: 10px;
+    }
+
+    .vs.vst.nmb-page .vst-rule-label {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .vs.vst.nmb-page .vst-morning > :last-child {
+        grid-column: auto;
+    }
+
+    /* Nothing on these pages reads under 12px, and what is pressed is a finger high. */
+    .vs.nmb-page.nmb-page :is(.vs-chip, .vs-meta, .vsp-sub, .vsg-sub, .vst-sub, .vst-pill, .vsc-avatar, .vsc-detail-links-label, .vsoc-role, .vsoc-projection dt) {
+        font-size: 12px;
+    }
+
+    .vs.nmb-page.nmb-page.nmb-page :is(.vsp-sections, .vsg-sections) > .vs-chip {
+        font-size: 14px;
+    }
+
+    .vs.nmb-page.nmb-page button.vs-chip:not(:is(.vsp-sections, .vsg-sections) > *) {
+        min-height: 44px;
+        padding: 0 12px;
+        font-size: 14px;
+    }
+
+    /* Whose order it was colours the row's edge, not its first cell. */
+    .vs.nmb-page.nmb-page .nmb-figures.nmb-list tr.vsoc-row > td:first-child {
+        box-shadow: none;
+    }
+
+    .vs.nmb-page.nmb-page .nmb-figures.nmb-list tr.vsoc-row.vsoc-role-sales {
+        box-shadow: inset 3px 0 0 var(--vs-info);
+    }
+
+    .vs.nmb-page.nmb-page .nmb-figures.nmb-list tr.vsoc-row.vsoc-role-adr {
+        box-shadow: inset 3px 0 0 var(--vs-flag);
+    }
+
+    .vs.nmb-page.nmb-page .nmb-figures.nmb-list .nmb-kv.nmb-kv[data-label="Phone"] {
+        grid-column: span 2;
+        white-space: nowrap;
+    }
+
+    .vs.nmb-page.nmb-page .nmb-figures.nmb-list .nmb-kv.nmb-kv[data-label="Remarks"] {
+        grid-column: 1 / -1;
+    }
+
+    .vs.nmb-page.nmb-page :is(.vsadr-name, .vsk-day .vrb-link) {
+        margin: -12px 0;
+        padding: 12px 0;
+        text-align: left;
+    }
+
+    .vs.nmb-page.nmb-page :is(.vsc-detail-links, .vsk-ledger-links, .vsa-detail-links) > a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 0;
+    }
+
+    /* What a row's state is comes after its figures, wherever its column stood. */
+    .vs.nmb-page.nmb-page .nmb-figures.nmb-list .nmb-state.nmb-state {
+        order: 9;
+    }
+
+    /* A total is laid out as a row is; the table's own total cells carry padding and a rule. */
+    .vs.nmb-page.nmb-page .vs-table.nmb-figures.nmb-list > tfoot > tr > td {
+        padding: 0;
+        border: 0;
+        background: none;
+    }
+
+    /* Money in two currencies takes two lines, broken between them. */
+    .vs.vsg.nmb-page .nmb-figures.nmb-list .nmb-figure.nmb-figure {
+        white-space: normal;
+    }
+
+    .vs.nmb-page.nmb-page .vsk-day .vsk-area {
+        white-space: normal;
+    }
+
+    .vs.vsa.nmb-page .vsa-detail {
+        margin: 0;
+        border-radius: 0;
+        box-shadow: inset 0 1px 0 var(--vs-divider);
+    }
+
+    .vs.vsa.nmb-page .vsa-map .leaflet-bar a {
+        width: 44px;
+        height: 44px;
+        line-height: 44px;
+    }
+
+    .vs.vsm.nmb-page .nmb-actionbar > .vs-btn {
+        flex: 1 1 auto;
+        padding: 0 10px;
+    }
+
+    .vs.vsm.nmb-page .vsm-card .nmb-list.nmb-figures.nmb-list > :is(tbody, tfoot) > tr {
+        padding-right: 0;
+        padding-left: 0;
+    }
+
+    .vs.vsm.nmb-page .vsm-card .nmb-list.nmb-figures.nmb-list > tfoot {
+        padding-right: 0;
+        padding-left: 0;
+    }
+
+    .vs.vsm.nmb-page .vsm-achieved {
+        flex-wrap: wrap;
+        gap: 4px 8px;
+    }
+
+    .vs.vsm.nmb-page .vsm-achieved > .vsm-meter {
+        flex: 1 1 40px;
+        width: auto;
+        min-width: 40px;
+        max-width: 64px;
+    }
+
+    /* The trucks that worked an area, all of them: a line of their own under the figures. */
+    .vs.vsm.nmb-page.nmb-page .nmb-figures.nmb-list .nmb-kv.nmb-kv[data-label="Trucks"] {
+        order: 1;
+        grid-column: 1 / -1;
+    }
+
+    /* A month of days across the card, dated every fifth. */
+    .vs.vsm.nmb-page .vsm-bar {
+        flex: 1 1 0;
+    }
+
+    .vs.vsm.nmb-page .vsm-bar-label {
+        font-size: 12px;
+        white-space: nowrap;
+    }
+
+    .vs.vsm.nmb-page .vsm-bars:has(> .vsm-bar:nth-child(13)) > .vsm-bar:not(:nth-child(5n + 1)) .vsm-bar-label {
+        visibility: hidden;
+    }
+
+    .vs.vsm.nmb-page .vsm-bars:has(> .vsm-bar:nth-child(13)) .vsm-bar-label {
+        width: 0;
+        display: flex;
+        justify-content: center;
     }
 }
 

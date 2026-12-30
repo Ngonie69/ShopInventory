@@ -103,6 +103,17 @@ public partial class VanReplenishment
         await LoadAsync();
     }
 
+    private int ActiveFilterCount =>
+        (string.IsNullOrWhiteSpace(selectedVan) ? 0 : 1) + (string.IsNullOrWhiteSpace(selectedDepot) ? 0 : 1);
+
+    private Task ResetAsync()
+    {
+        (fromDate, toDate) = VanReportPeriod.LastDays(RecentDays[0], VanReportPeriod.TodayCat);
+        selectedVan = null;
+        selectedDepot = null;
+        return LoadAsync();
+    }
+
     private async Task LoadAsync()
     {
         var token = loads.Begin();

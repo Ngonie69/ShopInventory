@@ -25,31 +25,34 @@
    Money is per currency, as on every van report; the tiles, charts and rankings lead on the
    currency most was ordered in, and the other currencies are named under them. *@
 
-<div class="vs vsadr">
+<div class="vs vsadr nmb-page">
 
     <div class="vs-head">
         <div>
             <h2 class="vs-title">ADR performance</h2>
-            <p class="vs-subtitle">
+            <p class="vs-subtitle nmb-wide">
                 What the ADRs ordered, and how much of it became actual sales on the van — order by
                 order, matched to the invoice it turned into.
             </p>
         </div>
         <div class="vs-actions">
-            <button class="vs-btn" @onclick="ExportAsync" disabled="@(isLoading || report is null)">
-                Export to Excel
-            </button>
+            <div class="nmb-actionbar">
+                <button class="vs-btn" @onclick="ExportAsync" disabled="@(isLoading || report is null)">
+                    Export to Excel
+                </button>
+            </div>
         </div>
     </div>
 
-    <VanReportPeriodBar IdPrefix="vsadr" @bind-From="fromDate" @bind-To="toDate" RecentDays="RecentDays"
-                        OnRun="LoadAsync" Loading="isLoading" ReadAtUtc="readAtUtc"
-                        ShownFrom="report?.FromDate" ShownTo="report?.ToDate">
+    <VanReportPeriodSheet IdPrefix="vsadr" @bind-From="fromDate" @bind-To="toDate" RecentDays="RecentDays"
+                          OnRun="LoadAsync" Loading="isLoading" ReadAtUtc="readAtUtc"
+                          ShownFrom="report?.FromDate" ShownTo="report?.ToDate"
+                          OnReset="ResetAsync" ActiveCount="ActiveFilterCount">
         <NocturneSelect Id="vsadr-adr" Class="nsel-block" TValue="string"
                         Options="AdrFilterOptions" @bind-Value="selectedAdrId"
                         OnChanged="LoadAsync" AriaLabel="Filter by ADR"
                         Placeholder="All ADRs" />
-    </VanReportPeriodBar>
+    </VanReportPeriodSheet>
 
     @if (loadError is not null)
     {
@@ -157,7 +160,7 @@
         </section>
 
         @* ── The six figures, each against the period before ──────────────── *@
-        <div class="vsp-kpis">
+        <div class="vsp-kpis nmb-stats">
             <div class="vsp-kpi">
                 <div class="vsp-kpi-label">Actual sales from orders</div>
                 <div class="vsp-kpi-value">@Money(lead, money?.Invoiced)</div>
@@ -209,18 +212,7 @@
             </p>
         }
 
-        @if (report.Caveats.Count > 0)
-        {
-            <div class="vsp-caveats">
-                <div class="vsp-caveats-head">What this period could not answer</div>
-                <ul class="vsp-caveats-list">
-                    @foreach (var caveat in report.Caveats)
-                    {
-                        <li>@caveat</li>
-                    }
-                </ul>
-            </div>
-        }
+        <VanReportCaveats Items="report.Caveats" />
 
         @* ── Day by day, and where the gap went ─────────────────────────────── *@
         <div class="vsadr-pair">
@@ -330,7 +322,7 @@
                     </div>
                 </div>
                 <div class="vs-table-wrap">
-                    <table class="vs-table vsadr-league">
+                    <table class="vs-table vsadr-league nmb-list nmb-figures">
                         <thead>
                             <tr>
                                 <th class="vs-num">#</th>
@@ -359,7 +351,7 @@
                                 rank++;
                                 <tr>
                                     <td class="vs-num"><span class="vsadr-rank">@rank</span></td>
-                                    <td>
+                                    <td class="nmb-title">
                                         <button type="button" class="vsadr-name" @onclick="() => SelectAdrAsync(row.UserId)">
                                             @(person?.DisplayName ?? "Unknown ADR")
                                         </button>
@@ -369,19 +361,19 @@
                                         }
                                         <div class="vsp-sub">@(row.RouteName is null ? person?.VanAccountCode ?? "no route" : $"{row.RouteCode} {row.RouteName}")</div>
                                     </td>
-                                    <td class="vs-num">@(person?.ActiveDays.ToString("N0") ?? "—")</td>
-                                    <td class="vs-num">@(row.Summary.Calls?.ToString("N0") ?? "—")</td>
-                                    <td class="vs-num">@Rate(row.Summary.StrikeRate)</td>
-                                    <td class="vs-num">@row.Summary.Counts.Ordered.ToString("N0")</td>
-                                    <td class="vs-num">@Amount(rowMoney?.Ordered)</td>
-                                    <td class="vs-num vsadr-strong">@Amount(rowMoney?.Invoiced)</td>
-                                    <td>@Meter(rowMoney?.Conversion)</td>
-                                    <td class="vs-num @(rowMoney?.FillRate is < 0.85 ? "vsadr-warn" : null)">@Rate(rowMoney?.FillRate)</td>
-                                    <td class="vs-num">@Days(row.Summary.MedianDaysToInvoice, shortForm: true)</td>
-                                    <td>@Meter(rowMoney?.VanShare, neutral: true)</td>
+                                    <td class="vs-num nmb-kv" data-label="Days">@(person?.ActiveDays.ToString("N0") ?? "—")</td>
+                                    <td class="vs-num nmb-kv" data-label="Calls">@(row.Summary.Calls?.ToString("N0") ?? "—")</td>
+                                    <td class="vs-num nmb-kv" data-label="Strike">@Rate(row.Summary.StrikeRate)</td>
+                                    <td class="vs-num nmb-kv" data-label="Orders">@row.Summary.Counts.Ordered.ToString("N0")</td>
+                                    <td class="vs-num nmb-kv" data-label="Ordered">@Amount(rowMoney?.Ordered)</td>
+                                    <td class="vs-num vsadr-strong nmb-figure">@Amount(rowMoney?.Invoiced)</td>
+                                    <td class="nmb-kv" data-label="Conversion">@Meter(rowMoney?.Conversion)</td>
+                                    <td class="vs-num @(rowMoney?.FillRate is < 0.85 ? "vsadr-warn" : null) nmb-kv" data-label="Fill">@Rate(rowMoney?.FillRate)</td>
+                                    <td class="vs-num nmb-kv" data-label="Days to inv.">@Days(row.Summary.MedianDaysToInvoice, shortForm: true)</td>
+                                    <td class="nmb-kv" data-label="Share of van sales">@Meter(rowMoney?.VanShare, neutral: true)</td>
                                     @if (showGp)
                                     {
-                                        <td class="vs-num">@(rowMoney?.MarginPercent is { } rowMargin ? $"{rowMargin:N1}%" : "—")</td>
+                                        <td class="vs-num nmb-kv" data-label="GP %">@(rowMoney?.MarginPercent is { } rowMargin ? $"{rowMargin:N1}%" : "—")</td>
                                     }
                                 </tr>
                             }
@@ -389,20 +381,20 @@
                         <tfoot>
                             <tr>
                                 <td></td>
-                                <td>All ADRs · @report.Overall.ActiveAdrCount.ToString("N0") active of @report.Overall.AdrCount.ToString("N0")</td>
-                                <td class="vs-num">—</td>
-                                <td class="vs-num">@(conversion.Overall.Calls?.ToString("N0") ?? "—")</td>
-                                <td class="vs-num">@Rate(conversion.Overall.StrikeRate)</td>
-                                <td class="vs-num">@conversion.Overall.Counts.Ordered.ToString("N0")</td>
-                                <td class="vs-num">@Amount(allMoney?.Ordered)</td>
-                                <td class="vs-num">@Amount(allMoney?.Invoiced)</td>
-                                <td>@Rate(allMoney?.Conversion, 1)</td>
-                                <td class="vs-num">@Rate(allMoney?.FillRate, 1)</td>
-                                <td class="vs-num">@Days(conversion.Overall.MedianDaysToInvoice, shortForm: true)</td>
-                                <td>@Rate(allMoney?.VanShare, 1)</td>
+                                <td class="nmb-title">All ADRs · @report.Overall.ActiveAdrCount.ToString("N0") active of @report.Overall.AdrCount.ToString("N0")</td>
+                                <td class="vs-num nmb-kv" data-label="Days">—</td>
+                                <td class="vs-num nmb-kv" data-label="Calls">@(conversion.Overall.Calls?.ToString("N0") ?? "—")</td>
+                                <td class="vs-num nmb-kv" data-label="Strike">@Rate(conversion.Overall.StrikeRate)</td>
+                                <td class="vs-num nmb-kv" data-label="Orders">@conversion.Overall.Counts.Ordered.ToString("N0")</td>
+                                <td class="vs-num nmb-kv" data-label="Ordered">@Amount(allMoney?.Ordered)</td>
+                                <td class="vs-num nmb-figure">@Amount(allMoney?.Invoiced)</td>
+                                <td class="nmb-kv" data-label="Conversion">@Rate(allMoney?.Conversion, 1)</td>
+                                <td class="vs-num nmb-kv" data-label="Fill">@Rate(allMoney?.FillRate, 1)</td>
+                                <td class="vs-num nmb-kv" data-label="Days to inv.">@Days(conversion.Overall.MedianDaysToInvoice, shortForm: true)</td>
+                                <td class="nmb-kv" data-label="Share of van sales">@Rate(allMoney?.VanShare, 1)</td>
                                 @if (showGp)
                                 {
-                                    <td class="vs-num">@(allMoney?.MarginPercent is { } allMargin ? $"{allMargin:N1}%" : "—")</td>
+                                    <td class="vs-num nmb-kv" data-label="GP %">@(allMoney?.MarginPercent is { } allMargin ? $"{allMargin:N1}%" : "—")</td>
                                 }
                             </tr>
                         </tfoot>
@@ -416,7 +408,7 @@
             <section class="vsadr-card vsadr-narrow" aria-labelledby="vsadr-week-h">
                 <h3 id="vsadr-week-h" class="vsadr-card-title">Weekday rhythm</h3>
                 <p class="vsp-note">Calls made, how many ordered, and how much of the ordered value was invoiced.</p>
-                <table class="vs-table">
+                <table class="vs-table nmb-list nmb-figures">
                     <thead>
                         <tr><th>Day</th><th class="vs-num">Calls</th><th class="vs-num">Strike</th><th>Conversion</th></tr>
                     </thead>
@@ -424,10 +416,10 @@
                         @foreach (var weekday in Weekdays(conversion, lead))
                         {
                             <tr>
-                                <td>@weekday.Day</td>
-                                <td class="vs-num">@(weekday.Calls?.ToString("N0") ?? "—")</td>
-                                <td class="vs-num">@Rate(weekday.Strike)</td>
-                                <td>@Meter(weekday.Conversion)</td>
+                                <td class="nmb-title">@weekday.Day</td>
+                                <td class="vs-num nmb-kv" data-label="Calls">@(weekday.Calls?.ToString("N0") ?? "—")</td>
+                                <td class="vs-num nmb-kv" data-label="Strike">@Rate(weekday.Strike)</td>
+                                <td class="nmb-kv" data-label="Conversion">@Meter(weekday.Conversion)</td>
                             </tr>
                         }
                     </tbody>
@@ -440,7 +432,7 @@
                     Every live sales order in the period, from every source, by who raised it — so the ADRs
                     read against everyone who takes orders. Grouped on each person's role today.
                 </p>
-                <table class="vs-table">
+                <table class="vs-table nmb-list nmb-figures">
                     <thead>
                         <tr><th>Raised by</th><th class="vs-num">Orders</th><th>Value</th><th>Share</th></tr>
                     </thead>
@@ -450,10 +442,10 @@
                             var share = channel.Shares.FirstOrDefault(part => SameCurrency(part.Currency, lead ?? string.Empty))
                                         ?? channel.Shares.FirstOrDefault();
                             <tr class="@(channel.IsAdr ? "vsadr-self" : null)">
-                                <td>@channel.Channel</td>
-                                <td class="vs-num">@channel.OrderCount.ToString("N0")</td>
-                                <td>@ChannelValues(channel.Shares)</td>
-                                <td>@Meter(share?.Share, neutral: true)</td>
+                                <td class="nmb-title">@channel.Channel</td>
+                                <td class="vs-num nmb-kv" data-label="Orders">@channel.OrderCount.ToString("N0")</td>
+                                <td class="nmb-ref">@ChannelValues(channel.Shares)</td>
+                                <td class="nmb-kv" data-label="Share">@Meter(share?.Share, neutral: true)</td>
                             </tr>
                         }
                     </tbody>
@@ -462,7 +454,7 @@
         </div>
 
         @* ── Shops, items and orders ───────────────────────────────────────── *@
-        <div class="vsp-sections">
+        <div class="vsp-sections nmb-chips">
             @foreach (var (key, label, count) in new[]
             {
                 (TabShops, "Shops", conversion.Shops.Count),
@@ -592,6 +584,16 @@
     {
         selectedAdrId = null;
         await LoadAsync();
+    }
+
+    private int ActiveFilterCount =>
+        string.IsNullOrWhiteSpace(selectedAdrId) ? 0 : 1;
+
+    private Task ResetAsync()
+    {
+        (fromDate, toDate) = VanReportPeriod.LastDays(RecentDays[0], VanReportPeriod.TodayCat);
+        selectedAdrId = null;
+        return LoadAsync();
     }
 
     private async Task LoadAsync()
@@ -781,7 +783,7 @@
             shops that order but are not receiving.
         </p>
         <div class="vs-table-wrap">
-            <table class="vs-table">
+            <table class="vs-table nmb-list nmb-figures">
                 <thead>
                     <tr>
                         @if (many)
@@ -807,17 +809,17 @@
                         <tr>
                             @if (many)
                             {
-                                <td>@(Person(shop.UserId)?.DisplayName ?? "—")</td>
+                                <td class="nmb-kv" data-label="ADR">@(Person(shop.UserId)?.DisplayName ?? "—")</td>
                             }
-                            <td>@shop.DisplayName <span class="vsp-sub">@shop.CustomerCode</span></td>
-                            <td class="vs-num">@shop.Visits.ToString("N0")</td>
-                            <td class="vs-num">@shop.Orders.ToString("N0")</td>
-                            <td class="vs-num">@Amount(shopMoney?.Ordered)</td>
-                            <td class="vs-num vsadr-strong">@Amount(shopMoney?.Invoiced)</td>
-                            <td>@Meter(shopMoney?.Conversion)</td>
-                            <td class="vs-num @(shopMoney is { ShortSupplied: > 0 } ? "vsadr-warn" : null)">@Amount(shopMoney?.ShortSupplied)</td>
-                            <td>@(shop.LastOrderOn?.ToString("ddd dd MMM") ?? "—")</td>
-                            <td>
+                            <td class="nmb-title">@shop.DisplayName <span class="vsp-sub">@shop.CustomerCode</span></td>
+                            <td class="vs-num nmb-kv" data-label="Visits">@shop.Visits.ToString("N0")</td>
+                            <td class="vs-num nmb-kv" data-label="Orders">@shop.Orders.ToString("N0")</td>
+                            <td class="vs-num nmb-kv" data-label="Ordered">@Amount(shopMoney?.Ordered)</td>
+                            <td class="vs-num vsadr-strong nmb-figure">@Amount(shopMoney?.Invoiced)</td>
+                            <td class="nmb-kv" data-label="Conversion">@Meter(shopMoney?.Conversion)</td>
+                            <td class="vs-num @(shopMoney is { ShortSupplied: > 0 } ? "vsadr-warn" : null) nmb-kv" data-label="Short">@Amount(shopMoney?.ShortSupplied)</td>
+                            <td class="nmb-kv" data-label="Last order">@(shop.LastOrderOn?.ToString("ddd dd MMM") ?? "—")</td>
+                            <td class="nmb-state">
                                 @if (flag is not null)
                                 {
                                     <span class="vs-chip vs-chip-warn">@flag</span>
@@ -844,7 +846,7 @@
             shortfall would have sold for at the order's own prices.
         </p>
         <div class="vs-table-wrap">
-            <table class="vs-table">
+            <table class="vs-table nmb-list nmb-figures">
                 <thead>
                     <tr>
                         @if (many)
@@ -866,14 +868,14 @@
                         <tr>
                             @if (many)
                             {
-                                <td>@(Person(item.UserId)?.DisplayName ?? "—")</td>
+                                <td class="nmb-kv" data-label="ADR">@(Person(item.UserId)?.DisplayName ?? "—")</td>
                             }
-                            <td>@item.DisplayName <span class="vsp-sub">@item.ItemCode</span></td>
-                            <td class="vs-num">@Quantity(item.OrderedQuantity, item.UoMCode)</td>
-                            <td class="vs-num">@Quantity(item.SuppliedQuantity, item.UoMCode)</td>
-                            <td>@Meter(item.FillRate)</td>
-                            <td class="vs-num vsadr-warn">@Amount(shortMoney?.ShortSupplied)</td>
-                            <td class="vs-num">@item.ShortShopCount.ToString("N0")</td>
+                            <td class="nmb-title">@item.DisplayName <span class="vsp-sub">@item.ItemCode</span></td>
+                            <td class="vs-num nmb-kv" data-label="Ordered">@Quantity(item.OrderedQuantity, item.UoMCode)</td>
+                            <td class="vs-num nmb-kv" data-label="Supplied">@Quantity(item.SuppliedQuantity, item.UoMCode)</td>
+                            <td class="nmb-kv" data-label="Fill rate">@Meter(item.FillRate)</td>
+                            <td class="vs-num vsadr-warn nmb-kv" data-label="Short value">@Amount(shortMoney?.ShortSupplied)</td>
+                            <td class="vs-num nmb-kv" data-label="Shops let down">@item.ShortShopCount.ToString("N0")</td>
                         </tr>
                     }
                     @if (items.Count == 0)
@@ -903,7 +905,7 @@
         </div>
         <p class="vsp-note">Newest first. Variance is invoiced minus ordered; the outcome says why they differ.</p>
         <div class="vs-table-wrap">
-            <table class="vs-table">
+            <table class="vs-table nmb-list nmb-figures">
                 <thead>
                     <tr>
                         <th>Captured</th>
@@ -926,16 +928,16 @@
                     @foreach (var order in orders.Take(RowsShown))
                     {
                         <tr class="@(order.Outcome == AdrOutcome.Cancelled ? "vsadr-cancelled" : null)">
-                            <td>@order.CapturedAtCat.ToString("ddd dd MMM HH:mm")</td>
-                            <td>@order.OrderNumber</td>
+                            <td class="nmb-kv" data-label="Captured">@order.CapturedAtCat.ToString("ddd dd MMM HH:mm")</td>
+                            <td class="nmb-kv" data-label="Order">@order.OrderNumber</td>
                             @if (many)
                             {
-                                <td>@(Person(order.UserId)?.DisplayName ?? "—")</td>
+                                <td class="nmb-kv" data-label="ADR">@(Person(order.UserId)?.DisplayName ?? "—")</td>
                             }
-                            <td>@order.DisplayCustomer</td>
-                            <td class="vs-num">@($"{order.Currency} {order.Ordered:N2}")</td>
-                            <td>@(order.SapOrderDocNum?.ToString(CultureInfo.InvariantCulture) ?? "—")</td>
-                            <td>
+                            <td class="nmb-title">@order.DisplayCustomer</td>
+                            <td class="vs-num nmb-figure">@($"{order.Currency} {order.Ordered:N2}")</td>
+                            <td class="nmb-kv" data-label="SAP order">@(order.SapOrderDocNum?.ToString(CultureInfo.InvariantCulture) ?? "—")</td>
+                            <td class="nmb-kv" data-label="Invoice">
                                 @if (order.InvoiceReference is null)
                                 {
                                     <span>—</span>
@@ -946,10 +948,10 @@
                                     <span class="vsp-sub">@order.InvoiceReference</span>
                                 }
                             </td>
-                            <td class="vs-num">@(order.Invoiced is { } invoiced ? invoiced.ToString("N2") : "—")</td>
-                            <td class="vs-num">@(order.DaysToInvoice is { } days ? days.ToString("N1") : "—")</td>
-                            <td class="vs-num @(order.Variance is < 0 ? "vsadr-warn" : null)">@(order.Variance is { } variance ? variance.ToString("N2") : "—")</td>
-                            <td><span class="vs-chip @OutcomeChip(order.Outcome)">@order.Outcome</span></td>
+                            <td class="vs-num nmb-kv" data-label="Invoiced">@(order.Invoiced is { } invoiced ? invoiced.ToString("N2") : "—")</td>
+                            <td class="vs-num nmb-kv" data-label="Days">@(order.DaysToInvoice is { } days ? days.ToString("N1") : "—")</td>
+                            <td class="vs-num @(order.Variance is < 0 ? "vsadr-warn" : null) nmb-kv" data-label="Variance">@(order.Variance is { } variance ? variance.ToString("N2") : "—")</td>
+                            <td class="nmb-state"><span class="vs-chip @OutcomeChip(order.Outcome)">@order.Outcome</span></td>
                         </tr>
                     }
                     @if (orders.Count == 0)

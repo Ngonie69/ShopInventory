@@ -39,26 +39,29 @@
      every outlet figure for them is unknowable rather than zero. Those rows say
      so instead of showing a dash that reads as none. *@
 
-<div class="vs vsg">
+<div class="vs vsg nmb-page">
 
     <div class="vs-head">
         <div>
             <h2 class="vs-title">Coverage &amp; outlet development</h2>
-            <p class="vs-subtitle">
+            <p class="vs-subtitle nmb-wide">
                 Whether the base under the takings is growing or shrinking — who was reached, who was
                 missed, who is new and who has gone quiet.
             </p>
         </div>
         <div class="vs-actions">
-            <button class="vs-btn" @onclick="ExportAsync" disabled="@(isLoading || report is null)">
-                Export
-            </button>
+            <div class="nmb-actionbar">
+                <button class="vs-btn" @onclick="ExportAsync" disabled="@(isLoading || report is null)">
+                    Export
+                </button>
+            </div>
         </div>
     </div>
 
-    <VanReportPeriodBar IdPrefix="vsg" @bind-From="fromDate" @bind-To="toDate" RecentDays="RecentDays"
-                        OnRun="LoadAsync" Loading="isLoading" ReadAtUtc="readAtUtc"
-                        ShownFrom="report?.FromDate" ShownTo="report?.ToDate">
+    <VanReportPeriodSheet IdPrefix="vsg" @bind-From="fromDate" @bind-To="toDate" RecentDays="RecentDays"
+                          OnRun="LoadAsync" Loading="isLoading" ReadAtUtc="readAtUtc"
+                          ShownFrom="report?.FromDate" ShownTo="report?.ToDate"
+                          OnReset="ResetAsync" ActiveCount="ActiveFilterCount">
         <NocturneSelect Id="vsg-route" Class="nsel-block" TValue="string"
                         Options="RouteFilterOptions" @bind-Value="selectedRouteCode"
                         OnChanged="LoadAsync" AriaLabel="Filter by route"
@@ -72,7 +75,7 @@
         <NocturneSelect Id="vsg-grain" Class="nsel-block" TValue="string"
                         Options="GranularityOptions" @bind-Value="selectedGranularity"
                         OnChanged="LoadAsync" AriaLabel="Bucket size" />
-    </VanReportPeriodBar>
+    </VanReportPeriodSheet>
 
     @if (loadError is not null)
     {
@@ -101,7 +104,7 @@
     {
         var summary = report.Summary;
 
-        <div class="vsg-kpis">
+        <div class="vsg-kpis nmb-stats">
             <div class="vsg-kpi">
                 <div class="vsg-kpi-value">@Count(summary.RosterSize)</div>
                 <div class="vsg-kpi-label">Shops on the books</div>
@@ -139,20 +142,9 @@
             </div>
         </div>
 
-        @if (!report.Quality.IsClean || report.Quality.RosterIsLive)
-        {
-            <div class="vsg-caveats">
-                <div class="vsg-caveats-head">What this period could not answer</div>
-                <ul class="vsg-caveats-list">
-                    @foreach (var caveat in report.Quality.Caveats)
-                    {
-                        <li>@caveat</li>
-                    }
-                </ul>
-            </div>
-        }
+        <VanReportCaveats Items="report.Quality.Caveats" />
 
-        <div class="vsg-sections">
+        <div class="vsg-sections nmb-chips">
             @foreach (var option in Sections)
             {
                 <button type="button"
@@ -173,7 +165,7 @@
                 total miss.
             </p>
             <div class="vs-table-wrap">
-                <table class="vs-table">
+                <table class="vs-table nmb-list nmb-figures">
                     <thead>
                         <tr>
                             <th>Period</th>
@@ -190,21 +182,21 @@
                         @foreach (var point in report.Trend)
                         {
                             <tr>
-                                <td>
+                                <td class="nmb-title">
                                     @point.Label
                                     @if (point.IsPartial)
                                     {
                                         <span class="vs-chip vs-chip-quiet vsg-inline-chip">part period</span>
                                     }
                                 </td>
-                                <td class="vs-num">@point.RepsTrading.ToString("N0")</td>
-                                <td class="vs-num">@Count(point.PlannedCalls)</td>
-                                <td class="vs-num">@Count(point.Calls)</td>
-                                <td class="vs-num">@point.ProductiveCalls.ToString("N0")</td>
-                                <td class="vs-num @(point.CallComplianceRate is null ? "vs-metric-none" : null)">
+                                <td class="vs-num nmb-kv" data-label="Reps">@point.RepsTrading.ToString("N0")</td>
+                                <td class="vs-num nmb-kv" data-label="Planned">@Count(point.PlannedCalls)</td>
+                                <td class="vs-num nmb-kv" data-label="Called">@Count(point.Calls)</td>
+                                <td class="vs-num nmb-kv" data-label="Bought">@point.ProductiveCalls.ToString("N0")</td>
+                                <td class="vs-num @(point.CallComplianceRate is null ? "vs-metric-none" : null) nmb-kv" data-label="Compliance">
                                     @Rate(point.CallComplianceRate)
                                 </td>
-                                <td class="vs-num @(point.ProductiveCallRate is null ? "vs-metric-none" : null)">
+                                <td class="vs-num @(point.ProductiveCallRate is null ? "vs-metric-none" : null) nmb-kv" data-label="Strike rate">
                                     @Rate(point.ProductiveCallRate)
                                     @if (point.ProductiveCallRate is { } strike)
                                     {
@@ -213,7 +205,7 @@
                                         </span>
                                     }
                                 </td>
-                                <td class="vs-num">@point.OutletsBought.ToString("N0")</td>
+                                <td class="vs-num nmb-kv" data-label="Shops bought">@point.OutletsBought.ToString("N0")</td>
                             </tr>
                         }
                     </tbody>
@@ -222,7 +214,7 @@
 
             <h3 class="vsg-heading">By rep</h3>
             <div class="vs-table-wrap">
-                <table class="vs-table">
+                <table class="vs-table nmb-list nmb-figures">
                     <thead>
                         <tr>
                             <th>Rep</th>
@@ -242,11 +234,11 @@
                         {
                             var efficiency = rep.EfficiencyByCurrency.FirstOrDefault();
                             <tr class="@(rep.OutletsAttributable ? null : "vsg-unattributable")">
-                                <td>
+                                <td class="nmb-title">
                                     <a class="vrb-link" href="@VanReportLinks.Compliance(report.FromDate, report.ToDate, rep: rep.UserId)"
                                        title="This rep's days in Departure Compliance">@rep.DisplayName</a>
                                 </td>
-                                <td>
+                                <td class="nmb-kv" data-label="Account">
                                     @(rep.VanAccountCode ?? "—")
                                     @if (!rep.OutletsAttributable)
                                     {
@@ -254,18 +246,18 @@
                                         <span class="vs-chip vs-chip-neutral vsg-inline-chip">no shop codes</span>
                                     }
                                 </td>
-                                <td class="vs-num">@Count(rep.RosterSize)</td>
-                                <td class="vs-num">@Count(rep.OutletsVisited)</td>
-                                <td class="vs-num @(rep.RosterCoverageRate is null ? "vs-metric-none" : null)">
+                                <td class="vs-num nmb-kv" data-label="Roster">@Count(rep.RosterSize)</td>
+                                <td class="vs-num nmb-kv" data-label="Reached">@Count(rep.OutletsVisited)</td>
+                                <td class="vs-num @(rep.RosterCoverageRate is null ? "vs-metric-none" : null) nmb-kv" data-label="Coverage">
                                     @Rate(rep.RosterCoverageRate)
                                 </td>
-                                <td class="vs-num @(rep.StrikeRate is null ? "vs-metric-none" : null)">
+                                <td class="vs-num @(rep.StrikeRate is null ? "vs-metric-none" : null) nmb-kv" data-label="Strike rate">
                                     @Rate(rep.StrikeRate)
                                 </td>
-                                <td class="vs-num">@Count(rep.OutletsBought)</td>
-                                <td class="vs-num">@Count(rep.OutletsUncovered)</td>
-                                <td class="vs-num">@Count(rep.KilometresTravelled)</td>
-                                <td class="vs-num">
+                                <td class="vs-num nmb-kv" data-label="Bought">@Count(rep.OutletsBought)</td>
+                                <td class="vs-num nmb-kv" data-label="Missed">@Count(rep.OutletsUncovered)</td>
+                                <td class="vs-num nmb-kv" data-label="Km">@Count(rep.KilometresTravelled)</td>
+                                <td class="vs-num nmb-kv" data-label="Per km">
                                     @(efficiency?.GrossPerKilometre is { } perKm
                                         ? $"{efficiency.Currency} {perKm:N2}"
                                         : "—")
@@ -295,7 +287,7 @@
             else
             {
                 <div class="vs-table-wrap">
-                    <table class="vs-table">
+                    <table class="vs-table nmb-list nmb-figures">
                         <thead>
                             <tr>
                                 <th>Shop</th>
@@ -312,7 +304,7 @@
                             @foreach (var outlet in report.UncoveredOutlets)
                             {
                                 <tr>
-                                    <td>
+                                    <td class="nmb-title">
                                         @if (outlet.RouteCustomerId is { } shopId)
                                         {
                                             <a class="vrb-link" href="@VanReportLinks.RouteCustomer(shopId, report.FromDate, report.ToDate)"
@@ -324,12 +316,12 @@
                                         }
                                         <span class="vsg-sub">@outlet.OutletCode</span>
                                     </td>
-                                    <td>@outlet.VanAccountCode</td>
-                                    <td>
+                                    <td class="nmb-kv" data-label="Account">@outlet.VanAccountCode</td>
+                                    <td class="nmb-state">
                                         <span class="vs-chip @GapTone(outlet.Gap) vsg-inline-chip">@outlet.GapLabel</span>
                                     </td>
-                                    <td>@Date(outlet.LastVisitedOn)</td>
-                                    <td>
+                                    <td class="nmb-kv" data-label="Last called on">@Date(outlet.LastVisitedOn)</td>
+                                    <td class="nmb-kv" data-label="Last bought">
                                         @if (outlet.HasNeverBought)
                                         {
                                             @* Never bought and long lapsed are different conversations. *@
@@ -340,9 +332,9 @@
                                             @Date(outlet.LastPurchaseOn)
                                         }
                                     </td>
-                                    <td class="vs-num">@Count(outlet.DaysSinceLastPurchase)</td>
-                                    <td>@(outlet.Phone ?? "—")</td>
-                                    <td>@(outlet.OwningReps.Count == 0 ? "—" : string.Join(", ", outlet.OwningReps))</td>
+                                    <td class="vs-num nmb-kv" data-label="Days">@Count(outlet.DaysSinceLastPurchase)</td>
+                                    <td class="nmb-kv" data-label="Phone">@(outlet.Phone ?? "—")</td>
+                                    <td class="nmb-kv" data-label="Who could have called">@(outlet.OwningReps.Count == 0 ? "—" : string.Join(", ", outlet.OwningReps))</td>
                                 </tr>
                             }
                         </tbody>
@@ -360,7 +352,7 @@
                 fault in the arithmetic is visible rather than buried.
             </p>
             <div class="vs-table-wrap">
-                <table class="vs-table">
+                <table class="vs-table nmb-list nmb-figures">
                     <thead>
                         <tr>
                             <th>Period</th>
@@ -378,7 +370,7 @@
                         @foreach (var point in report.Churn)
                         {
                             <tr class="@(point.IsCensored ? "vsg-censored" : null)">
-                                <td>
+                                <td class="nmb-title">
                                     @point.Label
                                     @if (point.IsCensored)
                                     {
@@ -393,18 +385,18 @@
                                         </span>
                                     }
                                 </td>
-                                <td class="vs-num">@point.OpeningActiveOutlets.ToString("N0")</td>
-                                <td class="vs-num vsg-good">+@point.NewOutlets.ToString("N0")</td>
-                                <td class="vs-num vsg-good">+@point.ReactivatedOutlets.ToString("N0")</td>
-                                <td class="vs-num vsg-bad">−@point.LapsedOutlets.ToString("N0")</td>
-                                <td class="vs-num">@point.ClosingActiveOutlets.ToString("N0")</td>
-                                <td class="vs-num @(point.NetMovement < 0 ? "vsg-bad" : null)">
+                                <td class="vs-num nmb-kv" data-label="Opening">@point.OpeningActiveOutlets.ToString("N0")</td>
+                                <td class="vs-num vsg-good nmb-kv" data-label="New">+@point.NewOutlets.ToString("N0")</td>
+                                <td class="vs-num vsg-good nmb-kv" data-label="Returned">+@point.ReactivatedOutlets.ToString("N0")</td>
+                                <td class="vs-num vsg-bad nmb-kv" data-label="Lapsed">−@point.LapsedOutlets.ToString("N0")</td>
+                                <td class="vs-num nmb-kv" data-label="Closing">@point.ClosingActiveOutlets.ToString("N0")</td>
+                                <td class="vs-num @(point.NetMovement < 0 ? "vsg-bad" : null) nmb-kv" data-label="Net">
                                     @(point.NetMovement > 0 ? "+" : "")@point.NetMovement.ToString("N0")
                                 </td>
-                                <td class="vs-num @(point.ChurnRate is null ? "vs-metric-none" : null)">
+                                <td class="vs-num @(point.ChurnRate is null ? "vs-metric-none" : null) nmb-kv" data-label="Churn">
                                     @Rate(point.ChurnRate)
                                 </td>
-                                <td>@MoneyList(point.TotalsByCurrency)</td>
+                                <td class="nmb-figure">@MoneyList(point.TotalsByCurrency)</td>
                             </tr>
                         }
                     </tbody>
@@ -427,7 +419,7 @@
             else
             {
                 <div class="vs-table-wrap">
-                    <table class="vs-table">
+                    <table class="vs-table nmb-list nmb-figures">
                         <thead>
                             <tr>
                                 <th>Shop</th>
@@ -445,7 +437,7 @@
                             @foreach (var outlet in report.LapsedOutlets)
                             {
                                 <tr class="@(outlet.StillOnRoster ? null : "vsg-off-roster")">
-                                    <td>
+                                    <td class="nmb-title">
                                         @if (outlet.RouteCustomerId is { } shopId)
                                         {
                                             <a class="vrb-link" href="@VanReportLinks.RouteCustomer(shopId, report.FromDate, report.ToDate)"
@@ -462,14 +454,14 @@
                                             <span class="vs-chip vs-chip-quiet vsg-inline-chip">off the roster</span>
                                         }
                                     </td>
-                                    <td>@outlet.LastPurchaseOn.ToString("dd MMM yyyy")</td>
-                                    <td class="vs-num">@outlet.DaysSinceLastPurchase.ToString("N0")</td>
-                                    <td class="vs-num">@outlet.PriorPurchaseDayCount.ToString("N0")</td>
-                                    <td>@MoneyList(outlet.LastPurchaseByCurrency)</td>
-                                    <td>@MoneyList(outlet.PriorTotalsByCurrency)</td>
-                                    <td>@(outlet.LastSoldByRep ?? "—")</td>
-                                    <td>@(outlet.LastRouteCode ?? "—")</td>
-                                    <td>@(outlet.Phone ?? "—")</td>
+                                    <td class="nmb-kv" data-label="Last bought">@outlet.LastPurchaseOn.ToString("dd MMM yyyy")</td>
+                                    <td class="vs-num nmb-kv" data-label="Days ago">@outlet.DaysSinceLastPurchase.ToString("N0")</td>
+                                    <td class="vs-num nmb-kv" data-label="Buying days">@outlet.PriorPurchaseDayCount.ToString("N0")</td>
+                                    <td class="nmb-kv" data-label="Last drop">@MoneyList(outlet.LastPurchaseByCurrency)</td>
+                                    <td class="nmb-figure">@MoneyList(outlet.PriorTotalsByCurrency)</td>
+                                    <td class="nmb-kv" data-label="Sold by">@(outlet.LastSoldByRep ?? "—")</td>
+                                    <td class="nmb-kv" data-label="Route">@(outlet.LastRouteCode ?? "—")</td>
+                                    <td class="nmb-kv" data-label="Phone">@(outlet.Phone ?? "—")</td>
                                 </tr>
                             }
                         </tbody>
@@ -486,7 +478,7 @@
                 attribution is mostly missing would otherwise read as one with a very short tail.
             </p>
             <div class="vs-table-wrap">
-                <table class="vs-table">
+                <table class="vs-table nmb-list nmb-figures">
                     <thead>
                         <tr>
                             <th>Route</th>
@@ -505,21 +497,21 @@
                         {
                             var top = row.TopOutlets.FirstOrDefault();
                             <tr class="@(row.HasRouteDay ? null : "vsg-off-roster")">
-                                <td>@row.DisplayRoute</td>
-                                <td>@row.Currency</td>
-                                <td class="vs-num">@row.OutletCount.ToString("N0")</td>
-                                <td class="vs-num">
+                                <td class="nmb-title">@row.DisplayRoute</td>
+                                <td class="nmb-kv" data-label="Currency">@row.Currency</td>
+                                <td class="vs-num nmb-kv" data-label="Shops">@row.OutletCount.ToString("N0")</td>
+                                <td class="vs-num nmb-kv" data-label="Half the takings">
                                     @(row.OutletsForHalfOfGross is { } half
                                         ? $"{half:N0} shop{(half == 1 ? "" : "s")}"
                                         : "—")
                                 </td>
-                                <td class="vs-num">@Percent(row.Top1SharePercent)</td>
-                                <td class="vs-num">@Percent(row.Top5SharePercent)</td>
-                                <td class="vs-num">@Percent(row.Top10SharePercent)</td>
-                                <td class="vs-num @(row.UnattributedSharePercent > 5 ? "vsg-bad" : null)">
+                                <td class="vs-num nmb-kv" data-label="Top shop">@Percent(row.Top1SharePercent)</td>
+                                <td class="vs-num nmb-kv" data-label="Top 5">@Percent(row.Top5SharePercent)</td>
+                                <td class="vs-num nmb-kv" data-label="Top 10">@Percent(row.Top10SharePercent)</td>
+                                <td class="vs-num @(row.UnattributedSharePercent > 5 ? "vsg-bad" : null) nmb-kv" data-label="Unattributed">
                                     @Percent(row.UnattributedSharePercent)
                                 </td>
-                                <td>@(top?.DisplayName ?? "—")</td>
+                                <td class="nmb-kv" data-label="Largest shop">@(top?.DisplayName ?? "—")</td>
                             </tr>
                         }
                     </tbody>
@@ -535,7 +527,7 @@
                 add up.
             </p>
             <div class="vs-table-wrap">
-                <table class="vs-table">
+                <table class="vs-table nmb-list nmb-figures">
                     <thead>
                         <tr>
                             <th>Shop</th>
@@ -552,7 +544,7 @@
                         @foreach (var outlet in report.Outlets)
                         {
                             <tr>
-                                <td>
+                                <td class="nmb-title">
                                     @if (outlet.RouteCustomerId is { } shopId)
                                     {
                                         <a class="vrb-link" href="@VanReportLinks.RouteCustomer(shopId, report.FromDate, report.ToDate)"
@@ -568,17 +560,17 @@
                                         <span class="vs-chip vs-chip-good vsg-inline-chip">new</span>
                                     }
                                 </td>
-                                <td class="vs-num">@Count(outlet.VisitCount)</td>
-                                <td class="vs-num">@outlet.PurchaseDayCount.ToString("N0")</td>
-                                <td class="vs-num @(outlet.ConversionRate is null ? "vs-metric-none" : null)">
+                                <td class="vs-num nmb-kv" data-label="Called on">@Count(outlet.VisitCount)</td>
+                                <td class="vs-num nmb-kv" data-label="Bought on">@outlet.PurchaseDayCount.ToString("N0")</td>
+                                <td class="vs-num @(outlet.ConversionRate is null ? "vs-metric-none" : null) nmb-kv" data-label="Conversion">
                                     @Rate(outlet.ConversionRate)
                                 </td>
-                                <td class="vs-num">@outlet.DistinctItemCount.ToString("N0")</td>
-                                <td class="vs-num">@outlet.AverageItemsPerPurchase.ToString("N1")</td>
-                                <td class="vs-num">
+                                <td class="vs-num nmb-kv" data-label="Items">@outlet.DistinctItemCount.ToString("N0")</td>
+                                <td class="vs-num nmb-kv" data-label="Per drop">@outlet.AverageItemsPerPurchase.ToString("N1")</td>
+                                <td class="vs-num nmb-kv" data-label="Days between">
                                     @(outlet.AverageDaysBetweenPurchases is { } gap ? gap.ToString("N1") : "—")
                                 </td>
-                                <td>@MoneyList(outlet.TotalsByCurrency)</td>
+                                <td class="nmb-figure">@MoneyList(outlet.TotalsByCurrency)</td>
                             </tr>
                         }
                     </tbody>
@@ -597,7 +589,7 @@
                 too vague to place anyone.
             </p>
             <div class="vs-table-wrap">
-                <table class="vs-table">
+                <table class="vs-table nmb-list nmb-figures">
                     <thead>
                         <tr>
                             <th>Rep</th>
@@ -614,16 +606,16 @@
                         @foreach (var rep in report.LocationIntegrity.Reps)
                         {
                             <tr>
-                                <td>@rep.DisplayName</td>
-                                <td class="vs-num">@rep.CallCount.ToString("N0")</td>
-                                <td class="vs-num">@rep.CallsWithGpsFix.ToString("N0")</td>
-                                <td class="vs-num">@rep.CallsWithLastKnownFix.ToString("N0")</td>
-                                <td class="vs-num @(rep.CallsWithNoFix > 0 ? "vsg-bad" : null)">
+                                <td class="nmb-title">@rep.DisplayName</td>
+                                <td class="vs-num nmb-kv" data-label="Calls">@rep.CallCount.ToString("N0")</td>
+                                <td class="vs-num nmb-kv" data-label="Real fix">@rep.CallsWithGpsFix.ToString("N0")</td>
+                                <td class="vs-num nmb-kv" data-label="Remembered">@rep.CallsWithLastKnownFix.ToString("N0")</td>
+                                <td class="vs-num @(rep.CallsWithNoFix > 0 ? "vsg-bad" : null) nmb-kv" data-label="None">
                                     @rep.CallsWithNoFix.ToString("N0")
                                 </td>
-                                <td class="vs-num">@rep.CallsWithPoorAccuracy.ToString("N0")</td>
-                                <td class="vs-num">@rep.CallsCapturedOffline.ToString("N0")</td>
-                                <td class="vs-num @(rep.GpsFixRate is null ? "vs-metric-none" : null)">
+                                <td class="vs-num nmb-kv" data-label="Too vague">@rep.CallsWithPoorAccuracy.ToString("N0")</td>
+                                <td class="vs-num nmb-kv" data-label="Queued offline">@rep.CallsCapturedOffline.ToString("N0")</td>
+                                <td class="vs-num @(rep.GpsFixRate is null ? "vs-metric-none" : null) nmb-kv" data-label="Fix rate">
                                     @Rate(rep.GpsFixRate)
                                     @if (rep.GpsFixRate is { } fix)
                                     {
@@ -667,8 +659,10 @@
     private DateTime? fromDate;
     private DateTime? toDate;
     private string? selectedRouteCode;
-    private string selectedLapseDays = "90";
-    private string selectedGranularity = nameof(VanSalesCoverageGranularity.Month);
+    private const string DefaultLapseDays = "90";
+    private const string DefaultGranularity = nameof(VanSalesCoverageGranularity.Month);
+    private string selectedLapseDays = DefaultLapseDays;
+    private string selectedGranularity = DefaultGranularity;
     private string activeSection = SectionRates;
 
     private bool isLoading;
@@ -737,6 +731,18 @@
         routes = await VanSalesReportService.GetRoutesAsync(includeInactive: true);
 
         await LoadAsync();
+    }
+
+    private int ActiveFilterCount =>
+        (string.IsNullOrWhiteSpace(selectedRouteCode) ? 0 : 1) + (selectedLapseDays == DefaultLapseDays ? 0 : 1) + (selectedGranularity == DefaultGranularity ? 0 : 1);
+
+    private Task ResetAsync()
+    {
+        (fromDate, toDate) = VanReportPeriod.LastDays(RecentDays[0], VanReportPeriod.TodayCat);
+        selectedRouteCode = null;
+        selectedLapseDays = DefaultLapseDays;
+        selectedGranularity = DefaultGranularity;
+        return LoadAsync();
     }
 
     private async Task LoadAsync()
@@ -845,7 +851,7 @@
     private static string MoneyList(List<VanSalesMoney> totals) =>
         totals.Count == 0
             ? "—"
-            : string.Join(", ", totals.Select(total => $"{total.Currency} {total.Gross:N2}"));
+            : string.Join(", ", totals.Select(total => $"{total.Currency}\u00a0{total.Gross:N2}"));
 
     private static string Meter(double rate) =>
         Math.Clamp(rate * 100, 0, 100).ToString("F1", CultureInfo.InvariantCulture);

@@ -37,35 +37,38 @@
      worked are the office's to say, and are entered on the day's own row.
      Everything else is counted from the handsets and the invoices. *@
 
-<div class="vs vsk">
+<div class="vs vsk nmb-page">
 
     <div class="vs-head vsk-head">
         <div>
-            <div class="vsk-crumb">Van sales / Reports</div>
+            <div class="vsk-crumb nmb-wide">Van sales / Reports</div>
             <h2 class="vs-title">Daily truck report</h2>
-            <p class="vs-subtitle">
+            <p class="vs-subtitle nmb-wide">
                 Each truck's month against its target, day by day. Sales are US dollars with VAT, counted
                 from the invoices; takings in other currencies are shown beside them, not added in. Fuel,
                 account sales and the area worked are entered here by the office.
             </p>
         </div>
         <div class="vs-actions">
-            <a class="vs-btn" href="@VanReportLinks.Management(report?.FromDate ?? fromDate ?? VanReportPeriod.TodayCat, report?.ToDate ?? toDate ?? VanReportPeriod.TodayCat)">
-                <i class="ph ph-presentation-chart" aria-hidden="true"></i>
-                Management report
-            </a>
-            <button type="button" class="vs-btn" id="vsk-export" @onclick="ExportAsync" disabled="@(isLoading || isExporting || report is null)">
-                <i class="ph ph-download-simple" aria-hidden="true"></i>
-                @(isExporting ? "Exporting…" : "Export")
-            </button>
+            <div class="nmb-actionbar">
+                <a class="vs-btn" href="@VanReportLinks.Management(report?.FromDate ?? fromDate ?? VanReportPeriod.TodayCat, report?.ToDate ?? toDate ?? VanReportPeriod.TodayCat)">
+                    <i class="ph ph-presentation-chart" aria-hidden="true"></i>
+                    Management report
+                </a>
+                <button type="button" class="vs-btn" id="vsk-export" @onclick="ExportAsync" disabled="@(isLoading || isExporting || report is null)">
+                    <i class="ph ph-download-simple" aria-hidden="true"></i>
+                    @(isExporting ? "Exporting…" : "Export")
+                </button>
+            </div>
         </div>
     </div>
 
     @* Whole months: the period's target is built on all of a month's working days, so "this month"
        here is the calendar month, with the days still to come left unjudged. *@
-    <VanReportPeriodBar IdPrefix="vsk" @bind-From="fromDate" @bind-To="toDate" WholeMonths="true"
-                        OnRun="LoadAsync" Loading="isLoading" ReadAtUtc="report?.GeneratedAtUtc"
-                        ShownFrom="report?.FromDate" ShownTo="report?.ToDate" />
+    <VanReportPeriodSheet IdPrefix="vsk" @bind-From="fromDate" @bind-To="toDate" WholeMonths="true"
+                          OnRun="LoadAsync" Loading="isLoading" ReadAtUtc="report?.GeneratedAtUtc"
+                          ShownFrom="report?.FromDate" ShownTo="report?.ToDate"
+                          OnReset="ResetAsync" />
 
     @if (error is not null)
     {
@@ -173,7 +176,7 @@
             </div>
         </section>
 
-        <div class="vsk-checks" role="group" aria-label="Truck-days to look at">
+        <div class="vsk-checks nmb-chips" role="group" aria-label="Truck-days to look at">
             <span class="vsk-checks-label">Truck-days to look at</span>
             <button type="button" class="vsk-chip @(filter is null ? "vsk-chip-on" : "")" aria-pressed="@Aria(filter is null)"
                     @onclick="() => ToggleFilter(null)">
@@ -301,8 +304,8 @@
                                 }
                             </span>
 
-                            <span class="vs-right vsc-num">@Money(truck.BalanceToTarget)</span>
-                            <span class="vs-right vsc-num @(truck.PlanIsWholeList ? "vsk-on-list" : "")" title="@CcrTitle(truck)">
+                            <span class="vs-right vsc-num nmb-cell" data-label="Balance">@Money(truck.BalanceToTarget)</span>
+                            <span class="vs-right vsc-num @(truck.PlanIsWholeList ? "vsk-on-list" : "") nmb-cell" data-label="CCR" title="@CcrTitle(truck)">
                                 @Percent(truck.CallComplianceRate)
                                 @if (truck.PlanIsWholeList)
                                 {
@@ -313,18 +316,18 @@
                                     <span class="vsc-sub">@truck.DaysOnWholeList no round</span>
                                 }
                             </span>
-                            <span class="vs-right vsc-num">
+                            <span class="vs-right vsc-num nmb-cell" data-label="PCR">
                                 @Percent(truck.ProductiveCallRate)
                                 <span class="vsc-sub">@truck.ProductiveCalls.ToString("N0") of @truck.CustomersVisited.ToString("N0")</span>
                             </span>
-                            <span class="vs-right vsc-num">
+                            <span class="vs-right vsc-num nmb-cell" data-label="Km">
                                 @(truck.Kilometres > 0 ? truck.Kilometres.ToString("N0") : "—")
                                 <span class="vsc-sub">
                                     @(truck.KilometresPerLitre is { } truckPerLitre ? $"{truckPerLitre:N2} km/L"
                                       : truck.FuelLitres > 0 ? $"{truck.FuelLitres:N0} L" : "no fuel")
                                 </span>
                             </span>
-                            <span class="vs-right vsc-num">@(truck.AccountSales > 0 ? Money(truck.AccountSales) : "—")</span>
+                            <span class="vs-right vsc-num nmb-cell" data-label="Account sales">@(truck.AccountSales > 0 ? Money(truck.AccountSales) : "—")</span>
                             <span class="vsc-caret @(isOpen ? "vsc-caret-on" : "")" aria-hidden="true">
                                 <i class="ph ph-caret-right"></i>
                             </span>
@@ -388,16 +391,16 @@
                                         }
                                     </span>
                                     <span class="vsc-num">@Times(day)</span>
-                                    <span class="vs-right vsc-num">@(day.CustomersVisited > 0 ? day.CustomersVisited.ToString("N0") : "—")</span>
-                                    <span class="vs-right vsc-num @(day.PlanIsWholeList ? "vsk-on-list" : "")" title="@CcrTitle(day)">
+                                    <span class="vs-right vsc-num nmb-cell" data-label="Visited">@(day.CustomersVisited > 0 ? day.CustomersVisited.ToString("N0") : "—")</span>
+                                    <span class="vs-right vsc-num @(day.PlanIsWholeList ? "vsk-on-list" : "") nmb-cell" data-label="CCR" title="@CcrTitle(day)">
                                         @Percent(day.CallComplianceRate)
                                         @if (day.PlannedCustomers is > 0)
                                         {
                                             <span class="vsc-sub">@day.PlannedCallsMade/@day.PlannedCustomers@(day.PlanIsWholeList ? " list" : "")</span>
                                         }
                                     </span>
-                                    <span class="vs-right vsc-num">@(day.ProductiveCalls > 0 ? day.ProductiveCalls.ToString("N0") : "—")</span>
-                                    <span class="vs-right vsc-num">@Percent(day.ProductiveCallRate)</span>
+                                    <span class="vs-right vsc-num nmb-cell" data-label="Bought">@(day.ProductiveCalls > 0 ? day.ProductiveCalls.ToString("N0") : "—")</span>
+                                    <span class="vs-right vsc-num nmb-cell" data-label="PCR">@Percent(day.ProductiveCallRate)</span>
                                     <span class="vs-right vsc-strong">
                                         @(day.SalesCount > 0 ? Money(day.Sales) : "—")
                                         @if (Versus(day) is { } versus)
@@ -413,12 +416,12 @@
                                             <span class="vsc-sub">+ @OtherMoney(day.OtherCurrencyCodes, dayOther)</span>
                                         }
                                     </span>
-                                    <span class="vs-right vsc-num">@(day.Ecocash > 0 ? Money(day.Ecocash) : "—")</span>
-                                    <span class="vs-right vsc-num">@(day.AccountSales is { } account ? Money(account) : "—")</span>
-                                    <span class="vs-right vsc-num @Ink(day.MileageNeedsReview)" title="@OdometerTitle(day)">
+                                    <span class="vs-right vsc-num nmb-cell" data-label="Ecocash">@(day.Ecocash > 0 ? Money(day.Ecocash) : "—")</span>
+                                    <span class="vs-right vsc-num nmb-cell" data-label="Account">@(day.AccountSales is { } account ? Money(account) : "—")</span>
+                                    <span class="vs-right vsc-num @Ink(day.MileageNeedsReview) nmb-cell" data-label="Km" title="@OdometerTitle(day)">
                                         @(day.Kilometres is { } km ? km.ToString("N0") : day.MileageNeedsReview ? "check" : "—")
                                     </span>
-                                    <span class="vs-right vsc-num">@(day.FuelLitres is { } litres ? $"{litres:0.##} L" : "—")</span>
+                                    <span class="vs-right vsc-num nmb-cell" data-label="Fuel">@(day.FuelLitres is { } litres ? $"{litres:0.##} L" : "—")</span>
                                     <span class="vs-right">
                                         <AuthorizeView Roles="Admin">
                                             <Authorized>
@@ -489,11 +492,11 @@
                         <span class="vsk-of-sm"> of @Money(total.PeriodTarget)</span>
                     }
                 </span>
-                <span class="vs-right vsc-strong">@Money(total.BalanceToTarget)</span>
-                <span class="vs-right vsc-strong">@Percent(total.CallComplianceRate)</span>
-                <span class="vs-right vsc-strong">@Percent(total.ProductiveCallRate)</span>
-                <span class="vs-right vsc-strong">@(total.Kilometres > 0 ? total.Kilometres.ToString("N0") : "—")</span>
-                <span class="vs-right vsc-strong">@(total.AccountSales > 0 ? Money(total.AccountSales) : "—")</span>
+                <span class="vs-right vsc-strong nmb-cell" data-label="Balance">@Money(total.BalanceToTarget)</span>
+                <span class="vs-right vsc-strong nmb-cell" data-label="CCR">@Percent(total.CallComplianceRate)</span>
+                <span class="vs-right vsc-strong nmb-cell" data-label="PCR">@Percent(total.ProductiveCallRate)</span>
+                <span class="vs-right vsc-strong nmb-cell" data-label="Km">@(total.Kilometres > 0 ? total.Kilometres.ToString("N0") : "—")</span>
+                <span class="vs-right vsc-strong nmb-cell" data-label="Account sales">@(total.AccountSales > 0 ? Money(total.AccountSales) : "—")</span>
                 <span></span>
             </div>
         </div>
