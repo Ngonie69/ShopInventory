@@ -4,7 +4,7 @@
    before VAT, so it is never a share of the takings), and where only part of a row is costed, how much —
    by sales when the row counts them, else by value. Styled by gross-profit.css. *@
 
-<td class="@NumClass gpx-num">
+<td data-label="@(PhoneLabels ? "Gross profit" : null)" class="@NumClass @(PhoneLabels ? "nmb-kv" : null) gpx-num">
     @if (GrossProfit is { } gp)
     {
         <span class="gpx-value @GrossProfitFormat.Tone(gp)">@GrossProfitFormat.Money(gp)</span>
@@ -18,7 +18,7 @@
         <span class="gpx-none" title="None of these sales has reached SAP yet, so there is no booked cost to measure against.">not in SAP yet</span>
     }
 </td>
-<td class="@NumClass gpx-num">
+<td data-label="@(PhoneLabels ? "Margin" : null)" class="@NumClass @(PhoneLabels ? "nmb-kv" : null) gpx-num">
     @if (MarginPercent is { } margin)
     {
         <span class="gpx-tag @GrossProfitFormat.Tone(margin)">
@@ -56,6 +56,9 @@
 
     /// <summary>The page's own numeric-cell class, so the cells line up with the rest of its table.</summary>
     [Parameter] public string NumClass { get; set; } = "ops-num";
+
+    /// <summary>Set where the table folds into a list on a phone, so each cell says what it is there.</summary>
+    [Parameter] public bool PhoneLabels { get; set; }
 
     private string? PartNote => GrossProfitFormat.Base(
         MeasuredOn,

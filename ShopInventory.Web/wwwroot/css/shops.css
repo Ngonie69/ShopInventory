@@ -1017,3 +1017,254 @@
         font-size: 16px;
     }
 }
+
+/* ── Phone ───────────────────────────────────────────────────────────────────
+   For a page that has opted in with nmb-page, and a dialog with nmb-overlay. The
+   shared pieces are in nocturne-mobile.css (nmb-, nfs-, nmt-); this is what the
+   shell itself needs beside them. The vending pages wear it too, and
+   derive_daily_payments_css.py renames it on to daily payments.
+   ────────────────────────────────────────────────────────────────────────── */
+@media (max-width: 699.98px) {
+
+    /* The title and the lesser actions on one line; the main one is pinned. */
+    .shop.nmb-page .shop-header {
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 10px;
+        min-height: 44px;
+    }
+
+    .shop.nmb-page .shop-header-left {
+        flex: 1 1 auto;
+    }
+
+    .shop.nmb-page .shop-header :is(.shop-crumb, .shop-subtitle) {
+        display: none;
+    }
+
+    /* app.css sizes every h2 on a phone with !important. */
+    .shop.nmb-page h2.shop-title {
+        margin: 0;
+        font-size: 22px !important;
+        font-weight: 600;
+        line-height: 1.3;
+    }
+
+    .shop.nmb-page .shop-header-actions {
+        flex: none;
+        flex-wrap: nowrap;
+        width: auto;
+        gap: 8px;
+    }
+
+    .shop.nmb-page .shop-header-actions .shop-btn {
+        flex: none;
+    }
+
+    .shop.nmb-page .shop-btn {
+        height: auto;
+        padding-inline: 14px;
+    }
+
+    .shop.nmb-page .shop-btn-ghost {
+        border-color: var(--noct-field-edge);
+    }
+
+    .shop.nmb-page .shop-btn > i {
+        font-size: 16px;
+    }
+
+    .shop.nmb-page :is(.shop-alert, .shop-form-hint) {
+        font-size: 13.5px;
+    }
+
+    .shop.nmb-page .shop-chip {
+        font-size: 12px;
+    }
+
+    /* The filters: what is searched for over the whole width, then each choice
+       with its answers sharing the row evenly. */
+    .shop.nmb-page .shop-filter-bar {
+        gap: 10px;
+    }
+
+    .shop.nmb-page .shop-search-box {
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+
+    .shop.nmb-page .shop-search-box input {
+        min-height: 44px;
+        padding-left: 38px;
+        border-color: var(--noct-field-edge);
+        border-radius: var(--shop-r-md);
+        background: var(--shop-surface);
+        font-size: 16px;
+    }
+
+    .shop.nmb-page .shop-search-box i {
+        font-size: 15px;
+    }
+
+    .shop.nmb-page .shop-seg,
+    .shop-overlay.nmb-overlay .shop-seg {
+        display: flex;
+        flex: 1 1 100%;
+        max-width: 100%;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .shop.nmb-page .shop-seg-btn,
+    .shop-overlay.nmb-overlay .shop-seg-btn {
+        flex: 1 0 auto;
+        height: auto;
+        min-height: 40px;
+        padding: 0 10px;
+        font-size: 14px;
+    }
+
+    .shop.nmb-page .shop-seg-count {
+        margin-left: 5px;
+    }
+
+    .shop.nmb-page .shop-result {
+        flex: 1 1 100%;
+        margin: 0;
+        font-size: 13px;
+    }
+
+    .shop.nmb-page :is(.shop-empty, .shop-loading) {
+        padding: 44px 20px;
+    }
+
+    /* A menu inside a list's card would be cut off by the card. */
+    .shop.nmb-page .shop-table-wrap {
+        overflow: visible;
+    }
+
+    /* A shop's name is written out: it is how one is told from the next. */
+    .shop.nmb-page table.shop-table.nmb-list.nmb-list > tbody > tr > .nmb-title:has(.shop-cell-shop) {
+        white-space: normal;
+        line-height: 1.35;
+    }
+
+    .shop.nmb-page .nmb-list .shop-code {
+        font-size: 12px;
+    }
+
+    .shop.nmb-page .shop-table.nmb-list > tbody > tr:hover > td {
+        background: none;
+    }
+
+    /* A dialog that asks one thing keeps its card. One that is filled in takes the
+       screen: the middle scrolls, and its buttons stay under the thumb. */
+    .shop-overlay.nmb-overlay {
+        padding: 16px;
+    }
+
+    .shop-overlay.nmb-overlay:has(> .nmb-drawer) {
+        padding: 0;
+        overflow: hidden;
+    }
+
+    .shop-overlay.nmb-overlay > .shop-modal.nmb-drawer {
+        margin: 0;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+    }
+
+    .shop-overlay.nmb-overlay .shop-modal-header {
+        gap: 8px;
+        padding: 4px 4px 4px 16px;
+    }
+
+    .shop-overlay.nmb-overlay .shop-modal-header h2 {
+        font-size: 17px !important;
+        font-weight: 600;
+    }
+
+    .shop-overlay.nmb-overlay .shop-modal-close {
+        width: 44px;
+        height: 44px;
+        font-size: 16px;
+    }
+
+    .shop-overlay.nmb-overlay .shop-modal-body {
+        gap: 16px;
+        padding: 16px;
+    }
+
+    .shop-overlay.nmb-overlay > .nmb-drawer > .shop-modal-body {
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    .shop-overlay.nmb-overlay .shop-modal-footer {
+        gap: 10px;
+        padding: 12px 16px;
+    }
+
+    .shop-overlay.nmb-overlay > .nmb-drawer > .shop-modal-footer {
+        padding-bottom: calc(12px + env(safe-area-inset-bottom));
+        background: var(--shop-surface);
+    }
+
+    .shop-overlay.nmb-overlay .shop-modal-footer .shop-btn {
+        flex: 1 1 0;
+        height: auto;
+        min-height: 48px;
+        padding-inline: 10px;
+    }
+
+    .shop-overlay.nmb-overlay .shop-modal-footer .shop-btn:is(.shop-btn-primary, .shop-btn-danger) {
+        flex-grow: 2;
+    }
+
+    .shop-overlay.nmb-overlay .shop-modal-footer .shop-btn-primary {
+        border-color: transparent;
+        background: var(--noct-box);
+        color: var(--noct-on-box);
+        font-weight: 600;
+    }
+
+    .shop-overlay.nmb-overlay .shop-btn-ghost {
+        border-color: var(--noct-field-edge);
+    }
+
+    .shop-overlay.nmb-overlay .shop-form-field > label {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--shop-mute-2);
+    }
+
+    .shop-overlay.nmb-overlay :is(.shop-form-hint, .shop-form-note, .shop-alert) {
+        font-size: 13.5px;
+    }
+
+    /* In the flow, so the form grows; hung off its field it would be cut off by the
+       form's own scroll. */
+    .shop-overlay.nmb-overlay .nmb-drawer :is(.npick, .nsel) {
+        display: flex;
+        flex-wrap: wrap;
+    }
+
+    .shop-overlay.nmb-overlay .nmb-drawer .npick .npick-btn,
+    .shop-overlay.nmb-overlay .nmb-drawer .nsel .nsel-btn {
+        flex: 1 0 100%;
+        min-height: 44px;
+        font-size: 16px;
+    }
+
+    .shop-overlay.nmb-overlay .nmb-drawer .npick .npick-menu.npick-menu,
+    .shop-overlay.nmb-overlay .nmb-drawer .nsel .nsel-menu.nsel-menu {
+        position: relative;
+        inset: auto;
+        width: 100%;
+        max-width: none;
+        margin-top: 6px;
+        animation: none;
+    }
+}

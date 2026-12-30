@@ -13,7 +13,7 @@
    Carried by wwwroot/css/daily-payments.css, which is shops.css renamed to `dpy-` plus a page
    footer. See scripts/derive_daily_payments_css.py. *@
 
-<div class="dpy">
+<div class="dpy nmb-page nmb-titled">
 
     <div class="dpy-header">
         <div class="dpy-header-left">
@@ -34,14 +34,16 @@
             </div>
         </div>
         <div class="dpy-header-actions">
-            <button type="button" class="dpy-btn dpy-btn-ghost" @onclick="ReloadAsync" disabled="@isLoading">
-                <i class="bi bi-arrow-clockwise"></i>Refresh
+            <button type="button" class="dpy-btn dpy-btn-ghost dpy-refresh" @onclick="ReloadAsync" disabled="@isLoading" aria-label="Refresh">
+                <i class="bi bi-arrow-clockwise"></i><span class="nmb-wide">Refresh</span>
             </button>
             @if (tab == Tab.Accounts && isAdmin)
             {
-                <button type="button" class="dpy-btn dpy-btn-primary" @onclick="StartNew" disabled="@isSaving">
-                    <i class="bi bi-plus-lg"></i>Add partner
-                </button>
+                <div class="nmb-actionbar">
+                    <button type="button" class="dpy-btn dpy-btn-primary nmb-cta" @onclick="StartNew" disabled="@isSaving">
+                        <i class="bi bi-plus-lg"></i>Add partner
+                    </button>
+                </div>
             }
         </div>
     </div>
@@ -158,41 +160,52 @@
             </section>
         }
 
-        <div class="dpy-filter-bar">
-            <label class="dpy-filter-field">
-                From
-                <NocturneDateField Date="fromDate" DateChanged="OnFromChanged" AriaLabel="From date" />
-            </label>
-            <label class="dpy-filter-field">
-                To
-                <NocturneDateField Date="toDate" DateChanged="OnToChanged" AriaLabel="To date" />
-            </label>
-            <div class="dpy-filter-field">
-                Partner
+        <NocturneFilterSheet Title="Filter payments" ActiveCount="ActiveSheetFilters" OnClear="ClearSheetFiltersAsync">
+            <Lead>
                 <NocturneSelect Class="nsel-block" TValue="string" Options="PartnerOptions"
                                 @bind-Value="partnerFilter" OnChanged="LoadPaymentsAsync"
                                 AriaLabel="Filter by partner" Placeholder="All partners" />
-            </div>
-            <div class="dpy-filter-field">
-                Status
-                <NocturneSelect Class="nsel-block nsel-end" TValue="string" Options="StatusOptions"
-                                @bind-Value="statusFilter" OnChanged="LoadPaymentsAsync"
-                                AriaLabel="Filter by status" Placeholder="All statuses" />
-            </div>
-            <div class="dpy-filter-field">
-                Run
-                <div class="dpy-seg" role="radiogroup" aria-label="Run">
-                    @foreach (var option in RunFilterOptions)
-                    {
-                        <button type="button" role="radio" class="dpy-seg-btn @(runFilter == option ? "is-on" : null)"
-                                aria-checked="@(runFilter == option)" @onclick="() => runFilter = option">
-                            @(option ?? "All")
-                        </button>
-                    }
+            </Lead>
+            <ChildContent>
+                <div class="dpy-filter-bar">
+                    <label class="dpy-filter-field nmb-half">
+                        From
+                        <NocturneDateField Date="fromDate" DateChanged="OnFromChanged" AriaLabel="From date" />
+                    </label>
+                    <label class="dpy-filter-field nmb-half">
+                        To
+                        <NocturneDateField Date="toDate" DateChanged="OnToChanged" AriaLabel="To date" />
+                    </label>
+                    <div class="dpy-filter-field nmb-wide">
+                        Partner
+                        <NocturneSelect Class="nsel-block" TValue="string" Options="PartnerOptions"
+                                        @bind-Value="partnerFilter" OnChanged="LoadPaymentsAsync"
+                                        AriaLabel="Filter by partner" Placeholder="All partners" />
+                    </div>
+                    <div class="dpy-filter-field">
+                        Status
+                        <NocturneSelect Class="nsel-block nsel-end" TValue="string" Options="StatusOptions"
+                                        @bind-Value="statusFilter" OnChanged="LoadPaymentsAsync"
+                                        AriaLabel="Filter by status" Placeholder="All statuses" />
+                    </div>
+                    <div class="dpy-filter-field">
+                        Run
+                        <div class="dpy-seg" role="radiogroup" aria-label="Run">
+                            @foreach (var option in RunFilterOptions)
+                            {
+                                <button type="button" role="radio" class="dpy-seg-btn @(runFilter == option ? "is-on" : null)"
+                                        aria-checked="@(runFilter == option)" @onclick="() => runFilter = option">
+                                    @(option ?? "All")
+                                </button>
+                            }
+                        </div>
+                    </div>
+                    <span class="dpy-result nmb-wide">@PaymentsLabel</span>
                 </div>
-            </div>
-            <span class="dpy-result">@PaymentsLabel</span>
-        </div>
+            </ChildContent>
+        </NocturneFilterSheet>
+        @* Inside the sheet it would be out of sight on a phone, so it is said again on the page. *@
+        <span class="dpy-result nmb-only">@PaymentsLabel · @Day(fromDate ?? Today().AddDays(-6)) to @Day(toDate ?? Today())</span>
 
         var visible = Visible;
         var posted = visible.Where(p => p.Status == "Posted").ToList();
@@ -255,7 +268,7 @@
                     @* Fixed columns, so a day's and a run's totals sit under the same figures as the payments
                        beneath them. Money and counts align right under right-aligned headings; G/L codes and
                        SAP numbers are identifiers and align left. *@
-                    <table class="dpy-table dpy-ledger">
+                    <table class="dpy-table dpy-ledger nmb-list">
                         <colgroup>
                             <col />
                             <col class="dpy-col-money" />
@@ -285,7 +298,7 @@
                             var open = openDays.Contains(day.Date);
                             <tbody @key="day.Date">
                                 <tr class="dpy-day-row" @onclick="() => ToggleDay(day.Date)">
-                                    <td class="dpy-day-cell">
+                                    <td class="dpy-day-cell nmb-title">
                                         <button type="button" class="dpy-day" aria-expanded="@open"
                                                 @onclick="() => ToggleDay(day.Date)" @onclick:stopPropagation="true">
                                             <i class="bi bi-chevron-right dpy-day-caret @(open ? "is-open" : null)" aria-hidden="true"></i>
@@ -295,11 +308,11 @@
                                     </td>
                                     <td class="dpy-num">@Money(day.Cash)</td>
                                     <td class="dpy-num @(day.Electronic == 0 ? "dpy-faint" : null)">@(day.Electronic == 0 ? "—" : Money(day.Electronic))</td>
-                                    <td class="dpy-num dpy-day-total">@Money(day.Total)</td>
+                                    <td class="dpy-num dpy-day-total nmb-figure">@Money(day.Total)</td>
                                     <td></td>
                                     <td></td>
                                     <td class="dpy-num">@day.Invoices.ToString("N0", Invariant)</td>
-                                    <td>
+                                    <td class="nmb-state">
                                         @if (day.NotPosted > 0)
                                         {
                                             <span class="dpy-chip dpy-chip-bad">@day.NotPosted not posted</span>
@@ -320,14 +333,14 @@
                                     @foreach (var run in day.Runs)
                                     {
                                         <tr class="dpy-run-row">
-                                            <td><span class="dpy-run-row-label">@RunLabel(run.Run)</span></td>
+                                            <td class="nmb-title"><span class="dpy-run-row-label">@RunLabel(run.Run)</span></td>
                                             <td class="dpy-num">@Money(run.Cash)</td>
                                             <td class="dpy-num">@(run.Electronic == 0 ? "—" : Money(run.Electronic))</td>
-                                            <td class="dpy-num">@Money(run.Total)</td>
+                                            <td class="dpy-num nmb-figure">@Money(run.Total)</td>
                                             <td></td>
                                             <td></td>
                                             <td class="dpy-num">@run.Invoices.ToString("N0", Invariant)</td>
-                                            <td>@run.Posted of @run.Payments.Count posted</td>
+                                            <td class="nmb-ref">@run.Posted of @run.Payments.Count posted</td>
                                             <td></td>
                                         </tr>
                                         @foreach (var payment in run.Payments)
@@ -335,8 +348,8 @@
                                             var mapping = MappingFor(payment.CardCode);
                                             <tr @key="payment.Id" class="dpy-pay-row @(selected?.Id == payment.Id ? "is-selected" : null)"
                                                 @onclick="() => OpenAsync(payment)">
-                                                <td class="dpy-wrap">
-                                                    <button type="button" class="dpy-pay-open" aria-label="Open @payment.Reference"
+                                                <td class="dpy-wrap nmb-title">
+                                                    <button type="button" class="dpy-pay-open nmb-opens" aria-label="Open @payment.Reference"
                                                             @onclick="() => OpenAsync(payment)" @onclick:stopPropagation="true">
                                                         <span class="dpy-primary">@PartnerName(payment)</span>
                                                     </button>
@@ -347,12 +360,12 @@
                                                 </td>
                                                 <td class="dpy-num @(payment.CashSum == 0 ? "dpy-faint" : null)">@(payment.CashSum == 0 ? "—" : Money(payment.CashSum))</td>
                                                 <td class="dpy-num @(payment.ElectronicSum == 0 ? "dpy-faint" : null)">@(payment.ElectronicSum == 0 ? "—" : Money(payment.ElectronicSum))</td>
-                                                <td class="dpy-num dpy-strong">@Money(payment.Total)</td>
+                                                <td class="dpy-num dpy-strong nmb-figure">@Money(payment.Total)</td>
                                                 <td class="dpy-ident">@AccountsCell(payment, mapping)</td>
-                                                <td class="dpy-ident @(payment.SapDocNum is null ? "dpy-faint" : null)">@(payment.SapDocNum?.ToString(Invariant) ?? "—")</td>
-                                                <td class="dpy-num">@payment.InvoiceCount</td>
-                                                <td><span class="dpy-chip @StatusChip(payment)">@StatusLabel(payment)</span></td>
-                                                <td>
+                                                <td data-label="SAP" class="dpy-ident nmb-when nmb-kv @(payment.SapDocNum is null ? "dpy-faint" : null)">@(payment.SapDocNum?.ToString(Invariant) ?? "—")</td>
+                                                <td data-label="Invoices" class="dpy-num nmb-ref nmb-kv">@payment.InvoiceCount</td>
+                                                <td class="nmb-state"><span class="dpy-chip @StatusChip(payment)">@StatusLabel(payment)</span></td>
+                                                <td class="nmb-note">
                                                     @if (payment.EmailSentAtUtc is { } sent)
                                                     {
                                                         <i class="bi bi-envelope-check dpy-mail-ok" title="Emailed @ToCat(sent)" aria-label="Emailed"></i>
@@ -464,7 +477,7 @@
             }
 
             <div class="dpy-table-wrap">
-                <table class="dpy-table dpy-accounts">
+                <table class="dpy-table dpy-accounts nmb-list nmb-figures" style="--nmb-cols: 2">
                     <thead>
                         <tr>
                             <th>Partner</th>
@@ -489,15 +502,20 @@
                             {
                                 var same = string.Equals(mapping.CashAccount, mapping.ElectronicAccount, StringComparison.OrdinalIgnoreCase);
                                 <tr @key="mapping.CardCode" class="@(editing?.CardCode == mapping.CardCode && !isNew ? "is-selected" : null)">
-                                    <td class="dpy-wrap">
+                                    <td class="dpy-wrap nmb-title">
                                         <span class="dpy-primary">@(mapping.CardName ?? mapping.CardCode)</span>
                                         <span class="dpy-sub">@mapping.CardCode</span>
+                                        @if (isAdmin)
+                                        {
+                                            <button type="button" class="nmb-only nmb-cover" aria-label="Edit @mapping.CardCode"
+                                                    @onclick="() => StartEdit(mapping)" disabled="@isSaving"></button>
+                                        }
                                     </td>
-                                    <td>
+                                    <td data-label="Cash account" class="nmb-kv">
                                         <span class="dpy-acct">@mapping.CashAccount</span>
                                         <span class="dpy-sub">@AccountName(mapping.CashAccount)</span>
                                     </td>
-                                    <td>
+                                    <td data-label="Electronic account" class="nmb-kv">
                                         <span class="dpy-acct @(same ? "dpy-faint" : null)">@(same ? "same" : mapping.ElectronicAccount)</span>
                                         @if (mapping.NeedsReview)
                                         {
@@ -505,7 +523,7 @@
                                         }
                                         <span class="dpy-sub">@(same ? "Everything to the cash account" : AccountName(mapping.ElectronicAccount))</span>
                                     </td>
-                                    <td class="dpy-wrap">
+                                    <td data-label="Emailed when posted" class="dpy-wrap dpy-acct-mail nmb-kv">
                                         @{ var addresses = Emails(mapping.NotifyEmails); }
                                         @if (addresses.Count == 0)
                                         {
@@ -519,7 +537,7 @@
                                             }
                                         }
                                     </td>
-                                    <td>
+                                    <td class="nmb-figure dpy-acct-pays">
                                         @if (!isAdmin)
                                         {
                                             <span class="dpy-chip @(mapping.IsActive ? "dpy-chip-good" : "dpy-chip-neutral")">
@@ -594,8 +612,8 @@
     var electronicAccount = current.TransferAccount ?? mapping?.ElectronicAccount;
     var recipients = Emails(mapping?.NotifyEmails);
 
-    <div class="dpy-overlay dpy-overlay-drawer" @onclick="ClosePayment">
-        <aside class="dpy-drawer" role="dialog" aria-modal="true" aria-labelledby="dpy-pay-title"
+    <div class="dpy-overlay dpy-overlay-drawer nmb-overlay" @onclick="ClosePayment">
+        <aside class="dpy-drawer nmb-drawer" role="dialog" aria-modal="true" aria-labelledby="dpy-pay-title"
                @onclick:stopPropagation="true">
             <div class="dpy-drawer-head">
                 <div class="dpy-drawer-top">
@@ -683,8 +701,8 @@
                     }
                     else
                     {
-                        <div class="dpy-lines-wrap">
-                            <table class="dpy-lines">
+                        <div class="dpy-lines-wrap nmb-lines">
+                            <table class="dpy-lines nmb-list">
                                 <thead>
                                     <tr>
                                         <th>Invoice</th>
@@ -698,13 +716,13 @@
                                     @foreach (var line in detail.Lines)
                                     {
                                         <tr>
-                                            <td class="dpy-mono">@(line.InvoiceDocNum?.ToString(Invariant) ?? $"entry {line.InvoiceDocEntry}")</td>
-                                            <td>@line.Source</td>
-                                            <td class="dpy-mono dpy-line-sale" title="@(line.SaleDate is { } sold ? $"Sold {sold:dd MMM yyyy}" : null)">@(line.SaleReference ?? "—")</td>
-                                            <td>
+                                            <td class="dpy-mono nmb-title">@(line.InvoiceDocNum?.ToString(Invariant) ?? $"entry {line.InvoiceDocEntry}")</td>
+                                            <td class="nmb-ref">@line.Source</td>
+                                            <td class="dpy-mono dpy-line-sale nmb-state" title="@(line.SaleDate is { } sold ? $"Sold {sold:dd MMM yyyy}" : null)">@(line.SaleReference ?? "—")</td>
+                                            <td class="nmb-when">
                                                 <span class="dpy-key @LineKey(line)" aria-hidden="true"></span>@(line.PaymentMethod ?? "—")
                                             </td>
-                                            <td class="dpy-num">@Money(line.CashAmount + line.ElectronicAmount)</td>
+                                            <td class="dpy-num nmb-figure">@Money(line.CashAmount + line.ElectronicAmount)</td>
                                         </tr>
                                     }
                                 </tbody>
@@ -748,8 +766,8 @@
 {
     var held = HeldFor(editing.CardCode);
 
-    <div class="dpy-overlay dpy-overlay-drawer" @onclick="CloseDialog">
-        <aside class="dpy-drawer" role="dialog" aria-modal="true" aria-labelledby="dpy-dialog-title"
+    <div class="dpy-overlay dpy-overlay-drawer nmb-overlay" @onclick="CloseDialog">
+        <aside class="dpy-drawer nmb-drawer" role="dialog" aria-modal="true" aria-labelledby="dpy-dialog-title"
                @onclick:stopPropagation="true">
             <div class="dpy-drawer-head">
                 <div class="dpy-drawer-top">
@@ -863,10 +881,10 @@
                 </label>
             </div>
 
-            <div class="dpy-drawer-foot">
-                <span class="dpy-form-hint">Saving checks both accounts in SAP first.</span>
+            <div class="dpy-drawer-foot nmb-drawer-foot">
+                <span class="dpy-form-hint nmb-say">Saving checks both accounts in SAP first.</span>
                 <button type="button" class="dpy-btn dpy-btn-ghost" @onclick="CloseDialog" disabled="@isSaving">Cancel</button>
-                <button type="button" class="dpy-btn dpy-btn-primary" @onclick="SaveAsync" disabled="@isSaving">
+                <button type="button" class="dpy-btn dpy-btn-primary nmb-cta" @onclick="SaveAsync" disabled="@isSaving">
                     @(isSaving ? "Checking in SAP…" : "Save")
                 </button>
             </div>

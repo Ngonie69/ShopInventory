@@ -25,7 +25,7 @@
    Query on the review list, which open the count instead, because the approval rules (who keyed it,
    whether the sales moved) are answered on the count. *@
 
-<div class="shop vend vend-rec">
+<div class="shop vend vend-rec nmb-page nmb-titled">
     <div class="shop-header">
         <div class="shop-header-left">
             <div>
@@ -43,17 +43,21 @@
             </div>
         </div>
         <div class="shop-header-actions">
-            <a class="shop-btn shop-btn-ghost" href="/vending/sales">
-                <i class="bi bi-receipt"></i>Vending sales
-            </a>
-            <button type="button" class="shop-btn shop-btn-ghost" @onclick="ExportAsync" disabled="@(exporting || reconciliation is null)">
-                <i class="bi bi-file-earmark-spreadsheet"></i>@(exporting ? "Exporting…" : "Variance report")
-            </button>
+            <NocturneMoreMenu>
+                <a class="shop-btn shop-btn-ghost" href="/vending/sales">
+                    <i class="bi bi-receipt"></i>Vending sales
+                </a>
+                <button type="button" class="shop-btn shop-btn-ghost" @onclick="ExportAsync" disabled="@(exporting || reconciliation is null)">
+                    <i class="bi bi-file-earmark-spreadsheet"></i>@(exporting ? "Exporting…" : "Variance report")
+                </button>
+            </NocturneMoreMenu>
             @if (canCount && !Shops)
             {
-                <button type="button" class="shop-btn shop-btn-primary" @onclick="OpenNewCashUp">
-                    <i class="bi bi-cash-coin"></i>Open cash-up
-                </button>
+                <div class="nmb-actionbar">
+                    <button type="button" class="shop-btn shop-btn-primary nmb-cta" @onclick="OpenNewCashUp">
+                        <i class="bi bi-cash-coin"></i>Open cash-up
+                    </button>
+                </div>
             }
         </div>
     </div>
@@ -75,7 +79,7 @@
         </div>
     }
 
-    <div class="vend-kpis @(reconciliation is { Counts.CashierDays: 0 } ? "is-quiet" : null)" aria-busy="@loading">
+    <div class="vend-kpis nmb-stats @(reconciliation is { Counts.CashierDays: 0 } ? "is-quiet" : null)" aria-busy="@loading">
         <div class="vend-kpi">
             <span class="vend-kpi-rule"></span>
             <span class="vend-kpi-label">Banked</span>
@@ -174,7 +178,7 @@
                 }
                 else
                 {
-                    <table class="shop-table vend-rec-table">
+                    <table class="shop-table vend-rec-table nmb-list">
                         <caption class="vend-rec-caption">Cash-up sessions, newest first</caption>
                         <thead>
                             <tr>
@@ -189,7 +193,7 @@
                             @foreach (var row in VisibleRows)
                             {
                                 <tr @key="RowKey(row)" class="vend-row" @onclick="() => OpenSheetAsync(row.CashierUserId, row.WarehouseCode, row.BusinessDate)">
-                                    <td>
+                                    <td class="nmb-ref">
                                         <span class="vend-person-text">
                                             <span class="vend-person-name vend-nowrap">@row.BusinessDate.ToString("ddd d MMM", CultureInfo.InvariantCulture)</span>
                                             <span class="vend-person-sub vend-nowrap">
@@ -197,20 +201,24 @@
                                             </span>
                                         </span>
                                     </td>
-                                    <td>
+                                    <td class="nmb-title">
                                         <span class="vend-person-text">
                                             <span class="vend-person-name">@row.CashierName</span>
                                             <span class="vend-person-sub">@(row.DepotName ?? row.BusinessPartnerCode ?? NoPlace) · @row.WarehouseCode</span>
                                         </span>
+                                        @* The row opens the count on any click. On a phone it is a button that does, so it is
+                                           one target with a name; the click carries on up to the row. *@
+                                        <button type="button" class="nmb-only nmb-cover"
+                                                aria-label="Open the cash-up of @row.CashierName for @row.BusinessDate.ToString("ddd d MMM", CultureInfo.InvariantCulture)"></button>
                                     </td>
-                                    <td class="vend-num">
+                                    <td data-label="Invoiced" class="vend-num nmb-state nmb-kv">
                                         @foreach (var currency in row.Currencies)
                                         {
                                             <div class="vend-rec-line">@Money(currency.Currency, currency.Invoiced)</div>
                                         }
                                         <div class="vend-person-sub">@Plural(row.Currencies.Sum(c => c.Sales), "sale")</div>
                                     </td>
-                                    <td class="vend-num">
+                                    <td data-label="Counted" class="vend-num nmb-note nmb-kv">
                                         @if (!row.IsCounted)
                                         {
                                             <span class="vend-cell-mute">Not counted</span>
@@ -224,7 +232,7 @@
                                             <div class="vend-person-sub vend-rec-banked">banked @string.Join(" · ", row.Currencies.Select(c => Money(c.Currency, c.Banked ?? 0m)))</div>
                                         }
                                     </td>
-                                    <td class="vend-num">
+                                    <td class="vend-num nmb-figure">
                                         @if (!row.IsCounted)
                                         {
                                             <div class="vend-rec-line vend-cell-mute">—</div>
@@ -255,7 +263,7 @@
         </div>
 
         <div class="vend-column">
-            <section class="vend-card">
+            <section class="vend-card @(ReviewRows.Count > 0 ? "vend-rec-first" : null)">
                 <header class="vend-card-head">
                     <h3 class="vend-card-title">Needs review</h3>
                     <span class="vend-card-aside @(ReviewRows.Count == 0 ? "is-mute" : null)">@ReviewRows.Count open</span>
@@ -346,8 +354,8 @@
 
 @if (sheetOpen)
 {
-    <div class="shop-overlay vend vend-rec-overlay" @onclick="CloseSheet">
-        <div class="shop-modal vend-rec-modal" role="dialog" aria-modal="true" aria-labelledby="vend-rec-title" @onclick:stopPropagation="true">
+    <div class="shop-overlay vend vend-rec-overlay nmb-overlay" @onclick="CloseSheet">
+        <div class="shop-modal vend-rec-modal nmb-drawer" role="dialog" aria-modal="true" aria-labelledby="vend-rec-title" @onclick:stopPropagation="true">
             <div class="shop-modal-header">
                 <h2 id="vend-rec-title">@SheetTitle</h2>
                 <button type="button" class="shop-modal-close" aria-label="Close" @onclick="CloseSheet"><i class="bi bi-x-lg"></i></button>
@@ -483,7 +491,7 @@
                             <h3>Non-cash tenders</h3>
                             <span class="vend-cell-mute">As the slips or statements show them</span>
                         </header>
-                        <table class="vend-rec-tenders">
+                        <table class="vend-rec-tenders nmb-list nmb-entry">
                             <thead>
                                 <tr><th>Tender</th><th class="vend-num">Expected</th><th class="vend-num">Declared</th><th class="vend-num">Variance</th></tr>
                             </thead>
@@ -491,9 +499,9 @@
                                 @foreach (var tender in form.Tenders)
                                 {
                                     <tr @key="(tender.Currency, tender.Tender)">
-                                        <td>@tender.Tender <span class="vend-cell-mute">@CurrencyLabel(tender.Currency)</span></td>
-                                        <td class="vend-num">@tender.Expected.ToString("N2", CultureInfo.InvariantCulture)</td>
-                                        <td class="vend-num">
+                                        <td class="nmb-title">@tender.Tender <span class="vend-cell-mute">@CurrencyLabel(tender.Currency)</span></td>
+                                        <td data-label="Expected" class="vend-num nmb-ref nmb-kv">@tender.Expected.ToString("N2", CultureInfo.InvariantCulture)</td>
+                                        <td class="vend-num nmb-qty">
                                             @if (tender.Declarable)
                                             {
                                                 <input class="shop-input vend-rec-amount" type="number" min="0" step="0.01" inputmode="decimal" disabled="@ReadOnly"
@@ -505,7 +513,7 @@
                                                 <span class="vend-cell-mute" title="Not a tender a till takes today">—</span>
                                             }
                                         </td>
-                                        <td class="vend-num vend-rec-var @VarianceTone(tender.Variance)">@VarianceText(tender.Currency, tender.Variance)</td>
+                                        <td data-label="Variance" class="vend-num vend-rec-var nmb-when nmb-kv @VarianceTone(tender.Variance)">@VarianceText(tender.Currency, tender.Variance)</td>
                                     </tr>
                                 }
                             </tbody>
@@ -546,7 +554,7 @@
             </div>
 
             <div class="shop-modal-footer">
-                <button type="button" class="shop-btn shop-btn-ghost" @onclick="CloseSheet">@(ReadOnly ? "Close" : "Cancel")</button>
+                <button type="button" class="shop-btn shop-btn-ghost @(CanDecide ? "nmb-wide" : null)" @onclick="CloseSheet">@(ReadOnly ? "Close" : "Cancel")</button>
                 @if (sheet is not null && form is not null)
                 {
                     @if (CanDecide)

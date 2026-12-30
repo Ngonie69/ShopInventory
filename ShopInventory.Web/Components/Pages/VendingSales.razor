@@ -32,7 +32,7 @@
    the till). The cash-up reconciliation is its own page, /vending/reconciliation. Money is never added across currencies; the figures are
    in the currency the depots sold in most, with the others named. *@
 
-<div class="shop vend">
+<div class="shop vend nmb-page nmb-titled">
     <div class="shop-header">
         <div class="shop-header-left">
             <div>
@@ -48,12 +48,14 @@
             </div>
         </div>
         <div class="shop-header-actions">
-            <a class="shop-btn shop-btn-ghost" href="/vending">
-                <i class="bi bi-shop"></i>Depots &amp; vendors
-            </a>
-            <a class="shop-btn shop-btn-ghost" href="/vending/reconciliation">
-                <i class="bi bi-cash-stack"></i>Reconciliation
-            </a>
+            <NocturneMoreMenu Label="More vending pages">
+                <a class="shop-btn shop-btn-ghost" href="/vending">
+                    <i class="bi bi-shop"></i>Depots &amp; vendors
+                </a>
+                <a class="shop-btn shop-btn-ghost" href="/vending/reconciliation">
+                    <i class="bi bi-cash-stack"></i>Reconciliation
+                </a>
+            </NocturneMoreMenu>
         </div>
     </div>
 
@@ -66,7 +68,7 @@
         </div>
     }
 
-    <div class="vend-kpis" aria-busy="@figuresLoading">
+    <div class="vend-kpis nmb-stats" aria-busy="@figuresLoading">
         <div class="vend-kpi">
             <span class="vend-kpi-label">Sales MTD</span>
             <span class="vend-kpi-value">@Figure(() => MonthSection is { } s ? VendorSalesDigest.Money(s.Currency, s.TotalAmount) : "—")</span>
@@ -237,7 +239,7 @@
                    value="@search" @onchange="OnSearchAsync" />
         </label>
 
-        <NocturneSelect Class="nsel-auto" TValue="string" Options="DepotFilterOptions"
+        <NocturneSelect Class="nsel-auto nsel-end" TValue="string" Options="DepotFilterOptions"
                         @bind-Value="depotFilter" @bind-Value:after="ReloadListAsync"
                         Caption="Depot" AriaLabel="Filter by depot" Placeholder="All depots" />
 
@@ -280,7 +282,7 @@
         }
         else
         {
-            <table class="shop-table vend-sales-table">
+            <table class="shop-table vend-sales-table nmb-list">
                 <thead>
                     <tr>
                         <th>Invoice</th>
@@ -300,7 +302,7 @@
                         var state = VendingSalesDigest.PostingOf(sale.ConsolidationStatus);
                         var href = VendorHref(sale);
                         <tr @key="sale.Id" class="@(href is null ? null : "vend-row")" @onclick="() => Open(href)">
-                            <td>
+                            <td class="nmb-ref">
                                 <span class="vend-person-text">
                                     <span class="vend-invoice-no" title="Till reference @sale.ExternalReferenceId">@InvoiceNumber(sale)</span>
                                     <span class="vend-person-sub vend-nowrap">@VendingSalesDigest.When(sale.CreatedAt, today)</span>
@@ -316,7 +318,7 @@
                                     }
                                 </span>
                             </td>
-                            <td>
+                            <td class="nmb-title">
                                 @if (sale.RouteCustomerName is null && sale.RouteCustomerCode is null)
                                 {
                                     <span class="vend-cell-mute">Not recorded</span>
@@ -326,7 +328,7 @@
                                     <span class="vend-person-text">
                                         @if (href is not null)
                                         {
-                                            <a class="vend-person-name" href="@href" @onclick:stopPropagation="true">@(sale.RouteCustomerName ?? sale.RouteCustomerCode)</a>
+                                            <a class="vend-person-name nmb-opens" href="@href" @onclick:stopPropagation="true">@(sale.RouteCustomerName ?? sale.RouteCustomerCode)</a>
                                         }
                                         else
                                         {
@@ -336,13 +338,13 @@
                                     </span>
                                 }
                             </td>
-                            <td class="vend-cell-soft">
+                            <td class="vend-cell-soft vend-sale-place">
                                 @DepotName(sale.CardCode) <span class="vend-cell-mute">· @(sale.CreatedByName ?? "cashier not on file")</span>
                             </td>
                             <td class="vend-num vend-cell-mute">@sale.Lines.Count</td>
                             @* What the settlement was rung up for, with what the office credited back of it
                                under it — the same mark the Shop & Vending sale list carries. *@
-                            <td class="vend-num vend-nowrap">
+                            <td class="vend-num vend-nowrap nmb-figure">
                                 @VendorSalesDigest.Money(sale.Currency, sale.TotalAmount)
                                 @if (sale.CreditedAmount > 0)
                                 {
@@ -351,8 +353,8 @@
                                     </div>
                                 }
                             </td>
-                            <td class="vend-cell-mute">@(string.IsNullOrWhiteSpace(sale.PaymentMethod) ? "—" : sale.PaymentMethod)</td>
-                            <td>
+                            <td class="vend-cell-mute nmb-when">@(string.IsNullOrWhiteSpace(sale.PaymentMethod) ? "—" : sale.PaymentMethod)</td>
+                            <td class="nmb-state">
                                 <span class="shop-chip @VendorSalesDigest.StateChip(state)" title="@PostingTitle(sale)">@VendorSalesDigest.StateLabel(state)</span>
                             </td>
                             @* A return handed back at a cart is the commonest credit there is, and until
@@ -360,7 +362,7 @@
                                /desktop-sales, which vending staff cannot open. Offered only on a sale
                                that has a receipt — a credit reverses the receipt, so there is nothing
                                to credit without one, and the API refuses it. *@
-                            <td class="vend-num vend-credit-col">
+                            <td class="vend-num vend-credit-col nmb-note">
                                 @if (string.Equals(sale.FiscalizationStatus, "Success", StringComparison.OrdinalIgnoreCase))
                                 {
                                     @if (canCredit)

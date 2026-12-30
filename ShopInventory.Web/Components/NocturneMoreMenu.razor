@@ -1,0 +1,48 @@
+@* A page's secondary actions, folded into one button on a phone.
+
+   Above 700px this component is not there: its wrappers are `display: contents` and its own
+   button is hidden, so the page's buttons stand in the header row as they always did. Below that
+   they become the lines of a menu, and the header keeps the title on one line.
+
+   One copy of the buttons serves both, so each is wired, disabled and gated by role once. Leave
+   the page's main action out of it: that one is pinned with `nmb-actionbar`.
+
+   Styles are in wwwroot/css/nocturne-mobile.css under `nmt-`. *@
+
+<div class="nmt @(_open ? "is-open" : null)" @onkeydown="OnKeyDown">
+    <button type="button" class="nmt-open" aria-label="@Label" aria-expanded="@(_open ? "true" : "false")"
+            @onclick="() => _open = !_open">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"></path></svg>
+    </button>
+
+    @if (_open)
+    {
+        <div class="nmt-scrim" @onclick="Close"></div>
+    }
+
+    @* A click on any of them bubbles here, after its own handler has run. *@
+    <div class="nmt-menu" @onclick="Close">
+        @ChildContent
+    </div>
+</div>
+
+@code {
+    /// <summary>The page's own buttons and links, as they stand on a desktop.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment? ChildContent { get; set; }
+
+    [Parameter]
+    public string Label { get; set; } = "More actions";
+
+    private bool _open;
+
+    private void Close() => _open = false;
+
+    private void OnKeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+        {
+            _open = false;
+        }
+    }
+}

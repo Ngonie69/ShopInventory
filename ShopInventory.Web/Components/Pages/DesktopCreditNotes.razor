@@ -14,16 +14,16 @@
    It wears `ops-ds` for that vocabulary, and `.ops-dcl` (at the foot of operations.css) for the
    few rules only this list needs. Not `ops-dcn` — that prefix is the credit dialog's. *@
 
-<div class="ops ops-ds ops-dcl">
+<div class="ops ops-ds ops-dcl nmb-page @(showTotals ? "is-totals" : null)">
 
     <div class="ops-hero">
         <div class="ops-hero-text">
-            <div class="ops-ds-kicker-row">
+            <div class="ops-ds-kicker-row nmb-wide">
                 <span class="ops-kicker">Tills &amp; Vending</span>
                 <span class="ops-ds-kicker-rule"></span>
             </div>
             <h1>Shop &amp; Vending Credit Notes</h1>
-            <p>
+            <p class="nmb-wide">
                 Every credit raised against a till or vending sale, with where it stands at ZIMRA and in
                 SAP. The SAP credit memo follows once the sale has posted. A shop till cannot credit a sale
                 itself: it asks, and its request waits under <b>Waiting for approval</b> until an
@@ -32,17 +32,19 @@
         </div>
 
         <div class="ops-ds-hero-side">
-            <div class="ops-ds-poll">
+            <div class="ops-ds-poll nmb-wide">
                 <div class="ops-ds-poll-now">
                     @(loadedAt.HasValue ? $"Loaded {loadedAt:HH:mm:ss}" : "Not loaded yet")
                 </div>
                 <div class="ops-ds-poll-then">@periodLabel</div>
             </div>
             <div class="ops-hero-actions">
-                <a class="ops-btn ops-btn-ghost" href="/desktop-sales">
-                    <i class="ph ph-receipt" aria-hidden="true"></i>
-                    <span>Shop &amp; vending sales</span>
-                </a>
+                <NocturneMoreMenu Label="More shop pages">
+                    <a class="ops-btn ops-btn-ghost" href="/desktop-sales">
+                        <i class="ph ph-receipt" aria-hidden="true"></i>
+                        <span>Shop &amp; vending sales</span>
+                    </a>
+                </NocturneMoreMenu>
                 <button type="button" class="ops-icon-btn" title="Refresh" aria-label="Refresh"
                         @onclick="LoadAsync" disabled="@loading">
                     @if (loading)
@@ -58,7 +60,7 @@
         </div>
     </div>
 
-    <div class="ops-rule-fade"></div>
+    <div class="ops-rule-fade nmb-wide"></div>
 
     @if (response is not null && !approvalView)
     {
@@ -94,6 +96,13 @@
                         </div>
                     }
                 </div>
+
+                @* On a phone the money waits behind this line: the list is what is come for. *@
+                <button type="button" class="nmb-only ops-ds-more" aria-expanded="@(showTotals ? "true" : "false")"
+                        @onclick="() => showTotals = !showTotals">
+                    <span>Credited @(headlineCurrency is { } lead ? Money(lead.Value, lead.Key) : "nothing")</span>
+                    <i class="ph ph-caret-down" aria-hidden="true"></i>
+                </button>
 
                 @* The two outcomes that owe SAP nothing, stated beside the four that do. *@
                 <div class="ops-ds-aside ops-ds-aside-ruled">
@@ -165,9 +174,20 @@
         </button>
     </div>
 
+    <NocturneFilterSheet Title="Filter credit notes" ApplyText="Show credit notes" @bind-Open="filterSheetOpen"
+                         ActiveCount="filterCount" Busy="loading" OnClear="ClearFilters">
+        <Lead>
+            <div class="nfs-search">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg>
+                <input class="nfs-search-input" type="search" placeholder="INV or CN no., customer"
+                       aria-label="Search by sale or credit number, customer or SAP invoice" autocomplete="off"
+                       enterkeyhint="search" @bind="search" @bind:after="ApplyFilters" />
+            </div>
+        </Lead>
+        <ChildContent>
     <section class="ops-panel ops-ds-fbar">
         <div class="ops-ds-fbar-row">
-            <div class="ops-search ops-ds-search">
+            <div class="ops-search ops-ds-search nmb-wide">
                 <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
                 <input type="search" class="ops-input" placeholder="INV or CN number, customer, SAP invoice"
                        aria-label="Search by sale or credit number, customer or SAP invoice"
@@ -198,7 +218,7 @@
                 </div>
             }
 
-            <button type="button" class="ops-ds-ftoggle @(filterCount > 0 ? "is-on" : "")"
+            <button type="button" class="ops-ds-ftoggle nmb-wide @(filterCount > 0 ? "is-on" : "")"
                     aria-expanded="@filtersOpen" aria-controls="dcl-filter-panel"
                     @onclick="() => filtersOpen = !filtersOpen">
                 <i class="ph ph-sliders-horizontal" aria-hidden="true"></i>
@@ -209,13 +229,13 @@
 
             @if (filterCount > 0)
             {
-                <button type="button" class="ops-btn ops-btn-ghost ops-btn-sm" @onclick="ClearFilters">
+                <button type="button" class="ops-btn ops-btn-ghost ops-btn-sm nmb-wide" @onclick="ClearFilters">
                     <i class="ph ph-x" aria-hidden="true"></i>Clear all
                 </button>
             }
         </div>
 
-        @if (filtersOpen)
+        @if (filtersOpen || filterSheetOpen)
         {
             @* The API filters each of these on one value, so a chip here replaces the group's pick
                rather than adding to it. Only the SAP group is counted: those are the counts the list
@@ -260,7 +280,7 @@
 
         @if (activeFilters.Count > 0)
         {
-            <div class="ops-ds-active">
+            <div class="ops-ds-active nmb-wide">
                 <span class="ops-kicker">Active</span>
                 @foreach (var pill in activeFilters)
                 {
@@ -274,13 +294,20 @@
             </div>
         }
     </section>
+        </ChildContent>
+    </NocturneFilterSheet>
 
     <div class="ops-ds-listbar">
         <div class="ops-ds-listbar-count">
             <span class="ops-ds-shown">@shownText</span>
+            @* The period is in the sheet on a phone, so the list says which one it is showing. *@
+            @if (!approvalView && period != PeriodAll)
+            {
+                <span class="nmb-only ops-ds-inforce">@periodLabel</span>
+            }
         </div>
 
-        <div class="ops-ds-listbar-tools">
+        <div class="ops-ds-listbar-tools nmb-wide">
             <span class="ops-label">Rows</span>
             <NocturneSelect Class="nsel-sm nsel-auto nsel-end" TValue="int" Options="PageSizeOptions"
                             Value="pageSize" ValueChanged="@(size => SetPageSize(size))"
@@ -342,7 +369,7 @@
             <div class="ops-scroll">
                 @if (approvalView)
                 {
-                    <table class="ops-table mobile-card-table">
+                    <table class="ops-table mobile-card-table nmb-list ops-dcl-requests">
                         <thead>
                             <tr>
                                 <th>Request</th>
@@ -359,7 +386,7 @@
                             {
                                 <tr @onclick="() => OpenDetail(row)"
                                     class="@(selected?.Id == row.Id ? "is-open" : null)">
-                                    <td data-label="Request">
+                                    <td data-label="Request" class="nmb-ref">
                                         <span class="ops-ds-saleno">@row.DisplayNumber</span>
                                         <div class="ops-sub ops-ds-when">@Stamp(row.CreatedAtUtc)</div>
                                     </td>
@@ -371,10 +398,13 @@
                                             @DesktopCreditLabels.Source(row.SaleSourceSystem) · @row.SaleWarehouseCode
                                         </div>
                                     </td>
-                                    <td data-label="Customer" class="ops-name">
+                                    <td data-label="Customer" class="ops-name nmb-title">
                                         <span class="ops-dcl-customer" title="@Customer(row)">@Customer(row)</span>
+                                        @* No handler of its own: the press goes up to the row, which has one. *@
+                                        <button type="button" class="nmb-only nmb-cover"
+                                                aria-label="@($"Open request {row.DisplayNumber}, {Customer(row)}")"></button>
                                     </td>
-                                    <td data-label="Lines asked for">
+                                    <td data-label="Lines asked for" class="nmb-state">
                                         <div class="ops-dcl-lines">
                                             @foreach (var line in row.Lines ?? [])
                                             {
@@ -386,17 +416,17 @@
                                             }
                                         </div>
                                     </td>
-                                    <td data-label="Amount" class="ops-num">
+                                    <td data-label="Amount" class="ops-num nmb-figure">
                                         <span class="ops-dcl-amount">@Money(row.Amount, row.Currency)</span>
-                                        <div class="ops-sub ops-dcl-reason" title="@row.Reason">@row.Reason</div>
+                                        <div class="ops-sub ops-dcl-reason nmb-wide" title="@row.Reason">@row.Reason</div>
                                         @if (!string.IsNullOrWhiteSpace(row.Note))
                                         {
-                                            <div class="ops-sub ops-dcl-reason" title="@row.Note">@row.Note</div>
+                                            <div class="ops-sub ops-dcl-reason nmb-wide" title="@row.Note">@row.Note</div>
                                         }
                                     </td>
-                                    <td data-label="Asked for by">
-                                        @(row.RequestedByName ?? "—")
-                                        <div class="ops-sub">@Stamp(row.CreatedAtUtc)</div>
+                                    <td data-label="Asked for by" class="nmb-note">
+                                        <span class="nmb-only">Asked for by </span>@(row.RequestedByName ?? "—")
+                                        <div class="ops-sub nmb-wide">@Stamp(row.CreatedAtUtc)</div>
                                     </td>
                                     <td class="ops-dcl-decide">
                                         <AuthorizeView Roles="Admin" Context="decideCtx">
@@ -422,7 +452,7 @@
                 }
                 else
                 {
-                <table class="ops-table mobile-card-table">
+                <table class="ops-table mobile-card-table nmb-list">
                     <thead>
                         <tr>
                             <th>Credit note</th>
@@ -443,7 +473,7 @@
                                their own actions. *@
                             <tr @onclick="() => OpenDetail(row)"
                                 class="@(selected?.Id == row.Id ? "is-open" : null)">
-                                <td data-label="Credit note">
+                                <td data-label="Credit note" class="nmb-ref">
                                     <span class="ops-ds-saleno">@row.DisplayNumber</span>
                                     <div class="ops-sub ops-ds-when">@Stamp(row.CreatedAtUtc)</div>
                                 </td>
@@ -461,28 +491,31 @@
                                         <div class="ops-sub">SAP #@invoice</div>
                                     }
                                 </td>
-                                <td data-label="Customer" class="ops-name">
+                                <td data-label="Customer" class="ops-name nmb-title">
                                     <span class="ops-dcl-customer" title="@Customer(row)">@Customer(row)</span>
                                     @if (!string.IsNullOrWhiteSpace(row.SaleCardCode))
                                     {
-                                        <span class="ops-sub"> · @row.SaleCardCode</span>
+                                        <span class="ops-sub nmb-wide"> · @row.SaleCardCode</span>
                                     }
+                                    @* No handler of its own: the press goes up to the row, which has one. *@
+                                    <button type="button" class="nmb-only nmb-cover"
+                                            aria-label="@($"Open credit note {row.DisplayNumber}, {Customer(row)}")"></button>
                                 </td>
-                                <td data-label="Credited" class="ops-num">
+                                <td data-label="Credited" class="ops-num nmb-figure">
                                     <span class="ops-dcl-amount">@Money(row.Amount, row.Currency)</span>
-                                    <div class="ops-sub ops-dcl-reason" title="@row.Reason">@row.Reason</div>
+                                    <div class="ops-sub ops-dcl-reason nmb-wide" title="@row.Reason">@row.Reason</div>
                                 </td>
-                                <td data-label="ZIMRA" class="ops-dcl-zimra">
+                                <td data-label="ZIMRA" class="ops-dcl-zimra nmb-state">
                                     <span class="ops-ds-state @DesktopCreditLabels.Family(row.Status)">
                                         <span class="ops-dot"></span>@DesktopCreditLabels.Fiscal(row.Status)
                                     </span>
                                     @if (!string.IsNullOrWhiteSpace(row.ReceiptGlobalNo))
                                     {
-                                        <div class="ops-sub">receipt @row.ReceiptGlobalNo</div>
+                                        <div class="ops-sub nmb-wide">receipt @row.ReceiptGlobalNo</div>
                                     }
                                     @if (!string.IsNullOrWhiteSpace(row.RequestedByName))
                                     {
-                                        <div class="ops-sub">asked for by @row.RequestedByName</div>
+                                        <div class="ops-sub nmb-wide">asked for by @row.RequestedByName</div>
                                     }
                                 </td>
                                 @* The memo number has a column of its own, so the SAP column is left to
@@ -497,7 +530,7 @@
                                         <span class="ops-sub">—</span>
                                     }
                                 </td>
-                                <td data-label="SAP" class="ops-dcl-sap">
+                                <td data-label="SAP" class="ops-dcl-sap nmb-note">
                                     @if (row.Status == "Fiscalised")
                                     {
                                         <span class="ops-ds-state @DesktopCreditLabels.SapFamily(row.SapStatus)">
@@ -506,7 +539,7 @@
                                         @if (!string.IsNullOrWhiteSpace(row.SapError)
                                              && row.SapStatus is DesktopCreditSapStatuses.Failed or DesktopCreditSapStatuses.ManualInSap)
                                         {
-                                            <div class="ops-sub ops-dcl-error" title="@row.SapError">
+                                            <div class="ops-sub ops-dcl-error nmb-wide" title="@row.SapError">
                                                 @row.SapError
                                                 @if (row.SapStatus == DesktopCreditSapStatuses.Failed)
                                                 {
@@ -518,7 +551,7 @@
                                         {
                                             <AuthorizeView Roles="Admin" Context="retryCtx">
                                                 <Authorized>
-                                                    <button type="button" class="ops-btn ops-btn-primary ops-btn-sm ops-dcl-retry"
+                                                    <button type="button" class="ops-btn ops-btn-primary ops-btn-sm ops-dcl-retry nmb-wide"
                                                             disabled="@(retrying is not null)" @onclick="() => RetryAsync(row)"
                                                             @onclick:stopPropagation="true"
                                                             title="Send the SAP credit memo again now">
@@ -560,8 +593,8 @@
                 }
             </div>
 
-            <div class="ops-ds-foot">
-                <span class="ops-ds-foot-info">Credits appear as the tills file them with ZIMRA</span>
+            <div class="ops-ds-foot nmb-foot">
+                <span class="ops-ds-foot-info nmb-wide">Credits appear as the tills file them with ZIMRA</span>
                 @if (TotalPages > 1)
                 {
                     <div class="ops-pages">
@@ -583,14 +616,14 @@
 {
     var creditLines = credit.Lines ?? [];
 
-    <div class="ops-overlay ops-overlay-right" @onclick="CloseDetail">
-        <aside class="ops-drawer ops-ds-drawer" role="dialog" aria-modal="true"
+    <div class="ops-overlay ops-overlay-right nmb-overlay ops-ds-view" @onclick="CloseDetail">
+        <aside class="ops-drawer ops-ds-drawer nmb-drawer" role="dialog" aria-modal="true"
                aria-label="Credit note @credit.DisplayNumber"
                @onclick:stopPropagation="true">
 
             @* Headed like the sale drawer on /desktop-sales: the short number, then the fiscal number
                in full. It is what ZIMRA holds the credit under, and a truncated one matches nothing. *@
-            <div class="ops-drawer-head ops-ds-dhead">
+            <div class="ops-drawer-head ops-ds-dhead nmb-drawer-head">
                 <div class="ops-ds-dhead-id">
                     <span class="ops-kicker">Credit note</span>
                     <span class="ops-ds-dhead-no">@credit.DisplayNumber</span>
@@ -626,7 +659,16 @@
                 </div>
             </div>
 
-            <div class="ops-drawer-body">
+            <div class="ops-drawer-body nmb-drawer-body">
+                @* The page's notice is behind this drawer on a phone, and Retry and Mark raised answer there. *@
+                @if (notice is not null && noticeFor == credit.Id)
+                {
+                    <div class="nmb-only ops-msg ops-ds-dnotice @(noticeGood ? "ops-fam-good" : "ops-fam-bad")">
+                        <i class="ph @(noticeGood ? "ph-check-circle" : "ph-warning-octagon")" aria-hidden="true"></i>
+                        <div class="ops-msg-body">@notice</div>
+                    </div>
+                }
+
                 <div class="ops-ds-headline">
                     <b>@credit.Currency @credit.Amount.ToString("N2", CultureInfo.InvariantCulture)</b>
                     <span>@credit.Reason</span>
@@ -674,6 +716,38 @@
                     </div>
                 }
 
+                @* What the row offers on a desktop, and the foot has no room for on a phone. *@
+                @if (credit.Status == "Fiscalised" && credit.SapStatus == DesktopCreditSapStatuses.Failed)
+                {
+                    <AuthorizeView Roles="Admin" Context="drawerRetryCtx">
+                        <Authorized>
+                            <div class="nmb-only nmb-more">
+                                <button type="button" class="ops-btn ops-btn-primary" disabled="@(retrying is not null)"
+                                        @onclick="() => RetryAsync(credit)">
+                                    @if (retrying == credit.Id)
+                                    {
+                                        <span class="ops-spin"></span>
+                                    }
+                                    else
+                                    {
+                                        <i class="ph ph-arrow-clockwise" aria-hidden="true"></i>
+                                    }
+                                    Retry SAP
+                                </button>
+                            </div>
+                        </Authorized>
+                    </AuthorizeView>
+                }
+                else if (credit.Status == DesktopCreditRequestStatuses.PendingApproval)
+                {
+                    <div class="nmb-only nmb-more">
+                        <button type="button" class="ops-btn ops-btn-ghost" @onclick="() => OpenFromDetail(credit)">
+                            <i class="ph ph-arrow-u-up-left" aria-hidden="true"></i>
+                            All credits on @credit.SaleNumber
+                        </button>
+                    </div>
+                }
+
                 @* Nothing sends this memo, so the app only learns it exists from this form. Until then the
                    stock reconciliation keeps the returned units on the ledger. *@
                 @if (credit.Status == "Fiscalised" && credit.SapStatus == DesktopCreditSapStatuses.ManualInSap)
@@ -713,7 +787,7 @@
                     </AuthorizeView>
                 }
 
-                <div class="ops-defs">
+                <div class="ops-defs nmb-facts">
                     <div>
                         <div class="ops-def-k">Sale</div>
                         <div class="ops-def-v">
@@ -786,7 +860,8 @@
                     }
                     else
                     {
-                        <table class="ops-table">
+                        <div class="ops-ds-lines nmb-lines">
+                        <table class="ops-table nmb-list">
                             <thead>
                                 <tr>
                                     <th>Item</th>
@@ -799,17 +874,18 @@
                                 @foreach (var line in creditLines)
                                 {
                                     <tr>
-                                        <td>
+                                        <td class="nmb-title">
                                             <span class="ops-code">@(line.ItemCode ?? $"Line {line.ReceiptLineNo}")</span>
                                             <div class="ops-sub">@line.Name</div>
                                         </td>
-                                        <td class="ops-num">@QuantityDisplay.Format(line.Quantity)</td>
+                                        <td class="ops-num nmb-ref">@QuantityDisplay.Format(line.Quantity)<span class="nmb-only"> × @line.UnitPrice.ToString("N2", CultureInfo.InvariantCulture)</span></td>
                                         <td class="ops-num">@line.UnitPrice.ToString("N2", CultureInfo.InvariantCulture)</td>
-                                        <td class="ops-num">@line.LineTotal.ToString("N2", CultureInfo.InvariantCulture)</td>
+                                        <td class="ops-num nmb-figure">@line.LineTotal.ToString("N2", CultureInfo.InvariantCulture)</td>
                                     </tr>
                                 }
                             </tbody>
                         </table>
+                        </div>
 
                         @* Prices are the receipt's, VAT included. The amount is what ZIMRA filed, so it is
                            stated rather than re-added from rounded lines. *@
@@ -823,7 +899,7 @@
                 </div>
             </div>
 
-            <div class="ops-drawer-foot">
+            <div class="ops-drawer-foot nmb-drawer-foot">
                 @if (credit.Status == DesktopCreditRequestStatuses.PendingApproval)
                 {
                     <AuthorizeView Roles="Admin" Context="drawerDecideCtx">
@@ -831,14 +907,15 @@
                             <button type="button" class="ops-btn ops-btn-ghost" @onclick="() => OpenDecision(credit, approve: false)">
                                 <i class="ph ph-x" aria-hidden="true"></i>Decline
                             </button>
-                            <button type="button" class="ops-btn ops-btn-primary" @onclick="() => OpenDecision(credit, approve: true)">
+                            <button type="button" class="ops-btn ops-btn-primary nmb-cta" @onclick="() => OpenDecision(credit, approve: true)">
                                 <i class="ph ph-check" aria-hidden="true"></i>Approve
                             </button>
                         </Authorized>
                     </AuthorizeView>
                 }
-                <button type="button" class="ops-btn ops-btn-ghost" @onclick="CloseDetail">Close</button>
-                <button type="button" class="ops-btn ops-btn-primary" @onclick="() => OpenFromDetail(credit)">
+                <button type="button" class="ops-btn ops-btn-ghost nmb-wide" @onclick="CloseDetail">Close</button>
+                <button type="button" class="ops-btn ops-btn-primary @(credit.Status == DesktopCreditRequestStatuses.PendingApproval ? "nmb-wide" : "nmb-cta")"
+                        @onclick="() => OpenFromDetail(credit)">
                     <i class="ph ph-arrow-u-up-left" aria-hidden="true"></i>
                     All credits on @credit.SaleNumber
                 </button>
@@ -851,7 +928,7 @@
    because the till shows it to the operator who asked. *@
 @if (deciding is { } request)
 {
-    <div class="ops-overlay ops-overlay-center" @onclick="CloseDecision">
+    <div class="ops-overlay ops-overlay-center nmb-overlay ops-ds-view" @onclick="CloseDecision">
         <div class="ops-dialog" role="dialog" aria-modal="true"
              aria-label="@(decidingApprove ? "Approve" : "Decline") the request for @request.DisplayNumber"
              @onclick:stopPropagation="true">
@@ -870,7 +947,8 @@
 
                 @if ((request.Lines ?? []).Count > 0)
                 {
-                    <table class="ops-table">
+                    <div class="ops-ds-lines nmb-lines">
+                    <table class="ops-table nmb-list">
                         <thead>
                             <tr>
                                 <th>Item</th>
@@ -882,13 +960,14 @@
                             @foreach (var line in request.Lines!)
                             {
                                 <tr>
-                                    <td>@line.Name</td>
-                                    <td class="ops-num">@QuantityDisplay.Format(line.Quantity)</td>
-                                    <td class="ops-num">@line.LineTotal.ToString("N2", CultureInfo.InvariantCulture)</td>
+                                    <td class="nmb-title">@line.Name</td>
+                                    <td class="ops-num nmb-ref nmb-kv" data-label="Qty">@QuantityDisplay.Format(line.Quantity)</td>
+                                    <td class="ops-num nmb-figure">@line.LineTotal.ToString("N2", CultureInfo.InvariantCulture)</td>
                                 </tr>
                             }
                         </tbody>
                     </table>
+                    </div>
                 }
 
                 <div class="ops-msg @(decidingApprove ? "ops-fam-info" : "ops-fam-neutral")">
@@ -924,9 +1003,9 @@
                 }
             </div>
 
-            <div class="ops-dialog-foot">
+            <div class="ops-dialog-foot nmb-dialog-foot">
                 <button type="button" class="ops-btn ops-btn-ghost" disabled="@decisionBusy" @onclick="CloseDecision">Cancel</button>
-                <button type="button" class="ops-btn @(decidingApprove ? "ops-btn-primary" : "ops-btn-danger")"
+                <button type="button" class="ops-btn @(decidingApprove ? "ops-btn-primary nmb-cta" : "ops-btn-danger")"
                         disabled="@(decisionBusy || (!decidingApprove && string.IsNullOrWhiteSpace(decisionNote)))"
                         @onclick="DecideAsync">
                     @if (decisionBusy)
@@ -984,6 +1063,15 @@
     private int currentPage = 1;
     private int pageSize = 50;
     private bool filtersOpen;
+
+    /// <summary>Whether the phone's filter sheet is up. The panel above is a desktop's, and is left as it was.</summary>
+    private bool filterSheetOpen;
+
+    /// <summary>Whether the money is unfolded on a phone. A desktop always shows it.</summary>
+    private bool showTotals;
+
+    /// <summary>The credit the notice is about, so an open drawer repeats only its own.</summary>
+    private Guid? noticeFor;
 
     // Credits are few beside sales, so the page opens on all of them rather than on today, which
     // most days would be empty.
@@ -1251,6 +1339,7 @@
     {
         retrying = row.Id;
         notice = null;
+        noticeFor = row.Id;
 
         try
         {
@@ -1285,6 +1374,7 @@
         {
             var result = await DesktopIntegrationService.MarkCreditNoteRaisedAsync(row.Id, docNum);
             noticeGood = true;
+            noticeFor = row.Id;
             notice = $"{row.SaleNumber}: credit memo #{result.SapDocNum} recorded. SAP now holds the returned stock.";
             raiseDocNum = null;
         }
@@ -1331,6 +1421,7 @@
 
         decisionBusy = true;
         decisionError = null;
+        noticeFor = row.Id;
 
         try
         {

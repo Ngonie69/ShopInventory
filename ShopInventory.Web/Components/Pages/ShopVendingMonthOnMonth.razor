@@ -10,7 +10,7 @@
    every figure is a pair of bars (earlier month grey, later month accent). Product groups are kept on
    /reports/product-groups; the workbook carries every item. Styled by month-on-month.css (`mom-`). *@
 
-<div class="mom">
+<div class="mom nmb-page nmb-titled">
     <header class="mom-head">
         <div class="mom-title">
             <span class="mom-kicker">Shop &amp; vending sales · Reports</span>
@@ -34,16 +34,18 @@
                                     Caption="Later month" AriaLabel="Later month" />
                 </div>
             </div>
-            <button type="button" class="mom-btn" @onclick="DownloadAsync" disabled="@(report is null || exporting || loading)">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 21h14"></path></svg>
-                <span>@(exporting ? "Writing…" : "Excel")</span>
-            </button>
-            <AuthorizeView Roles="Admin">
-                <a class="mom-link" href="/reports/product-groups">
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 7l10 5 10-5-10-5Z"></path><path d="m2 17 10 5 10-5"></path><path d="m2 12 10 5 10-5"></path></svg>
-                    Product groups
-                </a>
-            </AuthorizeView>
+            <NocturneMoreMenu>
+                <button type="button" class="mom-btn" @onclick="DownloadAsync" disabled="@(report is null || exporting || loading)">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 21h14"></path></svg>
+                    <span>@(exporting ? "Writing…" : "Excel")</span>
+                </button>
+                <AuthorizeView Roles="Admin">
+                    <a class="mom-link" href="/reports/product-groups">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 7l10 5 10-5-10-5Z"></path><path d="m2 17 10 5 10-5"></path><path d="m2 12 10 5 10-5"></path></svg>
+                        Product groups
+                    </a>
+                </AuthorizeView>
+            </NocturneMoreMenu>
         </div>
     </header>
 

@@ -97,11 +97,11 @@
      design landed, with the verification code and the same URL as a link beside
      it. *@
 
-<div class="ops ops-ds">
+<div class="ops ops-ds nmb-page @(showTotals ? "is-totals" : null)">
 
     <div class="ops-hero">
         <div class="ops-hero-text">
-            <div class="ops-ds-kicker-row">
+            <div class="ops-ds-kicker-row nmb-wide">
                 <span class="ops-kicker">Offline fiscalization</span>
                 <span class="ops-ds-kicker-rule"></span>
                 @* The dot animates only while the hub is up. A still dot is the
@@ -112,7 +112,7 @@
                 </span>
             </div>
             <h1>Shop &amp; Vending Sales</h1>
-            <p>
+            <p class="nmb-wide">
                 Invoices raised at the shop tills and vending counters and fiscalized on the local device.
                 They stay here until the day is consolidated into the back office. Van sales are listed
                 under Van Sales → Invoices.
@@ -120,7 +120,7 @@
         </div>
 
         <div class="ops-ds-hero-side">
-            <div class="ops-ds-poll">
+            <div class="ops-ds-poll nmb-wide">
                 <div class="ops-ds-poll-now">
                     @(lastPolledAt.HasValue ? $"Polled {lastPolledAt:HH:mm:ss}" : "Not polled yet")
                 </div>
@@ -135,38 +135,42 @@
                    names than four feet away at the top of the page. *@
                 @if (canWrite)
                 {
-                <button type="button" class="ops-btn ops-btn-primary" @onclick="OpenConsolidate"
-                        disabled="@(isConsolidating || isLoading)">
-                    @if (isConsolidating)
-                    {
-                        <span class="ops-spin"></span>
-                        <span>Consolidating&hellip;</span>
-                    }
-                    else
-                    {
-                        <i class="ph ph-paper-plane-tilt" aria-hidden="true"></i>
-                        <span>Consolidate day</span>
-                    }
-                </button>
+                <div class="nmb-actionbar">
+                    <button type="button" class="ops-btn ops-btn-primary nmb-cta" @onclick="OpenConsolidate"
+                            disabled="@(isConsolidating || isLoading)">
+                        @if (isConsolidating)
+                        {
+                            <span class="ops-spin"></span>
+                            <span>Consolidating&hellip;</span>
+                        }
+                        else
+                        {
+                            <i class="ph ph-paper-plane-tilt" aria-hidden="true"></i>
+                            <span>Consolidate day</span>
+                        }
+                    </button>
+                </div>
                 }
-                @* The same sales, summed: by payment method, day, hour, shop and item. *@
-                <a class="ops-btn ops-btn-ghost" href="/reports/desktop-sales">
-                    <i class="ph ph-chart-pie-slice" aria-hidden="true"></i>
-                    <span>Sales analysis</span>
-                </a>
-                <button type="button" class="ops-btn ops-btn-ghost" @onclick="ExportToExcel"
-                        disabled="@(isExporting || sales.Count == 0)">
-                    @if (isExporting)
-                    {
-                        <span class="ops-spin"></span>
-                        <span>Exporting&hellip;</span>
-                    }
-                    else
-                    {
-                        <i class="ph ph-file-xls" aria-hidden="true"></i>
-                        <span>Export</span>
-                    }
-                </button>
+                <NocturneMoreMenu>
+                    @* The same sales, summed: by payment method, day, hour, shop and item. *@
+                    <a class="ops-btn ops-btn-ghost" href="/reports/desktop-sales">
+                        <i class="ph ph-chart-pie-slice" aria-hidden="true"></i>
+                        <span>Sales analysis</span>
+                    </a>
+                    <button type="button" class="ops-btn ops-btn-ghost" @onclick="ExportToExcel"
+                            disabled="@(isExporting || sales.Count == 0)">
+                        @if (isExporting)
+                        {
+                            <span class="ops-spin"></span>
+                            <span>Exporting&hellip;</span>
+                        }
+                        else
+                        {
+                            <i class="ph ph-file-xls" aria-hidden="true"></i>
+                            <span>Export</span>
+                        }
+                    </button>
+                </NocturneMoreMenu>
                 <button type="button" class="ops-icon-btn" title="Refresh" aria-label="Refresh"
                         @onclick="RefreshData" disabled="@isLoading">
                     @if (isLoading)
@@ -182,7 +186,7 @@
         </div>
     </div>
 
-    <div class="ops-rule-fade"></div>
+    <div class="ops-rule-fade nmb-wide"></div>
 
     @if (report != null)
     {
@@ -220,6 +224,15 @@
                         </div>
                     }
                 </div>
+
+                @* On a phone the money waits behind this line: the list is what is come for. *@
+                <button type="button" class="nmb-only ops-ds-more" aria-expanded="@(showTotals ? "true" : "false")"
+                        @onclick="() => showTotals = !showTotals">
+                    <span>@(dayCurrencies.Count == 0
+                        ? "Value on the device"
+                        : "Takings " + string.Join(" · ", dayCurrencies.Select(day => Money(day.TotalSalesAmount, day.Currency))))</span>
+                    <i class="ph ph-caret-down" aria-hidden="true"></i>
+                </button>
 
                 @* Net, not the gross the day totals to: the design states the
                    three amounts side by side, and Net beside VAT that adds up
@@ -354,12 +367,23 @@
     @* The filter surface, boxed. Everything down to the pills is one control
        and reads as one: the always-visible row that most of the day is all
        anybody touches, the panel behind it, and a statement of what is set. *@
+    <NocturneFilterSheet Title="Filter sales" ApplyText="Show sales" @bind-Open="filterSheetOpen"
+                         ActiveCount="filterCount" Busy="isLoading" OnClear="ClearFilters">
+        <Lead>
+            <div class="nfs-search">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg>
+                <input class="nfs-search-input" type="search" placeholder="Sale no., receipt or customer"
+                       aria-label="Search by sale number, receipt, SAP number or customer" autocomplete="off"
+                       enterkeyhint="search" @bind="filterSearch" @bind:after="ApplyFilters" />
+            </div>
+        </Lead>
+        <ChildContent>
     <section class="ops-panel ops-ds-fbar">
         <div class="ops-ds-fbar-row">
             @* Committed on change rather than per keystroke. Every filter on this
                page is one deliberate act that reloads on its own, and a reload per
                character would put fifty of them behind one typed reference. *@
-            <div class="ops-search ops-ds-search">
+            <div class="ops-search ops-ds-search nmb-wide">
                 <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
                 <input type="search" class="ops-input" placeholder="Sale no., receipt, SAP no. or customer"
                        aria-label="Search by sale number, receipt, SAP number or customer"
@@ -403,7 +427,7 @@
             @* The badge carries the count whether or not anything is set, because a
                zero beside a closed panel is what says the panel holds nothing —
                which is the question somebody asks before opening it. *@
-            <button type="button" class="ops-ds-ftoggle @(filterCount > 0 ? "is-on" : "")"
+            <button type="button" class="ops-ds-ftoggle nmb-wide @(filterCount > 0 ? "is-on" : "")"
                     aria-expanded="@filtersOpen" aria-controls="ds-filter-panel"
                     @onclick="() => filtersOpen = !filtersOpen">
                 <i class="ph ph-sliders-horizontal" aria-hidden="true"></i>
@@ -416,13 +440,13 @@
                button that does nothing on an unfiltered page is a dead control. *@
             @if (filterCount > 0)
             {
-                <button type="button" class="ops-btn ops-btn-ghost ops-btn-sm" @onclick="ClearFilters">
+                <button type="button" class="ops-btn ops-btn-ghost ops-btn-sm nmb-wide" @onclick="ClearFilters">
                     <i class="ph ph-x" aria-hidden="true"></i>Clear all
                 </button>
             }
         </div>
 
-        @if (filtersOpen)
+        @if (filtersOpen || filterSheetOpen)
         {
             <div class="ops-ds-fpanel" id="ds-filter-panel">
                 <div class="ops-ds-fgrid">
@@ -503,7 +527,7 @@
            are three clicks deep, and every pill removes the one filter it names. *@
         @if (activeFilters.Count > 0)
         {
-            <div class="ops-ds-active">
+            <div class="ops-ds-active nmb-wide">
                 <span class="ops-kicker">Active</span>
                 @foreach (var pill in activeFilters)
                 {
@@ -517,6 +541,8 @@
             </div>
         }
     </section>
+        </ChildContent>
+    </NocturneFilterSheet>
 
     @* The count and the two list controls, between the filters that decide the
        count and the table it describes. "Filtered from" is stated only when the
@@ -529,18 +555,20 @@
             {
                 <span class="ops-ds-from">filtered from @unfilteredCount</span>
             }
+            @* The period is in the sheet on a phone, so the list says which one it is showing. *@
+            <span class="nmb-only ops-ds-inforce">@periodInForce</span>
         </div>
 
         <div class="ops-ds-listbar-tools">
-            <span class="ops-label" id="ds-sort-label">Sort</span>
+            <span class="ops-label nmb-wide" id="ds-sort-label">Sort</span>
             <NocturneSelect Class="nsel-sm nsel-auto" TValue="string" Options="SortOptions"
                             @bind-Value="sort" OnChanged="ApplyFilters"
                             Caption="Sort the list" AriaLabel="Sort the list" />
 
-            <span class="ops-label" id="ds-rows-label">Rows</span>
+            <span class="ops-label nmb-wide" id="ds-rows-label">Rows</span>
             @* Right-anchored: it is the last control on the row, and a menu that
                opened leftwards from here runs off the edge on a narrow window. *@
-            <NocturneSelect Class="nsel-sm nsel-auto nsel-end" TValue="int" Options="PageSizeOptions"
+            <NocturneSelect Class="nsel-sm nsel-auto nsel-end nmb-wide" TValue="int" Options="PageSizeOptions"
                             Value="pageSize" ValueChanged="@(size => SetPageSize(size))"
                             Caption="Rows per page" AriaLabel="Rows per page" />
         </div>
@@ -560,7 +588,7 @@
                the other's rows. *@
             @if (selectedRetryable.Count > 0 || isBulkFiscalising)
             {
-                <button type="button" class="ops-btn @(selectedPostable.Count > 0 ? "ops-btn-ghost" : "ops-btn-primary") ops-btn-sm"
+                <button type="button" class="ops-btn @(selectedPostable.Count > 0 ? "ops-btn-ghost" : "ops-btn-primary nmb-cta") ops-btn-sm"
                         @onclick="OpenBulkFiscalise"
                         disabled="@(isBulkFiscalising || isPosting || isLoading)">
                     @if (isBulkFiscalising)
@@ -577,7 +605,7 @@
             }
             @if (selectedPostable.Count > 0)
             {
-                <button type="button" class="ops-btn ops-btn-primary ops-btn-sm" @onclick="OpenBulkPost"
+                <button type="button" class="ops-btn ops-btn-primary ops-btn-sm nmb-cta" @onclick="OpenBulkPost"
                         disabled="@(isPosting || isBulkFiscalising || isLoading)">
                     @if (isPosting)
                     {
@@ -608,8 +636,16 @@
     else if (sales.Count > 0)
     {
         <div class="ops-panel ops-ds-list">
+            @* The table's own copy of this box is in its header row, which a phone does not draw. *@
+            @if (selectableOnPage.Count > 0)
+            {
+                <label class="nmb-only ops-ds-pickall">
+                    <input type="checkbox" checked="@allSelectableSelected" @onchange="ToggleSelectAll" />
+                    <span>Select all @selectableOnPage.Count to post or fiscalise</span>
+                </label>
+            }
             <div class="ops-scroll">
-                <table class="ops-table mobile-card-table">
+                <table class="ops-table mobile-card-table nmb-list">
                     <thead>
                         <tr>
                             <th class="ops-ds-pick">
@@ -647,13 +683,15 @@
                                 @* The cell stops the click rather than the input: a press anywhere
                                    in the gutter should tick the box, and letting either reach the
                                    row would open the drawer over the list being selected. *@
-                                <td class="ops-ds-pick" data-label="Select"
+                                <td class="ops-ds-pick nmb-pick" data-label="Select"
                                     @onclick:stopPropagation="true">
                                     @if (CanSelect(sale))
                                     {
-                                        <input type="checkbox" aria-label="@($"Select sale {sale.Number}")"
-                                               checked="@selected.Contains(sale.ExternalReferenceId)"
-                                               @onchange="e => ToggleSelected(sale, e)" />
+                                        <label class="ops-ds-pickbox">
+                                            <input type="checkbox" aria-label="@($"Select sale {sale.Number}")"
+                                                   checked="@selected.Contains(sale.ExternalReferenceId)"
+                                                   @onchange="e => ToggleSelected(sale, e)" />
+                                        </label>
                                     }
                                     else
                                     {
@@ -670,12 +708,12 @@
                                    credit should have to read, which is the whole reason the number above
                                    it exists. It is also what the till printed on the customer's receipt,
                                    so a return is matched by reading one short string off the paper. *@
-                                <td data-label="Sale">
+                                <td data-label="Sale" class="nmb-ref">
                                     <span class="ops-ds-saleno">@sale.Number</span>
-                                    <div class="ops-sub ops-code ops-ds-devref">@sale.ExternalReferenceId</div>
+                                    <div class="ops-sub ops-code ops-ds-devref nmb-wide">@sale.ExternalReferenceId</div>
                                     @if (sale.SapDocNum.HasValue)
                                     {
-                                        <div class="ops-sub">SAP #@sale.SapDocNum</div>
+                                        <div class="ops-sub nmb-wide">SAP #@sale.SapDocNum</div>
                                         @if (sale.IsReceiptOwed)
                                         {
                                             <div class="ops-sub ops-ds-held" title="Posted to SAP before its fiscal receipt. It is fiscalised as this sale once the device can be reached; never fiscalise the SAP invoice.">
@@ -705,19 +743,22 @@
                                         </div>
                                     }
                                 </td>
-                                <td data-label="Customer" class="ops-name">
+                                <td data-label="Customer" class="ops-name nmb-title">
                                     @(sale.CardName ?? sale.CardCode)
                                     @if (sale.CardName != null)
                                     {
-                                        <span class="ops-sub"> · @sale.CardCode</span>
+                                        <span class="ops-sub nmb-wide"> · @sale.CardCode</span>
                                     }
+                                    @* No handler of its own: the press goes up to the row, which has one. *@
+                                    <button type="button" class="nmb-only nmb-cover"
+                                            aria-label="@($"Open sale {sale.Number}, {sale.CardName ?? sale.CardCode}")"></button>
                                 </td>
                                 <td data-label="Warehouse">@sale.WarehouseCode</td>
-                                <td data-label="Fiscalized" class="ops-ds-when">@Stamp(sale.CreatedAt)</td>
+                                <td data-label="Fiscalized" class="ops-ds-when nmb-when">@Stamp(sale.CreatedAt)</td>
                                 @* The total stays what the sale was rung up for, with what was credited
                                    back under it: a credited sale shown at its net would read as a smaller
                                    sale, and nobody could tell it from one that was simply small. *@
-                                <td data-label="Total" class="ops-num">
+                                <td data-label="Total" class="ops-num nmb-figure">
                                     @Money(sale.TotalAmount, sale.Currency)
                                     @if (sale.CreditedAmount > 0)
                                     {
@@ -726,7 +767,7 @@
                                         </div>
                                         @if (!sale.IsFullyCredited)
                                         {
-                                            <div class="ops-sub">Net of credits @Money(sale.NetOfCredits, sale.Currency)</div>
+                                            <div class="ops-sub nmb-wide">Net of credits @Money(sale.NetOfCredits, sale.Currency)</div>
                                         }
                                     }
                                 </td>
@@ -754,18 +795,18 @@
                                         }
                                     }
                                 </td>
-                                <td data-label="Fiscal">
+                                <td data-label="Fiscal" class="nmb-state">
                                     <span class="ops-ds-state @FiscalFamily(sale.FiscalizationStatus)">
                                         <span class="ops-dot"></span>@Blank(sale.FiscalizationStatus)
                                     </span>
                                 </td>
-                                <td data-label="Consolidation">
+                                <td data-label="Consolidation" class="nmb-note">
                                     <span class="ops-ds-state @ConsolidationFamily(sale.ConsolidationStatus)">
                                         <span class="ops-dot"></span>@ConsolidationLabel(sale.ConsolidationStatus)
                                     </span>
                                     @if (sale.ConsolidationId.HasValue)
                                     {
-                                        <div class="ops-sub">Run #@sale.ConsolidationId</div>
+                                        <div class="ops-sub nmb-wide">Run #@sale.ConsolidationId</div>
                                     }
                                 </td>
                                 <td class="ops-ds-chev-cell">
@@ -777,8 +818,8 @@
                 </table>
             </div>
 
-            <div class="ops-ds-foot">
-                <span class="ops-ds-foot-info">@footerText</span>
+            <div class="ops-ds-foot nmb-foot">
+                <span class="ops-ds-foot-info nmb-wide">@footerText</span>
                 @if (totalPages > 1)
                 {
                     <div class="ops-pages">
@@ -820,7 +861,7 @@
    header for why they carry `.ops-overlay` themselves. *@
 @if (showConsolidate)
 {
-    <div class="ops-overlay ops-overlay-center" @onclick="CloseConsolidate">
+    <div class="ops-overlay ops-overlay-center nmb-overlay ops-ds-view" @onclick="CloseConsolidate">
         <div class="ops-dialog" role="dialog" aria-modal="true" aria-label="Consolidate the day"
              @onclick:stopPropagation="true">
             <div class="ops-dialog-head">
@@ -870,9 +911,9 @@
                 }
             </div>
 
-            <div class="ops-dialog-foot">
+            <div class="ops-dialog-foot nmb-dialog-foot">
                 <button type="button" class="ops-btn ops-btn-ghost" @onclick="CloseConsolidate">Cancel</button>
-                <button type="button" class="ops-btn ops-btn-primary" @onclick="TriggerConsolidation"
+                <button type="button" class="ops-btn ops-btn-primary nmb-cta" @onclick="TriggerConsolidation"
                         disabled="@(isConsolidating || !canConsolidate)">
                     @if (isConsolidating)
                     {
@@ -893,8 +934,8 @@
 {
     var fiscalQrImageSrc = FiscalQrCode.ToImageSource(selectedSale.FiscalQRCode);
 
-    <div class="ops-overlay ops-overlay-right" @onclick="CloseDrawer">
-        <aside class="ops-drawer ops-ds-drawer" role="dialog" aria-modal="true"
+    <div class="ops-overlay ops-overlay-right nmb-overlay ops-ds-view" @onclick="CloseDrawer">
+        <aside class="ops-drawer ops-ds-drawer nmb-drawer" role="dialog" aria-modal="true"
                aria-label="Sale @selectedSale.Number"
                @onclick:stopPropagation="true">
 
@@ -902,7 +943,7 @@
                as the heading, and the two statuses as marks. The device reference follows it in full
                and wraps rather than being truncated — it is the string support and ZIMRA work is keyed
                on, and a truncated one matches nothing. *@
-            <div class="ops-drawer-head ops-ds-dhead">
+            <div class="ops-drawer-head ops-ds-dhead nmb-drawer-head">
                 <div class="ops-ds-dhead-id">
                     <span class="ops-kicker">Fiscalized invoice</span>
                     <span class="ops-ds-dhead-no">@selectedSale.Number</span>
@@ -945,7 +986,16 @@
                 </div>
             </div>
 
-            <div class="ops-drawer-body">
+            <div class="ops-drawer-body nmb-drawer-body">
+                @* The page's notice is behind this drawer on a phone, and Post and Retry answer there. *@
+                @if (notice != null && noticeSale == selectedSale.ExternalReferenceId)
+                {
+                    <div class="nmb-only ops-msg ops-ds-dnotice @noticeFamily">
+                        <i class="ph @noticeIcon" aria-hidden="true"></i>
+                        <div class="ops-msg-body">@notice</div>
+                    </div>
+                }
+
                 <div class="ops-ds-headline">
                     <b>@Money(selectedSale.TotalAmount, selectedSale.Currency)</b>
                     <span>@tenderText</span>
@@ -996,7 +1046,7 @@
                     </div>
                 }
 
-                <div class="ops-defs">
+                <div class="ops-defs nmb-facts">
                     <div>
                         <div class="ops-def-k">Customer</div>
                         <div class="ops-def-v">@(selectedSale.CardName ?? selectedSale.CardCode)</div>
@@ -1129,7 +1179,8 @@
                 {
                     <div class="ops-ds-block">
                         <div class="ops-def-k">Lines</div>
-                        <table class="ops-table">
+                        <div class="ops-ds-lines nmb-lines">
+                        <table class="ops-table nmb-list">
                             <thead>
                                 <tr>
                                     <th>Item</th>
@@ -1142,26 +1193,27 @@
                                 @foreach (var line in selectedSale.Lines)
                                 {
                                     <tr>
-                                        <td>
+                                        <td class="nmb-title">
                                             <span class="ops-code">@line.ItemCode</span>
                                             @if (!string.IsNullOrEmpty(line.ItemDescription))
                                             {
                                                 <div class="ops-sub">@line.ItemDescription</div>
                                             }
                                         </td>
-                                        <td class="ops-num">
-                                            @QuantityDisplay.Format(line.Quantity)
+                                        <td class="ops-num nmb-ref">
+                                            @QuantityDisplay.Format(line.Quantity)<span class="nmb-only"> × @line.UnitPrice.ToString("N2")</span>
                                             @if (line.CreditedQuantity > 0)
                                             {
                                                 <div class="ops-sub ops-ds-credited">@QuantityDisplay.Format(line.CreditedQuantity) credited</div>
                                             }
                                         </td>
                                         <td class="ops-num">@line.UnitPrice.ToString("N2")</td>
-                                        <td class="ops-num">@line.LineTotal.ToString("N2")</td>
+                                        <td class="ops-num nmb-figure">@line.LineTotal.ToString("N2")</td>
                                     </tr>
                                 }
                             </tbody>
                         </table>
+                        </div>
 
                         @* Just "VAT": the design labels it 13%, but the rate is
                            charged per line at its own tax code's rate — see
@@ -1326,20 +1378,21 @@
                `POST sales/{reference}/post` does, while consolidating is the end-of-day run that
                folds a whole day into one invoice per customer. There is still no endpoint that
                excludes a sale from the close, and no receipt PDF is kept for one. *@
-            <div class="ops-drawer-foot">
+            <div class="ops-drawer-foot nmb-drawer-foot">
                 @{ var footReason = FootReason(selectedSale); }
                 @if (footReason is not null)
                 {
                     @* First in the row so it takes the free space on the left and the buttons keep
                        their place on the right. *@
-                    <span class="ops-ds-foot-why">@footReason</span>
+                    <span class="ops-ds-foot-why nmb-say">@footReason</span>
                 }
-                <button type="button" class="ops-btn ops-btn-ghost" @onclick="CloseDrawer">Close</button>
+                <button type="button" class="ops-btn ops-btn-ghost nmb-wide" @onclick="CloseDrawer">Close</button>
                 @if (string.Equals(selectedSale.FiscalizationStatus, "Success", StringComparison.OrdinalIgnoreCase))
                 {
                     @if (canCredit)
                     {
-                        <button type="button" class="ops-btn ops-btn-primary" @onclick="OpenDesktopCredit">
+                        <button type="button" class="ops-btn ops-btn-primary @(canWrite && selectedSale.CanPostToSap ? null : "nmb-cta")"
+                                @onclick="OpenDesktopCredit">
                             <i class="ph ph-arrow-u-up-left" aria-hidden="true"></i>
                             Credit notes
                         </button>
@@ -1358,7 +1411,7 @@
                 {
                     @* Offered only where the API says a retry is allowed. The API asks the device for an
                        existing receipt before sending anything, so pressing it twice cannot sign twice. *@
-                    <button type="button" class="ops-btn ops-btn-primary"
+                    <button type="button" class="ops-btn ops-btn-primary nmb-cta"
                             @onclick="() => RetryFiscalisation(selectedSale)"
                             disabled="@(isRetryingFiscal || isBulkFiscalising || isPosting || isLoading)">
                         @if (isRetryingFiscal)
@@ -1375,7 +1428,7 @@
                 }
                 @if (canWrite && selectedSale.CanPostToSap)
                 {
-                    <button type="button" class="ops-btn ops-btn-primary"
+                    <button type="button" class="ops-btn ops-btn-primary nmb-cta"
                             @onclick="() => PostOne(selectedSale)"
                             disabled="@(isPosting || isLoading)">
                         @if (postingReference == selectedSale.ExternalReferenceId)
@@ -1420,7 +1473,7 @@
    about to reach SAP, because those are the two numbers somebody would want to have checked. *@
 @if (showBulkPost)
 {
-    <div class="ops-overlay ops-overlay-center" @onclick="CloseBulkPost">
+    <div class="ops-overlay ops-overlay-center nmb-overlay ops-ds-view" @onclick="CloseBulkPost">
         <div class="ops-dialog" role="dialog" aria-modal="true" aria-label="Post sales to SAP"
              @onclick:stopPropagation="true">
             <div class="ops-dialog-head">
@@ -1465,9 +1518,9 @@
                 </div>
             </div>
 
-            <div class="ops-dialog-foot">
+            <div class="ops-dialog-foot nmb-dialog-foot">
                 <button type="button" class="ops-btn ops-btn-ghost" @onclick="CloseBulkPost">Cancel</button>
-                <button type="button" class="ops-btn ops-btn-primary" @onclick="PostSelected"
+                <button type="button" class="ops-btn ops-btn-primary nmb-cta" @onclick="PostSelected"
                         disabled="@isPosting">
                     @if (isPosting)
                     {
@@ -1489,7 +1542,7 @@
    thing that makes it slow: one sale at a time, each waiting on its device. *@
 @if (showBulkFiscalise)
 {
-    <div class="ops-overlay ops-overlay-center" @onclick="CloseBulkFiscalise">
+    <div class="ops-overlay ops-overlay-center nmb-overlay ops-ds-view" @onclick="CloseBulkFiscalise">
         <div class="ops-dialog" role="dialog" aria-modal="true" aria-label="Retry fiscalisation"
              @onclick:stopPropagation="true">
             <div class="ops-dialog-head">
@@ -1534,9 +1587,9 @@
                 </div>
             </div>
 
-            <div class="ops-dialog-foot">
+            <div class="ops-dialog-foot nmb-dialog-foot">
                 <button type="button" class="ops-btn ops-btn-ghost" @onclick="CloseBulkFiscalise">Cancel</button>
-                <button type="button" class="ops-btn ops-btn-primary" @onclick="FiscaliseSelected"
+                <button type="button" class="ops-btn ops-btn-primary nmb-cta" @onclick="FiscaliseSelected"
                         disabled="@isBulkFiscalising">
                     <span>Retry fiscalisation for @selectedRetryable.Count</span>
                 </button>
@@ -1548,7 +1601,7 @@
 @* What the batch did, sale by sale, for the same reason the posting results are shown that way. *@
 @if (bulkFiscalResult != null)
 {
-    <div class="ops-overlay ops-overlay-center" @onclick="CloseBulkFiscalResult">
+    <div class="ops-overlay ops-overlay-center nmb-overlay ops-ds-view" @onclick="CloseBulkFiscalResult">
         <div class="ops-dialog" role="dialog" aria-modal="true" aria-label="Fiscalisation results"
              @onclick:stopPropagation="true">
             <div class="ops-dialog-head">
@@ -1559,8 +1612,8 @@
             </div>
 
             <div class="ops-dialog-body">
-                <div class="ops-scroll">
-                    <table class="ops-table">
+                <div class="ops-scroll nmb-lines">
+                    <table class="ops-table nmb-list">
                         <thead>
                             <tr>
                                 <th>Sale</th>
@@ -1572,13 +1625,13 @@
                             @foreach (var row in bulkFiscalResult.Results)
                             {
                                 <tr>
-                                    <td><span class="ops-code">@row.ExternalReferenceId</span></td>
-                                    <td>
+                                    <td class="nmb-title"><span class="ops-code">@row.ExternalReferenceId</span></td>
+                                    <td class="nmb-ref">
                                         <span class="ops-ds-state @FiscalOutcomeFamily(row.Outcome)">
                                             <span class="ops-dot"></span>@FiscalOutcomeLabel(row.Outcome)
                                         </span>
                                     </td>
-                                    <td class="ops-name">
+                                    <td class="ops-name nmb-state">
                                         @if (row.HasReceipt && !string.IsNullOrWhiteSpace(row.FiscalReceiptNumber))
                                         {
                                             <span>Receipt @row.FiscalReceiptNumber</span>
@@ -1595,8 +1648,8 @@
                 </div>
             </div>
 
-            <div class="ops-dialog-foot">
-                <button type="button" class="ops-btn ops-btn-primary" @onclick="CloseBulkFiscalResult">Done</button>
+            <div class="ops-dialog-foot nmb-dialog-foot">
+                <button type="button" class="ops-btn ops-btn-primary nmb-cta" @onclick="CloseBulkFiscalResult">Done</button>
             </div>
         </div>
     </div>
@@ -1607,7 +1660,7 @@
    that did not nor why. *@
 @if (bulkResult != null)
 {
-    <div class="ops-overlay ops-overlay-center" @onclick="CloseBulkResult">
+    <div class="ops-overlay ops-overlay-center nmb-overlay ops-ds-view" @onclick="CloseBulkResult">
         <div class="ops-dialog" role="dialog" aria-modal="true" aria-label="Posting results"
              @onclick:stopPropagation="true">
             <div class="ops-dialog-head">
@@ -1618,8 +1671,8 @@
             </div>
 
             <div class="ops-dialog-body">
-                <div class="ops-scroll">
-                    <table class="ops-table">
+                <div class="ops-scroll nmb-lines">
+                    <table class="ops-table nmb-list">
                         <thead>
                             <tr>
                                 <th>Sale</th>
@@ -1631,13 +1684,13 @@
                             @foreach (var row in bulkResult.Results)
                             {
                                 <tr>
-                                    <td><span class="ops-code">@row.ExternalReferenceId</span></td>
-                                    <td>
+                                    <td class="nmb-title"><span class="ops-code">@row.ExternalReferenceId</span></td>
+                                    <td class="nmb-ref">
                                         <span class="ops-ds-state @PostOutcomeFamily(row.Outcome)">
                                             <span class="ops-dot"></span>@PostOutcomeLabel(row.Outcome)
                                         </span>
                                     </td>
-                                    <td class="ops-name">
+                                    <td class="ops-name nmb-state">
                                         @if (row.SapDocNum.HasValue)
                                         {
                                             <span>Invoice #@row.SapDocNum</span>
@@ -1654,8 +1707,8 @@
                 </div>
             </div>
 
-            <div class="ops-dialog-foot">
-                <button type="button" class="ops-btn ops-btn-primary" @onclick="CloseBulkResult">Done</button>
+            <div class="ops-dialog-foot nmb-dialog-foot">
+                <button type="button" class="ops-btn ops-btn-primary nmb-cta" @onclick="CloseBulkResult">Done</button>
             </div>
         </div>
     </div>
@@ -1938,6 +1991,21 @@
 
     /// <summary>Whether the chip panel is showing. Open on arrival, as the design draws it.</summary>
     private bool filtersOpen = true;
+
+    /// <summary>Whether the phone's filter sheet is up. The panel above is a desktop's, and is left as it was.</summary>
+    private bool filterSheetOpen;
+
+    /// <summary>Whether the day's money is unfolded on a phone. A desktop always shows it.</summary>
+    private bool showTotals;
+
+    /// <summary>The sale open in the drawer when the notice was given, so the drawer repeats only its own.</summary>
+    private string? noticeSale;
+
+    /// <summary>The dates the list covers, in words. A search reaches every date: see IsSearching.</summary>
+    private string periodInForce =>
+        IsSearching ? "Every date"
+        : period == PeriodCustom ? $"{filterFromDate?.ToString("dd MMM") ?? "…"} – {filterToDate?.ToString("dd MMM") ?? "…"}"
+        : PeriodOptions.First(option => option.Value == period).Label;
 
     // Pagination
     private int currentPage = 1;
@@ -3192,6 +3260,7 @@
     private void Say(string text, string family, string icon)
     {
         notice = text;
+        noticeSale = selectedSale?.ExternalReferenceId;
         noticeFamily = family;
         noticeIcon = icon;
     }
