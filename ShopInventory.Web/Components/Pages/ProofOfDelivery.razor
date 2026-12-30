@@ -182,7 +182,7 @@
                                         @foreach (var file in podFiles)
                                         {
                                             <span class="podx-chip @FileClass(file)" @key="file">
-                                                <span class="podx-tile nmb-only" aria-hidden="true">@FileKind(file.File.Name, file.File.ContentType)</span>
+                                                <span class="podx-tile nmb-only" aria-hidden="true">@PodRowText.FileKind(file.File.Name, file.File.ContentType)</span>
                                                 <i class="ph ph-file nmb-wide" aria-hidden="true"></i>
                                                 <span class="podx-chip-name">@file.Name</span>
                                                 <span class="podx-chip-size">@DescribeFile(file)</span>
@@ -698,7 +698,7 @@
                                     <td class="podx-tile-cell">
                                         <button type="button" class="podx-tile nmb-only nmb-opens" title="@pod.FileName"
                                                 aria-label="Open the POD for @(pod.CardName ?? "this customer"), invoice @pod.InvoiceDocNum"
-                                                @onclick="() => ViewPod(pod)">@FileKind(pod.FileName, pod.MimeType)</button>
+                                                @onclick="() => ViewPod(pod)">@PodRowText.FileKind(pod.FileName, pod.MimeType)</button>
                                         <span class="podx-stack">
                                             <span class="podx-strong">@pod.FileName</span>
                                             <span class="podx-weak">@pod.MimeType</span>
@@ -707,7 +707,7 @@
                                     <td>@(pod.Description ?? "—")</td>
                                     <td class="podx-num">@pod.FileSizeFormatted</td>
                                     <td class="nmb-when">
-                                        <span class="nmb-only">@ShortWhen(pod.UploadedAt)</span>
+                                        <span class="nmb-only">@PodRowText.ShortWhen(pod.UploadedAt)</span>
                                         <span class="podx-stack nmb-wide">
                                             <span>@IAuditService.ToCAT(pod.UploadedAt).ToString("dd MMM yyyy")</span>
                                             <span class="podx-weak">@IAuditService.ToCAT(pod.UploadedAt).ToString("HH:mm")</span>
@@ -1616,15 +1616,6 @@ filterUploadedFromLocation.Trim();
     private static bool IsViewable(string? mimeType) =>
         mimeType != null && (mimeType.StartsWith("image/") || mimeType == "application/pdf");
 
-    /// <summary>JPG or PDF, for the tile that stands for a file on a phone.</summary>
-    private static string FileKind(string fileName, string? mimeType)
-    {
-        if (mimeType == "application/pdf") return "PDF";
-        if (mimeType == "image/jpeg") return "JPG";
-
-        var extension = System.IO.Path.GetExtension(fileName).TrimStart('.').ToUpperInvariant();
-        return extension.Length is > 0 and < 5 ? extension : "FILE";
-    }
 
     /// <summary>What the uploader wrote. The API puts "POD - " before it, and writes its own words where there are none.</summary>
     private static string? ShortDescription(string? description)
@@ -1632,15 +1623,6 @@ filterUploadedFromLocation.Trim();
         const string prefix = "POD - ";
         if (description?.StartsWith(prefix, StringComparison.Ordinal) == true) description = description[prefix.Length..];
         return string.IsNullOrWhiteSpace(description) || description == "Proof of Delivery" ? null : description;
-    }
-
-    /// <summary>When a POD was uploaded, short enough to stand beside the customer's name.</summary>
-    private static string ShortWhen(DateTime uploadedAtUtc)
-    {
-        var uploaded = IAuditService.ToCAT(uploadedAtUtc);
-        var today = IAuditService.ToCAT(DateTime.UtcNow).Date;
-        if (uploaded.Date == today) return $"Today {uploaded:HH:mm}";
-        return uploaded.ToString(uploaded.Year == today.Year ? "dd MMM" : "dd MMM yyyy", CultureInfo.InvariantCulture);
     }
 
     private async Task ViewPod(PodAttachmentItemDto pod)

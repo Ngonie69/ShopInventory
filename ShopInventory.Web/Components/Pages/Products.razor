@@ -25,9 +25,9 @@
    order; showing it without the on-order term made items read as available
    greater than in stock with nothing on the row to explain the difference. *@
 
-<div class="pr">
+<div class="pr nmb-page nmb-titled">
 
-    <header class="pr-head">
+    <header class="pr-head nmb-head">
         <div class="pr-head-inner">
             <label class="pr-head-field pr-head-warehouse">
                 <span class="pr-label">Warehouse <span class="pr-req">*</span></span>
@@ -78,7 +78,7 @@
                 }
                 @if (hasSearched)
                 {
-                    <button type="button" class="pr-btn pr-btn-quiet" @onclick="ClearSearch">Clear</button>
+                    <button type="button" class="pr-btn pr-btn-quiet nmb-wide" @onclick="ClearSearch">Clear</button>
                 }
             </div>
 
@@ -113,20 +113,20 @@
         </div>
     </header>
 
-    <div class="pr-body">
+    <div class="pr-body nmb-body">
 
-        <section class="pr-hero">
+        <section class="pr-hero nmb-name">
             <div>
-                <div class="pr-kicker">Inventory</div>
+                <div class="pr-kicker nmb-wide">Inventory</div>
                 <h1>Products</h1>
-                <p>
+                <p class="nmb-wide">
                     What each item has on hand in one warehouse, what is already claimed against it,
                     and what is still on its way in.
                 </p>
             </div>
             @if (selectedWarehouse is not null)
             {
-                <div class="pr-hero-whs">
+                <div class="pr-hero-whs nmb-wide">
                     <span class="pr-hero-whs-code">@selectedWarehouse.WarehouseCode</span>
                     <span class="pr-hero-whs-name">@selectedWarehouse.WarehouseName</span>
                 </div>
@@ -351,7 +351,7 @@
                                         @* The row's click is a pointer convenience; this button is the
                                            control keyboards and screen readers use. *@
                                         <button type="button" class="pr-icon-btn" title="Open @itemCode"
-                                                aria-label="Open @itemCode" @onclick="() => ViewProduct(product)"
+                                                aria-label="Open @product.ItemName, @itemCode" @onclick="() => ViewProduct(product)"
                                                 @onclick:stopPropagation>
                                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none"
                                                  stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
@@ -366,7 +366,7 @@
                     </div>
 
                     <div class="pr-foot">
-                        <label class="pr-per">
+                        <label class="pr-per nmb-wide">
                             <span>Show</span>
                             <NocturneSelect TValue="int" Class="nsel-sm nsel-up" Options="PageSizeSelectOptions"
                                             Value="pageSize" ValueChanged="@(size => OnPageSizeChanged(size))"
@@ -378,6 +378,7 @@
                                     @onclick="() => GoToPage(currentPage - 1)">
                                 Prev
                             </button>
+                            <span class="pr-page-of nmb-only">Page @currentPage of @PageCount</span>
                             @foreach (var slot in PageSlots(currentPage, PageCount))
                             {
                                 if (slot is null)
@@ -417,10 +418,10 @@
        the token block and on every scoped rule, so the drawer reaches the palette
        without also inheriting .pr's min-height: 100vh — which beats the drawer's
        own height and would hang it, and its footer, a topbar below the fold. *@
-    <div class="pr-overlay">
+    <div class="pr-overlay nmb-overlay">
         <div class="pr-scrim" @onclick="CloseDrawer"></div>
-        <aside class="pr-drawer" role="dialog" aria-modal="true" aria-label="@product.ItemName">
-            <div class="pr-drawer-head">
+        <aside class="pr-drawer nmb-drawer" role="dialog" aria-modal="true" aria-label="@product.ItemName">
+            <div class="pr-drawer-head nmb-drawer-head">
                 <div>
                     <h2>@product.ItemName</h2>
                     <div class="pr-drawer-sub">
@@ -441,7 +442,7 @@
                 </button>
             </div>
 
-            <div class="pr-drawer-body">
+            <div class="pr-drawer-body nmb-drawer-body">
 
                 <section class="pr-section">
                     <h3>Availability</h3>
@@ -584,7 +585,7 @@
                                         <span class="pr-dot" aria-hidden="true"></span>
                                         @(string.IsNullOrWhiteSpace(batch.Status) ? "—" : batch.Status)
                                     </span>
-                                    <span class="pr-batch-date">@BatchDate(batch.ExpiryDate)</span>
+                                    <span class="pr-batch-date"><span class="nmb-only">Expires </span>@BatchDate(batch.ExpiryDate)</span>
                                 </div>
                             }
                             <div class="pr-batch-foot">
@@ -616,8 +617,8 @@
 
             </div>
 
-            <div class="pr-drawer-foot">
-                <button type="button" class="pr-btn pr-btn-quiet" @onclick="CloseDrawer">Close</button>
+            <div class="pr-drawer-foot nmb-drawer-foot">
+                <button type="button" class="pr-btn pr-btn-quiet nmb-wide" @onclick="CloseDrawer">Close</button>
             </div>
         </aside>
     </div>

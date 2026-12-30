@@ -1463,8 +1463,8 @@
 }
 
 /* ── On a phone ────────────────────────────────────────────────────────── */
-/* On top of nocturne-mobile.css, which this page opts in to piece by piece.
-   The crate surfaces have not, so everything but the tabs is under .nmb-page. */
+/* On top of nocturne-mobile.css. The three tabs share all of it: their lists, the
+   upload screen and the open document are the same shape. */
 
 @media (max-width: 699.98px) {
 
@@ -1563,6 +1563,36 @@
         transform: rotate(45deg);
     }
 
+    /* A crate delivery has no one file to stand for it, so its row has no tile. */
+    .podx.nmb-page .podx-list table.podx-notile.nmb-list > tbody > tr:not(.nmb-loading) {
+        grid-template-columns: minmax(0, 1fr) auto auto 10px;
+        grid-template-areas:
+            "title title when go"
+            "ref ref ref go"
+            "state note note go";
+        padding-left: 14px;
+    }
+
+    .podx.nmb-page .podx-list table.podx-notile.nmb-list > tbody > tr:not(:has(.nmb-cover))::after {
+        display: none;
+    }
+
+    .podx.nmb-page table.podx-notile .podx-flags {
+        flex-flow: row;
+        gap: 10px;
+    }
+
+    .podx.nmb-page table.podx-notile .podx-flag {
+        padding: 0;
+        border: 0;
+        background: none;
+        font-size: 13px;
+    }
+
+    .podx.nmb-page table.podx-notile .podx-flag i {
+        font-size: 15px;
+    }
+
     .podx.nmb-page .podx-list table.nmb-list > tbody > tr > td.podx-tile-cell {
         display: block;
         grid-area: tile;
@@ -1586,7 +1616,7 @@
         border-radius: var(--podx-r-sm);
         background: var(--podx-bg);
         color: var(--podx-mute);
-        font: 600 11px/1 'Inter', system-ui, sans-serif;
+        font: 600 12px/1 'Inter', system-ui, sans-serif;
     }
 
     .podx.nmb-page .podx-list .nmb-list :is(.nmb-ref, .nmb-state) {
@@ -1930,6 +1960,24 @@
 
     .podx.nmb-page table.podx-bulk.nmb-list > tbody > tr > .nmb-note {
         padding-right: 10px;
+    }
+
+    /* A crate batch also takes the count off each sheet. */
+    .podx.nmb-page table.podx-bulk-crates.nmb-list > tbody > tr {
+        align-items: center;
+    }
+
+    .podx.nmb-page table.podx-bulk-crates.nmb-list .podx-qty {
+        width: 88px;
+    }
+
+    .podx.nmb-page table.podx-bulk-crates.nmb-list > tbody > tr > .nmb-note .podx-weak {
+        display: block;
+        font-size: 12px;
+    }
+
+    .podx.nmb-page :is(.podx-send, .podx-send > .podx-bulk-actions) {
+        display: contents;
     }
 
     .podx.nmb-page .nmb-list .podx-pill {

@@ -10,7 +10,10 @@
    /pods and /crates/pods/history so the three tabs of this surface are one
    design. Icon-only buttons draw their glyph inline rather than from the
    Phosphor font: the glyph is their whole label, so a font that fails to load
-   would leave them reading as dead controls. *@
+   would leave them reading as dead controls.
+
+   On a phone (nocturne-mobile.css) the list comes first, a tap on a delivery
+   opens the upload for it, and uploading is a screen of its own, as on /pods. *@
 
 @{
     var filteredTransactions = FilteredPodTransactions.ToList();
@@ -25,20 +28,21 @@
         .ToList();
 }
 
-<div class="podx">
+<div class="podx nmb-page">
 
-    <header class="podx-head">
+    <header class="podx-head nmb-head">
         <div class="podx-shell">
             <div class="podx-head-row">
                 <div class="podx-titles">
                     <div class="podx-titles-row">
-                        <i class="ph ph-stack" aria-hidden="true"></i>
+                        <i class="ph ph-stack nmb-wide" aria-hidden="true"></i>
                         <h1 class="podx-title">Crate PODs</h1>
                     </div>
-                    <p class="podx-sub">Upload crate proof of delivery against invoice-linked crate transactions.</p>
+                    <p class="podx-sub nmb-wide">Upload crate proof of delivery against invoice-linked crate transactions.</p>
                 </div>
                 <div class="podx-head-actions">
-                    <button type="button" class="podx-btn podx-btn-secondary" @onclick="RefreshAllAsync"
+                    <span class="podx-count nmb-only">@PendingPodCount.ToString("N0") pending</span>
+                    <button type="button" class="podx-btn podx-btn-secondary nmb-wide" @onclick="RefreshAllAsync"
                             disabled="@isLoading">
                         @if (isLoading)
                         {
@@ -53,7 +57,7 @@
                 </div>
             </div>
 
-            <div class="podx-counts">
+            <div class="podx-counts nmb-wide">
                 <div class="podx-counts-item">
                     <span class="podx-counts-value">@PodEligibleTransactions.Count()</span>
                     <span class="podx-counts-label">Invoice transactions</span>
@@ -72,7 +76,7 @@
         </div>
     </header>
 
-    <div class="podx-body">
+    <div class="podx-body nmb-body">
 
         @if (!string.IsNullOrWhiteSpace(statusMessage))
         {
@@ -84,21 +88,30 @@
 
         @if (canSubmitPods)
         {
+            <div class="podx-up nmb-side @(uploadOpen ? "is-open" : null)">
+            <div class="nmb-side-head nmb-only">
+                <button type="button" aria-label="Back to Crate PODs" @onclick="() => uploadOpen = false">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+                </button>
+                <span role="heading" aria-level="2">Upload a crate POD</span>
+            </div>
             <section class="podx-card is-primary">
                 <div class="podx-card-head">
-                    <h2 class="podx-card-title">
+                    <h2 class="podx-card-title nmb-wide">
                         <i class="ph ph-cloud-arrow-up" aria-hidden="true"></i>Upload crate POD
                     </h2>
                     <div class="podx-seg" role="group" aria-label="Upload mode">
                         <button type="button" class="podx-seg-btn @(uploadMode == CratePodUploadMode.Single ? "is-on" : null)"
                                 aria-pressed="@(uploadMode == CratePodUploadMode.Single)"
                                 @onclick='() => SwitchUploadMode(CratePodUploadMode.Single)'>
-                            <i class="ph ph-file-arrow-up" aria-hidden="true"></i>Single
+                            <i class="ph ph-file-arrow-up nmb-wide" aria-hidden="true"></i>
+                            <span class="nmb-wide">Single</span><span class="nmb-only">One invoice</span>
                         </button>
                         <button type="button" class="podx-seg-btn @(uploadMode == CratePodUploadMode.Bulk ? "is-on" : null)"
                                 aria-pressed="@(uploadMode == CratePodUploadMode.Bulk)"
                                 @onclick='() => SwitchUploadMode(CratePodUploadMode.Bulk)'>
-                            <i class="ph ph-files" aria-hidden="true"></i>Bulk
+                            <i class="ph ph-files nmb-wide" aria-hidden="true"></i>
+                            <span class="nmb-wide">Bulk</span><span class="nmb-only">Several invoices</span>
                         </button>
                     </div>
                 </div>
@@ -106,7 +119,7 @@
                 @if (uploadMode == CratePodUploadMode.Single)
                 {
                     <div class="podx-card-body">
-                        <div class="podx-hint">
+                        <div class="podx-hint nmb-wide">
                             Pick the invoice crate transaction, attach the document, and submit.
                         </div>
 
@@ -135,7 +148,27 @@
 
                         @if (selectedTransaction is not null)
                         {
-                            <div>
+                            @* The same facts in three lines on a phone, so the camera button stays in reach. *@
+                            <div class="podx-note is-ok nmb-only">
+                                <div class="podx-found">
+                                    <div class="podx-found-top">
+                                        <span>@(selectedTransaction.ShopName ?? selectedTransaction.ShopCardCode)</span>
+                                        <span>@PodRowText.Crates(selectedTransaction.ExpectedQuantity)</span>
+                                    </div>
+                                    <div class="podx-found-sub">
+                                        @GetReferenceLabel(selectedTransaction) · @selectedTransaction.EffectiveDate.ToString("dd MMM yyyy") · @GetStatusLabel(selectedTransaction.Status)
+                                    </div>
+                                    <div class="podx-found-sub">
+                                        @DescribeCount("Driver", selectedTransaction.DriverQuantity, selectedTransaction.HasDriverPodDocument)
+                                        · @DescribeCount("Merch", selectedTransaction.MerchandiserQuantity, selectedTransaction.HasMerchandiserPodDocument)
+                                    </div>
+                                    @if (!string.IsNullOrWhiteSpace(selectedTransaction.Notes))
+                                    {
+                                        <div class="podx-found-sub">@selectedTransaction.Notes</div>
+                                    }
+                                </div>
+                            </div>
+                            <div class="nmb-wide">
                                 <div class="podx-sect">
                                     <i class="ph ph-check-circle" aria-hidden="true"></i>
                                     @GetReferenceLabel(selectedTransaction)
@@ -201,7 +234,43 @@
                                 <input id="crx-qty" class="podx-input podx-input-num" type="number" min="0" step="0.01"
                                        @bind="podQuantity" />
                             </div>
-                            <div class="podx-field">
+                            @* A phone's two ways in to the one document. *@
+                            <div class="podx-picks nmb-only">
+                                <div class="podx-pick is-main">
+                                    <label for="crx-camera">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"></path><circle cx="12" cy="13" r="3.4"></circle></svg>
+                                        <span>Take photo</span>
+                                    </label>
+                                    <UploadInput id="crx-camera" @key="@($"camera-{podFileKey}")" OnChange="OnPodFileSelected"
+                                               disabled="@isSubmittingPod" accept="image/*" capture="environment" />
+                                </div>
+                                <div class="podx-pick">
+                                    <label for="crx-choose">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7z"></path><path d="M14 3v4h4"></path></svg>
+                                        <span>Choose file</span>
+                                    </label>
+                                    <UploadInput id="crx-choose" @key="@($"choose-{podFileKey}")" OnChange="OnPodFileSelected"
+                                               disabled="@isSubmittingPod" accept=".jpg,.jpeg,.png,.webp,.pdf" />
+                                </div>
+                            </div>
+                            @if (podFile is not null)
+                            {
+                                <div class="podx-files nmb-only" role="status">
+                                    <div class="podx-chip">
+                                        <span class="podx-tile" aria-hidden="true">@PodRowText.FileKind(podFile.Name, podFile.ContentType)</span>
+                                        <span class="podx-chip-name">@podFile.Name</span>
+                                        <span class="podx-chip-size">@FormatFileSize(podFile.Size)</span>
+                                        @if (!isSubmittingPod)
+                                        {
+                                            <button type="button" class="podx-btn podx-btn-ghost podx-btn-icon"
+                                                    aria-label="Remove @podFile.Name" @onclick="RemovePodFile">
+                                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+                                            </button>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                            <div class="podx-field nmb-wide">
                                 <label for="crx-file">Document</label>
                                 <UploadInput id="crx-file" @key="podFileKey" OnChange="OnPodFileSelected"
                                            class="podx-input" accept=".jpg,.jpeg,.png,.webp,.pdf" />
@@ -211,11 +280,20 @@
                                 <label for="crx-notes">Notes (optional)</label>
                                 <input id="crx-notes" class="podx-input" type="text" @bind="podNotes"
                                        placeholder="e.g. Signed crate handover sheet" />
+                                <div class="podx-hint nmb-only">JPG, PNG, WebP or PDF. One file for each upload.</div>
                             </div>
                         </div>
 
-                        <div class="podx-bulk-foot">
-                            <span class="podx-bulk-summary">
+                        @* The page's own message is behind this screen on a phone. *@
+                        @if (!string.IsNullOrWhiteSpace(statusMessage))
+                        {
+                            <div class="podx-note nmb-only @(statusIsSuccess ? "is-ok" : "is-bad")">
+                                <div class="podx-note-body">@statusMessage</div>
+                            </div>
+                        }
+
+                        <div class="podx-bulk-foot podx-send">
+                            <span class="podx-bulk-summary nmb-wide">
                                 @if (podFile is not null && !isSubmittingPod)
                                 {
                                     <span class="podx-chip">
@@ -225,7 +303,8 @@
                                 }
                             </span>
                             <div class="podx-bulk-actions">
-                                <button type="button" class="podx-btn podx-btn-primary" @onclick="SubmitPodAsync"
+                                <div class="nmb-actionbar">
+                                <button type="button" class="podx-btn podx-btn-primary nmb-cta" @onclick="SubmitPodAsync"
                                         disabled="@(isSubmittingPod || selectedPodTransactionId is null || podFile is null)">
                                     @if (isSubmittingPod)
                                     {
@@ -237,6 +316,7 @@
                                         <span>Upload @CurrentPodRoleLabel crate POD</span>
                                     }
                                 </button>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -244,11 +324,14 @@
                 else
                 {
                     <div class="podx-card-body">
-                        <div class="podx-hint">
+                        <div class="podx-hint nmb-wide">
                             Drop in a batch of invoice-numbered files and let each one infer its own role.
                         </div>
 
-                        <div>
+                        <div class="podx-hint nmb-only">
+                            Name each file with the invoice number, then driver or merch, such as 10001_driver.jpg or 10002_merch.pdf.
+                        </div>
+                        <div class="nmb-wide">
                             <div class="podx-sect">
                                 <i class="ph ph-info" aria-hidden="true"></i>Filename rules
                                 <button type="button" class="podx-btn podx-btn-ghost podx-btn-sm"
@@ -282,11 +365,14 @@
                         </div>
 
                         <div class="podx-fields">
-                            <div class="podx-field is-wide">
-                                <label for="crx-bulk-files">Crate POD files</label>
+                            <div class="podx-field is-wide podx-pick">
+                                <label for="crx-bulk-files">
+                                    <svg class="nmb-only" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7z"></path><path d="M14 3v4h4"></path></svg>
+                                    <span class="nmb-wide">Crate POD files</span><span class="nmb-only">Choose files</span>
+                                </label>
                                 <UploadInput id="crx-bulk-files" @key="bulkPodFileKey" OnChange="OnBulkPodFilesSelected"
                                            class="podx-input" accept=".jpg,.jpeg,.png,.webp,.pdf" multiple />
-                                <div class="podx-hint">Each file is matched on its leading invoice number and role marker.</div>
+                                <div class="podx-hint nmb-wide">Each file is matched on its leading invoice number and role marker.</div>
                             </div>
                             <div class="podx-field">
                                 <label for="crx-bulk-notes">Notes (optional)</label>
@@ -294,9 +380,11 @@
                                        placeholder="Applied to each upload" />
                             </div>
                             <div class="podx-field">
-                                <label>&nbsp;</label>
-                                <button type="button" class="podx-btn podx-btn-primary" style="width:100%"
-                                        @onclick="ValidateBulkPodFilesAsync"
+                                <label class="nmb-wide">&nbsp;</label>
+                                @* A phone pins one button: this one until the files are checked, then the one that sends them. *@
+                                <div class="nmb-actionbar">
+                                <button type="button" class="podx-btn podx-btn-primary nmb-cta @(CrateBulkIsChecked ? "nmb-wide" : null)"
+                                        style="width:100%" @onclick="ValidateBulkPodFilesAsync"
                                         disabled="@(isBulkValidatingPods || !crateBulkMappings.Any())">
                                     @if (isBulkValidatingPods)
                                     {
@@ -305,16 +393,18 @@
                                     }
                                     else
                                     {
-                                        <span>Validate batch</span>
+                                        <span class="nmb-wide">Validate batch</span>
+                                        <span class="nmb-only">Check @(crateBulkMappings.Count == 1 ? "1 file" : crateBulkMappings.Count > 1 ? $"{crateBulkMappings.Count} files" : "files")</span>
                                     }
                                 </button>
+                                </div>
                             </div>
                         </div>
 
                         @if (crateBulkMappings.Any())
                         {
-                            <div class="podx-tablewrap">
-                                <table class="podx-table is-inset">
+                            <div class="podx-tablewrap nmb-lines">
+                                <table class="podx-table is-inset podx-bulk podx-bulk-crates nmb-list">
                                     <thead>
                                         <tr>
                                             <th>Filename</th>
@@ -331,20 +421,25 @@
                                         @foreach (var mapping in crateBulkMappings)
                                         {
                                             <tr class="@GetCrateBulkRowClass(mapping.Status)">
-                                                <td>
+                                                <td class="nmb-title">
                                                     <span class="podx-stack">
                                                         <span class="podx-strong">@mapping.FileName</span>
                                                         <span class="podx-weak">@FormatFileSize(mapping.FileSize)</span>
                                                     </span>
                                                 </td>
-                                                <td>
+                                                <td class="nmb-ref">
                                                     @if (mapping.InvoiceDocNum.HasValue)
                                                     {
+                                                        <span class="nmb-only">Invoice </span>
                                                         <span class="podx-badge">@mapping.InvoiceDocNum</span>
                                                     }
                                                     else
                                                     {
                                                         <span class="podx-pill is-bad">No invoice #</span>
+                                                    }
+                                                    @if (!string.IsNullOrWhiteSpace(mapping.SubmissionRole))
+                                                    {
+                                                        <span class="nmb-only"> · @mapping.SubmissionRole</span>
                                                     }
                                                 </td>
                                                 <td>
@@ -357,13 +452,14 @@
                                                         <span class="podx-pill is-bad">No role marker</span>
                                                     }
                                                 </td>
-                                                <td>
-                                                    <span class="podx-stack">
+                                                <td class="@(mapping.ShopName is null ? null : "nmb-when")">
+                                                    <span class="nmb-only">@mapping.ShopName</span>
+                                                    <span class="podx-stack nmb-wide">
                                                         <span class="podx-strong">@(mapping.ShopCardCode ?? "—")</span>
                                                         <span class="podx-weak">@(mapping.ShopName ?? "Validate to resolve")</span>
                                                     </span>
                                                 </td>
-                                                <td class="podx-num">
+                                                <td class="podx-num @(mapping.Status is BulkCrateFileStatus.Pending or BulkCrateFileStatus.Error ? null : "nmb-note")">
                                                     <input class="podx-input podx-qty" type="number" min="0" step="0.01"
                                                            aria-label="Quantity for @mapping.FileName"
                                                            @bind="mapping.Quantity"
@@ -388,7 +484,7 @@
                                                         <span class="podx-weak">—</span>
                                                     }
                                                 </td>
-                                                <td>
+                                                <td class="nmb-state">
                                                     @switch (mapping.Status)
                                                     {
                                                         case BulkCrateFileStatus.Pending:
@@ -413,7 +509,7 @@
                                                             break;
                                                     }
                                                 </td>
-                                                <td>
+                                                <td class="nmb-drop">
                                                     @if (mapping.Status is not BulkCrateFileStatus.Uploading and not BulkCrateFileStatus.Uploaded)
                                                     {
                                                         <button type="button" class="podx-btn podx-btn-ghost podx-btn-icon-sm"
@@ -448,7 +544,9 @@
                                     }
                                     <button type="button" class="podx-btn podx-btn-secondary" @onclick="ClearCrateBulkUpload"
                                             disabled="@isBulkUploadingPods">Clear</button>
-                                    <button type="button" class="podx-btn podx-btn-primary" @onclick="ExecuteBulkPodUploadAsync"
+                                    <div class="nmb-actionbar">
+                                    <button type="button" class="podx-btn podx-btn-primary nmb-cta @(CrateBulkIsChecked ? null : "nmb-wide")"
+                                            @onclick="ExecuteBulkPodUploadAsync"
                                             disabled="@(isBulkUploadingPods || CrateBulkReadyCount == 0)">
                                         @if (isBulkUploadingPods)
                                         {
@@ -460,6 +558,7 @@
                                             <span>Upload @CrateBulkReadyCount PODs</span>
                                         }
                                     </button>
+                                    </div>
                                 </div>
                             </div>
                         }
@@ -474,6 +573,11 @@
                     </div>
                 }
             </section>
+            </div>
+
+            <div class="nmb-actionbar nmb-only">
+                <button type="button" class="podx-btn podx-btn-primary nmb-cta" @onclick="() => uploadOpen = true">Upload crate POD</button>
+            </div>
         }
         else
         {
@@ -486,8 +590,8 @@
             </div>
         }
 
-        <section class="podx-card">
-            <div class="podx-card-head">
+        <section class="podx-card podx-list">
+            <div class="podx-card-head nmb-wide">
                 <h2 class="podx-card-title">
                     <i class="ph ph-list-checks" aria-hidden="true"></i>Invoice crate transactions
                 </h2>
@@ -495,8 +599,19 @@
             </div>
 
             <div class="podx-card-body">
+                <NocturneFilterSheet Title="Filter crate deliveries" ApplyText="Show deliveries" @bind-Open="filtersOpen"
+                                     ActiveCount="TransactionFilterCount" OnClear="ClearTransactionFilters">
+                    <Lead>
+                        <div class="nfs-search">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg>
+                            <input class="nfs-search-input" type="search" placeholder="Invoice or shop"
+                                   aria-label="Invoice or shop" autocomplete="off" enterkeyhint="search"
+                                   @bind="TransactionFilterSearch" @bind:event="oninput" />
+                        </div>
+                    </Lead>
+                    <ChildContent>
                 <div class="podx-fields">
-                    <div class="podx-field">
+                    <div class="podx-field nmb-wide">
                         <label for="crx-f-search">Search</label>
                         <input id="crx-f-search" class="podx-input" type="text" @bind="TransactionFilterSearch"
                                @bind:event="oninput" placeholder="Invoice #, shop, notes, or status" />
@@ -513,17 +628,17 @@
                                         @bind-Value="TransactionFilterStatus"
                                         Caption="Filter by status" AriaLabel="Filter by status" />
                     </div>
-                    <div class="podx-field">
+                    <div class="podx-field nmb-half">
                         <label for="crx-f-from">From date</label>
                         <NocturneDateField Id="crx-f-from" @bind-Date="TransactionFilterFromDate" />
                     </div>
-                    <div class="podx-field">
+                    <div class="podx-field nmb-half">
                         <label for="crx-f-to">To date</label>
                         <NocturneDateField Id="crx-f-to" @bind-Date="TransactionFilterToDate" />
                     </div>
                     @if (HasTransactionFilters)
                     {
-                        <div class="podx-field">
+                        <div class="podx-field nmb-wide">
                             <label>&nbsp;</label>
                             <button type="button" class="podx-btn podx-btn-ghost" @onclick="ClearTransactionFilters">
                                 Clear
@@ -531,6 +646,8 @@
                         </div>
                     }
                 </div>
+                    </ChildContent>
+                </NocturneFilterSheet>
             </div>
 
             @if (!canViewCrateTransactions)
@@ -550,7 +667,7 @@
             else
             {
                 <div class="podx-tablewrap">
-                    <table class="podx-table">
+                    <table class="podx-table podx-notile nmb-list">
                         <thead>
                             <tr>
                                 <th>Invoice #</th>
@@ -572,10 +689,21 @@
                             {
                                 <tr @key="transaction.Id"
                                     class="@(uploadMode == CratePodUploadMode.Single && selectedPodTransactionId == transaction.Id ? "is-selected" : null)">
-                                    <td>
+                                    <td class="nmb-ref">
+                                        @if (canSubmitPods)
+                                        {
+                                            <button type="button" class="nmb-only nmb-cover"
+                                                    aria-label="Upload the crate POD for @(transaction.ShopName ?? transaction.ShopCardCode), invoice @transaction.InvoiceDocNum"
+                                                    @onclick="() => OpenUploadFor(transaction.Id)"></button>
+                                        }
+                                        @if (transaction.InvoiceDocNum.HasValue)
+                                        {
+                                            <span class="nmb-only">Invoice </span>
+                                        }
                                         <span class="podx-badge">@(transaction.InvoiceDocNum?.ToString() ?? $"TX {transaction.Id}")</span>
+                                        <span class="nmb-only"> · @PodRowText.Crates(transaction.ExpectedQuantity)</span>
                                     </td>
-                                    <td>
+                                    <td class="nmb-title">
                                         <span class="podx-stack">
                                             <span class="podx-strong">
                                                 @(string.IsNullOrWhiteSpace(transaction.ShopName) ? transaction.ShopCardCode : transaction.ShopName)
@@ -583,8 +711,9 @@
                                             <span class="podx-weak">@transaction.ShopCardCode</span>
                                         </span>
                                     </td>
-                                    <td>
-                                        <span class="podx-stack">
+                                    <td class="nmb-when">
+                                        <span class="nmb-only">@PodRowText.ShortDate(transaction.EffectiveDate)</span>
+                                        <span class="podx-stack nmb-wide">
                                             <span>@transaction.EffectiveDate.ToString("dd MMM yyyy")</span>
                                             <span class="podx-weak">@transaction.EffectiveDate.ToString("HH:mm")</span>
                                         </span>
@@ -592,19 +721,19 @@
                                     <td class="podx-num">@transaction.ExpectedQuantity.ToString("N2")</td>
                                     <td class="podx-num">@FormatQuantity(transaction.DriverQuantity)</td>
                                     <td class="podx-num">@FormatQuantity(transaction.MerchandiserQuantity)</td>
-                                    <td>
+                                    <td class="nmb-note">
                                         <span class="podx-flags">
                                             <span class="podx-flag @(transaction.HasDriverPodDocument ? "is-on" : null)"
                                                   title="@(transaction.HasDriverPodDocument ? "Driver document attached" : "Driver document pending")">
-                                                <i class="ph @(transaction.HasDriverPodDocument ? "ph-check-circle" : "ph-circle")" aria-hidden="true"></i>Driver
+                                                <i class="ph @(transaction.HasDriverPodDocument ? "ph-check-circle" : "ph-circle")" aria-hidden="true"></i>Driver<span class="nmb-only">@CountBeside(transaction.DriverQuantity)</span>
                                             </span>
                                             <span class="podx-flag @(transaction.HasMerchandiserPodDocument ? "is-on" : null)"
                                                   title="@(transaction.HasMerchandiserPodDocument ? "Merchandiser document attached" : "Merchandiser document pending")">
-                                                <i class="ph @(transaction.HasMerchandiserPodDocument ? "ph-check-circle" : "ph-circle")" aria-hidden="true"></i>Merch
+                                                <i class="ph @(transaction.HasMerchandiserPodDocument ? "ph-check-circle" : "ph-circle")" aria-hidden="true"></i>Merch<span class="nmb-only">@CountBeside(transaction.MerchandiserQuantity)</span>
                                             </span>
                                         </span>
                                     </td>
-                                    <td>
+                                    <td class="nmb-state">
                                         <span class="podx-pill @GetStatusPillClass(transaction.Status)">
                                             @GetStatusLabel(transaction.Status)
                                         </span>
@@ -625,17 +754,17 @@
                     </table>
                 </div>
 
-                <div class="podx-foot">
+                <div class="podx-foot nmb-foot">
                     <span class="podx-foot-range">
                         @firstRowNumber.ToString("N0")–@lastRowNumber.ToString("N0") of @filteredTransactions.Count.ToString("N0")
                     </span>
-                    <span class="podx-pagesize">
+                    <span class="podx-pagesize nmb-wide">
                         <span>Rows</span>
                         <NocturneSelect Class="nsel-sm nsel-end nsel-up" Options="CratePageSizeSelectOptions"
                                         @bind-Value="TransactionPageSize" AriaLabel="Rows per page" />
                     </span>
                     <div class="podx-pager">
-                        <button type="button" class="podx-btn podx-btn-secondary podx-btn-icon" title="First page"
+                        <button type="button" class="podx-btn podx-btn-secondary podx-btn-icon nmb-wide" title="First page"
                                 aria-label="First page" disabled="@(currentPage <= 1)"
                                 @onclick="() => GoToTransactionPage(1)">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6l-6 6 6 6"></path><path d="M7 6v12"></path></svg>
@@ -645,13 +774,13 @@
                                 @onclick="() => GoToTransactionPage(currentPage - 1)">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
                         </button>
-                        <span class="podx-page-label">Page @currentPage / @totalPages</span>
+                        <span class="podx-page-label nmb-wide">Page @currentPage / @totalPages</span>
                         <button type="button" class="podx-btn podx-btn-secondary podx-btn-icon" title="Next page"
                                 aria-label="Next page" disabled="@(currentPage >= totalPages)"
                                 @onclick="() => GoToTransactionPage(currentPage + 1)">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
                         </button>
-                        <button type="button" class="podx-btn podx-btn-secondary podx-btn-icon" title="Last page"
+                        <button type="button" class="podx-btn podx-btn-secondary podx-btn-icon nmb-wide" title="Last page"
                                 aria-label="Last page" disabled="@(currentPage >= totalPages)"
                                 @onclick="() => GoToTransactionPage(totalPages)">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l6 6-6 6"></path><path d="M17 6v12"></path></svg>

@@ -21,12 +21,12 @@
    Everything on this page is read once per window. The header states when, so
    an operator watching uploads land knows how old the figures are. *@
 
-<div class="pdo">
+<div class="pdo nmb-page">
 
-    <header>
+    <header class="nmb-head">
         <div class="pdo-shell">
             <div class="pdo-titles">
-                <div class="pdo-kicker">@Kicker</div>
+                <div class="pdo-kicker nmb-wide">@Kicker</div>
                 <h1 class="pdo-title">@Greeting, @Greeted</h1>
                 <p class="pdo-sub">@Standfirst</p>
             </div>
@@ -56,16 +56,18 @@
                 </button>
                 @* A manager reads the dashboard and uploads nothing. *@
                 <AuthorizeView Roles="@UserRoles.PodWorkRoles" Context="uploadLinkAccess">
-                    <a class="pdo-btn pdo-btn-primary" href="/pods">
-                        <i class="ph ph-upload-simple" aria-hidden="true"></i>Upload a POD
-                    </a>
+                    <div class="nmb-actionbar">
+                        <a class="pdo-btn pdo-btn-primary nmb-cta" href="/pods">
+                            <i class="ph ph-upload-simple" aria-hidden="true"></i>Upload a POD
+                        </a>
+                    </div>
                 </AuthorizeView>
             </div>
         </div>
-        <div class="pdo-rule"></div>
+        <div class="pdo-rule nmb-wide"></div>
     </header>
 
-    <div class="pdo-body">
+    <div class="pdo-body nmb-body">
 
         @if (uploadsFailed || complianceFailed)
         {
@@ -90,7 +92,7 @@
 
         @* Figures read "—" until their numbers are in, rather than showing a
            zero that is about to jump. *@
-        <section class="pdo-kpis" aria-label="Key figures">
+        <section class="pdo-kpis nmb-stats" aria-label="Key figures">
             <div class="pdo-kpi">
                 <div class="pdo-kpi-top">
                     <span class="pdo-kpi-label">@TodayLabel</span>
@@ -202,7 +204,7 @@
                 @* The operator's actual queue. Oldest first, because the age of
                    a delivery without proof is the whole problem — each row
                    opens the POD page on that invoice, ready to upload. *@
-                <section class="pdo-card" aria-label="Deliveries missing proof">
+                <section class="pdo-card pdo-queue" aria-label="Deliveries missing proof">
                     <div class="pdo-card-head">
                         <span class="pdo-card-title">Missing proof</span>
                         <a class="pdo-link pdo-card-note" href="/pod-report">
@@ -255,7 +257,7 @@
                                 <span class="pdo-row-id">@InvoiceLabel(item)</span>
                                 <span class="pdo-row-name">@CustomerLabel(item)</span>
                                 <span class="pdo-row-value">@Money(item.DocTotal, item.DocCurrency)</span>
-                                <span class="pdo-row-raised">@RaisedOn(item.DocDate)</span>
+                                <span class="pdo-row-raised"><span class="nmb-only"> · </span>@RaisedOn(item.DocDate)</span>
                                 <span class="pdo-row-age">
                                     <span class="pdo-tag @WaitingTone(item.DocDate)">@WaitingFor(item.DocDate)</span>
                                 </span>

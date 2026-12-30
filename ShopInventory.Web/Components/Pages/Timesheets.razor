@@ -17,26 +17,37 @@
    compliance and takings — so the van side now has its own pages under /van-sales and this one is
    narrowed to what its title always said it was. *@
 
-<div class="ts-container">
+<div class="ts-container nmb-page">
     <!-- Header -->
-    <div class="ts-header">
+    <div class="ts-header nmb-head">
         <div class="ts-header-left">
             <h2 class="ts-title">
-                <MudIcon Icon="@Icons.Material.Filled.Schedule" Class="ts-title-icon" />
+                <MudIcon Icon="@Icons.Material.Filled.Schedule" Class="ts-title-icon nmb-wide" />
                 Merchandiser Timesheets
             </h2>
-            <p class="ts-subtitle">Check-in and check-out activity for merchandisers. Van sales rounds are under Van Sales.</p>
+            <p class="ts-subtitle nmb-wide">Check-in and check-out activity for merchandisers. Van sales rounds are under Van Sales.</p>
         </div>
     </div>
 
     <!-- Filters -->
     <div class="ts-filters">
+        <NocturneFilterSheet Title="Filter visits" ApplyText="Show visits" @bind-Open="filtersOpen" Busy="isLoading"
+                             ActiveCount="FilterCount" OnApply="SearchAsync" OnClear="ClearFilters">
+            <Lead>
+                <div class="nfs-search">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg>
+                    <input class="nfs-search-input" type="search" placeholder="Customer code" aria-label="Customer code"
+                           autocomplete="off" enterkeyhint="search"
+                           @bind="filterCustomerCode" @bind:after="SearchAsync" />
+                </div>
+            </Lead>
+            <ChildContent>
         <div class="row g-3">
-            <div class="col-md-3">
+            <div class="col-md-3 nmb-half">
                 <label class="ts-filter-label" for="ts-f-from">From Date</label>
                 <NocturneDateField Id="ts-f-from" Class="ndf-bs" @bind-Date="fromDate" />
             </div>
-            <div class="col-md-3">
+            <div class="col-md-3 nmb-half">
                 <label class="ts-filter-label" for="ts-f-to">To Date</label>
                 <NocturneDateField Id="ts-f-to" Class="ndf-bs" @bind-Date="toDate" />
             </div>
@@ -48,13 +59,13 @@
                                   Placeholder="Filter by username..." Class="ts-text-filter" />
                 </div>
             }
-            <div class="col-md-3">
+            <div class="col-md-3 nmb-wide">
                 <label class="ts-filter-label">Customer Code</label>
                 <MudTextField @bind-Value="filterCustomerCode" Variant="Variant.Outlined" Margin="Margin.Dense"
                               Placeholder="Filter by customer..." Class="ts-text-filter" />
             </div>
-            <div class="col-md-12 d-flex gap-2">
-                <MudButton Variant="Variant.Filled" Color="Color.Dark" OnClick="LoadTimesheets"
+            <div class="col-md-12 nmb-wide"><div class="d-flex gap-2">
+                <MudButton Variant="Variant.Filled" Color="Color.Dark" OnClick="SearchAsync"
                            StartIcon="@Icons.Material.Filled.Search" Disabled="isLoading">
                     @if (isLoading) { <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="me-2" /> }
                     Search
@@ -63,14 +74,16 @@
                            StartIcon="@Icons.Material.Filled.Clear">
                     Clear
                 </MudButton>
-            </div>
+            </div></div>
         </div>
+            </ChildContent>
+        </NocturneFilterSheet>
     </div>
 
     <!-- Summary Cards -->
     @if (timesheetData is not null)
     {
-        <div class="ts-summary-row">
+        <div class="ts-summary-row nmb-stats">
             <div class="ts-summary-card">
                 <div class="ts-summary-value">@timesheetData.TotalCount</div>
                 <div class="ts-summary-label">Total Visits</div>
@@ -113,7 +126,7 @@
     {
         <!-- Timesheet Table -->
         <div class="ts-table-wrapper">
-            <table class="table table-hover ts-table">
+            <table class="table table-hover ts-table nmb-list">
                 <thead>
                     <tr>
                         <th>Merchandiser</th>
@@ -130,15 +143,18 @@
                     @foreach (var entry in timesheetData.Entries)
                     {
                         <tr class="@(entry.CheckOutTime.HasValue ? "" : "ts-row-active")">
-                            <td class="ts-cell-user">
+                            <td class="ts-cell-user nmb-title">
                                 <div class="ts-merchandiser-name">@(!string.IsNullOrWhiteSpace(entry.FullName) ? entry.FullName : entry.Username)</div>
-                                <div class="ts-merchandiser-username">@entry.Username</div>
+                                <div class="ts-merchandiser-username nmb-wide">@entry.Username</div>
                             </td>
-                            <td>
+                            <td class="nmb-ref">
                                 <div class="ts-customer-name">@entry.CustomerName</div>
                                 <div class="ts-customer-code">@entry.CustomerCode</div>
                             </td>
-                            <td class="ts-cell-time">@ToCat(entry.CheckInTime).ToString("dd MMM yyyy HH:mm")</td>
+                            <td class="ts-cell-time ts-cell-in">
+                                <span class="nmb-only">@DescribeTimes(entry)</span>
+                                <span class="nmb-wide">@ToCat(entry.CheckInTime).ToString("dd MMM yyyy HH:mm")</span>
+                            </td>
                             <td class="ts-cell-time">
                                 @if (entry.CheckOutTime.HasValue)
                                 {
@@ -149,47 +165,64 @@
                                     <span class="ts-badge-active">In Progress</span>
                                 }
                             </td>
-                            <td class="ts-cell-duration">@entry.DurationDisplay</td>
-                            <td>
+                            <td class="ts-cell-duration @(entry.CheckOutTime.HasValue ? "nmb-figure" : null)">@entry.DurationDisplay</td>
+                            <td class="nmb-note">
                                 <span class="ts-badge @(entry.CheckOutTime.HasValue ? "ts-badge-completed" : "ts-badge-active")">
                                     @entry.StatusDisplay
                                 </span>
                             </td>
                             <td class="ts-cell-location">
-                                @if (entry.CheckInLatitude.HasValue && entry.CheckInLongitude.HasValue)
-                                {
-                                    <MudTooltip Text="View check-in location">
-                                        <MudIconButton Icon="@Icons.Material.Filled.LocationOn" Color="Color.Info" Size="Size.Small"
-                                                       OnClick="@(() => ShowMap(entry, true))" />
-                                    </MudTooltip>
-                                }
-                                @if (entry.CheckOutLatitude.HasValue && entry.CheckOutLongitude.HasValue)
-                                {
-                                    <MudTooltip Text="View check-out location">
-                                        <MudIconButton Icon="@Icons.Material.Filled.LocationOff" Color="Color.Warning" Size="Size.Small"
-                                                       OnClick="@(() => ShowMap(entry, false))" />
-                                    </MudTooltip>
-                                }
-                                @if (!entry.CheckInLatitude.HasValue && !entry.CheckOutLatitude.HasValue)
-                                {
-                                    <MudTooltip Text="@(entry.LocationUnavailableReason ?? "No GPS fix was recorded")">
-                                        <span class="ts-no-location">—</span>
-                                    </MudTooltip>
-                                }
-                                @* A remembered fix is not a fix taken at the door, and a map pin looks
-                                   identical either way. Say so rather than let the pin imply precision. *@
-                                @if (entry.CheckInFixIsStale)
-                                {
-                                    <MudTooltip Text="@entry.LocationQualityNote">
-                                        <MudIcon Icon="@Icons.Material.Filled.GpsNotFixed" Color="Color.Warning" Size="Size.Small" />
-                                    </MudTooltip>
-                                }
-                                @if (entry.WasCapturedOffline)
-                                {
-                                    <MudTooltip Text="Recorded on the handset with no signal and synced later.">
-                                        <MudIcon Icon="@Icons.Material.Filled.CloudOff" Color="Color.Default" Size="Size.Small" />
-                                    </MudTooltip>
-                                }
+                                @* A tooltip needs a pointer to hover with: a phone gets the same in words. *@
+                                <div class="ts-places nmb-only">
+                                    @if (entry.CheckInLatitude.HasValue && entry.CheckInLongitude.HasValue)
+                                    {
+                                        <button type="button" class="ts-place" @onclick="@(() => ShowMap(entry, true))">Check-in map</button>
+                                    }
+                                    @if (entry.CheckOutLatitude.HasValue && entry.CheckOutLongitude.HasValue)
+                                    {
+                                        <button type="button" class="ts-place" @onclick="@(() => ShowMap(entry, false))">Check-out map</button>
+                                    }
+                                    @if (DescribeLocation(entry) is { } placeNote)
+                                    {
+                                        <div class="ts-place-note">@placeNote</div>
+                                    }
+                                </div>
+                                <div class="nmb-wide">
+                                    @if (entry.CheckInLatitude.HasValue && entry.CheckInLongitude.HasValue)
+                                    {
+                                        <MudTooltip Text="View check-in location">
+                                            <MudIconButton Icon="@Icons.Material.Filled.LocationOn" Color="Color.Info" Size="Size.Small"
+                                                           OnClick="@(() => ShowMap(entry, true))" />
+                                        </MudTooltip>
+                                    }
+                                    @if (entry.CheckOutLatitude.HasValue && entry.CheckOutLongitude.HasValue)
+                                    {
+                                        <MudTooltip Text="View check-out location">
+                                            <MudIconButton Icon="@Icons.Material.Filled.LocationOff" Color="Color.Warning" Size="Size.Small"
+                                                           OnClick="@(() => ShowMap(entry, false))" />
+                                        </MudTooltip>
+                                    }
+                                    @if (!entry.CheckInLatitude.HasValue && !entry.CheckOutLatitude.HasValue)
+                                    {
+                                        <MudTooltip Text="@(entry.LocationUnavailableReason ?? "No GPS fix was recorded")">
+                                            <span class="ts-no-location">—</span>
+                                        </MudTooltip>
+                                    }
+                                    @* A remembered fix is not a fix taken at the door, and a map pin looks
+                                       identical either way. Say so rather than let the pin imply precision. *@
+                                    @if (entry.CheckInFixIsStale)
+                                    {
+                                        <MudTooltip Text="@entry.LocationQualityNote">
+                                            <MudIcon Icon="@Icons.Material.Filled.GpsNotFixed" Color="Color.Warning" Size="Size.Small" />
+                                        </MudTooltip>
+                                    }
+                                    @if (entry.WasCapturedOffline)
+                                    {
+                                        <MudTooltip Text="Recorded on the handset with no signal and synced later.">
+                                            <MudIcon Icon="@Icons.Material.Filled.CloudOff" Color="Color.Default" Size="Size.Small" />
+                                        </MudTooltip>
+                                    }
+                                </div>
                             </td>
                             <td class="ts-cell-notes">
                                 @if (!string.IsNullOrWhiteSpace(entry.CheckInNotes))
@@ -210,7 +243,7 @@
         <!-- Pagination -->
         @if (totalPages > 1)
         {
-            <div class="ts-pagination">
+            <div class="ts-pagination nmb-foot">
                 <MudButton Variant="Variant.Outlined" Size="Size.Small" Disabled="currentPage <= 1"
                            OnClick="() => GoToPage(currentPage - 1)">Previous</MudButton>
                 <span class="ts-page-info">Page @currentPage of @totalPages (@timesheetData.TotalCount entries)</span>
@@ -244,16 +277,20 @@
                 <div class="ts-map-coords">
                     <MudIcon Icon="@Icons.Material.Filled.MyLocation" Size="Size.Small" />
                     <span>@mapLatitude.Value.ToString("F6"), @mapLongitude.Value.ToString("F6")</span>
-                    <MudTooltip Text="Open in Google Maps">
-                        <MudIconButton Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" Color="Color.Info"
-                                       Href="@GetGoogleMapsLink(mapLatitude.Value, mapLongitude.Value)" Target="_blank" />
-                    </MudTooltip>
+                    <span class="nmb-wide">
+                        <MudTooltip Text="Open in Google Maps">
+                            <MudIconButton Icon="@Icons.Material.Filled.OpenInNew" Size="Size.Small" Color="Color.Info"
+                                           Href="@GetGoogleMapsLink(mapLatitude.Value, mapLongitude.Value)" Target="_blank" />
+                        </MudTooltip>
+                    </span>
+                    <a class="ts-map-link nmb-only" href="@GetGoogleMapsLink(mapLatitude.Value, mapLongitude.Value)"
+                       target="_blank" rel="noopener">Open in Google Maps</a>
                 </div>
             </div>
         }
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="@(() => showMapDialog = false)" Variant="Variant.Text">Close</MudButton>
+        <MudButton OnClick="@(() => showMapDialog = false)" Variant="Variant.Text" Class="ts-map-close">Close</MudButton>
     </DialogActions>
 </MudDialog>
 
@@ -270,6 +307,12 @@
     private DateTime? toDate;
     private string? filterUsername;
     private string? filterCustomerCode;
+    private bool filtersOpen;
+
+    /// <summary>What is set behind the phone's Filters button, away from the thirty days the page opens on.</summary>
+    private int FilterCount =>
+        (fromDate != DateTime.Today.AddDays(-30) || toDate != DateTime.Today ? 1 : 0)
+        + (string.IsNullOrWhiteSpace(filterUsername) ? 0 : 1);
 
     private int completedCount;
     private int activeCount;
@@ -321,6 +364,10 @@
                     .Where(e => e.DurationMinutes.HasValue)
                     .Sum(e => e.DurationMinutes!.Value);
             }
+            else
+            {
+                loadError = "The timesheets could not be read. Try again in a moment.";
+            }
         }
         catch (Exception ex)
         {
@@ -331,6 +378,13 @@
             isLoading = false;
             StateHasChanged();
         }
+    }
+
+    /// <summary>A new search starts at its first page: the page number belongs to the last one's results.</summary>
+    private Task SearchAsync()
+    {
+        currentPage = 1;
+        return LoadTimesheets();
     }
 
     private async Task GoToPage(int page)
@@ -350,6 +404,43 @@
     }
 
     private static DateTime ToCat(DateTime utc) => utc.AddHours(2);
+
+    /// <summary>In and out on one line, with the second date only when the visit ran past midnight.</summary>
+    private static string DescribeTimes(ShopInventory.Web.Models.TimesheetEntryDto entry)
+    {
+        var checkIn = ToCat(entry.CheckInTime);
+        if (entry.CheckOutTime is not { } checkOutUtc)
+        {
+            return $"{checkIn:dd MMM yyyy, HH:mm}, not out yet";
+        }
+
+        var checkOut = ToCat(checkOutUtc);
+        return checkOut.Date == checkIn.Date
+            ? $"{checkIn:dd MMM yyyy, HH:mm} to {checkOut:HH:mm}"
+            : $"{checkIn:dd MMM yyyy, HH:mm} to {checkOut:dd MMM, HH:mm}";
+    }
+
+    /// <summary>What the desktop's location icons say when pointed at, or nothing.</summary>
+    private static string? DescribeLocation(ShopInventory.Web.Models.TimesheetEntryDto entry)
+    {
+        var notes = new List<string>();
+        if (!entry.CheckInLatitude.HasValue && !entry.CheckOutLatitude.HasValue)
+        {
+            notes.Add(entry.LocationUnavailableReason ?? "No GPS fix was recorded");
+        }
+
+        if (entry.CheckInFixIsStale && !string.IsNullOrWhiteSpace(entry.LocationQualityNote))
+        {
+            notes.Add(entry.LocationQualityNote);
+        }
+
+        if (entry.WasCapturedOffline)
+        {
+            notes.Add("Recorded on the handset with no signal and synced later");
+        }
+
+        return notes.Count == 0 ? null : string.Join(". ", notes.Select(note => note.TrimEnd('.'))) + ".";
+    }
 
     private static string FormatHours(double minutes)
     {
@@ -484,4 +575,91 @@
     .dark-theme .ts-badge-completed { background: #1B5E20; color: #A5D6A7; }
     .dark-theme .ts-badge-active { background: #E65100; color: #FFE0B2; }
     .dark-theme .ts-row-active { background: rgba(76, 175, 80, 0.1); }
+
+    /* On top of nocturne-mobile.css: a visit is a card of four lines, and what the
+       table says with an icon and a tooltip is a button or a sentence. */
+    @@media (max-width: 699.98px) {
+        .ts-container.nmb-page {
+            padding: 0 0 24px;
+            color: var(--noct-ink);
+        }
+
+        .ts-container .ts-header.ts-header { display: block; margin: 0; }
+        .ts-container .ts-title { font-size: 22px !important; font-weight: 600; line-height: 1.3; }
+
+        .ts-container .ts-filters {
+            margin: 0 0 12px;
+            padding: 0;
+            border: 0;
+            border-radius: 0;
+            background: none;
+        }
+        .ts-container .ts-filters [class*="col-"] { margin-top: 0; padding-inline: 0; }
+        .ts-container .ts-filter-label { font-size: 13px; font-weight: 500; color: var(--noct-mute); }
+        .ts-container .ts-filters .mud-input-control { margin: 0; }
+        .ts-container .ts-filters .mud-input { height: 44px; min-height: 0; background: var(--noct-surface); }
+        .ts-container .ts-filters .mud-input-slot { font-size: 16px; }
+
+        .ts-container .ts-summary-row { margin-bottom: 12px; }
+        .ts-container .ts-summary-card {
+            border-color: var(--noct-divider);
+            border-radius: var(--noct-r-md);
+            background: var(--noct-surface);
+            text-align: left;
+        }
+        .ts-container .ts-summary-value { font-size: 20px; font-weight: 600; line-height: 1.35; }
+        .ts-container .ts-summary-label { margin: 0; font-size: 13px; color: var(--noct-mute); }
+
+        .ts-container .ts-table-wrapper {
+            overflow: hidden;
+            border-color: var(--noct-divider);
+            border-radius: var(--noct-r-md);
+            background: var(--noct-surface);
+        }
+        .ts-container table.ts-table.nmb-list > tbody > tr {
+            grid-template-areas:
+                "title figure"
+                "ref ref"
+                "times note"
+                "places places"
+                "notes notes";
+            align-items: center;
+        }
+        .ts-container table.ts-table.nmb-list > tbody > tr:not(.ts-row-active) { background: none !important; }
+        .ts-container table.ts-table.nmb-list > tbody > tr > td { padding: 0 !important; background: none !important; box-shadow: none; }
+        .ts-container table.ts-table.nmb-list > tbody > tr > :is(.nmb-title, .nmb-figure) { font-size: 15px !important; }
+        .ts-container table.ts-table.nmb-list > tbody > tr.ts-row-active { background: rgba(76, 175, 80, 0.07); }
+        .ts-container .ts-customer-name { display: inline; font-weight: 500; color: var(--noct-ink-2); font-size: 14px; }
+        .ts-container .ts-customer-code { display: inline; margin-left: 6px; font-size: 13px; color: var(--noct-mute-2); }
+        .ts-container table.ts-table.nmb-list > tbody > tr > .ts-cell-in { display: block; grid-area: times; white-space: normal; }
+        .ts-container table.ts-table.nmb-list > tbody > tr > .ts-cell-location { display: block; grid-area: places; white-space: normal; }
+        .ts-container table.ts-table.nmb-list > tbody > tr > .ts-cell-notes { display: block; grid-area: notes; max-width: none; }
+        .ts-container .ts-merchandiser-name { overflow: hidden; text-overflow: ellipsis; font: inherit; }
+        .ts-container .ts-badge { padding: 2px 9px; font-size: 12px; }
+        .ts-container .ts-note { font-size: 13px; color: var(--noct-ink-2); overflow-wrap: anywhere; }
+
+        .ts-container .ts-places.nmb-only { display: flex; flex-wrap: wrap; gap: 8px; }
+        .ts-container .ts-places:has(> *) { padding-top: 5px; }
+        .ts-place {
+            flex: 1 1 0;
+            min-height: 44px;
+            padding: 0 12px;
+            border: 1px solid var(--noct-field-edge);
+            border-radius: var(--noct-r-md);
+            background: transparent;
+            color: var(--noct-ink-2);
+            font-size: 14px;
+            font-weight: 500;
+        }
+        .ts-place-note { flex: 1 0 100%; font-size: 13px; color: var(--noct-mute); }
+
+        .ts-container .ts-pagination { padding: 14px 0 0; }
+        .ts-container .ts-pagination .mud-button-root { min-width: 88px; min-height: 44px !important; font-size: 14px; }
+        .ts-container .ts-page-info { font-size: 13px; color: var(--noct-mute); text-align: center; }
+
+        .mud-button-root.ts-map-close { min-height: 44px !important; font-size: 14px !important; }
+        .ts-map-container iframe { height: min(400px, 52vh); }
+        .ts-map-coords { flex-wrap: wrap; font-size: 13px; }
+        .ts-map-link { display: inline-flex; align-items: center; min-height: 44px; font-size: 15px; font-weight: 500; color: var(--noct-accent-text); }
+    }
 </style>

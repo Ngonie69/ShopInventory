@@ -886,3 +886,229 @@
                 color-mix(in srgb, var(--bsc-text) 8%, transparent) calc(100% - 16px), transparent);
     }
 }
+
+/* ── Phone ─────────────────────────────────────────────────────────────── */
+/* On top of nocturne-mobile.css. Each stock row carries its own status picker, and
+   the button that sends every change waits at the bottom of the screen. */
+
+@media (max-width: 699.98px) {
+    .bsc.nmb-page {
+        min-height: 0;
+        border-radius: 0;
+        --nsel-h: 44px;
+        --nsel-fs: 16px;
+    }
+
+    .bsc.nmb-page .bsc-header {
+        border-radius: 0;
+    }
+
+    .bsc.nmb-page .bsc-header-inner {
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .bsc.nmb-page .bsc-header-actions .bsc-btn {
+        font-size: 14px;
+    }
+
+    .bsc.nmb-page .bsc-header-actions .bsc-btn:not(.bsc-btn-secondary) {
+        padding-inline: 0;
+    }
+
+    /* The list of statuses is as wide as the picker it drops from, inside the card. */
+    .bsc.nmb-page .bsc-cell-change .nsel.nsel-fixed .nsel-menu {
+        position-area: block-end center;
+        justify-self: stretch;
+        width: auto;
+        max-width: none;
+    }
+
+    .bsc.nmb-page .bsc-field > label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .bsc.nmb-page .bsc-input {
+        min-height: 44px;
+        font-size: 16px;
+    }
+
+    .bsc.nmb-page .bsc-input.has-icon {
+        padding-left: 38px;
+    }
+
+    .bsc.nmb-page .bsc-field-control > i {
+        left: 13px;
+        font-size: 17px;
+    }
+
+    .bsc.nmb-page .bsc-card-head {
+        flex-wrap: nowrap;
+        align-items: baseline;
+        padding: 12px 14px 10px;
+        border-bottom: 1px solid var(--bsc-border);
+    }
+
+    .bsc.nmb-page .bsc-card-head-text h2 {
+        font-weight: 600;
+    }
+
+    .bsc.nmb-page :is(.bsc-count, .bsc-range, .bsc-page-label, .bsc-note, .bsc-empty-hint) {
+        font-size: 13px;
+        color: var(--bsc-t-62);
+    }
+
+    .bsc.nmb-page .bsc-empty-title {
+        font-size: 15px;
+        font-weight: 500;
+    }
+
+    .bsc.nmb-page .bsc-empty {
+        padding: 40px 20px;
+    }
+
+    .bsc.nmb-page .bsc-table {
+        min-width: 0;
+    }
+
+    .bsc.nmb-page .bsc-table > tbody > tr {
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--noct-rule);
+    }
+
+    .bsc.nmb-page .bsc-table > tbody > tr:not(.is-dirty) {
+        background: none;
+    }
+
+    .bsc.nmb-page .bsc-table > tbody > tr > td {
+        padding: 0;
+        border: 0;
+        color: var(--bsc-t-62);
+    }
+
+    .bsc.nmb-page .bsc-table > tbody > tr > :is(.nmb-title, .nmb-figure) {
+        color: var(--bsc-text);
+    }
+
+    .bsc.nmb-page .bsc-table .bsc-stack {
+        display: contents;
+    }
+
+    .bsc.nmb-page .bsc-table :is(.bsc-strong, .bsc-strong-mono) {
+        font: inherit;
+        letter-spacing: 0;
+    }
+
+    .bsc.nmb-page .bsc-table :is(.nmb-title, .bsc-log .nmb-when) .bsc-sub {
+        display: none;
+    }
+
+    .bsc.nmb-page .bsc-sub {
+        font-size: 13px;
+        color: inherit;
+    }
+
+    .bsc.nmb-page .bsc-table .bsc-warehouse {
+        white-space: normal;
+    }
+
+    .bsc.nmb-page table.bsc-stock.nmb-list > tbody > tr {
+        grid-template-areas:
+            "title figure"
+            "item item"
+            "ref when"
+            "change change";
+        align-items: center;
+    }
+
+    /* The row's own button, or word, only when there is one. */
+    .bsc.nmb-page table.bsc-stock.nmb-list > tbody > tr:has(> .bsc-col-action > *) {
+        grid-template-areas:
+            "title figure"
+            "item item"
+            "ref when"
+            "change act";
+    }
+
+    .bsc.nmb-page table.bsc-stock.nmb-list > tbody > tr > .bsc-cell-item {
+        display: block;
+        grid-area: item;
+        color: var(--bsc-text);
+        font-size: 14px;
+    }
+
+    .bsc.nmb-page .bsc-cell-item .bsc-strong::after {
+        content: " · ";
+    }
+
+    .bsc.nmb-page .bsc-cell-item .bsc-sub {
+        font-size: inherit;
+    }
+
+    .bsc.nmb-page table.bsc-stock.nmb-list > tbody > tr > .bsc-cell-change {
+        display: block;
+        grid-area: change;
+        padding-top: 6px;
+    }
+
+    .bsc.nmb-page table.bsc-stock.nmb-list > tbody > tr > .bsc-col-action:has(> *) {
+        display: block;
+        grid-area: act;
+        padding-top: 6px;
+    }
+
+    .bsc.nmb-page .bsc-updated {
+        font-size: 13px;
+    }
+
+    .bsc.nmb-page table.bsc-log.nmb-list > tbody > tr {
+        grid-template-areas:
+            "title when"
+            "ref ref"
+            "flow flow"
+            "state note";
+    }
+
+    .bsc.nmb-page table.bsc-log.nmb-list > tbody > tr:has(.bsc-error) {
+        grid-template-areas:
+            "title when"
+            "ref ref"
+            "flow flow"
+            "state state"
+            "note note";
+    }
+
+    .bsc.nmb-page table.bsc-log.nmb-list > tbody > tr:has(.bsc-error) > .nmb-note {
+        text-align: left;
+    }
+
+    .bsc.nmb-page table.bsc-log.nmb-list > tbody > tr > .bsc-cell-flow {
+        display: block;
+        grid-area: flow;
+        font-size: 14px;
+    }
+
+    .bsc.nmb-page .bsc-log .nmb-note .bsc-sub::before {
+        content: " · ";
+    }
+
+    .bsc.nmb-page .bsc-error {
+        max-width: none;
+        font-size: 13px;
+        color: var(--bsc-text);
+    }
+
+    .bsc.nmb-page .bsc-foot {
+        justify-content: space-between;
+        padding: 10px 14px;
+    }
+
+    .bsc.nmb-page .bsc-note {
+        padding: 10px 14px;
+    }
+}

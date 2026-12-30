@@ -1,14 +1,14 @@
-<div class="crt-hero">
+<div class="crt-hero nmb-head">
     <div class="crt-hero-grid">
         <div class="crt-hero-lead">
-            <span class="crt-hero-icon"><i class="ph ph-stack" aria-hidden="true"></i></span>
+            <span class="crt-hero-icon nmb-wide"><i class="ph ph-stack" aria-hidden="true"></i></span>
             <div>
-                <div class="crt-kicker"><i class="ph ph-cube" aria-hidden="true"></i>Crate Control</div>
+                <div class="crt-kicker nmb-wide"><i class="ph ph-cube" aria-hidden="true"></i>Crate Control</div>
                 <h1 class="crt-title">@Title</h1>
-                <p class="crt-subtitle">@Subtitle</p>
+                <p class="crt-subtitle nmb-wide">@Subtitle</p>
             </div>
         </div>
-        <button type="button" class="crt-btn crt-btn-secondary" @onclick="OnRefresh" disabled="@IsLoading">
+        <button type="button" class="crt-btn crt-btn-secondary nmb-wide" @onclick="OnRefresh" disabled="@IsLoading">
             @if (IsLoading)
             {
                 <i class="ph ph-arrows-clockwise" aria-hidden="true"></i>
@@ -22,7 +22,7 @@
         </button>
     </div>
 
-    <div class="crt-summary-grid">
+    <div class="crt-summary-grid nmb-stats">
         <div class="crt-summary-card">
             <div class="crt-summary-label"><i class="ph ph-list-bullets" aria-hidden="true"></i>Transactions</div>
             <div class="crt-summary-value">@TransactionCount</div>
@@ -47,6 +47,10 @@
     <div class="alert @(StatusIsSuccess ? "alert-success" : "alert-danger") mb-3">
         <i class="ph @(StatusIsSuccess ? "ph-check-circle" : "ph-warning-octagon")" aria-hidden="true"></i>
         <span>@StatusMessage</span>
+        @* On a phone it stays in view over a long list, so it needs a way to go. *@
+        <button type="button" class="crt-alert-close nmb-only" aria-label="Close this message" @onclick="OnDismissStatus">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+        </button>
     </div>
 }
 
@@ -61,4 +65,5 @@
     [Parameter] public string? StatusMessage { get; set; }
     [Parameter] public bool StatusIsSuccess { get; set; }
     [Parameter] public EventCallback OnRefresh { get; set; }
+    [Parameter] public EventCallback OnDismissStatus { get; set; }
 }

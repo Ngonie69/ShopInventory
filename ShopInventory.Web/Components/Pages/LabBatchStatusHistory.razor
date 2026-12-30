@@ -8,13 +8,13 @@
 @* Same design, same stylesheet as /lab/batch-status — see the header comment in
    wwwroot/css/batch-status.css (linked from App.razor). *@
 
-<div class="bsc">
+<div class="bsc nmb-page">
 
     <!-- ── Header ─────────────────────────────────────────────────────── -->
-    <header class="bsc-header">
+    <header class="bsc-header nmb-head">
         <div class="bsc-header-inner">
             <div class="bsc-header-title">
-                <div class="bsc-kicker"><i class="ph ph-flask"></i><span>Lab operations</span></div>
+                <div class="bsc-kicker nmb-wide"><i class="ph ph-flask"></i><span>Lab operations</span></div>
                 <h1>Batch Status History</h1>
             </div>
             <div class="bsc-header-actions">
@@ -35,14 +35,14 @@
                 </a>
             </div>
         </div>
-        <div class="bsc-rule"></div>
+        <div class="bsc-rule nmb-wide"></div>
     </header>
 
-    <div class="bsc-body">
+    <div class="bsc-body nmb-body">
 
         <!-- ── What the page shows, and the query it runs on ───────────── -->
         <section class="bsc-intro">
-            <p>
+            <p class="nmb-wide">
                 Every batch status change this system attempted, newest first — who initiated it, which SAP row
                 it touched, and whether SAP accepted it. Leave the search blank to load the most recent changes.
             </p>
@@ -73,7 +73,7 @@
             <div class="bsc-card-head">
                 <div class="bsc-card-head-text">
                     <h2>Recorded changes</h2>
-                    <p>One row per attempt — a rejected change is kept alongside the ones SAP accepted.</p>
+                    <p class="nmb-wide">One row per attempt — a rejected change is kept alongside the ones SAP accepted.</p>
                 </div>
                 @if (historyItems.Count > 0)
                 {
@@ -109,7 +109,7 @@
             else
             {
                 <div class="bsc-table-wrap">
-                    <table class="bsc-table bsc-table-wide">
+                    <table class="bsc-table bsc-table-wide bsc-log nmb-list">
                         <thead>
                             <tr>
                                 <th class="bsc-col-first">Changed</th>
@@ -125,30 +125,33 @@
                             @foreach (var item in historyItems)
                             {
                                 <tr>
-                                    <td class="bsc-col-first">
+                                    <td class="bsc-col-first nmb-when">
                                         <div class="bsc-stack bsc-stack-batch">
                                             <span class="bsc-strong-mono">@FormatTimestamp(item.Timestamp)</span>
                                             <span class="bsc-sub">Audit #@item.AuditLogId</span>
                                         </div>
                                     </td>
-                                    <td>
+                                    <td class="nmb-title">
                                         <div class="bsc-stack">
                                             <span class="bsc-strong-mono">@item.BatchNumber</span>
                                             <span class="bsc-sub">Entry @item.BatchEntryId</span>
                                         </div>
                                     </td>
-                                    <td><span class="bsc-strong">@item.ItemCode</span></td>
+                                    <td class="nmb-ref">
+                                        <span class="bsc-strong">@item.ItemCode</span>
+                                        <span class="nmb-only"> · Warehouse @(string.IsNullOrWhiteSpace(item.WarehouseCode) ? "unknown" : item.WarehouseCode)</span>
+                                    </td>
                                     <td class="bsc-warehouse">
                                         @(string.IsNullOrWhiteSpace(item.WarehouseCode) ? "Unknown" : item.WarehouseCode)
                                     </td>
-                                    <td>
+                                    <td class="bsc-cell-flow">
                                         <span class="bsc-flow">
                                             <span class="bsc-status @GetStatusToneClass(item.FromStatus)">@GetStatusLabel(item.FromStatus)</span>
                                             <i class="ph ph-arrow-right"></i>
                                             <span class="bsc-status @GetStatusToneClass(item.ToStatus)">@GetStatusLabel(item.ToStatus)</span>
                                         </span>
                                     </td>
-                                    <td>
+                                    <td class="nmb-state">
                                         <span class="bsc-outcome @(item.IsSuccess ? "is-ok" : "is-bad")">
                                             <i class="@(item.IsSuccess ? "ph ph-check-circle" : "ph ph-x-circle")"></i>
                                             @(item.IsSuccess ? "Applied" : "Failed")
@@ -158,7 +161,7 @@
                                             <span class="bsc-error">@item.ErrorMessage</span>
                                         }
                                     </td>
-                                    <td class="bsc-col-last">
+                                    <td class="bsc-col-last nmb-note">
                                         <div class="bsc-stack">
                                             <span class="bsc-strong">@item.Username</span>
                                             <span class="bsc-sub">@item.UserRole</span>
