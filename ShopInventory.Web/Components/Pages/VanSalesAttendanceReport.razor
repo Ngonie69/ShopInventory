@@ -59,17 +59,17 @@
    check-out taps, not from a geofence, and there is no nightly attendance job
    behind the flags — they are computed here, when the page runs. *@
 
-<div class="vna">
+<div class="vna nmb-page">
 
     <div class="vna-head">
         <div class="vna-head-main">
-            <div class="vna-crumb">
+            <div class="vna-crumb nmb-wide">
                 Van sales
                 <i class="bi bi-chevron-right" aria-hidden="true"></i>
                 <span class="vna-crumb-here">Attendance report</span>
             </div>
             <h1 class="vna-title">Attendance report</h1>
-            <p class="vna-lede">
+            <p class="vna-lede nmb-wide">
                 Where every rep actually was, hour by hour.
                 <span class="vna-term"
                       title="Time checked in at customers ÷ time between the first check-in and the last check-out">On-site share</span>
@@ -77,30 +77,33 @@
             </p>
         </div>
         <div class="vna-head-actions">
-            <button type="button" class="vna-btn" @onclick="ExportExcelAsync"
-                    disabled="@(isExporting || report is null || report.RepSummaries.Count == 0)">
-                <i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i>
-                @(isExporting ? "Building…" : "Export Excel")
-            </button>
-            <button type="button" class="vna-btn vna-btn-accent" @onclick="OpenSendDialogAsync"
-                    disabled="@(report is null || report.RepSummaries.Count == 0)">
-                <i class="bi bi-send" aria-hidden="true"></i>
-                Send to supervisors
-            </button>
+            <div class="nmb-actionbar">
+                <button type="button" class="vna-btn" @onclick="ExportExcelAsync"
+                        disabled="@(isExporting || report is null || report.RepSummaries.Count == 0)">
+                    <i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i>
+                    @(isExporting ? "Building…" : "Export Excel")
+                </button>
+                <button type="button" class="vna-btn vna-btn-accent" @onclick="OpenSendDialogAsync"
+                        disabled="@(report is null || report.RepSummaries.Count == 0)">
+                    <i class="bi bi-send" aria-hidden="true"></i>
+                    Send to supervisors
+                </button>
+            </div>
         </div>
     </div>
 
     @* The period row every dated van report wears. The rep picker is a NocturneSelect — a native
        <select>'s popup is a platform window no page stylesheet reaches into. *@
-    <VanReportPeriodBar IdPrefix="vna" @bind-From="fromDate" @bind-To="toDate" RecentDays="RecentDays"
-                        OnRun="LoadAsync" Loading="isLoading" ReadAtUtc="readAtUtc"
-                        ShownFrom="report?.FromDate" ShownTo="report?.ToDate">
+    <VanReportPeriodSheet IdPrefix="vna" @bind-From="fromDate" @bind-To="toDate" RecentDays="RecentDays"
+                          OnRun="LoadAsync" Loading="isLoading" ReadAtUtc="readAtUtc"
+                          ShownFrom="report?.FromDate" ShownTo="report?.ToDate"
+                          OnReset="ResetAsync" ActiveCount="@(repFilter.Length == 0 ? 0 : 1)">
         <NocturneSelect Class="nsel-block vna-filter-rep" TValue="string" Id="vna-rep"
                         Options="RepOptions" Value="repFilter"
                         ValueChanged="@(username => OnRepChanged(username))"
                         Caption="Show one rep" AriaLabel="Filter by rep"
                         Placeholder="All reps" />
-    </VanReportPeriodBar>
+    </VanReportPeriodSheet>
 
     @if (report is not null)
     {
@@ -144,7 +147,7 @@
            narrowed them would leave the reader unable to see the whole against
            the part. The totals row at the foot of the grid does follow the chip,
            because it totals the rows above it. *@
-        <div class="vna-kpis">
+        <div class="vna-kpis nmb-stats">
             <div class="vna-kpi">
                 <div class="vna-kpi-mark"></div>
                 <div class="vna-kpi-value">@shownReps.Count</div>
@@ -191,7 +194,7 @@
                     <div class="vna-day-title">A day on the road</div>
                     <div class="vna-day-note">@DaySummary</div>
                 </div>
-                <div class="vna-day-pills">
+                <div class="vna-day-pills nmb-chips">
                     @foreach (var day in tradingDays)
                     {
                         var pick = day;
@@ -263,7 +266,7 @@
             </div>
         </div>
 
-        <div class="vna-chips">
+        <div class="vna-chips nmb-chips">
             <span class="vna-chips-label">Exceptions</span>
             @foreach (var definition in ChipDefinitions)
             {
@@ -334,21 +337,21 @@
                                 <div class="vna-rep-route">@rep.Route</div>
                             </div>
                         </div>
-                        <div class="vna-num">
+                        <div class="vna-num nmb-cell" data-label="Days out">
                             <div class="@(rep.MissedDays > 0 ? "vna-flagged" : "")">@rep.DaysOut / @tradingDays.Count</div>
                             <div class="vna-sub">@(rep.MissedDays > 0 ? $"{rep.MissedDays} missed" : "every day")</div>
                         </div>
-                        <div class="vna-num vna-num-lead">@rep.Calls</div>
-                        <div class="vna-num">@rep.Customers</div>
-                        <div class="vna-num">@Hours(rep.OnSiteMinutes)</div>
-                        <div class="vna-num @(rep.Calls > 0 && rep.AvgPerCall < ShortCallMinutes ? "vna-flagged" : "")">
+                        <div class="vna-num vna-num-lead nmb-cell" data-label="Calls">@rep.Calls</div>
+                        <div class="vna-num nmb-cell" data-label="Customers">@rep.Customers</div>
+                        <div class="vna-num nmb-cell" data-label="On site">@Hours(rep.OnSiteMinutes)</div>
+                        <div class="vna-num @(rep.Calls > 0 && rep.AvgPerCall < ShortCallMinutes ? "vna-flagged" : "") nmb-cell" data-label="Avg per call">
                             @(rep.Calls > 0 ? $"{rep.AvgPerCall:F0}m" : "—")
                         </div>
-                        <div class="vna-num">
+                        <div class="vna-num nmb-cell" data-label="Calls a day">
                             <div>@(rep.DaysOut > 0 ? $"{rep.CallsPerDay:F1}" : "—")</div>
                             <div class="vna-sub">on days out</div>
                         </div>
-                        <div>
+                        <div class="nmb-cell" data-label="On-site share">
                             <div class="vna-share-cell">
                                 <span class="@ShareClass(rep.Share)" style="font-size:13.5px;font-variant-numeric:tabular-nums;">@Share(rep.Share)</span>
                                 @* "0h 00m / 0h 00m" beside a dash is noise. A rep with no clock has
@@ -431,13 +434,13 @@
                 <div class="vna-foot-note">
                     @gridRows.Count @Plural(gridRows.Count, "rep", "reps") · @AxisWindowLabel window
                 </div>
-                <div class="vna-num">@gridRows.Sum(row => row.DaysOut)</div>
-                <div class="vna-num vna-num-lead">@gridRows.Sum(row => row.Calls)</div>
-                <div class="vna-num">@TotalCustomers</div>
-                <div class="vna-num">@Hours(TotalOnSite)</div>
-                <div class="vna-num">@(TotalCalls > 0 ? $"{TotalOnSite / TotalCalls:F0}m" : "—")</div>
-                <div class="vna-num">@(TotalDaysOut > 0 ? $"{(double)TotalCalls / TotalDaysOut:F1}" : "—")</div>
-                <div class="vna-num" style="text-align:left;">@Share(TotalShare)</div>
+                <div class="vna-num nmb-cell" data-label="Days out">@gridRows.Sum(row => row.DaysOut)</div>
+                <div class="vna-num vna-num-lead nmb-cell" data-label="Calls">@gridRows.Sum(row => row.Calls)</div>
+                <div class="vna-num nmb-cell" data-label="Customers">@TotalCustomers</div>
+                <div class="vna-num nmb-cell" data-label="On site">@Hours(TotalOnSite)</div>
+                <div class="vna-num nmb-cell" data-label="Avg per call">@(TotalCalls > 0 ? $"{TotalOnSite / TotalCalls:F0}m" : "—")</div>
+                <div class="vna-num nmb-cell" data-label="Calls a day">@(TotalDaysOut > 0 ? $"{(double)TotalCalls / TotalDaysOut:F1}" : "—")</div>
+                <div class="vna-num nmb-cell" data-label="On-site share" style="text-align:left;">@Share(TotalShare)</div>
                 <div></div>
             </div>
         </div>
@@ -446,8 +449,8 @@
 
     @if (sendDialogOpen)
     {
-        <div class="vna-scrim" @onclick="CloseSendDialog">
-            <div class="vna-dialog" @onclick:stopPropagation="true" role="dialog" aria-modal="true"
+        <div class="vna-scrim nmb-overlay" @onclick="CloseSendDialog">
+            <div class="vna-dialog nmb-dialog" @onclick:stopPropagation="true" role="dialog" aria-modal="true"
                  aria-label="Send the attendance report">
                 <div class="vna-dialog-head">
                     <div class="vna-dialog-title">Send to supervisors</div>
@@ -470,9 +473,9 @@
                         <div class="vna-notice" role="alert">@sendError</div>
                     }
                 </div>
-                <div class="vna-dialog-foot">
+                <div class="vna-dialog-foot nmb-dialog-foot">
                     <button type="button" class="vna-btn" @onclick="CloseSendDialog" disabled="@isSending">Cancel</button>
-                    <button type="button" class="vna-btn vna-btn-accent" @onclick="SendReportAsync" disabled="@isSending">
+                    <button type="button" class="vna-btn vna-btn-accent nmb-cta" @onclick="SendReportAsync" disabled="@isSending">
                         @(isSending ? "Sending…" : "Send")
                     </button>
                 </div>
@@ -482,8 +485,8 @@
 
     @if (askRep is { } asking)
     {
-        <div class="vna-scrim" @onclick="CloseAskDialog">
-            <div class="vna-dialog" @onclick:stopPropagation="true" role="dialog" aria-modal="true"
+        <div class="vna-scrim nmb-overlay" @onclick="CloseAskDialog">
+            <div class="vna-dialog nmb-dialog" @onclick:stopPropagation="true" role="dialog" aria-modal="true"
                  aria-label="Ask a rep to explain">
                 <div class="vna-dialog-head">
                     <div class="vna-dialog-title">Ask @asking.FirstName to explain</div>
@@ -499,9 +502,9 @@
                         <div class="vna-notice" role="alert">@askError</div>
                     }
                 </div>
-                <div class="vna-dialog-foot">
+                <div class="vna-dialog-foot nmb-dialog-foot">
                     <button type="button" class="vna-btn" @onclick="CloseAskDialog" disabled="@isAsking">Cancel</button>
-                    <button type="button" class="vna-btn vna-btn-accent" @onclick="SendAskAsync" disabled="@isAsking">
+                    <button type="button" class="vna-btn vna-btn-accent nmb-cta" @onclick="SendAskAsync" disabled="@isAsking">
                         @(isAsking ? "Sending…" : "Send")
                     </button>
                 </div>
@@ -720,6 +723,13 @@
         }
 
         await LoadAsync();
+    }
+
+    private Task ResetAsync()
+    {
+        (fromDate, toDate) = VanReportPeriod.LastDays(14, CatToday());
+        repFilter = string.Empty;
+        return LoadAsync();
     }
 
     private async Task LoadAsync()

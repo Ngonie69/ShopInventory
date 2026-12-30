@@ -42,12 +42,12 @@
      about the same number — which is the API's own definition, kept identical
      here on purpose. *@
 
-<div class="vs vsc">
+<div class="vs vsc nmb-page">
 
     <div class="vs-head">
         <div>
             <h2 class="vs-title">Departure compliance</h2>
-            <p class="vs-subtitle">
+            <p class="vs-subtitle nmb-wide">
                 One row per rep per trading day — the round they ran, the calls they made
                 and what came back.
                 <abbr class="vsc-abbr" title="Call compliance rate: customers visited ÷ customers planned">CCR</abbr>
@@ -57,15 +57,18 @@
             </p>
         </div>
         <div class="vs-actions">
-            <button class="vs-btn" @onclick="ExportAsync" disabled="@(isLoading || VisibleRows.Count == 0)">
-                Export
-            </button>
+            <div class="nmb-actionbar">
+                <button class="vs-btn" @onclick="ExportAsync" disabled="@(isLoading || VisibleRows.Count == 0)">
+                    Export
+                </button>
+            </div>
         </div>
     </div>
 
-    <VanReportPeriodBar IdPrefix="vs" @bind-From="fromDate" @bind-To="toDate" RecentDays="RecentDays"
-                        OnRun="LoadAsync" Loading="isLoading" ReadAtUtc="readAtUtc"
-                        ShownFrom="report?.FromDate" ShownTo="report?.ToDate">
+    <VanReportPeriodSheet IdPrefix="vs" @bind-From="fromDate" @bind-To="toDate" RecentDays="RecentDays"
+                          OnRun="LoadAsync" Loading="isLoading" ReadAtUtc="readAtUtc"
+                          ShownFrom="report?.FromDate" ShownTo="report?.ToDate"
+                          OnReset="ResetAsync" ActiveCount="ActiveFilterCount">
         @* A filter-bar dropdown is a control the reader scans, so it is the component rather
            than a native <select> — whose popup would composite this sheet's translucent field
            fill onto white and hand back an unreadable list in dark theme. *@
@@ -83,7 +86,7 @@
                         Options="RepFilterOptions" @bind-Value="selectedRepId"
                         OnChanged="WriteQuery" AriaLabel="Filter by rep"
                         Placeholder="All reps" />
-    </VanReportPeriodBar>
+    </VanReportPeriodSheet>
 
     @if (loadError is not null)
     {
@@ -120,7 +123,7 @@
         var rows = VisibleRows;
         var totals = Summarise(rows);
 
-        <div class="vsc-kpis">
+        <div class="vsc-kpis nmb-stats">
             <div class="vsc-kpi">
                 <div class="vsc-kpi-mark"></div>
                 <div class="vsc-kpi-value">@totals.TradingDays</div>
@@ -179,7 +182,7 @@
             </div>
         </div>
 
-        <div class="vsc-chips">
+        <div class="vsc-chips nmb-chips">
             <span class="vsc-chips-label">Exceptions</span>
             @foreach (var filter in GapFilters)
             {
@@ -203,7 +206,7 @@
             @* A second row, kept apart from the exceptions above on purpose: none of these
                narrows to a finding against a rep, and mixing them into one strip would say
                they did. *@
-            <div class="vsc-chips vsc-chips-vehicle" role="group" aria-label="Vehicle">
+            <div class="vsc-chips vsc-chips-vehicle nmb-chips" role="group" aria-label="Vehicle">
                 <span class="vsc-chips-label">Vehicle</span>
                 @foreach (var filter in VehicleFilters)
                 {
@@ -304,7 +307,7 @@
                                 }
                             </span>
 
-                            <span class="vsc-cell">
+                            <span class="vsc-cell nmb-cell" data-label="CCR">
                                 <span class="vsc-rate">
                                     @* Against the whole list the rate is shown and not judged: see the classifier. *@
                                     <span class="vsc-rate-value @(day.PlanIsWholeList ? "vs-metric-none" : RateInk(day.CallComplianceRate, CcrTarget))"
@@ -320,7 +323,7 @@
                                 @RenderBar(day.CallComplianceRate, CcrTarget)
                             </span>
 
-                            <span class="vsc-cell">
+                            <span class="vsc-cell nmb-cell" data-label="PCR">
                                 <span class="vsc-rate">
                                     <span class="vsc-rate-value @RateInk(day.ProductiveCallRate, PcrTarget)">
                                         @FormatRate(day.ProductiveCallRate)
@@ -334,7 +337,7 @@
                                 @RenderBar(day.ProductiveCallRate, PcrTarget)
                             </span>
 
-                            <span class="vsc-num vsc-right @NoneClass(day.AverageOrderValue)">
+                            <span class="vsc-num vsc-right @NoneClass(day.AverageOrderValue) nmb-cell" data-label="Average order">
                                 @FormatMoney(day.AverageOrderValue)
                             </span>
 
@@ -350,7 +353,7 @@
                                 }
                             </span>
 
-                            <span class="vsc-num vsc-right @KilometreInk(day)">
+                            <span class="vsc-num vsc-right @KilometreInk(day) nmb-cell" data-label="Km">
                                 @(day.KilometresTravelled?.ToString("N0") ?? "—")
                                 @if (MileageWasCorrected(day))
                                 {
@@ -358,7 +361,7 @@
                                 }
                             </span>
 
-                            <span class="vsc-cell">
+                            <span class="vsc-cell nmb-cell" data-label="Declared">
                                 <span class="vsc-num @NoneClass(declared)">@FormatMoney(declared)</span>
                                 <span class="vsc-sub @Ink(declarationOff)">@VarianceText(day)</span>
                             </span>
@@ -562,9 +565,9 @@
                         : "every rep-day complete")
                 </span>
                 <span></span>
-                <span class="vsc-num @NoneClass(totals.Ccr)">@FormatRate(totals.Ccr)</span>
-                <span class="vsc-num @NoneClass(totals.Pcr)">@FormatRate(totals.Pcr)</span>
-                <span class="vsc-num vsc-right @NoneClass(totals.Aov)">@FormatMoney(totals.Aov)</span>
+                <span class="vsc-num @NoneClass(totals.Ccr) nmb-cell" data-label="CCR">@FormatRate(totals.Ccr)</span>
+                <span class="vsc-num @NoneClass(totals.Pcr) nmb-cell" data-label="PCR">@FormatRate(totals.Pcr)</span>
+                <span class="vsc-num vsc-right @NoneClass(totals.Aov) nmb-cell" data-label="Average order">@FormatMoney(totals.Aov)</span>
                 <span class="vsc-strong vsc-right">
                     @totals.Sales.ToString("N2")
                     @if (totals.OtherCurrencyLine is { } footOther)
@@ -572,10 +575,10 @@
                         <span class="vsc-sub">+ @footOther apart</span>
                     }
                 </span>
-                <span class="vsc-num vsc-right @NoneClass(totals.Kilometres)">
+                <span class="vsc-num vsc-right @NoneClass(totals.Kilometres) nmb-cell" data-label="Km">
                     @(totals.Kilometres?.ToString("N0") ?? "—")
                 </span>
-                <span class="vsc-cell">
+                <span class="vsc-cell nmb-cell" data-label="Declared">
                     <span class="vsc-num @NoneClass(totals.Declared)">@FormatMoney(totals.Declared)</span>
                     @if (totals.Declarable is { } declarable)
                     {
@@ -732,6 +735,17 @@
         routes = await VanSalesReportService.GetRoutesAsync(includeInactive: true);
 
         await LoadAsync();
+    }
+
+    private int ActiveFilterCount =>
+        (string.IsNullOrWhiteSpace(selectedRouteCode) ? 0 : 1) + (string.IsNullOrWhiteSpace(selectedRepId) ? 0 : 1);
+
+    private Task ResetAsync()
+    {
+        (fromDate, toDate) = VanReportPeriod.LastDays(RecentDays[0], VanReportPeriod.TodayCat);
+        selectedRouteCode = null;
+        selectedRepId = null;
+        return LoadAsync();
     }
 
     private async Task LoadAsync()

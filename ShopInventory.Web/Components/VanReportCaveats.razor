@@ -1,0 +1,31 @@
+@*
+    What a van report's period could not answer. Not drawn when there is nothing to say, so its
+    presence is itself the signal: a reader should not have to check a permanently visible panel
+    to find out that nothing is wrong. On a phone it is one line until it is opened.
+*@
+
+@if (Items.Any())
+{
+    <div class="vsp-caveats @(open ? "is-open" : null)">
+        <div class="vsp-caveats-head nmb-wide">@Title</div>
+        <button type="button" class="nmb-only vsp-caveats-open" aria-expanded="@(open ? "true" : "false")"
+                @onclick="() => open = !open">
+            @Title
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+        </button>
+        <ul class="vsp-caveats-list">
+            @foreach (var caveat in Items)
+            {
+                <li>@caveat</li>
+            }
+        </ul>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public IEnumerable<string> Items { get; set; } = [];
+
+    [Parameter] public string Title { get; set; } = "What this period could not answer";
+
+    private bool open;
+}

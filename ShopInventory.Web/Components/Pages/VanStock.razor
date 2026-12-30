@@ -35,12 +35,12 @@
    These are book figures. A van that is physically short shows only once someone counts it and
    posts the difference in SAP; the page says so rather than implying otherwise. *@
 
-<div class="vs vst">
+<div class="vs vst nmb-page">
 
     <div class="vs-head">
         <div>
             <h2 class="vs-title">Van stock</h2>
-            <p class="vs-subtitle vst-question">
+            <p class="vs-subtitle vst-question nmb-wide">
                 Does every van's stock in SAP move only by documents we can name, and did every sale a van
                 made reach SAP before the next morning's count?
             </p>
@@ -53,20 +53,23 @@
                     @FreshnessLabel(latest, report.Summary.LatestCountAt, report.Summary.SnapshotAgeDays)
                 </span>
             }
-            <button class="vs-btn" @onclick="ExportAsync" disabled="@(isLoading || report is null)">
-                Export to Excel
-            </button>
+            <div class="nmb-actionbar">
+                <button class="vs-btn" @onclick="ExportAsync" disabled="@(isLoading || report is null)">
+                    Export to Excel
+                </button>
+            </div>
         </div>
     </div>
 
-    <VanReportPeriodBar IdPrefix="vst" @bind-From="fromDate" @bind-To="toDate" RecentDays="RecentDays"
-                        OnRun="LoadAsync" Loading="isLoading" ReadAtUtc="readAtUtc"
-                        ShownFrom="report?.FromDate" ShownTo="report?.ToDate">
+    <VanReportPeriodSheet IdPrefix="vst" @bind-From="fromDate" @bind-To="toDate" RecentDays="RecentDays"
+                          OnRun="LoadAsync" Loading="isLoading" ReadAtUtc="readAtUtc"
+                          ShownFrom="report?.FromDate" ShownTo="report?.ToDate"
+                          OnReset="ResetAsync" ActiveCount="ActiveFilterCount">
         <NocturneSelect Id="vst-dead" Class="nsel-block" TValue="string"
                         Options="DeadStockOptions" @bind-Value="selectedDeadStockDays"
                         OnChanged="LoadAsync"
                         AriaLabel="Days carried without a sale before an item counts as idle" />
-    </VanReportPeriodBar>
+    </VanReportPeriodSheet>
 
     @if (loadError is not null)
     {
@@ -270,19 +273,7 @@
                 </div>
             </div>
 
-            <div class="vst-caveats">
-                <div class="vst-caveats-head">What SAP cannot tell us</div>
-                <ul class="vst-caveats-list">
-                    <li>
-                        These are book figures. A van that is physically short shows up here only once someone counts it
-                        and posts the difference in SAP.
-                    </li>
-                    @foreach (var caveat in report.Quality.Caveats)
-                    {
-                        <li>@caveat</li>
-                    }
-                </ul>
-            </div>
+            <VanReportCaveats Items="report.Quality.Caveats.Prepend(BookFigures)" Title="What SAP cannot tell us" />
 
             <div class="vst-section-head">
                 <div>
@@ -323,7 +314,7 @@
                                 <i class="vst-sq vst-sq-@morning.Kind" title="@morning.Tip"></i>
                             }
                         </div>
-                        <div>
+                        <div class="nmb-cell" data-label="Ties to SAP">
                             @if (van.Stats is { MorningsChecked: > 0 } tiesStats)
                             {
                                 <strong>@tiesStats.MorningsTied</strong><span class="vst-mute"> of @tiesStats.MorningsChecked</span>
@@ -333,7 +324,7 @@
                                 <span class="vst-mute">—</span>
                             }
                         </div>
-                        <div class="vst-stack">
+                        <div class="vst-stack nmb-cell" data-label="Sales late">
                             @if (van.Stats is { SalesDaysLate: > 0 } lateStats)
                             {
                                 <span>@Plural(lateStats.SalesDaysLate, "day")</span>
@@ -344,7 +335,7 @@
                                 <span class="vst-mute">—</span>
                             }
                         </div>
-                        <div class="vst-stack">
+                        <div class="vst-stack nmb-cell" data-label="Not in SAP">
                             @if (van.Stats is { SalesDaysNotInSap: > 0 } missStats)
                             {
                                 <span class="vst-bad">@Plural(missStats.SalesDaysNotInSap, "day")</span>
@@ -354,7 +345,7 @@
                                 <span class="vst-mute">—</span>
                             }
                         </div>
-                        <div class="vst-stack">
+                        <div class="vst-stack nmb-cell" data-label="Other postings">
                             @if (van.Stats is { MorningsWithOtherPostings: > 0 } otherStats)
                             {
                                 <span class="vst-info-ink">@Plural(otherStats.MorningsWithOtherPostings, "morning")</span>
@@ -399,7 +390,7 @@
                     }
                     else
                     {
-                        <table class="vst-table">
+                        <table class="vst-table nmb-list nmb-figures">
                             <thead>
                                 <tr><th>Item</th><th class="vs-num">On vans</th><th class="vs-num">Days carried</th></tr>
                             </thead>
@@ -407,9 +398,9 @@
                                 @foreach (var item in showAllIdle ? idle : idle.Take(IdlePreview))
                                 {
                                     <tr>
-                                        <td>@item.DisplayName<span class="vst-sub">@item.ItemCode</span></td>
-                                        <td class="vs-num">@item.VanCount.ToString("N0")</td>
-                                        <td class="vs-num">@item.DaysOnVan.ToString("N0")</td>
+                                        <td class="nmb-title">@item.DisplayName<span class="vst-sub">@item.ItemCode</span></td>
+                                        <td class="vs-num nmb-kv" data-label="On vans">@item.VanCount.ToString("N0")</td>
+                                        <td class="vs-num nmb-kv" data-label="Days carried">@item.DaysOnVan.ToString("N0")</td>
                                     </tr>
                                 }
                             </tbody>
@@ -431,7 +422,7 @@
                     }
                     else
                     {
-                        <table class="vst-table">
+                        <table class="vst-table nmb-list nmb-figures">
                             <thead>
                                 <tr><th>Van</th><th>Item</th><th>Batch</th><th class="vs-num">Days left</th><th class="vs-num">Quantity</th></tr>
                             </thead>
@@ -439,13 +430,13 @@
                                 @foreach (var batch in report.Expiring)
                                 {
                                     <tr class="@(batch.HasExpired ? "vst-expired" : null)">
-                                        <td>@batch.VanWarehouseCode</td>
-                                        <td>@batch.DisplayName<span class="vst-sub">@batch.ItemCode</span></td>
-                                        <td>@batch.BatchNumber<span class="vst-sub">@batch.ExpiryDate.ToString("dd MMM yyyy")</span></td>
-                                        <td class="vs-num @(batch.HasExpired ? "vst-bad" : null)">
+                                        <td class="nmb-kv" data-label="Van">@batch.VanWarehouseCode</td>
+                                        <td class="nmb-title">@batch.DisplayName<span class="vst-sub">@batch.ItemCode</span></td>
+                                        <td class="nmb-kv" data-label="Batch">@batch.BatchNumber<span class="vst-sub">@batch.ExpiryDate.ToString("dd MMM yyyy")</span></td>
+                                        <td class="vs-num @(batch.HasExpired ? "vst-bad" : null) nmb-kv" data-label="Days left">
                                             @(batch.HasExpired ? $"{-batch.DaysToExpiry:N0} past" : batch.DaysToExpiry.ToString("N0"))
                                         </td>
-                                        <td class="vs-num">@batch.Quantity.ToString("N0")</td>
+                                        <td class="vs-num nmb-kv" data-label="Quantity">@batch.Quantity.ToString("N0")</td>
                                     </tr>
                                 }
                             </tbody>
@@ -579,13 +570,13 @@
                                     <span class="vst-sub">since @morning.FromSnapshot.ToString("dd MMM"), @Plural(morning.GapDays - 1, "day") not counted</span>
                                 }
                             </div>
-                            <div>@DocumentCell(morning, "Invoice")</div>
-                            <div>@DocumentCell(morning, "CreditNote")</div>
-                            <div>@TransferCell(morning)</div>
-                            <div class="@(morning.ItemsUnexplained > 0 ? "vst-info-ink" : "vst-mute")">
+                            <div class="nmb-cell" data-label="Invoiced">@DocumentCell(morning, "Invoice")</div>
+                            <div class="nmb-cell" data-label="Credit notes">@DocumentCell(morning, "CreditNote")</div>
+                            <div class="nmb-cell" data-label="Transfers">@TransferCell(morning)</div>
+                            <div class="@(morning.ItemsUnexplained > 0 ? "vst-info-ink" : "vst-mute") nmb-cell" data-label="Unexplained">
                                 @(morning.SapChecked ? Plural(morning.ItemsUnexplained, "item") : "—")
                             </div>
-                            <div>
+                            <div class="nmb-cell" data-label="Ties?">
                                 @if (!morning.SapChecked)
                                 {
                                     <span class="vst-mute">Unchecked</span>
@@ -599,7 +590,7 @@
                                     <span class="vst-info-ink">Other postings</span>
                                 }
                             </div>
-                            <div class="vst-stack">
+                            <div class="vst-stack nmb-cell" data-label="Sales the day before">
                                 @if (dayBefore is null)
                                 {
                                     <span class="vst-mute">no sales</span>
@@ -635,7 +626,7 @@
                         }
                         else
                         {
-                            <table class="vst-table">
+                            <table class="vst-table nmb-list nmb-figures">
                                 <thead>
                                     <tr>
                                         <th>Document</th>
@@ -650,12 +641,12 @@
                                     @foreach (var document in opened.Documents)
                                     {
                                         <tr>
-                                            <td>@KindLabel(document.Kind) @document.DocNum</td>
-                                            <td>@document.DocDate.ToString("ddd dd MMM")</td>
-                                            <td>@(document.CreatedTimeKnown ? document.CreatedAt.ToString("ddd dd MMM HH:mm") : document.CreatedAt.ToString("ddd dd MMM") + " (no time)")</td>
-                                            <td class="vs-num">@document.ItemCount.ToString("N0")</td>
-                                            <td class="vst-mute-cell">@(document.Comments ?? "—")</td>
-                                            <td class="@(document.DaysBackdated > 0 ? "vst-warn-ink" : "vst-good-ink")">
+                                            <td class="nmb-title">@KindLabel(document.Kind) @document.DocNum</td>
+                                            <td class="nmb-kv" data-label="Dated">@document.DocDate.ToString("ddd dd MMM")</td>
+                                            <td class="nmb-kv" data-label="Created in SAP">@(document.CreatedTimeKnown ? document.CreatedAt.ToString("ddd dd MMM HH:mm") : document.CreatedAt.ToString("ddd dd MMM") + " (no time)")</td>
+                                            <td class="vs-num nmb-kv" data-label="Items">@document.ItemCount.ToString("N0")</td>
+                                            <td class="vst-mute-cell nmb-kv" data-label="Remarks">@(document.Comments ?? "—")</td>
+                                            <td class="@(document.DaysBackdated > 0 ? "vst-warn-ink" : "vst-good-ink") nmb-state">
                                                 @(document.DaysBackdated > 0 ? $"Posted {Plural(document.DaysBackdated, "day")} after its date" : "Same day")
                                             </td>
                                         </tr>
@@ -675,7 +666,7 @@
                                     @($" The {opened.Unexplained.Count} largest of {opened.ItemsUnexplained}.")
                                 }
                             </p>
-                            <table class="vst-table">
+                            <table class="vst-table nmb-list nmb-figures">
                                 <thead>
                                     <tr>
                                         <th>Item</th>
@@ -692,14 +683,14 @@
                                     @foreach (var line in opened.Unexplained)
                                     {
                                         <tr>
-                                            <td>@line.DisplayName<span class="vst-sub">@line.ItemCode</span></td>
-                                            <td class="vs-num">@Qty(line.Opening)</td>
-                                            <td class="vs-num">@Qty(line.Invoiced)</td>
-                                            <td class="vs-num">@Qty(line.Credited)</td>
-                                            <td class="vs-num">@Signed0(line.TransferredIn - line.TransferredOut)</td>
-                                            <td class="vs-num vst-accent-ink">@Qty(line.Expected)</td>
-                                            <td class="vs-num">@Qty(line.Closing)</td>
-                                            <td class="vs-num vst-info-ink"><strong>@Signed(line.Unexplained)</strong></td>
+                                            <td class="nmb-title">@line.DisplayName<span class="vst-sub">@line.ItemCode</span></td>
+                                            <td class="vs-num nmb-kv" data-label="@opened.FromSnapshot.ToString("dd MMM") count">@Qty(line.Opening)</td>
+                                            <td class="vs-num nmb-kv" data-label="Invoiced">@Qty(line.Invoiced)</td>
+                                            <td class="vs-num nmb-kv" data-label="Credited">@Qty(line.Credited)</td>
+                                            <td class="vs-num nmb-kv" data-label="Transfers">@Signed0(line.TransferredIn - line.TransferredOut)</td>
+                                            <td class="vs-num vst-accent-ink nmb-kv" data-label="Documents say">@Qty(line.Expected)</td>
+                                            <td class="vs-num nmb-kv" data-label="Counted">@Qty(line.Closing)</td>
+                                            <td class="vs-num vst-info-ink nmb-kv" data-label="Other postings"><strong>@Signed(line.Unexplained)</strong></td>
                                         </tr>
                                     }
                                 </tbody>
@@ -726,7 +717,7 @@
             else
             {
                 <section class="vst-panel">
-                    <table class="vst-table">
+                    <table class="vst-table nmb-list nmb-figures">
                         <thead>
                             <tr>
                                 <th>Trading day</th>
@@ -744,13 +735,13 @@
                                 var isOpen = openedSalesDay == day.TradingDate;
 
                                 <tr>
-                                    <td>@day.TradingDate.ToString("ddd dd MMM")</td>
-                                    <td class="vs-num">@day.RecordedItems.ToString("N0")</td>
-                                    <td class="vs-num">@day.SapItems.ToString("N0")</td>
-                                    <td class="vs-num">@day.SapInvoiceCount.ToString("N0")</td>
-                                    <td>@(day.FirstInvoicedAt?.ToString("ddd dd MMM HH:mm") ?? "—")</td>
-                                    <td>@(day.LastInvoicedAt?.ToString("ddd dd MMM HH:mm") ?? "—")</td>
-                                    <td>
+                                    <td class="nmb-title">@day.TradingDate.ToString("ddd dd MMM")</td>
+                                    <td class="vs-num nmb-kv" data-label="Items the van recorded">@day.RecordedItems.ToString("N0")</td>
+                                    <td class="vs-num nmb-kv" data-label="Items invoiced">@day.SapItems.ToString("N0")</td>
+                                    <td class="vs-num nmb-kv" data-label="Invoices">@day.SapInvoiceCount.ToString("N0")</td>
+                                    <td class="nmb-kv" data-label="First invoice created">@(day.FirstInvoicedAt?.ToString("ddd dd MMM HH:mm") ?? "—")</td>
+                                    <td class="nmb-kv" data-label="Last invoice created">@(day.LastInvoicedAt?.ToString("ddd dd MMM HH:mm") ?? "—")</td>
+                                    <td class="nmb-state">
                                         <span class="vst-pill vst-pill-@SalesPill(day.Status)">@SalesVerdict(day)</span>
                                         @if (day.Differences.Count > 0)
                                         {
@@ -765,7 +756,7 @@
                                 {
                                     <tr class="vst-subrow">
                                         <td colspan="7">
-                                            <table class="vst-table">
+                                            <table class="vst-table nmb-list nmb-figures">
                                                 <thead>
                                                     <tr><th>Item</th><th class="vs-num">Van recorded</th><th class="vs-num">SAP invoiced</th><th class="vs-num">Difference</th></tr>
                                                 </thead>
@@ -773,10 +764,10 @@
                                                     @foreach (var item in day.Differences)
                                                     {
                                                         <tr>
-                                                            <td>@item.DisplayName<span class="vst-sub">@item.ItemCode</span></td>
-                                                            <td class="vs-num">@Qty(item.Recorded)</td>
-                                                            <td class="vs-num">@Qty(item.Invoiced)</td>
-                                                            <td class="vs-num @(item.Difference < 0 ? "vst-bad" : "vst-warn-ink")"><strong>@Signed(item.Difference)</strong></td>
+                                                            <td class="nmb-title">@item.DisplayName<span class="vst-sub">@item.ItemCode</span></td>
+                                                            <td class="vs-num nmb-kv" data-label="Van recorded">@Qty(item.Recorded)</td>
+                                                            <td class="vs-num nmb-kv" data-label="SAP invoiced">@Qty(item.Invoiced)</td>
+                                                            <td class="vs-num @(item.Difference < 0 ? "vst-bad" : "vst-warn-ink") nmb-kv" data-label="Difference"><strong>@Signed(item.Difference)</strong></td>
                                                         </tr>
                                                     }
                                                 </tbody>
@@ -801,7 +792,12 @@
 
     private DateTime? fromDate;
     private DateTime? toDate;
-    private string selectedDeadStockDays = "14";
+    private const string BookFigures =
+        "These are book figures. A van that is physically short shows up here only once someone counts it " +
+        "and posts the difference in SAP.";
+
+    private const string DefaultDeadStockDays = "14";
+    private string selectedDeadStockDays = DefaultDeadStockDays;
 
     private string? selectedVan;
     private DateTime? openedMorning;
@@ -868,6 +864,16 @@
             selectedVan = vanViews.First(van => string.Equals(van.Code, VanQuery, StringComparison.OrdinalIgnoreCase)).Code;
             WriteQuery();
         }
+    }
+
+    private int ActiveFilterCount =>
+        selectedDeadStockDays == DefaultDeadStockDays ? 0 : 1;
+
+    private Task ResetAsync()
+    {
+        (fromDate, toDate) = VanReportPeriod.LastDays(RecentDays[0], VanReportPeriod.TodayCat);
+        selectedDeadStockDays = DefaultDeadStockDays;
+        return LoadAsync();
     }
 
     private async Task LoadAsync()

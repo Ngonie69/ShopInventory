@@ -23,7 +23,7 @@
    replaced stand in. "Not recorded" is grey on purpose: it is not a way of paying. Every coloured mark
    sits beside its name or in a row that states the figure. *@
 
-<div class="ops ops-ds ops-dsa ops-sbd">
+<div class="ops ops-ds ops-dsa ops-sbd nmb-page">
 
     <div class="ops-sbd-head">
         <div class="ops-sbd-head-row">
@@ -33,123 +33,142 @@
             </div>
 
             <div class="ops-sbd-controls">
-                @if (Vans)
-                {
-                    <div class="ops-field ops-sbd-shop">
-                        <label class="ops-label" for="dsa-warehouse">Van</label>
-                        <NocturneSelect Id="dsa-warehouse" Class="nsel-block" Options="WarehouseOptions"
-                                        @bind-Value="warehouse" OnChanged="ReloadScopeAsync"
-                                        Caption="Filter by van" AriaLabel="Filter by van" Placeholder="All vans" />
-                    </div>
-                }
-                else
-                {
-                    @* Who the takings were rung up as. A shop is still a filter — pick one from "Who took
-                       it" — but the question the counters are asked is whose money it was. *@
-                    <div class="ops-field ops-sbd-partner">
-                        <label class="ops-label" for="dsa-partner">Business partner</label>
-                        <SalesPartnerPicker Id="dsa-partner" Traded="PartnerOptions" Everyone="everyonePartners"
-                                            EveryoneLoading="isLoadingPartners" Value="@(partner == "" ? null : partner)"
-                                            ValueChanged="SetPartnerAsync" Currency="@Currency"
-                                            TotalAmount="PartnersSection.TotalAmount" TotalSales="PartnersSection.SalesCount"
-                                            PeriodText="@PeriodText" Loading="@(shown is null && isLoading)"
-                                            AriaLabel="Filter by business partner" />
-                    </div>
-                }
-
-                @* Not a <label>: the segment is several buttons, and a label would hand every click to
-                   the first of them. *@
-                <div class="ops-field">
-                    <span class="ops-label" id="dsa-period-label">Period</span>
-                    <div class="ops-ds-seg" role="group" aria-labelledby="dsa-period-label">
-                        @foreach (var option in PeriodOptions)
+                @* On a phone the fields are a sheet and the period in force is the button that opens it;
+                   the wrappers are not there on a desktop. *@
+                <NocturneFilterSheet Title="Period and filters" ApplyText="Show sales" @bind-Open="filterSheetOpen"
+                                     ActiveCount="FieldsSet" Busy="isLoading" OnClear="ResetFieldsAsync">
+                    <Lead>
+                        <button type="button" class="vrb-open" aria-haspopup="dialog" @onclick="() => filterSheetOpen = true">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14v14H5zM5 10h14M9 3.5V7M15 3.5V7"></path></svg>
+                            <span class="visually-hidden">Period: </span>@PeriodShown
+                        </button>
+                    </Lead>
+                    <ChildContent>
+                    <div class="ops-sbd-fields">
+                        @if (Vans)
                         {
-                            <button type="button" class="ops-ds-seg-opt @(period == option.Key ? "is-on" : "")"
-                                    aria-pressed="@(period == option.Key)"
-                                    @onclick="() => SetPeriodAsync(option.Key)">@option.Label</button>
+                            <div class="ops-field ops-sbd-shop">
+                                <label class="ops-label" for="dsa-warehouse">Van</label>
+                                <NocturneSelect Id="dsa-warehouse" Class="nsel-block" Options="WarehouseOptions"
+                                                @bind-Value="warehouse" OnChanged="ReloadScopeAsync"
+                                                Caption="Filter by van" AriaLabel="Filter by van" Placeholder="All vans" />
+                            </div>
+                        }
+                        else
+                        {
+                            @* Who the takings were rung up as. A shop is still a filter — pick one from "Who took
+                               it" — but the question the counters are asked is whose money it was. *@
+                            <div class="ops-field ops-sbd-partner">
+                                <label class="ops-label" for="dsa-partner">Business partner</label>
+                                <SalesPartnerPicker Id="dsa-partner" Traded="PartnerOptions" Everyone="everyonePartners"
+                                                    EveryoneLoading="isLoadingPartners" Value="@(partner == "" ? null : partner)"
+                                                    ValueChanged="SetPartnerAsync" Currency="@Currency"
+                                                    TotalAmount="PartnersSection.TotalAmount" TotalSales="PartnersSection.SalesCount"
+                                                    PeriodText="@PeriodText" Loading="@(shown is null && isLoading)"
+                                                    AriaLabel="Filter by business partner" />
+                            </div>
+                        }
+
+                        @* Not a <label>: the segment is several buttons, and a label would hand every click to
+                           the first of them. *@
+                        <div class="ops-field">
+                            <span class="ops-label" id="dsa-period-label">Period</span>
+                            <div class="ops-ds-seg" role="group" aria-labelledby="dsa-period-label">
+                                @foreach (var option in PeriodOptions)
+                                {
+                                    <button type="button" class="ops-ds-seg-opt @(period == option.Key ? "is-on" : "")"
+                                            aria-pressed="@(period == option.Key)"
+                                            @onclick="() => SetPeriodAsync(option.Key)">@option.Label</button>
+                                }
+                            </div>
+                        </div>
+
+                        @if (period == PeriodCustom)
+                        {
+                            <div class="ops-sbd-dates">
+                                <div class="ops-field">
+                                    <span class="ops-label">From</span>
+                                    <NocturneDateField Id="dsa-from" Date="fromDate" DateChanged="OnFromDateChanged"
+                                                       AriaLabel="From date" />
+                                </div>
+                                <div class="ops-field">
+                                    <span class="ops-label">To</span>
+                                    <NocturneDateField Id="dsa-to" Date="toDate" DateChanged="OnToDateChanged"
+                                                       AriaLabel="To date" />
+                                </div>
+                            </div>
+                        }
+
+                        @* Only when the period actually traded in more than one: currencies are never added
+                           together, so each is its own analysis. *@
+                        @if (shown is { Context.Currencies.Count: > 1 })
+                        {
+                            <div class="ops-field">
+                                <span class="ops-label" id="dsa-currency-label">Currency</span>
+                                <div class="ops-ds-seg" role="group" aria-labelledby="dsa-currency-label">
+                                    @foreach (var option in shown.Context.Currencies)
+                                    {
+                                        <button type="button" class="ops-ds-seg-opt @(Currency == option.Currency ? "is-on" : "")"
+                                                aria-pressed="@(Currency == option.Currency)"
+                                                @onclick="() => currency = option.Currency">@option.Currency</button>
+                                    }
+                                </div>
+                            </div>
                         }
                     </div>
-                </div>
-
-                @if (period == PeriodCustom)
-                {
-                    <div class="ops-sbd-dates">
-                        <div class="ops-field">
-                            <span class="ops-label">From</span>
-                            <NocturneDateField Id="dsa-from" Date="fromDate" DateChanged="OnFromDateChanged"
-                                               AriaLabel="From date" />
-                        </div>
-                        <div class="ops-field">
-                            <span class="ops-label">To</span>
-                            <NocturneDateField Id="dsa-to" Date="toDate" DateChanged="OnToDateChanged"
-                                               AriaLabel="To date" />
-                        </div>
-                    </div>
-                }
-
-                @* Only when the period actually traded in more than one: currencies are never added
-                   together, so each is its own analysis. *@
-                @if (shown is { Context.Currencies.Count: > 1 })
-                {
-                    <div class="ops-field">
-                        <span class="ops-label" id="dsa-currency-label">Currency</span>
-                        <div class="ops-ds-seg" role="group" aria-labelledby="dsa-currency-label">
-                            @foreach (var option in shown.Context.Currencies)
-                            {
-                                <button type="button" class="ops-ds-seg-opt @(Currency == option.Currency ? "is-on" : "")"
-                                        aria-pressed="@(Currency == option.Currency)"
-                                        @onclick="() => currency = option.Currency">@option.Currency</button>
-                            }
-                        </div>
-                    </div>
-                }
+                    </ChildContent>
+                </NocturneFilterSheet>
 
                 <span class="ops-sbd-vrule" aria-hidden="true"></span>
 
                 <div class="ops-sbd-actions">
-                    @if (Vans)
-                    {
-                        @* The review and the sale list read the counters' sales only; the vans' own pages
-                           stand in for them. *@
-                        <a class="ops-btn ops-btn-ghost" href="/van-sales/reports/performance">
-                            <i class="ph ph-chart-line-up" aria-hidden="true"></i>
-                            <span>Performance</span>
-                        </a>
-                        <a class="ops-btn ops-btn-ghost" href="/van-sales/invoices">
-                            <i class="ph ph-list-bullets" aria-hidden="true"></i>
-                            <span>Invoices</span>
-                        </a>
-                    }
-                    else
-                    {
-                        <a class="ops-btn ops-btn-ghost" href="/reports/desktop-sales/review">
-                            <i class="ph ph-lightbulb" aria-hidden="true"></i>
-                            <span>Review</span>
-                        </a>
-                        @* Only for the roles that may open the list; a manager shown this link would land on
-                           a refusal. *@
-                        <AuthorizeView Roles="Admin,Cashier" Context="saleListCtx">
-                            <Authorized>
-                                <a class="ops-btn ops-btn-ghost" href="/desktop-sales">
-                                    <i class="ph ph-list-bullets" aria-hidden="true"></i>
-                                    <span>Sale list</span>
-                                </a>
-                            </Authorized>
-                        </AuthorizeView>
-                    }
-                    <button type="button" class="ops-btn ops-btn-primary" @onclick="ExportAsync"
-                            disabled="@(isExporting || shown is null)">
-                        @if (isExporting)
+                    <NocturneMoreMenu Label="More sales pages">
+                        @if (Vans)
                         {
-                            <span class="ops-spin"></span>
-                            <span>Exporting&hellip;</span>
+                            @* The review and the sale list read the counters' sales only; the vans' own pages
+                               stand in for them. *@
+                            <a class="ops-btn ops-btn-ghost" href="/van-sales/reports/performance">
+                                <i class="ph ph-chart-line-up" aria-hidden="true"></i>
+                                <span>Performance</span>
+                            </a>
+                            <a class="ops-btn ops-btn-ghost" href="/van-sales/invoices">
+                                <i class="ph ph-list-bullets" aria-hidden="true"></i>
+                                <span>Invoices</span>
+                            </a>
                         }
                         else
                         {
-                            <i class="ph ph-file-xls" aria-hidden="true"></i>
-                            <span>Export</span>
+                            <a class="ops-btn ops-btn-ghost" href="/reports/desktop-sales/review">
+                                <i class="ph ph-lightbulb" aria-hidden="true"></i>
+                                <span>Review</span>
+                            </a>
+                            @* Only for the roles that may open the list; a manager shown this link would land on
+                               a refusal. *@
+                            <AuthorizeView Roles="Admin,Cashier" Context="saleListCtx">
+                                <Authorized>
+                                    <a class="ops-btn ops-btn-ghost" href="/desktop-sales">
+                                        <i class="ph ph-list-bullets" aria-hidden="true"></i>
+                                        <span>Sale list</span>
+                                    </a>
+                                </Authorized>
+                            </AuthorizeView>
                         }
-                    </button>
+                    </NocturneMoreMenu>
+                    <div class="nmb-actionbar">
+                        <button type="button" class="ops-btn ops-btn-primary nmb-cta" @onclick="ExportAsync"
+                                disabled="@(isExporting || shown is null)">
+                            @if (isExporting)
+                            {
+                                <span class="ops-spin"></span>
+                                <span>Exporting&hellip;</span>
+                            }
+                            else
+                            {
+                                <i class="ph ph-file-xls" aria-hidden="true"></i>
+                                <span>Export</span>
+                            }
+                        </button>
+                    </div>
                     <button type="button" class="ops-icon-btn" title="Refresh" aria-label="Refresh"
                             @onclick="RefreshAsync" disabled="@isLoading">
                         @if (isLoading)
@@ -194,8 +213,8 @@
 
         @* ── What the page is showing ─────────────────────────────────────── *@
         <div class="ops-sbd-scope">
-            <i class="ph ph-funnel" aria-hidden="true"></i>
-            <span>@RangeText(view.Context)</span>
+            <i class="ph ph-funnel nmb-wide" aria-hidden="true"></i>
+            <span class="nmb-wide">@RangeText(view.Context)</span>
             @if (warehouse != "")
             {
                 <button type="button" class="ops-sbd-chip" @onclick="ClearShopAsync"
@@ -565,7 +584,7 @@
                         else
                         {
                             <div class="ops-scroll">
-                                <table class="ops-table ops-sbd-table">
+                                <table class="ops-table ops-sbd-table nmb-list nmb-figures">
                                     <thead>
                                         <tr>
                                             <th aria-sort="@SortState(SortName)">
@@ -607,7 +626,7 @@
                                         @foreach (var row in breakdownRows)
                                         {
                                             <tr>
-                                                <td>
+                                                <td class="nmb-title">
                                                     @if (RowFilter(row) is { } filter)
                                                     {
                                                         <button type="button" class="ops-sbd-row-link" @onclick="filter"
@@ -622,8 +641,8 @@
                                                         <div class="ops-sub">@sub</div>
                                                     }
                                                 </td>
-                                                <td class="ops-num">@row.SalesCount.ToString("N0")</td>
-                                                <td class="ops-num">
+                                                <td class="ops-num nmb-kv" data-label="Sales">@row.SalesCount.ToString("N0")</td>
+                                                <td class="ops-num nmb-figure">
                                                     @Money(row.TotalAmount)
                                                     @if (credits && row.CreditedAmount > 0)
                                                     {
@@ -634,10 +653,10 @@
                                                 @if (breakdownGp)
                                                 {
                                                     <GrossProfitCells GrossProfit="row.GrossProfit" MarginPercent="row.MarginPercent"
-                                                                      SalesCount="row.SalesCount" CostedSalesCount="row.CostedSalesCount"
+                                                                      SalesCount="row.SalesCount" CostedSalesCount="row.CostedSalesCount" PhoneLabels="true"
                                                                       MeasuredOn="row.CostedNetAmount" />
                                                 }
-                                                <td>
+                                                <td class="nmb-state">
                                                     <div class="ops-sbd-split">
                                                         <span class="ops-sbd-track">
                                                             <span class="ops-sbd-track-fill" style="width:@Percent(row.TotalAmount, largestRow)">
@@ -740,7 +759,7 @@
                         var topNet = items.Max(i => i.NetAmount);
 
                         <div class="ops-scroll">
-                            <table class="ops-table ops-sbd-table">
+                            <table class="ops-table ops-sbd-table nmb-list nmb-figures">
                                 <thead>
                                     <tr>
                                         <th class="ops-sbd-item-head">Item</th>
@@ -759,7 +778,7 @@
                                     @foreach (var item in items)
                                     {
                                         <tr>
-                                            <td>
+                                            <td class="nmb-title">
                                                 <div class="ops-code">@item.ItemCode</div>
                                                 @if (!string.IsNullOrWhiteSpace(item.ItemDescription) && item.ItemDescription != item.ItemCode)
                                                 {
@@ -768,7 +787,7 @@
                                             </td>
                                             @* Ranked and shared on what sold. What was credited back of the
                                                item is under it, with what is left, on the line's own basis. *@
-                                            <td class="ops-num">
+                                            <td class="ops-num nmb-kv" data-label="Qty">
                                                 @item.Quantity.ToString("#,##0.##")
                                                 @if (credits && item.CreditedQuantity > 0)
                                                 {
@@ -776,8 +795,8 @@
                                                     <div class="ops-sub">net @item.QuantityAfterCredits.ToString("#,##0.##")</div>
                                                 }
                                             </td>
-                                            <td class="ops-num">@item.SalesCount.ToString("N0")</td>
-                                            <td class="ops-num">
+                                            <td class="ops-num nmb-kv" data-label="Sales">@item.SalesCount.ToString("N0")</td>
+                                            <td class="ops-num nmb-figure">
                                                 @item.NetAmount.ToString("N2", System.Globalization.CultureInfo.InvariantCulture)
                                                 @if (credits && item.CreditedQuantity > 0)
                                                 {
@@ -790,9 +809,9 @@
                                                 @* SAP's booked profit on the item's posted lines. Where some of its sales
                                                    are not in SAP yet, what it was measured on is said under it. *@
                                                 <GrossProfitCells GrossProfit="item.GrossProfit" MarginPercent="item.MarginPercent"
-                                                                  NetAmount="item.NetAmount" CostedNetAmount="item.CostedNetAmount" />
+                                                                  NetAmount="item.NetAmount" CostedNetAmount="item.CostedNetAmount" PhoneLabels="true" />
                                             }
-                                            <td>
+                                            <td class="nmb-state">
                                                 <div class="ops-sbd-split">
                                                     <span class="ops-sbd-track">
                                                         <span class="ops-sbd-track-fill is-accent" style="width:@Percent(item.NetAmount, topNet)"></span>
