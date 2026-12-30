@@ -19,7 +19,7 @@
 
 <PageTitle>User Management - Shop Inventory</PageTitle>
 
-<div class="um-page">
+<div class="um-page nmb-page">
     <!-- Page Header -->
     <div class="um-header">
         <div class="um-header-left">
@@ -28,7 +28,7 @@
             </div>
             <div>
                 <h1 class="um-title">@(isPodOperatorView ? "Driver Management" : "User Management")</h1>
-                <p class="um-subtitle">@(isPodOperatorView ? "Create and manage driver accounts for POD operations" :
+                <p class="um-subtitle nmb-wide">@(isPodOperatorView ? "Create and manage driver accounts for POD operations" :
                                                                           "Manage accounts, permissions, and security")</p>
                 </div>
             </div>
@@ -43,14 +43,16 @@
                 }
                 else
                 {
-                    <button class="um-btn um-btn-primary" @onclick="ShowCreateMobileUserModal"
+                    <NocturneMoreMenu Label="Other kinds of user">
+                        <button class="um-btn um-btn-primary" @onclick="ShowCreateMobileUserModal"
                             title="Create a PodOperator user for mobile POD uploads">
                         <i class="bi bi-phone"></i>
                         <span>Add Mobile User</span>
                     </button>
+                    </NocturneMoreMenu>
                     <button class="um-btn um-btn-primary" @onclick="ShowCreateModal">
                         <i class="bi bi-plus-lg"></i>
-                        <span>Add User</span>
+                        <span>Add<span class="nmb-wide"> User</span></span>
                     </button>
                 }
             </div>
@@ -60,7 +62,7 @@
         <div class="um-tabs">
             <button class="um-tab @(activeTab == "users" ? "active" : "")" @onclick="@(() => SetTab("users"))">
                 <i class="bi bi-people"></i> Users
-                <span class="um-tab-count">@users.Count</span>
+                <span class="um-tab-count">@totalUsers.ToString("N0")</span>
             </button>
             @if (!isPodOperatorView)
             {
@@ -76,8 +78,19 @@
         @if (activeTab == "users")
         {
             <!-- Filter Bar -->
+            <NocturneFilterSheet Title="Filter users" ApplyText="Show users"
+                                 ActiveCount="ActiveFilterCount" OnClear="ResetFilters">
+                <Lead>
+                    <div class="nfs-search">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg>
+                        <input class="nfs-search-input" type="search" placeholder="Name or email"
+                               aria-label="Search by name or email" autocomplete="off" enterkeyhint="search"
+                               @bind="searchTerm" @bind:event="oninput" @bind:after="OnSearchChanged" />
+                    </div>
+                </Lead>
+                <ChildContent>
             <div class="um-filter-bar">
-                <div class="um-search-box">
+                <div class="um-search-box nmb-wide">
                     <i class="bi bi-search"></i>
                     <input type="search" placeholder="Search by name or email..." @bind="searchTerm" @bind:event="oninput"
                            @bind:after="OnSearchChanged" enterkeyhint="search" />
@@ -149,11 +162,13 @@
                 </div>
                 @if (HasActiveFilters)
                 {
-                    <button class="um-btn um-btn-ghost" @onclick="ResetFilters">
+                    <button class="um-btn um-btn-ghost nmb-wide" @onclick="ResetFilters">
                         <i class="bi bi-x-lg"></i> Clear
                     </button>
                 }
             </div>
+                </ChildContent>
+            </NocturneFilterSheet>
 
             <!-- Users List -->
             @if (isLoading)
@@ -169,15 +184,22 @@
                     @foreach (var user in users)
                     {
                         <div class="um-user-card @(!user.IsActive ? "inactive" : "") @(user.IsLocked ? "locked" : "")">
+                            @* A phone's row is one button: it opens what can be done with the account,
+                               which is a menu at the end of the row on a desktop. *@
+                            <button type="button" class="nmb-only um-user-open" aria-haspopup="dialog"
+                                    aria-label="@($"{user.Username}, {StateOf(user)}")"
+                                    @onclick="() => OpenFromRow(user)"></button>
                             <div class="um-user-main">
                                 <div class="um-avatar @GetAvatarClass(user)">
                                     @user.Username[0].ToString().ToUpper()
                                 </div>
                                 <div class="um-user-info">
                                     <div class="um-user-name">@user.Username</div>
-                                    <div class="um-user-email">@(user.Email ?? "No email")</div>
+                                    <div class="um-user-email nmb-wide">@(user.Email ?? "No email")</div>
+                                    <div class="nmb-only um-user-role">@RolesOf(user)</div>
                                 </div>
-                                <div class="um-user-meta">
+                                <span class="nmb-only um-user-state @StateClassOf(user)">@StateOf(user)</span>
+                                <div class="um-user-meta nmb-wide">
                                     <span class="um-badge @GetRoleBadgeClass(user.Role)">@user.Role</span>
                                     @foreach (var extraRole in user.AdditionalRoles)
                                     {
@@ -207,7 +229,7 @@
                                     }
                                 </div>
                                 <div class="um-user-login">
-                                    <span class="um-login-label">Last login</span>
+                                    <span class="um-login-label nmb-wide">Last login</span>
                                     <span class="um-login-time @(user.LastLoginAt.HasValue ? string.Empty : "um-login-never")"
                                           title="@GetLastLoginTitle(user.LastLoginAt)">
                                         @GetLastLoginDisplay(user.LastLoginAt)
@@ -215,28 +237,49 @@
                                 </div>
                             </div>
                             <div class="um-user-actions">
-                                <button class="um-action-btn" @onclick="@(() => ShowEditModal(user))" title="Edit user">
+                                <button class="um-action-btn nmb-wide" @onclick="@(() => ShowEditModal(user))" title="Edit user">
                                     <i class="bi bi-pencil-square"></i>
                                 </button>
                                 @if (!isPodOperatorView)
                                 {
-                                    <button class="um-action-btn" @onclick="@(() => ShowPermissionsModal(user))" title="Manage permissions">
+                                    <button class="um-action-btn nmb-wide" @onclick="@(() => ShowPermissionsModal(user))" title="Manage permissions">
                                         <i class="bi bi-shield-lock"></i>
                                     </button>
                                     <div class="um-action-more">
-                                        <button class="um-action-btn" @onclick="() => ToggleActionMenu(user.Id)" title="More actions">
+                                        <button class="um-action-btn nmb-wide" @onclick="() => ToggleActionMenu(user.Id)" title="More actions">
                                             <i class="bi bi-three-dots-vertical"></i>
                                         </button>
                                         @if (openMenuUserId == user.Id)
                                         {
-                                            <div class="um-dropdown-menu" @onclick:stopPropagation="true">
+                                            <div class="nmb-only um-sheet-scrim" @onclick="CloseActionMenu"></div>
+                                            <div class="um-dropdown-menu" role="@(menuFromRow ? "dialog" : null)"
+                                                 aria-modal="@(menuFromRow ? "true" : null)" aria-label="@(menuFromRow ? user.Username : null)"
+                                                 @onclick:stopPropagation="true" @onkeydown="OnActionMenuKeyDown">
+                                                <div class="nmb-only um-sheet-head">
+                                                    <div>
+                                                        <strong>@user.Username</strong>
+                                                        <span>@(user.Email ?? "No email")</span>
+                                                        <span>@FactsOf(user)</span>
+                                                    </div>
+                                                    <button type="button" class="um-sheet-close" aria-label="Close" @ref="menuClose" @onclick="CloseActionMenu">
+                                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+                                                    </button>
+                                                </div>
                                                 @if (user.IsLocked)
                                                 {
-                                                    <button class="um-dropdown-item"
+                                                    <button class="um-dropdown-item um-dropdown-unlock"
                                                             @onclick="@(async () => { CloseActionMenu(); await UnlockUser(user); })">
                                                         <i class="bi bi-unlock-fill text-warning"></i> Unlock Account
                                                     </button>
                                                 }
+                                                <button class="um-dropdown-item nmb-only"
+                                                        @onclick="@(() => { CloseActionMenu(); ShowEditModal(user); })">
+                                                    <i class="bi bi-pencil-square"></i> Edit user
+                                                </button>
+                                                <button class="um-dropdown-item nmb-only"
+                                                        @onclick="@(async () => { CloseActionMenu(); await ShowPermissionsModal(user); })">
+                                                    <i class="bi bi-shield-lock"></i> Manage permissions
+                                                </button>
                                                 @if (user.TwoFactorEnabled)
                                                 {
                                                     <button class="um-dropdown-item"
@@ -287,25 +330,24 @@
                 @if (totalPages > 1)
                 {
                     <div class="um-pagination">
-                        <span class="um-page-info">Showing @((currentPage - 1) * pageSize + 1)–@Math.Min(currentPage * pageSize,
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                users.Count + (currentPage - 1) * pageSize) of page @currentPage</span>
+                        <span class="um-page-info"><span class="nmb-wide">Showing </span>@((currentPage - 1) * pageSize + 1)–@((currentPage - 1) * pageSize + users.Count) of @totalUsers.ToString("N0")</span>
                             <div class="um-page-buttons">
-                                <button class="um-page-btn" disabled="@(currentPage <= 1)" @onclick="() => GoToPage(currentPage - 1)">
+                                <button class="um-page-btn um-page-step" aria-label="Previous page" disabled="@(currentPage <= 1)" @onclick="() => GoToPage(currentPage - 1)">
                                     <i class="bi bi-chevron-left"></i>
                                 </button>
                                 @for (int i = 1; i <= totalPages; i++)
                                 {
                                     var pg = i;
-                                    <button class="um-page-btn @(pg == currentPage ? "active" : "")" @onclick="() => GoToPage(pg)">@pg</button>
+                                    <button class="um-page-btn nmb-wide @(pg == currentPage ? "active" : "")" @onclick="() => GoToPage(pg)">@pg</button>
                                 }
-                                <button class="um-page-btn" disabled="@(currentPage >= totalPages)"
+                                <button class="um-page-btn um-page-step" aria-label="Next page" disabled="@(currentPage >= totalPages)"
                                         @onclick="() => GoToPage(currentPage + 1)">
                                     <i class="bi bi-chevron-right"></i>
                                 </button>
                             </div>
-                            <NocturneSelect Class="nsel-sm nsel-end nsel-up" Options="PageSizeSelectOptions"
+                            <div class="um-page-size nmb-wide"><NocturneSelect Class="nsel-sm nsel-end nsel-up" Options="PageSizeSelectOptions"
                                             @bind-Value="pageSize" OnChanged="OnPageSizeChanged"
-                                            AriaLabel="Rows per page" />
+                                            AriaLabel="Rows per page" /></div>
                         </div>
                     }
                 }
@@ -443,11 +485,11 @@
         <!-- Create/Edit User Modal -->
         @if (showUserModal)
         {
-            <div class="um-overlay" @onclick="CloseModal">
-                <div class="um-modal" @onclick:stopPropagation="true">
+            <div class="um-overlay nmb-overlay" @onclick="CloseModal">
+                <div class="um-modal nmb-drawer" @onclick:stopPropagation="true">
                     <div class="um-modal-header">
                         <h2>@(editingUser == null ? "Create New User" : $"Edit {editingUser.Username}")</h2>
-                        <button class="um-modal-close" @onclick="CloseModal"><i class="bi bi-x-lg"></i></button>
+                        <button class="um-modal-close" aria-label="Close" @onclick="CloseModal"><i class="bi bi-x-lg"></i></button>
                     </div>
                     <EditForm Model="userModel" OnValidSubmit="SaveUser">
                         <DataAnnotationsValidator />
@@ -861,9 +903,9 @@
 
                                                     </div>
                                                 </div>
-                                                <div class="um-modal-footer">
+                                                <div class="um-modal-footer nmb-dialog-foot">
                                                     <button type="button" class="um-btn um-btn-ghost" @onclick="CloseModal">Cancel</button>
-                                                    <button type="submit" class="um-btn um-btn-primary" disabled="@isSaving">
+                                                    <button type="submit" class="um-btn um-btn-primary nmb-cta" disabled="@isSaving">
                                                         @if (isSaving)
                                                         {
                                                             <span class="um-spinner-sm"></span>
@@ -879,11 +921,11 @@
                                 <!-- Permissions Modal -->
                                 @if (showPermissionsModal && selectedUserForPermissions != null)
                                 {
-                                    <div class="um-overlay" @onclick="ClosePermissionsModal">
-                                        <div class="um-modal um-modal-wide" @onclick:stopPropagation="true">
+                                    <div class="um-overlay nmb-overlay" @onclick="ClosePermissionsModal">
+                                        <div class="um-modal um-modal-wide nmb-drawer" @onclick:stopPropagation="true">
                                             <div class="um-modal-header">
                                                 <h2>Permissions for @selectedUserForPermissions.Username</h2>
-                                                <button class="um-modal-close" @onclick="ClosePermissionsModal"><i class="bi bi-x-lg"></i></button>
+                                                <button class="um-modal-close" aria-label="Close" @onclick="ClosePermissionsModal"><i class="bi bi-x-lg"></i></button>
                                             </div>
                                             <div class="um-modal-body" style="max-height: 65vh; overflow-y: auto;">
                                                 <label class="um-toggle" style="margin-bottom: 1.25rem;">
@@ -924,9 +966,9 @@
                                                         }
                                                     }
                                                 </div>
-                                                <div class="um-modal-footer">
+                                                <div class="um-modal-footer nmb-dialog-foot">
                                                     <button type="button" class="um-btn um-btn-ghost" @onclick="ClosePermissionsModal">Cancel</button>
-                                                    <button type="button" class="um-btn um-btn-primary" @onclick="SavePermissions" disabled="@isSaving">
+                                                    <button type="button" class="um-btn um-btn-primary nmb-cta" @onclick="SavePermissions" disabled="@isSaving">
                                                         @if (isSaving)
                                                         {
                                                             <span class="um-spinner-sm"></span>
@@ -941,11 +983,11 @@
                                     <!-- Reset Password Modal -->
                                     @if (showResetPasswordModal && resetPasswordUser != null)
                                     {
-                                        <div class="um-overlay" @onclick="CloseResetPasswordModal">
+                                        <div class="um-overlay nmb-overlay" @onclick="CloseResetPasswordModal">
                                             <div class="um-modal" style="max-width: 480px;" @onclick:stopPropagation="true">
                                                 <div class="um-modal-header">
                                                     <h2>Reset Password for @resetPasswordUser.Username</h2>
-                                                    <button class="um-modal-close" @onclick="CloseResetPasswordModal"><i class="bi bi-x-lg"></i></button>
+                                                    <button class="um-modal-close" aria-label="Close" @onclick="CloseResetPasswordModal"><i class="bi bi-x-lg"></i></button>
                                                 </div>
                                                 <EditForm Model="resetPasswordModel" OnValidSubmit="ResetPassword">
                                                     <DataAnnotationsValidator />
@@ -969,9 +1011,9 @@
                                                             <ValidationMessage For="@(() => resetPasswordModel.ConfirmPassword)" />
                                                         </div>
                                                     </div>
-                                                    <div class="um-modal-footer">
+                                                    <div class="um-modal-footer nmb-dialog-foot">
                                                         <button type="button" class="um-btn um-btn-ghost" @onclick="CloseResetPasswordModal">Cancel</button>
-                                                        <button type="submit" class="um-btn um-btn-primary" disabled="@isSaving">
+                                                        <button type="submit" class="um-btn um-btn-primary nmb-cta" disabled="@isSaving">
                                                             @if (isSaving)
                                                             {
                                                                 <span class="um-spinner-sm"></span>
@@ -987,11 +1029,11 @@
                                     <!-- Delete User Confirmation Modal -->
                                     @if (showDeleteConfirmModal && deleteTargetUser != null)
                                     {
-                                        <div class="um-overlay" @onclick="CloseDeleteConfirmModal">
+                                        <div class="um-overlay nmb-overlay" @onclick="CloseDeleteConfirmModal">
                                             <div class="um-modal" style="max-width: 480px;" @onclick:stopPropagation="true">
                                                 <div class="um-modal-header um-delete-header">
                                                     <h2><i class="bi bi-exclamation-triangle-fill"></i> Delete User</h2>
-                                                    <button class="um-modal-close" @onclick="CloseDeleteConfirmModal"><i class="bi bi-x-lg"></i></button>
+                                                    <button class="um-modal-close" aria-label="Close" @onclick="CloseDeleteConfirmModal"><i class="bi bi-x-lg"></i></button>
                                                 </div>
                                                 <div class="um-modal-body">
                                                     <p style="margin-bottom: 1rem;">Are you sure you want to <strong>permanently delete</strong> the user
@@ -1002,7 +1044,7 @@
                                                         permanently removed.
                                                     </div>
                                                 </div>
-                                                <div class="um-modal-footer">
+                                                <div class="um-modal-footer nmb-dialog-foot">
                                                     <button type="button" class="um-btn um-btn-ghost" @onclick="CloseDeleteConfirmModal">Cancel</button>
                                                     <button type="button" class="um-btn um-btn-danger" @onclick="DeleteUser" disabled="@isSaving">
                                                         @if (isSaving)
@@ -1040,6 +1082,7 @@
     private static readonly NocturneSelectOption<int>[] PageSizeSelectOptions =
         [new(10, "10 / page"), new(20, "20 / page"), new(50, "50 / page")];
     private int totalPages = 1;
+    private int totalUsers;
     private string activeTab = "users";
     private string currentUserRole = string.Empty;
 
@@ -1184,7 +1227,70 @@ StringComparison.OrdinalIgnoreCase);
         openMenuUserId = openMenuUserId == userId ? null : userId;
     }
 
-    private void CloseActionMenu() => openMenuUserId = null;
+    private void CloseActionMenu()
+    {
+        openMenuUserId = null;
+        menuFromRow = false;
+    }
+
+    /// <summary>
+    /// A tap on a phone's row. It opens the same menu the desktop's dots do, drawn as a sheet with
+    /// Edit and Permissions in it. A POD operator can only edit a driver, so that opens straight away.
+    /// </summary>
+    private void OpenFromRow(UserDisplayModel user)
+    {
+        if (isPodOperatorView)
+        {
+            ShowEditModal(user);
+            return;
+        }
+
+        openMenuUserId = user.Id;
+        menuFromRow = true;
+        focusMenu = true;
+    }
+
+    private void OnActionMenuKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            CloseActionMenu();
+        }
+    }
+
+    /// <summary>The menu was opened from the row itself, so it is a sheet with a head of its own.</summary>
+    private bool menuFromRow;
+    private bool focusMenu;
+    private ElementReference menuClose;
+
+    private int ActiveFilterCount =>
+        (isPodOperatorView || string.IsNullOrEmpty(roleFilter) ? 0 : 1) + (string.IsNullOrEmpty(statusFilter) ? 0 : 1);
+
+    private static string StateOf(UserDisplayModel user) =>
+        user.IsLocked ? "Locked" : user.IsActive ? "Active" : "Inactive";
+
+    private static string StateClassOf(UserDisplayModel user) =>
+        user.IsLocked ? "um-badge-locked" : user.IsActive ? "um-badge-active" : "um-badge-inactive";
+
+    private static string RolesOf(UserDisplayModel user) =>
+        string.Join(" + ", user.AdditionalRoles.Prepend(user.Role));
+
+    /// <summary>What the row's badges say on a desktop, in one line.</summary>
+    private static string FactsOf(UserDisplayModel user)
+    {
+        var facts = new List<string> { RolesOf(user), StateOf(user) };
+        if (user.TwoFactorEnabled)
+        {
+            facts.Add("2FA on");
+        }
+
+        if (user.MustChangePassword)
+        {
+            facts.Add("password change due");
+        }
+
+        return string.Join(" · ", facts);
+    }
 
     private string RoleFilterLabel => string.IsNullOrEmpty(roleFilter) ? "All Roles" : roleFilter;
 
@@ -1252,6 +1358,12 @@ StringComparison.OrdinalIgnoreCase);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (focusMenu)
+        {
+            focusMenu = false;
+            await menuClose.FocusAsync();
+        }
+
         if (firstRender && !_hasLoadedData)
         {
             _hasLoadedData = true;
@@ -1602,6 +1714,7 @@ StringComparison.OrdinalIgnoreCase)))
                 ShopName = u.ShopName
             }).ToList() ?? new List<UserDisplayModel>();
             totalPages = result.TotalPages;
+            totalUsers = result.TotalCount;
         }
         catch (Exception ex)
         {

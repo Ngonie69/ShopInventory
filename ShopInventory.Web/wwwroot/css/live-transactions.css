@@ -1423,3 +1423,285 @@
         background: rgba(var(--ltx-accent-rgb), .08);
     }
 }
+
+/* ── Phone ─────────────────────────────────────────────────────────────────
+   The shared pieces are in nocturne-mobile.css (nmb-); this is what only this
+   page has. The attention cards and the list take turns under two tabs, and the
+   chart is read by tapping an hour. */
+
+@media (max-width: 699.98px) {
+    html body .kf-container > .ltx.nmb-page.nmb-titled {
+        padding-bottom: 24px !important;
+    }
+
+    .ltx.nmb-page .ltx-intro {
+        display: block;
+    }
+
+    .ltx.nmb-page .ltx-intro p {
+        font-size: 13px;
+    }
+
+    .ltx.nmb-page .ltx-head-actions {
+        flex: 1;
+        flex-wrap: nowrap;
+        gap: 8px;
+    }
+
+    .ltx.nmb-page :is(.ltx-live, .ltx-asof) {
+        display: inline-flex;
+        font-size: 13px;
+    }
+
+    .ltx.nmb-page .ltx-head-actions > button {
+        flex: none;
+    }
+
+    .ltx.nmb-page .ltx-head-actions > :nth-last-child(2) {
+        margin-left: auto;
+    }
+
+    .ltx.nmb-page .ltx-refresh {
+        width: 44px;
+        padding: 0;
+    }
+
+    /* The summary card comes apart: four tiles, then the chart on its own. */
+    .ltx.nmb-page .ltx-summary {
+        display: grid;
+        gap: 8px;
+        overflow: visible;
+        border: 0;
+        background: none;
+    }
+
+    .ltx.nmb-page .ltx-kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .ltx.nmb-page .ltx-kpis > .ltx-kpi:nth-child(n) {
+        gap: 2px;
+        padding: 10px 14px;
+        border: 1px solid var(--ltx-rule);
+        border-radius: var(--ltx-r-lg);
+        background: var(--ltx-surface);
+    }
+
+    .ltx.nmb-page h2.ltx-label {
+        color: var(--ltx-mute);
+        font-size: 13px !important;
+        font-weight: 400;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .ltx.nmb-page h2 + p.ltx-kpi-value {
+        font-size: 22px !important;
+    }
+
+    .ltx.nmb-page .ltx-meter {
+        margin: 2px 0 4px;
+    }
+
+    .ltx.nmb-page .ltx-hours {
+        padding: 10px 12px 8px;
+        border: 1px solid var(--ltx-rule);
+        border-radius: var(--ltx-r-lg);
+        background: var(--ltx-surface);
+    }
+
+    .ltx.nmb-page .ltx-hours-head {
+        margin-bottom: 8px;
+    }
+
+    .ltx-hour-read {
+        color: var(--ltx-ink);
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    .ltx.nmb-page .ltx-bars {
+        gap: 0;
+    }
+
+    .ltx.nmb-page .ltx-bar-col {
+        position: relative;
+    }
+
+    .ltx.nmb-page .ltx-bar {
+        width: 20px;
+        background: rgba(var(--ltx-accent-rgb), .5);
+    }
+
+    .ltx.nmb-page .is-picked .ltx-bar {
+        background: var(--ltx-accent);
+    }
+
+    .ltx.nmb-page .is-future .ltx-bar {
+        background: transparent;
+    }
+
+    .ltx.nmb-page .ltx-bar-hour {
+        gap: 2px;
+        font-size: 12px;
+        font-weight: 400;
+    }
+
+    .ltx.nmb-page .is-picked .ltx-bar-hour {
+        color: var(--ltx-ink);
+        font-weight: 600;
+    }
+
+    .ltx .ltx-bar-pick {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        padding: 0;
+        border: 0;
+        background: transparent;
+    }
+
+    /* The tab above has named and counted them. */
+    .ltx.nmb-page .ltx-attn-head h2:not(.ltx-all-clear) {
+        display: none;
+    }
+
+    .ltx.nmb-page .ltx-attn-head .ltx-hint {
+        font-size: 13px;
+    }
+
+    .ltx.nmb-page .ltx-lanes {
+        gap: 14px;
+    }
+
+    .ltx.nmb-page .ltx-lane {
+        gap: 8px;
+    }
+
+    .ltx.nmb-page .ltx-card {
+        gap: 4px;
+        padding: 12px 14px;
+    }
+
+    .ltx.nmb-page :is(.ltx-card-where, .ltx-card-state, .ltx-card-error) {
+        font-size: 13px;
+    }
+
+    .ltx.nmb-page .ltx-card-foot {
+        flex-wrap: nowrap;
+        padding-top: 2px;
+    }
+
+    .ltx.nmb-page .ltx-card-foot button {
+        flex: none;
+    }
+
+    .ltx.nmb-page .ltx-lane-more {
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+    .ltx.nmb-page .ltx-split,
+    .ltx.nmb-page .ltx-side {
+        gap: 12px;
+    }
+
+    .ltx.nmb-page :is(.ltx-feed-panel, .ltx-side) {
+        flex: 1 1 100%;
+    }
+
+    .ltx.nmb-page .ltx-toolbar {
+        gap: 8px;
+        padding: 10px 12px;
+    }
+
+    .ltx.nmb-page .ltx-seg {
+        flex: 1 1 100%;
+        margin: 0 -12px;
+        padding: 0 12px;
+        max-width: calc(100% + 24px);
+    }
+
+    .ltx.nmb-page .ltx-seg-count {
+        font-size: 12px;
+    }
+
+    .ltx.nmb-page .ltx-search {
+        flex: 1 1 100%;
+    }
+
+    /* What and how much, then when, of what kind and how it stands. */
+    .ltx.nmb-page .ltx-row-btn {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        gap: 6px 8px;
+        padding: 12px 14px;
+    }
+
+    .ltx.nmb-page .ltx-c-main {
+        grid-area: 1 / 1 / auto / 3;
+    }
+
+    .ltx.nmb-page .ltx-c-amount {
+        grid-area: 1 / 3;
+        align-self: start;
+        font-size: 15px;
+    }
+
+    .ltx.nmb-page .ltx-time {
+        grid-area: 2 / 1;
+    }
+
+    .ltx.nmb-page .ltx-c-kind {
+        grid-area: 2 / 2;
+    }
+
+    .ltx.nmb-page .ltx-c-status {
+        grid-area: 2 / 3;
+        justify-self: end;
+    }
+
+    /* Opening the row spells it out. */
+    .ltx.nmb-page .ltx-status-detail {
+        display: none;
+    }
+
+    .ltx.nmb-page .ltx-line {
+        flex-wrap: wrap;
+        gap: 0 8px;
+        font-size: 15px;
+    }
+
+    .ltx.nmb-page :is(.ltx-ref, .ltx-party) {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .ltx.nmb-page :is(.ltx-where, .ltx-foot, .ltx-chain-note, .ltx-step-sub, .ltx-device-meta, .ltx-hint) {
+        font-size: 13px;
+    }
+
+    .ltx.nmb-page .ltx-new {
+        font-size: 12px;
+    }
+
+    .ltx.nmb-page .ltx-chain-wrap {
+        padding: 0 14px 14px;
+    }
+
+    .ltx.nmb-page .ltx-chain {
+        flex-direction: column;
+        padding: 12px;
+    }
+
+    .ltx.nmb-page .ltx-step {
+        flex: none;
+        padding: 0;
+    }
+
+    .ltx.nmb-page .ltx-panel-head {
+        padding: 12px 14px;
+    }
+}

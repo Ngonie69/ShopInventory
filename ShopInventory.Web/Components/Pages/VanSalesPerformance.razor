@@ -41,25 +41,38 @@
      it replaced a discount report that could not be built at all — every van
      line's discount is zero, because neither ingest path writes one. *@
 
-<div class="vs vsp">
+<div class="vs vsp nmb-page">
 
     <div class="vs-head">
         <div>
             <h2 class="vs-title">Van sales performance</h2>
-            <p class="vs-subtitle">
+            <p class="vs-subtitle nmb-wide">
                 What sold over the period, by territory and route, by rep, by item and over time —
                 with the price each item actually fetched and the shape of the drops behind it.
             </p>
         </div>
         <div class="vs-actions">
-            <button class="vs-btn" @onclick="ExportAsync" disabled="@(isLoading || report is null)">
-                Export
-            </button>
+            <div class="nmb-actionbar">
+                <button class="vs-btn" @onclick="ExportAsync" disabled="@(isLoading || report is null)">
+                    Export
+                </button>
+            </div>
         </div>
     </div>
 
+    @* The period and the two filters are a bar on a desktop and a sheet on a phone, where the
+       button that opens it says which period is on screen. *@
+    <NocturneFilterSheet Title="Period and filters" ApplyText="Run report" @bind-Open="filterSheetOpen"
+                         ActiveCount="ActiveFilterCount" Busy="isLoading" OnApply="LoadAsync" OnClear="ResetAsync">
+        <Lead>
+            <button type="button" class="vsp-period" @onclick="() => filterSheetOpen = true">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14v14H5zM5 10h14M9 3.5V7M15 3.5V7"></path></svg>
+                <span class="visually-hidden">Period: </span>@PeriodShown
+            </button>
+        </Lead>
+        <ChildContent>
     <VanReportPeriodBar IdPrefix="vsp" @bind-From="fromDate" @bind-To="toDate" RecentDays="RecentDays"
-                        OnRun="LoadAsync" Loading="isLoading" ReadAtUtc="readAtUtc"
+                        OnRun="RunAsync" Loading="isLoading" ReadAtUtc="readAtUtc"
                         ShownFrom="report?.FromDate" ShownTo="report?.ToDate">
         <NocturneSelect Id="vsp-route" Class="nsel-block" TValue="string"
                         Options="RouteFilterOptions" @bind-Value="selectedRouteCode"
@@ -73,6 +86,8 @@
                         OnChanged="LoadAsync" AriaLabel="Filter by rep"
                         Placeholder="All reps" />
     </VanReportPeriodBar>
+        </ChildContent>
+    </NocturneFilterSheet>
 
     @if (loadError is not null)
     {
@@ -110,7 +125,9 @@
         var lead = LeadCurrency(summary.TotalsByCurrency);
         var showGp = report.Margin is { Available: true };
 
-        <div class="vsp-kpis @(report.Margin is not null ? "has-gp" : null)">
+        var figureCount = report.Margin is null ? 6 : 7;
+
+        <div class="vsp-kpis nmb-stats @(report.Margin is not null ? "has-gp" : null) @(showAllFigures ? "is-all" : null)">
             <div class="vsp-kpi">
                 <div class="vsp-kpi-value">@Money(lead)</div>
                 <div class="vsp-kpi-label">Gross takings</div>
@@ -200,13 +217,23 @@
             </div>
         </div>
 
+        <button type="button" class="nmb-only vs-btn vsp-more" aria-expanded="@(showAllFigures ? "true" : "false")"
+                @onclick="() => showAllFigures = !showAllFigures">
+            @(showAllFigures ? "Show fewer figures" : $"Show {figureCount - PhoneFigures} more figures")
+        </button>
+
         @* The caveats strip. Hidden entirely when there is nothing to say, so its presence is
            itself the signal — a reader should not have to check a permanently visible panel to
            find out that nothing is wrong. *@
         @if (!report.Coverage.IsClean)
         {
-            <div class="vsp-caveats">
-                <div class="vsp-caveats-head">What this period could not answer</div>
+            <div class="vsp-caveats @(showCaveats ? "is-open" : null)">
+                <div class="vsp-caveats-head nmb-wide">What this period could not answer</div>
+                <button type="button" class="nmb-only vsp-caveats-open" aria-expanded="@(showCaveats ? "true" : "false")"
+                        @onclick="() => showCaveats = !showCaveats">
+                    What this period could not answer
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+                </button>
                 <ul class="vsp-caveats-list">
                     @foreach (var caveat in report.Coverage.Caveats)
                     {
@@ -217,7 +244,7 @@
         }
 
         <div class="vsp-toolbar">
-            <div class="vsp-sections" role="tablist" aria-label="Report sections">
+            <div class="vsp-sections nmb-chips" role="tablist" aria-label="Report sections">
                 @foreach (var option in Sections)
                 {
                     <button type="button" role="tab" aria-selected="@(activeSection == option.Key ? "true" : "false")"
@@ -275,7 +302,7 @@
             {
                 <h3 class="vsp-heading">Territories</h3>
                 <div class="vs-table-wrap">
-                    <table class="vs-table">
+                    <table class="vs-table nmb-list nmb-figures">
                         <thead>
                             <tr>
                                 <th>Territory</th>
@@ -294,15 +321,15 @@
                             @foreach (var territory in report.Territories)
                             {
                                 <tr>
-                                    <td>@territory.DisplayTerritory</td>
-                                    <td class="vs-num">@territory.RouteCount.ToString("N0")</td>
-                                    <td class="vs-num">@territory.TradingDayCount.ToString("N0")</td>
-                                    <td class="vs-num">@territory.ProductiveCalls.ToString("N0")</td>
-                                    <td class="vs-num">@territory.CustomerCount.ToString("N0")</td>
-                                    <td>@MoneyList(territory.TotalsByCurrency)</td>
+                                    <td class="nmb-title">@territory.DisplayTerritory</td>
+                                    <td class="vs-num nmb-kv" data-label="Routes">@territory.RouteCount.ToString("N0")</td>
+                                    <td class="vs-num nmb-kv" data-label="Rep-days">@territory.TradingDayCount.ToString("N0")</td>
+                                    <td class="vs-num nmb-kv" data-label="Productive calls">@territory.ProductiveCalls.ToString("N0")</td>
+                                    <td class="vs-num nmb-kv" data-label="Outlets">@territory.CustomerCount.ToString("N0")</td>
+                                    <td class="nmb-figure">@MoneyList(territory.TotalsByCurrency)</td>
                                     @if (showGp)
                                     {
-                                        <GrossProfitByCurrencyCell Figures="GrossProfitFormat.Of(territory.TotalsByCurrency)" />
+                                        <GrossProfitByCurrencyCell CellClass="nmb-kv" DataLabel="Gross profit" Figures="GrossProfitFormat.Of(territory.TotalsByCurrency)" />
                                     }
                                 </tr>
                             }
@@ -313,7 +340,7 @@
 
             <h3 class="vsp-heading">Routes</h3>
             <div class="vs-table-wrap">
-                <table class="vs-table">
+                <table class="vs-table nmb-list nmb-figures">
                     <thead>
                         <tr>
                             <th>Route</th>
@@ -338,7 +365,7 @@
                             @* A sale with no departure record is washed and labelled, never dressed
                                as a route it cannot be shown to belong to. *@
                             <tr class="@(route.HasRouteDay ? null : "vsp-orphan")">
-                                <td>
+                                <td class="nmb-title">
                                     @if (route.HasRouteDay && !string.IsNullOrWhiteSpace(route.RouteCode))
                                     {
                                         <a class="vrb-link" href="@VanReportLinks.Compliance(report.FromDate, report.ToDate, route: route.RouteCode)"
@@ -353,22 +380,22 @@
                                         <span class="vs-chip vs-chip-warn vsp-inline-chip">unrouted</span>
                                     }
                                 </td>
-                                <td>@(route.Territory ?? "—")</td>
-                                <td class="vs-num">@route.RepCount.ToString("N0")</td>
-                                <td class="vs-num">@route.TradingDayCount.ToString("N0")</td>
-                                <td class="vs-num">@Count(route.PlannedCalls)</td>
-                                <td class="vs-num">@Count(route.Calls)</td>
-                                <td class="vs-num @(route.CallComplianceRate is null ? "vs-metric-none" : null)">
+                                <td class="nmb-kv" data-label="Territory">@(route.Territory ?? "—")</td>
+                                <td class="vs-num nmb-kv" data-label="Reps">@route.RepCount.ToString("N0")</td>
+                                <td class="vs-num nmb-kv" data-label="Rep-days">@route.TradingDayCount.ToString("N0")</td>
+                                <td class="vs-num nmb-kv" data-label="Planned">@Count(route.PlannedCalls)</td>
+                                <td class="vs-num nmb-kv" data-label="Calls">@Count(route.Calls)</td>
+                                <td class="vs-num @(route.CallComplianceRate is null ? "vs-metric-none" : null) nmb-kv" data-label="CCR">
                                     @Rate(route.CallComplianceRate)
                                 </td>
-                                <td class="vs-num @(route.ProductiveCallRate is null ? "vs-metric-none" : null)">
+                                <td class="vs-num @(route.ProductiveCallRate is null ? "vs-metric-none" : null) nmb-kv" data-label="PCR">
                                     @Rate(route.ProductiveCallRate)
                                 </td>
-                                <td class="vs-num">@Count(route.KilometresTravelled)</td>
-                                <td>@MoneyList(route.TotalsByCurrency)</td>
+                                <td class="vs-num nmb-kv" data-label="Km">@Count(route.KilometresTravelled)</td>
+                                <td class="nmb-figure">@MoneyList(route.TotalsByCurrency)</td>
                                 @if (showGp)
                                 {
-                                    <GrossProfitByCurrencyCell Figures="GrossProfitFormat.Of(route.TotalsByCurrency)" />
+                                    <GrossProfitByCurrencyCell CellClass="nmb-kv" DataLabel="Gross profit" Figures="GrossProfitFormat.Of(route.TotalsByCurrency)" />
                                 }
                             </tr>
                         }
@@ -382,7 +409,7 @@
 
             <h3 class="vsp-heading">Rep league table</h3>
             <div class="vs-table-wrap">
-                <table class="vs-table">
+                <table class="vs-table nmb-list nmb-figures">
                     <thead>
                         <tr>
                             <th>Rep</th>
@@ -408,15 +435,15 @@
                         {
                             var repLead = LeadCurrency(rep.TotalsByCurrency);
                             <tr>
-                                <td>
+                                <td class="nmb-title">
                                     <a class="vrb-link" href="@VanReportLinks.Compliance(report.FromDate, report.ToDate, rep: rep.UserId)"
                                        title="This rep's days in Departure Compliance">@rep.DisplayName</a>
                                 </td>
-                                <td>@(rep.Routes.Count == 0 ? "—" : string.Join(", ", rep.Routes))</td>
-                                <td class="vs-num">@rep.TradingDayCount.ToString("N0")</td>
-                                <td class="vs-num">@Count(rep.Calls)</td>
-                                <td class="vs-num">@rep.ProductiveCalls.ToString("N0")</td>
-                                <td class="vs-num @(rep.StrikeRate is null ? "vs-metric-none" : null)">
+                                <td class="nmb-kv" data-label="Routes">@(rep.Routes.Count == 0 ? "—" : string.Join(", ", rep.Routes))</td>
+                                <td class="vs-num nmb-kv" data-label="Days">@rep.TradingDayCount.ToString("N0")</td>
+                                <td class="vs-num nmb-kv" data-label="Calls">@Count(rep.Calls)</td>
+                                <td class="vs-num nmb-kv" data-label="Bought">@rep.ProductiveCalls.ToString("N0")</td>
+                                <td class="vs-num @(rep.StrikeRate is null ? "vs-metric-none" : null) nmb-kv" data-label="Strike rate">
                                     @Rate(rep.StrikeRate)
                                     @if (rep.StrikeRate is { } strike)
                                     {
@@ -425,24 +452,24 @@
                                         </span>
                                     }
                                 </td>
-                                <td class="vs-num">
+                                <td class="vs-num nmb-kv" data-label="Calls a day">
                                     @(rep.CallsPerDay is { } perDay ? perDay.ToString("N1") : "—")
                                 </td>
-                                <td class="vs-num">@rep.CustomerCount.ToString("N0")</td>
-                                <td class="vs-num">
+                                <td class="vs-num nmb-kv" data-label="Outlets">@rep.CustomerCount.ToString("N0")</td>
+                                <td class="vs-num nmb-kv" data-label="New">
                                     @rep.NewOutlets.ToString("N0")
                                     @if (rep.NewOutlets > 0)
                                     {
                                         <span class="vsp-sub">@rep.NewOutletsWhoBought bought</span>
                                     }
                                 </td>
-                                <td class="vs-num">@rep.ItemCount.ToString("N0")</td>
-                                <td>@MoneyList(rep.TotalsByCurrency)</td>
+                                <td class="vs-num nmb-kv" data-label="Items">@rep.ItemCount.ToString("N0")</td>
+                                <td class="nmb-figure">@MoneyList(rep.TotalsByCurrency)</td>
                                 @if (showGp)
                                 {
-                                    <GrossProfitByCurrencyCell Figures="GrossProfitFormat.Of(rep.TotalsByCurrency)" />
+                                    <GrossProfitByCurrencyCell CellClass="nmb-kv" DataLabel="Gross profit" Figures="GrossProfitFormat.Of(rep.TotalsByCurrency)" />
                                 }
-                                <td>@DropSize(repLead)</td>
+                                <td class="nmb-kv" data-label="Average drop">@DropSize(repLead)</td>
                             </tr>
                         }
                     </tbody>
@@ -460,7 +487,7 @@
                 across units, so either would rank on an accident of the mix.
             </p>
             <div class="vs-table-wrap">
-                <table class="vs-table">
+                <table class="vs-table nmb-list nmb-figures">
                     <thead>
                         <tr>
                             <th class="vs-num">#</th>
@@ -483,21 +510,21 @@
                         {
                             <tr>
                                 <td class="vs-num">@item.Rank</td>
-                                <td>
+                                <td class="nmb-title">
                                     @item.DisplayName
                                     <span class="vsp-sub">@item.ItemCode</span>
                                 </td>
-                                <td class="vs-num">@item.LineCount.ToString("N0")</td>
-                                <td class="vs-num">@item.CustomerCount.ToString("N0")</td>
-                                <td class="vs-num">@item.RepCount.ToString("N0")</td>
-                                <td class="vs-num">@item.TradingDayCount.ToString("N0")</td>
-                                <td>@Quantity(item.QuantitiesByUoM)</td>
-                                <td>@LineMoney(item.TotalsByCurrency)</td>
+                                <td class="vs-num nmb-kv" data-label="Lines">@item.LineCount.ToString("N0")</td>
+                                <td class="vs-num nmb-kv" data-label="Outlets">@item.CustomerCount.ToString("N0")</td>
+                                <td class="vs-num nmb-kv" data-label="Reps">@item.RepCount.ToString("N0")</td>
+                                <td class="vs-num nmb-kv" data-label="Days">@item.TradingDayCount.ToString("N0")</td>
+                                <td class="nmb-kv" data-label="Quantity">@Quantity(item.QuantitiesByUoM)</td>
+                                <td class="nmb-figure">@LineMoney(item.TotalsByCurrency)</td>
                                 @if (showGp)
                                 {
-                                    <GrossProfitByCurrencyCell Figures="GrossProfitFormat.Of(item.TotalsByCurrency)" />
+                                    <GrossProfitByCurrencyCell CellClass="nmb-kv" DataLabel="Gross profit" Figures="GrossProfitFormat.Of(item.TotalsByCurrency)" />
                                 }
-                                <td>@item.LastSoldOn.ToString("dd MMM")</td>
+                                <td class="nmb-kv" data-label="Last sold">@item.LastSoldOn.ToString("dd MMM")</td>
                             </tr>
                         }
                     </tbody>
@@ -520,7 +547,7 @@
             else
             {
                 <div class="vs-table-wrap">
-                    <table class="vs-table">
+                    <table class="vs-table nmb-list nmb-figures">
                         <thead>
                             <tr>
                                 <th>Item</th>
@@ -535,15 +562,15 @@
                             @foreach (var item in report.LapsedItems)
                             {
                                 <tr>
-                                    <td>
+                                    <td class="nmb-title">
                                         @item.DisplayName
                                         <span class="vsp-sub">@item.ItemCode</span>
                                     </td>
-                                    <td>@item.LastSoldOn.ToString("dd MMM yyyy")</td>
-                                    <td class="vs-num">@item.DaysSinceLastSale.ToString("N0")</td>
-                                    <td class="vs-num">@item.PriorLineCount.ToString("N0")</td>
-                                    <td class="vs-num">@item.PriorCustomerCount.ToString("N0")</td>
-                                    <td>@LineMoney(item.PriorTotalsByCurrency)</td>
+                                    <td class="nmb-kv" data-label="Last sold">@item.LastSoldOn.ToString("dd MMM yyyy")</td>
+                                    <td class="vs-num nmb-kv" data-label="Days ago">@item.DaysSinceLastSale.ToString("N0")</td>
+                                    <td class="vs-num nmb-kv" data-label="Lines before">@item.PriorLineCount.ToString("N0")</td>
+                                    <td class="vs-num nmb-kv" data-label="Outlets before">@item.PriorCustomerCount.ToString("N0")</td>
+                                    <td class="nmb-figure">@LineMoney(item.PriorTotalsByCurrency)</td>
                                 </tr>
                             }
                         </tbody>
@@ -575,7 +602,7 @@
             else
             {
                 <div class="vs-table-wrap">
-                    <table class="vs-table">
+                    <table class="vs-table nmb-list nmb-figures">
                         <thead>
                             <tr>
                                 <th>Item</th>
@@ -593,19 +620,19 @@
                             {
                                 var cheapest = price.Reps.Count > 0 ? price.Reps[0] : null;
                                 <tr>
-                                    <td>
+                                    <td class="nmb-title">
                                         @price.DisplayName
                                         <span class="vsp-sub">@price.ItemCode · @price.Currency</span>
                                     </td>
-                                    <td>@(price.UoMCode ?? "not recorded")</td>
-                                    <td class="vs-num">@price.LineCount.ToString("N0")</td>
-                                    <td class="vs-num">@price.WeightedAveragePrice.ToString("N2")</td>
-                                    <td class="vs-num">@price.MinUnitPrice.ToString("N2")</td>
-                                    <td class="vs-num">@price.MaxUnitPrice.ToString("N2")</td>
-                                    <td class="vs-num @(price.PriceSpreadPercent is null ? "vs-metric-none" : null)">
+                                    <td class="nmb-kv" data-label="Unit">@(price.UoMCode ?? "not recorded")</td>
+                                    <td class="vs-num nmb-kv" data-label="Lines">@price.LineCount.ToString("N0")</td>
+                                    <td class="vs-num nmb-figure">@price.WeightedAveragePrice.ToString("N2")</td>
+                                    <td class="vs-num nmb-kv" data-label="Lowest">@price.MinUnitPrice.ToString("N2")</td>
+                                    <td class="vs-num nmb-kv" data-label="Highest">@price.MaxUnitPrice.ToString("N2")</td>
+                                    <td class="vs-num @(price.PriceSpreadPercent is null ? "vs-metric-none" : null) nmb-kv" data-label="Spread">
                                         @(price.PriceSpreadPercent is { } spread ? $"{spread:N1}%" : "—")
                                     </td>
-                                    <td>
+                                    <td class="nmb-kv" data-label="Cheapest seller">
                                         @if (cheapest is null)
                                         {
                                             <span class="vs-metric-none">—</span>
@@ -641,7 +668,7 @@
                 weekday nobody works reads as nobody working rather than as an average one.
             </p>
             <div class="vs-table-wrap">
-                <table class="vs-table">
+                <table class="vs-table nmb-list nmb-figures">
                     <thead>
                         <tr>
                             <th>Day</th>
@@ -661,18 +688,18 @@
                         @foreach (var point in report.Trend.DayOfWeek)
                         {
                             <tr class="@(point.ActiveDayCount == 0 && point.CalendarDayCount > 0 ? "vsp-quiet" : null)">
-                                <td>@point.Label</td>
-                                <td class="vs-num">@point.CalendarDayCount.ToString("N0")</td>
-                                <td class="vs-num">@point.ActiveDayCount.ToString("N0")</td>
-                                <td class="vs-num">@point.DocumentCount.ToString("N0")</td>
-                                <td class="vs-num">
+                                <td class="nmb-title">@point.Label</td>
+                                <td class="vs-num nmb-kv" data-label="In period">@point.CalendarDayCount.ToString("N0")</td>
+                                <td class="vs-num nmb-kv" data-label="Traded">@point.ActiveDayCount.ToString("N0")</td>
+                                <td class="vs-num nmb-kv" data-label="Documents">@point.DocumentCount.ToString("N0")</td>
+                                <td class="vs-num nmb-kv" data-label="Per day">
                                     @(point.DocumentsPerCalendarDay is { } perDay ? perDay.ToString("N1") : "—")
                                 </td>
-                                <td class="vs-num">@point.ProductiveCalls.ToString("N0")</td>
-                                <td>@MoneyList(point.TotalsByCurrency)</td>
+                                <td class="vs-num nmb-kv" data-label="Productive calls">@point.ProductiveCalls.ToString("N0")</td>
+                                <td class="nmb-figure">@MoneyList(point.TotalsByCurrency)</td>
                                 @if (showGp)
                                 {
-                                    <GrossProfitByCurrencyCell Figures="GrossProfitFormat.Of(point.TotalsByCurrency)" />
+                                    <GrossProfitByCurrencyCell CellClass="nmb-kv" DataLabel="Gross profit" Figures="GrossProfitFormat.Of(point.TotalsByCurrency)" />
                                 }
                             </tr>
                         }
@@ -682,7 +709,7 @@
 
             <h3 class="vsp-heading">By month</h3>
             <div class="vs-table-wrap">
-                <table class="vs-table">
+                <table class="vs-table nmb-list nmb-figures">
                     <thead>
                         <tr>
                             <th>Month</th>
@@ -701,7 +728,7 @@
                         @foreach (var point in report.Trend.Monthly)
                         {
                             <tr>
-                                <td>
+                                <td class="nmb-title">
                                     @point.Label
                                     @if (point.IsPartial)
                                     {
@@ -709,14 +736,14 @@
                                         <span class="vs-chip vs-chip-quiet vsp-inline-chip">part month</span>
                                     }
                                 </td>
-                                <td class="vs-num">@point.CalendarDayCount.ToString("N0")</td>
-                                <td class="vs-num">@point.ActiveDayCount.ToString("N0")</td>
-                                <td class="vs-num">@point.DocumentCount.ToString("N0")</td>
-                                <td class="vs-num">@point.ProductiveCalls.ToString("N0")</td>
-                                <td>@MoneyList(point.TotalsByCurrency)</td>
+                                <td class="vs-num nmb-kv" data-label="Days">@point.CalendarDayCount.ToString("N0")</td>
+                                <td class="vs-num nmb-kv" data-label="Traded">@point.ActiveDayCount.ToString("N0")</td>
+                                <td class="vs-num nmb-kv" data-label="Documents">@point.DocumentCount.ToString("N0")</td>
+                                <td class="vs-num nmb-kv" data-label="Productive calls">@point.ProductiveCalls.ToString("N0")</td>
+                                <td class="nmb-figure">@MoneyList(point.TotalsByCurrency)</td>
                                 @if (showGp)
                                 {
-                                    <GrossProfitByCurrencyCell Figures="GrossProfitFormat.Of(point.TotalsByCurrency)" />
+                                    <GrossProfitByCurrencyCell CellClass="nmb-kv" DataLabel="Gross profit" Figures="GrossProfitFormat.Of(point.TotalsByCurrency)" />
                                 }
                             </tr>
                         }
@@ -726,7 +753,7 @@
 
             <h3 class="vsp-heading">Day by day</h3>
             <div class="vs-table-wrap">
-                <table class="vs-table">
+                <table class="vs-table nmb-list nmb-figures">
                     <thead>
                         <tr>
                             <th>Date</th>
@@ -747,15 +774,15 @@
                             @* Silent days are present and washed, never dropped: the gap between two
                                trading days is itself information about the round. *@
                             <tr class="@(point.DocumentCount == 0 ? "vsp-quiet" : null)">
-                                <td>@point.TradingDate.ToString("ddd dd MMM")</td>
+                                <td class="nmb-title">@point.TradingDate.ToString("ddd dd MMM")</td>
                                 <td>@point.DayOfWeek</td>
-                                <td class="vs-num">@point.RepsTrading.ToString("N0")</td>
-                                <td class="vs-num">@point.DocumentCount.ToString("N0")</td>
-                                <td class="vs-num">@point.ProductiveCalls.ToString("N0")</td>
-                                <td>@MoneyList(point.TotalsByCurrency)</td>
+                                <td class="vs-num nmb-kv" data-label="Reps out">@point.RepsTrading.ToString("N0")</td>
+                                <td class="vs-num nmb-kv" data-label="Documents">@point.DocumentCount.ToString("N0")</td>
+                                <td class="vs-num nmb-kv" data-label="Productive calls">@point.ProductiveCalls.ToString("N0")</td>
+                                <td class="nmb-figure">@MoneyList(point.TotalsByCurrency)</td>
                                 @if (showGp)
                                 {
-                                    <GrossProfitByCurrencyCell Figures="GrossProfitFormat.Of(point.TotalsByCurrency)" />
+                                    <GrossProfitByCurrencyCell CellClass="nmb-kv" DataLabel="Gross profit" Figures="GrossProfitFormat.Of(point.TotalsByCurrency)" />
                                 }
                             </tr>
                         }
@@ -810,7 +837,7 @@
                 </div>
 
                 <div class="vs-table-wrap">
-                    <table class="vs-table">
+                    <table class="vs-table nmb-list nmb-figures">
                         <thead>
                             <tr>
                                 <th>Band</th>
@@ -824,12 +851,12 @@
                             @foreach (var bucket in distribution.Buckets)
                             {
                                 <tr>
-                                    <td>@bucket.Label</td>
-                                    <td class="vs-num">@bucket.DropCount.ToString("N0")</td>
-                                    <td class="vs-num">
+                                    <td class="nmb-title">@bucket.Label</td>
+                                    <td class="vs-num nmb-kv" data-label="Drops">@bucket.DropCount.ToString("N0")</td>
+                                    <td class="vs-num nmb-kv" data-label="Share of value">
                                         @(bucket.SharePercent is { } share ? $"{share:N1}%" : "—")
                                     </td>
-                                    <td class="vs-num">@bucket.Total.ToString("N2")</td>
+                                    <td class="vs-num nmb-figure">@bucket.Total.ToString("N2")</td>
                                     <td class="vsp-bar-cell">
                                         <span class="vs-meter">
                                             <span class="vs-meter-fill"
@@ -899,6 +926,16 @@
     private IReadOnlyList<double?> sparkCalls = [];
     private IReadOnlyList<double?> sparkDrop = [];
 
+    /// <summary>The figures a phone opens with; the rest are one tap further.</summary>
+    private const int PhoneFigures = 4;
+
+    private bool filterSheetOpen;
+    private bool showAllFigures;
+    private bool showCaveats;
+
+    /// <summary>The day the phone's chart is read out for, as an index into <see cref="chartDaily"/>.</summary>
+    private int pickedDay;
+
     private bool isLoading;
     private string? loadError;
     private DateTime? readAtUtc;
@@ -958,6 +995,29 @@
         routes = await VanSalesReportService.GetRoutesAsync(includeInactive: true);
 
         await LoadAsync();
+    }
+
+    private int ActiveFilterCount =>
+        (string.IsNullOrWhiteSpace(selectedRouteCode) ? 0 : 1) + (string.IsNullOrWhiteSpace(selectedRepId) ? 0 : 1);
+
+    private string PeriodShown =>
+        (report?.FromDate ?? fromDate, report?.ToDate ?? toDate) is ({ } from, { } to)
+            ? VanReportPeriod.Describe(from, to)
+            : "Choose a period";
+
+    /// <summary>A preset or Run in the bar: on a phone the sheet it stands in goes with it.</summary>
+    private Task RunAsync()
+    {
+        filterSheetOpen = false;
+        return LoadAsync();
+    }
+
+    private Task ResetAsync()
+    {
+        (fromDate, toDate) = VanReportPeriod.LastDays(RecentDays[0], VanReportPeriod.TodayCat);
+        selectedRouteCode = null;
+        selectedRepId = null;
+        return LoadAsync();
     }
 
     private async Task LoadAsync()
@@ -1054,6 +1114,7 @@
 
         var currency = chartCurrency;
         chartDaily = VanPerformanceCharts.Daily(report, currency);
+        pickedDay = VanPerformanceCharts.BestDay(chartDaily);
         chartWeekdays = VanPerformanceCharts.Weekdays(report, currency);
         chartRoutes = VanPerformanceCharts.Routes(report, currency);
         chartReps = VanPerformanceCharts.Reps(report, currency);
@@ -1154,15 +1215,21 @@
             ? "—"
             : string.Join(", ", quantities.Select(q => $"{q.Quantity:N0} {q.DisplayUoM}"));
 
-    private static string LineMoney(List<VanSalesLineMoney> totals) =>
-        totals.Count == 0
-            ? "—"
-            : string.Join(", ", totals.Select(total => $"{total.Currency} {total.Gross:N2}"));
+    /// <summary>
+    /// One figure to a currency, on one line with commas between. On a phone each takes a line of its
+    /// own, so the row's figure stays inside its column.
+    /// </summary>
+    private static RenderFragment PerCurrency(IReadOnlyList<string> figures) => @<text>@if (figures.Count == 0)
+        {@("—")}
+        @for (var index = 0; index < figures.Count; index++)
+        {<span class="vsp-money">@figures[index]@if (index < figures.Count - 1)
+            {<span class="nmb-wide">@(", ")</span>}</span>}</text>;
 
-    private static string MoneyList(List<VanSalesMoney> totals) =>
-        totals.Count == 0
-            ? "—"
-            : string.Join(", ", totals.Select(total => $"{total.Currency} {total.Gross:N2}"));
+    private static RenderFragment LineMoney(List<VanSalesLineMoney> totals) =>
+        PerCurrency(totals.Select(total => $"{total.Currency} {total.Gross:N2}").ToList());
+
+    private static RenderFragment MoneyList(List<VanSalesMoney> totals) =>
+        PerCurrency(totals.Select(total => $"{total.Currency} {total.Gross:N2}").ToList());
 
     /// <summary>
     /// A rate rendered as a bar as well as a number, so a column of them can be scanned. Capped for
@@ -1185,7 +1252,7 @@
     private RenderFragment SectionLink(string key, string label) =>
         @<button type="button" class="vsp-card-link" @onclick="() => ShowSection(key)">@label</button>;
 
-    private RenderFragment DailyCard => @<VspChartCard Title="Takings by day" Class="is-wide"
+    private RenderFragment DailyCard => @<VspChartCard Title="Takings by day" Class="is-wide vsp-daily"
                                                       Caption="@($"Gross {chartCurrency}, with productive calls on their own scale")">
         <Aside>
             <div class="vsp-legend" aria-hidden="true">
@@ -1216,7 +1283,38 @@
                     <span class="vsp-headline-label">Days with sales</span>
                 </div>
             </div>
-            <VspColumnChart Columns="chartDaily" Axis="true" MinWidth="560px" />
+            @if (report?.Trend.Daily is { } days && pickedDay < days.Count)
+            {
+                var (took, when, calls) = VanPerformanceCharts.DayReading(days[pickedDay], chartCurrency,
+                    pickedDay == VanPerformanceCharts.BestDay(chartDaily));
+                <div class="nmb-only">
+                    <div class="vsp-day">
+                        <button type="button" aria-label="Previous day" disabled="@(pickedDay == 0)" @onclick="() => pickedDay--">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"></path></svg>
+                        </button>
+                        <p aria-live="polite">
+                            <strong>@took</strong>
+                            <span>@when</span>
+                            <span>@calls</span>
+                        </p>
+                        <button type="button" aria-label="Next day" disabled="@(pickedDay == chartDaily.Count - 1)" @onclick="() => pickedDay++">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"></path></svg>
+                        </button>
+                    </div>
+                </div>
+            }
+            <VspColumnChart Columns="chartDaily" Axis="true" MinWidth="560px"
+                            Picked="pickedDay" OnPick="index => pickedDay = index" />
+            @if (report?.Trend.Daily is { Count: > 1 } span)
+            {
+                <div class="nmb-only">
+                    <div class="vsp-span">
+                        <span>@span[0].TradingDate.ToString("d MMM")</span>
+                        <span>No bar means nothing sold</span>
+                        <span>@span[^1].TradingDate.ToString("d MMM")</span>
+                    </div>
+                </div>
+            }
         </ChildContent>
     </VspChartCard>;
 

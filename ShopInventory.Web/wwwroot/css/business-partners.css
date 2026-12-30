@@ -1353,3 +1353,371 @@
         flex: 1;
     }
 }
+
+/* Folded away until asked for. On a phone the filter sheet does the folding. */
+@media (min-width: 700px) {
+    .bp-filters.is-shut {
+        display: none;
+    }
+}
+
+/* ── Phone ─────────────────────────────────────────────────────────────────
+   The shared pieces are in nocturne-mobile.css (nmb-, nfs-); this is what only
+   this page has. The title and the panel come apart, so the search box, the three
+   scopes and the list can stand in the order they are used, with the sync line and
+   the export under the list. */
+
+@media (max-width: 699.98px) {
+    html body .kf-container > .bp.nmb-page.nmb-titled {
+        padding-bottom: 24px !important;
+    }
+
+    .bp.nmb-page {
+        min-height: 0;
+    }
+
+    .bp.nmb-page :is(.bp-hero, .bp-panel, .bp-panel-head) {
+        display: contents;
+    }
+
+    .bp.nmb-page .bp-title {
+        order: 0;
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+    }
+
+    .bp.nmb-page :is(.bp-kicker, .bp-title > p, .bp-panel-head > h2, .bp-panel-head > .bp-count) {
+        display: none;
+    }
+
+    .bp.nmb-page .bp-count {
+        color: var(--bp-mute-2);
+        font-size: 13px;
+    }
+
+    .bp.nmb-page .nfs {
+        order: 1;
+    }
+
+    .bp.nmb-page .bp-scopes {
+        order: 2;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+        padding: 0;
+        border-radius: 0;
+        background: none;
+    }
+
+    .bp.nmb-page .bp-scope {
+        height: 44px;
+        padding: 0 10px;
+        border: 1px solid var(--bp-field-edge);
+        border-radius: var(--bp-r-md);
+        background: var(--bp-surface);
+        color: var(--bp-mute);
+        font-size: 14px;
+        font-weight: 500;
+    }
+
+    .bp.nmb-page .bp-scope-on {
+        border-color: var(--bp-accent);
+        background: rgba(var(--bp-accent-rgb), .13);
+        color: var(--bp-accent-text);
+        box-shadow: none;
+    }
+
+    .bp.nmb-page :is(.bp-scroll, .bp-empty, .bp-loading) {
+        order: 3;
+        border: 1px solid var(--bp-divider);
+        border-radius: var(--bp-r-lg);
+        background: var(--bp-surface);
+    }
+
+    .bp.nmb-page .bp-scroll {
+        overflow: hidden;
+    }
+
+    .bp.nmb-page .bp-foot {
+        order: 4;
+        padding: 0;
+        border: 0;
+        color: var(--bp-mute);
+    }
+
+    .bp.nmb-page .bp-step {
+        min-height: 44px;
+        padding: 0 14px;
+        border-color: var(--bp-field-edge);
+        background: var(--bp-surface);
+        color: var(--bp-ink-2);
+        font-size: 14px;
+    }
+
+    .bp.nmb-page .bp-panel-tools {
+        order: 5;
+    }
+
+    .bp.nmb-page .bp-panel-tools .bp-tool {
+        min-height: 44px;
+        border-radius: var(--bp-r-md);
+        font-size: 14px;
+    }
+
+    .bp.nmb-page > .bp-head {
+        order: 6;
+    }
+
+    .bp.nmb-page .bp-head-meta {
+        justify-content: space-between;
+        min-height: 44px;
+    }
+
+    .bp.nmb-page .bp-head-meta .bp-btn {
+        flex: none;
+    }
+
+    .bp.nmb-page .bp-synced {
+        font-size: 13px;
+    }
+
+    .bp.nmb-page .bp-filters {
+        padding: 0;
+    }
+
+    :is(.bp, .bp-overlay) .bp-label {
+        color: var(--bp-mute);
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    /* The row, against the labelled card the block for 900px and below lays out. */
+    .bp.nmb-page .bp-row .bp-rl {
+        display: none;
+    }
+
+    .bp.nmb-page .bp-row {
+        border-top: 0;
+    }
+
+    /* app.css paints .bp-name and .bp-code in the dark theme, with !important. */
+    .bp.nmb-page .bp-row > .bp-name-cell > .bp-name {
+        color: var(--bp-ink) !important;
+        font: inherit;
+    }
+
+    .bp.nmb-page .bp-row > :is(.bp-code, .nmb-when) {
+        color: var(--bp-mute-2) !important;
+        letter-spacing: 0;
+    }
+
+    .bp.nmb-page .bp-row > .bp-code {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .bp.nmb-page .bp-row > .bp-bal {
+        --nmb-tone: var(--bp-mute-2);
+        overflow: visible;
+        white-space: nowrap;
+    }
+
+    .bp.nmb-page .bp-row > .bp-bal-owed {
+        --nmb-tone: var(--bp-ink);
+    }
+
+    .bp.nmb-page .bp-row > .bp-bal-credit {
+        --nmb-tone: var(--noct-fam-good);
+    }
+
+    /* ── The account ── */
+    .bp-overlay.nmb-overlay .bp-drawer-head h2 {
+        font-size: 18px !important;
+        font-weight: 600;
+        line-height: 1.3;
+    }
+
+    .bp-overlay.nmb-overlay .bp-drawer-head > div {
+        flex: 1;
+        min-width: 0;
+        padding: 6px 0;
+    }
+
+    .bp-overlay.nmb-overlay .bp-drawer-sub {
+        margin: 0;
+        font-size: 13px;
+    }
+
+    .bp-overlay.nmb-overlay .bp-icon-btn svg {
+        width: 20px;
+        height: 20px;
+    }
+
+    /* Clear of the pinned button. */
+    .bp-overlay.nmb-overlay .bp-drawer-body.bp-drawer-body {
+        padding-bottom: calc(92px + env(safe-area-inset-bottom));
+    }
+
+    .bp-owes {
+        flex: none;
+        padding: 12px 14px 14px;
+        border: 1px solid var(--bp-divider);
+        border-radius: var(--bp-r-lg);
+        background: var(--bp-surface);
+    }
+
+    .bp-overlay .bp-owes > p {
+        margin: 0;
+    }
+
+    .bp-overlay .bp-owes > .bp-owes-label {
+        color: var(--bp-mute);
+        font-size: 13px;
+    }
+
+    .bp-overlay .bp-owes > .bp-owes-sum {
+        color: var(--bp-ink);
+        font-size: 26px;
+        font-weight: 600;
+        line-height: 1.3;
+        letter-spacing: -.01em;
+        font-variant-numeric: tabular-nums;
+        overflow-wrap: anywhere;
+    }
+
+    .bp-owes-acts {
+        display: flex;
+        gap: 8px;
+        margin-top: 10px;
+    }
+
+    .bp-overlay.nmb-overlay .bp-owes-acts > .bp-btn {
+        flex: 1;
+        min-width: 0;
+        padding: 0 4px;
+        gap: 6px;
+        border-color: var(--bp-field-edge);
+        color: var(--bp-ink-2);
+        font-size: 14px;
+        text-decoration: none;
+    }
+
+    .bp-owes-acts svg {
+        width: 18px;
+        height: 18px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    .bp-overlay.nmb-overlay .bp-section > h3,
+    .bp-overlay.nmb-overlay .cwa-panel-title {
+        margin: 0 0 8px;
+        color: var(--bp-ink);
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .bp-overlay.nmb-overlay .cwa-panel-title {
+        margin: 0;
+    }
+
+    .bp-overlay.nmb-overlay :is(.cwa-chip, .cwa-sect) {
+        font-size: 12px;
+    }
+
+    .bp-periods {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+        margin-bottom: 10px;
+    }
+
+    .bp-overlay .bp-periods > button {
+        height: 44px;
+        padding: 0 4px;
+        border: 1px solid var(--bp-field-edge);
+        border-radius: var(--bp-r-md);
+        background: var(--bp-surface);
+        color: var(--bp-mute);
+        font: 500 14px/1 'Inter', system-ui, sans-serif;
+    }
+
+    .bp-overlay .bp-periods > button[aria-pressed="true"] {
+        border-color: var(--bp-accent);
+        background: rgba(var(--bp-accent-rgb), .13);
+        color: var(--bp-accent-text);
+    }
+
+    .bp-overlay.nmb-overlay .bp-stmt {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        padding: 0;
+        border: 0;
+        background: none;
+    }
+
+    /* A calendar needs the width of both. */
+    .bp-overlay.nmb-overlay .bp-stmt > .bp-field:has(.ndf-open) {
+        grid-column: 1 / -1;
+    }
+
+    .bp-overlay.nmb-overlay .bp-stmt > .nmb-actionbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .bp-overlay.nmb-overlay .bp-stmt > .nmb-actionbar > .bp-stmt-error {
+        flex: 1 0 100%;
+        min-height: 0;
+        margin: 0;
+        color: var(--noct-fam-bad);
+        font-size: 13px;
+    }
+
+    /* One fact to a line: what it is at one end, its value at the other. */
+    .bp-overlay.nmb-overlay .bp-dl {
+        display: block;
+        padding: 0 14px;
+        border: 1px solid var(--bp-divider);
+        border-radius: var(--bp-r-lg);
+        background: var(--bp-surface);
+    }
+
+    .bp-overlay.nmb-overlay .bp-dl > div:not(.nmb-wide) {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 9px 0;
+    }
+
+    .bp-overlay.nmb-overlay .bp-dl > div:not(.nmb-wide) ~ div:not(.nmb-wide) {
+        border-top: 1px solid var(--bp-rule);
+    }
+
+    .bp-overlay.nmb-overlay .bp-dt {
+        flex: none;
+        margin: 0;
+        color: var(--bp-mute-2);
+        font-size: 14px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .bp-overlay.nmb-overlay .bp-dd {
+        min-width: 0;
+        font-size: 14px;
+        font-weight: 500;
+        text-align: right;
+    }
+}

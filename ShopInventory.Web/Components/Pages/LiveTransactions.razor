@@ -13,11 +13,11 @@
    figures, the attention lanes and the list cannot disagree. Status is always a dot plus a word,
    never colour alone. *@
 
-<div class="ltx">
+<div class="ltx nmb-page nmb-titled">
 
-    <header class="ltx-head">
+    <header class="ltx-head nmb-head">
         <div class="ltx-head-inner">
-            <nav class="ltx-crumbs" aria-label="Breadcrumb">
+            <nav class="ltx-crumbs nmb-wide" aria-label="Breadcrumb">
                 <span>Overview</span>
                 <span class="ltx-crumb-sep" aria-hidden="true">/</span>
                 <span class="ltx-crumb-now" aria-current="page">Live transactions</span>
@@ -41,16 +41,16 @@
                     <i class="ph @(_paused ? "ph-play" : "ph-pause")" aria-hidden="true"></i>
                     <span>@(_paused ? "Resume" : "Pause")</span>
                 </button>
-                <button type="button" class="ltx-btn" @onclick="ManualRefreshAsync" disabled="@_isRefreshing">
+                <button type="button" class="ltx-btn ltx-refresh" @onclick="ManualRefreshAsync" disabled="@_isRefreshing" aria-label="Refresh">
                     <i class="ph ph-arrows-clockwise" aria-hidden="true"></i>
-                    <span>Refresh</span>
+                    <span class="nmb-wide">Refresh</span>
                 </button>
             </div>
         </div>
     </header>
 
-    <main class="ltx-body">
-        <div class="ltx-intro">
+    <main class="ltx-body nmb-body">
+        <div class="ltx-intro nmb-name">
             <div>
                 <h1>Live transactions</h1>
                 <p>
@@ -118,6 +118,7 @@
             var attention = lanes.Sum(l => l.Cards.Count);
             var devices = Devices();
             var locations = SalesByLocation();
+            var picked = PickedHour(hours);
 
             <section class="ltx-panel ltx-summary" aria-label="Today so far">
                 <div class="ltx-kpis">
@@ -203,7 +204,10 @@
                 <div class="ltx-hours">
                     <div class="ltx-hours-head">
                         <h2 class="ltx-label">Sales per hour</h2>
-                        <span class="ltx-legend">
+                        @* A finger cannot hover and the numbers over the bars do not fit a phone, so
+                           there a tap on an hour reads it out here. *@
+                        <span class="nmb-only ltx-hour-read ltx-num">@HourReading(picked)</span>
+                        <span class="ltx-legend nmb-wide">
                             <span><span class="ltx-key ltx-key-bar" aria-hidden="true"></span>Sales</span>
                             <span><span class="ltx-key ltx-key-fail" aria-hidden="true"></span>Open failure</span>
                         </span>
@@ -211,7 +215,7 @@
                     <ol class="ltx-bars" style="grid-template-columns: repeat(@hours.Count, minmax(0, 1fr))">
                         @foreach (var (bar, index) in hours.Select((b, i) => (b, i)))
                         {
-                            <li class="ltx-bar-col @(bar.Current ? "is-now" : null) @(bar.Future ? "is-future" : null)">
+                            <li class="ltx-bar-col @(bar.Current ? "is-now" : null) @(bar.Future ? "is-future" : null) @(bar.Hour == picked.Hour ? "is-picked" : null)">
                                 <span class="ltx-bar-value ltx-num">@(bar.Future ? null : bar.Sales.ToString(CultureInfo.InvariantCulture))</span>
                                 <span class="ltx-bar-track">
                                     <span class="ltx-bar" style="height: @(bar.Future ? "4px" : $"{Math.Max(4, bar.Sales * 100 / busiest)}%"); animation-delay: @(index * 35)ms"></span>
@@ -224,13 +228,27 @@
                                         <span class="visually-hidden">, @bar.Failures open @(bar.Failures == 1 ? "failure" : "failures")</span>
                                     }
                                 </span>
+                                @if (!bar.Future)
+                                {
+                                    <button type="button" class="nmb-only ltx-bar-pick" aria-label="@HourReading(bar)"
+                                            aria-pressed="@(bar.Hour == picked.Hour ? "true" : "false")"
+                                            @onclick="() => PickHour(bar)"></button>
+                                }
                             </li>
                         }
                     </ol>
                 </div>
             </section>
 
-            <section class="ltx-attn" aria-label="Needs attention">
+            @* A phone shows one of the two lists at a time; a desktop shows both. *@
+            <div class="nmb-tabs" role="group" aria-label="Show">
+                <button type="button" aria-pressed="@(_phoneList == PhoneList.Attention ? "true" : "false")"
+                        @onclick="() => _phoneList = PhoneList.Attention">Needs attention @attention.ToString("N0")</button>
+                <button type="button" aria-pressed="@(_phoneList == PhoneList.Transactions ? "true" : "false")"
+                        @onclick="() => _phoneList = PhoneList.Transactions">Transactions @CountFor(Filter.All).ToString("N0")</button>
+            </div>
+
+            <section class="ltx-attn @(_phoneList == PhoneList.Attention ? null : "nmb-wide")" aria-label="Needs attention">
                 <div class="ltx-attn-head">
                     @if (attention > 0)
                     {
@@ -247,7 +265,7 @@
                     <div class="ltx-lanes">
                         @foreach (var lane in lanes)
                         {
-                            <div class="ltx-lane @ToneClass(lane.Tone)">
+                            <div class="ltx-lane @ToneClass(lane.Tone) @(lane.Cards.Count == 0 ? "nmb-wide" : null)">
                                 <h3 class="ltx-lane-title">
                                     <span class="ltx-dot" aria-hidden="true"></span>
                                     <span>@lane.Title</span>
@@ -305,8 +323,8 @@
                                 }
                                 @if (lane.Cards.Count > MaxCardsPerLane)
                                 {
-                                    <button type="button" class="ltx-link ltx-lane-more" @onclick="() => SetFilter(Filter.Failures)">
-                                        and @(lane.Cards.Count - MaxCardsPerLane) more in the list below
+                                    <button type="button" class="ltx-link ltx-lane-more" @onclick="ShowFailures">
+                                        and @(lane.Cards.Count - MaxCardsPerLane) more in <span class="nmb-wide">the list below</span><span class="nmb-only">Transactions</span>
                                     </button>
                                 }
                             </div>
@@ -316,9 +334,9 @@
             </section>
 
             <div class="ltx-split">
-                <section class="ltx-panel ltx-feed-panel" aria-label="Transactions">
+                <section class="ltx-panel ltx-feed-panel @(_phoneList == PhoneList.Transactions ? null : "nmb-wide")" aria-label="Transactions">
                     <div class="ltx-toolbar">
-                        <div class="ltx-seg" role="group" aria-label="Show">
+                        <div class="ltx-seg nmb-chips" role="group" aria-label="Show">
                             @foreach (var (filter, label) in new[]
                             {
                                 (Filter.All, "All"),

@@ -77,10 +77,20 @@ public partial class LiveTransactions : IAsyncDisposable
     private string _search = string.Empty;
     private string? _openEventId;
 
+    // On a phone the cards and the list take turns. Chosen once, when the day is first read, so that a
+    // card arriving or leaving never moves the page away from whoever is reading the list.
+    private PhoneList _phoneList = PhoneList.Attention;
+    private bool _phoneListChosen;
+
+    // The hour a tap has picked on the chart; null follows the hour under way.
+    private int? _pickedHour;
+
     private PeriodicTimer? _pollTimer;
     private Task? _pollTask;
 
     private enum Filter { All, Sales, Money, Fiscal, Failures }
+
+    private enum PhoneList { Attention, Transactions }
 
     private enum Tone { Good, Info, Warn, Bad, Idle }
 
@@ -292,6 +302,11 @@ public partial class LiveTransactions : IAsyncDisposable
             if (succeeded)
             {
                 _lastUpdatedUtc = DateTime.UtcNow;
+                if (!_phoneListChosen)
+                {
+                    _phoneListChosen = true;
+                    _phoneList = AttentionLanes().Exists(l => l.Cards.Count > 0) ? PhoneList.Attention : PhoneList.Transactions;
+                }
             }
 
             var nowUtc = DateTime.UtcNow;
@@ -354,6 +369,7 @@ public partial class LiveTransactions : IAsyncDisposable
         _caughtUp = false;
         _trimmed = false;
         _openEventId = null;
+        _pickedHour = null;
     }
 
     /// <summary>
@@ -412,6 +428,28 @@ public partial class LiveTransactions : IAsyncDisposable
     // ─── What the page shows ──────────────────────────────────────────────
 
     private void SetFilter(Filter filter) => _filter = filter;
+
+    private void ShowFailures()
+    {
+        _phoneList = PhoneList.Transactions;
+        SetFilter(Filter.Failures);
+    }
+
+    private HourBar PickedHour(IReadOnlyList<HourBar> hours) =>
+        hours.FirstOrDefault(h => h.Hour == _pickedHour) ?? hours.FirstOrDefault(h => h.Current) ?? hours.LastOrDefault(h => !h.Future) ?? hours[0];
+
+    private void PickHour(HourBar bar) => _pickedHour = bar.Current ? null : bar.Hour;
+
+    private static string HourReading(HourBar bar)
+    {
+        if (bar.Future)
+        {
+            return "Nothing yet today";
+        }
+
+        var reading = $"{bar.Hour:00}:00, {bar.Sales:N0} {(bar.Sales == 1 ? "sale" : "sales")}{(bar.Current ? " so far" : null)}";
+        return bar.Failures == 0 ? reading : $"{reading}, {bar.Failures:N0} open {(bar.Failures == 1 ? "failure" : "failures")}";
+    }
 
     private void ToggleOpen(string eventId) => _openEventId = _openEventId == eventId ? null : eventId;
 

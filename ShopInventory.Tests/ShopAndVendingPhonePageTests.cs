@@ -235,7 +235,7 @@ public sealed class ShopAndVendingPhonePageTests
         });
 
     /// <summary>A service that answers every list it is asked for with an empty one.</summary>
-    private static T Nothing<T>() where T : class => StubProxy.For<T>((method, _) =>
+    internal static T Nothing<T>() where T : class => StubProxy.For<T>((method, _) =>
     {
         var answer = method.ReturnType.GetGenericArguments()[0];
         return typeof(Task).GetMethod(nameof(Task.FromResult))!.MakeGenericMethod(answer).Invoke(null, [Activator.CreateInstance(answer)]);
@@ -263,7 +263,7 @@ public sealed class ShopAndVendingPhonePageTests
     /// A page as someone in one role sees it. A static renderer cannot click, so the handlers its controls are bound
     /// to are called by name, as in <see cref="PodUploadPageTests"/>.
     /// </summary>
-    private sealed class Host<TPage> : IAsyncDisposable where TPage : IComponent
+    internal sealed class Host<TPage> : IAsyncDisposable where TPage : IComponent
     {
         private ServiceProvider _services = null!;
         private CreditNoteApprovalAddPageTests.InteractivePageRenderer _renderer = null!;

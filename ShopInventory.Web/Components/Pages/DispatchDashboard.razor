@@ -17,11 +17,11 @@
    Built on the dashboard kit (dashboard.css) plus role-dashboards.css for the flow strip and the
    holding meters. Drawn in the "Dispatch & Shop Stock Dashboards" design canvas. *@
 
-<div class="dsh">
+<div class="dsh dsh-front nmb-page nmb-titled">
 
-    <header class="dsh-head">
+    <header class="dsh-head nmb-head">
         <div class="dsh-head-inner">
-            <nav class="dsh-crumbs" aria-label="Breadcrumb">
+            <nav class="dsh-crumbs nmb-wide" aria-label="Breadcrumb">
                 <span>Factory</span>
                 <span class="dsh-crumb-sep" aria-hidden="true">/</span>
                 <span class="dsh-crumb-now" aria-current="page">Dispatch</span>
@@ -33,28 +33,30 @@
                     @(loadedAt is { } stamp ? $"Read at {stamp:HH:mm}" : "Reading…")
                 </span>
 
-                <button type="button" class="dsh-btn dsh-btn-ghost" @onclick="RefreshAsync" disabled="@isRefreshing">
-                    <DashIcon Name="refresh" Size="15" />
-                    Refresh
-                </button>
+                <div class="nmb-actionbar">
+                    <button type="button" class="dsh-btn dsh-btn-ghost" @onclick="RefreshAsync" disabled="@isRefreshing">
+                        <DashIcon Name="refresh" Size="15" />
+                        Refresh
+                    </button>
 
-                <AuthorizeView Roles="@UserRoles.FactoryTransferRoles" Context="factoryCtx">
-                    <a class="dsh-btn dsh-btn-primary dsh-btn-lg" href="/factory-transfers">
-                        <DashIcon Name="swap" Size="15" />
-                        Factory transfers
-                    </a>
-                </AuthorizeView>
+                    <AuthorizeView Roles="@UserRoles.FactoryTransferRoles" Context="factoryCtx">
+                        <a class="dsh-btn dsh-btn-primary dsh-btn-lg nmb-cta" href="/factory-transfers">
+                            <DashIcon Name="swap" Size="15" />
+                            Factory transfers
+                        </a>
+                    </AuthorizeView>
+                </div>
             </div>
         </div>
     </header>
 
-    <div class="dsh-body">
+    <div class="dsh-body nmb-body">
 
-        <section class="dsh-hero">
+        <section class="dsh-hero nmb-name">
             <div>
                 <div class="dsh-kicker">@WarehouseKicker</div>
                 <h1>@GreetingText, @GreetingName</h1>
-                <p>
+                <p class="nmb-wide">
                     What production has released to you, what you have sent on today, and who has
                     still to accept it.
                 </p>
@@ -132,7 +134,7 @@
                 </div>
             </section>
 
-            <section class="dsh-stats rdb-stats-4" aria-label="Today at a glance">
+            <section class="dsh-stats rdb-stats-4 nmb-stats" aria-label="Today at a glance">
                 <StatCard Label="Waiting on you"
                           Value="@Figure(awaitingCount)"
                           ValueLabel="Transfers for you to count and accept"
@@ -186,7 +188,7 @@
                     else if (awaiting is { Count: > 0 })
                     {
                         <div class="dsh-scroll">
-                            <table class="dsh-table">
+                            <table class="dsh-table nmb-list">
                                 <thead>
                                     <tr>
                                         <th scope="col">Transfer</th>
@@ -199,10 +201,10 @@
                                     @foreach (var transfer in awaiting)
                                     {
                                         <tr>
-                                            <td class="dsh-doc" title="@transfer.DepartmentName @FactoryTransferStatus.DirectionWord(transfer.Direction)">@transfer.Number</td>
-                                            <td class="dsh-name" title="@Route(transfer)">@Route(transfer)</td>
-                                            <td class="dsh-money">@transfer.LineCount</td>
-                                            <td class="dsh-when @(IsOverdue(transfer.SentAtUtc) ? "rdb-bad" : null)">@Age(transfer.SentAtUtc)</td>
+                                            <td class="dsh-doc nmb-ref" title="@transfer.DepartmentName @FactoryTransferStatus.DirectionWord(transfer.Direction)">@transfer.Number</td>
+                                            <td class="dsh-name nmb-title" title="@Route(transfer)">@Route(transfer)</td>
+                                            <td data-label="Lines" class="dsh-money nmb-when nmb-kv">@transfer.LineCount</td>
+                                            <td data-label="Waiting" class="dsh-when nmb-figure nmb-kv @(IsOverdue(transfer.SentAtUtc) ? "rdb-bad" : null)">@Age(transfer.SentAtUtc)</td>
                                         </tr>
                                     }
                                 </tbody>
@@ -239,7 +241,7 @@
                     else if (outbound is { Count: > 0 })
                     {
                         <div class="dsh-scroll">
-                            <table class="dsh-table">
+                            <table class="dsh-table nmb-list">
                                 <thead>
                                     <tr>
                                         <th scope="col">Transfer</th>
@@ -252,12 +254,12 @@
                                     @foreach (var transfer in outbound.Take(RowsShown))
                                     {
                                         <tr>
-                                            <td class="dsh-doc">@transfer.Number</td>
-                                            <td class="dsh-name" title="@transfer.DestinationWarehouseCode">@NameFor(transfer.DestinationWarehouseCode)</td>
-                                            <td>
+                                            <td class="dsh-doc nmb-ref">@transfer.Number</td>
+                                            <td class="dsh-name nmb-title" title="@transfer.DestinationWarehouseCode">@NameFor(transfer.DestinationWarehouseCode)</td>
+                                            <td class="nmb-state">
                                                 <span class="dsh-tag @StatusTag(transfer)">@FactoryTransferStatus.Describe(transfer.Status)</span>
                                             </td>
-                                            <td class="dsh-when @(IsOverdue(transfer.SentAtUtc) ? "rdb-bad" : null)">@Age(transfer.SentAtUtc)</td>
+                                            <td data-label="Out" class="dsh-when nmb-when nmb-kv @(IsOverdue(transfer.SentAtUtc) ? "rdb-bad" : null)">@Age(transfer.SentAtUtc)</td>
                                         </tr>
                                     }
                                 </tbody>
@@ -329,7 +331,7 @@
                     else if (todaysTransfers.Count > 0)
                     {
                         <div class="dsh-scroll">
-                            <table class="dsh-table">
+                            <table class="dsh-table nmb-list">
                                 <thead>
                                     <tr>
                                         <th scope="col">Doc #</th>
@@ -342,12 +344,12 @@
                                     @foreach (var transfer in todaysTransfers.Take(RowsShown * 2))
                                     {
                                         <tr>
-                                            <td class="dsh-doc">TR-@transfer.DocNum</td>
-                                            <td>
+                                            <td class="dsh-doc nmb-ref">TR-@transfer.DocNum</td>
+                                            <td class="nmb-figure">
                                                 <span class="dsh-tag @(transfer.IsInbound ? "dsh-tag-ok" : "rdb-tag-info")">@(transfer.IsInbound ? "In" : "Out")</span>
                                             </td>
-                                            <td class="dsh-name" title="@transfer.Route">@transfer.Route</td>
-                                            <td class="dsh-money">@transfer.Lines</td>
+                                            <td class="dsh-name nmb-title" title="@transfer.Route">@transfer.Route</td>
+                                            <td data-label="Lines" class="dsh-money nmb-when nmb-kv">@transfer.Lines</td>
                                         </tr>
                                     }
                                 </tbody>

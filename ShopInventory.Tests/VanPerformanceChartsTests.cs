@@ -39,6 +39,29 @@ public class VanPerformanceChartsTests
         Assert.Null(zwg[0].Value);
     }
 
+    /// <summary>A phone has no hover, so the picked day is written out: what it took, which day, and the calls.</summary>
+    [Theory]
+    [InlineData(0, "USD", "USD 610", "Monday 3 August, best day", "6 productive calls")]
+    [InlineData(1, "USD", "Nothing sold", "Tuesday 4 August", "0 productive calls")]
+    [InlineData(2, "USD", "No USD sales", "Wednesday 5 August", "2 productive calls")]
+    [InlineData(2, "ZWG", "ZWG 900", "Wednesday 5 August, best day", "2 productive calls")]
+    public void A_picked_day_is_read_out_in_the_currency_the_chart_is_in(int index, string currency, string took, string when, string calls)
+    {
+        var report = Report();
+        var best = VanPerformanceCharts.BestDay(VanPerformanceCharts.Daily(report, currency));
+
+        Assert.Equal((took, when, calls), VanPerformanceCharts.DayReading(report.Trend.Daily[index], currency, index == best));
+    }
+
+    [Fact]
+    public void The_chart_opens_on_the_best_day_or_the_last_when_nothing_was_sold()
+    {
+        Assert.Equal(0, VanPerformanceCharts.BestDay(VanPerformanceCharts.Daily(Report(), "USD")));
+        Assert.Equal(2, VanPerformanceCharts.BestDay(VanPerformanceCharts.Daily(Report(), "ZWG")));
+        Assert.Equal(2, VanPerformanceCharts.BestDay(VanPerformanceCharts.Daily(Report(), "EUR")));
+        Assert.Equal(0, VanPerformanceCharts.BestDay([]));
+    }
+
     [Fact]
     public void Routes_rank_on_the_chosen_currency_with_unattributed_sales_last_and_muted()
     {
