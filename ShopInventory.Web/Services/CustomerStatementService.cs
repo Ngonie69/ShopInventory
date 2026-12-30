@@ -284,6 +284,7 @@ public class CustomerStatementService : ICustomerStatementService
             summary.OverdueAmount = openInvoices.Where(i => i.DaysOverdue > 0).Sum(i => i.Balance);
             summary.OldestOverdueDays = openInvoices.Count > 0 ? Math.Max(0, openInvoices.Max(i => i.DaysOverdue)) : 0;
             summary.RecentInvoices = openInvoices.Take(5).ToList();
+            summary.OpenInvoices = openInvoices;
 
             // Derive aging from already-fetched invoices (no extra SAP call)
             summary.Aging = CalculateAgingFromInvoices(openInvoices, paymentTermsDays);

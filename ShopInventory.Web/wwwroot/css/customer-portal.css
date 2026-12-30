@@ -2570,6 +2570,12 @@
     color: var(--cpx-mute-2);
 }
 
+/* Profile's "contact support". MudBlazor's bare `a` rule paints it near-white,
+   as it does the links in `.cpd-media-sub` below. */
+.cpx .cpd-help a {
+    color: var(--cpx-accent-text);
+}
+
 .cpx .cpd-form .validation-message {
     font-size: var(--cpx-text-sm);
     color: var(--cpx-bad);
@@ -4624,5 +4630,1380 @@
         animation-duration: .001ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: .001ms !important;
+    }
+}
+
+/* ==========================================================================
+   Phone
+
+   Below 700px, the width the staff pages change at too. From the `Customer
+   portal` screen of the phone design: a white bar with 44px icons, one card
+   for the figures, rows of two lines where the tables were, and the page's
+   main action pinned to the bottom edge. Nothing here applies at 700px and
+   above, and the markup is the desktop's: `cpd-phone` and `cpd-wide` mark the
+   few words that differ.
+
+   Last in the file on purpose. Most of these rules restate one of equal
+   weight further up, and win on order.
+   ========================================================================== */
+
+/* Hidden above the line rather than shown below it: each keeps the display of
+   whatever it is, a row of buttons or a word. */
+@media (min-width: 700px) {
+
+    .cpx .cpd-phone {
+        display: none !important;
+    }
+}
+
+@media (max-width: 699.98px) {
+
+    .cpx .cpd-wide {
+        display: none !important;
+    }
+
+    .cpx.customer-shell {
+        --cpx-topbar-h: 54px;
+        --cpx-gutter: 14px;
+        --cpx-pad: 14px;
+        --cpx-text: .9375rem;
+        --cpx-text-sm: .84375rem;
+        --cpx-h1: 1.25rem;
+        --cpx-r-md: 10px;
+    }
+
+    /* `overflow-x: hidden` makes a box a scroller in the other direction as
+       well, and a sticky child then sticks to a box that never scrolls. */
+    .cpx.customer-shell .customer-main,
+    .cpx.customer-shell .customer-content {
+        overflow-x: clip !important;
+        overflow-y: visible !important;
+    }
+
+    .cpx .customer-content {
+        padding-block: 14px 18px;
+    }
+
+    /* Bar ---------------------------------------------------------------- */
+
+    .cpx .customer-appbar {
+        background: var(--cpx-surface) !important;
+    }
+
+    .cpx .cpx-topbar {
+        gap: 4px;
+        padding-inline: 5px;
+    }
+
+    .cpx .cpx-screen-title {
+        font-size: 1.0625rem;
+    }
+
+    .cpx .cpx-topbar-actions {
+        gap: 0;
+    }
+
+    .cpx .cpx-account,
+    .cpx .cpx-btn-label {
+        display: none;
+    }
+
+    .cpx .cpx-btn,
+    .cpx .cpx-icon-btn {
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        border-color: transparent;
+    }
+
+    .cpx .cpx-btn .ph,
+    .cpx .cpx-icon-btn .ph {
+        font-size: 21px;
+    }
+
+    .cpx .cpx-navlink {
+        min-height: 44px;
+    }
+
+    .cpx .cpx-sidebar-kicker,
+    .cpx .cpx-code-label {
+        font-size: .75rem;
+    }
+
+    .cpx .customer-footer {
+        margin-top: 10px;
+    }
+
+    .cpx .customer-footer-content {
+        gap: 0 var(--cpx-s6);
+        padding-block: var(--cpx-s2);
+    }
+
+    .cpx .customer-footer-content a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 40px;
+    }
+
+    /* Page head ----------------------------------------------------------- */
+
+    .cpx .cpd {
+        --cpd-title: 1rem;
+
+        position: relative;
+        gap: 12px;
+    }
+
+    .cpx .cpd-hero {
+        display: block;
+    }
+
+    /* The bar already names the page, so the heading that repeats it stays for
+       a screen reader only. */
+    .cpx .cpd-hero-text h2.cpd-named {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    /* A line that wraps should not begin or end on a middot. Every fact is
+       pulled left by the width of its own, so the first on each line has it
+       outside the box, where it is clipped. */
+    .cpx .cpd-hero-meta {
+        gap: 2px 0;
+        line-height: 1.4;
+        overflow: clip;
+    }
+
+    .cpx .cpd-hero-meta > span {
+        position: relative;
+        max-width: 100%;
+        margin: 0 14px 0 -14px;
+        padding-left: 14px;
+    }
+
+    .cpx .cpd-hero-meta > span + span::before {
+        position: absolute;
+        left: 5px;
+        margin: 0;
+    }
+
+    /* A long trading name on one line. The bar's menu and the home page have it
+       in full. */
+    .cpx .cpd-hero-text:has(> .cpd-named) .cpd-hero-meta > span:first-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    /* Links to the other pages are in the menu. What is left is a button that
+       does something here, and it takes the corner of the heading. */
+    .cpx .cpd-hero-actions {
+        display: contents;
+    }
+
+    .cpx .cpd-hero-actions > a {
+        display: none;
+    }
+
+    .cpx .cpd-hero-actions > button {
+        position: absolute;
+        top: -8px;
+        right: -8px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        height: 44px;
+        min-height: 0;
+        padding: 0;
+        border-color: transparent;
+        background: transparent;
+        box-shadow: none;
+        color: var(--cpx-mute);
+        font-size: 0;
+    }
+
+    .cpx .cpd-hero-actions > button .ph {
+        margin: 0;
+        font-size: 20px;
+    }
+
+    .cpx .cpd-hero:has(.cpd-hero-actions > button) .cpd-hero-text {
+        padding-right: 40px;
+    }
+
+    /* Strips -------------------------------------------------------------- */
+
+    .cpx .cpd-banner {
+        gap: 10px;
+        padding: 10px 10px 10px 13px;
+    }
+
+    .cpx .cpd-home .cpd-banner {
+        flex-wrap: nowrap;
+    }
+
+    .cpx .cpd-banner > i {
+        display: none;
+    }
+
+    .cpx .cpd-banner-text {
+        line-height: 1.4;
+        color: var(--cpx-ink-2);
+    }
+
+    .cpx .cpd-banner > .cpd-banner-text {
+        flex: 1 1 100%;
+    }
+
+    .cpx .cpd-home .cpd-banner > .cpd-banner-text {
+        flex: 1 1 0;
+    }
+
+    .cpx .cpd-banner .cpd-banner-action {
+        min-height: 44px;
+        padding-inline: 14px;
+        white-space: nowrap;
+    }
+
+    .cpx .cpd-text-btn {
+        min-height: 44px;
+    }
+
+    /* Panels -------------------------------------------------------------- */
+
+    .cpx .cpd-row {
+        flex-direction: column;
+        flex-wrap: nowrap;
+        gap: 12px;
+    }
+
+    .cpx .cpd-col,
+    .cpx .cpd-col-wide {
+        flex: none;
+    }
+
+    .cpx .cpd-panel,
+    .cpx .cpd-kpis {
+        height: auto;
+        border-radius: 12px;
+    }
+
+    .cpx .cpd-panel-head {
+        margin-bottom: 12px;
+    }
+
+    .cpx .cpd-tag {
+        font-size: .75rem;
+    }
+
+    .cpx .cpd-empty {
+        padding: 22px 16px;
+    }
+
+    .cpx .cpd-link {
+        min-height: 44px;
+    }
+
+    .cpx .cpd-panel-head .cpd-link {
+        margin-block: -11px;
+    }
+
+    .cpx .cpd .btn {
+        min-height: 44px;
+    }
+
+    .cpx .cpd-kpi-label,
+    .cpx .cpd-month-label,
+    .cpx .cpd-field-label,
+    .cpx .cpd-def-k {
+        font-size: .8125rem;
+        font-weight: 500;
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--cpx-mute);
+    }
+
+    .cpx .cpd-sub-head {
+        font-size: .8125rem;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    /* Figures ------------------------------------------------------------- */
+
+    /* One card: the first figure large, the rest a line each. */
+    .cpx .cpd-kpis {
+        grid-template-columns: 1fr;
+        gap: 0;
+        background: var(--cpx-surface);
+        box-shadow: var(--cpx-shadow-sm);
+        overflow: hidden;
+    }
+
+    .cpx .cpd-kpi,
+    .cpx .cpd-kpi:hover,
+    .cpx .cpd-kpi.is-alert,
+    .cpx .cpd-kpi.is-credit {
+        position: relative;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 1px 12px;
+        padding: 10px 14px;
+        border-top: 1px solid var(--cpx-rowline);
+        border-radius: 0;
+        background: none;
+        box-shadow: none;
+    }
+
+    .cpx .cpd-kpi-top {
+        grid-area: 1 / 1;
+    }
+
+    .cpx .cpd-kpi-top i {
+        display: none;
+    }
+
+    .cpx .cpd-kpi-label {
+        font-size: .875rem;
+    }
+
+    .cpx .cpd-kpi-num {
+        grid-area: 1 / 2 / span 2;
+        font-size: .9375rem;
+        letter-spacing: 0;
+        text-align: right;
+    }
+
+    .cpx .cpd-kpi-sub {
+        grid-area: 2 / 1;
+        font-size: .78125rem;
+        overflow-wrap: anywhere;
+    }
+
+    .cpx .cpd-kpi:first-child {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 2px;
+        padding-block: 13px 12px;
+        border-top: 0;
+    }
+
+    .cpx .cpd-kpi:first-child .cpd-kpi-num {
+        grid-area: 2 / 1;
+        font-size: 1.625rem;
+        letter-spacing: -.02em;
+        text-align: left;
+    }
+
+    .cpx .cpd-kpi:first-child .cpd-kpi-sub {
+        grid-area: 3 / 1;
+    }
+
+    /* A figure with a page behind it: the whole line opens it. The link's own
+       words stay for a screen reader. */
+    .cpx .cpd-kpi:has(> .cpd-link) {
+        padding-right: 34px;
+    }
+
+    .cpx .cpd-kpi > .cpd-link {
+        position: absolute;
+        inset: 0;
+        place-self: stretch;
+        min-height: 0;
+        margin: 0;
+        border-radius: inherit;
+        font-size: 0;
+    }
+
+    .cpx .cpd-kpi > .cpd-link i {
+        display: none;
+    }
+
+    /* Ages ---------------------------------------------------------------- */
+
+    .cpx .cpd-aging-bar {
+        margin-top: 0;
+    }
+
+    .cpx .cpd-aging-legend,
+    .cpx .cpi-bands {
+        display: flex;
+        flex-direction: column;
+        gap: 0;
+        margin: 6px 0 0;
+    }
+
+    .cpx .cpd-aging-item {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        align-items: center;
+        gap: 12px;
+        min-height: 34px;
+    }
+
+    .cpx .cpd-aging-item.is-empty {
+        display: none;
+    }
+
+    .cpx .cpd-aging-key {
+        font-size: .84375rem;
+    }
+
+    .cpx .cpd-aging-sub {
+        grid-area: 1 / 2;
+        font-size: .78125rem;
+        color: var(--cpx-mute-2);
+    }
+
+    .cpx .cpd-aging-val {
+        grid-area: 1 / 3;
+        font-size: .875rem;
+    }
+
+    .cpx .cpd-fact:has(> a) {
+        position: relative;
+        align-items: center;
+        min-height: 44px;
+    }
+
+    .cpx .cpd-fact:has(> a) + .cpd-fact:has(> a) {
+        border-top: 1px solid var(--cpx-rowline);
+    }
+
+    .cpx .cpd-facts:has(> .cpd-fact > a) {
+        gap: 0;
+    }
+
+    .cpx .cpd-fact > a::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+    }
+
+    .cpx .cpd-account-top {
+        align-items: baseline;
+    }
+
+    .cpx .cpd-account-name {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .cpx .cpd-account-code {
+        font-size: .75rem;
+    }
+
+    /* Choices in a row ----------------------------------------------------- */
+
+    .cpx .cpd-chips,
+    .cpx .cpd-seg,
+    .cpx .cpi-tabs {
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: auto;
+        gap: 7px;
+        width: 100%;
+        margin: 0;
+        padding: 0;
+        background: none;
+        box-shadow: none;
+        overflow: visible;
+    }
+
+    .cpx .cpd-chip,
+    .cpx .cpd-seg-btn,
+    .cpx .cpi-tab {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        height: auto;
+        min-height: 44px;
+        padding: 0 4px;
+        border: 1px solid var(--cpx-edge);
+        border-radius: 10px;
+        background: var(--cpx-surface);
+        color: var(--cpx-mute);
+        font: inherit;
+        font-size: .8125rem;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .cpx .cpd-chip.is-on,
+    .cpx .cpd-seg-btn.is-on,
+    .cpx .cpi-tab.is-on {
+        border-color: var(--cpx-accent);
+        background: var(--cpx-accent-soft);
+        box-shadow: none;
+        color: var(--cpx-accent-text);
+    }
+
+    .cpx .cpd-seg-count,
+    .cpx .cpi-tab-count,
+    .cpx .cpi-tab.is-on .cpi-tab-count {
+        min-width: 0;
+        padding: 0;
+        background: none;
+        color: inherit;
+        font-size: .75rem;
+        opacity: .8;
+    }
+
+    .cpx .cpd-chip:focus-visible {
+        outline: 2px solid var(--cpx-accent);
+        outline-offset: 2px;
+    }
+
+    /* Rows ----------------------------------------------------------------- */
+
+    /* Two or three short lines where the table was: what it is on the left,
+       what it comes to on the right. `cpd-r-main`, `cpd-r-amt` and `cpd-r-tag`
+       are the cells a phone keeps; `cpd-line` holds what the others said. */
+    .cpx .cpd-ledger {
+        padding: 14px 0 0;
+        overflow: hidden;
+    }
+
+    .cpx .cpd-ledger .cpd-panel-head {
+        padding-inline: 14px;
+    }
+
+    .cpx.customer-shell .cpd-rows.mobile-card-table,
+    .cpx.customer-shell .cpd-rows.mobile-card-table tbody,
+    .cpx.customer-shell .cpd-rows.mobile-card-table tfoot {
+        display: block;
+        padding: 0;
+    }
+
+    .cpx.customer-shell .cpd-table.cpd-rows.mobile-card-table tbody tr,
+    .cpx.customer-shell .cpd-table.cpd-rows.mobile-card-table tfoot tr {
+        position: relative;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-rows: auto 1fr;
+        align-items: start;
+        gap: 3px 12px;
+        margin: 0;
+        padding: 11px 14px;
+        border: 0;
+        border-top: 1px solid var(--cpx-rowline);
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
+    }
+
+    .cpx.customer-shell .cpd-table.cpd-rows.mobile-card-table tbody td,
+    .cpx.customer-shell .cpd-table.cpd-rows.mobile-card-table tfoot td {
+        display: none;
+        grid-column: auto;
+        padding: 0 !important;
+        background: transparent;
+    }
+
+    .cpx.customer-shell .cpd-table.cpd-rows.mobile-card-table td::before {
+        content: none;
+    }
+
+    .cpx.customer-shell .cpd-table.cpd-rows.mobile-card-table td.cpd-r-main {
+        display: block;
+        grid-area: 1 / 1 / span 2;
+        min-width: 0;
+    }
+
+    .cpx.customer-shell .cpd-table.cpd-rows.mobile-card-table td.cpd-r-amt {
+        display: block;
+        grid-area: 1 / 2;
+        font-size: .9375rem;
+        font-weight: 600;
+        line-height: 1.35;
+        text-align: right !important;
+        color: var(--cpx-ink);
+    }
+
+    .cpx.customer-shell .cpd-table.cpd-rows.mobile-card-table td.cpd-r-tag {
+        display: block;
+        grid-area: 2 / 2;
+        text-align: right !important;
+    }
+
+    .cpx .cpd-rows .cpd-doc {
+        gap: 2px;
+        line-height: 1.35;
+    }
+
+    .cpx .cpd-rows .cpd-doc-id {
+        font-size: .9375rem;
+        overflow-wrap: anywhere;
+    }
+
+    .cpx .cpd-line,
+    .cpx .cpd-rows .cpd-doc-sub {
+        font-size: .78125rem;
+        font-weight: 500;
+        color: var(--cpx-mute);
+        overflow-wrap: anywhere;
+    }
+
+    .cpx .cpd-line.is-alert {
+        color: var(--cpd-alert);
+    }
+
+    /* The status as a word in its own colour: a box around it on every row is
+       the heaviest thing on a phone. */
+    .cpx .cpd-rows .cpd-status {
+        padding: 0;
+        border: 0;
+        font-size: .78125rem;
+        letter-spacing: 0;
+    }
+
+    .cpx .cpd-rows .cpd-status.is-due {
+        color: var(--cpx-warn);
+    }
+
+    .cpx .cpd-status {
+        font-size: .75rem;
+    }
+
+    /* A row that opens something says so, and opens from anywhere on it. */
+    .cpx.customer-shell .cpd-table.cpd-rows.is-open.mobile-card-table tbody tr {
+        padding-right: 32px;
+    }
+
+    .cpx .cpd-kpi:has(> .cpd-link)::after,
+    .cpx .cpd-rows.is-open tbody tr::after,
+    .cpx .cpi-card::after,
+    .cpx .cpi-choice::after {
+        content: "";
+        position: absolute;
+        top: 50%;
+        right: 16px;
+        width: 7px;
+        height: 7px;
+        margin-top: -4px;
+        border-top: 2px solid var(--cpx-faint);
+        border-right: 2px solid var(--cpx-faint);
+        transform: rotate(45deg);
+        pointer-events: none;
+    }
+
+    /* The row is what it stretches to, so it must not be a box of its own. */
+    .cpx .cpd-rowopen {
+        position: static;
+        overflow: visible;
+        transform: none;
+    }
+
+    .cpx .cpd-rowopen::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+    }
+
+    .cpx a.cpd-rowopen {
+        color: inherit;
+        text-decoration: none;
+    }
+
+    .cpx .cpd-rowopen:focus-visible {
+        outline: none;
+    }
+
+    .cpx .cpd-rowopen-bare {
+        width: 0;
+        padding: 0;
+        border: 0;
+        background: none;
+    }
+
+    /* Two actions of equal weight on one document, so both show: 44px icons at
+       the end of the row, and the row itself opens the first. */
+    .cpx .cpd-rows-acts .cpd-rowacts {
+        flex-wrap: nowrap;
+        gap: 2px;
+        margin: -4px -8px -4px 0;
+    }
+
+    .cpx .cpd-rows-acts .cpd-rowacts .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        min-height: 44px;
+        padding: 0;
+        border-color: transparent;
+        background: transparent;
+        color: var(--cpx-accent-text);
+        font-size: 0;
+    }
+
+    .cpx .cpd-rows-acts .cpd-rowacts .btn .ph {
+        margin: 0;
+        font-size: 20px;
+    }
+
+    .cpx .cpd-rows-acts .cpd-rowacts .btn:not(.cpd-rowopen) {
+        position: relative;
+        z-index: 1;
+    }
+
+    .cpx .cpd-rows tr:has(.cpd-rowopen:focus-visible) {
+        outline: 2px solid var(--cpx-accent);
+        outline-offset: -2px;
+    }
+
+    .cpx.customer-shell .cpd-rows.mobile-card-table tfoot td.cpd-r-main,
+    .cpx.customer-shell .cpd-rows.mobile-card-table tfoot td.cpd-r-amt {
+        font-weight: 600;
+    }
+
+    /* The rest of a list that is longer than the page shows. */
+    .cpx .cpd-more {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 48px;
+        border-top: 1px solid var(--cpx-rowline);
+        font-size: .875rem;
+        font-weight: 600;
+        color: var(--cpx-accent-text);
+        text-decoration: none;
+    }
+
+    /* Pages of a list ------------------------------------------------------ */
+
+    .cpx .cpd-pager {
+        flex-wrap: nowrap;
+        margin: 0;
+        padding: 8px 14px;
+    }
+
+    .cpx .cpd-pager .page-item:not(:first-child):not(:last-child) {
+        display: none;
+    }
+
+    .cpx .cpd-pager .page-link {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 44px;
+        height: 44px;
+        font-size: 17px;
+    }
+
+    /* Period --------------------------------------------------------------- */
+
+    .cpx .cpd-panel:has(> .cpd-filters) > .cpd-panel-head {
+        display: none;
+    }
+
+    /* Once the list is up the fields fold to the line that says what was asked
+       for. What searches the loaded list stays: `cpd-keep`. */
+    .cpx .cpd-fold {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        width: calc(100% + 28px);
+        min-height: 48px;
+        margin: -14px;
+        padding: 0 14px;
+        border: 0;
+        background: none;
+        color: var(--cpx-ink);
+        font: inherit;
+        font-size: .875rem;
+        text-align: left;
+    }
+
+    .cpx .cpd-fold > .ph {
+        flex: none;
+        font-size: 18px;
+        color: var(--cpx-mute);
+    }
+
+    .cpx .cpd-fold-what {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .cpx .cpd-fold-act {
+        flex: none;
+        font-weight: 600;
+        color: var(--cpx-accent-text);
+    }
+
+    .cpx .cpd-fold:focus-visible {
+        outline: 2px solid var(--cpx-accent);
+        outline-offset: -2px;
+        border-radius: 12px;
+    }
+
+    .cpx .cpd-panel.is-folded .cpd-filters {
+        display: contents;
+    }
+
+    .cpx .cpd-panel.is-folded .cpd-field:not(.cpd-keep) {
+        display: none;
+    }
+
+    .cpx .cpd-panel.is-folded .cpd-keep {
+        margin-top: 16px;
+    }
+
+    .cpx .cpd-panel.is-folded .cpd-keep .cpd-field-label {
+        display: none;
+    }
+
+    .cpx .cpd-filters {
+        --cpd-field-h: 44px;
+
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .cpx .cpd-filters > .cpd-field:nth-child(n + 3) {
+        grid-column: 1 / -1;
+    }
+
+    .cpx .cpd-field {
+        gap: 5px;
+    }
+
+    .cpx .cpd-input {
+        min-height: 44px;
+    }
+
+    /* A set of facts -------------------------------------------------------- */
+
+    .cpx .cpd-defs {
+        grid-template-columns: 1fr;
+        gap: 0;
+        border-radius: 10px;
+        box-shadow: inset 0 0 0 1px var(--cpx-divider);
+    }
+
+    .cpx .cpd-def {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: baseline;
+        gap: 1px 16px;
+        padding: 10px 12px;
+        border: 0;
+        border-radius: 0;
+        background: none;
+    }
+
+    .cpx .cpd-def + .cpd-def {
+        border-top: 1px solid var(--cpx-rowline);
+    }
+
+    .cpx .cpd-def > :not(.cpd-def-k) {
+        grid-column: 2;
+        justify-self: end;
+        text-align: right;
+    }
+
+    .cpx .cpd-def-v {
+        font-size: .90625rem;
+    }
+
+    .cpx .cpd-def-sub,
+    .cpx .cpi-def-sub {
+        font-size: .78125rem;
+    }
+
+    .cpx .cpd-ext {
+        min-height: 40px;
+    }
+
+    .cpx .cpd-form-actions .btn {
+        flex: 1;
+    }
+
+    /* Sheets take the screen, with their actions on its bottom edge. --------- */
+
+    .cpx .cpd-overlay,
+    .cpx .cpd-overlay.cpi-overlay {
+        position: fixed;
+        inset: 0;
+        align-items: stretch;
+        padding: 0;
+    }
+
+    .cpx .cpd-sheet,
+    .cpx .cpd-sheet.cpi-drawer {
+        width: 100%;
+        height: 100dvh;
+        max-height: none;
+        border-radius: 0;
+        box-shadow: none;
+    }
+
+    .cpx .cpd-sheet-head {
+        gap: 8px;
+        min-height: 54px;
+        padding: 4px 5px 4px 14px;
+        padding-top: max(4px, env(safe-area-inset-top));
+    }
+
+    .cpx .cpd-sheet-head > i {
+        display: none;
+    }
+
+    .cpx .cpi-drawer .cpd-sheet-head {
+        align-items: center;
+    }
+
+    /* "Invoice 660318" on one line, as the credit note's sheet is titled. */
+    .cpx .cpi-drawer-title {
+        flex-direction: row;
+        align-items: center;
+        gap: 5px;
+    }
+
+    .cpx .cpi-drawer-title .cpd-kpi-label,
+    .cpx .cpi-drawer .cpd-sheet-head h5 {
+        font-size: 1rem;
+        font-weight: 600;
+        letter-spacing: 0;
+        color: var(--cpx-ink);
+    }
+
+    .cpx .cpd-sheet-close {
+        flex: none;
+        width: 44px;
+        height: 44px;
+        border-color: transparent;
+        font-size: 20px;
+    }
+
+    .cpx .cpd-sheet-body {
+        flex: 1 1 auto;
+        gap: 14px;
+        min-height: 0;
+    }
+
+    .cpx .cpd-sheet-foot {
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 10px 14px;
+        padding-bottom: max(10px, env(safe-area-inset-bottom));
+    }
+
+    .cpx .cpd-sheet-foot .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        flex: 1 1 0;
+        min-height: 46px;
+    }
+
+    .cpx .cpd-sheet-hint {
+        flex: 1 0 100%;
+    }
+
+    .cpx .cpd-sheet .table-responsive {
+        border: 1px solid var(--cpx-divider);
+        border-radius: 10px;
+    }
+
+    .cpx .cpd-sheet .cpd-rows tbody tr:first-child {
+        border-top: 0 !important;
+    }
+
+    .cpx .cpd-stage {
+        min-height: 0;
+        flex: 1;
+    }
+
+    .cpx .cpd-stage img {
+        max-height: none;
+    }
+
+    .cpx .cpd-stage iframe {
+        height: 100%;
+        min-height: 60vh;
+    }
+
+    /* Prose ---------------------------------------------------------------- */
+
+    .cpx .cpd-prose {
+        line-height: 1.6;
+    }
+
+    /* Home ----------------------------------------------------------------- */
+
+    /* What is owed, then the invoices it is made of. The panels that explain
+       the figures come after them. */
+    .cpx .cpd-home .cpd-row {
+        display: contents;
+    }
+
+    .cpx .cpd-home .cpd-hero {
+        order: -4;
+    }
+
+    .cpx .cpd-home .alert,
+    .cpx .cpd-home .cpd-banner {
+        order: -3;
+    }
+
+    .cpx .cpd-home .cpd-kpis {
+        order: -2;
+    }
+
+    .cpx .cpd-home .cpd-col-invoices {
+        order: -1;
+    }
+
+    .cpx .cpd-home .cpd-col-month {
+        order: 2;
+    }
+
+    /* The strip above has said it, and carries the action. */
+    .cpx .cpd-home .cpd-kpi.is-alert {
+        display: none;
+    }
+
+    .cpx .cpd-home .cpd-col-invoices .cpd-panel-head .cpd-link {
+        display: none;
+    }
+
+    .cpx .cpd-home .cpd-chips {
+        margin-bottom: 12px;
+        padding-inline: 14px;
+    }
+
+    /* The page's main action. The ring is the page's own ground, so a line of
+       text that scrolls under the button does not touch it. */
+    .cpx .cpd-home > .cpd-hero {
+        display: contents;
+    }
+
+    .cpx .cpd-home .cpd-hero-text {
+        order: -4;
+    }
+
+    .cpx .cpd-home .cpd-hero-actions > a.btn-primary {
+        position: sticky;
+        bottom: calc(10px + env(safe-area-inset-bottom));
+        z-index: 5;
+        order: 9;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 48px;
+        font-size: .9375rem;
+        box-shadow: 0 0 0 10px var(--cpx-bg), 0 12px 0 10px var(--cpx-bg);
+    }
+
+    /* Invoices --------------------------------------------------------------- */
+
+    .cpx .cpi-start {
+        padding: 16px 14px 14px;
+    }
+
+    .cpx .cpi-start-icon {
+        display: none;
+    }
+
+    .cpx .cpi-start h3 {
+        font-size: 1.0625rem;
+    }
+
+    .cpx .cpi-start-lede {
+        margin-top: 4px;
+        font-size: .84375rem;
+    }
+
+    .cpx .cpi-choices {
+        grid-template-columns: 1fr;
+        gap: 8px;
+        margin-top: 14px;
+    }
+
+    .cpx .cpi-choice {
+        position: relative;
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: center;
+        gap: 0 12px;
+        min-height: 0;
+        padding: 10px 34px 10px 11px;
+    }
+
+    .cpx .cpi-choice-icon {
+        grid-row: 1 / span 2;
+        margin: 0;
+    }
+
+    .cpx .cpi-choice-title {
+        font-size: .9375rem;
+    }
+
+    .cpx .cpi-choice-sub {
+        font-size: .78125rem;
+    }
+
+    .cpx .cpi-start-foot {
+        margin-top: 14px;
+    }
+
+    .cpx .cpi-start-foot a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 32px;
+    }
+
+    .cpx .cpi-bar {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 2px 10px;
+
+        --nsel-h: 44px;
+    }
+
+    .cpx .cpi-seg {
+        grid-column: 1 / -1;
+        gap: 0;
+        width: auto;
+        margin-bottom: 6px;
+        padding: 3px;
+    }
+
+    .cpx .cpi-seg button {
+        height: 44px;
+        padding-inline: 8px;
+        font-size: .8125rem;
+    }
+
+    .cpx .cpi-account {
+        grid-column: 1 / -1;
+        min-width: 0;
+        margin-bottom: 6px;
+    }
+
+    .cpx .cpi-range {
+        grid-column: 1;
+        align-self: end;
+    }
+
+    .cpx .cpi-updated {
+        grid-column: 1;
+        align-self: start;
+        font-size: .78125rem;
+    }
+
+    .cpx .cpi-bar .btn.cpi-icon-btn {
+        grid-column: 2;
+        grid-row: 2 / span 2;
+        align-self: center;
+        width: 44px;
+        height: 44px;
+    }
+
+    .cpx .cpi-bar:has(.cpi-account) .btn.cpi-icon-btn {
+        grid-row: 3 / span 2;
+    }
+
+    .cpx .cpi-bar:has(.cpi-account) .cpi-account {
+        grid-row: 2;
+    }
+
+    .cpx .cpi-figs {
+        grid-template-columns: 1fr;
+    }
+
+    .cpx .cpi-fig + .cpi-fig {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 1px 12px;
+        padding: 10px 14px;
+        border-top: 1px solid var(--cpx-rowline);
+        border-left: 0;
+    }
+
+    .cpx .cpi-fig:first-child {
+        gap: 2px;
+        padding-block: 13px 12px;
+    }
+
+    .cpx .cpi-fig-num.is-lead {
+        font-size: 1.625rem;
+    }
+
+    .cpx .cpi-fig + .cpi-fig .cpi-fig-num {
+        grid-area: 1 / 2 / span 2;
+        font-size: .9375rem;
+        letter-spacing: 0;
+    }
+
+    .cpx .cpi-fig .cpd-kpi-sub {
+        grid-area: auto;
+    }
+
+    .cpx .cpi-age {
+        padding: 12px 14px 6px;
+    }
+
+    .cpx .cpi-age-head {
+        margin-bottom: 9px;
+    }
+
+    .cpx .cpi-age-hint {
+        font-size: .78125rem;
+    }
+
+    .cpx .cpi-band {
+        width: auto;
+        min-height: 44px;
+        margin-inline: -8px;
+        padding: 0 8px;
+    }
+
+    .cpx .cpd-ledger.cpi-list {
+        padding-top: 12px;
+    }
+
+    .cpx .cpi-list-head {
+        gap: 9px;
+        padding: 0 14px 12px;
+        border-bottom: 0;
+    }
+
+    .cpx .cpi-search {
+        margin: 0;
+    }
+
+    .cpx .cpi-search .cpd-input {
+        min-height: 44px;
+    }
+
+    .cpx .cpi-filtered {
+        padding: 4px 14px;
+        border-top: 1px solid var(--cpx-rowline);
+        border-bottom: 0;
+    }
+
+    .cpx .cpi-cards {
+        display: block;
+        padding: 0;
+    }
+
+    .cpx .cpi-card {
+        position: relative;
+        gap: 2px;
+        padding: 11px 32px 11px 14px;
+        border: 0;
+        border-top: 1px solid var(--cpx-rowline);
+        border-radius: 0;
+        background: transparent;
+    }
+
+    .cpx .cpi-card-row {
+        align-items: flex-start;
+    }
+
+    /* The amount belongs on the first line with the number, and the status
+       under it, as on every other list here. */
+    .cpx .cpi-card {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        column-gap: 12px;
+    }
+
+    .cpx .cpi-card-row {
+        display: contents;
+    }
+
+    .cpx .cpi-card-num {
+        grid-area: 1 / 1;
+        font-size: .9375rem;
+    }
+
+    .cpx .cpi-card-amt {
+        grid-area: 1 / 2;
+        justify-self: end;
+        font-size: .9375rem;
+        letter-spacing: 0;
+    }
+
+    .cpx .cpi-card-sub {
+        grid-area: 2 / 1;
+        font-size: .78125rem;
+    }
+
+    .cpx .cpi-card-acct {
+        font-size: .78125rem;
+    }
+
+    .cpx .cpi-card .cpd-status {
+        grid-area: 2 / 2;
+        justify-self: end;
+        align-self: start;
+        padding: 0;
+        border: 0;
+        font-size: .78125rem;
+        letter-spacing: 0;
+    }
+
+    .cpx .cpi-cards-total {
+        padding: 12px 14px;
+        border-top: 1px solid var(--cpx-divider);
+    }
+
+    .cpx .cpi-line-meta {
+        font-size: .78125rem;
+    }
+
+    .cpx .cpi-balance {
+        padding: 14px;
+    }
+
+    /* Sign-in ---------------------------------------------------------------- */
+
+    /* Short enough that the button is on the first screen of a small phone. The
+       spare height goes under the form rather than between the two halves. */
+    .cpx.signin {
+        grid-template-rows: auto 1fr;
+    }
+
+    .cpx .signin-panel {
+        align-items: flex-start;
+        place-content: start stretch;
+    }
+
+    .cpx .signin-hero {
+        gap: 14px;
+        padding: 18px 20px 16px;
+    }
+
+    .cpx .signin-eyebrow {
+        display: none;
+    }
+
+    .cpx .signin-tag,
+    .cpx .signin-hint,
+    .cpx .signin-secure,
+    .cpx .signin-copyright {
+        font-size: .75rem;
+    }
+
+    .cpx .signin-pitch h1 {
+        margin: 0;
+        font-size: 1.375rem;
     }
 }

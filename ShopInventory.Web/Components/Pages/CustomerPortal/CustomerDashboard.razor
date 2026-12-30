@@ -14,7 +14,7 @@
    bar and account chip it also draws are CustomerPortalLayout's, so only the
    content region is here; `cpd` is this page's section of customer-portal.css,
    and `cpx` comes down from the shell. *@
-<div class="cpd fade-in">
+<div class="cpd cpd-home fade-in">
     @if (isLoading)
     {
         <div class="cpd-panel">
@@ -98,7 +98,11 @@
                         ? $" — oldest {oldestOverdue} {Plural(oldestOverdue, "day")} over terms."
                         : ".")
                 </div>
-                <a href="/customer-portal/invoices" class="btn cpd-banner-action">Review overdue</a>
+                <a href="/customer-portal/invoices" class="btn cpd-banner-action cpd-wide">Review overdue</a>
+                <button type="button" class="btn cpd-banner-action cpd-phone" aria-label="Review overdue invoices"
+                        aria-controls="cpd-home-invoices" @onclick="() => ShowInvoices(InvoiceList.Overdue)">
+                    Review
+                </button>
             </div>
         }
 
@@ -278,7 +282,7 @@
                 </div>
             </div>
 
-            <div class="cpd-col">
+            <div class="cpd-col cpd-col-month">
                 <div class="cpd-panel cpd-month">
                     <div class="cpd-panel-head">
                         <h5>This month</h5>
@@ -318,18 +322,33 @@
         </section>
 
         <section class="cpd-row">
-            <div class="cpd-col-wide">
-                <div class="cpd-panel cpd-ledger">
+            <div class="cpd-col-wide cpd-col-invoices">
+                <div class="cpd-panel cpd-ledger" id="cpd-home-invoices">
                     <div class="cpd-panel-head">
                         <h5>Recent invoices</h5>
                         <a class="cpd-link" href="/customer-portal/invoices">
                             View all <i class="ph ph-arrow-right"></i>
                         </a>
                     </div>
-                    @if (dashboard?.RecentInvoices?.Any() == true)
+                    @* A phone's list only: at desktop widths the invoices page has these tabs
+                       and `invoiceList` never leaves All. *@
+                    @if (openCount > 0)
+                    {
+                        <div class="cpd-chips cpd-phone" role="group" aria-label="Show invoices">
+                            @foreach (var chip in InvoiceChips)
+                            {
+                                <button type="button" class="cpd-chip @(invoiceList == chip.List ? "is-on" : "")"
+                                        aria-pressed="@(invoiceList == chip.List ? "true" : "false")"
+                                        @onclick="() => ShowInvoices(chip.List)">
+                                    @chip.Label <span class="cpd-seg-count">@InvoicesIn(chip.List).Count()</span>
+                                </button>
+                            }
+                        </div>
+                    }
+                    @if (ListedInvoices.Count > 0)
                     {
                         <div class="table-responsive">
-                            <table class="cpd-table mobile-card-table">
+                            <table class="cpd-table mobile-card-table cpd-rows is-open">
                                 <thead>
                                     <tr>
                                         <th>Invoice</th>
@@ -340,26 +359,42 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @foreach (var invoice in dashboard.RecentInvoices)
+                                    @foreach (var invoice in ListedInvoices)
                                     {
                                         var status = InvoiceStatus(invoice);
                                         <tr>
-                                            <td data-label="Invoice">
+                                            <td data-label="Invoice" class="cpd-r-main">
                                                 @* One element, not two: below 992px each cell becomes a
                                                    labelled grid row, and a second child would be placed
                                                    into the label track. *@
                                                 <span class="cpd-doc">
-                                                    <span class="cpd-doc-id">@invoice.DocNum</span>
+                                                    <span class="cpd-doc-id cpd-wide">@invoice.DocNum</span>
+                                                    <a class="cpd-doc-id cpd-rowopen cpd-phone"
+                                                       href="/customer-portal/invoices?invoice=@invoice.DocNum">Invoice @invoice.DocNum</a>
                                                     <span class="cpd-doc-sub">Issued @invoice.DocDate.ToString("MMM dd")</span>
+                                                    @if (customerInfo.AccountStructure == "Multi")
+                                                    {
+                                                        <span class="cpd-line cpd-phone">@AccountCaption(invoice.CardCode, invoice.Currency)</span>
+                                                    }
                                                 </span>
                                             </td>
                                             <td data-label="Due" class="cpd-quiet">
                                                 @(invoice.DueDate?.ToString("MMM dd, yyyy") ?? "—")
                                             </td>
                                             <td data-label="Amount" class="cpd-num">@FormatCurrency(invoice.DocTotal)</td>
-                                            <td data-label="Balance" class="cpd-num cpd-strong">@FormatCurrency(invoice.Balance)</td>
-                                            <td data-label="Status" class="cpd-num">
-                                                <span class="cpd-status @status.Cls">@status.Text</span>
+                                            <td data-label="Balance" class="cpd-num cpd-strong cpd-r-amt">@FormatCurrency(invoice.Balance)</td>
+                                            <td data-label="Status" class="cpd-num cpd-r-tag">
+                                                <span class="cpd-status @status.Cls @(status.Cls.Length == 0 ? "is-due" : "")">
+                                                    @if (status.Cls.Length == 0 && invoice.DueDate is { } due)
+                                                    {
+                                                        <span class="cpd-wide">@status.Text</span>
+                                                        <span class="cpd-phone">Due @due.ToString("MMM dd")</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        @status.Text
+                                                    }
+                                                </span>
                                             </td>
                                         </tr>
                                     }
@@ -369,7 +404,18 @@
                     }
                     else
                     {
-                        <div class="cpd-empty">No open invoices</div>
+                        <div class="cpd-empty">@(invoiceList switch
+                            {
+                                InvoiceList.Overdue when openCount > 0 => "Nothing is overdue",
+                                InvoiceList.NotDue when openCount > 0 => "Every open invoice is overdue",
+                                _ => "No open invoices"
+                            })</div>
+                    }
+                    @if (openCount > 0)
+                    {
+                        <a class="cpd-more cpd-phone" href="/customer-portal/invoices?show=@InvoicesPageTab">
+                            @MoreInvoicesCaption()
+                        </a>
                     }
                 </div>
             </div>
@@ -385,7 +431,7 @@
                     @if (dashboard?.RecentPayments?.Any() == true)
                     {
                         <div class="table-responsive">
-                            <table class="cpd-table mobile-card-table">
+                            <table class="cpd-table mobile-card-table cpd-rows">
                                 <thead>
                                     <tr>
                                         <th>Payment</th>
@@ -398,17 +444,24 @@
                                     @foreach (var payment in dashboard.RecentPayments)
                                     {
                                         <tr>
-                                            <td data-label="Payment">
+                                            <td data-label="Payment" class="cpd-r-main">
                                                 <span class="cpd-doc">
                                                     <span class="cpd-doc-id">@payment.DocNum</span>
                                                     <span class="cpd-doc-sub">
                                                         @(string.IsNullOrWhiteSpace(payment.Reference) ? "No reference" : payment.Reference)
                                                     </span>
+                                                    @if (customerInfo.AccountStructure == "Multi")
+                                                    {
+                                                        <span class="cpd-line cpd-phone">@AccountCaption(payment.CardCode, payment.Currency)</span>
+                                                    }
                                                 </span>
                                             </td>
                                             <td data-label="Date" class="cpd-quiet">@payment.DocDate.ToString("MMM dd, yyyy")</td>
                                             <td data-label="Method" class="cpd-quiet">@payment.PaymentMethod</td>
-                                            <td data-label="Amount" class="cpd-num cpd-strong">@FormatCurrency(payment.DocTotal)</td>
+                                            <td data-label="Amount" class="cpd-num cpd-strong cpd-r-amt">@FormatCurrency(payment.DocTotal)</td>
+                                            <td class="cpd-r-tag cpd-phone">
+                                                <span class="cpd-line">@payment.DocDate.ToString("MMM dd") &middot; @payment.PaymentMethod</span>
+                                            </td>
                                         </tr>
                                     }
                                 </tbody>
@@ -453,6 +506,51 @@
     };
 
     private MonthlySpend? CurrentMonth => dashboard?.MonthlySpend?.LastOrDefault();
+
+    /// <summary>Which of the open invoices the list shows. Only a phone has the buttons that change it.</summary>
+    private enum InvoiceList { All, Overdue, NotDue }
+
+    private const int InvoicesListed = 5;
+
+    private static readonly (InvoiceList List, string Label)[] InvoiceChips =
+    {
+        (InvoiceList.All, "All open"),
+        (InvoiceList.Overdue, "Overdue"),
+        (InvoiceList.NotDue, "Not yet due")
+    };
+
+    private InvoiceList invoiceList = InvoiceList.All;
+
+    private void ShowInvoices(InvoiceList list) => invoiceList = list;
+
+    private IEnumerable<CustomerInvoiceSummary> InvoicesIn(InvoiceList list)
+    {
+        var open = dashboard?.OpenInvoices ?? Enumerable.Empty<CustomerInvoiceSummary>();
+        return list switch
+        {
+            InvoiceList.Overdue => open.Where(i => i.DaysOverdue > 0).OrderByDescending(i => i.DaysOverdue),
+            InvoiceList.NotDue => open.Where(i => i.DaysOverdue <= 0),
+            _ => open
+        };
+    }
+
+    private List<CustomerInvoiceSummary> ListedInvoices => InvoicesIn(invoiceList).Take(InvoicesListed).ToList();
+
+    private string InvoicesPageTab => invoiceList switch
+    {
+        InvoiceList.Overdue => "overdue",
+        InvoiceList.NotDue => "notdue",
+        _ => "open"
+    };
+
+    private string MoreInvoicesCaption()
+    {
+        var count = InvoicesIn(invoiceList).Count();
+        return count > InvoicesListed ? $"Showing {InvoicesListed} of {count}. See all invoices" : "See all invoices";
+    }
+
+    private static string AccountCaption(string? cardCode, string? currency) => string.Join(
+        " · ", new[] { cardCode, currency }.Where(part => !string.IsNullOrWhiteSpace(part)));
 
     protected override async Task OnInitializedAsync()
     {

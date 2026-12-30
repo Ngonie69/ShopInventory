@@ -247,6 +247,9 @@ public sealed class CreditNoteApprovalAddPageTests
     internal sealed class InteractivePageRenderer(IServiceProvider services)
         : StaticHtmlRenderer(services, NullLoggerFactory.Instance)
     {
+        /// <summary>What a circuit answers. The customer portal's pages read nothing until it says so.</summary>
+        protected override RendererInfo RendererInfo { get; } = new("Server", isInteractive: true);
+
         protected override IComponent ResolveComponentForRenderMode(
             Type componentType,
             int? parentComponentId,

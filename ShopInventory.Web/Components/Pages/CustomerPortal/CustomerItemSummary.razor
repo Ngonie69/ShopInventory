@@ -40,7 +40,7 @@
     {
         <div class="cpd-hero">
             <div class="cpd-hero-text">
-                <h2>Item purchases</h2>
+                <h2 class="cpd-named">Item purchases</h2>
                 <div class="cpd-hero-meta">
                     <span>@customerInfo.CardName</span>
                     <span>Account @customerInfo.CardCode</span>
@@ -59,7 +59,16 @@
             </div>
         </div>
 
-        <section class="cpd-panel">
+        <section class="cpd-panel @(hasLoadedData && !editPeriod ? "is-folded" : "")">
+            @* A phone's line only: at desktop widths the fields never fold. *@
+            @if (hasLoadedData && !editPeriod)
+            {
+                <button type="button" class="cpd-fold cpd-phone" aria-expanded="false" @onclick="() => editPeriod = true">
+                    <i class="ph ph-calendar-blank" aria-hidden="true"></i>
+                    <span class="cpd-fold-what">@PeriodCaption()</span>
+                    <span class="cpd-fold-act">Change</span>
+                </button>
+            }
             <div class="cpd-panel-head">
                 <h5>Period and filters</h5>
                 @if (hasLoadedData)
@@ -101,7 +110,7 @@
                                     Caption="Filter by category" AriaLabel="Filter by category"
                                     Placeholder="All categories" />
                 </div>
-                <div class="cpd-field">
+                <div class="cpd-field cpd-keep">
                     <label class="cpd-field-label" for="cis-f-search">Search</label>
                     <input id="cis-f-search" class="cpd-input" type="search" @bind="searchText" @bind:event="oninput"
                            placeholder="Item code or description" />
@@ -204,7 +213,7 @@
                 @if (shown.Any())
                 {
                     <div class="table-responsive">
-                        <table class="cpd-table mobile-card-table">
+                        <table class="cpd-table mobile-card-table cpd-rows">
                             <thead>
                                 <tr>
                                     <th>@SortButton("ItemCode", "Item")</th>
@@ -225,7 +234,21 @@
                                 {
                                     <tr>
                                         <td data-label="Item"><span class="cpd-code">@item.ItemCode</span></td>
-                                        <td data-label="Description">@(item.ItemDescription ?? "—")</td>
+                                        <td data-label="Description" class="cpd-r-main">
+                                            <span class="cpd-wide">@(item.ItemDescription ?? "—")</span>
+                                            <span class="cpd-doc cpd-phone">
+                                                <span class="cpd-doc-id">@(item.ItemDescription ?? item.ItemCode)</span>
+                                                <span class="cpd-doc-sub">@item.ItemCode &middot; Qty @QuantityDisplay.Format(item.NetQuantity)</span>
+                                                @if (showBreakdown)
+                                                {
+                                                    <span class="cpd-line">Purchased @QuantityDisplay.Format(item.InvoicedQuantity) &middot; @FormatCurrency(item.InvoicedAmount)</span>
+                                                    @if (item.CreditedQuantity > 0)
+                                                    {
+                                                        <span class="cpd-line is-alert">Returned @QuantityDisplay.Format(item.CreditedQuantity) &middot; -@FormatCurrency(item.CreditedAmount)</span>
+                                                    }
+                                                }
+                                            </span>
+                                        </td>
                                         @if (showBreakdown)
                                         {
                                             <td data-label="Purchased qty" class="cpd-num cpd-quiet">
@@ -242,14 +265,14 @@
                                             </td>
                                         }
                                         <td data-label="Qty" class="cpd-num cpd-strong">@QuantityDisplay.Format(item.NetQuantity)</td>
-                                        <td data-label="Amount" class="cpd-num cpd-strong">@FormatCurrency(item.NetAmount)</td>
+                                        <td data-label="Amount" class="cpd-num cpd-strong cpd-r-amt">@FormatCurrency(item.NetAmount)</td>
                                     </tr>
                                 }
                             </tbody>
                             <tfoot>
                                 <tr>
                                     <td data-label="Total">Total</td>
-                                    <td class="cpd-quiet">@shown.Count() @Plural(shown.Count(), "item")</td>
+                                    <td class="cpd-quiet cpd-r-main"><span class="cpd-phone">Total, </span>@shown.Count() @Plural(shown.Count(), "item")</td>
                                     @if (showBreakdown)
                                     {
                                         <td data-label="Purchased qty" class="cpd-num">
@@ -266,7 +289,7 @@
                                         </td>
                                     }
                                     <td data-label="Qty" class="cpd-num">@QuantityDisplay.Format(shown.Sum(i => i.NetQuantity))</td>
-                                    <td data-label="Amount" class="cpd-num">@FormatCurrency(shown.Sum(i => i.NetAmount))</td>
+                                    <td data-label="Amount" class="cpd-num cpd-r-amt">@FormatCurrency(shown.Sum(i => i.NetAmount))</td>
                                 </tr>
                             </tfoot>
                         </table>
@@ -306,6 +329,10 @@
     private List<ItemCodeSummary>? items;
     private bool isLoading = true;
     private bool hasLoadedData;
+
+    // A phone folds the period fields once a list is up; this opens them again until the next load.
+    private bool editPeriod;
+
     private bool showBreakdown;
     private string searchText = string.Empty;
     private string sortColumn = "NetAmt";
@@ -403,6 +430,7 @@
                     .OrderBy(g => g)
                     .ToList();
                 hasLoadedData = true;
+                editPeriod = false;
             }
         }
         catch (Exception ex)
