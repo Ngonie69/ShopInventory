@@ -25,11 +25,11 @@
    pages — wwwroot/css/dashboard.css, linked from App.razor, carries the light
    and dark palettes and follows the app's theme toggle. *@
 
-<div class="dsh">
+<div class="dsh dsh-front nmb-page nmb-titled">
 
-    <header class="dsh-head">
+    <header class="dsh-head nmb-head">
         <div class="dsh-head-inner">
-            <nav class="dsh-crumbs" aria-label="Breadcrumb">
+            <nav class="dsh-crumbs nmb-wide" aria-label="Breadcrumb">
                 <span>Sales</span>
                 <span class="dsh-crumb-sep" aria-hidden="true">/</span>
                 <span class="dsh-crumb-now" aria-current="page">Till</span>
@@ -48,21 +48,23 @@
                     }
                 </span>
 
-                <a class="dsh-btn dsh-btn-primary dsh-btn-lg" href="/invoices/create">
-                    <DashIcon Name="plus-circle" Size="15" />
-                    Create invoice
-                </a>
+                <div class="nmb-actionbar">
+                    <a class="dsh-btn dsh-btn-primary dsh-btn-lg nmb-cta" href="/invoices/create">
+                        <DashIcon Name="plus-circle" Size="15" />
+                        Create invoice
+                    </a>
+                </div>
             </div>
         </div>
     </header>
 
-    <div class="dsh-body">
+    <div class="dsh-body nmb-body">
 
-        <section class="dsh-hero">
+        <section class="dsh-hero nmb-name">
             <div>
                 <div class="dsh-kicker">Today at the till</div>
                 <h1>@GreetingText, @GreetingName</h1>
-                <p>
+                <p class="nmb-wide">
                     What has been raised, what has been taken, and what is still waiting.
                     Each comparison is against the same figure yesterday.
                 </p>
@@ -74,7 +76,7 @@
         </section>
 
         @* The invoice count leads: it is the one the shift is measured on. *@
-        <section class="dsh-stats" aria-label="Today's takings">
+        <section class="dsh-stats nmb-stats" aria-label="Today's takings">
             <StatCard Label="Invoices"
                       Value="@Figure(todayInvoiceCount)"
                       ValueLabel="Raised today"
@@ -100,7 +102,7 @@
                       Icon="note-add" />
         </section>
 
-        <section class="dsh-stats" aria-label="Still waiting">
+        <section class="dsh-stats nmb-stats" aria-label="Still waiting">
             @* Approved is the status before invoicing — SalesOrderStatus.Invoiced
                is an alias of Fulfilled, so an approved order is one that has been
                agreed and not yet turned into an invoice. *@

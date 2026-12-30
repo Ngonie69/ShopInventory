@@ -34,7 +34,7 @@
     else if (Kind == ActivityKind.Invoices && Invoices?.Count > 0)
     {
         <div class="dsh-scroll">
-            <table class="dsh-table">
+            <table class="dsh-table nmb-list">
                 <thead>
                     <tr>
                         <th scope="col">Doc #</th>
@@ -48,12 +48,12 @@
                     @foreach (var invoice in Invoices.Take(5))
                     {
                         <tr>
-                            <td class="dsh-doc">INV-@invoice.DocNum</td>
+                            <td class="dsh-doc nmb-ref">INV-@invoice.DocNum</td>
                             @* Long trading names are ellipsised, so keep the full value reachable. *@
-                            <td class="dsh-name" title="@invoice.CardName">@invoice.CardName</td>
-                            <td class="dsh-when">@FormatDate(invoice.DocDate)</td>
-                            <td class="dsh-money">@invoice.DocCurrency @invoice.DocTotal.ToString("N2")</td>
-                            <td>
+                            <td class="dsh-name nmb-title" title="@invoice.CardName">@invoice.CardName</td>
+                            <td class="dsh-when nmb-when">@FormatDate(invoice.DocDate)</td>
+                            <td class="dsh-money nmb-figure">@invoice.DocCurrency @invoice.DocTotal.ToString("N2")</td>
+                            <td class="nmb-state">
                                 <span class="dsh-tag @(IsPaid(invoice) ? "dsh-tag-ok" : null)">@InvoiceStatus(invoice)</span>
                             </td>
                         </tr>
@@ -65,7 +65,7 @@
     else if (Kind == ActivityKind.Payments && Payments?.Count > 0)
     {
         <div class="dsh-scroll">
-            <table class="dsh-table">
+            <table class="dsh-table nmb-list">
                 <thead>
                     <tr>
                         <th scope="col">Doc #</th>
@@ -79,11 +79,11 @@
                     @foreach (var payment in Payments.Take(5))
                     {
                         <tr>
-                            <td class="dsh-doc">PAY-@payment.DocNum</td>
-                            <td class="dsh-name" title="@payment.CardName">@payment.CardName</td>
-                            <td class="dsh-when">@FormatDate(payment.DocDate)</td>
-                            <td class="dsh-money">@payment.DocCurrency @payment.DocTotal.ToString("N2")</td>
-                            <td><span class="dsh-tag">@PaymentMethod(payment)</span></td>
+                            <td class="dsh-doc nmb-ref">PAY-@payment.DocNum</td>
+                            <td class="dsh-name nmb-title" title="@payment.CardName">@payment.CardName</td>
+                            <td class="dsh-when nmb-when">@FormatDate(payment.DocDate)</td>
+                            <td class="dsh-money nmb-figure">@payment.DocCurrency @payment.DocTotal.ToString("N2")</td>
+                            <td class="nmb-state"><span class="dsh-tag">@PaymentMethod(payment)</span></td>
                         </tr>
                     }
                 </tbody>

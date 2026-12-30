@@ -42,6 +42,12 @@ public partial class Customers : ComponentBase
     private IReadOnlyList<string> selectedSuggestedPhones = [];
     private bool isLoading = true;
     private bool isGeneratingStatement;
+
+    /// <summary>
+    /// The statement's own failure, for the drawer. The page's notice carries it too, but on a phone
+    /// the drawer covers the page.
+    /// </summary>
+    private string? statementError;
     private bool isExporting;
     private bool showFilters;
     private string? errorMessage;
@@ -268,6 +274,10 @@ public partial class Customers : ComponentBase
 
     private void GoToPage(int page) => pageNumber = page;
 
+    /// <summary>What a phone's pager says in place of the page numbers: "26–50 of 1,906".</summary>
+    private string PageRange(int page, int rowCount) =>
+        $"{(page - 1) * pageSize + 1:N0}–{Math.Min(page * pageSize, rowCount):N0} of {rowCount:N0}";
+
     // The design's "1 2 3 … 101": the ends, the current page and its
     // neighbours, with a gap standing in for everything skipped.
     private static List<int?> PageSlots(int current, int pages)
@@ -296,6 +306,7 @@ public partial class Customers : ComponentBase
     private void ViewCustomer(BusinessPartnerDto partner)
     {
         selectedCustomer = partner;
+        statementError = null;
         selectedSiblings = SiblingCardsOf(partner);
         selectedSuggestedPhones = new[] { partner.Phone1, partner.Phone2 }
             .Where(phone => !string.IsNullOrWhiteSpace(phone))
@@ -336,9 +347,31 @@ public partial class Customers : ComponentBase
         NavigationManager.NavigateTo($"/invoices?customer={cardCode}");
     }
 
+    /// <summary>The spans people ask for, each running up to today.</summary>
+    private static IEnumerable<(string Label, DateTime From)> StatementPeriods
+    {
+        get
+        {
+            var today = DateTime.Today;
+            yield return ("This month", new DateTime(today.Year, today.Month, 1));
+            yield return ("3 months", today.AddMonths(-3));
+            yield return ("This year", new DateTime(today.Year, 1, 1));
+        }
+    }
+
+    private bool IsStatementPeriod(DateTime from) =>
+        statementFromDate?.Date == from && statementToDate?.Date == DateTime.Today;
+
+    private void SetStatementPeriod(DateTime from)
+    {
+        statementFromDate = from;
+        statementToDate = DateTime.Today;
+    }
+
     private async Task GenerateStatement(string cardCode)
     {
         isGeneratingStatement = true;
+        statementError = null;
         try
         {
             var fromDate = (statementFromDate ?? DateTime.Today.AddMonths(-3)).ToString("yyyy-MM-dd");
@@ -357,7 +390,7 @@ public partial class Customers : ComponentBase
             else
             {
                 var errorContent = await response.Content.ReadAsStringAsync();
-                errorMessage = ApiErrorResponse.GetFriendlyMessage(
+                errorMessage = statementError = ApiErrorResponse.GetFriendlyMessage(
                     response.StatusCode,
                     errorContent,
                     "We couldn't generate this statement right now. Please try again.");
@@ -365,7 +398,7 @@ public partial class Customers : ComponentBase
         }
         catch (Exception ex)
         {
-            errorMessage = ApiErrorResponse.GetFriendlyMessage(
+            errorMessage = statementError = ApiErrorResponse.GetFriendlyMessage(
                 ex,
                 "We couldn't generate this statement right now. Please try again.");
         }
@@ -474,6 +507,41 @@ public partial class Customers : ComponentBase
     // the glyph and the weight of the colour, not in a second convention.
     private static string FormatBalance(decimal balance)
         => (balance < 0 ? "−" : string.Empty) + Math.Abs(balance).ToString("N2");
+
+    /// <summary>
+    /// What a customer's balance means, in words, for a list with no room for a heading over it. A
+    /// supplier's is left as the signed figure: which way SAP signs it is a company setting.
+    /// </summary>
+    internal static string BalanceMeaning(BusinessPartnerDto partner) => (partner.Balance ?? 0m) switch
+    {
+        0 => "Settled",
+        _ when !IsCustomer(partner.CardType) => GetTypeLabel(partner.CardType),
+        > 0 => "Owes us",
+        _ => "In credit"
+    };
+
+    internal static string BalanceHeading(BusinessPartnerDto partner) =>
+        !IsCustomer(partner.CardType) ? "Balance" : (partner.Balance ?? 0m) switch
+        {
+            0 => "Balance, settled",
+            > 0 => "Balance owed",
+            _ => "Balance, in credit"
+        };
+
+    /// <summary>The first number on file as a link that dials it, or null when none can be dialled.</summary>
+    internal static string? PhoneLink(BusinessPartnerDto partner)
+    {
+        foreach (var phone in new[] { partner.Phone1, partner.Phone2 })
+        {
+            // "024 270 0123 / 0771 234 567" is two numbers in one field; the first is dialled.
+            var first = (phone ?? string.Empty).Split('/', ',', ';')[0];
+            var digits = new string(first.Where(char.IsAsciiDigit).ToArray());
+            if (digits.Length >= 6)
+                return $"tel:{(first.TrimStart().StartsWith('+') ? "+" : string.Empty)}{digits}";
+        }
+
+        return null;
+    }
 
     private static string BalanceClass(decimal balance) => balance switch
     {

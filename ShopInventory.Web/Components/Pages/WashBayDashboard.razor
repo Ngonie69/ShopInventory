@@ -17,11 +17,11 @@
    Built on the dashboard kit shared with the stock controller's page —
    wwwroot/css/dashboard.css carries both palettes. *@
 
-<div class="dsh">
+<div class="dsh dsh-front nmb-page nmb-titled">
 
-    <header class="dsh-head">
+    <header class="dsh-head nmb-head">
         <div class="dsh-head-inner">
-            <nav class="dsh-crumbs" aria-label="Breadcrumb">
+            <nav class="dsh-crumbs nmb-wide" aria-label="Breadcrumb">
                 <span>Overview</span>
                 <span class="dsh-crumb-sep" aria-hidden="true">/</span>
                 <span class="dsh-crumb-now" aria-current="page">Wash bay</span>
@@ -48,28 +48,30 @@
                     }
                 </span>
 
-                <a class="dsh-btn dsh-btn-primary dsh-btn-lg" href="/credit-notes/approvals">
-                    <DashIcon Name="clipboard-check" Size="15" />
-                    Credit note approvals
-                </a>
+                <div class="nmb-actionbar">
+                    <a class="dsh-btn dsh-btn-primary dsh-btn-lg nmb-cta" href="/credit-notes/approvals">
+                        <DashIcon Name="clipboard-check" Size="15" />
+                        Credit note approvals
+                    </a>
+                </div>
             </div>
         </div>
     </header>
 
-    <div class="dsh-body">
+    <div class="dsh-body nmb-body">
 
-        <section class="dsh-hero">
+        <section class="dsh-hero nmb-name">
             <div>
                 <div class="dsh-kicker">@WarehouseLabel</div>
                 <h1>@GreetingText, @GreetingName</h1>
-                <p>
+                <p class="nmb-wide">
                     The credit notes SAP is holding for the wash bay, and the transfers
                     queued against your warehouse.
                 </p>
             </div>
         </section>
 
-        <section class="dsh-stats" aria-label="Credit notes at the wash bay's stage">
+        <section class="dsh-stats nmb-stats" aria-label="Credit notes at the wash bay's stage">
             <StatCard Label="To approve"
                       Value="@Figure(pendingCreditCount)"
                       ValueLabel="Credit notes awaiting your decision"
@@ -119,7 +121,7 @@
                 else if (waitingCredits is { Count: > 0 })
                 {
                     <div class="dsh-scroll">
-                        <table class="dsh-table">
+                        <table class="dsh-table nmb-list">
                             <thead>
                                 <tr>
                                     <th scope="col">Customer</th>
@@ -132,8 +134,8 @@
                                 @foreach (var request in waitingCredits)
                                 {
                                     <tr>
-                                        <td class="dsh-name" title="@request.CardName">@(request.CardName ?? request.CardCode ?? "—")</td>
-                                        <td>
+                                        <td class="dsh-name nmb-title" title="@request.CardName">@(request.CardName ?? request.CardCode ?? "—")</td>
+                                        <td class="nmb-state">
                                             @if (request.AlreadyCredited is not null)
                                             {
                                                 <span class="dsh-tag dsh-tag-crit" title="@request.StatusNote">Already credited</span>
@@ -145,8 +147,8 @@
                                                 </span>
                                             }
                                         </td>
-                                        <td class="dsh-money">@Money(request)</td>
-                                        <td class="dsh-when">@Age(request.CreatedDate)</td>
+                                        <td class="dsh-money nmb-figure">@Money(request)</td>
+                                        <td data-label="Waiting" class="dsh-when nmb-note nmb-kv">@Age(request.CreatedDate)</td>
                                     </tr>
                                 }
                             </tbody>
@@ -185,7 +187,7 @@
                 else if (pendingTransfers is { Count: > 0 })
                 {
                     <div class="dsh-scroll">
-                        <table class="dsh-table">
+                        <table class="dsh-table nmb-list">
                             <thead>
                                 <tr>
                                     <th scope="col">Draft</th>
@@ -198,10 +200,10 @@
                                 @foreach (var transfer in pendingTransfers)
                                 {
                                     <tr>
-                                        <td class="dsh-doc">@(transfer.DraftNumber ?? "—")</td>
-                                        <td class="dsh-name" title="@Route(transfer)">@Route(transfer)</td>
-                                        <td class="dsh-money">@transfer.LineCount</td>
-                                        <td class="dsh-when">@Age(transfer.CreatedAtUtc)</td>
+                                        <td class="dsh-doc nmb-ref">@(transfer.DraftNumber ?? "—")</td>
+                                        <td class="dsh-name nmb-title" title="@Route(transfer)">@Route(transfer)</td>
+                                        <td data-label="Lines" class="dsh-money nmb-when nmb-kv">@transfer.LineCount</td>
+                                        <td data-label="Waiting" class="dsh-when nmb-figure nmb-kv">@Age(transfer.CreatedAtUtc)</td>
                                     </tr>
                                 }
                             </tbody>

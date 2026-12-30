@@ -20,11 +20,11 @@
    and below 900px the same markup re-lays as a labelled card — which a table
    element cannot do at all. *@
 
-<div class="bp">
+<div class="bp nmb-page nmb-titled">
 
-    <header class="bp-head">
+    <header class="bp-head nmb-head">
         <div class="bp-head-inner">
-            <label class="bp-head-search">
+            <label class="bp-head-search nmb-wide">
                 <span class="visually-hidden">Search business partners</span>
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
                      stroke-linecap="round" aria-hidden="true">
@@ -58,13 +58,17 @@
         </div>
     </header>
 
-    <div class="bp-body">
+    <div class="bp-body nmb-body">
 
         <section class="bp-hero">
-            <div>
+            <div class="bp-title nmb-name">
                 <div class="bp-kicker">Master data</div>
                 <h1>Business partners</h1>
                 <p>Customers, suppliers and the accounts they trade on &#8212; mirrored from SAP.</p>
+                @if (!isLoading)
+                {
+                    <span class="nmb-only bp-count">@Filtered.Count.ToString("N0") active</span>
+                }
             </div>
             <div class="bp-scopes" role="group" aria-label="Partner type">
                 @foreach (var (value, label) in Scopes)
@@ -107,7 +111,7 @@
             var rows = Filtered;
             var page = ClampPage(rows.Count);
 
-            <section class="bp-stats">
+            <section class="bp-stats nmb-wide">
                 <div class="bp-stat bp-stat-lead">
                     <div class="bp-stat-head"><span class="bp-stat-rule" aria-hidden="true"></span>Customers</div>
                     <div class="bp-stat-num">@CustomerCount.ToString("N0")</div>
@@ -137,7 +141,7 @@
                     <h2>Directory</h2>
                     <span class="bp-count">@rows.Count.ToString("N0") shown · @AllCount.ToString("N0") total</span>
                     <div class="bp-panel-tools">
-                        <button type="button" class="bp-tool @(showFilters ? "bp-tool-on" : "")"
+                        <button type="button" class="bp-tool nmb-wide @(showFilters ? "bp-tool-on" : "")"
                                 aria-expanded="@showFilters" @onclick="() => showFilters = !showFilters">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                  stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
@@ -160,9 +164,19 @@
                     </div>
                 </div>
 
-                @if (showFilters)
-                {
-                    <div class="bp-filters">
+                @* Folded behind the Filters button on a desktop, and in the sheet on a phone. *@
+                <NocturneFilterSheet Title="Filter partners" ApplyText="Show partners"
+                                     ActiveCount="ActiveFilterCount" OnClear="ClearFilters">
+                    <Lead>
+                        <div class="nfs-search">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg>
+                            <input class="nfs-search-input" type="search" placeholder="Code, name or email"
+                                   aria-label="Search by code, name or email" autocomplete="off" enterkeyhint="search"
+                                   @bind="searchTerm" @bind:event="oninput" />
+                        </div>
+                    </Lead>
+                    <ChildContent>
+                    <div class="bp-filters @(showFilters ? null : "is-shut")">
                         <label class="bp-field">
                             <span class="bp-label">Channel</span>
                             <NocturneSelect Class="nsel-block" Options="ChannelFilterOptions"
@@ -177,7 +191,7 @@
                         </label>
                         @if (ActiveFilterCount > 0)
                         {
-                            <div class="bp-field">
+                            <div class="bp-field nmb-wide">
                                 <span class="bp-label">&nbsp;</span>
                                 <button type="button" class="bp-btn bp-btn-quiet" @onclick="ClearFilters">
                                     Clear filters
@@ -185,7 +199,8 @@
                             </div>
                         }
                     </div>
-                }
+                    </ChildContent>
+                </NocturneFilterSheet>
 
                 @if (rows.Count == 0)
                 {
@@ -218,7 +233,7 @@
                 else
                 {
                     <div class="bp-scroll">
-                        <div class="bp-grid" role="table" aria-label="Business partners">
+                        <div class="bp-grid nmb-list" role="table" aria-label="Business partners">
                             <div class="bp-thead" role="row">
                                 <span role="columnheader">Code</span>
                                 <span role="columnheader">Name</span>
@@ -237,11 +252,16 @@
                                 var balance = partner.Balance ?? 0m;
                                 @* The row's click is a pointer convenience; the eye button
                                    beside it is the control keyboards and screen readers use. *@
-                                <div class="bp-row" role="row" @onclick="() => ViewCustomer(partner)">
-                                    <span class="bp-code" role="cell">@cardCode</span>
-                                    <span class="bp-name-cell" role="cell">
-                                        <span class="bp-avatar" aria-hidden="true">@Initials(partner.CardName)</span>
+                                <div class="bp-row nmb-row" role="row" @onclick="() => ViewCustomer(partner)">
+                                    <span class="bp-code nmb-ref" role="cell">
+                                        @cardCode@if (!string.IsNullOrWhiteSpace(partner.City))
+                                        {<span class="nmb-only"> · @partner.City</span>}
+                                    </span>
+                                    <span class="bp-name-cell nmb-title" role="cell">
+                                        <span class="bp-avatar nmb-wide" aria-hidden="true">@Initials(partner.CardName)</span>
                                         <span class="bp-name">@partner.CardName</span>
+                                        <button type="button" class="nmb-only nmb-cover" aria-label="Open @partner.CardName"
+                                                @onclick="() => ViewCustomer(partner)" @onclick:stopPropagation></button>
                                     </span>
                                     <span class="bp-cell-type" role="cell">
                                         <span class="bp-type @(IsCustomer(partner.CardType) ? "bp-type-customer" : "")">
@@ -265,9 +285,10 @@
                                     <span class="bp-ccy" role="cell">
                                         <span class="bp-rl">Currency</span>@(partner.Currency ?? "USD")
                                     </span>
-                                    <span class="bp-bal bp-num @BalanceClass(balance)" role="cell">
-                                        <span class="bp-rl">Balance</span>@FormatBalance(balance)
+                                    <span class="bp-bal bp-num nmb-figure @BalanceClass(balance)" role="cell">
+                                        <span class="bp-rl">Balance</span><span class="nmb-only">@($"{partner.Currency ?? "USD"}\u00a0")</span>@FormatBalance(balance)
                                     </span>
+                                    <span class="nmb-only nmb-when" role="cell">@BalanceMeaning(partner)</span>
                                     <span class="bp-cell-status" role="cell">
                                         <span class="bp-status @(partner.IsActive ? "" : "bp-status-off")">
                                             <span class="bp-dot" aria-hidden="true"></span>
@@ -301,8 +322,9 @@
                         </div>
                     </div>
 
-                    <div class="bp-foot">
-                        <label class="bp-per">
+                    <div class="bp-foot nmb-foot">
+                        <span class="nmb-only">@PageRange(page, rows.Count)</span>
+                        <label class="bp-per nmb-wide">
                             <span>Show</span>
                             <NocturneSelect Class="nsel-sm nsel-up" Options="PageSizeSelectOptions"
                                             @bind-Value="pageSize" OnChanged="ResetPage"
@@ -318,12 +340,12 @@
                             {
                                 if (slot is null)
                                 {
-                                    <span class="bp-gap" aria-hidden="true">…</span>
+                                    <span class="bp-gap nmb-wide" aria-hidden="true">…</span>
                                 }
                                 else
                                 {
                                     var number = slot.Value;
-                                    <button type="button" class="bp-page @(number == page ? "bp-page-on" : "")"
+                                    <button type="button" class="bp-page nmb-wide @(number == page ? "bp-page-on" : "")"
                                             aria-current="@(number == page ? "page" : null)"
                                             aria-label="Page @number" @onclick="() => GoToPage(number)">
                                         @number
@@ -353,13 +375,15 @@
     var cardCode = partner.CardCode ?? string.Empty;
     var balance = partner.Balance ?? 0m;
 
-    <div class="bp-overlay">
+    <div class="bp-overlay nmb-overlay">
         <div class="bp-scrim" @onclick="CloseDrawer"></div>
-        <aside class="bp-drawer" role="dialog" aria-modal="true" aria-label="@partner.CardName">
-            <div class="bp-drawer-head">
+        <aside class="bp-drawer nmb-drawer" role="dialog" aria-modal="true" aria-label="@partner.CardName">
+            <div class="bp-drawer-head nmb-drawer-head">
                 <div>
                     <h2>@partner.CardName</h2>
-                    <div class="bp-drawer-sub">@cardCode · @GetTypeLabel(partner.CardType)</div>
+                    <div class="bp-drawer-sub">
+                        @cardCode · @GetTypeLabel(partner.CardType)<span class="nmb-only"> · @(partner.IsActive ? "Active" : "Inactive")</span>
+                    </div>
                 </div>
                 <button type="button" class="bp-icon-btn" style="margin-left:auto" aria-label="Close"
                         @onclick="CloseDrawer">
@@ -370,10 +394,46 @@
                 </button>
             </div>
 
-            <div class="bp-drawer-body">
+            <div class="bp-drawer-body nmb-drawer-body">
+
+                @* On a phone the account opens on what it owes and how to reach it; the sections
+                   below carry the same facts on a desktop. *@
+                <section class="nmb-only bp-owes" aria-label="Balance">
+                    <p class="bp-owes-label">@BalanceHeading(partner)</p>
+                    <p class="bp-owes-sum">@(partner.Currency ?? "USD") @FormatBalance(balance)</p>
+                    <div class="bp-owes-acts">
+                        @if (PhoneLink(partner) is { } dial)
+                        {
+                            <a class="bp-btn bp-btn-quiet" href="@dial">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z"></path></svg>
+                                Call
+                            </a>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(partner.Email))
+                        {
+                            <a class="bp-btn bp-btn-quiet" href="mailto:@partner.Email">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4z"></path><path d="M4 7l8 6 8-6"></path></svg>
+                                Email
+                            </a>
+                        }
+                        <button type="button" class="bp-btn bp-btn-quiet" @onclick="() => NavigateToInvoices(cardCode)">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"></path><path d="M9 8h6M9 12h6"></path></svg>
+                            Invoices
+                        </button>
+                    </div>
+                </section>
 
                 <section class="bp-section">
                     <h3>Statement</h3>
+                    <div class="nmb-only">
+                        <div class="bp-periods" role="group" aria-label="Statement period">
+                            @foreach (var (label, from) in StatementPeriods)
+                            {
+                                <button type="button" aria-pressed="@(IsStatementPeriod(from) ? "true" : "false")"
+                                        @onclick="() => SetStatementPeriod(from)">@label</button>
+                            }
+                        </div>
+                    </div>
                     <div class="bp-stmt">
                         @* The label names the field by `for` rather than wrapping it: the date
                            field carries its own calendar button, and a wrapping label would
@@ -386,25 +446,32 @@
                             <label class="bp-label" for="bp-stmt-to">To</label>
                             <NocturneDateField Id="bp-stmt-to" @bind-Date="statementToDate" />
                         </div>
-                        <button type="button" class="bp-btn bp-btn-primary bp-btn-lg" disabled="@isGeneratingStatement"
-                                @onclick="() => GenerateStatement(cardCode)">
-                            @if (isGeneratingStatement)
+                        <div class="nmb-actionbar">
+                            @* The page's own notice is behind this drawer on a phone. *@
+                            @if (!string.IsNullOrEmpty(statementError))
                             {
-                                <span class="bp-spin" aria-hidden="true"></span>
-                                <span>Generating&#8230;</span>
+                                <p class="nmb-only bp-stmt-error" role="alert">@statementError</p>
                             }
-                            else
-                            {
-                                <span>Generate PDF</span>
-                            }
-                        </button>
+                            <button type="button" class="bp-btn bp-btn-primary bp-btn-lg nmb-cta" disabled="@isGeneratingStatement"
+                                    @onclick="() => GenerateStatement(cardCode)">
+                                @if (isGeneratingStatement)
+                                {
+                                    <span class="bp-spin" aria-hidden="true"></span>
+                                    <span>Generating&#8230;</span>
+                                }
+                                else
+                                {
+                                    <span>Generate PDF<span class="nmb-only"> statement</span></span>
+                                }
+                            </button>
+                        </div>
                     </div>
                 </section>
 
                 <section class="bp-section">
                     <h3>General</h3>
                     <div class="bp-dl">
-                        <div>
+                        <div class="nmb-wide">
                             <div class="bp-dt">Code</div>
                             <div class="bp-dd bp-dd-num">@cardCode</div>
                         </div>
@@ -412,11 +479,11 @@
                             <div class="bp-dt">Group code</div>
                             <div class="bp-dd">@Dash(partner.GroupCode)</div>
                         </div>
-                        <div>
+                        <div class="nmb-wide">
                             <div class="bp-dt">Type</div>
                             <div class="bp-dd">@GetTypeLabel(partner.CardType)</div>
                         </div>
-                        <div>
+                        <div class="nmb-wide">
                             <div class="bp-dt">Status</div>
                             <div class="bp-dd">
                                 <span class="bp-status @(partner.IsActive ? "" : "bp-status-off")">
@@ -486,7 +553,7 @@
                                               SiblingCards="@selectedSiblings" />
                 </AuthorizeView>
 
-                <section class="bp-section">
+                <section class="bp-section nmb-wide">
                     <h3>Financial</h3>
                     <div class="bp-dl">
                         <div>
@@ -502,7 +569,7 @@
 
             </div>
 
-            <div class="bp-drawer-foot">
+            <div class="bp-drawer-foot nmb-wide">
                 <button type="button" class="bp-btn bp-btn-quiet" @onclick="CloseDrawer">Close</button>
                 <button type="button" class="bp-btn bp-btn-primary bp-btn-lg" @onclick="() => NavigateToInvoices(cardCode)">
                     View invoices

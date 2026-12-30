@@ -3,7 +3,10 @@
    line over them — productive calls on a day — on its own scale at the right.
 
    A column with no value is a short tick in the faint tone, not a zero bar: a day nothing sold is
-   present and silent, and the line skips it rather than diving to the floor and back. *@
+   present and silent, and the line skips it rather than diving to the floor and back.
+
+   With OnPick a phone, which has no hover to read a tip with, gets a button over each column. The
+   page says what the picked one holds. *@
 
 <div class="vsp-cols-wrap">
     <div class="vsp-cols @(Axis ? "has-axis" : null) @(HasLine ? "has-line" : null) @(ShowValues ? "has-values" : null)"
@@ -23,9 +26,11 @@
                 }
             }
             <div class="vsp-col-row">
-                @foreach (var column in Columns)
+                @for (var position = 0; position < Columns.Count; position++)
                 {
-                    <div class="vsp-col" title="@column.Tip">
+                    var index = position;
+                    var column = Columns[index];
+                    <div class="vsp-col @(OnPick.HasDelegate && Picked == index ? "is-picked" : null)" title="@column.Tip">
                         @if (column.Value is { } value && value > 0)
                         {
                             <span class="vsp-col-bar @(column.Emphasis || !Emphasise ? "is-strong" : null)" style="height:@Percent(value, _max)%">
@@ -43,6 +48,11 @@
                                     <span class="vsp-col-value">@column.ValueText</span>
                                 }
                             </span>
+                        }
+                        @if (OnPick.HasDelegate)
+                        {
+                            <button type="button" class="nmb-only vsp-col-pick" tabindex="-1" aria-label="@column.Tip"
+                                    @onclick="() => OnPick.InvokeAsync(index)"></button>
                         }
                     </div>
                 }
@@ -90,6 +100,11 @@
 
     /// <summary>Below this the chart scrolls sideways rather than squeezing a month into a phone.</summary>
     [Parameter] public string MinWidth { get; set; } = "0";
+
+    /// <summary>The column a phone's readout is on. Marked only when there is an <see cref="OnPick"/>.</summary>
+    [Parameter] public int? Picked { get; set; }
+
+    [Parameter] public EventCallback<int> OnPick { get; set; }
 
     private decimal _max = 1;
     private decimal _lineMax = 1;

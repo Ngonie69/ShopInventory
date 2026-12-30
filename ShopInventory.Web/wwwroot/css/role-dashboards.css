@@ -377,4 +377,59 @@
     .dsh-front .nmb-actionbar:has(> :nth-child(2)) svg {
         display: none;
     }
+
+    /* The flow strip, stacked: production, dispatch, then where it went two to a line. */
+    .dsh-front .rdb-flow {
+        gap: 8px;
+        padding: 0;
+        border: 0;
+        background: none;
+    }
+
+    .dsh-front .rdb-flow > :is(.rdb-node, .rdb-exits) {
+        flex: 1 1 100%;
+    }
+
+    .dsh-front .rdb-node {
+        gap: 4px;
+        padding: 12px 14px;
+        background: var(--dsh-surface);
+    }
+
+    .dsh-front .rdb-node-you {
+        background: rgba(var(--dsh-accent-rgb), .12);
+    }
+
+    .dsh-front .rdb-node-kicker {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .dsh-front .rdb-code {
+        font-size: 12px;
+    }
+
+    .dsh-front .rdb-node-num {
+        font-size: 24px;
+    }
+
+    .dsh-front .rdb-exits {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .dsh-front .rdb-exits > .dsh-state {
+        grid-column: 1 / -1;
+    }
+
+    .dsh-front .rdb-exits .rdb-node {
+        gap: 2px;
+        padding: 10px 14px;
+    }
+
+    .dsh-front .rdb-holding {
+        gap: 14px;
+        padding: 4px 14px 14px;
+    }
 }

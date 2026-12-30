@@ -2169,3 +2169,682 @@
     outline-offset: 2px;
     border-radius: 2px;
 }
+
+/* ==========================================================================
+   On a phone
+
+   For the user list, which has opted in with nmb-page, and its dialogs with
+   nmb-overlay. /sap-users wears this sheet too and has not. The shared pieces are in
+   nocturne-mobile.css (nmb-, nfs-, nmt-); this is what the page needs beside them.
+   ========================================================================== */
+
+@media (max-width: 699.98px) {
+
+    html body .kf-container > .um-page.nmb-page {
+        gap: 12px;
+        padding-top: 0 !important;
+        padding-bottom: 24px !important;
+        /* app.css paints every page wrapper slate in the dark theme. */
+        background: var(--um-bg) !important;
+    }
+
+    .um-page.nmb-page .um-header {
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .um-page.nmb-page .um-title {
+        margin: 0;
+        font-size: 22px;
+        font-weight: 600;
+        line-height: 1.3;
+        letter-spacing: -.01em;
+    }
+
+    /* More first, so its menu opens towards the middle, and the main action at the edge. */
+    .um-page.nmb-page .um-header-actions {
+        flex: none;
+        flex-wrap: nowrap;
+        gap: 8px;
+        width: auto;
+        margin-left: auto;
+    }
+
+    .um-page.nmb-page .um-header-actions > .um-btn {
+        flex: none;
+        height: 44px;
+        padding: 0 14px;
+    }
+
+    .um-page.nmb-page .um-tabs {
+        display: grid;
+        grid-template-columns: repeat(3, auto);
+        gap: 6px;
+        border: 0;
+        overflow: visible;
+    }
+
+    /* A POD operator has the one. */
+    .um-page.nmb-page .um-tabs:not(:has(> :nth-child(2))) {
+        display: none;
+    }
+
+    .um-page.nmb-page .um-tab {
+        justify-content: center;
+        height: 44px;
+        padding: 0 8px;
+        border: 1px solid var(--um-field-edge);
+        border-radius: var(--um-r-md);
+        background: var(--um-surface);
+        color: var(--um-mute);
+        font-size: 14px;
+        font-weight: 500;
+    }
+
+    .um-page.nmb-page .um-tab.active {
+        border-color: var(--um-accent);
+        background: rgba(var(--um-accent-rgb), .13);
+        color: var(--um-accent-text);
+    }
+
+    .um-page.nmb-page .um-tab.active::after,
+    .um-page.nmb-page .um-tab > i {
+        display: none;
+    }
+
+    .um-page.nmb-page .um-tab .um-tab-count.um-tab-count {
+        padding: 0;
+        background: none;
+        color: inherit;
+        font-size: 14px;
+    }
+
+    /* ── Filter sheet ────────────────────────────────────────────────── */
+
+    .um-page.nmb-page .um-filter-bar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+    }
+
+    .um-page.nmb-page .um-filter-bar .um-dd {
+        display: block;
+        flex: none;
+    }
+
+    .um-page.nmb-page .um-dd-btn {
+        min-height: 46px;
+        border: 1px solid var(--um-field-edge);
+        border-radius: var(--um-r-md);
+        font-size: 16px;
+    }
+
+    .um-page.nmb-page .um-dd-catch {
+        display: none;
+    }
+
+    /* In the sheet the menu stands under its button, and the sheet scrolls. */
+    .um-page.nmb-page .um-dd .um-dd-menu {
+        position: static;
+        width: 100%;
+        max-width: none;
+        max-height: none;
+        margin-top: 6px;
+        box-shadow: none;
+    }
+
+    .um-page.nmb-page .um-dd-caption {
+        display: none;
+    }
+
+    .um-page.nmb-page .um-dd-item {
+        min-height: 44px;
+        font-size: 15px;
+    }
+
+    /* ── The list ────────────────────────────────────────────────────── */
+
+    .um-page.nmb-page .um-user-list {
+        background: var(--um-surface);
+        overflow: hidden;
+    }
+
+    .um-page.nmb-page .um-user-card {
+        position: relative;
+        display: block;
+        padding: 0;
+    }
+
+    .um-page.nmb-page .nmb-only.um-user-open {
+        position: absolute;
+        inset: 0;
+        display: block;
+        width: 100%;
+        height: 100%;
+        padding: 0;
+        border: 0;
+        background: transparent;
+    }
+
+    .um-page.nmb-page .nmb-only.um-user-open:active {
+        background: var(--um-press);
+    }
+
+    .um-page.nmb-page .nmb-only.um-user-open:focus-visible {
+        outline-offset: -2px;
+    }
+
+    .um-page.nmb-page .um-user-main {
+        display: grid;
+        grid-template-columns: 36px minmax(0, 1fr) auto;
+        grid-template-areas:
+            "face name state"
+            "face role seen";
+        gap: 1px 12px;
+        padding: 11px 14px;
+        pointer-events: none;
+    }
+
+    /* The row fades and not the card, which holds the sheet as well. */
+    .um-page.nmb-page .um-user-card.inactive {
+        opacity: 1;
+    }
+
+    .um-page.nmb-page .um-user-card.inactive > .um-user-main > :is(.um-avatar, .um-user-info) {
+        opacity: .7;
+    }
+
+    .um-page.nmb-page .um-user-info {
+        display: contents;
+    }
+
+    .um-page.nmb-page .um-avatar {
+        grid-area: face;
+        align-self: center;
+        width: 36px;
+        height: 36px;
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+    .um-page.nmb-page .um-user-name {
+        grid-area: name;
+        color: var(--um-ink);
+        font-size: 15px;
+        font-weight: 600;
+        line-height: 20px;
+    }
+
+    .um-page.nmb-page .nmb-only.um-user-role {
+        grid-area: role;
+        overflow: hidden;
+        color: var(--um-mute-2);
+        font-size: 13px;
+        line-height: 20px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .um-page.nmb-page .nmb-only.um-user-state {
+        grid-area: state;
+        display: inline-flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 6px;
+        color: var(--um-fam);
+        font-size: 13px;
+        font-weight: 500;
+        line-height: 20px;
+    }
+
+    .um-page.nmb-page .nmb-only.um-user-state::before {
+        content: "";
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: currentColor;
+    }
+
+    .um-page.nmb-page .um-user-login {
+        grid-area: seen;
+        align-items: flex-end;
+    }
+
+    .um-page.nmb-page .um-login-time {
+        color: var(--um-mute-2);
+        font-size: 13px;
+        line-height: 20px;
+    }
+
+    /* ── What can be done with one of them ───────────────────────────── */
+
+    .um-page.nmb-page .nmb-only.um-sheet-scrim {
+        position: fixed;
+        inset: 0;
+        z-index: 9998;
+        display: block;
+        background: var(--um-scrim);
+    }
+
+    .um-page.nmb-page .um-action-more .um-dropdown-menu {
+        position: fixed;
+        inset: auto 0 0;
+        z-index: 9999;
+        gap: 0;
+        max-height: calc(100vh - var(--kf-topbar-h, 54px) - 12px);
+        max-height: calc(100dvh - var(--kf-topbar-h, 54px) - 12px);
+        padding: 0 0 calc(10px + env(safe-area-inset-bottom));
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        border: 0;
+        border-radius: var(--um-r-lg) var(--um-r-lg) 0 0;
+        animation: um-rise .18s ease-out;
+    }
+
+    .um-page.nmb-page .nmb-only.um-sheet-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 4px;
+        padding: 12px 6px 10px 16px;
+        border-bottom: 1px solid var(--um-divider);
+    }
+
+    .um-page.nmb-page .nmb-only.um-sheet-head > div {
+        min-width: 0;
+    }
+
+    .um-page.nmb-page .nmb-only.um-sheet-head :is(strong, span) {
+        display: block;
+        overflow-wrap: anywhere;
+    }
+
+    .um-page.nmb-page .nmb-only.um-sheet-head strong {
+        color: var(--um-ink);
+        font-size: 17px;
+        font-weight: 600;
+        line-height: 24px;
+    }
+
+    .um-page.nmb-page .nmb-only.um-sheet-head span {
+        color: var(--um-mute-2);
+        font-size: 13px;
+        line-height: 18px;
+    }
+
+    .um-page.nmb-page .um-sheet-close {
+        flex: none;
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        margin-top: -6px;
+        padding: 0;
+        border: 0;
+        border-radius: var(--um-r-md);
+        background: transparent;
+        color: var(--um-ink-2);
+    }
+
+    .um-page.nmb-page .um-sheet-close svg {
+        width: 20px;
+        height: 20px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+    }
+
+    .um-page.nmb-page .um-dropdown-menu .um-dropdown-item {
+        display: flex;
+        justify-content: flex-start;
+        gap: 14px;
+        min-height: 48px;
+        padding: 0 16px;
+        border-radius: 0;
+        color: var(--um-ink);
+        font-size: 16px;
+    }
+
+    .um-page.nmb-page .um-dropdown-menu .um-dropdown-item > i {
+        width: 18px;
+        color: var(--um-mute-2) !important;
+        font-size: 16px;
+        text-align: center;
+    }
+
+    .um-page.nmb-page .um-dropdown-menu .um-dropdown-danger {
+        color: var(--um-fam-bad);
+    }
+
+    .um-page.nmb-page .um-dropdown-menu .um-dropdown-success {
+        color: var(--um-fam-good);
+    }
+
+    .um-page.nmb-page .um-dropdown-menu :is(.um-dropdown-danger, .um-dropdown-success, .um-dropdown-unlock) > i {
+        color: inherit !important;
+    }
+
+    /* What a locked account is opened for. */
+    .um-page.nmb-page .um-dropdown-menu .um-dropdown-unlock {
+        justify-content: center;
+        width: auto;
+        margin: 8px 16px 4px;
+        border-radius: var(--um-r-md);
+        background: var(--um-box);
+        color: var(--um-on-box);
+        font-weight: 600;
+    }
+
+    .um-page.nmb-page .um-dropdown-divider {
+        margin: 4px 16px;
+    }
+
+    /* ── Pager ───────────────────────────────────────────────────────── */
+
+    .um-page.nmb-page .um-pagination {
+        flex-wrap: nowrap;
+        color: var(--um-mute);
+        font-size: 13px;
+    }
+
+    .um-page.nmb-page .um-page-buttons {
+        flex-wrap: nowrap;
+        gap: 8px;
+    }
+
+    .um-page.nmb-page .um-page-step {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        min-width: 44px;
+        height: 44px;
+        padding: 0;
+        border-color: var(--um-field-edge);
+        background: var(--um-surface);
+        color: var(--um-ink-2);
+        font-size: 14px;
+    }
+
+    /* ── Permissions and security ────────────────────────────────────── */
+
+    .um-page.nmb-page .um-section-card[style] {
+        margin-top: 0 !important;
+    }
+
+    .um-page.nmb-page .um-section-header {
+        padding: 14px;
+    }
+
+    .um-page.nmb-page .um-section-header h3 {
+        font-size: 16px;
+        font-weight: 600;
+    }
+
+    .um-page.nmb-page .um-perm-summary {
+        min-height: 48px;
+        padding: 6px 14px;
+        font-size: 15px;
+    }
+
+    .um-page.nmb-page .um-perm-count {
+        font-size: 13px;
+    }
+
+    .um-page.nmb-page .um-perm-list {
+        padding: 0 14px 10px;
+    }
+
+    .um-page.nmb-page .um-perm-name {
+        order: -1;
+        color: var(--um-ink);
+        font-size: 14px;
+        font-weight: 500;
+    }
+
+    .um-page.nmb-page :is(.um-perm-code, .um-perm-desc, .um-role-desc) {
+        font-size: 13px;
+        color: var(--um-mute-2);
+    }
+
+    .um-page.nmb-page .um-perm-code {
+        order: 1;
+        font-size: 12px;
+    }
+
+    .um-page.nmb-page .um-role-grid {
+        gap: 0;
+        padding: 0 14px;
+    }
+
+    .um-page.nmb-page .um-role-card {
+        gap: 6px;
+        padding: 12px 0;
+        border: 0;
+        border-top: 1px solid var(--um-rule);
+        border-radius: 0;
+    }
+
+    .um-page.nmb-page .um-role-card:first-child {
+        border-top: 0;
+    }
+
+    .um-page.nmb-page .um-badge {
+        font-size: 12px;
+        letter-spacing: 0;
+    }
+
+    .um-page.nmb-page .um-stats-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .um-page.nmb-page .um-stat-card {
+        padding: 10px 12px;
+    }
+
+    .um-page.nmb-page .um-stat-value {
+        font-size: 22px;
+        font-weight: 600;
+    }
+
+    .um-page.nmb-page .um-stat-label {
+        font-size: 12px;
+        line-height: 16px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .um-page.nmb-page .um-section-card .um-empty {
+        border: 0;
+    }
+
+    .um-page.nmb-page .um-event-list {
+        padding: 0 14px;
+    }
+
+    .um-page.nmb-page .um-event-item {
+        display: grid;
+        grid-template-columns: 26px minmax(0, 1fr);
+        gap: 0 12px;
+        padding: 12px 0;
+    }
+
+    .um-page.nmb-page .um-event-user {
+        color: var(--um-ink);
+        font-size: 15px;
+        font-weight: 500;
+    }
+
+    .um-page.nmb-page .um-event-desc {
+        color: var(--um-mute);
+        font-size: 14px;
+        white-space: normal;
+    }
+
+    .um-page.nmb-page .um-event-time {
+        grid-column: 2;
+        color: var(--um-mute-2);
+        font-size: 13px;
+    }
+
+    /* ── Dialogs ─────────────────────────────────────────────────────── */
+
+    .um-overlay.nmb-overlay {
+        padding: 16px;
+    }
+
+    /* A form is the full screen; a question is a card in the middle of it. */
+    .um-overlay.nmb-overlay:has(> .nmb-drawer) {
+        padding: 0;
+        overflow: hidden;
+    }
+
+    .um-overlay.nmb-overlay > .um-modal.nmb-drawer {
+        margin: 0;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+    }
+
+    .um-overlay.nmb-overlay .um-modal-header {
+        gap: 8px;
+        padding: 4px 4px 4px 16px;
+    }
+
+    .um-overlay.nmb-overlay .um-modal-header h2 {
+        font-size: 17px !important;
+        font-weight: 600;
+    }
+
+    .um-overlay.nmb-overlay .um-modal-close {
+        width: 44px;
+        height: 44px;
+        font-size: 16px;
+    }
+
+    .um-overlay.nmb-overlay .um-modal-body {
+        gap: 16px;
+        padding: 16px;
+        font-size: 15px;
+    }
+
+    .um-overlay.nmb-overlay > .nmb-drawer .um-modal-body {
+        max-height: none !important;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    .um-overlay.nmb-overlay .um-modal-footer {
+        gap: 10px;
+        padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+        background: var(--um-surface);
+    }
+
+    .um-overlay.nmb-overlay > .um-modal:not(.nmb-drawer) .um-modal-footer {
+        border-radius: 0 0 var(--um-r-lg) var(--um-r-lg);
+    }
+
+    .um-overlay.nmb-overlay .um-form-grid {
+        gap: 16px;
+    }
+
+    .um-overlay.nmb-overlay .um-form-field > label:first-child {
+        font-size: 14px;
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--um-mute);
+    }
+
+    .um-overlay.nmb-overlay .um-input {
+        min-height: 46px;
+        border-color: var(--um-field-edge);
+    }
+
+    .um-overlay.nmb-overlay :is(.um-form-hint, .validation-message, .um-delete-warning, .um-perm-check-desc, .um-checklist-hint) {
+        font-size: 13px;
+        line-height: 1.45;
+    }
+
+    .um-overlay.nmb-overlay .um-toggle {
+        min-height: 44px;
+    }
+
+    .um-overlay.nmb-overlay .um-toggle-slider {
+        width: 44px;
+        height: 26px;
+    }
+
+    .um-overlay.nmb-overlay .um-toggle-slider::after {
+        top: 3px;
+        left: 3px;
+        width: 20px;
+        height: 20px;
+    }
+
+    .um-overlay.nmb-overlay .um-toggle input:checked + .um-toggle-slider::after {
+        transform: translateX(18px);
+    }
+
+    .um-overlay.nmb-overlay .um-toggle-label {
+        font-size: 15px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    /* Nothing else says that it opens. */
+    .um-overlay.nmb-overlay select.um-input {
+        padding-right: 36px;
+        background-image: var(--um-caret);
+        background-repeat: no-repeat;
+        background-position: right 14px center;
+        background-size: 11px auto;
+    }
+
+    .um-overlay.nmb-overlay :is(.um-checklist-item, .um-customer-item, .um-perm-check) {
+        align-items: center;
+        gap: 12px;
+        min-height: 44px;
+    }
+
+    .um-overlay.nmb-overlay :is(.um-checklist-item, .um-perm-check, .um-customer-item) input[type="checkbox"] {
+        flex: none;
+        width: 22px;
+        height: 22px;
+        margin: 0;
+    }
+
+    .um-overlay.nmb-overlay :is(.um-checklist-label, .um-customer-name, .um-customer-code) {
+        font-size: 14px;
+    }
+
+    .um-overlay.nmb-overlay .um-perm-check-name {
+        display: block;
+        color: var(--um-ink);
+        font-size: 15px;
+    }
+
+    .um-overlay.nmb-overlay .um-perm-modal-header {
+        font-size: 15px;
+        color: var(--um-ink);
+    }
+
+    .um-overlay.nmb-overlay .um-btn-link {
+        min-height: 40px;
+        padding: 0 8px;
+        font-size: 14px;
+    }
+
+    .um-overlay.nmb-overlay :is(.um-chip, .um-customer-tag) {
+        padding: 0 2px 0 12px;
+        font-size: 13px;
+    }
+
+    .um-overlay.nmb-overlay :is(.um-chip-remove, .um-customer-tag-remove) {
+        width: 40px;
+        height: 40px;
+        font-size: 16px;
+    }
+}

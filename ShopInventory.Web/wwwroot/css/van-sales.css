@@ -7861,8 +7861,8 @@
     }
 
     /* Clear of the pinned action. */
-    .vs.nmb-page:has(.nmb-actionbar) {
-        padding-bottom: 92px;
+    html body .kf-container > .vs.nmb-page:has(.nmb-actionbar) {
+        padding-bottom: 92px !important;
     }
 
     .vs.nmb-page .vs-head {
@@ -8414,6 +8414,538 @@
     /* Nothing was read for the day, and it says so: no row of dashes under it. */
     .vs.vsf.nmb-page .vsf-day-silent > :not(:first-child) {
         display: none;
+    }
+}
+
+/* Van sales performance on a phone. The period and filters are a sheet, the tables are
+   lists, and the daily chart is read a day at a time, since there is no hover to read
+   it with. */
+
+/* The button that says the period is the filter sheet's Lead, so it is not drawn above
+   a phone; the readout and the span under the chart are nmb-only. */
+@media (max-width: 699.98px) {
+
+    .vs.vsp.nmb-page .nmb-actionbar > .vs-btn {
+        width: 100%;
+        min-height: 48px;
+        justify-content: center;
+    }
+
+    .vs.vsp.nmb-page .vsp-period {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 44px;
+        padding: 0 12px;
+        border: 1px solid var(--noct-field-edge);
+        border-radius: var(--noct-r-md);
+        background: var(--noct-surface);
+        color: var(--noct-ink-2);
+        font-size: 14px;
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+
+    .vs.vsp.nmb-page :is(.vsp-period, .vsp-day, .vsp-caveats-open) svg {
+        flex: none;
+        width: 18px;
+        height: 18px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    /* The bar is a card on the page; in the sheet it is the sheet's own content, and
+       the sheet has its own button to run the report. */
+    .vs.vsp.nmb-page .nfs .vrb {
+        padding: 0;
+        border: 0;
+        background: none;
+        box-shadow: none;
+    }
+
+    .vs.vsp.nmb-page .nfs .vrb-run {
+        display: none;
+    }
+
+    .vs.vsp.nmb-page .nfs .vrb-seg {
+        flex-wrap: wrap;
+    }
+
+    .vs.vsp.nmb-page .nfs .vrb-filters {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .vs.vsp.nmb-page .nfs .vrb-filters > * {
+        flex: none;
+        width: 100%;
+        max-width: none;
+    }
+
+    /* A calendar opens in the sheet, under its own date, which takes the width it needs. */
+    .vs.vsp.nmb-page .nfs .vrb-dates:has(.ndf-pop) {
+        flex-wrap: wrap;
+    }
+
+    .vs.vsp.nmb-page .nfs .vrb-dates:has(.ndf-pop) > .ndf {
+        flex: 1 0 100%;
+    }
+
+    .vs.vsp.nmb-page .nfs .vrb-dates:has(.ndf-pop) > .vrb-to {
+        display: none;
+    }
+
+    .vs.vsp.nmb-page .vsp-kpis {
+        margin: 12px 0 0;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        overflow: visible;
+    }
+
+    .vs.vsp.nmb-page .vsp-kpis > .vsp-kpi.vsp-kpi {
+        grid-column: auto;
+        gap: 0;
+        border: 1px solid var(--vs-rule);
+        border-radius: 10px;
+    }
+
+    .vs.vsp.nmb-page .vsp-kpis:not(.is-all) > .vsp-kpi:nth-child(n + 5) {
+        display: none;
+    }
+
+    /* Seven figures leave the last one alone on its line. */
+    .vs.vsp.nmb-page .vsp-kpis.is-all > .vsp-kpi:last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+    }
+
+    .vs.vsp.nmb-page .vsp-kpi-label {
+        order: -1;
+        font-size: 13px;
+        line-height: 18px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .vs.vsp.nmb-page .vsp-kpi-value {
+        font-size: 18px;
+        font-weight: 600;
+        line-height: 26px;
+        letter-spacing: -.01em;
+    }
+
+    .vs.vsp.nmb-page .vsp-kpi-sub {
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--vs-mute-2);
+    }
+
+    .vs.vsp.nmb-page .vsp-kpi .vsp-spark {
+        display: none;
+    }
+
+    .vs.vsp.nmb-page .vsp-more {
+        width: 100%;
+        margin: 8px 0 0;
+        justify-content: center;
+        font-size: 14px;
+    }
+
+    .vs.vsp.nmb-page .vsp-caveats {
+        margin: 12px 0 0;
+        padding: 0 14px;
+    }
+
+    .vs.vsp.nmb-page .vsp-caveats-open {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        width: 100%;
+        min-height: 44px;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--vs-flag);
+        font: 500 14px/20px 'Inter', system-ui, sans-serif;
+        text-align: left;
+    }
+
+    .vs.vsp.nmb-page .vsp-caveats.is-open .vsp-caveats-open svg {
+        transform: rotate(180deg);
+    }
+
+    .vs.vsp.nmb-page .vsp-caveats:not(.is-open) .vsp-caveats-list {
+        display: none;
+    }
+
+    .vs.vsp.nmb-page .vsp-caveats-list {
+        padding-bottom: 12px;
+        font-size: 14px;
+    }
+
+    .vs.vsp.nmb-page .vsp-toolbar {
+        gap: 10px;
+        margin: 14px 0 12px;
+        padding: 0;
+        border: 0;
+    }
+
+    .vs.vsp.nmb-page .vsp-toolbar .vsp-sections {
+        width: 100%;
+    }
+
+    .vs.vsp.nmb-page .vsp-sections > .vs-chip {
+        padding: 0 14px;
+        border: 1px solid var(--vs-rule);
+        border-radius: 999px;
+        font-weight: 500;
+    }
+
+    .vs.vsp.nmb-page .vsp-sections > .vs-chip:not(.vs-chip-info) {
+        background: var(--vs-surface);
+        color: var(--vs-ink-2);
+    }
+
+    .vs.vsp.nmb-page .vsp-sections > .vs-chip-info {
+        border-color: var(--vs-accent);
+        background: rgba(var(--vs-accent-rgb), .13);
+        color: var(--vs-accent-text);
+    }
+
+    .vs.vsp.nmb-page .vsp-section-count {
+        font-size: 12px;
+        color: inherit;
+        opacity: .8;
+    }
+
+    .vs.vsp.nmb-page .vsp-currency {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .vs.vsp.nmb-page .vsp-currency-label {
+        font-size: 14px;
+    }
+
+    .vs.vsp.nmb-page .vsp-currency-btn {
+        min-width: 64px;
+        height: 40px;
+        min-height: 40px;
+        font-size: 14px;
+    }
+
+    /* ── Charts ──────────────────────────────────────────────────────── */
+
+    .vs.vsp.nmb-page .vsp-chart-grid {
+        gap: 12px;
+        margin: 0 0 12px;
+    }
+
+    .vs.vsp.nmb-page .vsp-card {
+        gap: 10px;
+        padding: 12px 14px;
+    }
+
+    .vs.vsp.nmb-page .vsp-card-title {
+        font-size: 15px;
+        font-weight: 600;
+    }
+
+    .vs.vsp.nmb-page :is(.vsp-card-caption, .vsp-chart-empty, .vsp-chart-note, .vsp-headline-label, .vsp-legend) {
+        font-size: 13px;
+        color: var(--vs-mute-2);
+    }
+
+    .vs.vsp.nmb-page .vsp-card-link {
+        min-height: 44px;
+        margin: -8px 0;
+        font-size: 14px;
+    }
+
+    /* The month in the width there is, the line of calls left to the readout. */
+    .vs.vsp.nmb-page .vsp-daily :is(.vsp-legend, .vsp-tick, .vsp-line, .vsp-dot, .vsp-col-labels, .vsp-card-caption) {
+        display: none;
+    }
+
+    .vs.vsp.nmb-page .vsp-daily .vsp-cols-wrap {
+        padding: 0;
+        overflow: visible;
+    }
+
+    .vs.vsp.nmb-page .vsp-daily .vsp-cols {
+        min-width: 0 !important;
+    }
+
+    .vs.vsp.nmb-page .vsp-daily .vsp-plot {
+        height: 104px;
+        margin: 0;
+        border-bottom: 1px solid var(--vs-divider);
+    }
+
+    .vs.vsp.nmb-page .vsp-daily .vsp-col {
+        position: relative;
+    }
+
+    .vs.vsp.nmb-page .vsp-daily .vsp-col-bar {
+        max-width: 14px;
+        background: rgba(var(--vs-accent-rgb), .5);
+    }
+
+    .vs.vsp.nmb-page .vsp-daily .vsp-col-bar.is-silent {
+        min-height: 0;
+        height: 0 !important;
+    }
+
+    .vs.vsp.nmb-page .vsp-daily .is-picked .vsp-col-bar {
+        background: var(--vs-accent);
+    }
+
+    .vs.vsp.nmb-page .vsp-daily .vsp-col-pick {
+        position: absolute;
+        inset: 0;
+        display: block;
+        width: 100%;
+        min-height: 0;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+    }
+
+    /* A day nothing sold has no bar to darken, so the readout's day is marked under it. */
+    .vs.vsp.nmb-page .vsp-daily .is-picked::after {
+        content: "";
+        position: absolute;
+        right: 0;
+        bottom: -3px;
+        left: 0;
+        width: 6px;
+        height: 6px;
+        margin: 0 auto;
+        border-radius: 50%;
+        background: var(--vs-accent);
+    }
+
+    .vs.vsp.nmb-page .vsp-day {
+        display: flex;
+        align-items: center;
+        margin: -4px -10px 0;
+    }
+
+    .vs.vsp.nmb-page .vsp-day > button {
+        flex: none;
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--vs-ink-2);
+    }
+
+    .vs.vsp.nmb-page .vsp-day > button:disabled {
+        opacity: .35;
+    }
+
+    .vs.vsp.nmb-page .vsp-day > p {
+        flex: 1;
+        margin: 0;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .vs.vsp.nmb-page .vsp-day strong {
+        display: block;
+        font-size: 18px;
+        font-weight: 600;
+        line-height: 24px;
+        color: var(--vs-ink);
+    }
+
+    .vs.vsp.nmb-page .vsp-day span {
+        display: block;
+        font-size: 13px;
+        line-height: 18px;
+        color: var(--vs-mute-2);
+    }
+
+    .vs.vsp.nmb-page .vsp-span {
+        display: flex;
+        justify-content: space-between;
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--vs-mute-2);
+    }
+
+    .vs.vsp.nmb-page .vsp-cols:not(.has-axis) :is(.vsp-col-value, .vsp-col-labels) {
+        font-size: 12px;
+    }
+
+    /* "50 to 100" is wider than its column. */
+    .vs.vsp.nmb-page .vsp-cols:not(.has-axis) {
+        min-width: 0 !important;
+    }
+
+    .vs.vsp.nmb-page .vsp-cols:not(.has-axis) .vsp-col-labels > span {
+        line-height: 1.25;
+        white-space: normal;
+    }
+
+    /* The day it opens on is the best day, and says so. */
+    .vs.vsp.nmb-page .vsp-daily .vsp-headline > :first-child {
+        display: none;
+    }
+
+    /* A name on a line of its own, then the bar with its figures beside it. */
+    .vs.vsp.nmb-page .vsp-bars {
+        gap: 12px;
+    }
+
+    .vs.vsp.nmb-page .vsp-bar-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 2px 10px;
+    }
+
+    .vs.vsp.nmb-page .vsp-bar-row.vsp-bar-heads {
+        display: none;
+    }
+
+    .vs.vsp.nmb-page .vsp-bar-rank {
+        min-width: 16px;
+        font-size: 13px;
+    }
+
+    .vs.vsp.nmb-page .vsp-bar-name {
+        flex: 1 1 0;
+        flex-direction: row;
+        gap: 6px;
+        min-width: 0;
+    }
+
+    .vs.vsp.nmb-page .vsp-bar-label {
+        font-size: 14px;
+    }
+
+    .vs.vsp.nmb-page .vsp-bar-sub {
+        display: none;
+    }
+
+    .vs.vsp.nmb-page .vsp-bar-measure {
+        display: contents;
+    }
+
+    .vs.vsp.nmb-page .vsp-bar-value {
+        flex: none;
+        font-size: 14px;
+        font-weight: 500;
+        color: var(--vs-ink);
+        text-align: right;
+    }
+
+    .vs.vsp.nmb-page .vsp-bar-track {
+        order: 1;
+        flex: 1 0 100%;
+    }
+
+    .vs.vsp.nmb-page .vsp-bar-extra {
+        order: 2;
+        display: inline;
+        width: auto;
+        font-size: 13px;
+        text-align: left;
+        color: var(--vs-mute-2);
+    }
+
+    .vs.vsp.nmb-page .vsp-bar-extra.is-low {
+        color: var(--vs-warn);
+    }
+
+    .vs.vsp.nmb-page .vsp-bar-extra::before {
+        content: attr(data-label) " ";
+        color: var(--vs-mute-2);
+    }
+
+    .vs.vsp.nmb-page .vsp-price-name {
+        font-size: 14px;
+    }
+
+    .vs.vsp.nmb-page :is(.vsp-price-spread, .vsp-price-scale, .vsp-price-sub) {
+        font-size: 13px;
+    }
+
+    /* ── Tables ──────────────────────────────────────────────────────── */
+
+    .vs.vsp.nmb-page .vsp-heading {
+        margin: 16px 0 6px;
+        font-size: 16px;
+        font-weight: 600;
+        letter-spacing: 0;
+    }
+
+    .vs.vsp.nmb-page .vsp-note {
+        margin-bottom: 10px;
+        font-size: 14px;
+    }
+
+    .vs.vsp.nmb-page .vsp-stats {
+        gap: 12px 24px;
+    }
+
+    .vs.vsp.nmb-page .vsp-stat-label {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .vs.vsp.nmb-page .vs-table :is(.vsp-sub, .vs-chip) {
+        font-size: 12px;
+    }
+
+    /* The whole line of the name, for a finger. */
+    .vs.vsp.nmb-page .vs-table .vrb-link {
+        display: inline-block;
+        margin: -12px 0;
+        padding: 12px 0;
+    }
+
+    .vs.vsp.nmb-page .vs-table .vsp-inline-chip {
+        margin-left: 0;
+    }
+
+    .vs.vsp.nmb-page .vs-table .vsp-money {
+        display: block;
+    }
+
+    .vs.vsp.nmb-page .vs-table .vs-meter {
+        display: none;
+    }
+
+    /* Profit is a line of its own at the end: the figure, its margin and what it was measured on. */
+    .vs.vsp.nmb-page .vs-table.nmb-figures.nmb-list > tbody > tr > .gpx-list.nmb-kv.nmb-kv {
+        grid-column: 1 / -1;
+        order: 1;
+    }
+
+    .vs.vsp.nmb-page .vs-table .gpx-list .gpx-line {
+        white-space: normal;
+    }
+
+    .vs.vsp.nmb-page .vs-table .gpx-list :is(.gpx-tag, .gpx-sub, .gpx-none) {
+        font-size: 12px;
+    }
+
+    .vs.vsp.nmb-page .vs-table .gpx-list .gpx-sub {
+        flex-basis: auto;
     }
 }
 

@@ -1042,7 +1042,7 @@
     }
 
     /* Three figures to a row of two: the one the row is about takes a line. */
-    .dsh-front .nmb-stats > :first-child:nth-last-child(3) {
+    .dsh-front .nmb-stats > :is(:first-child:nth-last-child(3), :only-child) {
         grid-column: 1 / -1;
     }
 
@@ -1055,7 +1055,12 @@
         gap: 12px;
     }
 
+    .dsh-front .dsh-panel-head {
+        flex-wrap: nowrap;
+    }
+
     .dsh-front .dsh-panel-head h2 {
+        min-width: 0;
         font-size: 16px;
     }
 
@@ -1079,10 +1084,15 @@
     /* The second figure reads on from the first rather than facing it. */
     .dsh-front .dsh-stat-money {
         display: flex;
+        flex-wrap: wrap;
         align-items: baseline;
-        gap: 5px;
+        gap: 0 5px;
         margin: 0;
         text-align: left;
+    }
+
+    .dsh-front .dsh-stat-money strong {
+        white-space: nowrap;
     }
 
     .dsh-front .dsh-stat-money span {
@@ -1108,5 +1118,103 @@
     .dsh-front table.nmb-list.nmb-list > tbody > tr {
         border-top: 1px solid var(--dsh-rule);
         border-bottom: 0;
+    }
+
+    .dsh-front .dsh-tag {
+        font-size: 12px;
+    }
+
+    /* The manager's page: what waits on a decision comes before the figures, with its
+       count beside the heading in place of the card that carries it on a desktop. */
+    .dsh-front > .dsh-body > .dsh-front-first {
+        order: 1;
+    }
+
+    .dsh-front .dsh-counted > .dsh-stat-lead {
+        display: none;
+    }
+
+    .dsh-front .dsh-front-count {
+        min-width: 22px;
+        padding: 0 7px;
+        border-radius: 11px;
+        background: var(--dsh-press);
+        color: var(--dsh-mute);
+        font-size: 13px;
+        font-weight: 600;
+        line-height: 22px;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .dsh-front .dsh-front-count.is-waiting {
+        background: var(--noct-box);
+        color: var(--noct-on-box);
+    }
+
+    /* app.css sizes every phone h2 with !important, so this has to as well. */
+    .dsh-front .dsh-front-label {
+        margin: 6px 0 -4px;
+        color: var(--dsh-mute);
+        font-size: 13px !important;
+        font-weight: 600;
+    }
+
+    /* Three counts with their money read as a short ledger: one line each, on one card. */
+    .dsh-front .dsh-ledger.nmb-stats.nmb-stats.nmb-stats {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+        border: 1px solid var(--dsh-divider);
+        border-radius: var(--dsh-r-lg);
+        background: var(--dsh-surface);
+    }
+
+    .dsh-front .dsh-ledger > .dsh-stat {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 0 12px;
+        align-items: baseline;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        box-shadow: none;
+    }
+
+    .dsh-front .dsh-ledger > .dsh-stat + .dsh-stat {
+        border-top: 1px solid var(--dsh-rule);
+    }
+
+    .dsh-front .dsh-ledger .dsh-stat-head {
+        color: var(--dsh-ink);
+        font-size: 15px;
+        font-weight: 500;
+    }
+
+    .dsh-front .dsh-ledger .dsh-stat-num {
+        margin: 0;
+        font-size: 18px;
+        text-align: right;
+    }
+
+    .dsh-front .dsh-ledger :is(.dsh-stat-sub, .dsh-stat-money span) {
+        display: none;
+    }
+
+    .dsh-front .dsh-ledger .dsh-stat-foot {
+        display: contents;
+    }
+
+    .dsh-front .dsh-ledger .dsh-trend {
+        grid-area: 2 / 1;
+        font-size: 13px;
+    }
+
+    .dsh-front .dsh-ledger .dsh-stat-money {
+        grid-area: 2 / 2;
+    }
+
+    .dsh-front .dsh-ledger .dsh-stat-money strong {
+        color: var(--dsh-mute);
+        font-weight: 400;
     }
 }

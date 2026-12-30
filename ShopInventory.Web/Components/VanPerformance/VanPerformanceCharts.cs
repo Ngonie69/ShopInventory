@@ -120,6 +120,37 @@ public static class VanPerformanceCharts
         }).ToList();
     }
 
+    /// <summary>The day that took the most, or the last one when nothing was sold; 0 with no days at all.</summary>
+    public static int BestDay(IReadOnlyList<VspColumn> days)
+    {
+        var best = Math.Max(0, days.Count - 1);
+        for (var index = 0; index < days.Count; index++)
+        {
+            if ((days[index].Value ?? 0) > (days[best].Value ?? 0))
+            {
+                best = index;
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>
+    /// One day read out in words, for a phone, where there is no hover to read a column's tip with.
+    /// A day that traded in another currency says that, not that nothing was sold.
+    /// </summary>
+    public static (string Took, string When, string Calls) DayReading(
+        VanSalesTrendPoint day, string currency, bool best)
+    {
+        var took = day.DocumentCount == 0 ? "Nothing sold"
+            : GrossIn(day.TotalsByCurrency, currency) is { } gross ? Money(currency, gross)
+            : $"No {currency} sales";
+        var when = day.TradingDate.ToString("dddd d MMMM", CultureInfo.InvariantCulture);
+        var calls = $"{day.ProductiveCalls:N0} productive {(day.ProductiveCalls == 1 ? "call" : "calls")}";
+
+        return (took, best && day.DocumentCount > 0 ? $"{when}, best day" : when, calls);
+    }
+
     /// <summary>
     /// Takings per calendar day of each weekday. Divided by the days the period contained, not the
     /// days that traded, so a weekday nobody works reads as nobody working.

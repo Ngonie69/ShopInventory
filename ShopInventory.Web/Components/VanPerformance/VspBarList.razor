@@ -52,7 +52,8 @@ else
                     @for (var e = 0; e < row.Extras.Count; e++)
                     {
                         var figure = row.Extras[e];
-                        <span class="vsp-bar-extra @(figure.None ? "vs-metric-none" : figure.Low ? "is-low" : null)">
+                        <span class="vsp-bar-extra @(figure.None ? "vs-metric-none" : figure.Low ? "is-low" : null)"
+                              data-label="@(e < ExtraHeads.Count ? ExtraHeads[e] : null)">
                             @if (ShowMeter && e == 0)
                             {
                                 <span class="vsp-bar-meter" aria-hidden="true">
