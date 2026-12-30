@@ -123,9 +123,10 @@ public class InvoiceController(ISender mediator, ICallerAccountReader callerAcco
     [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetInvoiceByDocEntry(
         int docEntry,
+        [FromQuery] bool inDocumentCurrency = false,
         CancellationToken cancellationToken = default)
     {
-        var result = await mediator.Send(new GetInvoiceByDocEntryQuery(docEntry), cancellationToken);
+        var result = await mediator.Send(new GetInvoiceByDocEntryQuery(docEntry, inDocumentCurrency), cancellationToken);
         return result.Match(Ok, Problem);
     }
 
@@ -300,10 +301,11 @@ public class InvoiceController(ISender mediator, ICallerAccountReader callerAcco
     [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> GetOpenInvoicesByCustomers(
         [FromQuery] List<string> cardCodes,
+        [FromQuery] bool inDocumentCurrency = false,
         CancellationToken cancellationToken = default)
     {
         var result = await mediator.Send(
-            new GetOpenInvoicesByCustomersQuery(cardCodes ?? []),
+            new GetOpenInvoicesByCustomersQuery(cardCodes ?? [], inDocumentCurrency),
             cancellationToken);
 
         return result.Match(Ok, Problem);

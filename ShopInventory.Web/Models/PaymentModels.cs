@@ -14,6 +14,9 @@ public class IncomingPaymentDto
     public decimal TransferSum { get; set; }
     public decimal CreditSum { get; set; }
     public decimal DocTotal { get; set; }
+
+    /// <summary>The total in <see cref="DocCurrency"/>, which the API works out for a payment not in US dollars.</summary>
+    public decimal? DocTotalInDocumentCurrency { get; set; }
     public string? Remarks { get; set; }
     public string? TransferReference { get; set; }
     public string? TransferDate { get; set; }

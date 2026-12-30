@@ -1,0 +1,44 @@
+@using System.Globalization
+
+@* The bar is the buckets grown by their share of the total, so it
+   needs no percentage arithmetic of its own — and an invariant
+   format, because a comma decimal separator is not a CSS number. *@
+<div class="cpd-aging-bar">
+    @foreach (var bucket in Buckets.Where(b => b.Amount > 0))
+    {
+        <div class="cpd-aging-seg @bucket.Key"
+             style="flex: @(bucket.Amount.ToString("F2", CultureInfo.InvariantCulture))"></div>
+    }
+</div>
+
+<div class="cpd-aging-legend">
+    @foreach (var bucket in Buckets)
+    {
+        <div class="cpd-aging-item @bucket.Key @(bucket.Amount > 0 ? "" : "is-empty")">
+            <div class="cpd-aging-key">
+                <span class="cpd-dot"></span>@bucket.Label
+            </div>
+            <div class="cpd-aging-val">@PortalMoney.Format(bucket.Amount, Aging.Currency)</div>
+            @if (bucket.Count > 0)
+            {
+                <div class="cpd-aging-sub">@bucket.Count @(bucket.Count == 1 ? "invoice" : "invoices")</div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public CurrencyAging Aging { get; set; } = CurrencyAging.Nothing;
+
+    /// <summary>One aging bucket as the legend and the bar both want it.</summary>
+    private sealed record AgingBucket(string Key, string Label, decimal Amount, int Count);
+
+    private List<AgingBucket> Buckets => new()
+    {
+        new("cpd-b-current", "Current", Aging.Owed.Current, Aging.Owed.CurrentCount),
+        new("cpd-b-1", Aging.Owed.Bucket1Label, Aging.Owed.Days1To30, Aging.Owed.Bucket1Count),
+        new("cpd-b-2", Aging.Owed.Bucket2Label, Aging.Owed.Days31To60, Aging.Owed.Bucket2Count),
+        new("cpd-b-3", Aging.Owed.Bucket3Label, Aging.Owed.Days61To90, Aging.Owed.Bucket3Count),
+        new("cpd-b-4", Aging.Owed.Bucket4Label, Aging.Owed.Over90Days, Aging.Owed.Bucket4Count)
+    };
+}

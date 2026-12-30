@@ -289,6 +289,14 @@ public class CustomerInvoiceSummary
     [JsonPropertyName("currency")]
     public string? Currency { get; set; }
 
+    /// <summary>
+    /// The currency <see cref="DocTotal"/>, <see cref="PaidToDate"/> and <see cref="Balance"/> are in. Not
+    /// always <see cref="Currency"/>: null means US dollars, which is what SAP states a ZiG invoice in when it
+    /// sends no ZiG figure. See <see cref="InvoiceDto.AmountsCurrency"/>.
+    /// </summary>
+    [JsonPropertyName("amountsCurrency")]
+    public string? AmountsCurrency { get; set; }
+
     [JsonPropertyName("status")]
     public string Status { get; set; } = string.Empty;
 
@@ -383,19 +391,24 @@ public class CustomerRateLimitInfo
 public class CustomerDashboardSummary
 {
     public CustomerInfo Customer { get; set; } = new();
+
+    /// <summary>In US dollars, ZiG accounts included: SAP keeps every account's balance in dollars.</summary>
     public decimal AccountBalance { get; set; }
     public int OpenInvoicesCount { get; set; }
-    public decimal TotalOutstanding { get; set; }
-    public decimal OverdueAmount { get; set; }
+
+    /// <summary>What the open invoices come to, a total for each currency. See <see cref="Common.PortalMoney"/>.</summary>
+    public List<(string Currency, decimal Total)> TotalOutstanding { get; set; } = [];
+    public List<(string Currency, decimal Total)> OverdueAmount { get; set; } = [];
     public int OverdueInvoicesCount { get; set; }
     public DateTime? LastPaymentDate { get; set; }
     public decimal LastPaymentAmount { get; set; }
+    public string? LastPaymentCurrency { get; set; }
 
     /// <summary>
     /// Everything received across the dashboard's window, not just the payments listed
     /// in <see cref="RecentPayments"/> — that list is capped at five.
     /// </summary>
-    public decimal PaymentsReceived { get; set; }
+    public List<(string Currency, decimal Total)> PaymentsReceived { get; set; } = [];
 
     /// <summary>
     /// Days past terms on the oldest open invoice, or 0 when nothing is overdue.
@@ -412,7 +425,9 @@ public class CustomerDashboardSummary
     public List<CustomerInvoiceSummary> OpenInvoices { get; set; } = new();
 
     public List<CustomerPaymentSummary> RecentPayments { get; set; } = new();
-    public AgingSummary Aging { get; set; } = new();
+
+    /// <summary>What is outstanding by age, for each currency in <see cref="TotalOutstanding"/>.</summary>
+    public List<CurrencyAging> Aging { get; set; } = new();
 
     /// <summary>
     /// Per-account breakdown for multi-account customers.
@@ -426,10 +441,17 @@ public class CustomerDashboardSummary
     /// </summary>
     public List<ItemCodeSummary> ItemCodeSummary { get; set; } = new();
 
-    /// <summary>
-    /// Monthly spend data for chart display (last 6 months)
-    /// </summary>
-    public List<MonthlySpend> MonthlySpend { get; set; } = new();
+    /// <summary>The month <see cref="Billed"/> covers, "Dec 2026".</summary>
+    public string BilledMonth { get; set; } = string.Empty;
+
+    /// <summary>The month's invoices that are still open, a total for each currency.</summary>
+    public List<(string Currency, decimal Total)> Billed { get; set; } = [];
+}
+
+/// <summary>What is owed in one currency, by age.</summary>
+public sealed record CurrencyAging(string Currency, AgingSummary Owed)
+{
+    public static CurrencyAging Nothing { get; } = new("USD", new AgingSummary());
 }
 
 /// <summary>
@@ -461,9 +483,11 @@ public class AccountSummary
     public string AccountType { get; set; } = string.Empty;
     public string? Currency { get; set; }
     public string? Description { get; set; }
+
+    /// <summary>In US dollars, whatever <see cref="Currency"/> says: SAP keeps it that way.</summary>
     public decimal Balance { get; set; }
     public int OpenInvoicesCount { get; set; }
-    public decimal TotalOutstanding { get; set; }
+    public List<(string Currency, decimal Total)> TotalOutstanding { get; set; } = [];
     public int OpenSalesOrdersCount { get; set; }
     public List<string> AllowedTransactions { get; set; } = new();
 }

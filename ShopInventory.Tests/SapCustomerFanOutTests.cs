@@ -68,6 +68,13 @@ public class SapCustomerFanOutTests
         var filter = Uri.UnescapeDataString(Assert.Single(sap.Urls));
         Assert.Contains("DocumentStatus eq 'bost_Open'", filter, StringComparison.Ordinal);
         Assert.Contains("Cancelled eq 'tNO'", filter, StringComparison.Ordinal);
+
+        // What states a ZiG invoice in ZiG on the customer portal. Its two siblings stay out, for the reason
+        // in A_customers_invoices_carry_the_till_sale_they_were_posted_for.
+        var select = filter.Split("$select=")[1].Split('&')[0].Split(',');
+        Assert.Contains("DocTotalFc", select);
+        Assert.DoesNotContain("VatSumFc", select);
+        Assert.DoesNotContain("PaidToDateFC", select);
     }
 
     [Fact]

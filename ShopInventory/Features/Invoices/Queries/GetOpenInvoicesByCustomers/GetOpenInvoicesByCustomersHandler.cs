@@ -2,6 +2,7 @@ using ErrorOr;
 using MediatR;
 using Microsoft.Extensions.Options;
 using ShopInventory.Common.Errors;
+using ShopInventory.Common.Sales;
 using ShopInventory.Configuration;
 using ShopInventory.DTOs;
 using ShopInventory.Mappings;
@@ -44,6 +45,13 @@ public sealed class GetOpenInvoicesByCustomersHandler(
                 invoices.Count,
                 cardCodes.Count);
 
+            var dtos = invoices.ToDto();
+            if (request.InDocumentCurrency)
+            {
+                foreach (var (invoice, dto) in invoices.Zip(dtos))
+                    TillInvoices.TryStateInDocumentCurrency(invoice, dto);
+            }
+
             return new InvoiceDateResponseDto
             {
                 Customer = string.Join(",", cardCodes),
@@ -53,7 +61,7 @@ public sealed class GetOpenInvoicesByCustomersHandler(
                 TotalCount = invoices.Count,
                 TotalPages = invoices.Count > 0 ? 1 : 0,
                 HasMore = false,
-                Invoices = invoices.ToDto()
+                Invoices = dtos
             };
         }
         catch (Exception ex)

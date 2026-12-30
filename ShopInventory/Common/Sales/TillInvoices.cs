@@ -64,26 +64,29 @@ public static class TillInvoices
         return dtos;
     }
 
-    /// <summary>
-    /// The invoice with every amount in its own currency and <see cref="InvoiceDto.AmountsCurrency"/> set; or
-    /// null for a dollar invoice, which needs none of this, and for a foreign one SAP sent no
-    /// <c>DocTotalFc</c> for or an amount of which cannot be stated.
-    /// </summary>
     private static InvoiceDto? InDocumentCurrency(Invoice invoice)
     {
+        var dto = invoice.ToDto();
+        return TryStateInDocumentCurrency(invoice, dto) ? dto : null;
+    }
+
+    /// <summary>
+    /// Puts every amount on <paramref name="dto"/>, which was mapped from <paramref name="invoice"/>, in the
+    /// invoice's own currency and sets <see cref="InvoiceDto.AmountsCurrency"/>. False, and the DTO as it was,
+    /// for a dollar invoice, which needs none of this, and for a foreign one SAP sent no <c>DocTotalFc</c> for
+    /// or an amount of which cannot be stated. Credits are not looked at.
+    /// </summary>
+    public static bool TryStateInDocumentCurrency(Invoice invoice, InvoiceDto dto)
+    {
         if (CurrencyTaxCodes.IsUsd(invoice.DocCurrency) || !SapDocumentAmounts.IsForeignCurrency(invoice))
-            return null;
+            return false;
 
         if (SapDocumentAmounts.DocTotal(invoice) is not { } total
             || SapDocumentAmounts.VatSum(invoice) is not { } vat
             || (invoice.PaidToDateFC ?? SapDocumentAmounts.ToDocumentCurrency(invoice, invoice.PaidToDate)) is not { } paid)
-            return null;
+            return false;
 
-        var dto = invoice.ToDto();
-        dto.DocTotal = total;
-        dto.VatSum = vat;
-        dto.PaidToDate = paid;
-
+        var lines = new List<(InvoiceLineDto Shown, decimal Net, decimal Gross, decimal Unit, decimal GrossUnit, decimal AfterVat)>();
         foreach (var (line, shown) in (invoice.DocumentLines ?? []).Zip(dto.Lines ?? []))
         {
             if (SapDocumentAmounts.LineTotal(invoice, line) is not { } net
@@ -91,8 +94,13 @@ public static class TillInvoices
                 || Price(invoice, line.UnitPrice, line.Quantity, net, line.LineTotal) is not { } unitPrice
                 || Price(invoice, line.GrossPrice, line.Quantity, gross, line.GrossTotal) is not { } grossPrice
                 || Price(invoice, line.PriceAfterVAT, line.Quantity, gross, line.GrossTotal) is not { } priceAfterVat)
-                return null;
+                return false;
 
+            lines.Add((shown, net, gross, unitPrice, grossPrice, priceAfterVat));
+        }
+
+        foreach (var (shown, net, gross, unitPrice, grossPrice, priceAfterVat) in lines)
+        {
             shown.LineTotal = net;
             shown.GrossTotal = gross;
             shown.UnitPrice = unitPrice;
@@ -100,8 +108,11 @@ public static class TillInvoices
             shown.PriceAfterVat = priceAfterVat;
         }
 
+        dto.DocTotal = total;
+        dto.VatSum = vat;
+        dto.PaidToDate = paid;
         dto.AmountsCurrency = invoice.DocCurrency!.Trim();
-        return dto;
+        return true;
     }
 
     private static decimal? GrossTotal(Invoice invoice, InvoiceLine line) =>

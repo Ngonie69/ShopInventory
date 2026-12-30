@@ -18,6 +18,12 @@ public class InvoiceDto
     public decimal VatSum { get; set; }
     public decimal PaidToDate { get; set; }
     public string? DocCurrency { get; set; }
+
+    /// <summary>
+    /// The currency every amount here is in, when the read was asked for the invoice's own: "ZiG". Null means
+    /// US dollars, whatever <see cref="DocCurrency"/> says.
+    /// </summary>
+    public string? AmountsCurrency { get; set; }
     public bool? IsFiscalized { get; set; }
     public string FiscalizationStatus { get; set; } = "Unknown";
 

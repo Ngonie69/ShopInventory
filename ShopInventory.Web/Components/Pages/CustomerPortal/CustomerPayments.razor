@@ -137,7 +137,7 @@
                         <span class="cpd-kpi-label">Received</span>
                         <i class="ph ph-arrow-circle-down"></i>
                     </div>
-                    <div class="cpd-kpi-num">@FormatCurrency(filteredTotalPaid)</div>
+                    <div class="cpd-kpi-num"><PortalAmounts Totals="Received" WhenEmpty="@customerInfo?.Currency" /></div>
                     <div class="cpd-kpi-sub">@PeriodCaption()</div>
                 </div>
 
@@ -155,9 +155,9 @@
                         <span class="cpd-kpi-label">Average payment</span>
                         <i class="ph ph-chart-bar"></i>
                     </div>
-                    <div class="cpd-kpi-num">@FormatCurrency(AveragePayment)</div>
+                    <div class="cpd-kpi-num"><PortalAmounts Totals="AveragePayment" WhenEmpty="@customerInfo?.Currency" /></div>
                     <div class="cpd-kpi-sub">
-                        @(LargestPayment > 0 ? $"Largest {FormatCurrency(LargestPayment)}" : "No payments in range")
+                        @(LargestPayment.Count > 0 ? $"Largest {PortalMoney.InWords(LargestPayment)}" : "No payments in range")
                     </div>
                 </div>
 
@@ -166,7 +166,7 @@
                         <span class="cpd-kpi-label">Latest payment</span>
                         <i class="ph ph-clock-counter-clockwise"></i>
                     </div>
-                    <div class="cpd-kpi-num">@FormatCurrency(LatestPayment?.DocTotal ?? 0)</div>
+                    <div class="cpd-kpi-num">@PortalMoney.Format(LatestPayment?.DocTotal ?? 0, LatestPayment?.Currency ?? customerInfo?.Currency)</div>
                     <div class="cpd-kpi-sub">
                         @(LatestPayment is null
                             ? "Nothing received in range"
@@ -179,7 +179,7 @@
                 <div class="cpd-panel-head">
                     <h5>Payment history</h5>
                     <span class="cpd-panel-total">
-                        Total <strong>@FormatCurrency(filteredTotalPaid)</strong>
+                        Total <strong><PortalAmounts Totals="Received" WhenEmpty="@customerInfo?.Currency" /></strong>
                     </span>
                 </div>
 
@@ -229,7 +229,7 @@
                                         }
                                         <td data-label="Date" class="cpd-quiet">@payment.DocDate.ToString("MMM dd, yyyy")</td>
                                         <td data-label="Method" class="cpd-quiet">@payment.PaymentMethod</td>
-                                        <td data-label="Amount" class="cpd-num cpd-strong cpd-r-amt">@FormatCurrency(payment.DocTotal)</td>
+                                        <td data-label="Amount" class="cpd-num cpd-strong cpd-r-amt">@PortalMoney.Format(payment.DocTotal, payment.Currency)</td>
                                         <td class="cpd-r-tag cpd-phone">
                                             <span class="cpd-line">@payment.DocDate.ToString("MMM dd, yyyy") &middot; @payment.PaymentMethod</span>
                                         </td>
@@ -315,8 +315,6 @@
         .Take(pageSize)
         .ToList();
     private DateTime? lastUpdated;
-    private decimal totalPaid;
-    private decimal filteredTotalPaid => filteredPayments.Sum(p => p.DocTotal);
     // Deliberately empty. This is a live read of the customer's payment history, and the
     // reader who opened the page has not said which period they want yet — so both
     // fields start blank and the button stays out of reach until they do.
@@ -339,13 +337,18 @@
         ? payments
         : payments.Where(p => p.CardCode == selectedAccountFilter).ToList();
 
-    private decimal AveragePayment => filteredPayments.Count == 0
-        ? 0
-        : filteredTotalPaid / filteredPayments.Count;
+    private List<(string Currency, decimal Total)> Received => PortalMoney.Totals(filteredPayments);
 
-    private decimal LargestPayment => filteredPayments.Count == 0
-        ? 0
-        : filteredPayments.Max(p => p.DocTotal);
+    private List<(string Currency, decimal Total)> AveragePayment => Received
+        .Select(paid => (paid.Currency, paid.Total / PaymentsIn(paid.Currency).Count()))
+        .ToList();
+
+    private List<(string Currency, decimal Total)> LargestPayment => Received
+        .Select(paid => (paid.Currency, PaymentsIn(paid.Currency).Max(p => p.DocTotal)))
+        .ToList();
+
+    private IEnumerable<CustomerPaymentSummary> PaymentsIn(string currency) =>
+        filteredPayments.Where(p => PortalMoney.Key(p.Currency) == currency);
 
     private CustomerPaymentSummary? LatestPayment => filteredPayments
         .OrderByDescending(p => p.DocDate)
@@ -415,7 +418,6 @@
         try
         {
             payments = await StatementService.GetPaymentHistoryAsync(customerInfo.CardCode, fromDate, toDate);
-            totalPaid = payments.Sum(p => p.DocTotal);
             lastUpdated = DateTime.UtcNow;
             hasLoaded = true;
             editPeriod = false;
@@ -429,11 +431,6 @@
         {
             isLoading = false;
         }
-    }
-
-    private string FormatCurrency(decimal amount)
-    {
-        return $"${amount:N2}";
     }
 
     private static string Plural(int count, string noun) => count == 1 ? noun : noun + "s";

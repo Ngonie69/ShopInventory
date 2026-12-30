@@ -2,6 +2,7 @@ using ErrorOr;
 using MediatR;
 using ShopInventory.Common.Fiscalization;
 using ShopInventory.Common.Errors;
+using ShopInventory.Common.Sales;
 using ShopInventory.Configuration;
 using ShopInventory.Data;
 using ShopInventory.DTOs;
@@ -51,6 +52,10 @@ public sealed class GetInvoiceByDocEntryHandler(
                     logger,
                     cancellationToken);
             }
+
+            // Last, because the fiscal sync above stores the invoice's dollar total.
+            if (request.InDocumentCurrency)
+                TillInvoices.TryStateInDocumentCurrency(invoice, invoiceDto);
 
             return invoiceDto;
         }

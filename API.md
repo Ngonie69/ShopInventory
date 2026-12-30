@@ -1135,15 +1135,19 @@ this controller reads them — granting one to a user changes nothing here.
 | POST | `/api/Invoice` | Admin, Cashier | Create a new invoice (posts to SAP) |
 | POST | `/api/Invoice/validate` | Admin, Cashier | Validate an invoice before posting |
 | GET | `/api/Invoice/paged` | Admin, Cashier, StockController, Manager | List invoices, paginated |
-| GET | `/api/Invoice/{docEntry}` | Admin, Cashier, StockController, Manager | Get invoice by SAP DocEntry |
+| GET | `/api/Invoice/{docEntry}` | Admin, Cashier, StockController, Manager | Get invoice by SAP DocEntry (`inDocumentCurrency`) |
 | GET | `/api/Invoice/by-docnum/{docNum}` | Admin, Cashier, StockController, Manager, Driver, PodOperator, Operator, SalesRep, ApiUser | Get invoice by SAP DocNum |
 | GET | `/api/Invoice/date-range` | Admin, Cashier, StockController, Manager | Get invoices by date range (`fromDate`, `toDate`, `page`, `pageSize`) |
-| GET | `/api/Invoice/open` | Admin, Cashier, StockController, Manager, PodOperator | Open invoices |
+| GET | `/api/Invoice/open` | Admin, Cashier, StockController, Manager, PodOperator | Open invoices (`cardCodes`, repeated; `inDocumentCurrency`) |
 | GET | `/api/Invoice/customer/{cardCode}` | Admin, Cashier, StockController, Manager, Driver, PodOperator | A customer's invoices |
 | GET | `/api/Invoice/{docEntry}/pdf` | Admin, Cashier, StockController, Manager | Download the invoice as a PDF |
 | GET | `/api/Invoice/{itemCode}/batches/{warehouseCode}` | Admin, Cashier, StockController, Manager | Batches available to allocate against a line (`strategy`, default `FEFO`) |
 | POST | `/api/Invoice/{docEntry}/fiscalize` | Admin, Cashier | Fiscalise a posted invoice |
 | POST | `/api/Invoice/{docEntry}/cancel` | `invoices.void` | Cancel the invoice, reversing it in full with a credit note |
+
+**`inDocumentCurrency`** (false) on `/open` and `/{docEntry}`: SAP states every invoice in US dollars, ZiG ones
+included, and that is what these return. Pass `true` for a ZiG invoice's amounts in ZiG; `amountsCurrency` on
+the invoice is then `ZiG`. When it is absent the amounts are in dollars, whatever `docCurrency` says.
 
 **Query parameters for `/paged`:** `page` (1), `pageSize` (20; at most 200 unfiltered, 5,000
 filtered), `docNum`, `cardCode`, `fromDate`, `toDate`, `vanSalesOnly`, `search`, `fiscalStatus`,
@@ -1723,6 +1727,8 @@ before the order exists here. The other four purchasing documents are in
 
 There is no route that lists the payments against a given invoice — reach them through the
 customer's payments and match on the invoice yourself.
+
+A payment that is not in US dollars also carries `docTotalInDocumentCurrency`, its total in `docCurrency`.
 
 **Incoming Payment DTO:**
 

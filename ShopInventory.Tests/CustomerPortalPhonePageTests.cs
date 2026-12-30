@@ -4,6 +4,7 @@ using System.Reflection;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using ShopInventory.Web.Common;
 using ShopInventory.Web.Components.Pages.CustomerPortal;
 using ShopInventory.Web.Models;
 using ShopInventory.Web.Services;
@@ -195,7 +196,7 @@ public sealed class CustomerPortalPhonePageTests
         Assert.Equal(8, summary.OpenInvoices.Count);
         Assert.Equal(summary.RecentInvoices, summary.OpenInvoices.Take(5));
         Assert.Equal(summary.OverdueInvoicesCount, summary.OpenInvoices.Count(i => i.DaysOverdue > 0));
-        Assert.Equal(summary.TotalOutstanding, summary.OpenInvoices.Sum(i => i.Balance));
+        Assert.Equal([("USD", summary.OpenInvoices.Sum(i => i.Balance))], summary.TotalOutstanding);
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────────
@@ -262,7 +263,7 @@ public sealed class CustomerPortalPhonePageTests
                         Customer = customer,
                         OpenInvoicesCount = reads.Open.Count,
                         OverdueInvoicesCount = reads.Open.Count(i => i.DaysOverdue > 0),
-                        OverdueAmount = reads.Open.Where(i => i.DaysOverdue > 0).Sum(i => i.Balance),
+                        OverdueAmount = PortalMoney.Totals(reads.Open.Where(i => i.DaysOverdue > 0), i => i.Balance),
                         RecentInvoices = reads.Open.Take(5).ToList(),
                         OpenInvoices = reads.Open
                     });

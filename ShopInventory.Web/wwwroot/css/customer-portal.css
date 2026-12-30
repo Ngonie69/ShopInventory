@@ -1578,6 +1578,34 @@
     color: var(--cpx-mute-2);
 }
 
+/* A customer with accounts in two currencies: a figure is a line for each, and
+   a line breaks between its code and its number only when it has to. */
+.cpx .cpd-money {
+    display: block;
+}
+
+.cpx .cpd-fact-v .cpd-money {
+    text-align: right;
+}
+
+/* Two lines of figures, one of them a ZiG amount in the hundred thousands: a
+   step down keeps each on its line in a four-tile row on a small laptop. */
+@media (min-width: 700px) {
+    .cpx :is(.cpd-kpi-num, .cpi-fig-num):has(.cpd-money) {
+        font-size: calc(var(--cpx-num) * .85);
+    }
+
+    .cpx .cpi-fig-num.is-lead:has(.cpd-money) {
+        font-size: clamp(1.25rem, 1rem + 1.1vw, 1.95rem);
+    }
+}
+
+.cpx :is(.cpd-panel-total, .cpi-cards-total) strong:has(.cpd-money) {
+    display: inline-block;
+    vertical-align: top;
+    text-align: right;
+}
+
 /* The overdue figure is ringed and tinted rather than merely labelled — the
    design's one raised tile in the row. */
 .cpx .cpd-kpi.is-alert {
@@ -1732,6 +1760,26 @@
 
 .cpx .cpd-aging-seg:first-child {
     box-shadow: none;
+}
+
+/* One bar and legend for each currency, named above it. */
+.cpx .cpd-aging-each {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cpx-s6);
+    margin-block: auto;
+}
+
+.cpx .cpd-aging-cur {
+    display: block;
+    margin-bottom: var(--cpx-s2);
+    font-size: .74rem;
+    font-weight: 600;
+    color: var(--cpx-mute);
+}
+
+.cpx .cpi-age-bar + .cpi-age-bar {
+    margin-top: var(--cpx-s4);
 }
 
 .cpx .cpd-aging-legend {
@@ -1932,6 +1980,29 @@
     border-top: 1px solid var(--cpx-rowline);
     vertical-align: top;
     color: var(--cpx-ink);
+}
+
+/* The two ledgers that share a row, and the invoice list with its eight columns:
+   less between columns, so that a ZiG amount is not pushed out of the panel. The
+   outer edges keep the panel's own; a payment's last cell shows only on a phone. */
+@media (min-width: 992px) {
+    .cpx.customer-shell :is(.cpd-home .cpd-table, .cpi-table) :is(th, td):not(:first-child) {
+        padding-left: var(--cpx-s3);
+    }
+
+    .cpx.customer-shell :is(.cpd-home .cpd-table, .cpi-table) :is(th, td):not(:last-child, :has(+ .cpd-phone)) {
+        padding-right: var(--cpx-s3);
+    }
+
+    /* What each ledger needs for a ZiG row: where both do not fit, the payments
+       go under the invoices rather than either being cut off. */
+    .cpx .cpd-home .cpd-col-invoices {
+        flex-basis: 575px;
+    }
+
+    .cpx .cpd-home .cpd-col-invoices + .cpd-col {
+        flex-basis: 330px;
+    }
 }
 
 /* [c] a third time, and the one the ≤992px block below could not cover.
@@ -3326,6 +3397,13 @@
 .cpx .cpi-bands {
     gap: var(--cpx-s1);
     margin: var(--cpx-s4) calc(-1 * var(--cpx-s3)) 0;
+}
+
+/* ZiG amounts run longer, and a band's own padding takes from its width. */
+@media (min-width: 700px) {
+    .cpx .cpi-bands.is-wide {
+        grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+    }
 }
 
 .cpx .cpi-band {
@@ -5063,6 +5141,7 @@
 
     .cpx .cpd-aging-val {
         grid-area: 1 / 3;
+        text-align: right;
         font-size: .875rem;
     }
 
@@ -5849,6 +5928,7 @@
         grid-area: 1 / 2 / span 2;
         font-size: .9375rem;
         letter-spacing: 0;
+        text-align: right;
     }
 
     .cpx .cpi-fig .cpd-kpi-sub {
