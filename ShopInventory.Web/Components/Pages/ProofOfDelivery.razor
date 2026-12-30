@@ -23,23 +23,27 @@
 
    Icon-only buttons draw their glyph inline rather than from the Phosphor font:
    the glyph is their whole label, so a font that fails to load would leave them
-   reading as dead controls. *@
+   reading as dead controls.
 
-<div class="podx">
+   On a phone (nocturne-mobile.css) the list comes first and uploading is a screen
+   of its own over it, opened by the button pinned to the bottom. It is the same
+   markup in both places: podx-up is `display: contents` on a desktop. *@
 
-    <header class="podx-head">
+<div class="podx nmb-page">
+
+    <header class="podx-head nmb-head">
         <div class="podx-shell">
             <div class="podx-head-row">
                 <div class="podx-titles">
                     <div class="podx-titles-row">
-                        <i class="ph ph-clipboard-text" aria-hidden="true"></i>
+                        <i class="ph ph-clipboard-text nmb-wide" aria-hidden="true"></i>
                         <h1 class="podx-title">Product PODs</h1>
                     </div>
-                    <p class="podx-sub">Review and manage product delivery POD attachments for invoices.</p>
+                    <p class="podx-sub nmb-wide">Review and manage product delivery POD attachments for invoices.</p>
                 </div>
                 <div class="podx-head-actions">
-                    <span class="podx-count">@((podResponse?.TotalCount ?? 0).ToString("N0")) POD records</span>
-                    <button type="button" class="podx-btn podx-btn-secondary" @onclick="RefreshData"
+                    <span class="podx-count">@((podResponse?.TotalCount ?? 0).ToString("N0")) <span class="nmb-wide">POD </span>records</span>
+                    <button type="button" class="podx-btn podx-btn-secondary nmb-wide" @onclick="RefreshData"
                             disabled="@isLoading">
                         @if (isLoading)
                         {
@@ -53,14 +57,21 @@
         </div>
     </header>
 
-    <div class="podx-body">
+    <div class="podx-body nmb-body">
 
         @* canUploadPods says the same in code; the AuthorizeView lets the role gate be read from the markup. *@
         <AuthorizeView Roles="@UserRoles.PodWorkRoles" Context="uploadAccess">
             <Authorized>
+                <div class="podx-up nmb-side @(uploadOpen ? "is-open" : null)">
+                <div class="nmb-side-head nmb-only">
+                    <button type="button" aria-label="Back to Product PODs" @onclick="CloseUpload">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+                    </button>
+                    <span role="heading" aria-level="2">Upload a POD</span>
+                </div>
                 <section class="podx-card is-primary">
                     <div class="podx-card-head">
-                        <h2 class="podx-card-title">
+                        <h2 class="podx-card-title nmb-wide">
                             <i class="ph ph-cloud-arrow-up" aria-hidden="true"></i>
                             @(uploadMode == UploadMode.Single ? "Upload product POD" : "Bulk upload product PODs")
                         </h2>
@@ -68,12 +79,14 @@
                             <button type="button" class="podx-seg-btn @(uploadMode == UploadMode.Single ? "is-on" : null)"
                                     aria-pressed="@(uploadMode == UploadMode.Single)"
                                     @onclick='() => SwitchUploadMode(UploadMode.Single)'>
-                                <i class="ph ph-file-arrow-up" aria-hidden="true"></i>Single
+                                <i class="ph ph-file-arrow-up nmb-wide" aria-hidden="true"></i>
+                                <span class="nmb-wide">Single</span><span class="nmb-only">One invoice</span>
                             </button>
                             <button type="button" class="podx-seg-btn @(uploadMode == UploadMode.Bulk ? "is-on" : null)"
                                     aria-pressed="@(uploadMode == UploadMode.Bulk)"
                                     @onclick='() => SwitchUploadMode(UploadMode.Bulk)'>
-                                <i class="ph ph-files" aria-hidden="true"></i>Bulk
+                                <i class="ph ph-files nmb-wide" aria-hidden="true"></i>
+                                <span class="nmb-wide">Bulk</span><span class="nmb-only">Several invoices</span>
                             </button>
                         </div>
                     </div>
@@ -81,17 +94,18 @@
                     @if (uploadMode == UploadMode.Single)
                     {
                         <div class="podx-card-body">
-                            <div class="podx-fields">
+                            <div class="podx-fields podx-lookup">
                                 <div class="podx-field">
                                     <label for="podx-docnum">Invoice number</label>
                                     <input id="podx-docnum" class="podx-input podx-input-num" type="number"
-                                           placeholder="e.g. 10001" @bind="uploadDocNum" @bind:event="oninput" />
+                                           inputmode="numeric" disabled="@isUploading" placeholder="e.g. 10001"
+                                           @bind="uploadDocNum" @bind:event="oninput" @bind:after="ForgetOtherInvoice" />
                                 </div>
                                 <div class="podx-field">
                                     <label>&nbsp;</label>
                                     <button type="button" class="podx-btn podx-btn-primary" style="width:100%"
                                             @onclick="LookupInvoice"
-                                            disabled="@(uploadDocNum is null or <= 0 || isLookingUp)">
+                                            disabled="@(uploadDocNum is null or <= 0 || isLookingUp || isUploading)">
                                         @if (isLookingUp)
                                         {
                                             <span class="podx-spin" aria-hidden="true"></span>
@@ -115,8 +129,15 @@
                                     {
                                         <div class="podx-note is-ok">
                                             <i class="ph ph-check-circle" aria-hidden="true"></i>
-                                            <div class="podx-note-body">
+                                            <div class="podx-note-body nmb-wide">
                                                 Invoice #@lookupInvoice.DocNum — @lookupInvoice.CardName
+                                            </div>
+                                            <div class="podx-found nmb-only" role="status">
+                                                <div class="podx-found-top">
+                                                    <span>@lookupInvoice.CardName</span>
+                                                    <span>@lookupInvoice.DocCurrency @lookupInvoice.DocTotal.ToString("N2")</span>
+                                                </div>
+                                                <div class="podx-found-sub">@DescribeInvoice(lookupInvoice)</div>
                                             </div>
                                         </div>
                                     }
@@ -130,10 +151,63 @@
                                 </div>
                             </div>
 
+                            @* A phone's two ways in. Both add to what is there, as a camera gives one photo at a time;
+                               the desktop's field names what it holds, so a new choice there replaces the last. *@
+                            <div class="podx-picks nmb-only">
+                                <div class="podx-pick is-main">
+                                    <label for="podx-camera">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"></path><circle cx="12" cy="13" r="3.6"></circle></svg>
+                                        <span>Take photo</span>
+                                    </label>
+                                    <UploadInput id="podx-camera" @key="inputFileKey" OnChange="OnPhotoTaken" disabled="@isUploading"
+                                               accept="image/*" capture="environment" />
+                                </div>
+                                <div class="podx-pick">
+                                    <label for="podx-more">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7z"></path><path d="M14 3v4h4"></path></svg>
+                                        <span>Choose files</span>
+                                    </label>
+                                    <UploadInput id="podx-more" @key="inputFileKey" OnChange="OnFilesAdded" disabled="@isUploading"
+                                               accept=".jpg,.jpeg,.png,.webp,.pdf" multiple />
+                                </div>
+                            </div>
+
+                            @if (podFiles.Count > 0)
+                            {
+                                @* A desktop has no use for the list while it sends, or once every file is in. *@
+                                <div class="podx-files @(isUploading || AllFilesSent ? "nmb-only" : null)">
+                                    <div class="podx-dt nmb-wide">@podFiles.Count file(s) selected</div>
+                                    <div class="podx-files-head nmb-only" role="status">@FilesSummary</div>
+                                    <div class="podx-chips">
+                                        @foreach (var file in podFiles)
+                                        {
+                                            <span class="podx-chip @FileClass(file)" @key="file">
+                                                <span class="podx-tile nmb-only" aria-hidden="true">@FileKind(file.File.Name, file.File.ContentType)</span>
+                                                <i class="ph ph-file nmb-wide" aria-hidden="true"></i>
+                                                <span class="podx-chip-name">@file.Name</span>
+                                                <span class="podx-chip-size">@DescribeFile(file)</span>
+                                                @if (!isUploading && file.State == PodFileState.NotSent && !IsTooLarge(file))
+                                                {
+                                                    <button type="button" class="podx-btn podx-btn-secondary nmb-only" aria-label="Retry @file.Name"
+                                                            disabled="@(lookupInvoice == null)" @onclick="() => SendFilesAsync([file])">Retry</button>
+                                                }
+                                                @if (!isUploading && file.State != PodFileState.Sent)
+                                                {
+                                                    <button type="button" class="podx-btn podx-btn-ghost podx-btn-icon nmb-only"
+                                                            aria-label="Remove @file.Name" @onclick="() => podFiles.Remove(file)">
+                                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+                                                    </button>
+                                                }
+                                            </span>
+                                        }
+                                    </div>
+                                </div>
+                            }
+
                             <div class="podx-fields">
-                                <div class="podx-field">
+                                <div class="podx-field nmb-wide">
                                     <label for="podx-files">POD file(s)</label>
-                                    <UploadInput id="podx-files" @key="inputFileKey" OnChange="OnFilesSelected"
+                                    <UploadInput id="podx-files" @key="inputFileKey" OnChange="OnFilesSelected" disabled="@isUploading"
                                                class="podx-input" accept=".jpg,.jpeg,.png,.webp,.pdf" multiple />
                                     <div class="podx-hint">JPG, PNG, WebP, PDF — max 20MB each. Select multiple files.</div>
                                 </div>
@@ -141,44 +215,31 @@
                                     <label for="podx-desc">Description (optional)</label>
                                     <input id="podx-desc" class="podx-input" type="text" @bind="uploadDescription"
                                            placeholder="e.g. Signed delivery note from driver" />
+                                    <div class="podx-hint nmb-only">JPG, PNG, WebP or PDF, up to 20 MB each.</div>
                                 </div>
                                 <div class="podx-field">
-                                    <label>&nbsp;</label>
-                                    <button type="button" class="podx-btn podx-btn-primary" style="width:100%"
-                                            @onclick="UploadPod"
-                                            disabled="@(isUploading || lookupInvoice == null || !selectedFiles.Any())">
-                                        @if (isUploading)
-                                        {
-                                            <span class="podx-spin" aria-hidden="true"></span>
-                                            <span>Uploading @uploadProgress…</span>
-                                        }
-                                        else
-                                        {
-                                            <span>Upload @(selectedFiles.Count > 1 ? $"{selectedFiles.Count} PODs" : "POD")</span>
-                                        }
-                                    </button>
+                                    <label class="nmb-wide">&nbsp;</label>
+                                    <div class="nmb-actionbar">
+                                        <button type="button" class="podx-btn podx-btn-primary nmb-cta" style="width:100%"
+                                                @onclick="UploadPod"
+                                                disabled="@(isUploading || lookupInvoice == null || FilesToSend == 0)">
+                                            @if (isUploading)
+                                            {
+                                                <span class="podx-spin" aria-hidden="true"></span>
+                                                <span>Uploading @uploadProgress…</span>
+                                            }
+                                            else
+                                            {
+                                                <span>Upload @(FilesToSend > 1 ? $"{FilesToSend} PODs" : "POD")</span>
+                                            }
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
 
-                            @if (selectedFiles.Count > 0 && !isUploading)
-                            {
-                                <div>
-                                    <div class="podx-dt">@selectedFiles.Count file(s) selected</div>
-                                    <div class="podx-chips">
-                                        @foreach (var file in selectedFiles)
-                                        {
-                                            <span class="podx-chip">
-                                                <i class="ph ph-file" aria-hidden="true"></i>@file.Name
-                                                <span class="podx-chip-size">@FormatFileSize(file.Size)</span>
-                                            </span>
-                                        }
-                                    </div>
-                                </div>
-                            }
-
                             @if (!string.IsNullOrEmpty(uploadMessage))
                             {
-                                <div class="podx-note @(uploadSuccess ? "is-ok" : "is-bad")" role="status">
+                                <div class="podx-note @(uploadSuccess ? "is-ok" : "is-bad") @(filesTellTheOutcome ? "nmb-wide" : null)" role="status">
                                     <i class="ph @(uploadSuccess ? "ph-check-circle" : "ph-warning-octagon")" aria-hidden="true"></i>
                                     <div class="podx-note-body">@uploadMessage</div>
                                 </div>
@@ -198,11 +259,15 @@
                             </div>
 
                             <div class="podx-fields">
-                                <div class="podx-field is-wide">
-                                    <label for="podx-bulk-files">Select POD files</label>
+                                <div class="podx-field is-wide podx-pick">
+                                    <label for="podx-bulk-files">
+                                        <svg class="nmb-only" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7z"></path><path d="M14 3v4h4"></path></svg>
+                                        <span class="nmb-wide">Select POD files</span><span class="nmb-only">Choose files</span>
+                                    </label>
                                     <UploadInput id="podx-bulk-files" @key="bulkInputFileKey" OnChange="OnBulkFilesSelected"
+                                               disabled="@(isBulkValidating || isBulkUploading)"
                                                class="podx-input" accept=".jpg,.jpeg,.png,.webp,.pdf" multiple />
-                                    <div class="podx-hint">Each filename must start with the invoice number.</div>
+                                    <div class="podx-hint nmb-wide">Each filename must start with the invoice number.</div>
                                 </div>
                                 <div class="podx-field">
                                     <label for="podx-bulk-desc">Description (optional)</label>
@@ -210,27 +275,31 @@
                                            placeholder="e.g. Weekly delivery batch" />
                                 </div>
                                 <div class="podx-field">
-                                    <label>&nbsp;</label>
-                                    <button type="button" class="podx-btn podx-btn-primary" style="width:100%"
-                                            @onclick="ValidateBulkFiles"
-                                            disabled="@(isBulkValidating || !bulkFiles.Any())">
-                                        @if (isBulkValidating)
-                                        {
-                                            <span class="podx-spin" aria-hidden="true"></span>
-                                            <span>Validating @bulkValidationProgress</span>
-                                        }
-                                        else
-                                        {
-                                            <span>Validate</span>
-                                        }
-                                    </button>
+                                    <label class="nmb-wide">&nbsp;</label>
+                                    @* A phone pins one button: this one until the files are checked, then the one that sends them. *@
+                                    <div class="nmb-actionbar">
+                                        <button type="button" class="podx-btn podx-btn-primary nmb-cta @(BulkIsChecked ? "nmb-wide" : null)"
+                                                style="width:100%" @onclick="ValidateBulkFiles"
+                                                disabled="@(isBulkValidating || !bulkFiles.Any())">
+                                            @if (isBulkValidating)
+                                            {
+                                                <span class="podx-spin" aria-hidden="true"></span>
+                                                <span>Validating @bulkValidationProgress</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="nmb-wide">Validate</span>
+                                                <span class="nmb-only">Check @(bulkMappings.Count == 1 ? "1 file" : bulkMappings.Count > 1 ? $"{bulkMappings.Count} files" : "files")</span>
+                                            }
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
 
                             @if (bulkFiles.Count > 0 && bulkMappings.Count > 0)
                             {
-                                <div class="podx-tablewrap">
-                                    <table class="podx-table is-inset">
+                                <div class="podx-tablewrap nmb-lines">
+                                    <table class="podx-table is-inset podx-bulk nmb-list">
                                         <thead>
                                             <tr>
                                                 <th style="width:40px">#</th>
@@ -248,18 +317,19 @@
                                             {
                                                 <tr class="@GetBulkRowClass(map.Status)">
                                                     <td>@(idx + 1)</td>
-                                                    <td><span class="podx-strong">@map.FileName</span></td>
-                                                    <td>
+                                                    <td class="nmb-title"><span class="podx-strong">@map.FileName</span></td>
+                                                    <td class="nmb-ref">
                                                         @if (map.DocNum.HasValue)
                                                         {
+                                                            <span class="nmb-only">Invoice </span>
                                                             <span class="podx-badge">@map.DocNum</span>
                                                         }
                                                         else
                                                         {
-                                                            <span class="podx-pill is-bad">No number found</span>
+                                                            <span class="podx-pill is-bad @(map.Status == BulkFileStatus.Error ? "nmb-wide" : null)">No number found</span>
                                                         }
                                                     </td>
-                                                    <td>@(map.CardName ?? "—")</td>
+                                                    <td class="@(map.CardName is null ? null : "nmb-when")">@(map.CardName ?? "—")</td>
                                                     <td>
                                                         @if (map.ExistingPodCount > 0)
                                                         {
@@ -277,8 +347,8 @@
                                                             <span class="podx-weak">—</span>
                                                         }
                                                     </td>
-                                                    <td class="podx-num">@FormatFileSize(map.FileSize)</td>
-                                                    <td>
+                                                    <td class="podx-num nmb-note">@FormatFileSize(map.FileSize)</td>
+                                                    <td class="nmb-state">
                                                         @switch (map.Status)
                                                         {
                                                             case BulkFileStatus.Pending:
@@ -306,7 +376,7 @@
                                                                 break;
                                                         }
                                                     </td>
-                                                    <td>
+                                                    <td class="nmb-drop">
                                                         @if (map.Status != BulkFileStatus.Uploading && map.Status != BulkFileStatus.Uploaded
                                                              && !isBulkUploading)
                                                         {
@@ -354,18 +424,21 @@
                                         }
                                         <button type="button" class="podx-btn podx-btn-secondary" @onclick="ClearBulkUpload"
                                                 disabled="@isBulkUploading">Clear</button>
-                                        <button type="button" class="podx-btn podx-btn-primary" @onclick="ExecuteBulkUpload"
-                                                disabled="@(isBulkUploading || !bulkMappings.Any(m => m.Status is BulkFileStatus.Valid or BulkFileStatus.ValidWithWarning))">
-                                            @if (isBulkUploading)
-                                            {
-                                                <span class="podx-spin" aria-hidden="true"></span>
-                                                <span>Uploading @bulkUploadProgress…</span>
-                                            }
-                                            else
-                                            {
-                                                <span>Upload @bulkMappings.Count(m => m.Status is BulkFileStatus.Valid or BulkFileStatus.ValidWithWarning) PODs</span>
-                                            }
-                                        </button>
+                                        <div class="nmb-actionbar">
+                                            <button type="button" class="podx-btn podx-btn-primary nmb-cta @(BulkIsChecked ? null : "nmb-wide")"
+                                                    @onclick="ExecuteBulkUpload"
+                                                    disabled="@(isBulkUploading || !bulkMappings.Any(m => m.Status is BulkFileStatus.Valid or BulkFileStatus.ValidWithWarning))">
+                                                @if (isBulkUploading)
+                                                {
+                                                    <span class="podx-spin" aria-hidden="true"></span>
+                                                    <span>Uploading @bulkUploadProgress…</span>
+                                                }
+                                                else
+                                                {
+                                                    <span>Upload @bulkMappings.Count(m => m.Status is BulkFileStatus.Valid or BulkFileStatus.ValidWithWarning) PODs</span>
+                                                }
+                                            </button>
+                                        </div>
                                     </div>
                                 </div>
                             }
@@ -383,7 +456,7 @@
 
                 @if (lookupInvoice != null)
                 {
-                    <section class="podx-card">
+                    <section class="podx-card @(uploadMode == UploadMode.Bulk ? "nmb-wide" : null)">
                         <div class="podx-card-head">
                             <h2 class="podx-card-title">
                                 <i class="ph ph-receipt" aria-hidden="true"></i>Invoice #@lookupInvoice.DocNum
@@ -394,7 +467,7 @@
                             </span>
                         </div>
                         <div class="podx-card-body">
-                            <div class="podx-grid">
+                            <div class="podx-grid nmb-facts">
                                 <div>
                                     <div class="podx-dt">Customer</div>
                                     <div class="podx-dd">@lookupInvoice.CardName</div>
@@ -436,8 +509,8 @@
                             {
                                 <div>
                                     <div class="podx-sect"><i class="ph ph-list-bullets" aria-hidden="true"></i>Invoice lines</div>
-                                    <div class="podx-tablewrap">
-                                        <table class="podx-table is-inset">
+                                    <div class="podx-tablewrap nmb-lines">
+                                        <table class="podx-table is-inset nmb-list">
                                             <thead>
                                                 <tr>
                                                     <th>#</th>
@@ -454,12 +527,12 @@
                                                 {
                                                     <tr>
                                                         <td>@(line.LineNum + 1)</td>
-                                                        <td><span class="podx-mono">@line.ItemCode</span></td>
-                                                        <td>@line.ItemDescription</td>
-                                                        <td class="podx-num">@QuantityDisplay.FormatWithUom(line.Quantity, line.UoMCode)</td>
+                                                        <td class="nmb-ref"><span class="podx-mono">@line.ItemCode</span></td>
+                                                        <td class="nmb-title">@line.ItemDescription</td>
+                                                        <td class="podx-num nmb-when">@QuantityDisplay.FormatWithUom(line.Quantity, line.UoMCode)<span class="nmb-only">&nbsp;at @line.UnitPrice.ToString("N2")</span></td>
                                                         <td class="podx-num">@line.UnitPrice.ToString("N2")</td>
-                                                        <td class="podx-num">@(line.DiscountPercent > 0 ? $"{line.DiscountPercent:N1}%" : "—")</td>
-                                                        <td class="podx-num">@line.LineTotal.ToString("N2")</td>
+                                                        <td class="podx-num @(line.DiscountPercent > 0 ? "nmb-note" : null)">@(line.DiscountPercent > 0 ? $"{line.DiscountPercent:N1}%" : "—")<span class="nmb-only">&nbsp;off</span></td>
+                                                        <td class="podx-num nmb-figure">@line.LineTotal.ToString("N2")</td>
                                                     </tr>
                                                 }
                                             </tbody>
@@ -480,6 +553,11 @@
                         </div>
                     </section>
                 }
+                </div>
+
+                <div class="nmb-actionbar nmb-only">
+                    <button type="button" class="podx-btn podx-btn-primary nmb-cta" @onclick="() => uploadOpen = true">Upload POD</button>
+                </div>
             </Authorized>
             <NotAuthorized>
                 <div class="podx-note is-accent">
@@ -492,8 +570,8 @@
             </NotAuthorized>
         </AuthorizeView>
 
-        <section class="podx-card">
-            <div class="podx-card-head">
+        <section class="podx-card podx-list">
+            <div class="podx-card-head nmb-wide">
                 <h2 class="podx-card-title">
                     <i class="ph ph-list-checks" aria-hidden="true"></i>Product POD uploads
                 </h2>
@@ -501,8 +579,20 @@
             </div>
 
             <div class="podx-card-body">
+                <NocturneFilterSheet Title="Filter PODs" ApplyText="Show PODs" @bind-Open="filtersOpen"
+                                     ActiveCount="ActiveFilterCount" Busy="isLoading"
+                                     OnApply="ApplyFilter" OnClear="ClearFilter">
+                    <Lead>
+                        <div class="nfs-search">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg>
+                            <input class="nfs-search-input" type="search" placeholder="Invoice or customer"
+                                   aria-label="Invoice, customer or uploader" autocomplete="off" enterkeyhint="search"
+                                   @bind="filterSearch" @bind:event="oninput" @onkeydown="OnFilterKeyDown" />
+                        </div>
+                    </Lead>
+                    <ChildContent>
                 <div class="podx-fields">
-                    <div class="podx-field">
+                    <div class="podx-field nmb-wide">
                         <label for="podx-f-search">Search</label>
                         <input id="podx-f-search" class="podx-input" type="text" @bind="filterSearch"
                                @bind:event="oninput" @onkeydown="OnFilterKeyDown"
@@ -525,15 +615,15 @@
                                         Caption="Filter by upload location" AriaLabel="Filter by upload location"
                                         Placeholder="All locations" />
                     </div>
-                    <div class="podx-field">
+                    <div class="podx-field nmb-half">
                         <label for="podx-f-from">From date</label>
                         <NocturneDateField Id="podx-f-from" @bind-Date="filterFromDate" />
                     </div>
-                    <div class="podx-field">
+                    <div class="podx-field nmb-half">
                         <label for="podx-f-to">To date</label>
                         <NocturneDateField Id="podx-f-to" @bind-Date="filterToDate" />
                     </div>
-                    <div class="podx-field">
+                    <div class="podx-field nmb-wide">
                         <label>&nbsp;</label>
                         <div style="display:flex;gap:var(--podx-s2)">
                             <button type="button" class="podx-btn podx-btn-secondary" style="flex:1"
@@ -546,6 +636,8 @@
                         </div>
                     </div>
                 </div>
+                    </ChildContent>
+                </NocturneFilterSheet>
 
                 @if (!string.IsNullOrWhiteSpace(podLoadError))
                 {
@@ -557,7 +649,7 @@
             </div>
 
             <div class="podx-tablewrap">
-                <table class="podx-table">
+                <table class="podx-table nmb-list">
                     <thead>
                         <tr>
                             <th>Invoice #</th>
@@ -576,7 +668,7 @@
                         {
                             @for (var skeletonRow = 0; skeletonRow < 6; skeletonRow++)
                             {
-                                <tr>
+                                <tr class="nmb-loading">
                                     @for (var skeletonCell = 0; skeletonCell < 9; skeletonCell++)
                                     {
                                         <td><div class="podx-skel"></div></td>
@@ -589,16 +681,24 @@
                             @foreach (var pod in podResponse.Items)
                             {
                                 <tr @key="pod.Id">
-                                    <td>
+                                    <td class="nmb-ref">
+                                        <span class="nmb-only">Invoice </span>
                                         <span class="podx-badge">@(pod.InvoiceDocNum > 0 ? pod.InvoiceDocNum.ToString() : "—")</span>
+                                        @if (ShortDescription(pod.Description) is { } said)
+                                        {
+                                            <span class="nmb-only"> · @said</span>
+                                        }
                                     </td>
-                                    <td>
+                                    <td class="nmb-title">
                                         <span class="podx-stack">
                                             <span class="podx-strong">@(pod.CardName ?? "—")</span>
                                             <span class="podx-weak">@(pod.CardCode ?? "—")</span>
                                         </span>
                                     </td>
-                                    <td>
+                                    <td class="podx-tile-cell">
+                                        <button type="button" class="podx-tile nmb-only nmb-opens" title="@pod.FileName"
+                                                aria-label="Open the POD for @(pod.CardName ?? "this customer"), invoice @pod.InvoiceDocNum"
+                                                @onclick="() => ViewPod(pod)">@FileKind(pod.FileName, pod.MimeType)</button>
                                         <span class="podx-stack">
                                             <span class="podx-strong">@pod.FileName</span>
                                             <span class="podx-weak">@pod.MimeType</span>
@@ -606,13 +706,14 @@
                                     </td>
                                     <td>@(pod.Description ?? "—")</td>
                                     <td class="podx-num">@pod.FileSizeFormatted</td>
-                                    <td>
-                                        <span class="podx-stack">
-                                            <span>@pod.UploadedAt.ToString("dd MMM yyyy")</span>
-                                            <span class="podx-weak">@pod.UploadedAt.ToString("HH:mm")</span>
+                                    <td class="nmb-when">
+                                        <span class="nmb-only">@ShortWhen(pod.UploadedAt)</span>
+                                        <span class="podx-stack nmb-wide">
+                                            <span>@IAuditService.ToCAT(pod.UploadedAt).ToString("dd MMM yyyy")</span>
+                                            <span class="podx-weak">@IAuditService.ToCAT(pod.UploadedAt).ToString("HH:mm")</span>
                                         </span>
                                     </td>
-                                    <td>
+                                    <td class="nmb-state">
                                         <span class="podx-stack">
                                             <span>@(pod.UploadedByUserName ?? "—")</span>
                                             @if (!string.IsNullOrWhiteSpace(pod.UploadedFromLocation))
@@ -620,6 +721,10 @@
                                                 <span class="podx-weak">@AssignedSectionOptions.GetLabel(pod.UploadedFromLocation)</span>
                                             }
                                         </span>
+                                        @if (!string.IsNullOrWhiteSpace(pod.FleetNumber))
+                                        {
+                                            <span class="nmb-only"> · Fleet @pod.FleetNumber</span>
+                                        }
                                     </td>
                                     <td>@(pod.FleetNumber ?? "—")</td>
                                     <td>
@@ -660,14 +765,15 @@
                     <i class="ph ph-clipboard-text" aria-hidden="true"></i>
                     <span>No POD records found</span>
                     <span class="podx-empty-sub">
-                        @(canUploadPods ? "Upload a product POD using the form above." : "Nothing matches the current filters.")
+                        <span class="nmb-wide">@(canUploadPods ? "Upload a product POD using the form above." : "Nothing matches the current filters.")</span>
+                        <span class="nmb-only">@(canUploadPods && !HasActiveFilters ? "Upload one with the button below." : "Nothing matches the current filters.")</span>
                     </span>
                 </div>
             }
 
-            <div class="podx-foot">
+            <div class="podx-foot nmb-foot">
                 <span class="podx-foot-range">@RangeLabel</span>
-                <span class="podx-pagesize">
+                <span class="podx-pagesize nmb-wide">
                     <span>Rows</span>
                     <NocturneSelect Class="nsel-sm nsel-end nsel-up" Options="PodPageSizeSelectOptions"
                                     @bind-Value="podPageSize" OnChanged="OnPodPageSizeChanged"
@@ -679,7 +785,7 @@
                             @onclick="() => GoToPodPage(podPage - 1)">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
                     </button>
-                    <span class="podx-page-label">Page @podPage / @PodTotalPages</span>
+                    <span class="podx-page-label nmb-wide">Page @podPage / @PodTotalPages</span>
                     <button type="button" class="podx-btn podx-btn-secondary podx-btn-icon" title="Next page"
                             aria-label="Next page" disabled="@(podPage >= PodTotalPages || isLoading)"
                             @onclick="() => GoToPodPage(podPage + 1)">
@@ -693,7 +799,7 @@
 
 @if (showViewer)
 {
-    <div class="podx-overlay">
+    <div class="podx-overlay nmb-overlay">
         <div class="podx-dialog-wrap" @onclick="CloseViewer">
             <div class="podx-viewer" role="dialog" aria-modal="true" aria-label="POD viewer"
                  @onclick:stopPropagation="true">
@@ -720,7 +826,65 @@
                     {
                         <iframe src="@viewerDataUri" class="podx-viewer-pdf" title="@viewerFileName"></iframe>
                     }
+                    else
+                    {
+                        <span>This kind of file cannot be shown here. Download it to open it.</span>
+                    }
                 </div>
+                @if (viewerPod is { } shown)
+                {
+                    @* What the row leaves out on a phone, and the one action of the row's that is not in the head. *@
+                    <div class="podx-viewer-info nmb-only">
+                        @if (viewerMimeType == "application/pdf")
+                        {
+                            <p>If the PDF stays blank or stops at its first page, download it.</p>
+                        }
+                        <div class="podx-grid nmb-facts">
+                            <div>
+                                <div class="podx-dt">Customer</div>
+                                <div class="podx-dd">@(shown.CardName ?? "—")</div>
+                                <div class="podx-dd-sub">@shown.CardCode</div>
+                            </div>
+                            <div>
+                                <div class="podx-dt">Invoice</div>
+                                <div class="podx-dd">@(shown.InvoiceDocNum > 0 ? shown.InvoiceDocNum.ToString() : "—")</div>
+                            </div>
+                            <div>
+                                <div class="podx-dt">Uploaded</div>
+                                <div class="podx-dd">@IAuditService.ToCAT(shown.UploadedAt).ToString("dd MMM yyyy, HH:mm")</div>
+                            </div>
+                            <div>
+                                <div class="podx-dt">By</div>
+                                <div class="podx-dd">@(shown.UploadedByUserName ?? "—")</div>
+                                @if (!string.IsNullOrWhiteSpace(shown.UploadedFromLocation))
+                                {
+                                    <div class="podx-dd-sub">@AssignedSectionOptions.GetLabel(shown.UploadedFromLocation)</div>
+                                }
+                            </div>
+                            <div>
+                                <div class="podx-dt">Fleet number</div>
+                                <div class="podx-dd">@(shown.FleetNumber ?? "—")</div>
+                            </div>
+                            <div>
+                                <div class="podx-dt">Size</div>
+                                <div class="podx-dd">@shown.FileSizeFormatted</div>
+                            </div>
+                            @if (ShortDescription(shown.Description) is { } said)
+                            {
+                                <div class="is-wide">
+                                    <div class="podx-dt">Description</div>
+                                    <div class="podx-dd">@said</div>
+                                </div>
+                            }
+                        </div>
+                        @if (canDeletePods)
+                        {
+                            <button type="button" class="podx-btn podx-btn-bad" @onclick="() => ConfirmDeletePod(shown)">
+                                Delete this POD
+                            </button>
+                        }
+                    </div>
+                }
             </div>
         </div>
     </div>
@@ -728,9 +892,9 @@
 
 @if (showDeleteConfirm)
 {
-    <div class="podx-overlay">
+    <div class="podx-overlay nmb-overlay">
         <div class="podx-dialog-wrap" @onclick="CancelDelete">
-            <div class="podx-dialog" role="dialog" aria-modal="true" aria-labelledby="podx-del-title"
+            <div class="podx-dialog nmb-dialog" role="dialog" aria-modal="true" aria-labelledby="podx-del-title"
                  @onclick:stopPropagation="true">
                 <h2 class="podx-dialog-title is-bad" id="podx-del-title">
                     <i class="ph ph-trash" aria-hidden="true"></i>Delete POD?
@@ -746,7 +910,7 @@
                         </div>
                     }
                 </div>
-                <div class="podx-dialog-actions">
+                <div class="podx-dialog-actions nmb-dialog-foot">
                     <button type="button" class="podx-btn podx-btn-secondary" @onclick="CancelDelete"
                             disabled="@isDeleting">Cancel</button>
                     <button type="button" class="podx-btn podx-btn-bad" @onclick="DeletePod" disabled="@isDeleting">
@@ -839,6 +1003,15 @@
         activeFilterFromDate.HasValue ||
         activeFilterToDate.HasValue;
 
+    // How the filter sheet folds away on a phone. The search box stays on the page beside its button.
+    private bool filtersOpen;
+
+    private int ActiveFilterCount =>
+        (string.IsNullOrEmpty(activeFilterCardCode) ? 0 : 1)
+        + (string.IsNullOrEmpty(activeFilterUploadedBy) ? 0 : 1)
+        + (string.IsNullOrEmpty(activeFilterUploadedFromLocation) ? 0 : 1)
+        + (activeFilterFromDate.HasValue || activeFilterToDate.HasValue ? 1 : 0);
+
     // Upload mode
     private UploadMode uploadMode = UploadMode.Single;
 
@@ -851,12 +1024,19 @@
     private const int MaxFilesPerInvoice = 20;
     private int? uploadDocNum;
     private int inputFileKey;
-    private List<IBrowserFile> selectedFiles = new();
+    private List<PodFile> podFiles = new();
+    private int photosTaken;
+    // Uploading is a screen of its own on a phone. On a desktop the form is always there.
+    private bool uploadOpen;
+    // Invoices given a POD since the page opened: the API takes another within 15 seconds for the same one sent twice.
+    private readonly HashSet<int> invoicesWithPod = [];
     private string? uploadDescription;
     private bool isUploading;
     private string? uploadProgress;
     private string? uploadMessage;
     private bool uploadSuccess;
+    // The message is about files that each say as much in the list a phone shows.
+    private bool filesTellTheOutcome;
     private InvoiceDto? lookupInvoice;
     private string? lookupError;
     private bool isLookingUp;
@@ -877,6 +1057,29 @@
     private CancellationTokenSource? bulkValidationCts;
 
     private enum UploadMode { Single, Bulk }
+
+    private enum PodFileState { Waiting, Sending, Sent, NotSent }
+
+    /// <summary>A file chosen for the invoice, and how sending it went.</summary>
+    private sealed class PodFile(IBrowserFile file, string name)
+    {
+        public IBrowserFile File { get; } = file;
+        /// <summary>What the page calls it: a phone's camera calls every photo the same.</summary>
+        public string Name { get; } = name;
+        public PodFileState State { get; set; }
+        public string? Problem { get; set; }
+        public int SentToInvoice { get; set; }
+    }
+
+    private const long MaxPodFileBytes = 20 * 1024 * 1024;
+
+    private int FilesToSend => podFiles.Count(file => file.State is PodFileState.Waiting or PodFileState.NotSent);
+
+    private bool AllFilesSent => podFiles.Count > 0 && podFiles.All(file => file.State == PodFileState.Sent);
+
+    // What a phone pins: the check until every file has been through it, then the upload.
+    private bool BulkIsChecked =>
+        bulkMappings.Count > 0 && !isBulkValidating && bulkMappings.All(m => m.Status != BulkFileStatus.Pending);
 
     private enum BulkFileStatus { Pending, Valid, ValidWithWarning, Uploading, Uploaded, Skipped, Error }
 
@@ -980,6 +1183,16 @@
         {
             await OpenLatestPodForLookupInvoiceAsync();
         }
+        else if (canUploadPods && lookupInvoice != null
+            && await PodService.GetInvoicePodsAsync(lookupInvoice.DocEntry) is { TotalCount: 0 })
+        {
+            // The dashboard and the upload report link to invoices with no POD so that one can be uploaded.
+            // The invoice itself is asked: the list finds a number only where the API keeps a copy of that invoice.
+            uploadOpen = true;
+        }
+
+        // This runs once the first render is done, where Blazor does not draw the page again by itself.
+        await InvokeAsync(StateHasChanged);
     }
 
     private async Task OpenLatestPodForLookupInvoiceAsync()
@@ -996,8 +1209,8 @@
 
             if (latestAttachment == null)
             {
-                uploadSuccess = false;
-                uploadMessage = $"No POD upload was found for invoice #{lookupInvoice.DocNum}.";
+                TellUploader($"No POD upload was found for invoice #{lookupInvoice.DocNum}.");
+                uploadOpen = canUploadPods;
                 return;
             }
 
@@ -1022,8 +1235,8 @@
         catch (Exception ex)
         {
             Logger.LogError(ex, "Error opening latest POD for invoice {DocNum}", lookupInvoice.DocNum);
-            uploadSuccess = false;
-            uploadMessage = "Failed to open the uploaded POD.";
+            TellUploader("Failed to open the uploaded POD.");
+            uploadOpen = canUploadPods;
         }
     }
 
@@ -1087,6 +1300,7 @@ CancellationToken.None);
 
     private async Task ApplyFilter()
     {
+        filtersOpen = false;
         activeFilterCardCode = string.IsNullOrWhiteSpace(filterCardCode) ? null : filterCardCode.Trim();
         activeFilterSearch = string.IsNullOrWhiteSpace(filterSearch) ? null : filterSearch.Trim();
         activeFilterUploadedBy = string.IsNullOrWhiteSpace(filterUploadedBy) ? null : filterUploadedBy.Trim();
@@ -1140,10 +1354,17 @@ filterUploadedFromLocation.Trim();
         isLookingUp = true;
         lookupInvoice = null;
         lookupError = null;
+        // What went to the last invoice says nothing about this one.
+        podFiles.RemoveAll(file => file.State == PodFileState.Sent);
+        var asked = uploadDocNum.Value;
 
         try
         {
-            lookupInvoice = await InvoiceService.GetInvoiceByDocNumAsync(uploadDocNum.Value);
+            var found = await InvoiceService.GetInvoiceByDocNumAsync(asked);
+            // The number was changed while this one was being looked up.
+            if (uploadDocNum != asked) return;
+
+            lookupInvoice = found;
             if (lookupInvoice == null)
             {
                 lookupError = "Invoice not found";
@@ -1177,94 +1398,195 @@ filterUploadedFromLocation.Trim();
         }
     }
 
+    /// <summary>A POD goes to the invoice that was looked up, so it must be the one whose number is showing.</summary>
+    private void ForgetOtherInvoice()
+    {
+        if (lookupInvoice?.DocNum != uploadDocNum) lookupInvoice = null;
+        lookupError = null;
+    }
+
+    private void CloseUpload() => uploadOpen = false;
+
+    private void TellUploader(string problem)
+    {
+        uploadSuccess = false;
+        uploadMessage = problem;
+        filesTellTheOutcome = false;
+    }
+
     private void OnFilesSelected(InputFileChangeEventArgs e)
+    {
+        podFiles.Clear();
+        AddFiles(e, file => file.Name);
+    }
+
+    private void OnFilesAdded(InputFileChangeEventArgs e) => AddFiles(e, file => file.Name);
+
+    private void OnPhotoTaken(InputFileChangeEventArgs e) => AddFiles(e, _ => $"Photo {++photosTaken}");
+
+    private void AddFiles(InputFileChangeEventArgs e, Func<IBrowserFile, string> name)
     {
         if (!canUploadPods) return;
 
-        if (e.FileCount > MaxFilesPerInvoice)
+        // A finished lot makes way for the next.
+        if (AllFilesSent) podFiles.Clear();
+
+        if (podFiles.Count + e.FileCount > MaxFilesPerInvoice)
         {
-            selectedFiles.Clear();
-            uploadSuccess = false;
-            uploadMessage = $"Choose up to {MaxFilesPerInvoice} files at a time. You chose {e.FileCount}.";
+            TellUploader($"Choose up to {MaxFilesPerInvoice} files at a time. You chose {podFiles.Count + e.FileCount}.");
             return;
         }
 
-        selectedFiles = e.GetMultipleFiles(MaxFilesPerInvoice).ToList();
+        if (podFiles.Count == 0) photosTaken = 0;
+        podFiles.AddRange(e.GetMultipleFiles(MaxFilesPerInvoice).Select(file => new PodFile(file, name(file))));
         uploadMessage = null;
     }
 
-    private async Task UploadPod()
+    private Task UploadPod() =>
+        SendFilesAsync([.. podFiles.Where(file => file.State is PodFileState.Waiting or PodFileState.NotSent)]);
+
+    /// <summary>Sends the files given to the invoice that was looked up. The rest stay as they are.</summary>
+    private async Task SendFilesAsync(List<PodFile> files)
     {
-        if (!canUploadPods || lookupInvoice == null || !selectedFiles.Any() || isUploading) return;
+        if (!canUploadPods || lookupInvoice is not { } invoice || files.Count == 0 || isUploading) return;
 
         isUploading = true;
         uploadMessage = null;
+        var severalPages = podFiles.Count > 1;
 
         try
         {
-            var total = selectedFiles.Count;
+            var total = files.Count;
             var successCount = 0;
             var failedFiles = new List<string>();
 
             for (var i = 0; i < total; i++)
             {
-                var file = selectedFiles[i];
+                var file = files[i];
                 uploadProgress = $"({i + 1}/{total})";
+                file.State = PodFileState.Sending;
                 StateHasChanged();
 
-                if (file.Size > 20 * 1024 * 1024)
+                file.Problem = await SendFileAsync(file, invoice, severalPages || invoicesWithPod.Contains(invoice.DocEntry));
+                if (file.Problem is null)
                 {
-                    failedFiles.Add($"{file.Name} (too large)");
-                    continue;
-                }
-
-                using var stream = file.OpenReadStream(maxAllowedSize: 20 * 1024 * 1024);
-                var (success, message, _) = await PodService.UploadPodAsync(
-                    lookupInvoice.DocEntry, stream, file.Name, file.ContentType, uploadDescription, currentUsername,
-                    isOneOfSeveral: total > 1);
-
-                if (success)
+                    file.State = PodFileState.Sent;
+                    file.SentToInvoice = invoice.DocNum;
+                    invoicesWithPod.Add(invoice.DocEntry);
                     successCount++;
+                }
                 else
-                    failedFiles.Add($"{file.Name} ({message.TrimEnd('.')})");
+                {
+                    file.State = PodFileState.NotSent;
+                    failedFiles.Add($"{file.Name} ({file.Problem})");
+                }
             }
 
+            filesTellTheOutcome = true;
+            uploadSuccess = successCount > 0;
             if (failedFiles.Count == 0)
             {
-                uploadSuccess = true;
                 uploadMessage = total == 1
                     ? "POD uploaded successfully."
                     : $"All {successCount} PODs uploaded successfully.";
-                // Audit log: POD uploaded
-                await AuditService.LogAsync(AuditActions.UploadPod, "POD", lookupInvoice?.DocNum.ToString(), $"{successCount} file(s) for invoice #{lookupInvoice?.DocNum}", true);
-                selectedFiles.Clear();
+            }
+            else
+            {
+                uploadMessage = successCount > 0
+                    ? $"{successCount} of {total} uploaded. Failed: {string.Join(", ", failedFiles)}"
+                    : $"Upload failed for: {string.Join(", ", failedFiles)}";
+            }
+
+            if (AllFilesSent)
+            {
+                // Ready for the next invoice. The files stay listed on a phone until something is chosen for it.
                 inputFileKey++;
                 uploadDocNum = null;
                 uploadDescription = null;
                 lookupInvoice = null;
                 lookupError = null;
-                await ReloadPodsTableAsync(resetToFirstPage: true);
             }
-            else
+
+            if (successCount > 0)
             {
-                uploadSuccess = successCount > 0;
-                uploadMessage = successCount > 0
-                    ? $"{successCount} of {total} uploaded. Failed: {string.Join(", ", failedFiles)}"
-                    : $"Upload failed for: {string.Join(", ", failedFiles)}";
-                if (successCount > 0)
-                    await ReloadPodsTableAsync(resetToFirstPage: true);
+                // Audit log: POD uploaded
+                await AuditService.LogAsync(AuditActions.UploadPod, "POD", invoice.DocNum.ToString(), $"{successCount} file(s) for invoice #{invoice.DocNum}", true);
+                await ReloadPodsTableAsync(resetToFirstPage: true);
             }
         }
         catch (Exception ex)
         {
             Logger.LogError(ex, "Error uploading POD");
-            uploadMessage = "An unexpected error occurred. Please try again.";
-            uploadSuccess = false;
+            TellUploader("An unexpected error occurred. Please try again.");
         }
         finally
         {
             isUploading = false;
         }
+    }
+
+    /// <returns>Null once the file is attached to the invoice, otherwise why it is not.</returns>
+    private async Task<string?> SendFileAsync(PodFile file, InvoiceDto invoice, bool isOneOfSeveral)
+    {
+        if (IsTooLarge(file)) return "too large";
+
+        try
+        {
+            using var stream = file.File.OpenReadStream(maxAllowedSize: MaxPodFileBytes);
+            var (success, message, _) = await PodService.UploadPodAsync(
+                invoice.DocEntry, stream, file.File.Name, file.File.ContentType, uploadDescription, currentUsername, isOneOfSeveral);
+            return success ? null : message.TrimEnd('.');
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Error uploading POD {FileName}", file.File.Name);
+            return "an unexpected error occurred";
+        }
+    }
+
+    private static bool IsTooLarge(PodFile file) => file.File.Size > MaxPodFileBytes;
+
+    private static string? FileClass(PodFile file) => file.State switch
+    {
+        PodFileState.Sent => "is-ok",
+        PodFileState.NotSent => "is-bad",
+        _ => null
+    };
+
+    private static string DescribeFile(PodFile file) => file.State switch
+    {
+        PodFileState.Sending => "Sending…",
+        PodFileState.Sent => $"Attached to invoice {file.SentToInvoice}",
+        PodFileState.NotSent => $"Not sent: {file.Problem}",
+        _ => FormatFileSize(file.File.Size)
+    };
+
+    private string FilesSummary
+    {
+        get
+        {
+            if (isUploading) return $"Sending {uploadProgress}";
+            if (AllFilesSent) return "All sent";
+
+            var waiting = podFiles.Count(file => file.State == PodFileState.Waiting);
+            var sent = podFiles.Count(file => file.State == PodFileState.Sent);
+            var notSent = podFiles.Count(file => file.State == PodFileState.NotSent);
+
+            var parts = new List<string>();
+            if (sent > 0) parts.Add($"{sent} sent");
+            if (notSent > 0) parts.Add($"{notSent} not sent");
+            if (waiting > 0) parts.Add($"{waiting} {(waiting == 1 ? "file" : "files")} ready to send");
+            return string.Join(", ", parts);
+        }
+    }
+
+    private static string DescribeInvoice(InvoiceDto invoice)
+    {
+        var lines = invoice.Lines?.Count ?? 0;
+        var parts = new List<string> { $"Invoice {invoice.DocNum}", FormatDate(invoice.DocDate) };
+        if (lines > 0) parts.Add(lines == 1 ? "1 line" : $"{lines} lines");
+        parts.Add(invoice.DocStatus == "O" ? "Open" : "Closed");
+        return string.Join(" · ", parts);
     }
 
     private async Task DownloadPod(PodAttachmentItemDto pod)
@@ -1294,6 +1616,33 @@ filterUploadedFromLocation.Trim();
     private static bool IsViewable(string? mimeType) =>
         mimeType != null && (mimeType.StartsWith("image/") || mimeType == "application/pdf");
 
+    /// <summary>JPG or PDF, for the tile that stands for a file on a phone.</summary>
+    private static string FileKind(string fileName, string? mimeType)
+    {
+        if (mimeType == "application/pdf") return "PDF";
+        if (mimeType == "image/jpeg") return "JPG";
+
+        var extension = System.IO.Path.GetExtension(fileName).TrimStart('.').ToUpperInvariant();
+        return extension.Length is > 0 and < 5 ? extension : "FILE";
+    }
+
+    /// <summary>What the uploader wrote. The API puts "POD - " before it, and writes its own words where there are none.</summary>
+    private static string? ShortDescription(string? description)
+    {
+        const string prefix = "POD - ";
+        if (description?.StartsWith(prefix, StringComparison.Ordinal) == true) description = description[prefix.Length..];
+        return string.IsNullOrWhiteSpace(description) || description == "Proof of Delivery" ? null : description;
+    }
+
+    /// <summary>When a POD was uploaded, short enough to stand beside the customer's name.</summary>
+    private static string ShortWhen(DateTime uploadedAtUtc)
+    {
+        var uploaded = IAuditService.ToCAT(uploadedAtUtc);
+        var today = IAuditService.ToCAT(DateTime.UtcNow).Date;
+        if (uploaded.Date == today) return $"Today {uploaded:HH:mm}";
+        return uploaded.ToString(uploaded.Year == today.Year ? "dd MMM" : "dd MMM yyyy", CultureInfo.InvariantCulture);
+    }
+
     private async Task ViewPod(PodAttachmentItemDto pod)
     {
         try
@@ -1305,6 +1654,10 @@ filterUploadedFromLocation.Trim();
             viewerMimeType = pod.MimeType;
             viewerDataUri = null;
             showViewer = true;
+
+            // A phone opens every row here, to download or delete the file or read about it.
+            if (!IsViewable(pod.MimeType)) return;
+
             isLoadingViewer = true;
             StateHasChanged();
 
@@ -1411,6 +1764,8 @@ filterUploadedFromLocation.Trim();
             if (success)
             {
                 showDeleteConfirm = false;
+                if (viewerPod?.Id == deletePod.Id)
+                    await CloseViewer();
                 deletePod = null;
                 await ReloadPodsTableAsync();
             }

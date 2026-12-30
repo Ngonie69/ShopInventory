@@ -777,6 +777,27 @@
     font-variant-numeric: tabular-nums;
 }
 
+/* The upload form and the invoice it is for: a screen of its own on a phone,
+   and not there at all as a box on a desktop. */
+.podx-up {
+    display: contents;
+}
+
+/* The chosen files come before the description, where a phone lists them. A
+   desktop puts them, and what came of them, under the whole row of fields. */
+.podx-files,
+.podx-files ~ .podx-note {
+    order: 1;
+}
+
+.podx-chip.is-ok .podx-chip-size {
+    color: var(--podx-ok);
+}
+
+.podx-chip.is-bad .podx-chip-size {
+    color: var(--podx-bad);
+}
+
 /* ── Tables ────────────────────────────────────────────────────────────── */
 
 .podx-tablewrap {
@@ -1438,5 +1459,561 @@
 
     .podx-guide {
         grid-template-columns: 1fr;
+    }
+}
+
+/* ── On a phone ────────────────────────────────────────────────────────── */
+/* On top of nocturne-mobile.css, which this page opts in to piece by piece.
+   The crate surfaces have not, so everything but the tabs is under .nmb-page. */
+
+@media (max-width: 699.98px) {
+
+    /* One finger-tall button each, the same on all three surfaces. */
+    .podx-tabs {
+        gap: 6px;
+        box-shadow: none;
+    }
+
+    .podx-tab {
+        flex: 1 0 auto;
+        justify-content: center;
+        min-height: 44px;
+        padding: 0 10px;
+        border: 1px solid var(--podx-field-edge);
+        border-radius: var(--podx-r-md);
+        background: var(--podx-surface);
+        color: var(--podx-mute);
+        font-size: 14px;
+    }
+
+    .podx-tab i {
+        display: none;
+    }
+
+    .podx-tab.is-on {
+        border-color: var(--podx-accent);
+        background: rgba(var(--podx-accent-rgb), .13);
+    }
+
+    .podx.nmb-page .podx-shell {
+        display: flex;
+    }
+
+    .podx.nmb-page .podx-head-row {
+        flex: 1 0 100%;
+        flex-direction: row;
+        align-items: baseline;
+        gap: 12px;
+    }
+
+    .podx.nmb-page .podx-tabs {
+        flex: 1 0 100%;
+        margin-top: 0;
+    }
+
+    /* ── The list ──────────────────────────────────────────────────────── */
+    /* The search box stands on the page; only the records are in a card. */
+    .podx.nmb-page .podx-list {
+        gap: 12px;
+        background: none;
+        box-shadow: none;
+    }
+
+    .podx.nmb-page .podx-list > .podx-card-body {
+        padding: 0;
+    }
+
+    .podx.nmb-page .podx-list > .podx-tablewrap {
+        border-radius: var(--podx-r-md);
+        background: var(--podx-surface);
+        box-shadow: var(--podx-shadow-sm);
+        overflow: hidden;
+    }
+
+    /* Nothing found: the empty state says so, over no empty card. */
+    .podx.nmb-page .podx-list > .podx-tablewrap:has(+ .podx-empty) {
+        display: none;
+    }
+
+    .podx.nmb-page .podx-foot {
+        padding: 0;
+        border-top: 0;
+    }
+
+    /* The file at the left, three lines about it, and that the row opens. */
+    .podx.nmb-page .podx-list table.nmb-list > tbody > tr:not(.nmb-loading) {
+        grid-template-columns: 40px minmax(0, 1fr) auto 10px;
+        grid-template-areas:
+            "tile title when go"
+            "tile ref ref go"
+            "tile state state go";
+        gap: 2px 12px;
+        padding: 11px 14px 11px 12px;
+    }
+
+    .podx.nmb-page .podx-list table.nmb-list > tbody > tr:not(.nmb-loading)::after {
+        content: "";
+        grid-area: go;
+        align-self: center;
+        justify-self: start;
+        width: 8px;
+        height: 8px;
+        border-top: 1.7px solid var(--podx-mute-3);
+        border-right: 1.7px solid var(--podx-mute-3);
+        transform: rotate(45deg);
+    }
+
+    .podx.nmb-page .podx-list table.nmb-list > tbody > tr > td.podx-tile-cell {
+        display: block;
+        grid-area: tile;
+        align-self: center;
+    }
+
+    .podx.nmb-page .podx-tile-cell > .podx-stack,
+    .podx.nmb-page .nmb-list .podx-weak {
+        display: none;
+    }
+
+    .podx.nmb-page .podx-tile.podx-tile.podx-tile {
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 40px;
+        height: 48px;
+        padding: 0;
+        border: 1px solid var(--podx-divider);
+        border-radius: var(--podx-r-sm);
+        background: var(--podx-bg);
+        color: var(--podx-mute);
+        font: 600 11px/1 'Inter', system-ui, sans-serif;
+    }
+
+    .podx.nmb-page .podx-list .nmb-list :is(.nmb-ref, .nmb-state) {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .podx.nmb-page .nmb-list :is(.nmb-title, .nmb-state) > .podx-stack {
+        display: inline;
+        min-width: 0;
+    }
+
+    .podx.nmb-page .nmb-list .podx-strong {
+        color: inherit;
+        font-weight: inherit;
+    }
+
+    .podx.nmb-page .nmb-list .podx-badge {
+        display: inline;
+        padding: 0;
+        background: none;
+        color: inherit;
+        font-size: inherit;
+    }
+
+    /* ── Uploading ─────────────────────────────────────────────────────── */
+
+    /* Room for the pinned button. One class more than .nmb-side.is-open, which
+       comes later and sets its own padding. */
+    .podx.nmb-page .podx-up.podx-up.podx-up {
+        padding-bottom: calc(88px + env(safe-area-inset-bottom));
+    }
+
+    .podx.nmb-page .podx-up > .nmb-side-head.nmb-side-head.nmb-side-head {
+        justify-content: flex-start;
+        gap: 4px;
+        padding: 4px 16px 4px 6px;
+        border-bottom: 0;
+    }
+
+    .podx.nmb-page .podx-up > .podx-card {
+        border-radius: 0;
+        background: none;
+        box-shadow: none;
+        overflow: visible;
+    }
+
+    .podx.nmb-page .podx-up .podx-card-head {
+        min-height: 0;
+        padding: 8px 16px 0;
+        border-bottom: 0;
+    }
+
+    .podx.nmb-page .podx-up .podx-card-body {
+        gap: 14px;
+        padding: 14px 16px 0;
+    }
+
+    .podx.nmb-page .podx-up > .podx-card + .podx-card {
+        margin-top: 24px;
+        padding-top: 16px;
+        border-top: 1px solid var(--podx-divider);
+    }
+
+    .podx.nmb-page .podx-up .podx-card-title {
+        font-size: 16px;
+        font-weight: 600;
+    }
+
+    .podx.nmb-page .podx-up .podx-card-title i {
+        display: none;
+    }
+
+    .podx.nmb-page .podx-seg {
+        flex: 1;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+        padding: 0;
+        border: 0;
+        background: none;
+    }
+
+    .podx.nmb-page .podx-seg .podx-seg-btn {
+        justify-content: center;
+        height: 44px;
+        border: 1px solid var(--podx-field-edge);
+        border-radius: var(--podx-r-md);
+        background: var(--podx-surface);
+        font-size: 14px;
+    }
+
+    .podx.nmb-page .podx-seg .podx-seg-btn.is-on {
+        border-color: var(--podx-accent);
+        background: rgba(var(--podx-accent-rgb), .13);
+    }
+
+    .podx.nmb-page .podx-up .podx-fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px 8px;
+    }
+
+    .podx.nmb-page .podx-up .podx-fields > * {
+        grid-column: 1 / -1;
+    }
+
+    .podx.nmb-page .podx-up .podx-lookup {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 8px;
+    }
+
+    .podx.nmb-page .podx-up .podx-lookup > :not(.is-wide) {
+        grid-column: auto;
+    }
+
+    .podx.nmb-page .podx-up .podx-lookup > .is-wide:empty {
+        display: none;
+    }
+
+    .podx.nmb-page .podx-hint {
+        margin-top: 6px;
+        font-size: 13px;
+        color: var(--podx-mute-2);
+    }
+
+    .podx.nmb-page .podx-note {
+        font-size: 14px;
+    }
+
+    .podx-found {
+        flex: 1;
+        min-width: 0;
+        color: var(--podx-ink);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .podx-found-top {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: 15px;
+        font-weight: 600;
+    }
+
+    .podx-found-top > :first-child {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .podx-found-top > :last-child {
+        flex: none;
+    }
+
+    .podx-found-sub {
+        font-size: 13px;
+        color: var(--podx-mute);
+    }
+
+    /* The pinned button leaves an empty field behind, which would still take a gap. */
+    .podx.nmb-page .podx-up .podx-field:has(> .nmb-actionbar) {
+        display: contents;
+    }
+
+    /* A file input a thumb can hit: the input itself lies over the whole button,
+       so the tap is on the browser's own control. */
+    .podx.nmb-page .podx-picks.podx-picks {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .podx.nmb-page .podx-up .podx-pick.podx-pick {
+        position: relative;
+        display: flex;
+        height: 84px;
+        border: 1px solid var(--podx-field-edge);
+        border-radius: var(--podx-r-md);
+        background: var(--podx-surface);
+        color: var(--podx-ink-2);
+    }
+
+    .podx.nmb-page .podx-up .podx-pick.podx-pick.is-main {
+        border-color: var(--podx-accent);
+        color: var(--podx-accent-text);
+    }
+
+    .podx.nmb-page .podx-up .podx-pick.podx-pick:active {
+        background: var(--podx-press);
+    }
+
+    .podx.nmb-page .podx-up .podx-pick:has(:disabled) {
+        opacity: .45;
+    }
+
+    .podx.nmb-page .podx-up .podx-pick:focus-within {
+        outline: 2px solid var(--podx-accent);
+        outline-offset: 2px;
+    }
+
+    .podx.nmb-page .podx-pick > label {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        margin: 0;
+        color: inherit;
+        font-size: 15px;
+        font-weight: 600;
+    }
+
+    .podx.nmb-page .podx-pick > label svg {
+        width: 24px;
+        height: 24px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    .podx.nmb-page .podx-pick > input[type="file"] {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        cursor: pointer;
+    }
+
+    /* The chosen files, one to a row. */
+    .podx.nmb-page :is(.podx-files, .podx-files ~ .podx-note) {
+        order: 0;
+    }
+
+    .podx.nmb-page .podx-files {
+        border-radius: var(--podx-r-md);
+        background: var(--podx-surface);
+        box-shadow: var(--podx-shadow-sm);
+    }
+
+    .podx.nmb-page .podx-files-head.podx-files-head {
+        display: block;
+        padding: 11px 14px;
+        border-bottom: 1px solid var(--podx-rowline);
+        font-size: 15px;
+        font-weight: 600;
+    }
+
+    .podx.nmb-page .podx-chips {
+        display: block;
+    }
+
+    .podx.nmb-page .podx-chip {
+        display: grid;
+        grid-template-columns: 40px minmax(0, 1fr) auto auto;
+        grid-template-areas:
+            "tile name retry drop"
+            "tile size retry drop";
+        align-items: center;
+        gap: 1px 0;
+        padding: 8px 4px 8px 12px;
+        border-radius: 0;
+        background: none;
+        color: var(--podx-ink);
+        white-space: normal;
+    }
+
+    .podx.nmb-page .podx-chip + .podx-chip {
+        border-top: 1px solid var(--podx-rowline);
+    }
+
+    .podx.nmb-page .podx-chip > .podx-tile {
+        grid-area: tile;
+    }
+
+    .podx.nmb-page .podx-chip-name {
+        grid-area: name;
+        align-self: end;
+        margin-left: 12px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 15px;
+        font-weight: 500;
+    }
+
+    .podx.nmb-page .podx-chip-size {
+        grid-area: size;
+        align-self: start;
+        margin-left: 12px;
+        font-size: 13px;
+        line-height: 1.4;
+        overflow-wrap: anywhere;
+    }
+
+    .podx.nmb-page .podx-chip > .podx-btn-secondary {
+        grid-area: retry;
+        margin-left: 8px;
+    }
+
+    .podx.nmb-page .podx-chip > .podx-btn-icon {
+        grid-area: drop;
+        display: grid;
+        place-items: center;
+        color: var(--podx-mute);
+    }
+
+    .podx.nmb-page .podx-up .nmb-lines {
+        background: var(--podx-surface);
+    }
+
+    .podx.nmb-page .podx-up .nmb-lines .nmb-title {
+        overflow-wrap: anywhere;
+    }
+
+    /* Several invoices: the file, what it was matched to, and what came of it. */
+    .podx.nmb-page table.podx-bulk.nmb-list > tbody > tr {
+        grid-template-columns: auto minmax(0, 1fr) 44px;
+        grid-template-areas:
+            "title title drop"
+            "ref when drop"
+            "state note note";
+        gap: 3px 12px;
+        padding: 10px 4px 10px 14px;
+    }
+
+    .podx.nmb-page table.podx-bulk.nmb-list > tbody > tr > .nmb-when {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        text-align: left;
+    }
+
+    .podx.nmb-page table.podx-bulk.nmb-list > tbody > tr > .nmb-drop {
+        display: block;
+        grid-area: drop;
+        align-self: center;
+    }
+
+    .podx.nmb-page table.podx-bulk.nmb-list > tbody > tr > .nmb-note {
+        padding-right: 10px;
+    }
+
+    .podx.nmb-page .nmb-list .podx-pill {
+        font-size: 12px;
+        white-space: normal;
+    }
+
+    .podx.nmb-page .podx-bulk-foot {
+        gap: 10px;
+        padding-top: 0;
+        border-top: 0;
+    }
+
+    .podx.nmb-page .podx-bulk-summary {
+        font-size: 14px;
+    }
+
+    .podx.nmb-page .podx-bulk-actions {
+        flex: 1;
+    }
+
+    .podx.nmb-page .podx-bulk-actions > .podx-btn {
+        flex: 1;
+    }
+
+    /* ── A POD, open ───────────────────────────────────────────────────── */
+
+    .podx-dialog-wrap:has(> .podx-viewer) {
+        padding: 0;
+    }
+
+    .podx-overlay .podx-viewer {
+        width: 100%;
+        height: 100%;
+        border-radius: 0;
+        box-shadow: none;
+    }
+
+    .podx-overlay .podx-viewer-head {
+        gap: 4px;
+        padding: 4px 4px 4px 16px;
+    }
+
+    .podx-overlay .podx-viewer-name {
+        font-size: 15px;
+    }
+
+    .podx-overlay .podx-viewer-body {
+        padding: 0;
+        text-align: center;
+    }
+
+    .podx-overlay .podx-viewer-image {
+        border-radius: 0;
+    }
+
+    .podx-overlay .podx-viewer-info.podx-viewer-info.podx-viewer-info {
+        display: grid;
+        flex: none;
+        gap: 14px;
+        max-height: 45%;
+        padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        border-top: 1px solid var(--podx-divider);
+    }
+
+    .podx-viewer-info p {
+        margin: 0;
+        font-size: 13px;
+        color: var(--podx-mute-2);
+    }
+
+    .podx-viewer-info .podx-dt {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .podx-viewer-info .podx-dd-sub {
+        font-size: 13px;
+    }
+
+    .podx-viewer-info .is-wide {
+        grid-column: 1 / -1;
     }
 }
