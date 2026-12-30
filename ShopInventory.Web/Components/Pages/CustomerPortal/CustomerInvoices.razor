@@ -44,7 +44,7 @@
     {
         <div class="cpd-hero">
             <div class="cpd-hero-text">
-                <h2>Invoices</h2>
+                <h2 class="cpd-named">Invoices</h2>
                 <div class="cpd-hero-meta">
                     <span>@customerInfo.CardName</span>
                     <span>Account @customerInfo.CardCode</span>
@@ -663,6 +663,20 @@
 
     private sealed record AgeBand(int Index, string Key, string Label, decimal Amount, int Count);
 
+    /// <summary>
+    /// A list the reader already chose on the dashboard: `open`, `overdue` or `notdue`. Naming one is
+    /// the same choice as "Everything open", so the page loads rather than asking again.
+    /// </summary>
+    [SupplyParameterFromQuery(Name = "show")]
+    private string? Show { get; set; }
+
+    /// <summary>
+    /// The number of an invoice to open. It is looked up among the customer's own open invoices, so a
+    /// number that is not theirs opens nothing.
+    /// </summary>
+    [SupplyParameterFromQuery(Name = "invoice")]
+    private int? InvoiceNumber { get; set; }
+
     private CustomerPortalSession? portalSession;
     private CustomerInfo? customerInfo;
     private List<CustomerInvoiceSummary> invoices = new();
@@ -734,6 +748,42 @@
 
         await LoadCustomerInfo();
         isLoading = false;
+        await OpenRequestedAsync();
+    }
+
+    private async Task OpenRequestedAsync()
+    {
+        if (customerInfo is null || (InvoiceNumber is null && string.IsNullOrWhiteSpace(Show)))
+        {
+            return;
+        }
+
+        await ChoosePreset(AllKey);
+        if (!hasLoaded)
+        {
+            return;
+        }
+
+        listTab = Show?.ToLowerInvariant() switch
+        {
+            "overdue" => ListTab.Overdue,
+            "notdue" => ListTab.NotDue,
+            _ => ListTab.Open
+        };
+
+        if (InvoiceNumber is not { } number)
+        {
+            return;
+        }
+
+        if (OpenInvoices.FirstOrDefault(i => i.DocNum == number) is { } requested)
+        {
+            await ViewInvoiceDetails(requested);
+        }
+        else
+        {
+            listNotice = $"Invoice {number} is not among your open invoices.";
+        }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

@@ -403,6 +403,14 @@ public class CustomerDashboardSummary
     public int OldestOverdueDays { get; set; }
 
     public List<CustomerInvoiceSummary> RecentInvoices { get; set; } = new();
+
+    /// <summary>
+    /// Every invoice behind <see cref="OpenInvoicesCount"/>, in the order
+    /// <see cref="RecentInvoices"/> takes its five from. The phone dashboard lists the
+    /// overdue ones, and those need not be among the first five.
+    /// </summary>
+    public List<CustomerInvoiceSummary> OpenInvoices { get; set; } = new();
+
     public List<CustomerPaymentSummary> RecentPayments { get; set; } = new();
     public AgingSummary Aging { get; set; } = new();
 

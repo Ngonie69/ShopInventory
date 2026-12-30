@@ -40,7 +40,7 @@
     {
         <div class="cpd-hero">
             <div class="cpd-hero-text">
-                <h2>Payments</h2>
+                <h2 class="cpd-named">Payments</h2>
                 <div class="cpd-hero-meta">
                     <span>@customerInfo.CardName</span>
                     <span>Account @customerInfo.CardCode</span>
@@ -63,7 +63,16 @@
             </div>
         </div>
 
-        <section class="cpd-panel">
+        <section class="cpd-panel @(hasLoaded && !editPeriod ? "is-folded" : "")">
+            @* A phone's line only: at desktop widths the fields never fold. *@
+            @if (hasLoaded && !editPeriod)
+            {
+                <button type="button" class="cpd-fold cpd-phone" aria-expanded="false" @onclick="() => editPeriod = true">
+                    <i class="ph ph-calendar-blank" aria-hidden="true"></i>
+                    <span class="cpd-fold-what">@PeriodCaption()</span>
+                    <span class="cpd-fold-act">Change</span>
+                </button>
+            }
             <div class="cpd-panel-head">
                 <h5>Period</h5>
                 @if (hasLoaded)
@@ -177,7 +186,7 @@
                 @if (pagedPayments.Any())
                 {
                     <div class="table-responsive">
-                        <table class="cpd-table mobile-card-table">
+                        <table class="cpd-table mobile-card-table cpd-rows">
                             <thead>
                                 <tr>
                                     <th>Payment</th>
@@ -194,7 +203,7 @@
                                 @foreach (var payment in pagedPayments)
                                 {
                                     <tr>
-                                        <td data-label="Payment">
+                                        <td data-label="Payment" class="cpd-r-main">
                                             @* One element, not two: below 992px each cell becomes a
                                                labelled grid row, and a second child would be placed
                                                into the label track. *@
@@ -203,6 +212,10 @@
                                                 <span class="cpd-doc-sub">
                                                     @(string.IsNullOrWhiteSpace(payment.Reference) ? "No reference" : payment.Reference)
                                                 </span>
+                                                @if (isMultiAccount)
+                                                {
+                                                    <span class="cpd-line cpd-phone">@payment.CardCode &middot; @payment.Currency</span>
+                                                }
                                             </span>
                                         </td>
                                         @if (isMultiAccount)
@@ -216,7 +229,10 @@
                                         }
                                         <td data-label="Date" class="cpd-quiet">@payment.DocDate.ToString("MMM dd, yyyy")</td>
                                         <td data-label="Method" class="cpd-quiet">@payment.PaymentMethod</td>
-                                        <td data-label="Amount" class="cpd-num cpd-strong">@FormatCurrency(payment.DocTotal)</td>
+                                        <td data-label="Amount" class="cpd-num cpd-strong cpd-r-amt">@FormatCurrency(payment.DocTotal)</td>
+                                        <td class="cpd-r-tag cpd-phone">
+                                            <span class="cpd-line">@payment.DocDate.ToString("MMM dd, yyyy") &middot; @payment.PaymentMethod</span>
+                                        </td>
                                     </tr>
                                 }
                             </tbody>
@@ -287,6 +303,10 @@
     private List<CustomerPaymentSummary> payments = new();
     private bool isLoading = true;
     private bool hasLoaded = false;
+
+    // A phone folds the period fields once a list is up; this opens them again until the next load.
+    private bool editPeriod;
+
     private int currentPage = 1;
     private int pageSize = 15;
     private int totalPages => (int)Math.Ceiling((double)filteredPayments.Count / pageSize);
@@ -398,6 +418,7 @@
             totalPaid = payments.Sum(p => p.DocTotal);
             lastUpdated = DateTime.UtcNow;
             hasLoaded = true;
+            editPeriod = false;
             currentPage = 1;
         }
         catch (Exception ex)

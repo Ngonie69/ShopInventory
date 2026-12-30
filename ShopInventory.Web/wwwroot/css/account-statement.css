@@ -1246,6 +1246,427 @@
     }
 }
 
+/* The customer portal on a phone --------------------------------------------
+   Scoped to the portal's shell: /van-sales/statements draws the same view on the
+   staff site, which has a phone layout of its own.
+
+   The figures are one sum read downwards, opening to closing. A ledger entry is
+   three short lines, the amount and the running balance on the right of the
+   first two, rather than seven labelled ones. */
+@media (max-width: 699.98px) {
+
+    .cpx.customer-shell .cst {
+        display: flex;
+        flex-direction: column;
+        padding-inline: 0;
+    }
+
+    .cpx.customer-shell .cst-hero {
+        display: contents;
+    }
+
+    .cpx.customer-shell .cst-hero-kicker {
+        margin: 0;
+    }
+
+    .cpx.customer-shell .cst-hero-kicker .cst-tag:first-child {
+        display: none;
+    }
+
+    .cpx.customer-shell .cst-title {
+        margin: 2px 0;
+        font-size: 1.25rem;
+        line-height: 1.2;
+    }
+
+    .cpx.customer-shell .cst-lede {
+        margin: 0;
+        font-size: .84375rem;
+    }
+
+    .cpx.customer-shell .cst-tag,
+    .cpx.customer-shell .cst-figure-label,
+    .cpx.customer-shell .cst-txn {
+        font-size: 12px;
+    }
+
+    .cpx.customer-shell .cst-btn {
+        justify-content: center;
+        min-height: 44px;
+    }
+
+    /* The PDF is what the page is for, so once there is one it stays in reach. */
+    .cpx.customer-shell .cst-hero-actions {
+        position: sticky;
+        bottom: calc(10px + env(safe-area-inset-bottom));
+        z-index: 5;
+        order: 9;
+        margin: 14px 0 0;
+        padding: 0;
+        border-radius: var(--cpx-r-md);
+        background: var(--cpx-bg);
+        box-shadow: 0 0 0 10px var(--cpx-bg), 0 12px 0 10px var(--cpx-bg);
+    }
+
+    .cpx.customer-shell .cst-hero-actions.is-idle,
+    .cpx.customer-shell .cst-hero-actions a {
+        display: none;
+    }
+
+    .cpx.customer-shell .cst-hero-actions button {
+        width: 100%;
+        min-height: 48px;
+    }
+
+    /* Period */
+
+    .cpx.customer-shell .cst-filters {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        margin-top: 14px;
+        padding: 0 0 14px;
+
+        --ndf-h: 44px;
+        --nsel-h: 44px;
+    }
+
+    .cpx.customer-shell .cst-field {
+        width: auto;
+    }
+
+    .cpx.customer-shell .cst-field-wide,
+    .cpx.customer-shell .cst-filters > .cst-btn,
+    .cpx.customer-shell .cst-quick {
+        grid-column: 1 / -1;
+        width: 100%;
+    }
+
+    /* First, because one press of these is the whole job. */
+    .cpx.customer-shell .cst-quick {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 7px;
+        order: -1;
+        margin: 0;
+    }
+
+    .cpx.customer-shell .cst-quick .cst-btn {
+        padding-inline: 4px;
+        border: 1px solid var(--cpx-edge);
+        border-radius: 10px;
+        background: var(--cpx-surface);
+        font-size: .8125rem;
+    }
+
+    .cpx.customer-shell .cst-quick .cst-btn[aria-pressed="true"] {
+        border-color: var(--cpx-accent);
+        background: var(--cpx-accent-soft);
+    }
+
+    /* Figures */
+
+    .cpx.customer-shell .cst-figures {
+        display: block;
+        margin-top: 14px;
+        padding: 0;
+        border-radius: 12px;
+        background: var(--cpx-surface);
+        box-shadow: var(--cpx-shadow-sm);
+    }
+
+    .cpx.customer-shell .cst-figures .cst-figure {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 1px 12px;
+        padding: 10px 14px;
+        border: 0;
+        border-top: 1px solid var(--cpx-rowline);
+    }
+
+    .cpx.customer-shell .cst-figures .cst-figure:first-child {
+        border-top: 0;
+    }
+
+    .cpx.customer-shell .cst-figure-label {
+        margin: 0;
+        font-size: .875rem;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .cpx.customer-shell .cst-figure-num {
+        grid-area: 1 / 2 / span 2;
+        margin: 0;
+        font-size: .9375rem;
+        font-weight: 600;
+        letter-spacing: 0;
+    }
+
+    .cpx.customer-shell .cst-figure-sub,
+    .cpx.customer-shell .cst-figure-delta {
+        margin: 0;
+        font-size: .78125rem;
+    }
+
+    .cpx.customer-shell .cst-figure-close .cst-figure-num {
+        font-size: 1.375rem;
+        letter-spacing: -.02em;
+    }
+
+    .cpx.customer-shell .cst-figure-mark {
+        display: none;
+    }
+
+    /* Ledger */
+
+    .cpx.customer-shell .cst-section {
+        margin-top: 18px;
+    }
+
+    .cpx.customer-shell .cst-section-head {
+        gap: 0 10px;
+        margin-bottom: 8px;
+    }
+
+    .cpx.customer-shell .cst-section-head h2 {
+        font-size: 1rem;
+    }
+
+    .cpx.customer-shell .cst-section-aside {
+        display: none;
+    }
+
+    .cpx.customer-shell .cst-ledger-wrap {
+        margin: 0;
+        border-radius: 12px;
+        background: var(--cpx-surface);
+        box-shadow: var(--cpx-shadow-sm);
+        overflow: hidden;
+    }
+
+    .cpx.customer-shell .cst.cst .cst-ledger tbody tr {
+        grid-template-areas:
+            "type ref amt"
+            "date date bal"
+            "text text text";
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 2px 8px;
+        margin: 0;
+        padding: 10px 14px;
+        border: 0;
+        border-top: 1px solid var(--cpx-rowline);
+        border-radius: 0;
+        background: transparent;
+    }
+
+    .cpx.customer-shell .cst.cst .cst-ledger tbody tr:first-child {
+        border-top: 0;
+    }
+
+    .cpx.customer-shell .cst.cst .cst-ledger tbody td {
+        display: block;
+        grid-column: auto;
+        width: auto;
+        padding: 0;
+        font-size: .78125rem;
+    }
+
+    .cpx.customer-shell .cst.cst .cst-ledger tbody td::before {
+        content: none;
+    }
+
+    .cpx.customer-shell .cst.cst .cst-ledger td[data-label="Type"] {
+        grid-area: type;
+    }
+
+    .cpx.customer-shell .cst.cst .cst-ledger td[data-label="Ref"] {
+        grid-area: ref;
+        font-size: .9375rem;
+        font-weight: 600;
+        color: var(--cpx-ink);
+    }
+
+    .cpx.customer-shell .cst.cst .cst-ledger td[data-label="Date"] {
+        grid-area: date;
+        color: var(--cpx-mute);
+    }
+
+    .cpx.customer-shell .cst.cst .cst-ledger td[data-label="Details"] {
+        grid-area: text;
+        color: var(--cpx-mute);
+    }
+
+    .cpx.customer-shell .cst-ledger .cst-detail {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 8px;
+    }
+
+    .cpx.customer-shell .cst.cst .cst-ledger td[data-label="Debit"],
+    .cpx.customer-shell .cst.cst .cst-ledger td[data-label="Credit"] {
+        grid-area: amt;
+        font-size: .9375rem;
+        font-weight: 600;
+        text-align: right;
+    }
+
+    /* An entry is one or the other, and the dash for the one it is not would
+       land on top of the figure. */
+    .cpx.customer-shell .cst.cst .cst-ledger td.cst-nil {
+        display: none;
+    }
+
+    .cpx.customer-shell .cst.cst .cst-ledger td.cst-credit::before {
+        content: "\2212";
+        font: inherit;
+        color: inherit;
+    }
+
+    .cpx.customer-shell .cst.cst .cst-ledger td[data-label="Balance"] {
+        grid-area: bal;
+        text-align: right;
+        color: var(--cpx-mute);
+    }
+
+    .cpx.customer-shell .cst.cst .cst-ledger tr.cst-row td[data-label="Balance"]::before {
+        content: "Balance ";
+        font: inherit;
+        letter-spacing: 0;
+        text-transform: none;
+        color: inherit;
+    }
+
+    /* The two ends: a name, a date and a balance. */
+    .cpx.customer-shell .cst.cst .cst-ledger tr.cst-row-open,
+    .cpx.customer-shell .cst.cst .cst-ledger tr.cst-row-close {
+        grid-template-areas:
+            "text bal"
+            "date bal";
+        grid-template-columns: minmax(0, 1fr) auto;
+        background: var(--cpx-surface-2);
+    }
+
+    .cpx.customer-shell .cst.cst .cst-ledger tr.cst-row-close {
+        background: var(--cpx-accent-soft);
+    }
+
+    .cpx.customer-shell .cst.cst .cst-ledger td[data-label="Summary"] {
+        grid-area: text;
+        font-size: .9375rem;
+    }
+
+    .cpx.customer-shell .cst.cst .cst-ledger tr.cst-row-open td[data-label="Balance"],
+    .cpx.customer-shell .cst.cst .cst-ledger tr.cst-row-close td[data-label="Balance"] {
+        font-size: .9375rem;
+        font-weight: 600;
+        color: var(--cpx-ink);
+    }
+
+    .cpx.customer-shell .cst.cst .cst-ledger tr.cst-row-close td.cst-total {
+        display: none;
+    }
+
+    /* The folded middle: how many, what they come to, and the way to see them. */
+    .cpx.customer-shell .cst.cst .cst-ledger tr.cst-row-fold {
+        grid-template-areas:
+            "text text"
+            "deb  cred"
+            "act  act";
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        background: var(--cpx-surface-2);
+    }
+
+    .cpx.customer-shell .cst.cst .cst-ledger tr.cst-row-fold td:first-child {
+        grid-area: text;
+    }
+
+    .cpx.customer-shell .cst-fold-rule {
+        display: none;
+    }
+
+    .cpx.customer-shell .cst.cst .cst-ledger tr.cst-row-fold td.cst-fold-sum {
+        font-size: .84375rem;
+        text-align: left;
+    }
+
+    .cpx.customer-shell .cst.cst .cst-ledger tr.cst-row-fold td.cst-fold-sum::before {
+        content: attr(data-label) " ";
+        font: inherit;
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--cpx-mute);
+    }
+
+    .cpx.customer-shell .cst.cst .cst-ledger tr.cst-row-fold td[data-label="Debit"] {
+        grid-area: deb;
+    }
+
+    .cpx.customer-shell .cst.cst .cst-ledger tr.cst-row-fold td[data-label="Credit"] {
+        grid-area: cred;
+        text-align: right;
+    }
+
+    .cpx.customer-shell .cst.cst .cst-ledger td.cst-fold-action {
+        grid-area: act;
+    }
+
+    .cpx.customer-shell .cst-fold-action .cst-btn {
+        width: 100%;
+        margin-top: 4px;
+        border: 1px solid var(--cpx-edge);
+        background: var(--cpx-surface);
+    }
+
+    /* Ages */
+
+    .cpx.customer-shell .cst-aging-total {
+        margin-left: auto;
+        font-size: 1rem;
+    }
+
+    .cpx.customer-shell .cst-aging-bar {
+        margin-top: 10px;
+    }
+
+    .cpx.customer-shell .cst-buckets {
+        display: block;
+        margin-top: 6px;
+    }
+
+    .cpx.customer-shell .cst-buckets .cst-bucket {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        min-height: 34px;
+        padding: 0;
+        border: 0;
+    }
+
+    .cpx.customer-shell .cst-buckets .cst-bucket-nil {
+        display: none;
+    }
+
+    .cpx.customer-shell .cst-bucket-label {
+        font-size: .84375rem;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .cpx.customer-shell .cst-bucket-num {
+        margin: 0;
+        font-size: .875rem;
+        font-weight: 600;
+    }
+
+    .cpx.customer-shell .cst-foot {
+        margin-top: 16px;
+        padding-top: 12px;
+    }
+}
+
 /* ==========================================================================
    Dark
 

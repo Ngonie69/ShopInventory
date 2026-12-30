@@ -40,7 +40,7 @@
     {
         <div class="cpd-hero">
             <div class="cpd-hero-text">
-                <h2>Account activity</h2>
+                <h2 class="cpd-named">Account activity</h2>
                 <div class="cpd-hero-meta">
                     <span>@customerInfo.CardName</span>
                     <span>Account @customerInfo.CardCode</span>
@@ -144,7 +144,7 @@
             else
             {
                 <div class="table-responsive">
-                    <table class="cpd-table mobile-card-table">
+                    <table class="cpd-table mobile-card-table cpd-rows">
                         <thead>
                             <tr>
                                 <th>Event</th>
@@ -158,13 +158,20 @@
                             @foreach (var log in logs)
                             {
                                 <tr>
-                                    <td data-label="Event">
+                                    <td data-label="Event" class="cpd-r-main">
                                         @* One element, not two: below 992px each cell becomes a
                                            labelled grid row, and a second child would be placed
                                            into the label track. *@
                                         <span class="cpd-doc">
                                             <span class="cpd-doc-id">@FormatAction(log.Action)</span>
-                                            <span class="cpd-doc-sub">@log.Timestamp.ToLocalTime().ToString("HH:mm:ss")</span>
+                                            <span class="cpd-doc-sub cpd-wide">@log.Timestamp.ToLocalTime().ToString("HH:mm:ss")</span>
+                                            <span class="cpd-line cpd-phone">
+                                                @log.Timestamp.ToLocalTime().ToString("MMM dd, yyyy, HH:mm:ss") &middot; @(log.IpAddress ?? "unknown address")
+                                            </span>
+                                            @if (!string.IsNullOrEmpty(log.Details) || !string.IsNullOrEmpty(log.FailureReason))
+                                            {
+                                                <span class="cpd-line cpd-phone @(log.Success ? "" : "is-alert")">@DetailText(log)</span>
+                                            }
                                         </span>
                                     </td>
                                     <td data-label="When" class="cpd-quiet">
@@ -176,7 +183,7 @@
                                     <td data-label="Address">
                                         <span class="cpd-code">@(log.IpAddress ?? "unknown")</span>
                                     </td>
-                                    <td data-label="Result" class="cpd-num">
+                                    <td data-label="Result" class="cpd-num cpd-r-amt">
                                         <span class="cpd-status @(log.Success ? "is-paid" : "is-over")">
                                             @(log.Success ? "Success" : "Failed")
                                         </span>

@@ -48,7 +48,7 @@
     {
         <div class="cpd-hero">
             <div class="cpd-hero-text">
-                <h2>Proof of delivery</h2>
+                <h2 class="cpd-named">Proof of delivery</h2>
                 <div class="cpd-hero-meta">
                     <span>@customerInfo.CardName</span>
                     <span>Account @customerInfo.CardCode</span>
@@ -85,7 +85,16 @@
             </div>
         }
 
-        <section class="cpd-panel">
+        <section class="cpd-panel @(hasLoaded && !editPeriod ? "is-folded" : "")">
+            @* A phone's line only: at desktop widths the fields never fold. *@
+            @if (hasLoaded && !editPeriod)
+            {
+                <button type="button" class="cpd-fold cpd-phone" aria-expanded="false" @onclick="() => editPeriod = true">
+                    <i class="ph ph-calendar-blank" aria-hidden="true"></i>
+                    <span class="cpd-fold-what">@PeriodCaption()</span>
+                    <span class="cpd-fold-act">Change</span>
+                </button>
+            }
             <div class="cpd-panel-head">
                 <h5>Period</h5>
                 @if (hasLoaded)
@@ -194,7 +203,7 @@
                 @if (PageItems.Any())
                 {
                     <div class="table-responsive">
-                        <table class="cpd-table mobile-card-table">
+                        <table class="cpd-table mobile-card-table cpd-rows cpd-rows-acts">
                             <thead>
                                 <tr>
                                     <th>Invoice</th>
@@ -216,8 +225,20 @@
                                         @* One element per cell, not two: below 992px each cell
                                            becomes a labelled grid row, and a second child would
                                            be placed into the label track. *@
-                                        <td data-label="Invoice" class="cpd-strong">
-                                            @(pod.InvoiceDocNum > 0 ? pod.InvoiceDocNum.ToString() : "—")
+                                        <td data-label="Invoice" class="cpd-strong cpd-r-main">
+                                            <span class="cpd-wide">@(pod.InvoiceDocNum > 0 ? pod.InvoiceDocNum.ToString() : "—")</span>
+                                            <span class="cpd-doc cpd-phone">
+                                                <span class="cpd-doc-id">@(pod.InvoiceDocNum > 0 ? $"Invoice {pod.InvoiceDocNum}" : "No invoice number")</span>
+                                                <span class="cpd-doc-sub">@pod.UploadedAt.ToString("MMM dd, yyyy, HH:mm") &middot; @FileKind(pod.MimeType), @pod.FileSizeFormatted</span>
+                                                @if (isMultiAccount)
+                                                {
+                                                    <span class="cpd-line">@(pod.CardName ?? pod.CardCode ?? "")</span>
+                                                }
+                                                @if (!string.IsNullOrWhiteSpace(pod.Description))
+                                                {
+                                                    <span class="cpd-line">@pod.Description</span>
+                                                }
+                                            </span>
                                         </td>
                                         @if (isMultiAccount)
                                         {
@@ -244,16 +265,18 @@
                                                 <span class="cpd-doc-sub">@pod.UploadedAt.ToString("HH:mm")</span>
                                             </span>
                                         </td>
-                                        <td data-label="Actions" class="cpd-num">
+                                        <td data-label="Actions" class="cpd-num cpd-r-amt">
                                             <span class="cpd-rowacts">
                                                 @if (IsViewable(pod.MimeType))
                                                 {
-                                                    <button type="button" class="btn btn-outline-primary btn-sm"
+                                                    <button type="button" class="btn btn-outline-primary btn-sm cpd-rowopen"
+                                                            aria-label="@($"View {pod.FileName}")"
                                                             @onclick="() => ViewPod(pod)">
                                                         <i class="ph ph-eye"></i> View
                                                     </button>
                                                 }
                                                 <button type="button" class="btn btn-outline-primary btn-sm"
+                                                        aria-label="@($"Download {pod.FileName}")"
                                                         @onclick="() => DownloadPod(pod)">
                                                     <i class="ph ph-download-simple"></i> Download
                                                 </button>
@@ -394,6 +417,10 @@
     private bool isLoading = true;
     private bool isPaging;
     private bool hasLoaded = false;
+
+    // A phone folds the period fields once a list is up; this opens them again until the next load.
+    private bool editPeriod;
+
     private int currentPage = 1;
     private const int pageSize = 20;
     // Deliberately empty. This is a live read of the customer's delivery records, and the
@@ -587,6 +614,7 @@
             currentPage = 1;
             podResponse = await GetPodsForCurrentScopeAsync(currentPage);
             hasLoaded = true;
+            editPeriod = false;
             lastUpdated = DateTime.UtcNow;
 
             // Page one holds the newest row, so this is the period's figure and

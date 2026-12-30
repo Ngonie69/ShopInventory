@@ -39,6 +39,10 @@ public partial class CustomerCreditNotes
     private List<CustomerCreditNote> creditNotes = new();
     private bool isLoading = true;
     private bool hasLoaded;
+
+    // A phone folds the period fields once a list is up; this opens them again until the next load.
+    private bool editPeriod;
+
     private string? loadError;
     private DateTime? lastUpdated;
     private int currentPage = 1;
@@ -161,6 +165,7 @@ public partial class CustomerCreditNotes
             creditNotes = result.Value;
             lastUpdated = DateTime.UtcNow;
             hasLoaded = true;
+            editPeriod = false;
             currentPage = 1;
         }
         catch (OperationCanceledException) when (_disposed.IsCancellationRequested)

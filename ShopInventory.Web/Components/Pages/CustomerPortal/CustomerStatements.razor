@@ -80,7 +80,7 @@
                     @customerInfo.CardName &middot; account @customerInfo.CardCode &middot; all figures in @CurrencyCode
                 </p>
             </div>
-            <div class="cst-hero-actions">
+            <div class="cst-hero-actions @(statement == null ? "is-idle" : "")">
                 <a href="/customer-portal/dashboard" class="cst-btn cst-btn-secondary">Back to dashboard</a>
                 <button type="button" class="cst-btn cst-btn-primary" @onclick="DownloadPdf"
                         disabled="@(isDownloading || statement == null)">

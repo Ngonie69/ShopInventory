@@ -37,7 +37,7 @@
     {
         <div class="cpd-hero">
             <div class="cpd-hero-text">
-                <h2>Credit notes</h2>
+                <h2 class="cpd-named">Credit notes</h2>
                 <div class="cpd-hero-meta">
                     <span>@customerInfo.CardName</span>
                     <span>Account @customerInfo.CardCode</span>
@@ -83,7 +83,16 @@
             </div>
         }
 
-        <section class="cpd-panel">
+        <section class="cpd-panel @(hasLoaded && !editPeriod ? "is-folded" : "")">
+            @* A phone's line only: at desktop widths the fields never fold. *@
+            @if (hasLoaded && !editPeriod)
+            {
+                <button type="button" class="cpd-fold cpd-phone" aria-expanded="false" @onclick="() => editPeriod = true">
+                    <i class="ph ph-calendar-blank" aria-hidden="true"></i>
+                    <span class="cpd-fold-what">@PeriodCaption()</span>
+                    <span class="cpd-fold-act">Change</span>
+                </button>
+            }
             <div class="cpd-panel-head">
                 <h5>Period</h5>
                 @if (hasLoaded)
@@ -113,7 +122,7 @@
                                         Placeholder="All accounts" />
                     </div>
                 }
-                <div class="cpd-field">
+                <div class="cpd-field cpd-keep">
                     <label class="cpd-field-label" for="ccn-f-find">Find</label>
                     <span class="cpd-find">
                         <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
@@ -223,7 +232,7 @@
                 @if (pagedNotes.Any())
                 {
                     <div class="table-responsive">
-                        <table class="cpd-table mobile-card-table">
+                        <table class="cpd-table mobile-card-table cpd-rows is-open">
                             <thead>
                                 <tr>
                                     <th>Credit note</th>
@@ -245,12 +254,27 @@
                                 {
                                     var status = Status(note);
                                     <tr @key="note.DocEntry">
-                                        <td data-label="Credit note">
+                                        <td data-label="Credit note" class="cpd-r-main">
                                             @* One element, not two: below 992px each cell becomes a labelled
                                                grid row, and a second child would land in the label track. *@
                                             <span class="cpd-doc">
                                                 <span class="cpd-doc-id">@note.DocNum</span>
-                                                <span class="cpd-doc-sub">Issued @note.DocDate.ToString("MMM dd, yyyy")</span>
+                                                <span class="cpd-doc-sub">
+                                                    Issued @note.DocDate.ToString("MMM dd, yyyy")@if (note.CreditedInvoiceDocNum > 0)
+                                                    {<span class="cpd-phone"> &middot; Invoice @note.CreditedInvoiceDocNum</span>}
+                                                </span>
+                                                @if (isMultiAccount)
+                                                {
+                                                    <span class="cpd-line cpd-phone">@note.CardCode &middot; @note.Currency</span>
+                                                }
+                                                @if (!string.IsNullOrWhiteSpace(note.Reason))
+                                                {
+                                                    <span class="cpd-line cpd-phone">@note.Reason</span>
+                                                }
+                                                @if (note.CreditLeft > 0 && note.AppliedAmount > 0)
+                                                {
+                                                    <span class="cpd-line cpd-phone">@FormatMoney(note.CreditLeft, note.Currency) left to use</span>
+                                                }
                                             </span>
                                         </td>
                                         @if (isMultiAccount)
@@ -268,12 +292,16 @@
                                         <td data-label="Reason">
                                             <span class="cpd-reason">@(note.Reason ?? "—")</span>
                                         </td>
-                                        <td data-label="Amount" class="cpd-num">@FormatMoney(note.DocTotal, note.Currency)</td>
+                                        <td data-label="Amount" class="cpd-num cpd-r-amt">@FormatMoney(note.DocTotal, note.Currency)</td>
                                         <td data-label="Applied" class="cpd-num cpd-quiet">@FormatMoney(note.AppliedAmount, note.Currency)</td>
                                         <td data-label="Credit left" class="cpd-num @(note.CreditLeft > 0 ? "cpd-strong" : "cpd-quiet")">
                                             @FormatMoney(note.CreditLeft, note.Currency)
                                         </td>
-                                        <td data-label="Status" class="cpd-num">
+                                        <td data-label="Status" class="cpd-num cpd-r-tag">
+                                            @* The row opens the note, and the sheet holds its PDF. *@
+                                            <button type="button" class="cpd-rowopen cpd-rowopen-bare cpd-phone"
+                                                    aria-label="@($"Open credit note {note.DocNum}")"
+                                                    @onclick="() => OpenSheet(note)"></button>
                                             <span class="cpd-status @status.Cls">@status.Text</span>
                                         </td>
                                         <td data-label="Document" class="cpd-num">
@@ -439,7 +467,7 @@
                     @if (selectedNote.Lines.Any())
                     {
                         <div class="table-responsive">
-                            <table class="cpd-table mobile-card-table">
+                            <table class="cpd-table mobile-card-table cpd-rows">
                                 <thead>
                                     <tr>
                                         <th>Item</th>
@@ -452,17 +480,20 @@
                                     @foreach (var line in selectedNote.Lines)
                                     {
                                         <tr>
-                                            <td data-label="Item">
+                                            <td data-label="Item" class="cpd-r-main">
                                                 <span class="cpd-doc">
                                                     <span class="cpd-doc-id">@(line.Description ?? line.ItemCode ?? "—")</span>
                                                     <span class="cpd-doc-sub">@LineSubCaption(line)</span>
+                                                    <span class="cpd-line cpd-phone">
+                                                        @QuantityDisplay.Format(line.Quantity, line.UoMCode) at @FormatMoneyWithCode(line.UnitPrice, selectedNote.Currency)
+                                                    </span>
                                                 </span>
                                             </td>
                                             <td data-label="Qty" class="cpd-num">@QuantityDisplay.Format(line.Quantity, line.UoMCode)</td>
                                             <td data-label="Unit price" class="cpd-num cpd-quiet">
                                                 @FormatMoneyWithCode(line.UnitPrice, selectedNote.Currency)
                                             </td>
-                                            <td data-label="Total" class="cpd-num cpd-strong">
+                                            <td data-label="Total" class="cpd-num cpd-strong cpd-r-amt">
                                                 @FormatMoneyWithCode(line.LineTotal, selectedNote.Currency)
                                             </td>
                                         </tr>
@@ -470,8 +501,8 @@
                                 </tbody>
                                 <tfoot>
                                     <tr>
-                                        <td data-label="Total" colspan="3">Total, VAT included</td>
-                                        <td class="cpd-num">@FormatMoneyWithCode(selectedNote.DocTotal, selectedNote.Currency)</td>
+                                        <td data-label="Total" colspan="3" class="cpd-r-main">Total, VAT included</td>
+                                        <td class="cpd-num cpd-r-amt">@FormatMoneyWithCode(selectedNote.DocTotal, selectedNote.Currency)</td>
                                     </tr>
                                 </tfoot>
                             </table>
