@@ -1,3 +1,4 @@
+using ShopInventory.Web.Common;
 using ShopInventory.Web.Models;
 using ShopInventory.Web.Data;
 using Microsoft.EntityFrameworkCore;
@@ -16,7 +17,6 @@ public interface ICustomerStatementService
     Task<CustomerDashboardSummary> GetDashboardSummaryAsync(string cardCode);
     Task<List<CustomerInvoiceSummary>> GetOpenInvoicesAsync(string cardCode, DateTime? fromDate = null, DateTime? toDate = null);
     Task<List<CustomerPaymentSummary>> GetPaymentHistoryAsync(string cardCode, DateTime? fromDate, DateTime? toDate);
-    Task<AgingSummary> GetAgingSummaryAsync(string cardCode);
     Task<List<ItemCodeSummary>> GetItemCodeSummaryAsync(string cardCode, DateTime? fromDate = null, DateTime? toDate = null);
     Task<List<MonthlySpend>> GetMonthlySpendAsync(string cardCode, int months = 6);
 }
@@ -235,9 +235,11 @@ public class CustomerStatementService : ICustomerStatementService
 
             // Phase 2: Fetch invoices, payments, payment terms, and account breakdown in parallel
             var now = IAuditService.ToCAT(DateTime.UtcNow);
-            var dashboardFrom = now.AddDays(-31);
+            // The period "Payments received" covers. What is owed has no period: every open invoice
+            // counts, and the ones older than this are the ones a customer most needs to see.
+            var paymentsFrom = now.AddDays(-31);
             var invoicesByAccountTask = GetOpenInvoicesByAccountAsync(allCardCodes);
-            var paymentsTask = GetPaymentHistoryForCardCodesAsync(allCardCodes, dashboardFrom, now);
+            var paymentsTask = GetPaymentHistoryForCardCodesAsync(allCardCodes, paymentsFrom, now);
 
             // Fetch payment terms for aging calculation
             var paymentTermsTask = customer.PayTermGrpCode.HasValue
@@ -265,10 +267,7 @@ public class CustomerStatementService : ICustomerStatementService
             }
 
             // Process invoices — recalculate DaysOverdue using payment terms (DocDate + terms)
-            var openInvoices = FilterInvoices(
-                invoicesByAccount.Values.SelectMany(invoices => invoices),
-                dashboardFrom,
-                now);
+            var openInvoices = FilterInvoices(invoicesByAccount.Values.SelectMany(invoices => invoices));
 
             if (paymentTermsDays > 0)
             {
@@ -279,15 +278,21 @@ public class CustomerStatementService : ICustomerStatementService
             }
 
             summary.OpenInvoicesCount = openInvoices.Count;
-            summary.TotalOutstanding = openInvoices.Sum(i => i.Balance);
+            summary.TotalOutstanding = PortalMoney.Totals(openInvoices, i => i.Balance);
             summary.OverdueInvoicesCount = openInvoices.Count(i => i.DaysOverdue > 0);
-            summary.OverdueAmount = openInvoices.Where(i => i.DaysOverdue > 0).Sum(i => i.Balance);
+            summary.OverdueAmount = PortalMoney.Totals(openInvoices.Where(i => i.DaysOverdue > 0), i => i.Balance);
             summary.OldestOverdueDays = openInvoices.Count > 0 ? Math.Max(0, openInvoices.Max(i => i.DaysOverdue)) : 0;
             summary.RecentInvoices = openInvoices.Take(5).ToList();
             summary.OpenInvoices = openInvoices;
 
             // Derive aging from already-fetched invoices (no extra SAP call)
-            summary.Aging = CalculateAgingFromInvoices(openInvoices, paymentTermsDays);
+            summary.Aging = summary.TotalOutstanding
+                .Select(owed => new CurrencyAging(
+                    owed.Currency,
+                    CalculateAgingFromInvoices(
+                        openInvoices.Where(i => PortalMoney.Key(i.AmountsCurrency) == owed.Currency),
+                        paymentTermsDays)))
+                .ToList();
 
             // Process payments
             var payments = paymentsTask.Result;
@@ -296,21 +301,19 @@ public class CustomerStatementService : ICustomerStatementService
                 var lastPayment = payments.OrderByDescending(p => p.DocDate).First();
                 summary.LastPaymentDate = lastPayment.DocDate;
                 summary.LastPaymentAmount = lastPayment.DocTotal;
+                summary.LastPaymentCurrency = lastPayment.Currency;
             }
             // Totalled over everything fetched, not over RecentPayments — that list is the
             // first five, and the dashboard states this as the period's receipts.
-            summary.PaymentsReceived = payments.Sum(p => p.DocTotal);
+            summary.PaymentsReceived = PortalMoney.Totals(payments);
             summary.RecentPayments = payments.Take(5).ToList();
 
-            // Derive monthly spend from already-fetched invoices (no extra SAP call)
+            // Derive the month's billing from already-fetched invoices (no extra SAP call)
             var monthStart = new DateTime(now.Year, now.Month, 1);
-            var currentMonthInvoiced = openInvoices
-                .Where(i => i.DocDate >= monthStart && i.DocDate <= now)
-                .Sum(i => i.DocTotal);
-            summary.MonthlySpend = new List<MonthlySpend>
-            {
-                new() { Month = monthStart.ToString("MMM yyyy"), Invoiced = currentMonthInvoiced }
-            };
+            summary.BilledMonth = monthStart.ToString("MMM yyyy");
+            summary.Billed = PortalMoney.Totals(
+                openInvoices.Where(i => i.DocDate >= monthStart && i.DocDate <= now),
+                i => i.DocTotal);
 
             // Account breakdown for multi-account customers
             if (accountStructure == "Multi" && linkedAccounts.Any())
@@ -336,11 +339,11 @@ public class CustomerStatementService : ICustomerStatementService
     }
 
     /// <summary>
-    /// Calculate aging buckets from an already-fetched list of open invoices.
+    /// Calculate aging buckets from already-fetched open invoices, all in one currency.
     /// Bucket boundaries are based on customer payment terms (e.g., 7-day terms → 1-7, 8-14, 15-21, 21+).
     /// Falls back to standard 30-day buckets when payment terms are 0 or not set.
     /// </summary>
-    private static AgingSummary CalculateAgingFromInvoices(List<CustomerInvoiceSummary> openInvoices, int paymentTermsDays = 0)
+    private static AgingSummary CalculateAgingFromInvoices(IEnumerable<CustomerInvoiceSummary> openInvoices, int paymentTermsDays = 0)
     {
         var aging = new AgingSummary();
         int bucket = paymentTermsDays > 0 ? paymentTermsDays : 30;
@@ -431,7 +434,7 @@ public class CustomerStatementService : ICustomerStatementService
                     ? accountInvoices
                     : new List<CustomerInvoiceSummary>();
                 acctSummary.OpenInvoicesCount = invoices.Count;
-                acctSummary.TotalOutstanding = invoices.Sum(i => i.Balance);
+                acctSummary.TotalOutstanding = PortalMoney.Totals(invoices, i => i.Balance);
 
                 if (account.AccountType == "Sub")
                 {
@@ -722,6 +725,7 @@ public class CustomerStatementService : ICustomerStatementService
                     PaidToDate = invoice.PaidToDate,
                     Balance = invoice.DocTotal - invoice.PaidToDate,
                     Currency = invoice.DocCurrency,
+                    AmountsCurrency = invoice.AmountsCurrency,
                     Status = GetInvoiceStatus(invoice.DocStatus),
                     DaysOverdue = CalculateDaysOverdue(invoice.DocDueDate)
                 };
@@ -795,7 +799,7 @@ public class CustomerStatementService : ICustomerStatementService
                     DocEntry = p.DocEntry,
                     DocNum = p.DocNum,
                     DocDate = ParseDate(p.DocDate),
-                    DocTotal = p.DocTotal,
+                    DocTotal = p.DocTotalInDocumentCurrency ?? p.DocTotal,
                     PaymentMethod = DeterminePaymentMethod(p),
                     Reference = p.TransferReference ?? p.Remarks,
                     Currency = p.DocCurrency,
@@ -815,45 +819,6 @@ public class CustomerStatementService : ICustomerStatementService
             result = result.Where(p => p.DocDate <= toDate.Value);
 
         return result.OrderByDescending(p => p.DocDate).ToList();
-    }
-
-    /// <summary>
-    /// Get aging summary with dynamic buckets based on customer payment terms.
-    /// </summary>
-    public async Task<AgingSummary> GetAgingSummaryAsync(string cardCode)
-    {
-        try
-        {
-            var openInvoices = await GetOpenInvoicesAsync(cardCode);
-
-            // Fetch payment terms for dynamic aging buckets
-            int paymentTermsDays = 0;
-            var customer = await _businessPartnerService.GetBusinessPartnerByCodeAsync(cardCode);
-            if (customer?.PayTermGrpCode.HasValue == true)
-            {
-                var paymentTerms = await _businessPartnerService.GetPaymentTermsAsync(customer.PayTermGrpCode.Value);
-                if (paymentTerms != null)
-                {
-                    paymentTermsDays = (paymentTerms.NumberOfAdditionalMonths * 30) + paymentTerms.NumberOfAdditionalDays;
-
-                    // Recalculate DaysOverdue using payment terms
-                    if (paymentTermsDays > 0)
-                    {
-                        foreach (var invoice in openInvoices)
-                        {
-                            invoice.DaysOverdue = CalculateDaysOverdueFromTerms(invoice.DocDate, paymentTermsDays);
-                        }
-                    }
-                }
-            }
-
-            return CalculateAgingFromInvoices(openInvoices, paymentTermsDays);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error calculating aging for {CardCode}", cardCode);
-            return new AgingSummary();
-        }
     }
 
     #region Private Helper Methods

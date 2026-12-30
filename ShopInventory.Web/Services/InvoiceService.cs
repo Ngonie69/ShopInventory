@@ -8,13 +8,19 @@ namespace ShopInventory.Web.Services;
 public interface IInvoiceService
 {
     Task<InvoiceListResponse?> GetInvoicesAsync(int page = 1, int pageSize = 20, int? docNum = null, string? cardCode = null, DateTime? fromDate = null, DateTime? toDate = null, bool? vanSalesOnly = null, InvoicePageOptions? pageOptions = null);
-    Task<InvoiceDto?> GetInvoiceByDocEntryAsync(int docEntry);
+    /// <param name="docEntry">The SAP document entry of the invoice.</param>
+    /// <param name="inDocumentCurrency">
+    /// Whether a ZiG invoice's amounts come back in ZiG, with <see cref="InvoiceDto.AmountsCurrency"/> set, and
+    /// not in the US dollars SAP keeps them in.
+    /// </param>
+    Task<InvoiceDto?> GetInvoiceByDocEntryAsync(int docEntry, bool inDocumentCurrency = false);
     Task<InvoiceDto?> GetInvoiceByDocNumAsync(int docNum);
     Task<FiscalizationResult> FiscalizeInvoiceAsync(int docEntry);
     Task<InvoiceDateResponse?> GetInvoicesByCustomerAsync(string cardCode, DateTime? fromDate = null, DateTime? toDate = null, int? page = null, int? pageSize = null, bool includeLines = false);
 
     /// <summary>
-    /// Invoices still carrying a balance across a set of accounts, filtered by SAP.
+    /// Invoices still carrying a balance across a set of accounts, filtered by SAP. A ZiG invoice's amounts are
+    /// in ZiG when <see cref="InvoiceDto.AmountsCurrency"/> says so.
     /// </summary>
     Task<InvoiceDateResponse?> GetOpenInvoicesByCustomersAsync(IEnumerable<string> cardCodes);
     Task<InvoiceDateResponse?> GetInvoicesByDateAsync(DateTime date);
@@ -142,11 +148,12 @@ public class InvoiceService : IInvoiceService
         }
     }
 
-    public async Task<InvoiceDto?> GetInvoiceByDocEntryAsync(int docEntry)
+    public async Task<InvoiceDto?> GetInvoiceByDocEntryAsync(int docEntry, bool inDocumentCurrency = false)
     {
         try
         {
-            return await _httpClient.GetFromJsonAsync<InvoiceDto>($"api/invoice/{docEntry}");
+            return await _httpClient.GetFromJsonAsync<InvoiceDto>(
+                $"api/invoice/{docEntry}{(inDocumentCurrency ? "?inDocumentCurrency=true" : "")}");
         }
         catch
         {
@@ -286,7 +293,7 @@ public class InvoiceService : IInvoiceService
         try
         {
             var query = string.Join("&", codes.Select(code => $"cardCodes={Uri.EscapeDataString(code)}"));
-            return await _httpClient.GetFromJsonAsync<InvoiceDateResponse>($"api/invoice/open?{query}");
+            return await _httpClient.GetFromJsonAsync<InvoiceDateResponse>($"api/invoice/open?{query}&inDocumentCurrency=true");
         }
         catch (Exception ex)
         {

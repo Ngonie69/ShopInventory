@@ -1,5 +1,4 @@
 @page "/customer-portal/dashboard"
-@using System.Globalization
 @using ShopInventory.Web.Models
 @inject ICustomerStatementService StatementService
 @inject ICustomerPortalSessionService CustomerSession
@@ -40,14 +39,20 @@
     else
     {
         var accountBalance = dashboard?.AccountBalance ?? 0;
-        var totalOutstanding = dashboard?.TotalOutstanding ?? 0;
-        var overdueAmount = dashboard?.OverdueAmount ?? 0;
+        var totalOutstanding = dashboard?.TotalOutstanding ?? [];
+        var overdueAmount = dashboard?.OverdueAmount ?? [];
+        var aging = dashboard?.Aging ?? [];
         var overdueCount = dashboard?.OverdueInvoicesCount ?? 0;
         var openCount = dashboard?.OpenInvoicesCount ?? 0;
         var oldestOverdue = dashboard?.OldestOverdueDays ?? 0;
         var lastPaymentAmount = dashboard?.LastPaymentAmount ?? 0;
         var terms = dashboard?.Customer?.PaymentTermsName;
         var mainAccounts = dashboard?.AccountBreakdown?.Count(a => a.AccountType == "Main") ?? 0;
+        // Said only to a customer who might otherwise read the balance as ZiG.
+        var inDollars = PortalMoney.IsUsd(customerInfo.Currency)
+            && dashboard?.AccountBreakdown?.All(a => PortalMoney.IsUsd(a.Currency)) != false
+            ? string.Empty
+            : ", in US dollars";
 
         @if (!string.IsNullOrWhiteSpace(errorMessage))
         {
@@ -88,12 +93,12 @@
         @* The strip states the overdue position in one sentence and hands over a
            single action. It is the design's one piece of markup that is absent
            on a healthy account rather than merely empty. *@
-        @if (overdueAmount > 0)
+        @if (overdueCount > 0)
         {
             <div class="cpd-banner" role="status">
                 <i class="ph ph-warning-circle"></i>
                 <div class="cpd-banner-text">
-                    <span class="cpd-banner-num">@FormatCurrency(overdueAmount)</span>
+                    <span class="cpd-banner-num">@PortalMoney.InWords(overdueAmount)</span>
                     past due across @overdueCount @Plural(overdueCount, "invoice")@(oldestOverdue > 0
                         ? $" — oldest {oldestOverdue} {Plural(oldestOverdue, "day")} over terms."
                         : ".")
@@ -112,15 +117,15 @@
                     <span class="cpd-kpi-label">Account balance</span>
                     <i class="ph ph-wallet"></i>
                 </div>
-                <div class="cpd-kpi-num">@FormatCurrency(Math.Abs(accountBalance))</div>
+                <div class="cpd-kpi-num">@PortalMoney.Format(Math.Abs(accountBalance), "USD")</div>
                 <div class="cpd-kpi-sub">
                     @if (customerInfo.AccountStructure == "Multi")
                     {
-                        <text>Combined across @mainAccounts main @Plural(mainAccounts, "account")</text>
+                        <text>Combined across @mainAccounts main @Plural(mainAccounts, "account")@inDollars</text>
                     }
                     else
                     {
-                        @(accountBalance > 0 ? "Outstanding balance" : "In credit")
+                        @((accountBalance > 0 ? "Outstanding balance" : "In credit") + inDollars)
                     }
                 </div>
                 <a class="cpd-link" href="/customer-portal/statements">
@@ -133,19 +138,19 @@
                     <span class="cpd-kpi-label">Total outstanding</span>
                     <i class="ph ph-receipt"></i>
                 </div>
-                <div class="cpd-kpi-num">@FormatCurrency(totalOutstanding)</div>
+                <div class="cpd-kpi-num"><PortalAmounts Totals="totalOutstanding" WhenEmpty="@customerInfo.Currency" /></div>
                 <div class="cpd-kpi-sub">@openCount open @Plural(openCount, "invoice")</div>
                 <a class="cpd-link" href="/customer-portal/invoices">
                     Review invoices <i class="ph ph-arrow-right"></i>
                 </a>
             </div>
 
-            <div class="cpd-kpi @(overdueAmount > 0 ? "is-alert" : "")">
+            <div class="cpd-kpi @(overdueCount > 0 ? "is-alert" : "")">
                 <div class="cpd-kpi-top">
                     <span class="cpd-kpi-label">Overdue amount</span>
                     <i class="ph ph-clock"></i>
                 </div>
-                <div class="cpd-kpi-num">@FormatCurrency(overdueAmount)</div>
+                <div class="cpd-kpi-num"><PortalAmounts Totals="overdueAmount" WhenEmpty="@customerInfo.Currency" /></div>
                 <div class="cpd-kpi-sub">
                     @if (overdueCount > 0)
                     {
@@ -168,7 +173,7 @@
                     <span class="cpd-kpi-label">Last payment</span>
                     <i class="ph ph-arrow-circle-down"></i>
                 </div>
-                <div class="cpd-kpi-num">@FormatCurrency(lastPaymentAmount)</div>
+                <div class="cpd-kpi-num">@PortalMoney.Format(lastPaymentAmount, dashboard?.LastPaymentCurrency ?? customerInfo.Currency)</div>
                 <div class="cpd-kpi-sub">@LastPaymentCaption()</div>
                 <a class="cpd-link" href="/customer-portal/payments">
                     View payments <i class="ph ph-arrow-right"></i>
@@ -203,13 +208,13 @@
                                 <div class="cpd-fact">
                                     <span class="cpd-fact-k">Balance</span>
                                     <span class="cpd-fact-v">
-                                        @FormatCurrencyWithCode(account.Balance, account.Currency)
+                                        @PortalMoney.Format(account.Balance, "USD")
                                     </span>
                                 </div>
                                 <div class="cpd-fact">
                                     <span class="cpd-fact-k">Outstanding</span>
                                     <span class="cpd-fact-v">
-                                        @FormatCurrencyWithCode(account.TotalOutstanding, account.Currency)
+                                        <PortalAmounts Totals="account.TotalOutstanding" WhenEmpty="@account.Currency" />
                                     </span>
                                 </div>
                                 <div class="cpd-fact">
@@ -240,45 +245,26 @@
                             <span class="cpd-tag">Terms @terms</span>
                         }
                         <span class="cpd-panel-total">
-                            Total <strong>@FormatCurrency(AgingTotal)</strong>
+                            Total <strong><PortalAmounts Totals="totalOutstanding" WhenEmpty="@customerInfo.Currency" /></strong>
                         </span>
                     </div>
 
-                    @* The bar is the buckets grown by their share of the total, so it
-                       needs no percentage arithmetic of its own — and an invariant
-                       format, because a comma decimal separator is not a CSS number. *@
-                    <div class="cpd-aging-bar">
-                        @foreach (var bucket in AgingBuckets.Where(b => b.Amount > 0))
-                        {
-                            <div class="cpd-aging-seg @bucket.Key"
-                                 style="flex: @(bucket.Amount.ToString("F2", CultureInfo.InvariantCulture))"></div>
-                        }
-                    </div>
-
-                    <div class="cpd-aging-legend">
-                        @foreach (var bucket in AgingBuckets)
-                        {
-                            <div class="cpd-aging-item @bucket.Key @(bucket.Amount > 0 ? "" : "is-empty")">
-                                <div class="cpd-aging-key">
-                                    <span class="cpd-dot"></span>@bucket.Label
+                    @if (aging.Count > 1)
+                    {
+                        <div class="cpd-aging-each">
+                            @foreach (var owed in aging)
+                            {
+                                <div>
+                                    <div class="cpd-aging-cur">@PortalMoney.Name(owed.Currency)</div>
+                                    <PortalAging Aging="owed" />
                                 </div>
-                                <div class="cpd-aging-val">@FormatCurrency(bucket.Amount)</div>
-                                @if (bucket.Amount > 0)
-                                {
-                                    <div class="cpd-aging-sub">
-                                        @if (bucket.Count > 0)
-                                        {
-                                            <text>@bucket.Count @Plural(bucket.Count, "invoice")</text>
-                                        }
-                                        else
-                                        {
-                                            <text>@ShareOfTotal(bucket.Amount)% of balance</text>
-                                        }
-                                    </div>
-                                }
-                            </div>
-                        }
-                    </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <PortalAging Aging="aging.FirstOrDefault() ?? new CurrencyAging(PortalMoney.Key(customerInfo.Currency), new AgingSummary())" />
+                    }
                 </div>
             </div>
 
@@ -287,11 +273,11 @@
                     <div class="cpd-panel-head">
                         <h5>This month</h5>
                     </div>
-                    @if (CurrentMonth is not null)
+                    @if (dashboard is not null)
                     {
                         <div>
-                            <div class="cpd-month-label">Billed &mdash; @CurrentMonth.Month</div>
-                            <div class="cpd-month-num">@FormatCurrency(CurrentMonth.Invoiced)</div>
+                            <div class="cpd-month-label">Billed &mdash; @dashboard.BilledMonth</div>
+                            <div class="cpd-month-num"><PortalAmounts Totals="dashboard.Billed" WhenEmpty="@customerInfo.Currency" /></div>
                         </div>
                     }
                     <div class="cpd-facts">
@@ -305,7 +291,7 @@
                         </div>
                         <div class="cpd-fact">
                             <span class="cpd-fact-k">Payments received</span>
-                            <span class="cpd-fact-v">@FormatCurrency(dashboard?.PaymentsReceived ?? 0)</span>
+                            <span class="cpd-fact-v"><PortalAmounts Totals="dashboard?.PaymentsReceived ?? []" WhenEmpty="@customerInfo.Currency" /></span>
                         </div>
                         <div class="cpd-fact">
                             <span class="cpd-fact-k">Oldest overdue</span>
@@ -325,7 +311,7 @@
             <div class="cpd-col-wide cpd-col-invoices">
                 <div class="cpd-panel cpd-ledger" id="cpd-home-invoices">
                     <div class="cpd-panel-head">
-                        <h5>Recent invoices</h5>
+                        <h5>Open invoices</h5>
                         <a class="cpd-link" href="/customer-portal/invoices">
                             View all <i class="ph ph-arrow-right"></i>
                         </a>
@@ -381,8 +367,8 @@
                                             <td data-label="Due" class="cpd-quiet">
                                                 @(invoice.DueDate?.ToString("MMM dd, yyyy") ?? "—")
                                             </td>
-                                            <td data-label="Amount" class="cpd-num">@FormatCurrency(invoice.DocTotal)</td>
-                                            <td data-label="Balance" class="cpd-num cpd-strong cpd-r-amt">@FormatCurrency(invoice.Balance)</td>
+                                            <td data-label="Amount" class="cpd-num">@PortalMoney.Format(invoice.DocTotal, invoice.AmountsCurrency)</td>
+                                            <td data-label="Balance" class="cpd-num cpd-strong cpd-r-amt">@PortalMoney.Format(invoice.Balance, invoice.AmountsCurrency)</td>
                                             <td data-label="Status" class="cpd-num cpd-r-tag">
                                                 <span class="cpd-status @status.Cls @(status.Cls.Length == 0 ? "is-due" : "")">
                                                     @if (status.Cls.Length == 0 && invoice.DueDate is { } due)
@@ -436,7 +422,6 @@
                                     <tr>
                                         <th>Payment</th>
                                         <th>Date</th>
-                                        <th>Method</th>
                                         <th class="cpd-num">Amount</th>
                                     </tr>
                                 </thead>
@@ -456,9 +441,14 @@
                                                     }
                                                 </span>
                                             </td>
-                                            <td data-label="Date" class="cpd-quiet">@payment.DocDate.ToString("MMM dd, yyyy")</td>
-                                            <td data-label="Method" class="cpd-quiet">@payment.PaymentMethod</td>
-                                            <td data-label="Amount" class="cpd-num cpd-strong cpd-r-amt">@FormatCurrency(payment.DocTotal)</td>
+                                            @* Not a column for the method as well: a ZiG amount needs the room. *@
+                                            <td data-label="Date" class="cpd-quiet">
+                                                <span class="cpd-doc">
+                                                    <span>@payment.DocDate.ToString("MMM dd, yyyy")</span>
+                                                    <span class="cpd-doc-sub">@payment.PaymentMethod</span>
+                                                </span>
+                                            </td>
+                                            <td data-label="Amount" class="cpd-num cpd-strong cpd-r-amt">@PortalMoney.Format(payment.DocTotal, payment.Currency)</td>
                                             <td class="cpd-r-tag cpd-phone">
                                                 <span class="cpd-line">@payment.DocDate.ToString("MMM dd") &middot; @payment.PaymentMethod</span>
                                             </td>
@@ -488,24 +478,6 @@
 #pragma warning disable CS0414
     private bool _hasLoadedData;
 #pragma warning restore CS0414
-
-    /// <summary>One aging bucket as the legend and the bar both want it.</summary>
-    private sealed record AgingBucket(string Key, string Label, decimal Amount, int Count);
-
-    private AgingSummary Aging => dashboard?.Aging ?? new AgingSummary();
-
-    private decimal AgingTotal => Aging.Total;
-
-    private List<AgingBucket> AgingBuckets => new()
-    {
-        new("cpd-b-current", "Current", Aging.Current, Aging.CurrentCount),
-        new("cpd-b-1", Aging.Bucket1Label, Aging.Days1To30, Aging.Bucket1Count),
-        new("cpd-b-2", Aging.Bucket2Label, Aging.Days31To60, Aging.Bucket2Count),
-        new("cpd-b-3", Aging.Bucket3Label, Aging.Days61To90, Aging.Bucket3Count),
-        new("cpd-b-4", Aging.Bucket4Label, Aging.Over90Days, Aging.Bucket4Count)
-    };
-
-    private MonthlySpend? CurrentMonth => dashboard?.MonthlySpend?.LastOrDefault();
 
     /// <summary>Which of the open invoices the list shows. Only a phone has the buttons that change it.</summary>
     private enum InvoiceList { All, Overdue, NotDue }
@@ -602,34 +574,7 @@
         await LoadCustomerData();
     }
 
-    private string FormatCurrency(decimal amount)
-    {
-        return $"${amount:N2}";
-    }
-
-    private string FormatCurrencyWithCode(decimal amount, string? currency)
-    {
-        if (string.IsNullOrEmpty(currency) || currency == "##")
-            return FormatCurrency(amount);
-
-        return currency.ToUpperInvariant() switch
-        {
-            "USD" => $"${amount:N2}",
-            "ZIG" => $"ZiG {amount:N2}",
-            _ => $"{currency} {amount:N2}"
-        };
-    }
-
     private static string Plural(int count, string noun) => count == 1 ? noun : noun + "s";
-
-    /// <summary>
-    /// The bucket's share of the balance, to the whole percent the design labels it with.
-    /// </summary>
-    private string ShareOfTotal(decimal amount)
-    {
-        if (AgingTotal <= 0) return "0";
-        return Math.Round(amount / AgingTotal * 100, 0).ToString("0", CultureInfo.InvariantCulture);
-    }
 
     private static (string Cls, string Text) InvoiceStatus(CustomerInvoiceSummary invoice)
     {

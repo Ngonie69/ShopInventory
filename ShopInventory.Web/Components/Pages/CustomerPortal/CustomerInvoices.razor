@@ -189,22 +189,24 @@
         {
             var open = OpenInvoices;
             var bands = AgeBands(open);
+            var owed = PortalMoney.Totals(open, i => i.Balance);
+            var overdue = PortalMoney.Totals(open.Where(i => i.DaysOverdue > 0), i => i.Balance);
 
             <section class="cpd-panel cpi-summary" aria-label="Balance summary">
                 <div class="cpi-figs">
                     <div class="cpi-fig">
                         <span class="cpd-kpi-label">Outstanding</span>
-                        <span class="cpi-fig-num is-lead">@FormatCurrency(open.Sum(i => i.Balance))</span>
+                        <span class="cpi-fig-num is-lead"><PortalAmounts Totals="owed" WhenEmpty="@customerInfo?.Currency" /></span>
                         <span class="cpd-kpi-sub">across @open.Count open @Plural(open.Count, "invoice")</span>
                     </div>
-                    <div class="cpi-fig @(OverdueAmount(open) > 0 ? "is-alert" : "")">
+                    <div class="cpi-fig @(overdue.Count > 0 ? "is-alert" : "")">
                         <span class="cpd-kpi-label">Overdue</span>
-                        <span class="cpi-fig-num">@FormatCurrency(OverdueAmount(open))</span>
+                        <span class="cpi-fig-num"><PortalAmounts Totals="overdue" WhenEmpty="@customerInfo?.Currency" /></span>
                         <span class="cpd-kpi-sub">@OverdueCaption(open)</span>
                     </div>
                     <div class="cpi-fig">
                         <span class="cpd-kpi-label">Next due</span>
-                        <span class="cpi-fig-num">@(NextDue(open) is { } next ? FormatCurrency(next.Balance) : "—")</span>
+                        <span class="cpi-fig-num">@(NextDue(open) is { } next ? PortalMoney.Format(next.Balance, next.AmountsCurrency) : "—")</span>
                         <span class="cpd-kpi-sub">@NextDueCaption(open)</span>
                     </div>
                 </div>
@@ -215,25 +217,44 @@
                         <span class="cpi-age-hint">Select a band to list its invoices</span>
                     </div>
                     @* Bands grown by their share, as on the dashboard — and an invariant
-                       format, because a comma decimal separator is not a CSS number. *@
-                    <div class="cpd-aging-bar" role="img" aria-label="@AgeBarLabel(bands)">
-                        @foreach (var band in bands.Where(b => b.Amount > 0))
-                        {
-                            <div class="cpd-aging-seg @band.Key"
-                                 style="flex: @(band.Amount.ToString("F2", CultureInfo.InvariantCulture))"></div>
-                        }
-                    </div>
-                    <div class="cpd-aging-legend cpi-bands">
+                       format, because a comma decimal separator is not a CSS number. A bar for
+                       each currency, since a length cannot stand for two of them. *@
+                    @foreach (var currency in owed.Select(total => total.Currency).DefaultIfEmpty(PortalMoney.Key(customerInfo?.Currency)))
+                    {
+                        <div class="cpi-age-bar">
+                            @if (owed.Count > 1)
+                            {
+                                <span class="cpd-aging-cur">@PortalMoney.Name(currency)</span>
+                            }
+                            <div class="cpd-aging-bar" role="img" aria-label="@AgeBarLabel(bands, currency)">
+                                @foreach (var band in bands.Where(b => b.In(currency) > 0))
+                                {
+                                    <div class="cpd-aging-seg @band.Key"
+                                         style="flex: @(band.In(currency).ToString("F2", CultureInfo.InvariantCulture))"></div>
+                                }
+                            </div>
+                        </div>
+                    }
+                    <div class="cpd-aging-legend cpi-bands @(owed.Any(total => !PortalMoney.IsUsd(total.Currency)) ? "is-wide" : "")">
                         @foreach (var band in bands)
                         {
-                            var empty = band.Amount <= 0;
+                            var empty = band.Count == 0;
                             var on = bandFilter == band.Index;
                             <button type="button"
                                     class="cpd-aging-item cpi-band @band.Key @(empty ? "is-empty" : "") @(on ? "is-on" : "")"
                                     aria-pressed="@(on ? "true" : "false")" disabled="@empty"
                                     @onclick="() => SelectBand(band.Index)">
                                 <span class="cpd-aging-key"><span class="cpd-dot"></span>@band.Label</span>
-                                <span class="cpd-aging-val">@(empty ? "—" : FormatCurrency(band.Amount))</span>
+                                <span class="cpd-aging-val">
+                                    @if (empty)
+                                    {
+                                        @:—
+                                    }
+                                    else
+                                    {
+                                        <PortalAmounts Totals="band.Amounts" />
+                                    }
+                                </span>
                                 @if (!empty)
                                 {
                                     <span class="cpd-aging-sub">@band.Count @Plural(band.Count, "invoice")</span>
@@ -333,9 +354,9 @@
                                         }
                                         <td><span class="cpd-status @status.Cls">@status.Text</span></td>
                                         <td class="cpd-quiet">@(invoice.DueDate?.ToString("MMM dd, yyyy") ?? "—")</td>
-                                        <td class="cpd-num">@FormatCurrency(invoice.DocTotal)</td>
-                                        <td class="cpd-num cpd-quiet">@(invoice.PaidToDate > 0 ? FormatCurrency(invoice.PaidToDate) : "—")</td>
-                                        <td class="cpd-num cpd-strong">@FormatCurrency(invoice.Balance)</td>
+                                        <td class="cpd-num">@PortalMoney.Format(invoice.DocTotal, invoice.AmountsCurrency)</td>
+                                        <td class="cpd-num cpd-quiet">@(invoice.PaidToDate > 0 ? PortalMoney.Format(invoice.PaidToDate, invoice.AmountsCurrency) : "—")</td>
+                                        <td class="cpd-num cpd-strong">@PortalMoney.Format(invoice.Balance, invoice.AmountsCurrency)</td>
                                         <td class="cpd-num">
                                             <span class="cpi-acts">
                                                 <button type="button" class="btn btn-sm cpi-icon-btn cpi-row-pdf"
@@ -362,9 +383,9 @@
                                     <td colspan="@(isMultiAccount ? 4 : 3)" class="cpd-quiet">
                                         @listed.Count @Plural(listed.Count, "invoice")
                                     </td>
-                                    <td class="cpd-num">@FormatCurrency(listed.Sum(i => i.DocTotal))</td>
-                                    <td class="cpd-num cpd-quiet">@FormatCurrency(listed.Sum(i => i.PaidToDate))</td>
-                                    <td class="cpd-num">@FormatCurrency(listed.Sum(i => i.Balance))</td>
+                                    <td class="cpd-num"><PortalAmounts Totals="PortalMoney.Totals(listed, i => i.DocTotal)" WhenEmpty="@customerInfo?.Currency" /></td>
+                                    <td class="cpd-num cpd-quiet"><PortalAmounts Totals="PortalMoney.Totals(listed, i => i.PaidToDate)" WhenEmpty="@customerInfo?.Currency" /></td>
+                                    <td class="cpd-num"><PortalAmounts Totals="PortalMoney.Totals(listed, i => i.Balance)" WhenEmpty="@customerInfo?.Currency" /></td>
                                     <td></td>
                                 </tr>
                             </tfoot>
@@ -389,7 +410,7 @@
                                                 <span class="cpi-card-acct">@invoice.CardCode</span>
                                             }
                                         </span>
-                                        <span class="cpi-card-amt">@FormatCurrency(invoice.Balance)</span>
+                                        <span class="cpi-card-amt">@PortalMoney.Format(invoice.Balance, invoice.AmountsCurrency)</span>
                                     </span>
                                 </button>
                             </li>
@@ -397,7 +418,7 @@
                     </ul>
                     <div class="cpi-cards-total">
                         <span>@listed.Count @Plural(listed.Count, "invoice")</span>
-                        <span>Balance <strong>@FormatCurrency(listed.Sum(i => i.Balance))</strong></span>
+                        <span>Balance <strong><PortalAmounts Totals="PortalMoney.Totals(listed, i => i.Balance)" WhenEmpty="@customerInfo?.Currency" /></strong></span>
                     </div>
 
                     @if (totalPages > 1)
@@ -484,10 +505,10 @@
                     @* From the list row, so it shows before the document itself arrives. *@
                     <div class="cpi-balance">
                         <span class="cpd-kpi-label">@(summary.Balance > 0 ? "Balance due" : "Paid in full")</span>
-                        <span class="cpi-balance-num">@FormatCurrency(summary.Balance)</span>
+                        <span class="cpi-balance-num">@PortalMoney.Format(summary.Balance, summary.AmountsCurrency)</span>
                         <span class="cpd-kpi-sub">
-                            of @FormatCurrency(summary.DocTotal) &middot;
-                            @(summary.PaidToDate > 0 ? $"{FormatCurrency(summary.PaidToDate)} paid" : "nothing paid yet")
+                            of @PortalMoney.Format(summary.DocTotal, summary.AmountsCurrency) &middot;
+                            @(summary.PaidToDate > 0 ? $"{PortalMoney.Format(summary.PaidToDate, summary.AmountsCurrency)} paid" : "nothing paid yet")
                         </span>
                         <span class="cpi-paid-bar" aria-hidden="true">
                             <span class="cpi-paid-fill" style="width: @(PaidShare(summary).ToString("F1", CultureInfo.InvariantCulture))%"></span>
@@ -536,7 +557,7 @@
                         <div class="cpd-def">
                             <span class="cpd-def-k">VAT</span>
                             <span class="cpd-def-v">
-                                @FormatCurrencyWithCode(selectedInvoice.VatSum, selectedInvoice.DocCurrency)
+                                @PortalMoney.Format(selectedInvoice.VatSum, selectedInvoice.AmountsCurrency)
                             </span>
                         </div>
                     </div>
@@ -553,7 +574,8 @@
                         {
                             @* Line totals are before VAT and the gross price may not be, so the
                                two are stated side by side rather than as a multiplication that
-                               would not add up. *@
+                               would not add up. A price is in the invoice's own currency even
+                               where its totals came back in dollars. *@
                             <ul class="cpi-lines">
                                 @foreach (var line in selectedInvoice.Lines)
                                 {
@@ -565,8 +587,8 @@
                                             </span>
                                         </span>
                                         <span class="cpi-line-money">
-                                            <span class="cpi-line-total">@FormatCurrencyWithCode(line.LineTotal, selectedInvoice.DocCurrency)</span>
-                                            <span class="cpi-line-meta">Gross price @FormatCurrencyWithCode(line.GrossPrice, selectedInvoice.DocCurrency)</span>
+                                            <span class="cpi-line-total">@PortalMoney.Format(line.LineTotal, selectedInvoice.AmountsCurrency)</span>
+                                            <span class="cpi-line-meta">Gross price @PortalMoney.Format(line.GrossPrice, selectedInvoice.DocCurrency)</span>
                                         </span>
                                     </li>
                                 }
@@ -661,7 +683,11 @@
 
     private sealed record TabInfo(ListTab Tab, string Label, int Count);
 
-    private sealed record AgeBand(int Index, string Key, string Label, decimal Amount, int Count);
+    private sealed record AgeBand(
+        int Index, string Key, string Label, List<(string Currency, decimal Total)> Amounts, int Count)
+    {
+        public decimal In(string currency) => Amounts.FirstOrDefault(amount => amount.Currency == currency).Total;
+    }
 
     /// <summary>
     /// A list the reader already chose on the dashboard: `open`, `overdue` or `notdue`. Naming one is
@@ -998,20 +1024,17 @@
             .Select(index =>
             {
                 var inBand = open.Where(i => BandOf(i) == index).ToList();
-                return new AgeBand(index, keys[index], labels[index], inBand.Sum(i => i.Balance), inBand.Count);
+                return new AgeBand(index, keys[index], labels[index], PortalMoney.Totals(inBand, i => i.Balance), inBand.Count);
             })
             .ToList();
     }
 
-    private string AgeBarLabel(List<AgeBand> bands) =>
-        "Balance by age: " + string.Join(", ", bands.Select(b => $"{b.Label} {FormatCurrency(b.Amount)}"));
+    private static string AgeBarLabel(List<AgeBand> bands, string currency) =>
+        "Balance by age: " + string.Join(", ", bands.Select(b => $"{b.Label} {PortalMoney.Format(b.In(currency), currency)}"));
 
     private static string BandFilterCaption(AgeBand band) => band.Index == 0
         ? "Showing invoices not yet due"
         : $"Showing invoices {band.Label.ToLowerInvariant()} over terms";
-
-    private static decimal OverdueAmount(List<CustomerInvoiceSummary> open) =>
-        open.Where(i => i.DaysOverdue > 0).Sum(i => i.Balance);
 
     private static string OverdueCaption(List<CustomerInvoiceSummary> open)
     {
@@ -1089,7 +1112,7 @@
     }
 
     private string CardCaption(CustomerInvoiceSummary invoice) => invoice.PaidToDate > 0
-        ? $"Paid {FormatCurrency(invoice.PaidToDate)} of {FormatCurrency(invoice.DocTotal)}"
+        ? $"Paid {PortalMoney.Format(invoice.PaidToDate, invoice.AmountsCurrency)} of {PortalMoney.Format(invoice.DocTotal, invoice.AmountsCurrency)}"
         : invoice.DueDate is { } due ? $"Due {due:MMM dd, yyyy}" : $"Issued {invoice.DocDate:MMM dd, yyyy}";
 
     private static decimal PaidShare(CustomerInvoiceSummary invoice) => invoice.DocTotal > 0
@@ -1161,7 +1184,7 @@
 
         try
         {
-            selectedInvoice = await InvoiceService.GetInvoiceByDocEntryAsync(invoice.DocEntry);
+            selectedInvoice = await InvoiceService.GetInvoiceByDocEntryAsync(invoice.DocEntry, inDocumentCurrency: true);
             var attachmentsResponse = await Http.GetFromJsonAsync<DocumentAttachmentListResponse>(
                 $"api/invoice/{invoice.DocEntry}/attachments");
             var attachments = attachmentsResponse?.Attachments ?? new List<DocumentAttachmentDto>();
@@ -1283,21 +1306,6 @@
             Logger.LogError(ex, "Error downloading attachment {AttachmentId}", attachment.Id);
             detailError = "Unable to download the POD. Please try again.";
         }
-    }
-
-    private static string FormatCurrency(decimal amount)
-    {
-        return $"${amount:N2}";
-    }
-
-    private static string FormatCurrencyWithCode(decimal amount, string? currency)
-    {
-        if (string.IsNullOrWhiteSpace(currency))
-        {
-            return FormatCurrency(amount);
-        }
-
-        return $"{currency} {amount:N2}";
     }
 
     private static string Plural(int count, string noun) => count == 1 ? noun : noun + "s";

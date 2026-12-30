@@ -17,6 +17,13 @@ public class IncomingPaymentDto
     public decimal TransferSum { get; set; }
     public decimal CreditSum { get; set; }
     public decimal DocTotal { get; set; }
+
+    /// <summary>
+    /// The payment's total in <see cref="DocCurrency"/>, on a payment that is not in US dollars. Null, and left
+    /// off the wire, on a dollar one. See <see cref="Common.Sales.SapPaymentAmounts"/>.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? DocTotalInDocumentCurrency { get; set; }
     public string? Remarks { get; set; }
     public string? TransferReference { get; set; }
     public string? TransferDate { get; set; }

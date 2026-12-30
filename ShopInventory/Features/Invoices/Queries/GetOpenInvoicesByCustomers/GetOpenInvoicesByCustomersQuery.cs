@@ -17,6 +17,12 @@ namespace ShopInventory.Features.Invoices.Queries.GetOpenInvoicesByCustomers;
 /// SAP can answer the actual question directly: filter on DocumentStatus server-side, and OR the
 /// card codes into one filter rather than walking per account.
 /// </remarks>
+/// <param name="CardCodes">The accounts to read.</param>
+/// <param name="InDocumentCurrency">
+/// Whether a ZiG invoice's amounts come back in ZiG, with <see cref="InvoiceDto.AmountsCurrency"/> saying so.
+/// Off by default: they are US dollars, as SAP keeps them.
+/// </param>
 public sealed record GetOpenInvoicesByCustomersQuery(
-    IReadOnlyList<string> CardCodes
+    IReadOnlyList<string> CardCodes,
+    bool InDocumentCurrency = false
 ) : IRequest<ErrorOr<InvoiceDateResponseDto>>;

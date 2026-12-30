@@ -150,7 +150,7 @@ public sealed class InvoiceFiscalisationRunTests
             InvoicePageOptions? pageOptions = null) =>
             throw new NotSupportedException();
 
-        public Task<InvoiceDto?> GetInvoiceByDocEntryAsync(int docEntry) => throw new NotSupportedException();
+        public Task<InvoiceDto?> GetInvoiceByDocEntryAsync(int docEntry, bool inDocumentCurrency = false) => throw new NotSupportedException();
 
         public Task<CancelInvoiceOutcome> CancelInvoiceAsync(
             int docEntry, string reason, string? comments, string? clientRequestId = null,

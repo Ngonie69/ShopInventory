@@ -3121,7 +3121,9 @@ public partial class SAPServiceLayerClient : ISAPServiceLayerClient
     private const string PagedInvoiceWithLinesSelect = PagedInvoiceSelect + ",DocumentLines";
 
     /// <summary>Invoice header fields, plus lines when the caller needs them.</summary>
-    private const string InvoiceHeaderSelectFields = "DocEntry,DocNum,DocDate,DocDueDate,CardCode,CardName,NumAtCard,Comments,DocCurrency,DocTotal,PaidToDate,VatSum,DiscountPercent,TotalDiscount,Address,Address2,DocumentStatus,Cancelled";
+    // DocTotalFc is for the portal, which states a ZiG invoice in ZiG; PaidToDateFC is left out for the reason
+    // given above CustomerInvoiceSelect.
+    private const string InvoiceHeaderSelectFields = "DocEntry,DocNum,DocDate,DocDueDate,CardCode,CardName,NumAtCard,Comments,DocCurrency,DocTotal,DocTotalFc,PaidToDate,VatSum,DiscountPercent,TotalDiscount,Address,Address2,DocumentStatus,Cancelled";
 
     public Task<List<Invoice>> GetInvoicesByCustomersAsync(
         IEnumerable<string> cardCodes,

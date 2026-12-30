@@ -1,3 +1,4 @@
+using ShopInventory.Common.Sales;
 using ShopInventory.DTOs;
 using ShopInventory.Features.InventoryTransfers;
 using ShopInventory.Models;
@@ -199,6 +200,7 @@ public static class MappingExtensions
             TransferSum = model.TransferSum,
             CreditSum = model.CreditSum,
             DocTotal = model.DocTotal,
+            DocTotalInDocumentCurrency = SapPaymentAmounts.TotalInDocumentCurrency(model),
             Remarks = model.Remarks,
             TransferReference = model.TransferReference,
             TransferDate = model.TransferDate,

@@ -1,0 +1,23 @@
+@* Totals on a line each, dollars first; the one figure, unwrapped, when there is only one currency. *@
+@if (Totals.Count > 1)
+{
+    @foreach (var total in Totals)
+    {
+        <span class="cpd-money">@PortalMoney.Format(total.Total, total.Currency)</span>
+    }
+}
+else if (Totals.Count == 1)
+{
+    @PortalMoney.Format(Totals[0].Total, Totals[0].Currency)
+}
+else
+{
+    @PortalMoney.Format(0m, WhenEmpty)
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<(string Currency, decimal Total)> Totals { get; set; } = [];
+
+    /// <summary>The currency nothing is stated in: dollars unless the account keeps another.</summary>
+    [Parameter] public string? WhenEmpty { get; set; }
+}

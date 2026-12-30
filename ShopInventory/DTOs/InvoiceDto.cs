@@ -37,8 +37,9 @@ public class InvoiceDto
     /// SAP's local figures, US dollars, whatever <see cref="DocCurrency"/> says.
     /// </summary>
     /// <remarks>
-    /// Set only by the till's two invoice reads (<see cref="Common.Sales.TillInvoices"/>), and only when
-    /// every amount could be stated that way. The till cannot convert and cannot tell dollars from ZiG, so
+    /// Set only by the till's two invoice reads (<see cref="Common.Sales.TillInvoices"/>), and by the open and
+    /// single invoice reads when asked with <c>inDocumentCurrency</c>, as the customer portal does; and only
+    /// when every amount could be stated that way. The till cannot convert and cannot tell dollars from ZiG, so
     /// it shows a ZiG invoice's amounts only when this is set, and a dash for each when it is not. Left off
     /// the wire when null, so a dollar invoice reads as it always has.
     /// </remarks>
