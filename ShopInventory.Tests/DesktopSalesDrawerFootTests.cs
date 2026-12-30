@@ -201,7 +201,7 @@ public sealed class DesktopSalesDrawerFootTests
         });
 
         var html = await renderer.Dispatcher.InvokeAsync(output.ToHtmlString);
-        var start = html.IndexOf("class=\"ops-drawer-foot\"", StringComparison.Ordinal);
+        var start = html.IndexOf("class=\"ops-drawer-foot ", StringComparison.Ordinal);
         Assert.True(start >= 0, "The drawer did not open.");
         var end = html.IndexOf("</aside>", start, StringComparison.Ordinal);
         return html[start..end];

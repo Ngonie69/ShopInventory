@@ -1383,6 +1383,392 @@ FOOTER = """
         padding-inline: 18px;
     }
 }
+
+/* ── Phone ───────────────────────────────────────────────────────────────
+   The shared pieces are in nocturne-mobile.css (nmb-, nfs-) and the shell's
+   come with shops.css above; this is what only this page has.
+   ────────────────────────────────────────────────────────────────────────── */
+@media (max-width: 699.98px) {
+
+    .dpy.nmb-page .dpy-refresh {
+        width: 44px;
+        padding: 0;
+    }
+
+    /* The three runs, one to a line: what it is, then when. */
+    .dpy.nmb-page .dpy-run {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 2px 12px;
+        padding: 10px 14px;
+    }
+
+    .dpy.nmb-page .dpy-run-label {
+        align-self: center;
+        font-size: 14px;
+    }
+
+    .dpy.nmb-page .dpy-run-value {
+        justify-self: end;
+    }
+
+    .dpy.nmb-page .dpy-run-meta {
+        grid-column: 1 / -1;
+        font-size: 13px;
+    }
+
+    .dpy.nmb-page .dpy-run-meta .dpy-link-btn {
+        min-height: 32px;
+        font-size: 13px;
+    }
+
+    .dpy.nmb-page .dpy-land-chip {
+        font-size: 12px;
+    }
+
+    .dpy.nmb-page .dpy-tab {
+        flex: 1;
+        justify-content: center;
+        height: 46px;
+        font-size: 15px;
+    }
+
+    .dpy.nmb-page .dpy-paused,
+    .dpy.nmb-page .dpy-held {
+        gap: 10px;
+        padding: 12px 14px;
+    }
+
+    .dpy.nmb-page .dpy-paused-link {
+        min-height: 44px;
+    }
+
+    .dpy.nmb-page .dpy-section-head h3 {
+        font-size: 16px;
+    }
+
+    .dpy.nmb-page :is(.dpy-section-head span, .dpy-attn-meta, .dpy-attn-more, .dpy-kpi-label,
+        .dpy-kpi-meta, .dpy-land-name, .dpy-land-kind, .dpy-land-note, .dpy-sub) {
+        font-size: 13px;
+    }
+
+    .dpy.nmb-page .dpy-attn-grid {
+        gap: 8px;
+    }
+
+    .dpy.nmb-page .dpy-attn-card {
+        flex-wrap: wrap;
+        padding: 12px 14px;
+    }
+
+    .dpy.nmb-page .dpy-attn-text {
+        flex-basis: 200px;
+    }
+
+    .dpy.nmb-page .dpy-attn-card .dpy-btn {
+        flex: 1 1 100%;
+    }
+
+    .dpy.nmb-page .dpy-filter-field {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .dpy.nmb-page .nfs-body .dpy-filter-field :is(.ndf, .nsel) {
+        min-width: 0;
+    }
+
+    .dpy.nmb-page > .dpy-result {
+        padding: 0;
+    }
+
+    .dpy.nmb-page .dpy-kpis {
+        gap: 8px;
+    }
+
+    .dpy.nmb-page .dpy-kpi {
+        gap: 2px;
+        padding: 10px 14px;
+    }
+
+    .dpy.nmb-page .dpy-kpi-value {
+        font-size: 18px;
+    }
+
+    .dpy.nmb-page .dpy-kpi-lead .dpy-kpi-value {
+        font-size: 24px;
+    }
+
+    /* The ledger: a day, the run inside it, then each payment as an entry. */
+    .dpy .dpy-ledger.nmb-list {
+        min-width: 0;
+    }
+
+    .dpy .dpy-ledger.nmb-list > colgroup {
+        display: none;
+    }
+
+    .dpy table.dpy-ledger.nmb-list > tbody + tbody {
+        border-top: 1px solid var(--dpy-divider);
+    }
+
+    .dpy table.dpy-table.nmb-list.nmb-list.nmb-list > tbody > tr > td {
+        white-space: normal;
+        max-width: none;
+    }
+
+    .dpy table.dpy-table.nmb-list.nmb-list.nmb-list > tbody > tr > .nmb-figure {
+        white-space: nowrap;
+    }
+
+    .dpy table.dpy-ledger.nmb-list.nmb-list > tbody > tr.dpy-day-row {
+        grid-template-areas:
+            "title figure"
+            "state state";
+        gap: 0 12px;
+    }
+
+    /* The desktop's columns step in under the day's caret; an entry starts at the edge. */
+    .dpy table.dpy-ledger.nmb-list.nmb-list > tbody > tr > td,
+    .dpy table.dpy-ledger.nmb-list.nmb-list > tbody > tr > td:first-child {
+        padding: 0;
+    }
+
+    .dpy .dpy-ledger.nmb-list .dpy-chip-warn {
+        margin-left: 0;
+    }
+
+    /* A dash under no heading says nothing. */
+    .dpy .dpy-ledger.nmb-list .nmb-note .dpy-faint {
+        display: none;
+    }
+
+    .dpy .dpy-ledger .dpy-day-row .dpy-day {
+        min-height: 44px;
+        justify-content: flex-start;
+        margin: -10px 0;
+        padding: 0;
+        gap: 6px;
+    }
+
+    .dpy .dpy-ledger .dpy-day-row .nmb-state {
+        padding-left: 22px;
+    }
+
+    .dpy .dpy-ledger .dpy-day-row .dpy-day-posted {
+        font-size: 13px;
+    }
+
+    .dpy table.dpy-ledger.nmb-list.nmb-list > tbody > tr.dpy-run-row {
+        grid-template-areas:
+            "title figure"
+            "ref ref";
+        padding: 8px 14px;
+        background: var(--dpy-hover);
+    }
+
+    .dpy table.dpy-ledger.nmb-list > tbody > tr.dpy-run-row > td {
+        background: none;
+    }
+
+    .dpy table.dpy-ledger.nmb-list.nmb-list.nmb-list > tbody > tr.dpy-run-row > :is(.nmb-title, .nmb-figure) {
+        font-size: 13px;
+    }
+
+    .dpy .dpy-ledger .dpy-pay-row .nmb-title .dpy-pay-open {
+        font-weight: 600;
+    }
+
+    .dpy .dpy-ledger .dpy-pay-row .nmb-title .dpy-sub {
+        font-weight: 400;
+    }
+
+    .dpy table.dpy-table.nmb-list > tbody > tr.is-selected {
+        background: rgba(var(--dpy-accent-rgb), .12);
+    }
+
+    .dpy table.dpy-table.nmb-list > tbody > tr.is-selected > td {
+        background: none;
+    }
+
+    /* The partners' accounts: the switch stays on the row, over the row's own target. */
+    .dpy table.dpy-accounts.nmb-list > tbody > tr.dpy-run-row {
+        padding: 10px 14px;
+        background: var(--dpy-hover);
+    }
+
+    .dpy table.dpy-accounts.nmb-list > tbody > tr.dpy-run-row > td {
+        padding: 0;
+        background: none;
+        font-size: 13px;
+    }
+
+    .dpy .dpy-accounts .nmb-title .dpy-sub {
+        font-weight: 400;
+    }
+
+    .dpy .dpy-accounts .dpy-acct-pays {
+        z-index: 1;
+    }
+
+    .dpy .dpy-accounts .dpy-switch {
+        min-height: 44px;
+        margin: -8px 0;
+        font-size: 14px;
+    }
+
+    .dpy .dpy-accounts .dpy-switch-track {
+        width: 44px;
+        height: 24px;
+        border-radius: 12px;
+    }
+
+    .dpy .dpy-accounts .dpy-switch-track::after {
+        width: 18px;
+        height: 18px;
+    }
+
+    .dpy .dpy-accounts .dpy-switch input:checked + .dpy-switch-track::after {
+        transform: translateX(20px);
+    }
+
+    /* Asking first: the question and its two buttons take the row's whole width. */
+    .dpy table.dpy-accounts.nmb-figures.nmb-list > tbody > tr:has(.dpy-switch-confirm) > .dpy-acct-pays.dpy-acct-pays {
+        grid-area: 2 / 1 / auto / -1;
+        text-align: left;
+        white-space: normal;
+        font-weight: 400;
+    }
+
+    .dpy table.dpy-accounts.nmb-figures.nmb-list > tbody > tr:has(.dpy-switch-confirm) > .nmb-title.nmb-title {
+        grid-column: 1 / -1;
+    }
+
+    .dpy .dpy-switch-confirm {
+        max-width: none;
+        gap: 10px;
+        font-size: 14px;
+    }
+
+    .dpy .dpy-switch-confirm-actions {
+        width: 100%;
+        gap: 8px;
+    }
+
+    .dpy .dpy-switch-confirm .dpy-btn {
+        flex: 1;
+        font-size: 15px;
+    }
+
+    .dpy table.dpy-accounts.nmb-list.nmb-list.nmb-list > tbody > tr > .dpy-acct-mail.dpy-acct-mail {
+        grid-column: 1 / -1;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    /* ── The drawers ── */
+
+    .dpy-overlay.nmb-overlay .dpy-drawer-head {
+        gap: 6px;
+        padding: 4px 16px 14px;
+    }
+
+    .dpy-overlay.nmb-overlay .dpy-drawer-top {
+        margin-right: -12px;
+    }
+
+    .dpy-overlay.nmb-overlay h2.dpy-drawer-title {
+        font-size: 20px !important;
+        line-height: 1.3;
+    }
+
+    .dpy-overlay.nmb-overlay .dpy-drawer-body {
+        padding: 16px 16px calc(24px + env(safe-area-inset-bottom));
+        overscroll-behavior: contain;
+    }
+
+    .dpy-overlay.nmb-overlay .dpy-drawer-section-head h3 {
+        font-size: 14px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .dpy-overlay.nmb-overlay :is(.dpy-sub, .dpy-ref, .dpy-chip, .dpy-problem) {
+        font-size: 13px;
+    }
+
+    .dpy-overlay.nmb-overlay .dpy-posts {
+        font-size: 15px;
+    }
+
+    .dpy-overlay.nmb-overlay .dpy-link {
+        min-height: 40px;
+    }
+
+    .dpy-overlay.nmb-overlay .dpy-lines .nmb-state {
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
+
+    .dpy-overlay.nmb-overlay .dpy-form-grid {
+        gap: 16px;
+    }
+
+    .dpy-overlay.nmb-overlay .dpy-form-label {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .dpy-overlay.nmb-overlay .dpy-form-field > label.dpy-check {
+        min-height: 44px;
+        font-size: 15px;
+        text-transform: none;
+        color: var(--dpy-ink);
+    }
+
+    .dpy-overlay.nmb-overlay .dpy-check {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .dpy-overlay.nmb-overlay .dpy-check-card {
+        align-items: flex-start;
+    }
+
+    .dpy-overlay.nmb-overlay .dpy-check input[type=checkbox] {
+        width: 22px;
+        height: 22px;
+    }
+
+    .dpy-overlay.nmb-overlay .dpy-run-pick {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .dpy-overlay.nmb-overlay .dpy-run-card-hint {
+        font-size: 13px;
+    }
+
+    .dpy-overlay.nmb-overlay .dpy-email-chip {
+        max-width: 100%;
+        font-size: 14px;
+        overflow-wrap: anywhere;
+    }
+
+    .dpy-overlay.nmb-overlay .dpy-email-chip button {
+        width: 40px;
+        height: 40px;
+        margin: -4px 0;
+    }
+
+    .dpy-overlay.nmb-overlay .dpy-emails .dpy-email-input {
+        height: 40px;
+        min-height: 40px;
+        font-size: 16px;
+    }
+}
 """
 
 

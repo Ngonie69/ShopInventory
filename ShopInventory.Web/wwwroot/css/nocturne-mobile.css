@@ -18,6 +18,8 @@
        nmb-figures  with it, for rows that are mostly numbers: three labelled to a line
        nmb-entry    with it, for lines being counted: the box at the right of each
        nmb-kv       on a cell that needs its heading beside it, read from data-label
+       nmb-cover    on a phone-only button over a whole row, where the row has no button of
+                    its own to open it (one that has marks it nmb-opens)
        --nmb-tone   set by the page on a cell whose colour says something, such as a
                     shortfall: the list's own colour gives way to it
      nmb-stepper    round a count with its one-more and one-fewer buttons
@@ -38,7 +40,8 @@
      nmb-dock       a decision at the end of its body, held in reach at the bottom
      nmb-dialog     a dialog, with -foot for its buttons
 
-   and NocturneFilterSheet.razor, under `nfs-`, which folds a filter bar away.
+   and NocturneFilterSheet.razor, under `nfs-`, which folds a filter bar away, and
+   NocturneMoreMenu.razor, under `nmt-`, which folds a header's lesser actions away.
 
    Restyling the markup rather than drawing a second, phone-only copy is the point:
    a second copy means every action wired twice, and the two drift.
@@ -54,7 +57,9 @@
 
 .nfs,
 .nfs-panel,
-.nfs-body {
+.nfs-body,
+.nmt,
+.nmt-menu {
     display: contents;
 }
 
@@ -62,6 +67,8 @@
 .nfs-head,
 .nfs-foot,
 .nfs-scrim,
+.nmt-open,
+.nmt-scrim,
 .nmb-tabs,
 .nmb-only.nmb-only.nmb-only {
     display: none;
@@ -607,6 +614,94 @@
         outline-offset: 2px;
     }
 
+    /* ── More menu ─────────────────────────────────────────────────────── */
+
+    .nmt {
+        position: relative;
+        display: block;
+        flex: none;
+    }
+
+    .nmt-open {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        padding: 0;
+        border: 1px solid var(--noct-field-edge);
+        border-radius: var(--noct-r-md);
+        background: var(--noct-surface);
+        color: var(--noct-ink-2);
+    }
+
+    .nmt-open svg {
+        width: 20px;
+        height: 20px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2.6;
+        stroke-linecap: round;
+    }
+
+    .nmt-open:focus-visible {
+        outline: 2px solid var(--noct-accent);
+        outline-offset: 2px;
+    }
+
+    .nmt-scrim {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: 40;
+    }
+
+    .nmt-menu {
+        display: none;
+    }
+
+    .nmt.is-open .nmt-menu {
+        position: absolute;
+        top: calc(100% + 6px);
+        right: 0;
+        z-index: 41;
+        display: grid;
+        min-width: 224px;
+        max-width: calc(100vw - 32px);
+        padding: 6px;
+        border: 1px solid var(--noct-divider);
+        border-radius: var(--noct-r-md);
+        background: var(--noct-surface);
+        box-shadow: var(--noct-shadow-pop);
+    }
+
+    .nmt.is-open .nmt-menu.nmt-menu.nmt-menu > :is(a, button) {
+        justify-content: flex-start;
+        gap: 12px;
+        width: 100%;
+        height: auto;
+        min-height: 46px;
+        padding: 0 12px;
+        border: 0;
+        border-radius: var(--noct-r-sm);
+        background: transparent;
+        color: var(--noct-ink);
+        font-size: 15px;
+        font-weight: 500;
+        text-align: left;
+        white-space: normal;
+    }
+
+    .nmt.is-open .nmt-menu.nmt-menu.nmt-menu > :is(a, button):active {
+        background: var(--noct-press);
+    }
+
+    .nmt.is-open .nmt-menu > :is(a, button) > i {
+        width: 18px;
+        color: var(--noct-mute);
+        font-size: 16px;
+        text-align: center;
+    }
+
     /* ── Quick filters ─────────────────────────────────────────────────── */
 
     .nmb-tabs {
@@ -814,6 +909,31 @@
     }
 
     .nmb-list .nmb-opens.nmb-opens:focus-visible::after {
+        outline: 2px solid var(--noct-accent);
+        outline-offset: -2px;
+    }
+
+    /* The same target on a row that has no button of its own. */
+    .nmb-list .nmb-cover.nmb-cover.nmb-cover {
+        position: absolute;
+        inset: 0;
+        display: block;
+        width: 100%;
+        height: 100%;
+        min-height: 0;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
+    }
+
+    .nmb-list .nmb-cover.nmb-cover.nmb-cover:active {
+        background: var(--noct-press);
+    }
+
+    .nmb-list .nmb-cover.nmb-cover.nmb-cover:focus-visible {
         outline: 2px solid var(--noct-accent);
         outline-offset: -2px;
     }

@@ -30,13 +30,13 @@
    per-lane list rather than a fixed set, because an invoice's fiscal receipt
    and a reservation's expiry are not the same six fields. *@
 
-<div class="ops ops-dt">
+<div class="ops ops-dt nmb-page">
 
     <div class="ops-hero">
         <div class="ops-hero-text">
-            <div class="ops-kicker">Waiting on SAP</div>
+            <div class="ops-kicker nmb-wide">Waiting on SAP</div>
             <h1>SAP Queue</h1>
-            <p>
+            <p class="nmb-wide">
                 Invoices, transfers and stock reservations sent in by the tills, vending and the van app,
                 and what SAP has done with each one.
             </p>
@@ -48,9 +48,9 @@
                    InventoryTransferPostingJob on their own Quartz schedule. Saying
                    "polling SAP" here claimed a freshness this page cannot offer. *@
                 <div class="ops-dt-sync-now">@(_lastSync is { } read ? $"Last read {read:HH:mm:ss}" : "Not read yet")</div>
-                <div class="ops-dt-sync-note">Auto-refreshes every @PollSeconds seconds</div>
+                <div class="ops-dt-sync-note nmb-wide">Auto-refreshes every @PollSeconds seconds</div>
             </div>
-            <button type="button" class="ops-btn ops-btn-primary" @onclick="RefreshAll" disabled="@_isLoading">
+            <button type="button" class="ops-btn ops-btn-primary ops-dt-refresh" @onclick="RefreshAll" disabled="@_isLoading">
                 @if (_isLoading)
                 {
                     <span class="ops-spin"></span>
@@ -65,7 +65,7 @@
         </div>
     </div>
 
-    <div class="ops-rule-fade"></div>
+    <div class="ops-rule-fade nmb-wide"></div>
 
     @* ─── The two queues, each as a total, five states and their proportions ─── *@
     <div class="ops-dt-queues">
@@ -124,7 +124,7 @@
                 </button>
             }
         </div>
-        <div class="ops-dt-tabtools">
+        <div class="ops-dt-tabtools nmb-wide">
             <div class="ops-search">
                 <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
                 <input type="search" class="ops-input" value="@_query" @oninput="OnQueryInput"
@@ -138,23 +138,36 @@
         </div>
     </div>
 
-    @if (_filtersOpen)
-    {
-        <div class="ops-dt-filters">
-            <div class="ops-field">
-                <label class="ops-label" for="ops-dt-status">SAP status</label>
-                <NocturneSelect TValue="string" Id="ops-dt-status" Class="nsel-block"
-                                Options="StatusFilterOptions" Value="@_statusFilter"
-                                ValueChanged="@(status => OnStatusFilterChanged(status))"
-                                Caption="Filter by SAP status" AriaLabel="Filter by SAP status"
-                                Placeholder="All statuses" />
+    <NocturneFilterSheet Title="Filter this queue" ApplyText="Show results" @bind-Open="_filterSheetOpen"
+                         ActiveCount="@(string.IsNullOrEmpty(_statusFilter) ? 0 : 1)" Busy="_isLoading" OnClear="ClearFilters">
+        <Lead>
+            <div class="nfs-search">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg>
+                <input class="nfs-search-input" type="search" value="@_query" @oninput="OnQueryInput"
+                       placeholder="Reference, party, type" aria-label="Search this queue" autocomplete="off"
+                       enterkeyhint="search" />
             </div>
-            @if (!string.IsNullOrEmpty(_statusFilter) || !string.IsNullOrWhiteSpace(_query))
+        </Lead>
+        <ChildContent>
+            @if (_filtersOpen || _filterSheetOpen)
             {
-                <button type="button" class="ops-btn ops-btn-ghost" @onclick="ClearFilters">Clear</button>
+                <div class="ops-dt-filters">
+                    <div class="ops-field">
+                        <label class="ops-label" for="ops-dt-status">SAP status</label>
+                        <NocturneSelect TValue="string" Id="ops-dt-status" Class="nsel-block"
+                                        Options="StatusFilterOptions" Value="@_statusFilter"
+                                        ValueChanged="@(status => OnStatusFilterChanged(status))"
+                                        Caption="Filter by SAP status" AriaLabel="Filter by SAP status"
+                                        Placeholder="All statuses" />
+                    </div>
+                    @if (!string.IsNullOrEmpty(_statusFilter) || !string.IsNullOrWhiteSpace(_query))
+                    {
+                        <button type="button" class="ops-btn ops-btn-ghost nmb-wide" @onclick="ClearFilters">Clear</button>
+                    }
+                </div>
             }
-        </div>
-    }
+        </ChildContent>
+    </NocturneFilterSheet>
 
     @* ─── The lane, and the selected row beside it ─── *@
     <div class="ops-dt-split">
@@ -202,7 +215,7 @@
                 else
                 {
                     <div class="ops-scroll">
-                        <table class="ops-table ops-dt-table">
+                        <table class="ops-table ops-dt-table nmb-list">
                             @* Six fixed columns totalling 682px; the
                                counterparty takes whatever is left. See
                                `.ops-dt-table` in operations.css. *@
@@ -231,23 +244,28 @@
                                 {
                                     <tr class="@(row.Key == _selectedKey ? "is-on" : null)" @key="row.Key"
                                         @onclick="() => SelectRow(row.Key)">
-                                        <td class="ops-dt-cut" title="@row.Reference">@row.Reference</td>
-                                        <td class="ops-dt-cut" title="@row.Kind">@row.Kind</td>
-                                        <td class="ops-dt-cut" title="@row.PartyLine">
+                                        <td class="ops-dt-cut nmb-ref" title="@row.Reference">@row.Reference</td>
+                                        @* A phone has one place at the end of the row: the SAP document once
+                                           there is one, and until then where the row came from. *@
+                                        <td class="ops-dt-cut @(row.Document == "—" ? "nmb-note" : null)" title="@row.Kind">@row.Kind</td>
+                                        <td class="ops-dt-cut nmb-title" title="@row.PartyLine">
                                             <span class="ops-name">@row.Party</span>
                                             @if (!string.IsNullOrWhiteSpace(row.Site))
                                             {
                                                 <span class="ops-sub"> · @row.Site</span>
                                             }
+                                            @* No handler of its own: the press goes up to the row, which has one. *@
+                                            <button type="button" class="nmb-only nmb-cover"
+                                                    aria-label="@($"Open {row.Reference}, {row.PartyLine}")"></button>
                                         </td>
-                                        <td class="ops-dt-cut">@row.Submitted.ToString("HH:mm")</td>
-                                        <td class="ops-num">@row.Value</td>
-                                        <td>
+                                        <td class="ops-dt-cut nmb-when"><span class="nmb-wide">@row.Submitted.ToString("HH:mm")</span><span class="nmb-only">@SubmittedInFull(row.Submitted)</span></td>
+                                        <td class="ops-num nmb-figure">@row.Value</td>
+                                        <td class="nmb-state">
                                             <span class="@($"ops-dt-state {ReadStatus(row.Status).Family}")">
                                                 <span class="ops-dot"></span>@ReadStatus(row.Status).Label
                                             </span>
                                         </td>
-                                        <td class="ops-dt-cut">@row.Document</td>
+                                        <td class="ops-dt-cut @(row.Document == "—" ? null : "nmb-note")"><span class="nmb-only">SAP </span>@row.Document</td>
                                     </tr>
                                 }
                             </tbody>
@@ -265,8 +283,8 @@
 
         @if (Selected is { } sel)
         {
-            <aside class="ops-dt-detail" aria-label="Transaction detail">
-                <div class="ops-dt-detail-head">
+            <aside class="ops-dt-detail nmb-side is-open" aria-label="Transaction detail">
+                <div class="ops-dt-detail-head nmb-side-head">
                     <div>
                         <div class="ops-dt-detail-kind">@sel.Kind</div>
                         <div class="ops-dt-detail-ref">@sel.Reference</div>
@@ -312,7 +330,7 @@
                     <div class="ops-dt-detail-acts">
                         @if (sel.CanRetry)
                         {
-                            <button type="button" class="ops-btn ops-btn-primary" @onclick="() => RetrySelected(sel)">Retry sync</button>
+                            <button type="button" class="ops-btn ops-btn-primary nmb-cta" @onclick="() => RetrySelected(sel)">Retry sync</button>
                         }
                         @if (sel.CanCancel)
                         {
@@ -340,6 +358,8 @@
     private string _query = string.Empty;
     private string _statusFilter = string.Empty;
     private bool _filtersOpen;
+    // The phone's filter sheet. A desktop keeps its own switch above.
+    private bool _filterSheetOpen;
     // Null until a refresh reads every part. Starting it at the page's own open time claimed a read that
     // had not happened, which a first load that failed then displayed as fresh.
     private DateTime? _lastSync;
@@ -1097,6 +1117,10 @@
         "expired" => ("Expired", "ops-fam-neutral"),
         _ => (string.IsNullOrWhiteSpace(status) ? "Unknown" : status, "ops-fam-neutral")
     };
+
+    /// <summary>A phone's row says which day as well, unless it is today: a rejected document can wait for days.</summary>
+    private static string SubmittedInFull(DateTime submitted) =>
+        submitted.Date == DateTime.Today ? submitted.ToString("HH:mm") : submitted.ToString("d MMM, HH:mm");
 
     private static string Dash(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
 

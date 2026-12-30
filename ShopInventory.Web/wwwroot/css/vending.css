@@ -22,6 +22,12 @@
    so the pressed state is the accent ring the design gives its hover.
    ────────────────────────────────────────────────────────────────────────── */
 
+/* On a phone these fold into a sheet (NocturneFilterSheet); anywhere else the wrapper
+   is not there, and they stand in the filter bar as they are. */
+.vend .vend-filters {
+    display: contents;
+}
+
 .vend .vend-depots {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
@@ -2028,5 +2034,558 @@
 @media (max-width: 1360px) {
     .vend.vend-rec .vend-columns {
         grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* ── Phone ───────────────────────────────────────────────────────────────────
+   The shared pieces are in nocturne-mobile.css (nmb-, nfs-, nmt-) and the shell's are at the end
+   of shops.css; this is what only the vending pages have.
+   ────────────────────────────────────────────────────────────────────────── */
+@media (max-width: 699.98px) {
+
+    .vend .nfs-body > .vend-filters {
+        display: grid;
+    }
+
+    .shop.vend.nmb-page .shop-filter-bar > .nfs {
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+
+    .shop.vend.nmb-page :is(.vend-card-sub, .vend-card-foot, .vend-card-empty, .vend-kpi-note,
+        .vend-ledger-note, .vend-rec-review-note, .vend-person-sub, .vend-rec-flag) {
+        font-size: 13px;
+    }
+
+    .shop.vend.nmb-page :is(.vend-kpi-label, .vend-field > label, .vend-fig-label, .vend-card-aside,
+        .vend-card-kicker, .vend-day-label, .vend-tender-label) {
+        font-size: 12px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .shop.vend.nmb-page :is(.vend-eyebrow, .vend-bar-day, .vend-mono, .gpx-sub, .gpx-value) {
+        font-size: 12px;
+    }
+
+    .shop.vend.nmb-page .vend-kpi {
+        gap: 4px;
+    }
+
+    .shop.vend.nmb-page .vend-kpi-rule {
+        display: none;
+    }
+
+    .shop.vend.nmb-page .vend-kpi-value {
+        font-size: 20px;
+        font-weight: 600;
+    }
+
+    .shop.vend.nmb-page .vend-kpi-cents {
+        font-size: 14px;
+    }
+
+    /* An odd one out takes the line rather than leaving a hole beside it. */
+    .shop.vend.nmb-page .vend-kpis > :last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+    }
+
+    .shop.vend.nmb-page .vend-card {
+        padding: 14px;
+    }
+
+    .shop.vend.nmb-page .vend-card-title {
+        font-size: 16px;
+        font-weight: 600;
+    }
+
+    .shop.vend.nmb-page .vend-columns,
+    .shop.vend.nmb-page .vend-column,
+    .shop.vend.nmb-page .vend-sales-cards {
+        gap: 12px;
+    }
+
+    .shop.vend.nmb-page .vend-sales-warning {
+        flex-wrap: wrap;
+        padding: 10px 12px;
+        font-size: 13.5px;
+    }
+
+    .shop.vend.nmb-page .vend-sales-warning span {
+        flex: 1 1 200px;
+    }
+
+    .shop.vend.nmb-page .vend-notice .shop-action-btn {
+        width: 44px;
+        height: 44px;
+        margin: -4px -4px -4px 0;
+    }
+
+    /* ── The period ── two dates abreast, and the presets on a line that scrolls. */
+
+    .shop.vend.nmb-page .vend-window {
+        gap: 10px;
+        padding-bottom: 0;
+        background: none;
+    }
+
+    .shop.vend.nmb-page .vend-window-dates {
+        width: 100%;
+        flex-wrap: nowrap;
+        gap: 10px;
+    }
+
+    .shop.vend.nmb-page .vend-field {
+        flex: 1 1 0;
+        min-width: 0;
+        width: auto;
+    }
+
+    .shop.vend.nmb-page .vend-period-seg {
+        flex-wrap: nowrap;
+    }
+
+    /* The second calendar is hung from its right edge, or it would run off the screen. */
+    .shop.vend.nmb-page .vend-field:last-child .ndf .ndf-pop {
+        right: 0;
+        left: auto;
+    }
+
+    /* ── The depots ── they are the page's depot filter, so they stay on it, on one
+       line with the next one showing at the edge. */
+
+    .shop.vend.nmb-page .vend-depots {
+        display: flex;
+        gap: 10px;
+        margin: 0 -16px;
+        padding: 2px 16px;
+        overflow-x: auto;
+        scroll-padding-inline: 16px;
+        scroll-snap-type: x proximity;
+        scrollbar-width: none;
+    }
+
+    .shop.vend.nmb-page .vend-depot {
+        flex: 0 0 min(280px, 82%);
+        min-height: 0;
+        scroll-snap-align: start;
+    }
+
+    .shop.vend.nmb-page .vend-depots > :only-child {
+        flex-basis: 100%;
+    }
+
+    .shop.vend.nmb-page :is(.vend-depot-meta, .vend-depot-tag) {
+        font-size: 12px;
+    }
+
+    .shop.vend.nmb-page .vend-depot-figures {
+        margin-top: auto;
+    }
+
+    /* ── Vendors and cashiers ── the name leads; the code goes on the line under it. */
+
+    .vend .nmb-list .vend-person {
+        gap: 0;
+    }
+
+    .vend .nmb-list :is(.vend-avatar, .nmb-title .vend-person-sub) {
+        display: none;
+    }
+
+    .vend .nmb-list .vend-person-text {
+        display: block;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        line-height: inherit;
+    }
+
+    .vend .nmb-list .nmb-title .vend-person-name {
+        color: inherit;
+        font: inherit;
+    }
+
+    .vend .nmb-figures .nmb-title .vend-person-sub {
+        display: inline;
+        margin-left: 6px;
+        font-weight: 400;
+    }
+
+    /* ── One vendor ── */
+
+    .shop.vend.nmb-page .vend-detail {
+        position: relative;
+        gap: 12px;
+    }
+
+    .shop.vend.nmb-page .vend-detail > .shop-crumb {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+        margin: 0;
+    }
+
+    .shop.vend.nmb-page .vend-detail > .shop-crumb > :not(.vend-crumb-link) {
+        display: none;
+    }
+
+    .shop.vend.nmb-page .vend-crumb-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 44px;
+        font-size: 14px;
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--shop-accent-text);
+    }
+
+    /* Export, refresh and the menu stand level with the way back. */
+    .shop.vend.nmb-page .vend-hero-actions {
+        position: absolute;
+        top: 0;
+        right: 0;
+        width: auto;
+        flex-wrap: nowrap;
+        gap: 8px;
+        margin: 0;
+    }
+
+    .shop.vend.nmb-page .vend-hero-actions > .vend-btn-export {
+        width: 44px;
+        padding: 0;
+    }
+
+    .shop.vend.nmb-page .vend-hero-actions .nmb-cta {
+        order: 1;
+    }
+
+    .shop.vend.nmb-page .vend-hero-text {
+        flex-basis: 100%;
+        gap: 6px;
+    }
+
+    .shop.vend.nmb-page h2.vend-hero-name {
+        font-size: 24px !important;
+        font-weight: 600;
+    }
+
+    .shop.vend.nmb-page :is(.vend-hero-meta, .vend-hero-lede, .vend-standing) {
+        font-size: 13.5px;
+    }
+
+    .shop.vend.nmb-page .vend-menu {
+        width: 224px;
+    }
+
+    .shop.vend.nmb-page .vend-menu-item {
+        justify-content: flex-start;
+        min-height: 44px;
+        font-size: 15px;
+    }
+
+    .shop.vend.nmb-page .vend-table-scroll {
+        overflow: visible;
+        margin: 0 -14px;
+    }
+
+    .shop.vend.nmb-page .vend-items {
+        min-width: 0;
+    }
+
+    .shop.vend.nmb-page .vend-items .vend-items-cell > span:last-child {
+        font-size: 13px;
+        font-weight: 400;
+    }
+
+    /* The unit follows the number: the labelled cell drops the space between them. */
+    .shop.vend.nmb-page .vend-items .nmb-kv > .vend-cell-mute {
+        margin-left: 4px;
+    }
+
+    .shop.vend.nmb-page .vend-items .vend-items-total {
+        border-top: 1px solid var(--shop-divider);
+    }
+
+    .shop.vend.nmb-page .vend-event-title {
+        font-size: 15px;
+        white-space: normal;
+    }
+
+    .shop.vend.nmb-page .vend-event-amount {
+        font-size: 15px;
+        font-weight: 600;
+    }
+
+    .shop.vend.nmb-page :is(.vend-event-id, .vend-event-meta, .vend-event-unit) {
+        font-size: 13px;
+    }
+
+    .shop.vend.nmb-page .vend-card-more {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+    .shop.vend.nmb-page :is(.vend-ledger, .vend-posting li, .vend-facts > div) {
+        font-size: 14px;
+    }
+
+    /* ── Vending sales ── vendor and amount; the invoice and how it was paid; the depot and
+       cashier; then where it stands, with the credit at the right thumb. */
+
+    .vend table.vend-sales-table.nmb-list.nmb-list > tbody > tr {
+        grid-template-areas:
+            "title figure"
+            "ref when"
+            "place place"
+            "state note";
+        align-items: start;
+    }
+
+    .vend table.vend-sales-table.nmb-list > tbody > tr > :is(.nmb-state, .nmb-note) {
+        align-self: center;
+    }
+
+    .vend table.vend-sales-table.nmb-list.nmb-list.nmb-list > tbody > tr > .vend-sale-place {
+        display: block;
+        grid-area: place;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .vend .vend-sales-table .nmb-ref .vend-person-text {
+        display: flex;
+        flex-flow: row wrap;
+        gap: 0 8px;
+    }
+
+    .vend .vend-sales-table .nmb-figure .vend-credited {
+        font-size: 13px;
+        font-weight: 400;
+    }
+
+    /* Over the row's own target, which would otherwise take the tap. */
+    .vend .vend-sales-table .nmb-note .shop-btn {
+        z-index: 1;
+        min-width: 88px;
+    }
+
+    .shop.vend.nmb-page .vend-more .shop-btn {
+        flex: 1 1 100%;
+    }
+
+    .shop.vend.nmb-page .shop-filter-bar > .shop-search-box:has(~ .nsel) {
+        flex: 1 1 100%;
+    }
+
+    .shop.vend.nmb-page .shop-filter-bar > .nsel {
+        flex: 1 1 140px;
+        min-width: 0;
+    }
+
+    .shop.vend.nmb-page .shop-filter-bar > .nsel .nsel-btn {
+        width: 100%;
+    }
+
+    /* ── Reconciliation ── who and how far off; which day; then what was invoiced against
+       what was counted. */
+
+    .shop.vend.vend-rec.nmb-page .vend-column:has(.vend-rec-first) {
+        display: contents;
+    }
+
+    .shop.vend.vend-rec.nmb-page .vend-rec-first {
+        order: -1;
+    }
+
+    .vend .vend-rec-caption {
+        display: block;
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--shop-rule);
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .vend table.vend-rec-table.nmb-list.nmb-list > tbody > tr {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-areas:
+            "title figure"
+            "ref figure"
+            "state note";
+        align-items: start;
+        row-gap: 6px;
+    }
+
+    .vend .vend-rec-table.vend-rec-table .nmb-title {
+        white-space: normal;
+        line-height: 1.35;
+    }
+
+    .vend .vend-rec-table :is(.nmb-title, .nmb-ref) .vend-person-text {
+        white-space: normal;
+    }
+
+    .vend .vend-rec-table .nmb-figure .vend-rec-flag {
+        white-space: normal;
+    }
+
+    .vend .vend-rec-table :is(.nmb-title, .nmb-ref) .vend-person-sub {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .vend .vend-rec-table .nmb-title .vend-person-sub {
+        display: block;
+        font-weight: 400;
+    }
+
+    .vend .vend-rec-table .nmb-ref .vend-person-name {
+        font-size: 13px;
+        color: var(--shop-ink-2);
+    }
+
+    .vend .vend-rec-table .nmb-ref .vend-person-sub {
+        display: block;
+    }
+
+    .vend .vend-rec-table.vend-rec-table.nmb-list .nmb-note {
+        text-align: left;
+        white-space: normal;
+    }
+
+    .vend .vend-rec-table .nmb-kv::before {
+        display: block;
+        font-size: 12px;
+    }
+
+    .vend .vend-rec-table .vend-rec-banked {
+        max-width: none;
+        margin: 0;
+    }
+
+    .vend .vend-rec-table :is(.nmb-state, .nmb-note) .vend-rec-line {
+        color: var(--shop-ink-2);
+        font-size: 14px;
+    }
+
+    .shop.vend.nmb-page .vend-rec-review-who {
+        font-size: 15px;
+        font-weight: 600;
+        white-space: normal;
+    }
+
+    .shop.vend.nmb-page .vend-rec-review-var {
+        flex: none;
+        font-size: 15px;
+    }
+
+    /* ── The count ── */
+
+    .vend-rec-overlay.nmb-overlay :is(.vend-rec-sheet-status, .vend-rec-currency-head) .vend-cell-mute {
+        font-size: 13.5px;
+    }
+
+    .vend-rec-overlay.nmb-overlay .vend-rec-currency {
+        gap: 14px;
+        padding: 14px;
+    }
+
+    .vend-rec-overlay.nmb-overlay .vend-rec-currency-head h3 {
+        font-size: 16px;
+        font-weight: 600;
+    }
+
+    .vend-rec-overlay.nmb-overlay .shop-form-field:empty {
+        display: none;
+    }
+
+    .vend-rec-overlay.nmb-overlay .shop-chip {
+        font-size: 12px;
+    }
+
+    .vend-rec-overlay.nmb-overlay .vend-rec-mode {
+        display: flex;
+        width: 100%;
+    }
+
+    .vend-rec-overlay.nmb-overlay .vend-rec-mode .shop-seg-btn {
+        flex: 1;
+    }
+
+    /* The answer stands at the right, where it is on every other pinned foot. */
+    .vend-rec-overlay.nmb-overlay .nmb-drawer-foot .nmb-cta {
+        order: 1;
+    }
+
+    .vend-rec-overlay.nmb-overlay .vend-rec-notes {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .vend-rec-overlay.nmb-overlay .vend-rec-note {
+        font-size: 15px;
+    }
+
+    .vend-rec-overlay.nmb-overlay .vend-rec-sum dt {
+        font-size: 12.5px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .vend-rec-overlay.nmb-overlay .vend-rec-sum dd {
+        font-size: 16px;
+        font-weight: 600;
+    }
+
+    .vend-rec-overlay.nmb-overlay .vend-rec-tenders {
+        margin: 0 -14px -14px;
+        width: auto;
+    }
+
+    .vend-rec-overlay.nmb-overlay .vend-rec-tenders .shop-input {
+        width: 130px;
+        max-width: none;
+    }
+
+    /* ── Upload ── the rows are checked one under another, each problem in full. */
+
+    .shop-overlay .nmb-drawer .vend-import-step {
+        padding: 14px;
+    }
+
+    .shop-overlay .nmb-drawer .vend-import-step div > p {
+        font-size: 13.5px;
+    }
+
+    .shop-overlay .nmb-drawer .vend-import-drop {
+        min-height: 56px;
+        font-size: 14px;
+    }
+
+    .shop-overlay .nmb-drawer .vend-import-table-wrap {
+        max-height: none;
+        overflow: visible;
+    }
+
+    .shop-overlay .nmb-drawer .vend-import-chip {
+        font-size: 12px;
+    }
+
+    .shop-overlay .nmb-drawer table.vend-import-table.nmb-list.nmb-list > tbody > tr {
+        grid-template-areas:
+            "title figure"
+            "ref when"
+            "state state";
+    }
+
+    .shop-overlay .nmb-drawer .vend-import-errors {
+        font-size: 13.5px;
+    }
+
+    .shop-overlay .nmb-drawer table.vend-import-table.nmb-list > tbody > tr.has-error {
+        background: rgba(var(--shop-fam-bad-rgb), .05);
     }
 }

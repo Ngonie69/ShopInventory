@@ -45,7 +45,7 @@
    and the endpoint answers about routes by default, because a vendor is not a route customer: it
    has a depot, not a route. Every link out of here stays under /vending for the same reason. *@
 
-<div class="shop vend">
+<div class="shop vend nmb-page nmb-titled">
 
     @if (error is not null && dialog is DialogMode.None)
     {
@@ -118,38 +118,42 @@
                 </div>
             </div>
             <div class="shop-header-actions">
-                <AuthorizeView Roles="Admin">
-                    <Authorized>
-                        <a class="shop-btn shop-btn-ghost" href="/user-management">
-                            <i class="bi bi-person-gear"></i>Cashier accounts
-                        </a>
-                    </Authorized>
-                </AuthorizeView>
-                @* The period and depot on screen, as a workbook: by depot, by vendor and by item, against the
-                   period before. *@
-                <button type="button" class="shop-btn shop-btn-ghost" @onclick="ExportReportAsync"
-                        title="Sales by depot, by vendor and by item for the dates and depot shown, against the period before"
-                        disabled="@(isExportingReport || overview is null || overview.Depots.Count == 0)">
-                    <i class="bi @(isExportingReport ? "bi-hourglass-split" : "bi-file-earmark-spreadsheet")"></i>@(isExportingReport ? "Building report…" : "Export report")
-                </button>
-                @* Adding, importing, editing and removing vendors are the cashier's and the administrator's; a manager reads them. *@
-                <AuthorizeView Roles="@UserRoles.VendingWriteRoles" Context="vendorTemplateCtx">
-                    <button type="button" class="shop-btn shop-btn-ghost" @onclick="DownloadTemplateAsync"
-                            disabled="@(isDownloadingTemplate || overview is null || overview.Depots.Count == 0)">
-                        <i class="bi bi-file-earmark-arrow-down"></i>@(isDownloadingTemplate ? "Preparing…" : "Download template")
+                <NocturneMoreMenu>
+                    <AuthorizeView Roles="Admin">
+                        <Authorized>
+                            <a class="shop-btn shop-btn-ghost" href="/user-management">
+                                <i class="bi bi-person-gear"></i>Cashier accounts
+                            </a>
+                        </Authorized>
+                    </AuthorizeView>
+                    @* The period and depot on screen, as a workbook: by depot, by vendor and by item, against the
+                       period before. *@
+                    <button type="button" class="shop-btn shop-btn-ghost" @onclick="ExportReportAsync"
+                            title="Sales by depot, by vendor and by item for the dates and depot shown, against the period before"
+                            disabled="@(isExportingReport || overview is null || overview.Depots.Count == 0)">
+                        <i class="bi @(isExportingReport ? "bi-hourglass-split" : "bi-file-earmark-spreadsheet")"></i>@(isExportingReport ? "Building report…" : "Export report")
                     </button>
-                </AuthorizeView>
-                <AuthorizeView Roles="@UserRoles.VendingWriteRoles" Context="vendorImportCtx">
-                    <button type="button" class="shop-btn shop-btn-ghost" @onclick="StartImport"
-                            disabled="@(isSaving || overview is null || overview.Depots.Count == 0)">
-                        <i class="bi bi-file-earmark-arrow-up"></i>Upload vendors
-                    </button>
-                </AuthorizeView>
+                    @* Adding, importing, editing and removing vendors are the cashier's and the administrator's; a manager reads them. *@
+                    <AuthorizeView Roles="@UserRoles.VendingWriteRoles" Context="vendorTemplateCtx">
+                        <button type="button" class="shop-btn shop-btn-ghost" @onclick="DownloadTemplateAsync"
+                                disabled="@(isDownloadingTemplate || overview is null || overview.Depots.Count == 0)">
+                            <i class="bi bi-file-earmark-arrow-down"></i>@(isDownloadingTemplate ? "Preparing…" : "Download template")
+                        </button>
+                    </AuthorizeView>
+                    <AuthorizeView Roles="@UserRoles.VendingWriteRoles" Context="vendorImportCtx">
+                        <button type="button" class="shop-btn shop-btn-ghost" @onclick="StartImport"
+                                disabled="@(isSaving || overview is null || overview.Depots.Count == 0)">
+                            <i class="bi bi-file-earmark-arrow-up"></i>Upload vendors
+                        </button>
+                    </AuthorizeView>
+                </NocturneMoreMenu>
                 <AuthorizeView Roles="@UserRoles.VendingWriteRoles" Context="vendorNewCtx">
-                    <button type="button" class="shop-btn shop-btn-primary" @onclick="StartNew"
-                            disabled="@(isSaving || overview is null || overview.Depots.Count == 0)">
-                        <i class="bi bi-plus-lg"></i>Add vendor
-                    </button>
+                    <div class="nmb-actionbar">
+                        <button type="button" class="shop-btn shop-btn-primary nmb-cta" @onclick="StartNew"
+                                disabled="@(isSaving || overview is null || overview.Depots.Count == 0)">
+                            <i class="bi bi-plus-lg"></i>Add vendor
+                        </button>
+                    </div>
                 </AuthorizeView>
             </div>
         </div>
@@ -283,47 +287,63 @@
                         </button>
                     </div>
 
-                    <label class="shop-search-box">
-                        <i class="bi bi-search"></i>
-                        <input type="search" placeholder="@(tab == Tab.Vendors ? "Filter by name, code, VAT…" : "Filter cashiers")"
-                               aria-label="Filter" value="@query" @oninput="e => query = e.Value?.ToString() ?? string.Empty" />
-                    </label>
+                    @* The depot is not repeated in the sheet: the cards above are its filter, and on a
+                       phone they are right there. *@
+                    <NocturneFilterSheet Title="@(tab == Tab.Vendors ? "Filter vendors" : "Filter cashiers")"
+                                         ActiveCount="ActiveSheetFilters" OnClear="ClearSheetFilters">
+                        <Lead>
+                            <div class="nfs-search">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+                                <input type="search" class="nfs-search-input" placeholder="@(tab == Tab.Vendors ? "Name, code or VAT" : "Cashier")"
+                                       aria-label="Filter" value="@query" @oninput="e => query = e.Value?.ToString() ?? string.Empty" />
+                            </div>
+                        </Lead>
+                        <ChildContent>
+                            <div class="vend-filters">
+                                <label class="shop-search-box nmb-wide">
+                                    <i class="bi bi-search"></i>
+                                    <input type="search" placeholder="@(tab == Tab.Vendors ? "Filter by name, code, VAT…" : "Filter cashiers")"
+                                           aria-label="Filter" value="@query" @oninput="e => query = e.Value?.ToString() ?? string.Empty" />
+                                </label>
 
-                    <NocturneSelect Class="nsel-auto" TValue="string" Options="DepotFilterOptions"
-                                    @bind-Value="depotFilter" Caption="Depot" AriaLabel="Filter by depot"
-                                    Placeholder="All depots" />
+                                <NocturneSelect Class="nsel-auto nmb-wide" TValue="string" Options="DepotFilterOptions"
+                                                @bind-Value="depotFilter" Caption="Depot" AriaLabel="Filter by depot"
+                                                Placeholder="All depots" />
 
-                    @if (tab == Tab.Vendors)
-                    {
-                        @* Off until the figures it filters on have arrived, and while they are missing:
-                           "no sales in period" over a failed read would list every vendor as quiet. *@
-                        <NocturneSelect Class="nsel-auto" TValue="VendorListFilters.Activity" Options="ActivityOptions"
-                                        @bind-Value="activity" Disabled="@(salesLoading || salesError is not null)"
-                                        Caption="@ActivityCaption" AriaLabel="Filter by sales activity"
-                                        Placeholder="Any activity" />
+                                @if (tab == Tab.Vendors)
+                                {
+                                    @* Off until the figures it filters on have arrived, and while they are missing:
+                                       "no sales in period" over a failed read would list every vendor as quiet. *@
+                                    <NocturneSelect Class="nsel-auto" TValue="VendorListFilters.Activity" Options="ActivityOptions"
+                                                    @bind-Value="activity" Disabled="@(salesLoading || salesError is not null)"
+                                                    Caption="@ActivityCaption" AriaLabel="Filter by sales activity"
+                                                    Placeholder="Any activity" />
 
-                        <div class="shop-seg" role="group" aria-label="Filter by status">
-                            @foreach (var option in StatusOptions)
-                            {
-                                <button type="button" class="shop-seg-btn @(status == option ? "is-on" : null)"
-                                        aria-pressed="@(status == option)" @onclick="() => status = option">
-                                    @option<span class="shop-seg-count">@CountFor(option)</span>
-                                </button>
-                            }
-                        </div>
-                    }
-                    else
-                    {
-                        <div class="shop-seg" role="group" aria-label="Filter by cashier status">
-                            @foreach (var option in CashierStateOptions)
-                            {
-                                <button type="button" class="shop-seg-btn @(cashierState == option.State ? "is-on" : null)"
-                                        aria-pressed="@(cashierState == option.State)" @onclick="() => cashierState = option.State">
-                                    @option.Label<span class="shop-seg-count">@CashierCountFor(option.State)</span>
-                                </button>
-                            }
-                        </div>
-                    }
+                                    <div class="shop-seg" role="group" aria-label="Filter by status">
+                                        @foreach (var option in StatusOptions)
+                                        {
+                                            <button type="button" class="shop-seg-btn @(status == option ? "is-on" : null)"
+                                                    aria-pressed="@(status == option)" @onclick="() => status = option">
+                                                @option<span class="shop-seg-count">@CountFor(option)</span>
+                                            </button>
+                                        }
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="shop-seg" role="group" aria-label="Filter by cashier status">
+                                        @foreach (var option in CashierStateOptions)
+                                        {
+                                            <button type="button" class="shop-seg-btn @(cashierState == option.State ? "is-on" : null)"
+                                                    aria-pressed="@(cashierState == option.State)" @onclick="() => cashierState = option.State">
+                                                @option.Label<span class="shop-seg-count">@CashierCountFor(option.State)</span>
+                                            </button>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        </ChildContent>
+                    </NocturneFilterSheet>
 
                     <span class="shop-result">@ResultLabel</span>
                 </div>
@@ -358,7 +378,7 @@
                             @* The whole row opens the vendor, as the design has it; the name is also a real
                                link so the row can be reached from the keyboard and opened in a new tab. The
                                action cell stops the click, or each button would open the vendor as well. *@
-                            <table class="shop-table vend-table">
+                            <table class="shop-table vend-table nmb-list">
                                 <thead>
                                     <tr>
                                         <th>Vendor</th>
@@ -376,21 +396,21 @@
                                     {
                                         var sales = SalesRowFor(vendor);
                                         <tr @key="vendor.Id" class="vend-row" @onclick="() => OpenVendor(vendor)">
-                                            <td>
+                                            <td class="nmb-title">
                                                 <div class="vend-person">
                                                     <span class="vend-avatar" aria-hidden="true">@VendorSalesDigest.Initials(vendor.Name, vendor.Surname)</span>
                                                     <span class="vend-person-text">
-                                                        <a class="vend-person-name" href="@VendorHref(vendor)" @onclick:stopPropagation="true">@VendorName(vendor)</a>
+                                                        <a class="vend-person-name nmb-opens" href="@VendorHref(vendor)" @onclick:stopPropagation="true">@VendorName(vendor)</a>
                                                         <span class="vend-person-sub">@vendor.Code</span>
                                                     </span>
                                                 </div>
                                             </td>
-                                            <td class="vend-cell-soft">@DepotName(vendor.AssignedBusinessPartnerCode)</td>
+                                            <td class="vend-cell-soft nmb-ref"><span class="nmb-only">@vendor.Code · </span>@DepotName(vendor.AssignedBusinessPartnerCode)</td>
                                             <td class="vend-cell-mute vend-nowrap">@Dash(vendor.Phone)</td>
-                                            <td class="vend-num">@SalesCell(sales, row => VendorSalesDigest.MoneyLabel(row.TotalsByCurrency))</td>
-                                            <td class="vend-num vend-cell-soft">@SalesCell(sales, row => row.SaleCount == 0 ? "—" : row.SaleCount.ToString("N0"))</td>
-                                            <td class="vend-cell-mute vend-nowrap">@SalesCell(sales, row => VendorSalesDigest.LastSaleLabel(row.LastSaleAt, today))</td>
-                                            <td>
+                                            <td class="vend-num nmb-figure">@SalesCell(sales, row => VendorSalesDigest.MoneyLabel(row.TotalsByCurrency))</td>
+                                            <td data-label="Invoices" class="vend-num vend-cell-soft nmb-when nmb-kv">@SalesCell(sales, row => row.SaleCount == 0 ? "—" : row.SaleCount.ToString("N0"))</td>
+                                            <td data-label="Last sale" class="vend-cell-mute vend-nowrap nmb-note nmb-kv">@SalesCell(sales, row => VendorSalesDigest.LastSaleLabel(row.LastSaleAt, today))</td>
+                                            <td class="nmb-state">
                                                 <span class="shop-chip @(vendor.IsActive ? "shop-chip-good" : "shop-chip-neutral")">
                                                     @(vendor.IsActive ? "Active" : "Removed")
                                                 </span>
@@ -435,7 +455,7 @@
                         }
                         else
                         {
-                            <table class="shop-table vend-table">
+                            <table class="shop-table vend-table nmb-list nmb-figures" style="--nmb-cols: 2">
                                 <thead>
                                     <tr>
                                         <th>Cashier</th>
@@ -451,7 +471,7 @@
                                     @foreach (var account in VisibleAccounts)
                                     {
                                         <tr @key="account.UserId">
-                                            <td>
+                                            <td class="nmb-title">
                                                 <div class="vend-person">
                                                     <span class="vend-avatar" aria-hidden="true">@VendorSalesDigest.Initials(account.FullName ?? account.Username)</span>
                                                     <span class="vend-person-text">
@@ -460,12 +480,12 @@
                                                     </span>
                                                 </div>
                                             </td>
-                                            <td class="vend-cell-soft">@(account.BusinessPartnerCode is null ? "Not set" : DepotName(account.BusinessPartnerCode))</td>
-                                            <td class="vend-cell-mute">@(account.WarehouseCode ?? "Not set")</td>
-                                            <td class="vend-cell-mute">@(account.CostCentreCode ?? "Not set")</td>
-                                            <td class="vend-num">@account.ActiveVendorCount</td>
-                                            <td class="vend-cell-mute vend-nowrap">@(account.LastLoginAt is { } seen ? IAuditService.ToCAT(seen).ToString("dd MMM yyyy HH:mm") : "Never")</td>
-                                            <td>
+                                            <td class="vend-cell-soft nmb-ref">@(account.BusinessPartnerCode is null ? "Not set" : DepotName(account.BusinessPartnerCode))</td>
+                                            <td data-label="Draws stock from" class="vend-cell-mute nmb-kv">@(account.WarehouseCode ?? "Not set")</td>
+                                            <td data-label="Cost centre" class="vend-cell-mute nmb-kv">@(account.CostCentreCode ?? "Not set")</td>
+                                            <td data-label="Vendors served" class="vend-num nmb-kv">@account.ActiveVendorCount</td>
+                                            <td data-label="Last sign-in" class="vend-cell-mute vend-nowrap nmb-kv">@(account.LastLoginAt is { } seen ? IAuditService.ToCAT(seen).ToString("dd MMM yyyy HH:mm") : "Never")</td>
+                                            <td class="nmb-state">
                                                 @if (!account.IsActive)
                                                 {
                                                     <span class="shop-chip shop-chip-neutral">Inactive</span>
@@ -497,8 +517,8 @@
     @* The upload: pick a file, see every row checked by the API, then import. Nothing is saved
        until the button in the footer, and the button stays off while any row has a problem —
        the API refuses a file with a bad row outright, so offering it would only be a refusal. *@
-    <div class="shop-overlay" @onclick="CloseDialog">
-        <div class="shop-modal vend-import-modal" role="dialog" aria-modal="true" aria-labelledby="vend-import-title"
+    <div class="shop-overlay nmb-overlay" @onclick="CloseDialog">
+        <div class="shop-modal vend-import-modal nmb-drawer" role="dialog" aria-modal="true" aria-labelledby="vend-import-title"
              @onclick:stopPropagation="true">
             <div class="shop-modal-header">
                 <h2 id="vend-import-title">Upload vendors</h2>
@@ -575,7 +595,7 @@
                     </div>
 
                     <div class="vend-import-table-wrap">
-                        <table class="vend-import-table">
+                        <table class="vend-import-table nmb-list">
                             <thead>
                                 <tr>
                                     <th class="vend-num">Row</th>
@@ -589,8 +609,8 @@
                                 @foreach (var row in ImportRowsInView)
                                 {
                                     <tr @key="row.RowNumber" class="@(row.Action == "Error" ? "has-error" : null)">
-                                        <td class="vend-num">@row.RowNumber</td>
-                                        <td>
+                                        <td data-label="Row" class="vend-num nmb-when nmb-kv">@row.RowNumber</td>
+                                        <td class="nmb-figure">
                                             @if (row.Code is not null)
                                             {
                                                 <span class="vend-import-code">@row.Code</span>
@@ -604,9 +624,9 @@
                                                 <span class="vend-import-mute">—</span>
                                             }
                                         </td>
-                                        <td>@(row.Depot is null ? "—" : DepotName(row.Depot))</td>
-                                        <td>@ImportRowName(row)</td>
-                                        <td>
+                                        <td class="nmb-ref">@(row.Depot is null ? "—" : DepotName(row.Depot))</td>
+                                        <td class="nmb-title">@ImportRowName(row)</td>
+                                        <td class="nmb-state">
                                             @switch (row.Action)
                                             {
                                                 case "Create":
@@ -646,8 +666,8 @@
 }
 else if (dialog is not DialogMode.None)
 {
-    <div class="shop-overlay" @onclick="CloseDialog">
-        <div class="shop-modal" role="dialog" aria-modal="true" aria-labelledby="vend-dialog-title"
+    <div class="shop-overlay nmb-overlay" @onclick="CloseDialog">
+        <div class="shop-modal @(dialog is DialogMode.Remove ? null : "nmb-drawer")" role="dialog" aria-modal="true" aria-labelledby="vend-dialog-title"
              @onclick:stopPropagation="true">
             <div class="shop-modal-header @(dialog is DialogMode.Remove ? "shop-alert-head" : null)">
                 <h2 id="vend-dialog-title">@DialogTitle</h2>
@@ -1184,6 +1204,21 @@ else if (dialog is not DialogMode.None)
 
     private void ToggleDepot(string code) =>
         depotFilter = string.Equals(depotFilter, code, StringComparison.OrdinalIgnoreCase) ? null : code;
+
+    /// <summary>
+    /// How many of the choices in the phone's filter sheet are set. The search and the depot are not
+    /// among them: both stay on the page there, where they can be seen.
+    /// </summary>
+    private int ActiveSheetFilters => tab == Tab.Vendors
+        ? (status == "Active" ? 0 : 1) + (activity == VendorListFilters.Activity.Any ? 0 : 1)
+        : cashierState is null ? 0 : 1;
+
+    private void ClearSheetFilters()
+    {
+        status = "Active";
+        activity = VendorListFilters.Activity.Any;
+        cashierState = null;
+    }
 
     /// <summary>Puts every row back. The period stays: it decides the figures, not who is listed.</summary>
     private void ClearFilters()

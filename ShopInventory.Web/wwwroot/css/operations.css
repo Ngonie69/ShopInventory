@@ -6479,3 +6479,817 @@
         font-size: 14px;
     }
 }
+
+/* ── The shop and vending pages on a phone ──────────────────────────────────
+   /desktop-sales and /desktop-credit-notes (`ops-ds`), what only the credits have
+   (`ops-dcl`), and the SAP queue (`ops-dt`). Their drawers and dialogs stand outside
+   the page, so they wear `ops-ds-view`: the drawer classes themselves are shared with
+   pages that are laid out elsewhere. */
+
+/* Two wrappers only a phone needs. On a desktop they are not there. */
+.ops-ds-pickbox,
+.ops-ds-lines {
+    display: contents;
+}
+
+@media (max-width: 699.98px) {
+
+    :is(.ops-ds, .ops-dt).nmb-page .ops-hero {
+        flex-wrap: nowrap;
+    }
+
+    :is(.ops-ds, .ops-dt).nmb-page .ops-hero-text {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
+    :is(.ops-ds, .ops-dt).nmb-page .ops-hero-actions {
+        flex: none;
+        flex-wrap: nowrap;
+        gap: 8px;
+    }
+
+    /* Last, where a more menu is looked for. */
+    .ops-ds.nmb-page .ops-hero-actions > .nmt {
+        order: 1;
+    }
+
+    :is(.ops-ds, .ops-dt).nmb-page .ops-msg,
+    .ops-ds-view .ops-msg {
+        font-size: 14px;
+    }
+
+    :is(.ops-ds, .ops-dt).nmb-page .ops-msg-x {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        margin: -11px -13px -11px 0;
+    }
+
+    /* ── The day in figures ──────────────────────────────────────────── */
+
+    .ops-ds.nmb-page .ops-ds-card {
+        gap: 10px;
+        padding: 12px 14px;
+    }
+
+    .ops-ds.nmb-page:not(.is-totals) .ops-ds-summary > .ops-ds-card:nth-child(2),
+    .ops-ds.nmb-page:not(.is-totals) .ops-ds-aside {
+        display: none;
+    }
+
+    .ops-ds.nmb-page .ops-ds-card-label {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .ops-ds.nmb-page .ops-ds-card-tally b {
+        font-size: 16px;
+        font-weight: 600;
+    }
+
+    .ops-ds.nmb-page .ops-ds-card-tally span {
+        font-size: 13px;
+    }
+
+    .ops-ds.nmb-page .ops-ds-lanes {
+        gap: 4px 12px;
+    }
+
+    .ops-ds.nmb-page .ops-ds-lane {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        min-width: 0;
+    }
+
+    .ops-ds.nmb-page .ops-ds-lane-num {
+        font-size: 17px;
+        font-weight: 600;
+        letter-spacing: 0;
+    }
+
+    .ops-ds.nmb-page .ops-ds-lane-name {
+        margin: 0;
+        font-size: 13px;
+        color: var(--ops-mute-2);
+    }
+
+    .ops-ds.nmb-page .ops-ds-more.nmb-only {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        width: 100%;
+        min-height: 44px;
+        margin: -4px 0 -8px;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--ops-mute);
+        font: 400 14px/1.3 'Inter', system-ui, sans-serif;
+        text-align: left;
+    }
+
+    .ops-ds.nmb-page .ops-ds-more > span {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .ops-ds.nmb-page.is-totals .ops-ds-more > i {
+        transform: rotate(180deg);
+    }
+
+    .ops-ds.nmb-page :is(.ops-ds-aside, .ops-ds-aside-ruled, .ops-ds-aside-credits, .ops-ds-empty, .ops-ds-breakdown) {
+        gap: 6px 18px;
+        font-size: 13px;
+    }
+
+    .ops-ds.nmb-page .ops-ds-value b {
+        font-size: 20px;
+        font-weight: 600;
+    }
+
+    .ops-ds.nmb-page :is(.ops-ds-break-name, .ops-ds-break-code) {
+        font-size: 13px;
+    }
+
+    /* ── In the filter sheet ─────────────────────────────────────────── */
+
+    .ops-ds.nmb-page .nfs-body > .ops-ds-fbar > .ops-ds-fbar-row {
+        gap: 10px;
+        padding: 0;
+    }
+
+    .ops-ds.nmb-page .nfs-body > .ops-ds-fbar > .ops-ds-fpanel {
+        padding: 0;
+        border: 0;
+    }
+
+    .ops-ds.nmb-page .ops-ds-fgrid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 18px;
+    }
+
+    .ops-ds.nmb-page .ops-ds-fgroup > .ops-kicker {
+        margin: 0;
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .ops-ds.nmb-page .ops-ds-seg {
+        display: flex;
+        width: 100%;
+        height: 46px;
+    }
+
+    .ops-ds.nmb-page .ops-ds-seg > .ops-ds-seg-opt.ops-ds-seg-opt {
+        flex: 1 1 auto;
+        justify-content: center;
+        padding: 0 4px;
+        font-size: 14px;
+    }
+
+    .ops-ds.nmb-page .ops-ds-fbar-row > .ops-ds-dates {
+        --ndf-h: 44px;
+        --ndf-fs: 16px;
+        flex-wrap: wrap;
+        width: 100%;
+    }
+
+    .ops-ds.nmb-page .ops-ds-fbar-row > .ops-ds-dates > .ndf {
+        flex: 1 1 130px;
+        width: auto;
+        min-width: 0;
+    }
+
+    /* Open, a calendar takes the whole line: seven days do not fit in half of one. */
+    .ops-ds.nmb-page .ops-ds-fbar-row > .ops-ds-dates > .ndf.ndf-open {
+        flex-basis: 100%;
+    }
+
+    .ops-ds.nmb-page .ops-ds-dates:has(> .ndf-open) > .ops-ds-dates-to {
+        display: none;
+    }
+
+    .ops-ds.nmb-page .ops-ds-alldates {
+        font-size: 13px;
+    }
+
+    .ops-ds.nmb-page .ops-ds-chips {
+        gap: 8px;
+    }
+
+    .ops-ds.nmb-page .ops-ds-chip {
+        min-height: 44px;
+        padding: 0 14px;
+        font-size: 14px;
+    }
+
+    .ops-ds.nmb-page .ops-ds-finput {
+        height: 44px;
+    }
+
+    /* ── Above the list ──────────────────────────────────────────────── */
+
+    .ops-ds.nmb-page .ops-ds-listbar {
+        flex-wrap: nowrap;
+        gap: 12px;
+    }
+
+    .ops-ds.nmb-page .ops-ds-listbar-count {
+        flex: 1 1 0;
+        flex-wrap: wrap;
+        gap: 0 8px;
+        min-width: 0;
+    }
+
+    .ops-ds.nmb-page .ops-ds-listbar-count > span {
+        font-size: 13px;
+    }
+
+    .ops-ds.nmb-page .ops-ds-inforce {
+        color: var(--ops-mute-2);
+    }
+
+    .ops-ds.nmb-page .ops-ds-listbar-tools {
+        flex: none;
+    }
+
+    .ops-ds.nmb-page .ops-ds-listbar .nsel {
+        --nsel-h: 44px;
+        --nsel-pad-x: 12px;
+        --nsel-fs: 15px;
+    }
+
+    /* At the right edge of the screen, so its menu opens leftwards. */
+    .ops-ds.nmb-page .ops-ds-listbar .nsel .nsel-menu {
+        right: 0;
+        left: auto;
+    }
+
+    /* What is ticked, held at the bottom in place of the page's own action. */
+    .ops-ds.nmb-page .ops-ds-selbar {
+        position: fixed;
+        inset: auto 0 0;
+        z-index: 29;
+        gap: 6px 8px;
+        padding: 6px 16px calc(10px + env(safe-area-inset-bottom));
+        border: 0;
+        border-top: 1px solid var(--ops-divider);
+        border-radius: 0;
+        background: var(--ops-surface);
+    }
+
+    .ops-ds.nmb-page:has(> .ops-ds-selbar) .nmb-actionbar {
+        display: none;
+    }
+
+    /* Clear of whichever is pinned. app.css insets the page on all four sides with
+       !important, so only the same will move it. */
+    .ops-ds.nmb-page:has(.nmb-actionbar) {
+        padding-bottom: 84px !important;
+    }
+
+    .ops-ds.nmb-page.nmb-page:has(> .ops-ds-selbar) {
+        padding-bottom: 136px !important;
+    }
+
+    .ops-ds.nmb-page .ops-ds-selbar-count {
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+    .ops-ds.nmb-page .ops-ds-selbar-value {
+        font-size: 14px;
+    }
+
+    .ops-ds.nmb-page .ops-ds-selbar > .ops-btn {
+        flex: 1 1 auto;
+        order: 2;
+        min-height: 48px;
+        padding: 0 10px;
+        font-size: 14px;
+    }
+
+    .ops-ds.nmb-page .ops-ds-selbar > .ops-btn > i {
+        display: none;
+    }
+
+    .ops-ds.nmb-page .ops-ds-selbar > .ops-btn:last-child {
+        flex: none;
+        order: 1;
+        min-height: 44px;
+        border-color: transparent;
+        color: var(--ops-accent-text);
+    }
+
+    /* ── The list ────────────────────────────────────────────────────── */
+
+    :is(.ops-ds, .ops-dt).nmb-page .ops-scroll {
+        overflow: visible;
+    }
+
+    .ops-ds.nmb-page .ops-ds-pickall.nmb-only {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        min-height: 44px;
+        margin: 0;
+        padding: 0 14px 0 11px;
+        border-bottom: 1px solid var(--ops-rule);
+        font-size: 14px;
+        color: var(--ops-mute);
+    }
+
+    .ops-ds.nmb-page :is(.ops-ds-pickall, .ops-ds-pickbox) > input[type="checkbox"] {
+        width: 22px;
+        height: 22px;
+    }
+
+    /* The card layout this table falls back to between a phone and a desktop. */
+    .ops-ds.nmb-page .mobile-card-table.nmb-list > tbody {
+        padding: 0;
+    }
+
+    .ops-ds.nmb-page .mobile-card-table.nmb-list.nmb-list > tbody > tr {
+        margin: 0;
+        overflow: visible;
+        border: 0;
+        border-bottom: 1px solid var(--ops-rule);
+        border-radius: 0;
+        box-shadow: none;
+    }
+
+    .ops-ds.nmb-page .mobile-card-table.nmb-list.nmb-list > tbody > tr:last-child {
+        border-bottom: 0;
+    }
+
+    .ops-ds.nmb-page .mobile-card-table.nmb-list.nmb-list > tbody > tr > td {
+        padding: 0 !important;
+        border: 0 !important;
+        background: none;
+        box-shadow: none;
+    }
+
+    .ops-ds.nmb-page .mobile-card-table.nmb-list > tbody > tr > :is(.nmb-figure, .nmb-when, .nmb-note) {
+        text-align: right !important;
+    }
+
+    .ops-ds.nmb-page .mobile-card-table.nmb-list > tbody > tr > td::before {
+        content: none;
+    }
+
+    .ops-ds.nmb-page .mobile-card-table.nmb-list.nmb-list > tbody > tr.is-picked {
+        background: rgba(var(--ops-accent-rgb), .08);
+    }
+
+    /* A sale that cannot be ticked: the dash lets the press through to the row. */
+    .ops-ds.nmb-page .nmb-pick > .ops-ds-nopick {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 100%;
+    }
+
+    .ops-ds.nmb-page .nmb-pick:has(> .ops-ds-nopick) {
+        pointer-events: none;
+    }
+
+    /* Nothing on the page can be ticked, so the column is given back to the customer. */
+    .ops-ds.nmb-page table.nmb-list.nmb-list:not(:has(.ops-ds-pickbox)) > tbody > tr:has(> .nmb-pick) {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            "title figure"
+            "ref when"
+            "state note";
+    }
+
+    .ops-ds.nmb-page table.nmb-list.nmb-list:not(:has(.ops-ds-pickbox)) > tbody > tr > .nmb-pick {
+        display: none;
+    }
+
+    .ops-ds.nmb-page .nmb-list :is(.ops-ds-saleno, .ops-ds-state, .ops-sub, .ops-dcl-amount) {
+        font-size: 13px;
+    }
+
+    .ops-ds.nmb-page .nmb-list .ops-ds-saleno {
+        font-weight: 400;
+        color: inherit;
+    }
+
+    .ops-ds.nmb-page .nmb-list .nmb-figure > .ops-sub {
+        font-size: 12px;
+        font-weight: 400;
+    }
+
+    .ops-ds.nmb-page .ops-ds-foot:not(:has(> .ops-pages)) {
+        display: none;
+    }
+
+    .ops-ds.nmb-page .ops-ds-foot.nmb-foot.nmb-foot.nmb-foot > .ops-pages {
+        flex: 1;
+        justify-content: space-between;
+    }
+
+    /* ── Credit notes ────────────────────────────────────────────────── */
+
+    .ops-dcl.nmb-page .ops-dcl-views {
+        align-self: stretch;
+    }
+
+    .ops-dcl.nmb-page .ops-dcl-views-count {
+        margin-left: 6px;
+        font-size: 12px;
+    }
+
+    .ops-dcl.nmb-page .nmb-list .ops-dcl-customer {
+        max-width: none;
+    }
+
+    .ops-dcl.nmb-page .nmb-list .ops-dcl-amount {
+        font-size: inherit;
+    }
+
+    /* The number and when it was raised run to the end of the line. */
+    .ops-dcl.nmb-page table.nmb-list.nmb-list > tbody > tr > .nmb-ref {
+        display: flex;
+        flex-flow: row wrap;
+        align-items: baseline;
+        gap: 0 8px;
+        grid-area: 2 / 1 / 3 / -1;
+    }
+
+    .ops-dcl.nmb-page table.nmb-list.nmb-list > tbody > tr > :is(.nmb-state, .nmb-note) {
+        min-width: 0;
+        max-width: none;
+    }
+
+    /* A request: what is asked for and who asks, each on a line of its own. */
+    .ops-dcl.nmb-page table.ops-dcl-requests.nmb-list.nmb-list > tbody > tr {
+        grid-template-areas:
+            "title figure"
+            "ref ref"
+            "state state"
+            "note note";
+    }
+
+    .ops-dcl.nmb-page table.ops-dcl-requests.nmb-list.nmb-list > tbody > tr > .nmb-note {
+        text-align: left !important;
+        white-space: normal;
+    }
+
+    .ops-dcl.nmb-page .ops-dcl-lines {
+        min-width: 0;
+        color: var(--ops-ink-2);
+        overflow-wrap: anywhere;
+    }
+
+    /* ── The drawer and the dialogs ──────────────────────────────────── */
+
+    .ops-ds-view .ops-ds-lines {
+        display: block;
+    }
+
+    .ops-ds-view .ops-ds-dnotice.nmb-only.nmb-only.nmb-only {
+        display: flex;
+    }
+
+    .ops-ds-view .nmb-more.nmb-only.nmb-only.nmb-only {
+        display: grid;
+    }
+
+    .ops-ds-view .nmb-more > .ops-btn {
+        min-height: 48px;
+    }
+
+    .ops-ds-view .ops-ds-dhead-no {
+        font-size: 18px;
+    }
+
+    .ops-ds-view .ops-badge {
+        font-size: 12px;
+    }
+
+    .ops-ds-view :is(.ops-ds-state, .ops-ds-dwhen, .ops-ds-trail-meta, .ops-ds-sapsaid, .ops-ds-qr-copy p, .ops-field small) {
+        font-size: 13px;
+    }
+
+    /* A settlement is a sentence in half the width, and the drawer slid sideways to hold it. */
+    .ops-ds-view .ops-ds-facts .ops-ds-state {
+        align-items: baseline;
+        white-space: normal;
+    }
+
+    .ops-ds-view .ops-ds-dtags {
+        flex-wrap: wrap;
+        gap: 4px 12px;
+    }
+
+    .ops-ds-view :is(.ops-ds-lede, .ops-ds-facts, .ops-ds-trail-label, .ops-ds-credit-top, .ops-ds-qr-title) {
+        font-size: 14px;
+    }
+
+    .ops-ds-view .ops-ds-headline b {
+        font-size: 26px;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+    .ops-ds-view .ops-ds-sum {
+        font-size: 14px;
+    }
+
+    .ops-ds-view .ops-ds-sum-total {
+        font-size: 15px;
+        font-weight: 600;
+    }
+
+    .ops-ds-view .ops-ds-verify {
+        min-height: 44px;
+        font-size: 15px;
+    }
+
+    .ops-ds-view .ops-ds-verify i {
+        font-size: 14px;
+    }
+
+    /* What was sold leads; its code goes under it. */
+    .ops-ds-view .ops-ds-lines .nmb-title:has(> .ops-code) {
+        display: flex;
+        flex-direction: column-reverse;
+    }
+
+    .ops-ds-view .ops-ds-lines .nmb-title > .ops-sub {
+        font-size: 15px;
+        color: var(--ops-ink);
+    }
+
+    .ops-ds-view .ops-ds-lines .nmb-title:has(> .ops-sub) > .ops-code {
+        font-weight: 400;
+        color: var(--ops-mute-2);
+    }
+
+    .ops-ds-view .nmb-lines :is(.nmb-title, .nmb-state) {
+        overflow-wrap: anywhere;
+    }
+
+    .ops-ds-view .nmb-lines .nmb-title > .ops-code:only-child {
+        font-size: 14px;
+    }
+
+    /* Two verbs side by side are too long with an icon each. */
+    .ops-ds-view .nmb-drawer-foot > .ops-btn > i {
+        display: none;
+    }
+
+    .ops-ds-view .nmb-drawer-foot > .ops-btn {
+        padding: 0 10px;
+    }
+
+    /* Why nothing can be done is still said where the buttons would have been. */
+    .ops-ds-view .ops-drawer-foot.nmb-drawer-foot.nmb-drawer-foot.nmb-drawer-foot:has(> .nmb-say) {
+        display: flex;
+    }
+
+    .ops-ds-view .ops-dcl-raise-row > .ops-btn {
+        min-height: 44px;
+        padding: 0 12px;
+    }
+
+    .ops-ds-view .ops-label {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    /* ── The SAP queue ───────────────────────────────────────────────── */
+
+    .ops-dt.nmb-page .ops-dt-sync-now {
+        font-size: 13px;
+    }
+
+    /* An icon alone, still named for whoever cannot see it. */
+    .ops-dt.nmb-page .ops-dt-refresh {
+        width: 44px;
+        padding: 0;
+    }
+
+    .ops-dt.nmb-page .ops-dt-refresh > span:not(.ops-spin) {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .ops-dt.nmb-page .ops-dt-queues {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+    }
+
+    .ops-dt.nmb-page .ops-dt-queue {
+        gap: 8px;
+        padding-bottom: 12px;
+    }
+
+    .ops-dt.nmb-page .ops-dt-queue-head {
+        padding: 10px 14px 0;
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .ops-dt.nmb-page .ops-dt-queue-total b {
+        font-size: 16px;
+        font-weight: 600;
+    }
+
+    .ops-dt.nmb-page .ops-dt-queue-total span {
+        font-size: 13px;
+    }
+
+    .ops-dt.nmb-page .ops-dt-lane {
+        display: grid;
+        grid-template-columns: repeat(5, auto);
+        justify-content: space-between;
+        gap: 4px;
+        padding: 0 14px;
+    }
+
+    .ops-dt.nmb-page .ops-dt-lane-n {
+        font-size: 17px;
+        font-weight: 600;
+    }
+
+    .ops-dt.nmb-page .ops-dt-lane-k {
+        margin-top: 0;
+        font-size: 12px;
+    }
+
+    .ops-dt.nmb-page .ops-dt-lane-k > .ops-dot {
+        display: none;
+    }
+
+    .ops-dt.nmb-page .ops-dt-bar {
+        margin: 0 14px;
+    }
+
+    .ops-dt.nmb-page .ops-msg-row {
+        flex-wrap: wrap;
+        gap: 10px 8px;
+    }
+
+    .ops-dt.nmb-page .ops-msg-row > .ops-msg-body {
+        flex: 1 1 0;
+    }
+
+    .ops-dt.nmb-page .ops-msg-row > .ops-dot {
+        align-self: flex-start;
+        margin-top: 7px;
+    }
+
+    .ops-dt.nmb-page .ops-msg-row > .ops-msg-actions {
+        flex: 1 1 100%;
+        margin: 0;
+    }
+
+    .ops-dt.nmb-page .ops-msg-actions > .ops-btn {
+        flex: 1;
+    }
+
+    .ops-dt.nmb-page .ops-tab {
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+    .ops-dt.nmb-page .ops-tab-count {
+        font-size: 12px;
+    }
+
+    .ops-dt.nmb-page .ops-dt-tabrow .ops-tabs {
+        scrollbar-width: none;
+    }
+
+    .ops-dt.nmb-page .nfs-body > .ops-dt-filters {
+        display: block;
+    }
+
+    .ops-dt.nmb-page .ops-dt-filters .ops-label {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .ops-dt.nmb-page .ops-dt-table > colgroup {
+        display: none;
+    }
+
+    .ops-dt.nmb-page .nmb-list .nmb-title > .ops-name {
+        font-weight: inherit;
+        color: inherit;
+    }
+
+    .ops-dt.nmb-page .nmb-list .ops-sub {
+        font-size: 13px;
+        font-weight: 400;
+    }
+
+    .ops-dt.nmb-page .nmb-list .ops-dt-state {
+        font-size: 13px;
+    }
+
+    .ops-dt.nmb-page .nmb-list tbody > tr.is-on > td:first-child {
+        box-shadow: none;
+    }
+
+    .ops-dt.nmb-page .ops-foot {
+        padding: 10px 14px;
+        font-size: 13px;
+    }
+
+    /* One document: what SAP said first, then the facts, with its two actions in reach. */
+    .ops-dt.nmb-page .ops-dt-detail.nmb-side.nmb-side.nmb-side.is-open {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        padding: 0 16px calc(24px + env(safe-area-inset-bottom));
+    }
+
+    .ops-dt.nmb-page .ops-dt-detail.nmb-side.nmb-side.nmb-side.is-open:has(> .ops-dt-detail-acts) {
+        padding-bottom: 0;
+    }
+
+    .ops-dt.nmb-page .ops-dt-detail > * {
+        flex: none;
+    }
+
+    .ops-dt.nmb-page .ops-dt-detail > .ops-dt-detail-head {
+        order: -2;
+        gap: 8px;
+        margin: 0 -16px;
+    }
+
+    .ops-dt.nmb-page .ops-dt-detail-head > div {
+        min-width: 0;
+        padding: 6px 0;
+    }
+
+    .ops-dt.nmb-page .ops-dt-detail-kind {
+        margin: 0;
+        font-size: 13px;
+        font-weight: 400;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .ops-dt.nmb-page .ops-dt-detail-ref {
+        font-size: 16px;
+        font-weight: 600;
+    }
+
+    .ops-dt.nmb-page .ops-dt-err {
+        order: -1;
+        font-size: 14px;
+    }
+
+    .ops-dt.nmb-page .ops-dt-facts {
+        gap: 10px 16px;
+        font-size: 14px;
+    }
+
+    .ops-dt.nmb-page .ops-dt-log-title {
+        margin-bottom: 8px;
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .ops-dt.nmb-page .ops-dt-log-row {
+        font-size: 13px;
+    }
+
+    .ops-dt.nmb-page .ops-dt-detail-acts {
+        position: sticky;
+        bottom: 0;
+        gap: 10px;
+        margin: auto -16px 0;
+        padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+        border-top: 1px solid var(--ops-divider);
+        background: var(--ops-surface);
+    }
+
+    .ops-dt.nmb-page .ops-dt-detail-acts > .ops-btn {
+        min-height: 48px;
+    }
+
+    .ops-dt.nmb-page .ops-dt-detail-acts > .nmb-cta {
+        flex: 2;
+    }
+}

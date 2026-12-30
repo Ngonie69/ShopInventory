@@ -35,7 +35,7 @@
    shop. Close it instead, which the server refuses while operators are still
    assigned. *@
 
-<div class="shop">
+<div class="shop nmb-page nmb-titled">
 
     <div class="shop-header">
         <div class="shop-header-left">
@@ -59,9 +59,11 @@
                     disabled="@(isExporting || isLoading || shops.Count == 0)">
                 <i class="bi bi-download"></i>@(isExporting ? "Exporting…" : "Export")
             </button>
-            <button type="button" class="shop-btn shop-btn-primary" @onclick="StartNew" disabled="@isSaving">
-                <i class="bi bi-plus-lg"></i>Add shop
-            </button>
+            <div class="nmb-actionbar">
+                <button type="button" class="shop-btn shop-btn-primary nmb-cta" @onclick="StartNew" disabled="@isSaving">
+                    <i class="bi bi-plus-lg"></i>Add shop
+                </button>
+            </div>
         </div>
     </div>
 
@@ -135,7 +137,7 @@
             }
             else
             {
-                <table class="shop-table">
+                <table class="shop-table nmb-list">
                     <thead>
                         <tr>
                             <th>Code</th>
@@ -154,8 +156,8 @@
                         @foreach (var shop in Visible)
                         {
                             <tr @key="shop.Id">
-                                <td><span class="shop-code">@shop.Code</span></td>
-                                <td>
+                                <td class="nmb-ref"><span class="shop-code">@shop.Code</span></td>
+                                <td class="nmb-title">
                                     @* The glyph says trading or closed a second time, in the
                                        row's first readable column, because the chip that says
                                        it first is at the far end of a wide row. *@
@@ -163,18 +165,22 @@
                                         <i class="bi @(shop.IsActive ? "bi-shop" : "bi-lock-fill")"></i>
                                         <span class="shop-primary">@shop.Name</span>
                                     </div>
+                                    @* On a phone the row opens the dialog, which holds the rest of the
+                                       row's columns and the button that closes or reopens the shop. *@
+                                    <button type="button" class="nmb-only nmb-cover" aria-label="Open @shop.Name"
+                                            @onclick="() => StartEdit(shop)" disabled="@isSaving"></button>
                                 </td>
-                                <td>@shop.BusinessPartnerCode</td>
+                                <td data-label="Partner" class="nmb-state nmb-kv">@shop.BusinessPartnerCode</td>
                                 <td>@(string.IsNullOrWhiteSpace(shop.ZigBusinessPartnerCode) ? "No ZiG" : shop.ZigBusinessPartnerCode)</td>
-                                <td>@shop.WarehouseCode</td>
+                                <td data-label="Warehouse" class="nmb-when nmb-kv">@shop.WarehouseCode</td>
                                 <td>@(string.IsNullOrWhiteSpace(shop.CostCentreCode) ? "—" : shop.CostCentreCode)</td>
                                 <td>@(string.IsNullOrWhiteSpace(shop.SupplyingWarehouseCode) ? "Not set" : shop.SupplyingWarehouseCode)</td>
-                                <td class="shop-num">
-                                    <span class="shop-with-icon">
+                                <td class="shop-num nmb-note">
+                                    <span class="shop-with-icon" title="Till operators">
                                         <i class="bi bi-person"></i>@shop.AssignedOperatorCount
                                     </span>
                                 </td>
-                                <td>
+                                <td class="nmb-figure">
                                     <span class="shop-chip @(shop.IsActive ? "shop-chip-good" : "shop-chip-neutral")">
                                         @(shop.IsActive ? "Trading" : "Closed")
                                     </span>
@@ -212,8 +218,8 @@
    `.shop-overlay` as well as `.shop` for the same reason. *@
 @if (dialog is not DialogMode.None)
 {
-    <div class="shop-overlay" @onclick="CloseDialog">
-        <div class="shop-modal" role="dialog" aria-modal="true" aria-labelledby="shop-dialog-title"
+    <div class="shop-overlay nmb-overlay" @onclick="CloseDialog">
+        <div class="shop-modal @(dialog is DialogMode.Close ? null : "nmb-drawer")" role="dialog" aria-modal="true" aria-labelledby="shop-dialog-title"
              @onclick:stopPropagation="true">
             <div class="shop-modal-header @(dialog is DialogMode.Close ? "shop-alert-head" : null)">
                 <h2 id="shop-dialog-title">@DialogTitle</h2>
@@ -382,6 +388,24 @@
                             warehouse its stock requests go to.
                         </span>
                     </div>
+
+                    @* The row's other action, on a phone, where the row has no room for it. Off once
+                       something has been typed: it would throw the change away without saying so. *@
+                    @if (EditedShop is { } listed)
+                    {
+                        <div class="nmb-only">
+                            <div class="nmb-more">
+                                <button type="button" class="shop-btn shop-btn-ghost" @onclick="() => StartToggle(listed)"
+                                        disabled="@(isSaving || HasEdits(listed))">
+                                    <i class="bi @(listed.IsActive ? "bi-lock" : "bi-unlock")"></i>@ToggleVerb(listed) this shop
+                                </button>
+                                <span class="shop-form-hint">
+                                    @listed.AssignedOperatorCount till @(listed.AssignedOperatorCount == 1 ? "operator" : "operators") on it.
+                                    @(HasEdits(listed) ? "Save or cancel your changes first." : null)
+                                </span>
+                            </div>
+                        </div>
+                    }
                 }
             </div>
 
@@ -511,6 +535,19 @@
     }
 
     private static string ToggleVerb(ShopDto shop) => shop.IsActive ? "Close" : "Reopen";
+
+    /// <summary>The row being edited, as the list has it; null while adding a shop.</summary>
+    private ShopDto? EditedShop =>
+        editing is { Id: > 0 } copy ? shops.FirstOrDefault(shop => shop.Id == copy.Id) : null;
+
+    private bool HasEdits(ShopDto listed) =>
+        editing is { } copy &&
+        (copy.Name != listed.Name ||
+         copy.BusinessPartnerCode != listed.BusinessPartnerCode ||
+         copy.ZigBusinessPartnerCode != listed.ZigBusinessPartnerCode ||
+         copy.WarehouseCode != listed.WarehouseCode ||
+         copy.CostCentreCode != listed.CostCentreCode ||
+         copy.SupplyingWarehouseCode != listed.SupplyingWarehouseCode);
 
     // ── Dialog ─────────────────────────────────────────────────────────────
 

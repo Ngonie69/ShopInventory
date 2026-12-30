@@ -337,6 +337,24 @@ public partial class DailyIncomingPayments
         error = null;
     }
 
+    /// <summary>
+    /// How many choices in the phone's filter sheet differ from what the page opens on. The partner is
+    /// not among them: it stays on the page there.
+    /// </summary>
+    private int ActiveSheetFilters =>
+        (fromDate == Today().AddDays(-6) && toDate == Today() ? 0 : 1)
+        + (string.IsNullOrEmpty(statusFilter) ? 0 : 1)
+        + (runFilter is null ? 0 : 1);
+
+    private Task ClearSheetFiltersAsync()
+    {
+        fromDate = Today().AddDays(-6);
+        toDate = Today();
+        statusFilter = null;
+        runFilter = null;
+        return LoadPaymentsAsync();
+    }
+
     private async Task OnFromChanged(DateTime? value)
     {
         fromDate = value;

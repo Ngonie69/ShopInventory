@@ -299,3 +299,140 @@
     .dsh .ssl-search input { flex: 1 1 auto; width: auto; }
     .dsh .ssl-panel-note { margin-left: 0; width: 100%; }
 }
+
+/* ── Phone ───────────────────────────────────────────────────────────────
+   The shared pieces are in nocturne-mobile.css and the kit's are at the end
+   of dashboard.css; this is what only this page has. */
+@media (max-width: 699.98px) {
+    .ssl.nmb-page .dsh-head-meta {
+        margin: 0;
+    }
+
+    /* The way back on the left of the bar, the workbook on the right. */
+    .ssl.nmb-page .dsh-crumbs {
+        display: flex;
+        align-items: center;
+        font-size: 14px;
+    }
+
+    .ssl.nmb-page .dsh-crumbs > :not(a) {
+        display: none;
+    }
+
+    .ssl.nmb-page .dsh-crumbs a {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 44px;
+        color: var(--dsh-accent-text);
+    }
+
+    .ssl.nmb-page .dsh-kicker {
+        display: none;
+    }
+
+    .ssl.nmb-page .ssl-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .ssl.nmb-page .ssl-stats > :first-child {
+        grid-column: 1 / -1;
+    }
+
+    .ssl.nmb-page .dsh-panels {
+        gap: 12px;
+    }
+
+    .ssl.nmb-page .dsh-panel-head h2 {
+        font-size: 16px;
+    }
+
+    .ssl.nmb-page .ssl-currencies {
+        display: flex;
+        align-self: stretch;
+    }
+
+    .ssl.nmb-page .ssl-currencies button {
+        flex: 1;
+        min-height: 40px;
+        font-size: 14px;
+    }
+
+    .ssl.nmb-page .ssl-panel-note,
+    .ssl.nmb-page .ssl-note {
+        font-size: 13px;
+    }
+
+    .ssl.nmb-page .ssl-chart {
+        padding: 14px;
+    }
+
+    .ssl.nmb-page .ssl-bars {
+        height: 150px;
+    }
+
+    .ssl.nmb-page .ssl-bars,
+    .ssl.nmb-page .ssl-axis {
+        gap: 2px;
+    }
+
+    /* A label is wider than its bar once there are thirty of them, and only some days
+       carry one: it runs over the empty places beside it instead of being cut. */
+    .ssl.nmb-page .ssl-axis > span {
+        display: flex;
+        justify-content: center;
+        overflow: visible;
+    }
+
+    .ssl.nmb-page .ssl-note {
+        padding: 10px 14px 14px;
+    }
+
+    .ssl.nmb-page .ssl-share {
+        min-width: 0;
+        width: 104px;
+        margin-left: auto;
+        font-size: 13px;
+    }
+
+    /* The kit gives a name a share of the table's width, which an entry does not have; and
+       these rows open nothing, so it is written out in full. */
+    .ssl.nmb-page .dsh-table .dsh-name {
+        max-width: none;
+    }
+
+    .ssl.nmb-page table.dsh-table.nmb-list.nmb-list > tbody > tr > td.nmb-title {
+        overflow: visible;
+        white-space: normal;
+    }
+
+    .ssl.nmb-page :is(.ssl-axis > span, .dsh-tag, .ssl-chip-code) {
+        font-size: 12px;
+    }
+
+    .ssl.nmb-page .ssl-list-head {
+        row-gap: 10px;
+    }
+
+    .ssl.nmb-page .ssl-search {
+        gap: 8px;
+    }
+
+    .ssl.nmb-page .ssl-search label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+    }
+
+    .ssl.nmb-page .ssl-search input {
+        min-width: 0;
+        min-height: 44px;
+        font-size: 16px;
+    }
+
+    .ssl.nmb-page .ssl-empty {
+        padding: 32px 20px;
+    }
+}

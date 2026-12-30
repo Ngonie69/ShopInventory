@@ -26,7 +26,7 @@
 
 <div class="vend-detail">
     <nav class="shop-crumb" aria-label="Breadcrumb">
-        <a class="vend-crumb-link" href="/vending">Depots &amp; vendors</a>
+        <a class="vend-crumb-link" href="/vending"><i class="bi bi-chevron-left nmb-only" aria-hidden="true"></i>Depots &amp; vendors</a>
         <i class="bi bi-chevron-right"></i>
         <span>@DepotLabel</span>
         <i class="bi bi-chevron-right"></i>
@@ -57,14 +57,17 @@
         </div>
 
         <div class="vend-hero-actions">
-            <button type="button" class="shop-btn shop-btn-primary" @onclick="() => OnEdit.InvokeAsync(Vendor)" disabled="@IsSaving">
-                <i class="bi bi-pencil"></i>Edit vendor
-            </button>
-            <a class="shop-btn shop-btn-ghost" href="@SalesHref">
-                <i class="bi bi-receipt"></i>All sales
-            </a>
-            <button type="button" class="shop-btn shop-btn-ghost" @onclick="ExportAsync" disabled="@(isExporting || detail is null)">
-                <i class="bi @(isExporting ? "bi-hourglass-split" : "bi-file-earmark-spreadsheet")"></i>@(isExporting ? "Exporting…" : "Export")
+            <div class="nmb-actionbar">
+                <button type="button" class="shop-btn shop-btn-primary nmb-cta" @onclick="() => OnEdit.InvokeAsync(Vendor)" disabled="@IsSaving">
+                    <i class="bi bi-pencil"></i>Edit vendor
+                </button>
+                <a class="shop-btn shop-btn-ghost" href="@SalesHref">
+                    <i class="bi bi-receipt"></i>All sales
+                </a>
+            </div>
+            <button type="button" class="shop-btn shop-btn-ghost vend-btn-export" @onclick="ExportAsync" disabled="@(isExporting || detail is null)"
+                    aria-label="@(isExporting ? "Exporting" : "Export")">
+                <i class="bi @(isExporting ? "bi-hourglass-split" : "bi-file-earmark-spreadsheet")"></i><span class="nmb-wide">@(isExporting ? "Exporting…" : "Export")</span>
             </button>
             <button type="button" class="shop-btn shop-btn-ghost vend-btn-icon" title="Refresh" aria-label="Refresh"
                     @onclick="ReloadAsync" disabled="@isLoading">
@@ -121,7 +124,7 @@
                                    AriaLabel="Window ends" />
             </div>
         </div>
-        <div class="shop-seg">
+        <div class="shop-seg" role="group" aria-label="Quick ranges">
             @foreach (var range in QuickRanges)
             {
                 <button type="button" class="shop-seg-btn @(activeRangeDays == range.Days ? "is-on" : null)"
@@ -132,7 +135,7 @@
         </div>
     </div>
 
-    <div class="vend-kpis @(IsQuiet ? "is-quiet" : null)" aria-busy="@(isLoading ? "true" : "false")">
+    <div class="vend-kpis nmb-stats @(IsQuiet ? "is-quiet" : null)" aria-busy="@(isLoading ? "true" : "false")">
         <div class="vend-kpi">
             <span class="vend-kpi-rule"></span>
             <span class="vend-kpi-label">Sales value</span>
@@ -207,7 +210,7 @@
                 else
                 {
                     <div class="vend-table-scroll">
-                        <table class="shop-table vend-items">
+                        <table class="shop-table vend-items nmb-list nmb-figures">
                             <thead>
                                 <tr>
                                     <th class="vend-items-name">Item</th>
@@ -226,36 +229,36 @@
                                 @foreach (var item in mix)
                                 {
                                     <tr @key="item.ItemCode">
-                                        <td>
+                                        <td class="nmb-title">
                                             <div class="vend-items-cell">
                                                 <span>@item.Name</span>
                                                 <span class="vend-mono vend-cell-mute">@item.ItemCode</span>
                                             </div>
                                         </td>
-                                        <td class="vend-num vend-cell-mute">@item.Lines</td>
-                                        <td class="vend-num">@VendorSalesDigest.Quantity(item.Units)<span class="vend-cell-mute"> @UnitOf(item)</span></td>
-                                        <td class="vend-num vend-cell-mute">@UnitPrice(item)</td>
-                                        <td class="vend-num">@item.Value.ToString("N2", CultureInfo.InvariantCulture)</td>
+                                        <td data-label="Lines" class="vend-num vend-cell-mute nmb-kv">@item.Lines</td>
+                                        <td data-label="Units" class="vend-num nmb-kv">@VendorSalesDigest.Quantity(item.Units)<span class="vend-cell-mute"> @UnitOf(item)</span></td>
+                                        <td data-label="Unit price" class="vend-num vend-cell-mute nmb-kv">@UnitPrice(item)</td>
+                                        <td class="vend-num nmb-figure">@item.Value.ToString("N2", CultureInfo.InvariantCulture)</td>
                                         @if (showGp)
                                         {
                                             <GrossProfitCells GrossProfit="item.GrossProfit" MarginPercent="item.MarginPercent"
-                                                              NetAmount="item.Value" CostedNetAmount="item.CostedNetAmount" NumClass="vend-num" />
+                                                              NetAmount="item.Value" CostedNetAmount="item.CostedNetAmount" NumClass="vend-num" PhoneLabels="true" />
                                         }
                                     </tr>
                                 }
                                 <tr class="vend-items-total">
-                                    <td>@MixTotalLabel</td>
-                                    <td class="vend-num vend-cell-mute">@mix.Sum(item => item.Lines)</td>
-                                    <td class="vend-num vend-cell-mute">@VendorSalesDigest.Quantity(mix.Sum(item => item.Units))</td>
+                                    <td class="nmb-title">@MixTotalLabel</td>
+                                    <td data-label="Lines" class="vend-num vend-cell-mute nmb-kv">@mix.Sum(item => item.Lines)</td>
+                                    <td data-label="Units" class="vend-num vend-cell-mute nmb-kv">@VendorSalesDigest.Quantity(mix.Sum(item => item.Units))</td>
                                     <td></td>
-                                    <td class="vend-num vend-items-sum">@mix.Sum(item => item.Value).ToString("N2", CultureInfo.InvariantCulture)</td>
+                                    <td class="vend-num vend-items-sum nmb-figure">@mix.Sum(item => item.Value).ToString("N2", CultureInfo.InvariantCulture)</td>
                                     @if (showGp)
                                     {
                                         var mixGp = mix.Where(item => item.GrossProfit is not null).ToList();
                                         var mixCosted = mixGp.Sum(item => item.CostedNetAmount ?? 0m);
                                         <GrossProfitCells GrossProfit="@(mixGp.Count == 0 ? null : mixGp.Sum(item => item.GrossProfit!.Value))"
                                                           MarginPercent="@(mixCosted == 0 ? null : Math.Round(mixGp.Sum(item => item.GrossProfit!.Value) / mixCosted * 100m, 1, MidpointRounding.AwayFromZero))"
-                                                          NumClass="vend-num" />
+                                                          NumClass="vend-num" PhoneLabels="true" />
                                     }
                                 </tr>
                             </tbody>

@@ -14,12 +14,12 @@
    the bars, the share meters) are in shop-sales.css. Gross profit is not asked for: a stock account is
    not shown margin. *@
 
-<div class="dsh ssl">
+<div class="dsh ssl nmb-page nmb-titled">
 
-    <header class="dsh-head">
+    <header class="dsh-head nmb-head">
         <div class="dsh-head-inner">
             <nav class="dsh-crumbs" aria-label="Breadcrumb">
-                <a href="/shop-stock-dashboard">Dashboard</a>
+                <a href="/shop-stock-dashboard"><svg class="nmb-only" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>Dashboard</a>
                 <span class="dsh-crumb-sep" aria-hidden="true">/</span>
                 <span class="dsh-crumb-now" aria-current="page">Sales</span>
             </nav>
@@ -27,7 +27,7 @@
             <div class="dsh-head-meta">
                 @if (report is not null)
                 {
-                    <button type="button" class="dsh-btn dsh-btn-ghost" disabled="@isExporting" @onclick="ExportAsync">
+                    <button type="button" class="dsh-btn dsh-btn-ghost ssl-export" disabled="@isExporting" @onclick="ExportAsync">
                         <DashIcon Name="arrow-down" Size="15" />
                         @(isExporting ? "Making the workbook…" : "Export to Excel")
                     </button>
@@ -36,13 +36,13 @@
         </div>
     </header>
 
-    <div class="dsh-body">
+    <div class="dsh-body nmb-body">
 
         @* One child: the kit's hero is a space-between row, which spread three loose children across the page. *@
         <section class="dsh-hero">
             <div>
                 <div class="dsh-kicker">Sales</div>
-                <h1>Sales on your business partner</h1>
+                <h1 class="nmb-name">Sales on your business partner</h1>
                 @if (report?.CardCode is { } partnerCode)
                 {
                     <p class="ssl-partner">
@@ -100,7 +100,7 @@
             }
             else if (Section is { } section)
             {
-                <section class="dsh-stats ssl-stats" aria-label="Totals">
+                <section class="dsh-stats ssl-stats nmb-stats" aria-label="Totals">
                     <StatCard Label="Sales incl. VAT"
                               Value="@Money(section.TotalAmount)"
                               ValueLabel="@(TrendNote(section) ?? "What the tills rang up")"
@@ -172,7 +172,7 @@
                         else
                         {
                             <div class="dsh-scroll">
-                                <table class="dsh-table">
+                                <table class="dsh-table nmb-list">
                                     <thead>
                                         <tr>
                                             <th scope="col">Item</th>
@@ -185,10 +185,10 @@
                                         @foreach (var item in items)
                                         {
                                             <tr>
-                                                <td class="dsh-name" title="@item.ItemCode">@(string.IsNullOrWhiteSpace(item.ItemDescription) ? item.ItemCode : item.ItemDescription)</td>
-                                                <td class="dsh-money">@Quantity(item.Quantity)</td>
-                                                <td class="dsh-money">@Money(item.NetAmount)</td>
-                                                <td>
+                                                <td class="dsh-name nmb-title" title="@item.ItemCode">@(string.IsNullOrWhiteSpace(item.ItemDescription) ? item.ItemCode : item.ItemDescription)</td>
+                                                <td data-label="Qty" class="dsh-money nmb-ref nmb-kv">@Quantity(item.Quantity)</td>
+                                                <td class="dsh-money nmb-figure">@Money(item.NetAmount)</td>
+                                                <td class="nmb-when">
                                                     <div class="ssl-share">
                                                         <span class="ssl-share-track" aria-hidden="true"><span style="width:@ShareWidth(item.ShareOfNetPercent, topShare)"></span></span>
                                                         <span>@item.ShareOfNetPercent.ToString("0", System.Globalization.CultureInfo.InvariantCulture)%</span>
@@ -215,7 +215,7 @@
                         else
                         {
                             <div class="dsh-scroll">
-                                <table class="dsh-table">
+                                <table class="dsh-table nmb-list">
                                     <thead>
                                         <tr>
                                             <th scope="col">Shop</th>
@@ -227,9 +227,9 @@
                                         @foreach (var row in section.ByWarehouse)
                                         {
                                             <tr>
-                                                <td class="dsh-name" title="@row.Key">@row.Label</td>
-                                                <td class="dsh-money">@Count(row.SalesCount)</td>
-                                                <td class="dsh-money">@Money(row.TotalAmount)</td>
+                                                <td class="dsh-name nmb-title" title="@row.Key">@row.Label</td>
+                                                <td data-label="Sales" class="dsh-money nmb-ref nmb-kv">@Count(row.SalesCount)</td>
+                                                <td class="dsh-money nmb-figure">@Money(row.TotalAmount)</td>
                                             </tr>
                                         }
                                     </tbody>
@@ -267,7 +267,7 @@
                 else if (list is { Sales.Count: > 0 })
                 {
                     <div class="dsh-scroll">
-                        <table class="dsh-table">
+                        <table class="dsh-table nmb-list">
                             <thead>
                                 <tr>
                                     <th scope="col">When</th>
@@ -283,12 +283,12 @@
                                 {
                                     var standing = SapStanding(sale);
                                     <tr>
-                                        <td class="dsh-when">@When(sale)</td>
-                                        <td class="dsh-doc">@sale.Number</td>
-                                        <td>@sale.WarehouseCode</td>
-                                        <td>@Payment(sale)</td>
-                                        <td class="dsh-money">@Money(sale.TotalAmount, sale.Currency)</td>
-                                        <td><span class="dsh-tag @standing.Tag">@standing.Label</span></td>
+                                        <td class="dsh-when nmb-ref">@When(sale)</td>
+                                        <td class="dsh-doc nmb-title">@sale.Number</td>
+                                        <td class="nmb-note">@sale.WarehouseCode</td>
+                                        <td class="nmb-when">@Payment(sale)</td>
+                                        <td class="dsh-money nmb-figure">@Money(sale.TotalAmount, sale.Currency)</td>
+                                        <td class="nmb-state"><span class="dsh-tag @standing.Tag">@standing.Label</span></td>
                                     </tr>
                                 }
                             </tbody>

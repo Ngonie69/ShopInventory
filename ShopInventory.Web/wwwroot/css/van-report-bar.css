@@ -182,3 +182,47 @@
     color: var(--noct-accent);
     text-decoration-color: currentColor;
 }
+
+/* — On a phone —————————————————————————————————————————————————
+   For a page that has opted in to nocturne-mobile.css with nmb-page: the presets
+   on one line that scrolls, the two dates abreast, and Run under them. */
+@media (max-width: 699.98px) {
+    .nmb-page .vrb {
+        gap: 10px;
+        margin: 0;
+        padding: 12px;
+    }
+
+    .nmb-page .vrb-seg {
+        flex-wrap: nowrap;
+        max-width: 100%;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .nmb-page .vrb-seg button {
+        flex: none;
+        height: auto;
+        min-height: 40px;
+        font-size: 14px;
+    }
+
+    .nmb-page .vrb-dates .ndf {
+        min-width: 0;
+    }
+
+    /* The second calendar hangs from its right edge, or it would run off the screen. */
+    .nmb-page .vrb-dates .ndf:last-child .ndf-pop {
+        right: 0;
+        left: auto;
+    }
+
+    .nmb-page .vrb-run {
+        height: 46px;
+        font-size: 15px;
+    }
+
+    .nmb-page .vrb-meta {
+        font-size: 13px;
+    }
+}
