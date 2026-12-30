@@ -70,7 +70,8 @@ try {
         @{ Name = 'within the invoice (one unit copied)'; Lines = @(@{ BaseType = 13; BaseEntry = $invoice.DocEntry; BaseLine = $line.LineNum; Quantity = 1 }); ExpectRefused = $false },
         @{ Name = 'nothing copied, Customer Ref. No. = invoice, worth more than it'; Lines = @($typed); NumAtCard = "$($invoice.DocNum)"; ExpectRefused = $true },
         @{ Name = 'nothing copied, Customer Ref. No. = invoice, within it'; Lines = @($typedSmall); NumAtCard = "$($invoice.DocNum)"; ExpectRefused = $false },
-        @{ Name = 'nothing copied, Customer Ref. No. not an invoice'; Lines = @($typedSmall); NumAtCard = 'RETURN CRATES'; ExpectRefused = $true }
+        @{ Name = 'nothing copied, Customer Ref. No. not an invoice'; Lines = @($typedSmall); NumAtCard = 'RETURN CRATES'; ExpectRefused = $true },
+        @{ Name = 'over-credit ShopInventory has already filed with ZIMRA (Customer Ref. No. DCN-...)'; Lines = @($copied, $typed); NumAtCard = 'DCN-GUARD-TEST'; ExpectRefused = $false }
     )
 
     # Customer Ref. No. first: one unit copied from the test invoice is within it, but naming a smaller
