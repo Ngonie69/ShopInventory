@@ -19,13 +19,13 @@
    buttons, notice and states are the `.ops` vocabulary, and the rail and price
    sheet from `Price List.dc.html` are `.ops-prc`, this page's own half. *@
 
-<div class="ops ops-prc">
+<div class="ops ops-prc nmb-page">
 
     <div class="ops-hero">
         <div class="ops-hero-text">
-            <div class="ops-kicker">Master data</div>
+            <div class="ops-kicker nmb-wide">Master data</div>
             <h1>Price List</h1>
-            <p>
+            <p class="nmb-wide">
                 Item prices as they stand on each SAP price list — or, for one customer, the price
                 its tills charge with special prices applied.
             </p>
@@ -40,13 +40,13 @@
             @* Prices are synced from SAP only by the Prices tile in Settings → Data Sync,
                which is admin-only. Refresh below re-reads what the last sync brought. *@
             <AuthorizeView Roles="@UserRoles.Admin" Context="dataSyncAccess">
-                <a class="ops-btn ops-btn-ghost" href="@Settings.DataSyncHref"
+                <a class="ops-btn ops-btn-ghost nmb-wide" href="@Settings.DataSyncHref"
                    title="Prices are synced from SAP in Settings → Data Sync">
                     <i class="ph ph-cloud-arrow-down" aria-hidden="true"></i>
                     <span>Data Sync</span>
                 </a>
             </AuthorizeView>
-            <button type="button" class="ops-btn ops-btn-primary" @onclick="RefreshPriceLists"
+            <button type="button" class="ops-btn ops-btn-primary nmb-wide" @onclick="RefreshPriceLists"
                     disabled="@isLoadingPriceLists">
                 @if (isLoadingPriceLists)
                 {
@@ -77,7 +77,7 @@
                     <span>By customer</span>
                 </button>
             </div>
-            <div class="ops-prc-scope-meta">@ScopeMeta</div>
+            <div class="ops-prc-scope-meta nmb-wide">@ScopeMeta</div>
         </div>
 
         <div class="ops-prc-split">
@@ -115,7 +115,7 @@
                                 <button type="button" @key="list.ListNum"
                                         class="ops-prc-pick @(list.ListNum == selectedPriceListNum ? "is-on" : "")"
                                         aria-pressed="@(list.ListNum == selectedPriceListNum)"
-                                        @onclick="() => SelectPriceList(list.ListNum)">
+                                        @onclick="() => OpenPriceList(list.ListNum)">
                                     <span class="ops-prc-pick-text">
                                         <span class="ops-prc-pick-name">@(list.ListName ?? $"List {list.ListNum}")</span>
                                         <span class="ops-prc-pick-sub">List @list.ListNum</span>
@@ -142,7 +142,7 @@
                             <button type="button" @key="customer.CardCode"
                                     class="ops-prc-pick @(customer.CardCode == selectedCardCode ? "is-on" : "")"
                                     aria-pressed="@(customer.CardCode == selectedCardCode)"
-                                    @onclick="() => OnCustomerChanged(customer.CardCode)">
+                                    @onclick="() => OpenCustomer(customer.CardCode)">
                                 <span class="ops-prc-pick-text">
                                     <span class="ops-prc-pick-name">@customer.Name</span>
                                     <span class="ops-prc-pick-sub">@customer.CardCode</span>
@@ -155,10 +155,20 @@
             </aside>
 
             @* ── The sheet: the chosen list's or customer's prices ──────────── *@
-            <section class="ops-prc-sheet" aria-live="polite">
+            <section class="ops-prc-sheet nmb-side @(sheetOpen ? "is-open" : null)" aria-live="polite">
+                <div class="nmb-side-head nmb-only">
+                    <button type="button" aria-label="Back to @(IsListView ? "price lists" : "customers")" @onclick="() => sheetOpen = false">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+                    </button>
+                    <span role="heading" aria-level="2">@SheetName</span>
+                    @if (SheetCurrency is { } headCurrency)
+                    {
+                        <span class="ops-prc-cur">@headCurrency</span>
+                    }
+                </div>
                 <div class="ops-prc-sheet-head">
                     <div class="ops-prc-title">
-                        <div class="ops-prc-title-row">
+                        <div class="ops-prc-title-row nmb-wide">
                             <h2>@SheetName</h2>
                             @if (SheetCurrency is { } currency)
                             {
@@ -353,6 +363,8 @@
     private string? customerErrorMessage;
 
     // The sheet
+    /// <summary>On a phone the prices are a screen of their own over the rail; a desktop shows both at once.</summary>
+    private bool sheetOpen;
     private string? railSearchTerm;
     private string? itemSearchTerm;
     private PriceSheetSort sortBy = PriceSheetSort.Code;
@@ -643,6 +655,20 @@
         await LoadCustomersAsync();
 
         await LoadCustomerPrices();
+    }
+
+    // Opened before the read, so a tap shows at once that it was taken — and opens the
+    // sheet again for the one that is already loaded.
+    private Task OpenPriceList(int listNum)
+    {
+        sheetOpen = true;
+        return SelectPriceList(listNum);
+    }
+
+    private Task OpenCustomer(string cardCode)
+    {
+        sheetOpen = true;
+        return OnCustomerChanged(cardCode);
     }
 
     private async Task OnCustomerChanged(string? cardCode)

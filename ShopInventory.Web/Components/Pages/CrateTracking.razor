@@ -9,19 +9,25 @@
 
 <CrateTrackingStyles />
 
-<div class="container-fluid fade-in staff-dashboard staff-shell crt-page">
+<div class="container-fluid fade-in staff-dashboard staff-shell crt-page nmb-page">
     <CratePageHeader Title="Crate Opening Balances"
                      Subtitle="@(canManageOpeningBalances ? "Upload shop opening balances and review the full crate register, including invoice-linked transactions and historical support documents." : "Review the full crate register, including invoice-linked transactions, opening balance history, and supporting documents.")"
                      IsLoading="isLoading" OnRefresh="RefreshAllAsync" TransactionCount="transactions.Count"
                      PendingPodCount="PendingPodCount" VariancePendingCount="VariancePendingCount" GrvCount="grvs.Count"
-                     StatusMessage="@statusMessage" StatusIsSuccess="statusIsSuccess" />
+                     StatusMessage="@statusMessage" StatusIsSuccess="statusIsSuccess" OnDismissStatus="ClearStatus" />
 
-    <div class="row g-4">
+    <div class="row g-4 crt-body">
         @if (canManageOpeningBalances)
         {
-            <div class="col-xl-4 col-lg-5">
+            <div class="col-xl-4 col-lg-5 nmb-side @(entryOpen ? "is-open" : null)">
+                <div class="nmb-side-head nmb-only">
+                    <button type="button" aria-label="Back to the crate register" @onclick="CloseEntry">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+                    </button>
+                    <span role="heading" aria-level="2">@(editingOpeningBalanceId.HasValue ? $"Edit opening balance #{editingOpeningBalanceId}" : "Add an opening balance")</span>
+                </div>
                 <div class="crt-card">
-                    <div class="crt-card-header">
+                    <div class="crt-card-header nmb-wide">
                         <div>
                             <h3 class="crt-card-title">@(editingOpeningBalanceId.HasValue ? $"Edit Opening Balance #{editingOpeningBalanceId}" : "Opening Balance")</h3>
                             <p class="crt-card-note">@(editingOpeningBalanceId.HasValue
@@ -122,16 +128,23 @@
                                            class="crt-form-control" accept=".jpg,.jpeg,.png,.webp,.pdf" />
                             </div>
                             <div class="col-12">
+                                @* The page's own message is behind this screen on a phone. *@
+                                @if (!string.IsNullOrWhiteSpace(statusMessage))
+                                {
+                                    <div class="crt-say nmb-only @(statusIsSuccess ? "is-ok" : "is-bad")" role="status">@statusMessage</div>
+                                }
                                 <div class="d-flex gap-2">
-                                    <button type="button" class="crt-btn crt-btn-primary flex-fill"
+                                    <div class="nmb-actionbar">
+                                    <button type="button" class="crt-btn crt-btn-primary flex-fill nmb-cta"
                                             @onclick="SubmitOpeningBalanceAsync" disabled="@isSubmittingOpeningBalance">
                                         @(isSubmittingOpeningBalance
                                             ? (editingOpeningBalanceId.HasValue ? "Saving..." : "Uploading...")
                                             : (editingOpeningBalanceId.HasValue ? "Save Opening Balance" : "Upload Opening Balance"))
                                     </button>
+                                    </div>
                                     @if (editingOpeningBalanceId.HasValue)
                                     {
-                                        <button type="button" class="crt-btn crt-btn-secondary" @onclick="CancelOpeningBalanceEdit"
+                                        <button type="button" class="crt-btn crt-btn-secondary nmb-wide" @onclick="CancelOpeningBalanceEdit"
                                                 disabled="@isSubmittingOpeningBalance">
                                             Cancel
                                         </button>
@@ -143,25 +156,46 @@
                 </div>
             }
 
+            @if (canManageOpeningBalances)
+            {
+                <div class="nmb-actionbar nmb-only">
+                    <button type="button" class="crt-btn crt-btn-primary nmb-cta" @onclick="() => entryOpen = true">Add opening balance</button>
+                </div>
+            }
+
             <div class="@(canManageOpeningBalances ? "col-xl-8 col-lg-7" : "col-12")">
                 <div class="crt-table-card h-100">
-                    <div class="crt-card-header">
-                        <div>
+                    <div class="crt-card-header crt-register-head">
+                        <div class="nmb-wide">
                             <h3 class="crt-card-title">Crate Register</h3>
                             <p class="crt-card-note">Invoice-linked crate rows and opening balances. Opening balances record
                                 the actual counted quantity captured for the shop.</p>
                             </div>
+                            <NocturneFilterSheet Title="Filter the register" ApplyText="Show register" @bind-Open="registerFiltersOpen"
+                                                 ActiveCount="@(string.IsNullOrWhiteSpace(transactionStatusFilter) ? 0 : 1)"
+                                                 Busy="isLoading" OnApply="RefreshAllAsync" OnClear="ClearRegisterFiltersAsync">
+                                <Lead>
+                                    <div class="nfs-search">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg>
+                                        <input class="nfs-search-input" type="search" placeholder="Invoice or shop"
+                                               aria-label="Search the register by invoice or shop" autocomplete="off" enterkeyhint="search"
+                                               @bind="transactionSearch" @bind:after="RefreshAllAsync" />
+                                    </div>
+                                </Lead>
+                                <ChildContent>
                             <div class="d-flex gap-2 flex-wrap">
-                                <input class="crt-form-control" style="width: 250px;" @bind="transactionSearch"
+                                <input class="crt-form-control nmb-wide" style="width: 250px;" @bind="transactionSearch"
                                        placeholder="Search by invoice, shop, or card code" />
                                 <NocturneSelect TValue="string" Class="nsel-bs" style="width: 220px;"
                                                 Options="TransactionStatusSelectOptions"
                                                 @bind-Value="transactionStatusFilter"
                                                 Caption="Filter by status" AriaLabel="Filter by status"
                                                 Placeholder="All statuses" />
-                                <button type="button" class="crt-btn crt-btn-secondary"
+                                <button type="button" class="crt-btn crt-btn-secondary nmb-wide"
                                         @onclick="RefreshAllAsync">Apply</button>
                             </div>
+                                </ChildContent>
+                            </NocturneFilterSheet>
                         </div>
 
                         @if (isLoading)
@@ -175,7 +209,7 @@
                         else
                         {
                             <div class="crt-table-wrap">
-                                <table class="crt-table">
+                                <table class="crt-table crt-register nmb-list">
                                     <thead>
                                         <tr>
                                             <th>Reference</th>
@@ -192,23 +226,27 @@
                                         @foreach (var transaction in transactions)
                                         {
                                             <tr @key="transaction.Id">
-                                                <td>
+                                                <td class="nmb-ref">
                                                     <div class="fw-semibold">@GetReferenceLabel(transaction)</div>
+                                                    <span class="nmb-only"> · </span>
                                                     <div class="crt-muted">@transaction.EffectiveDate.ToString("dd MMM yyyy")</div>
                                                 </td>
-                                                <td>
-                                                    <div class="fw-semibold">@transaction.ShopCardCode</div>
-                                                    <div class="crt-muted">@transaction.ShopName</div>
+                                                <td class="nmb-title">
+                                                    <span class="nmb-only">@(transaction.ShopName ?? transaction.ShopCardCode)</span>
+                                                    <div class="fw-semibold nmb-wide">@transaction.ShopCardCode</div>
+                                                    <div class="crt-muted nmb-wide">@transaction.ShopName</div>
                                                 </td>
-                                                <td>
-                                                    <div>@transaction.ExpectedQuantity.ToString("N2")</div>
-                                                    <div class="crt-muted">@GetRegisterQuantityLabel(transaction)</div>
+                                                <td class="nmb-figure">
+                                                    <span class="nmb-only">@PodRowText.Crates(transaction.ExpectedQuantity)</span>
+                                                    <div class="nmb-wide">@transaction.ExpectedQuantity.ToString("N2")</div>
+                                                    <div class="crt-muted nmb-wide">@GetRegisterQuantityLabel(transaction)</div>
                                                 </td>
-                                                <td>
-                                                    @FormatQuantity(transaction.DriverQuantity)
+                                                <td class="@(IsOpeningBalance(transaction) ? null : "crt-counts")">
+                                                    <span class="nmb-only">@DescribeCounts(transaction)</span>
+                                                    <span class="nmb-wide">@FormatQuantity(transaction.DriverQuantity)</span>
                                                     @if (transaction.HasDriverPodDocument)
                                                     {
-                                                        <div class="crt-muted">Document attached</div>
+                                                        <div class="crt-muted nmb-wide">Document attached</div>
                                                     }
                                                 </td>
                                                 <td>
@@ -219,7 +257,7 @@
                                                     }
                                                 </td>
                                                 <td>@FormatVariance(transaction.VarianceQuantity)</td>
-                                                <td>
+                                                <td class="nmb-state">
                                                     <span
                                                     class="crt-badge @GetStatusClass(transaction.Status)">@GetStatusLabel(transaction.Status)</span>
                                                     @if (transaction.HasGrv && !string.IsNullOrWhiteSpace(transaction.GrvNumber))
@@ -227,7 +265,7 @@
                                                         <div class="crt-muted mt-1">@transaction.GrvNumber</div>
                                                     }
                                                 </td>
-                                                <td>
+                                                <td class="crt-docs">
                                                     @if (IsOpeningBalance(transaction))
                                                     {
                                                         <span>@(transaction.SupportingDocumentCount > 0 ?

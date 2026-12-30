@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.JSInterop;
 using ShopInventory.Web.Models;
+using ShopInventory.Web.Services;
 
 namespace ShopInventory.Web.Components.Pages;
 
@@ -28,6 +29,10 @@ public abstract class CratePodsPageBase : CrateTrackingPageBase
     private int podHistoryPageSize = 25;
 
     protected CratePodUploadMode uploadMode = CratePodUploadMode.Single;
+
+    /// <summary>On a phone uploading is a screen of its own over the list; a desktop shows both at once.</summary>
+    protected bool uploadOpen;
+    protected bool filtersOpen;
     protected int bulkPodFileKey;
     protected readonly List<BulkCrateFileMapping> crateBulkMappings = [];
     protected string? bulkPodNotes;
@@ -45,6 +50,9 @@ public abstract class CratePodsPageBase : CrateTrackingPageBase
     protected string? attachmentViewerFileName;
     protected string? attachmentViewerMimeType;
     protected DocumentAttachmentDto? attachmentViewer;
+
+    /// <summary>The submission the open document came with, for what a phone's row leaves out.</summary>
+    protected CratePodSubmissionDto? attachmentViewerPod;
 
     protected bool showDeleteAttachmentConfirm;
     protected bool isDeletingAttachment;
@@ -135,6 +143,12 @@ public abstract class CratePodsPageBase : CrateTrackingPageBase
         !string.Equals(transactionFilterStatus, "all", StringComparison.OrdinalIgnoreCase) ||
         transactionFilterFromDate.HasValue ||
         transactionFilterToDate.HasValue;
+
+    /// <summary>How many filters are set behind the phone's Filters button. The search box is not behind it.</summary>
+    protected int TransactionFilterCount =>
+        (string.IsNullOrWhiteSpace(transactionFilterShopCode) ? 0 : 1)
+        + (string.Equals(transactionFilterStatus, "all", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+        + (transactionFilterFromDate.HasValue || transactionFilterToDate.HasValue ? 1 : 0);
 
     protected IEnumerable<CrateTransactionDto> FilteredPodTransactions => PodEligibleTransactions
         .Where(MatchesTransactionFilters);
@@ -241,6 +255,13 @@ public abstract class CratePodsPageBase : CrateTrackingPageBase
         podHistoryFromDate.HasValue ||
         podHistoryToDate.HasValue;
 
+    /// <inheritdoc cref="TransactionFilterCount" />
+    protected int PodHistoryFilterCount =>
+        (string.IsNullOrWhiteSpace(podHistoryShopCode) ? 0 : 1)
+        + (string.IsNullOrWhiteSpace(podHistoryUploadedBy) ? 0 : 1)
+        + (string.Equals(podHistoryRoleFilter, "all", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+        + (podHistoryFromDate.HasValue || podHistoryToDate.HasValue ? 1 : 0);
+
     protected sealed record CratePodAttachmentRow(CratePodSubmissionDto Pod, DocumentAttachmentDto? Attachment);
 
     protected void ClearPodHistoryFilters()
@@ -278,6 +299,10 @@ public abstract class CratePodsPageBase : CrateTrackingPageBase
     protected CrateTransactionDto? SelectedPodTransaction => selectedPodTransactionId.HasValue
         ? PodEligibleTransactions.FirstOrDefault(transaction => transaction.Id == selectedPodTransactionId.Value)
         : null;
+
+    // What a phone pins: the check until every file has been through it, then the upload.
+    protected bool CrateBulkIsChecked => crateBulkMappings.Count > 0 && !isBulkValidatingPods &&
+        crateBulkMappings.All(mapping => mapping.Status != BulkCrateFileStatus.Pending);
 
     protected int CrateBulkReadyCount => crateBulkMappings.Count(mapping =>
         mapping.Status is BulkCrateFileStatus.Valid or BulkCrateFileStatus.ValidWithWarning);
@@ -369,6 +394,31 @@ public abstract class CratePodsPageBase : CrateTrackingPageBase
         }
 
         ClearStatus();
+    }
+
+    /// <summary>A tap on a row of the phone's list: that transaction, ready for its document.</summary>
+    protected void OpenUploadFor(int transactionId)
+    {
+        if (uploadMode != CratePodUploadMode.Single)
+        {
+            SwitchUploadMode(CratePodUploadMode.Single);
+        }
+
+        SelectPodTransaction(transactionId);
+        uploadOpen = true;
+    }
+
+    /// <summary>What a role counted, to stand after its name; nothing while it has not.</summary>
+    protected static string? CountBeside(decimal? quantity) => quantity is { } counted ? $" {counted:0.##}" : null;
+
+    protected static string DescribeCount(string role, decimal? quantity, bool hasDocument) => quantity is { } counted
+        ? $"{role} counted {counted:0.##}{(hasDocument ? "" : ", no document")}"
+        : $"{role} not in yet";
+
+    protected void RemovePodFile()
+    {
+        podFile = null;
+        podFileKey++;
     }
 
     protected decimal GetSuggestedPodQuantity(CrateTransactionDto transaction)
@@ -736,12 +786,35 @@ public abstract class CratePodsPageBase : CrateTrackingPageBase
                 : $"{errorCount} file(s) need attention before upload.";
     }
 
-    protected async Task ViewAttachmentAsync(DocumentAttachmentDto attachment)
+    /// <summary>
+    /// Opens a row of the history. On a phone that is the only way to its details and to Delete, so
+    /// a submission without a document opens too, and so does a file that cannot be shown here.
+    /// </summary>
+    protected async Task OpenPodRowAsync(CratePodAttachmentRow row)
+    {
+        ClearStatus();
+
+        if (row.Attachment is { } attachment && CanPreviewAttachment(attachment.MimeType))
+        {
+            await ViewAttachmentAsync(attachment, row.Pod);
+            return;
+        }
+
+        await CloseAttachmentViewerAsync();
+        attachmentViewerPod = row.Pod;
+        attachmentViewer = row.Attachment;
+        attachmentViewerFileName = row.Attachment?.FileName ?? "No document";
+        attachmentViewerMimeType = row.Attachment?.MimeType;
+        showAttachmentViewer = true;
+    }
+
+    protected async Task ViewAttachmentAsync(DocumentAttachmentDto attachment, CratePodSubmissionDto? pod = null)
     {
         try
         {
             await CloseAttachmentViewerAsync();
 
+            attachmentViewerPod = pod;
             attachmentViewer = attachment;
             attachmentViewerFileName = attachment.FileName;
             attachmentViewerMimeType = attachment.MimeType;
@@ -758,6 +831,7 @@ public abstract class CratePodsPageBase : CrateTrackingPageBase
             Logger.LogError(ex, "Failed to preview crate attachment {AttachmentId}", attachment.Id);
             showAttachmentViewer = false;
             attachmentViewer = null;
+            attachmentViewerPod = null;
             attachmentViewerUrl = null;
             SetStatus(false, "The document preview could not be opened.");
         }
@@ -779,6 +853,7 @@ public abstract class CratePodsPageBase : CrateTrackingPageBase
         }
 
         attachmentViewer = null;
+        attachmentViewerPod = null;
         attachmentViewerFileName = null;
         attachmentViewerMimeType = null;
     }
@@ -790,6 +865,7 @@ public abstract class CratePodsPageBase : CrateTrackingPageBase
             return;
         }
 
+        ClearStatus();
         podToDelete = pod;
         attachmentToDelete = attachment;
         attachmentDeleteContext = $"{GetPodReferenceLabel(pod)} {pod.SubmissionRole} submission";
@@ -821,7 +897,8 @@ public abstract class CratePodsPageBase : CrateTrackingPageBase
 
             if (success)
             {
-                if (deletedAttachmentId.HasValue && attachmentViewer?.Id == deletedAttachmentId.Value)
+                if (attachmentViewerPod?.Id == deletedPodId
+                    || (deletedAttachmentId.HasValue && attachmentViewer?.Id == deletedAttachmentId.Value))
                 {
                     await CloseAttachmentViewerAsync();
                 }
@@ -900,12 +977,15 @@ public abstract class CratePodsPageBase : CrateTrackingPageBase
             return false;
         }
 
-        if (podHistoryFromDate.HasValue && pod.SubmittedAt.Date < podHistoryFromDate.Value.Date)
+        // The day the row shows, which is Harare's and not the UTC one it is stored in.
+        var submittedOn = IAuditService.ToCAT(pod.SubmittedAt).Date;
+
+        if (podHistoryFromDate.HasValue && submittedOn < podHistoryFromDate.Value.Date)
         {
             return false;
         }
 
-        if (podHistoryToDate.HasValue && pod.SubmittedAt.Date > podHistoryToDate.Value.Date)
+        if (podHistoryToDate.HasValue && submittedOn > podHistoryToDate.Value.Date)
         {
             return false;
         }

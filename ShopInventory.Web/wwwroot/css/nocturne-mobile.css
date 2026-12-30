@@ -298,7 +298,15 @@
         font-weight: 600;
     }
 
+    /* A way back stands before the title, where a way out stands after it. */
+    .nmb-side > .nmb-side-head.nmb-side-head.nmb-side-head.nmb-side-head:has(> button:first-child) {
+        justify-content: flex-start;
+        gap: 4px;
+        padding: 4px 16px 4px 4px;
+    }
+
     .nmb-side-head > button {
+        flex: none;
         display: grid;
         place-items: center;
         width: 44px;

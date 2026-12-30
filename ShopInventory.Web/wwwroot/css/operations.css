@@ -7293,3 +7293,283 @@
         flex: 2;
     }
 }
+
+/* ── /prices on a phone ────────────────────────────────────────────────── */
+/* What to price is the page, and its prices are a screen over it: side by side is
+   how a desktop shows them, and stacked they would be a scroll apart. */
+
+@media (max-width: 699.98px) {
+    .ops-prc.nmb-page .ops-hero {
+        flex-flow: row wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 2px 12px;
+    }
+
+    .ops-prc.nmb-page .ops-hero-text {
+        flex: none;
+    }
+
+    .ops-prc.nmb-page .ops-hero-actions {
+        width: auto;
+        margin: 0;
+    }
+
+    .ops-prc.nmb-page .ops-prc-synced {
+        margin: 0;
+        font-size: 13px;
+    }
+
+    .ops-prc.nmb-page .ops-prc-body {
+        gap: 12px;
+    }
+
+    .ops-prc.nmb-page .ops-prc-mode {
+        display: flex;
+        width: 100%;
+    }
+
+    .ops-prc.nmb-page .ops-prc-mode-opt {
+        flex: 1;
+        justify-content: center;
+        min-height: 44px;
+        padding: 0 8px;
+        background-color: var(--ops-surface);
+        font-size: 14px;
+        font-weight: 500;
+    }
+
+    .ops-prc.nmb-page .ops-prc-mode-opt.is-on {
+        background-color: rgba(var(--ops-accent-rgb), .14);
+        color: var(--ops-accent-text);
+    }
+
+    .ops-prc.nmb-page .ops-prc-split {
+        display: block;
+    }
+
+    .ops-prc.nmb-page .ops-prc-rail {
+        gap: 10px;
+        min-width: 0;
+        max-width: none;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: none;
+    }
+
+    .ops-prc.nmb-page .ops-prc-rail-head {
+        display: none;
+    }
+
+    .ops-prc.nmb-page .ops-prc-find-rail {
+        padding: 0;
+    }
+
+    .ops-prc.nmb-page .ops-prc-find .ops-input {
+        min-height: 44px;
+        padding-left: 38px;
+        background: var(--ops-surface);
+        font-size: 16px;
+    }
+
+    .ops-prc.nmb-page .ops-prc-find i {
+        left: 13px;
+        font-size: 17px;
+    }
+
+    /* The page scrolls, not a box inside it. */
+    .ops-prc.nmb-page .ops-prc-rail-list {
+        max-height: none;
+        overflow: visible;
+        padding: 0;
+        border: 1px solid var(--ops-divider);
+        border-radius: var(--ops-r-lg);
+        background: var(--ops-surface);
+    }
+
+    /* As tall as Virtualize is told a customer is. */
+    .ops-prc.nmb-page .ops-prc-pick {
+        height: 52px;
+        margin: 0;
+        padding: 0 14px;
+        border-bottom: 1px solid var(--ops-rule);
+        border-radius: 0;
+    }
+
+    .ops-prc.nmb-page .ops-prc-pick.is-on::before {
+        content: none;
+    }
+
+    .ops-prc.nmb-page .ops-prc-pick-name {
+        font-size: 15px;
+        font-weight: 500;
+    }
+
+    .ops-prc.nmb-page .ops-prc-pick-sub,
+    .ops-prc.nmb-page .ops-prc-pick-cur,
+    .ops-prc.nmb-page .ops-prc-title-sub {
+        margin: 0;
+        font-family: inherit;
+        font-size: 13px;
+        letter-spacing: 0;
+        color: var(--ops-mute-2);
+    }
+
+    .ops-prc.nmb-page .ops-prc-rail-note {
+        font-size: 14px;
+    }
+
+    .ops-prc.nmb-page .ops-prc-sheet.ops-prc-sheet.is-open {
+        padding: 0;
+    }
+
+    .ops-prc.nmb-page .nmb-side-head {
+        height: 53px;
+    }
+
+    .ops-prc.nmb-page .nmb-side-head > [role="heading"] {
+        flex: 0 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .ops-prc.nmb-page .ops-prc-cur {
+        margin-left: 6px;
+        font-size: 12px;
+    }
+
+    .ops-prc.nmb-page .ops-prc-sheet-head {
+        position: sticky;
+        top: 53px;
+        z-index: 1;
+        display: grid;
+        gap: 8px;
+        padding: 10px 16px;
+        background: var(--ops-bg);
+    }
+
+    .ops-prc.nmb-page .ops-prc-cols,
+    .ops-prc.nmb-page .ops-prc-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 2px 12px;
+        padding: 10px 16px;
+    }
+
+    .ops-prc.nmb-page .ops-prc-cols {
+        display: flex;
+        gap: 8px;
+        padding: 0 16px;
+        background: var(--ops-bg);
+    }
+
+    .ops-prc.nmb-page .ops-prc-sort {
+        width: auto;
+        min-width: 44px;
+        min-height: 44px;
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--ops-mute-2);
+    }
+
+    .ops-prc.nmb-page .ops-prc-sort-num {
+        margin-left: auto;
+    }
+
+    .ops-prc.nmb-page .ops-prc-rows {
+        max-height: none;
+        overflow: visible;
+        border-block: 1px solid var(--ops-divider);
+        background: var(--ops-surface);
+    }
+
+    .ops-prc.nmb-page .ops-prc-group {
+        padding: 12px 16px 6px;
+        border-bottom: 1px solid var(--ops-rule);
+        background: var(--ops-bg);
+    }
+
+    .ops-prc.nmb-page .ops-prc-group-name,
+    .ops-prc.nmb-page .ops-prc-group-count {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .ops-prc.nmb-page .ops-prc-row {
+        align-items: baseline;
+        border-bottom: 1px solid var(--ops-rule);
+        background: none;
+    }
+
+    /* The name over its code, whole: nothing here opens to show the rest of it. */
+    .ops-prc.nmb-page .ops-prc-name {
+        grid-area: 1 / 1;
+        flex-wrap: wrap;
+        gap: 2px 8px;
+    }
+
+    .ops-prc.nmb-page .ops-prc-name-text {
+        font-size: 15px;
+        font-weight: 500;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .ops-prc.nmb-page .ops-prc-code {
+        grid-area: 2 / 1;
+        font-family: inherit;
+        font-size: 13px;
+    }
+
+    .ops-prc.nmb-page .ops-prc-price {
+        grid-area: 1 / 2 / span 2;
+    }
+
+    .ops-prc.nmb-page .ops-prc-amount {
+        font-size: 15px;
+        font-weight: 600;
+    }
+
+    .ops-prc.nmb-page .ops-prc-was,
+    .ops-prc.nmb-page .ops-prc-unpriced {
+        font-size: 13px;
+        color: var(--ops-mute-2);
+    }
+
+    .ops-prc.nmb-page .ops-prc-unpriced {
+        color: var(--ops-fam-warn);
+        font-weight: 600;
+    }
+
+    .ops-prc.nmb-page .ops-prc-special {
+        font-size: 12px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .ops-prc.nmb-page .ops-prc-sheet-foot {
+        position: sticky;
+        bottom: 0;
+        flex-wrap: nowrap;
+        justify-content: space-between;
+        gap: 2px 12px;
+        padding: 9px 16px calc(9px + env(safe-area-inset-bottom));
+        border-top: 1px solid var(--ops-divider);
+        background: var(--ops-bg);
+        font-size: 12px;
+        color: var(--ops-mute-2);
+    }
+
+    .ops-prc.nmb-page .ops-prc-foot-count {
+        flex: none;
+        font-weight: 600;
+    }
+
+    .ops-prc.nmb-page .ops-prc-foot-note {
+        text-align: right;
+    }
+}

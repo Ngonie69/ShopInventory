@@ -1526,20 +1526,6 @@
         grid-template-columns: 1fr;
     }
 
-    /* The batch grid loses its two date columns rather than compressing them
-       to nothing; both dates are repeated in the row's own labels below. */
-    .pr-batch-thead,
-    .pr-batch-row,
-    .pr-batch-foot {
-        grid-template-columns: minmax(0, 1fr) 72px;
-    }
-
-    .pr-batch-thead > :nth-child(n+3),
-    .pr-batch-row > :nth-child(n+3),
-    .pr-batch-foot > :nth-child(n+3) {
-        display: none;
-    }
-
     .pr-drawer-head,
     .pr-drawer-body,
     .pr-drawer-foot {
@@ -1548,5 +1534,343 @@
 
     .pr-drawer-foot .pr-btn {
         flex: 1;
+    }
+}
+
+/* ── Phone ─────────────────────────────────────────────────────────────── */
+/* On top of nocturne-mobile.css. A row says what is on hand and what is free to
+   sell; the rest of the arithmetic, and the batches, are in the drawer it opens. */
+
+@media (max-width: 699.98px) {
+    .pr.nmb-page {
+        min-height: 0;
+    }
+
+    .pr.nmb-page .pr-head-inner {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 10px 8px;
+    }
+
+    .pr.nmb-page .pr-head-warehouse,
+    .pr.nmb-page .pr-head-meta {
+        grid-column: 1 / -1;
+        max-width: none;
+    }
+
+    .pr.nmb-page .pr-head-scan {
+        max-width: none;
+    }
+
+    /* The chosen warehouse and the box's own hint say what each is. */
+    .pr.nmb-page .pr-label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .pr.nmb-page .pr-head-actions {
+        width: auto;
+        padding: 0;
+    }
+
+    .pr.nmb-page .pr-head-actions .pr-btn {
+        min-width: 104px;
+    }
+
+    .pr.nmb-page .pr-head-meta {
+        justify-content: space-between;
+        margin: -8px 0;
+        padding: 0;
+    }
+
+    .pr.nmb-page .pr-synced {
+        font-size: 13px;
+        color: var(--pr-mute-2);
+    }
+
+    /* Four counts of one warehouse, in one strip. */
+    .pr.nmb-page .pr-stats {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0;
+        border: 1px solid var(--pr-divider);
+        border-radius: var(--pr-r-lg);
+        background: var(--pr-surface);
+    }
+
+    .pr.nmb-page .pr-stat {
+        padding: 9px 4px;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        box-shadow: none;
+        text-align: center;
+    }
+
+    .pr.nmb-page .pr-stat + .pr-stat {
+        border-left: 1px solid var(--pr-rule);
+    }
+
+    .pr.nmb-page .pr-stat-head {
+        justify-content: center;
+        font-size: 12px;
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--pr-mute-2);
+        white-space: nowrap;
+    }
+
+    .pr.nmb-page .pr-stat-num {
+        margin: 0;
+        font-size: 19px;
+        line-height: 1.4;
+    }
+
+    .pr.nmb-page :is(.pr-stat-sub, .pr-stat-rule, .pr-stat-dot) {
+        display: none;
+    }
+
+    .pr.nmb-page .pr-panel-head {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: baseline;
+        gap: 10px 12px;
+        padding: 12px 14px;
+    }
+
+    .pr.nmb-page .pr-panel-head h2 {
+        font-size: 16px;
+        font-weight: 600;
+    }
+
+    .pr.nmb-page .pr-count {
+        font-size: 13px;
+        text-align: right;
+    }
+
+    .pr.nmb-page .pr-panel-tools {
+        grid-column: 1 / -1;
+    }
+
+    .pr.nmb-page .pr-row {
+        position: relative;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto 10px;
+        grid-template-areas:
+            "name stock go"
+            "code free go"
+            "tag tag go";
+        align-items: baseline;
+        gap: 3px 12px;
+        padding: 12px 14px;
+    }
+
+    .pr.nmb-page .pr-name-cell {
+        display: contents;
+    }
+
+    .pr.nmb-page .pr-name {
+        grid-area: name;
+        max-width: none;
+        font-size: 15px;
+        font-weight: 600;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .pr.nmb-page .pr-tag {
+        grid-area: tag;
+        justify-self: start;
+        font-size: 12px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .pr.nmb-page .pr-row > .pr-code {
+        grid-area: code;
+        color: var(--pr-mute-2);
+        font-size: 13px;
+    }
+
+    .pr.nmb-page .pr-row > :is(.pr-cell-committed, .pr-cell-ordered, .pr-cell-available, .pr-cell-uom) {
+        display: none;
+    }
+
+    .pr.nmb-page .pr-row > .pr-qty {
+        text-align: right;
+        white-space: nowrap;
+    }
+
+    .pr.nmb-page .pr-row > .pr-cell-stock {
+        grid-area: stock;
+        font-size: 15px;
+        font-weight: 600;
+    }
+
+    .pr.nmb-page .pr-row > .pr-cell-free {
+        grid-area: free;
+        font-size: 13px;
+        font-weight: 400;
+    }
+
+    .pr.nmb-page .pr-row .pr-rl {
+        margin-right: 5px;
+        font-size: 13px;
+        font-weight: 400;
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--pr-mute-2);
+    }
+
+    .pr.nmb-page .pr-row > .pr-actions {
+        grid-area: go;
+        align-self: center;
+        margin: 0;
+    }
+
+    /* The row's one button, stretched over all of it. */
+    .pr.nmb-page .pr-row .pr-icon-btn.pr-icon-btn {
+        position: static;
+        width: 10px;
+        min-width: 0;
+        height: 20px;
+        min-height: 0;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--pr-mute-3);
+    }
+
+    .pr.nmb-page .pr-row .pr-icon-btn svg {
+        flex: none;
+        width: 18px;
+        height: 18px;
+        margin: 0 -4px;
+    }
+
+    .pr.nmb-page .pr-row .pr-icon-btn::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+    }
+
+    .pr.nmb-page .pr-foot {
+        padding: 10px 14px;
+    }
+
+    .pr.nmb-page .pr-pages {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+        gap: 12px;
+        width: 100%;
+    }
+
+    .pr.nmb-page .pr-pages > :is(.pr-page, .pr-gap) {
+        display: none;
+    }
+
+    .pr.nmb-page .pr-page-of {
+        font-size: 13px;
+        color: var(--pr-mute-2);
+    }
+
+    .pr.nmb-page .pr-step {
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+    .pr.nmb-page .pr-empty {
+        padding: 36px 16px;
+        font-size: 14px;
+    }
+
+    :is(.pr, .pr-overlay) :is(.pr-msg-act, .pr-msg-x) {
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    :is(.pr, .pr-overlay) .pr-msg {
+        align-items: center;
+        font-size: 14px;
+    }
+
+    .pr-overlay .pr-section h3,
+    .pr-overlay .pr-dt,
+    .pr-overlay .pr-avail-t {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--pr-mute-2);
+    }
+
+    .pr-overlay .pr-section h3 {
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--pr-ink);
+    }
+
+    .pr-overlay .pr-drawer-sub,
+    .pr-overlay .pr-avail-note,
+    .pr-overlay .pr-batch-count,
+    .pr-overlay .pr-quiet {
+        font-size: 13px;
+    }
+
+    .pr-overlay .pr-avail {
+        padding: 14px;
+    }
+
+    .pr-overlay .pr-avail-row {
+        flex-wrap: nowrap;
+    }
+
+    .pr-overlay .pr-avail-term {
+        flex: 1 1 0;
+    }
+
+    .pr-overlay .pr-avail-v {
+        font-size: 17px;
+        overflow-wrap: anywhere;
+    }
+
+    .pr-overlay .pr-dl {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .pr-overlay .pr-dd {
+        font-size: 15px;
+    }
+
+    .pr-overlay .pr-batch-thead {
+        display: none;
+    }
+
+    .pr-overlay .pr-batch-row,
+    .pr-overlay .pr-batch-foot {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 2px 12px;
+        padding: 10px 14px;
+        font-size: 15px;
+    }
+
+    .pr-overlay .pr-batch-foot > :empty {
+        display: none;
+    }
+
+    .pr-overlay .pr-batch-no {
+        font-size: 15px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .pr-overlay :is(.pr-status, .pr-batch-date) {
+        font-size: 13px;
+    }
+
+    .pr-overlay .pr-batch-date {
+        text-align: right;
     }
 }

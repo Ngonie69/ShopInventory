@@ -10,13 +10,13 @@
    Control.dc.html) is drawn as a dark scheme; the stylesheet carries a daylight palette
    alongside it, so this page follows the app's light/dark toggle. *@
 
-<div class="bsc">
+<div class="bsc nmb-page">
 
     <!-- ── Header ─────────────────────────────────────────────────────── -->
-    <header class="bsc-header">
+    <header class="bsc-header nmb-head">
         <div class="bsc-header-inner">
             <div class="bsc-header-title">
-                <div class="bsc-kicker"><i class="ph ph-flask"></i><span>Lab operations</span></div>
+                <div class="bsc-kicker nmb-wide"><i class="ph ph-flask"></i><span>Lab operations</span></div>
                 <h1>Batch Status Control</h1>
             </div>
             <div class="bsc-header-actions">
@@ -25,14 +25,14 @@
                 </a>
             </div>
         </div>
-        <div class="bsc-rule"></div>
+        <div class="bsc-rule nmb-wide"></div>
     </header>
 
-    <div class="bsc-body">
+    <div class="bsc-body nmb-body">
 
         <!-- ── What the page does, and the query it runs on ───────────── -->
         <section class="bsc-intro">
-            <p>
+            <p class="nmb-wide">
                 Search a batch number to review the stock rows that still carry quantity on hand, then move the
                 SAP batch status from this page. Results are limited to the first @ResultLimit in-stock matches.
             </p>
@@ -63,7 +63,7 @@
             <div class="bsc-card-head">
                 <div class="bsc-card-head-text">
                     <h2>Results</h2>
-                    <p>One row per SAP stock record — a batch repeats when it sits in several warehouses.</p>
+                    <p class="nmb-wide">One row per SAP stock record — a batch repeats when it sits in several warehouses.</p>
                 </div>
                 @if (results.Count > 0)
                 {
@@ -71,7 +71,8 @@
                         <span class="bsc-count">@CountLabel</span>
                         @if (PendingCount > 0)
                         {
-                            <button type="button" class="bsc-btn bsc-btn-primary bsc-btn-sm"
+                            <div class="nmb-actionbar">
+                            <button type="button" class="bsc-btn bsc-btn-primary bsc-btn-sm nmb-cta"
                                     disabled="@isApplyingAll" @onclick="ApplyAllAsync">
                                 @if (isApplyingAll)
                                 {
@@ -83,6 +84,7 @@
                                 }
                                 Apply @PendingCount change@(PendingCount == 1 ? "" : "s")
                             </button>
+                            </div>
                         }
                     </div>
                 }
@@ -114,7 +116,7 @@
             else
             {
                 <div class="bsc-table-wrap">
-                    <table class="bsc-table">
+                    <table class="bsc-table bsc-stock nmb-list">
                         <thead>
                             <tr>
                                 <th class="bsc-col-first">Batch</th>
@@ -131,7 +133,7 @@
                             {
                                 var isDirty = IsDirty(item);
                                 <tr class="@(isDirty ? "is-dirty" : null)">
-                                    <td class="bsc-col-first">
+                                    <td class="bsc-col-first nmb-title">
                                         <div class="bsc-stack bsc-stack-batch">
                                             <span class="bsc-strong-mono">@item.BatchNumber</span>
                                             @if (!string.IsNullOrWhiteSpace(item.ExpiryDate))
@@ -140,7 +142,7 @@
                                             }
                                         </div>
                                     </td>
-                                    <td>
+                                    <td class="bsc-cell-item">
                                         <div class="bsc-stack">
                                             <span class="bsc-strong">@item.ItemCode</span>
                                             @if (!string.IsNullOrWhiteSpace(item.ItemName))
@@ -149,12 +151,18 @@
                                             }
                                         </div>
                                     </td>
-                                    <td class="bsc-warehouse">@item.WarehouseCode</td>
-                                    <td class="bsc-col-num">@FormatQuantity(item.Quantity)</td>
-                                    <td>
+                                    <td class="bsc-warehouse nmb-ref">
+                                        <span class="nmb-only">Warehouse </span>@item.WarehouseCode
+                                        @if (!string.IsNullOrWhiteSpace(item.ExpiryDate))
+                                        {
+                                            <span class="nmb-only"> · Expires @FormatDate(item.ExpiryDate)</span>
+                                        }
+                                    </td>
+                                    <td class="bsc-col-num nmb-figure">@FormatQuantity(item.Quantity)</td>
+                                    <td class="nmb-when">
                                         <span class="bsc-status @GetStatusToneClass(item.Status)">@GetStatusLabel(item.Status)</span>
                                     </td>
-                                    <td>
+                                    <td class="bsc-cell-change">
                                         @* The unselectable current status is carried in the list
                                            by StatusSelectOptionsFor, disabled — see that helper.
 

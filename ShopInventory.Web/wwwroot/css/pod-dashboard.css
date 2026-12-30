@@ -1153,3 +1153,218 @@
         margin-left: 0;
     }
 }
+
+/* ── Phone ─────────────────────────────────────────────────────────────── */
+/* On top of nocturne-mobile.css. The deliveries waiting for proof come before the
+   chart: they are what the reader can do something about. */
+
+@media (max-width: 699.98px) {
+    .pdo.nmb-page {
+        min-height: 0;
+    }
+
+    .pdo.nmb-page .pdo-shell {
+        display: block;
+    }
+
+    .pdo.nmb-page .pdo-title {
+        margin-bottom: 3px;
+        font-size: 22px;
+        line-height: 1.3;
+        letter-spacing: -.01em;
+    }
+
+    .pdo.nmb-page .pdo-head-actions {
+        margin-top: 12px;
+        flex-wrap: nowrap;
+        gap: 8px;
+    }
+
+    .pdo.nmb-page .pdo-seg {
+        flex: 1;
+        padding: 0;
+        gap: 0;
+        border-radius: var(--pdo-r-md);
+    }
+
+    .pdo.nmb-page .pdo-seg-opt {
+        flex: 1;
+        height: 44px;
+        padding: 0;
+        border-radius: var(--pdo-r-md);
+        font-size: 14px;
+    }
+
+    .pdo.nmb-page .pdo-btn-quiet {
+        flex: none;
+        background: var(--pdo-surface);
+        font-size: 14px;
+    }
+
+    .pdo.nmb-page .pdo-kpi {
+        gap: 3px;
+    }
+
+    .pdo.nmb-page .pdo-kpi-label {
+        font-size: 13px;
+        font-weight: 400;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .pdo.nmb-page .pdo-kpi-value {
+        font-size: 21px;
+        line-height: 1.3;
+    }
+
+    .pdo.nmb-page :is(.pdo-kpi-unit, .pdo-kpi-foot, .pdo-card-note, .pdo-card-sub, .pdo-proof-cap,
+        .pdo-legend-row, .pdo-scope, .pdo-person-note, .pdo-upload-note, .pdo-upload-size, .pdo-upload-age,
+        .pdo-total, .pdo-step-body, .pdo-empty, .pdo-link) {
+        font-size: 13px;
+    }
+
+    .pdo.nmb-page :is(.pdo-card-title, .pdo-step-title, .pdo-person-name, .pdo-person-count, .pdo-upload-name, .pdo-alert) {
+        font-size: 14px;
+    }
+
+    .pdo.nmb-page .pdo-card-title {
+        font-size: 16px;
+    }
+
+    .pdo.nmb-page :is(.pdo-ytick, .pdo-step-n) {
+        font-size: 12px;
+    }
+
+    .pdo.nmb-page .pdo-xaxis {
+        font-size: 12px;
+    }
+
+    .pdo.nmb-page :is(.pdo-split, .pdo-col) {
+        gap: 12px;
+    }
+
+    .pdo.nmb-page .pdo-card {
+        padding: 14px;
+    }
+
+    .pdo.nmb-page .pdo-card-head {
+        min-height: 28px;
+    }
+
+    .pdo.nmb-page .pdo-link {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        font-weight: 500;
+    }
+
+    .pdo.nmb-page .pdo-card-head > .pdo-link {
+        margin-block: -8px;
+    }
+
+    .pdo.nmb-page .pdo-queue {
+        order: -1;
+        padding-bottom: 2px;
+    }
+
+    .pdo.nmb-page .pdo-row {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-areas:
+            "name name value"
+            "id raised age";
+        gap: 3px 0;
+        margin: 0 -14px;
+        padding: 12px 14px;
+        border-bottom-color: var(--pdo-rule);
+        border-radius: 0;
+        font-size: 13px;
+    }
+
+    .pdo.nmb-page .pdo-row-name {
+        grid-area: name;
+        padding-right: 12px;
+        font-size: 15px;
+        font-weight: 600;
+    }
+
+    .pdo.nmb-page .pdo-row-value {
+        grid-area: value;
+        font-size: 15px;
+        font-weight: 600;
+    }
+
+    .pdo.nmb-page .pdo-row-id {
+        grid-area: id;
+        color: var(--pdo-mute-2);
+    }
+
+    .pdo.nmb-page .pdo-row-raised {
+        grid-area: raised;
+        white-space: pre;
+    }
+
+    .pdo.nmb-page .pdo-row-age {
+        grid-area: age;
+    }
+
+    .pdo.nmb-page .pdo-tag {
+        font-size: 12px;
+    }
+
+    .pdo.nmb-page .pdo-uploads {
+        gap: 0;
+        margin: 6px -14px -14px;
+    }
+
+    .pdo.nmb-page .pdo-upload {
+        display: grid;
+        grid-template-columns: 34px minmax(0, 1fr) auto;
+        gap: 0 12px;
+        padding: 10px 14px;
+        border-top: 1px solid var(--pdo-rule);
+        border-radius: 0;
+        background: none;
+        box-shadow: none;
+    }
+
+    .pdo.nmb-page .pdo-upload-icon {
+        grid-row: 1 / span 2;
+        width: 34px;
+        height: 34px;
+        font-size: 17px;
+    }
+
+    .pdo.nmb-page .pdo-upload-body {
+        grid-row: 1 / span 2;
+    }
+
+    .pdo.nmb-page .pdo-upload-age {
+        grid-area: 1 / 3;
+        width: auto;
+        color: var(--pdo-ink-2);
+    }
+
+    .pdo.nmb-page .pdo-upload-size {
+        grid-area: 2 / 3;
+        text-align: right;
+    }
+
+    .pdo.nmb-page .pdo-person-note {
+        color: var(--pdo-mute-2);
+    }
+
+    .pdo.nmb-page .pdo-steps {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+    }
+
+    .pdo.nmb-page .pdo-step {
+        gap: 2px;
+        padding: 12px 14px 2px;
+    }
+
+    .pdo.nmb-page .pdo-step .pdo-link {
+        margin-top: 0;
+    }
+}

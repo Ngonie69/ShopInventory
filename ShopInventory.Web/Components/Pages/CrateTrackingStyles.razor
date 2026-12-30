@@ -491,4 +491,311 @@
             grid-template-columns: 1fr;
         }
     }
+
+    /* On top of nocturne-mobile.css. The list comes first, and the form is a
+       screen of its own over it, opened by the pinned button. */
+    /* What app.css gives a wrapper named "-page" on a tablet, which a page marked nmb-page is left out of. */
+    @@media (min-width: 700px) and (max-width: 991.98px) {
+        .crt-page { padding: 1rem !important; }
+    }
+
+    @@media (min-width: 700px) and (max-width: 767.98px) {
+        .crt-page { padding: 0.75rem !important; }
+    }
+
+    @@media (max-width: 699.98px) {
+        .crt-page.staff-dashboard::before,
+        .crt-page.staff-dashboard::after {
+            content: none;
+        }
+
+        .crt-page .crt-hero {
+            margin-bottom: 0;
+            padding: 0;
+            border: 0;
+            border-radius: 0;
+            box-shadow: none;
+        }
+
+        .crt-page .crt-hero .crt-title {
+            font-size: 22px;
+            font-weight: 600;
+            line-height: 1.3;
+        }
+
+        .crt-page .crt-summary-grid {
+            margin: 0 0 16px;
+        }
+
+        .crt-page .crt-summary-card {
+            background: var(--crt-surface);
+        }
+
+        .crt-page .crt-summary-label {
+            font-size: 13px;
+            font-weight: 500;
+            letter-spacing: 0;
+            text-transform: none;
+        }
+
+        .crt-page .crt-summary-value {
+            margin-top: 0;
+            font-size: 20px;
+            font-weight: 600;
+        }
+
+        .crt-page .crt-body {
+            --bs-gutter-x: 0;
+            --bs-gutter-y: 0;
+            margin: 0;
+        }
+
+        .crt-page :is(.crt-card, .crt-table-card) {
+            height: auto !important;
+            margin: 0 0 24px;
+            padding: 0;
+            border: 0;
+            border-radius: 0;
+            background: none;
+            box-shadow: none;
+        }
+
+        html body .kf-container > .crt-page.nmb-page:has(.nmb-actionbar) {
+            padding-bottom: 72px !important;
+        }
+
+        .crt-page .crt-card-header {
+            display: block;
+            margin-bottom: 10px;
+        }
+
+        .crt-page .crt-card-title {
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .crt-page .crt-card-note {
+            font-size: 13px;
+        }
+
+        .crt-page .crt-table-wrap {
+            overflow: hidden;
+            border: 1px solid var(--noct-divider);
+            border-radius: var(--noct-r-md);
+            background: var(--noct-surface);
+        }
+
+        .crt-page .crt-table > tbody > tr > .nmb-ref > div:not(.nmb-wide) {
+            display: inline;
+            font-weight: 400 !important;
+        }
+
+        .crt-page table.crt-register.nmb-list > tbody > tr {
+            grid-template-areas:
+                "title figure"
+                "ref ref"
+                "counts counts"
+                "state note"
+                "acts acts";
+            align-items: center;
+        }
+
+        .crt-page table.crt-register.nmb-list > tbody > tr > .crt-counts {
+            display: block;
+            grid-area: counts;
+        }
+
+        .crt-page table.crt-register.nmb-list > tbody > tr > .crt-docs {
+            display: contents;
+        }
+
+        .crt-page table.crt-register .crt-docs > span {
+            grid-area: note;
+            justify-self: end;
+        }
+
+        .crt-page table.crt-register .crt-docs > .crt-table-actions {
+            grid-area: acts;
+            flex-wrap: nowrap;
+            gap: 8px;
+        }
+
+        .crt-page table.crt-register .nmb-state > .crt-muted {
+            display: inline;
+            margin: 0 0 0 6px !important;
+        }
+
+        .crt-page .crt-badge {
+            padding: 2px 9px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .crt-page :is(.crt-table-action, .crt-attachment-btn, .crt-bp-change) {
+            min-height: 44px;
+            padding: 0 14px;
+            border-radius: var(--noct-r-md);
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .crt-page .crt-table-action {
+            flex: 1 1 0;
+        }
+
+        .crt-page table.crt-awaiting.nmb-list > tbody > tr {
+            grid-template-areas:
+                "title figure"
+                "ref ref"
+                "state state";
+        }
+
+        .crt-page table.crt-raised.nmb-list > tbody > tr {
+            grid-template-areas:
+                "title figure"
+                "ref ref"
+                "reason reason"
+                "docs docs";
+        }
+
+        .crt-page table.crt-raised .nmb-figure > div {
+            display: inline;
+            color: inherit;
+        }
+
+        .crt-page table.crt-raised.nmb-list > tbody > tr > .crt-reason {
+            display: block;
+            grid-area: reason;
+            color: var(--noct-ink-2);
+            font-size: 14px;
+        }
+
+        .crt-page table.crt-raised.nmb-list > tbody > tr > .crt-docs {
+            display: block;
+            grid-area: docs;
+        }
+
+        .crt-page .crt-attachments {
+            margin-top: 5px;
+            gap: 8px;
+        }
+
+        .crt-page .crt-attachment-btn {
+            max-width: 100%;
+            justify-content: flex-start;
+            overflow-wrap: anywhere;
+            text-align: left;
+        }
+
+        .crt-page .crt-empty {
+            padding: 24px 16px;
+            border-radius: var(--noct-r-md);
+            background: none;
+            font-size: 14px;
+        }
+
+        /* A message about a row far down the list, where the row still is. */
+        .crt-page > .alert {
+            position: sticky;
+            top: calc(var(--kf-topbar-h, 54px) + 8px);
+            z-index: 5;
+            align-items: center;
+            padding: 6px 6px 6px 14px;
+            border-radius: var(--noct-r-md);
+            box-shadow: var(--noct-shadow-pop);
+            font-size: 14px;
+        }
+
+        /* The open form shows the same message beside its own button. */
+        .crt-page:has(.nmb-side.is-open) > .alert {
+            display: none;
+        }
+
+        .crt-page > .alert > span {
+            flex: 1;
+        }
+
+        .crt-page .crt-alert-close.nmb-only {
+            display: grid;
+            place-items: center;
+            width: 44px;
+            height: 44px;
+            padding: 0;
+            border: 0;
+            background: none;
+            color: inherit;
+        }
+
+        .crt-page .crt-alert-close svg {
+            width: 18px;
+            height: 18px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.8;
+            stroke-linecap: round;
+        }
+
+        .crt-page .nmb-side > .crt-card {
+            margin: 0;
+            padding: 8px 16px 72px;
+        }
+
+        .crt-page .nmb-side > .crt-card > .row {
+            --bs-gutter-x: 0;
+            margin: 0;
+        }
+
+        .crt-page .crt-label {
+            font-size: 13px;
+            font-weight: 500;
+            letter-spacing: 0;
+            text-transform: none;
+        }
+
+        .crt-page .crt-form-control {
+            min-height: 44px;
+            border-radius: var(--noct-r-md);
+            font-size: 16px;
+        }
+
+        .crt-page .crt-form-control[type="file"] {
+            padding: 6px 12px 6px 6px;
+        }
+
+        .crt-page .crt-form-control[type="file"]::file-selector-button {
+            min-height: 32px;
+            margin: 0 10px 0 0;
+            padding: 0 12px;
+            border: 1px solid var(--noct-field-edge);
+            border-radius: var(--noct-r-sm);
+            background: var(--noct-surface);
+            color: var(--noct-ink-2);
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .crt-page .crt-bp-option {
+            min-height: 52px;
+        }
+
+        .crt-page :is(.crt-bp-option-name, .crt-bp-option-meta, .crt-bp-search-empty, .crt-bp-selected-meta) {
+            font-size: 13px;
+        }
+
+        .crt-page .crt-say {
+            padding: 10px 14px;
+            border-radius: var(--noct-r-md);
+            font-size: 14px;
+        }
+
+        .crt-page .crt-say.is-ok {
+            background: rgba(4, 120, 87, 0.12);
+            color: var(--crt-success);
+        }
+
+        .crt-page .crt-say.is-bad {
+            background: rgba(185, 28, 28, 0.12);
+            color: var(--crt-danger);
+        }
+    }
 </style>

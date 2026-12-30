@@ -8,19 +8,25 @@
 
 <CrateTrackingStyles />
 
-<div class="container-fluid fade-in staff-dashboard staff-shell crt-page">
+<div class="container-fluid fade-in staff-dashboard staff-shell crt-page nmb-page">
     <CratePageHeader Title="Crate GRVs"
                      Subtitle="@(canRaiseGrvs ? "Review crate variances, raise GRVs for under or over supply, and download the supporting evidence attached to each GRV." : "Review crate variances that may need a GRV and download the supporting evidence attached to each recorded GRV.")"
                      IsLoading="isLoading" OnRefresh="RefreshAllAsync" TransactionCount="transactions.Count"
                      PendingPodCount="PendingPodCount" VariancePendingCount="VariancePendingCount" GrvCount="grvs.Count"
-                     StatusMessage="@statusMessage" StatusIsSuccess="statusIsSuccess" />
+                     StatusMessage="@statusMessage" StatusIsSuccess="statusIsSuccess" OnDismissStatus="ClearStatus" />
 
-    <div class="row g-4">
+    <div class="row g-4 crt-body">
         @if (canRaiseGrvs)
         {
-            <div class="col-xl-5 col-lg-6">
+            <div class="col-xl-5 col-lg-6 nmb-side @(entryOpen ? "is-open" : null)">
+                <div class="nmb-side-head nmb-only">
+                    <button type="button" aria-label="Back to Crate GRVs" @onclick="CloseEntry">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+                    </button>
+                    <span role="heading" aria-level="2">Raise a GRV</span>
+                </div>
                 <div class="crt-card">
-                    <div class="crt-card-header">
+                    <div class="crt-card-header nmb-wide">
                         <div>
                             <h3 class="crt-card-title"><i class="ph ph-note-pencil" aria-hidden="true"></i>Raise GRV</h3>
                             <p class="crt-card-note">Only transactions with a merchandiser variance can raise a GRV, and a supporting document is mandatory.</p>
@@ -53,12 +59,23 @@
                             <UploadInput @key="grvFileKey" OnChange="OnGrvFileSelected" class="crt-form-control" accept=".jpg,.jpeg,.png,.webp,.pdf" />
                         </div>
                         <div class="col-12">
-                            <button type="button" class="crt-btn crt-btn-primary w-100" @onclick="SubmitGrvAsync" disabled="@isSubmittingGrv">
-                                <i class="ph ph-plus" aria-hidden="true"></i>@(isSubmittingGrv ? "Creating..." : "Create GRV")
+                            @* The page's own message is behind this screen on a phone. *@
+                            @if (!string.IsNullOrWhiteSpace(statusMessage))
+                            {
+                                <div class="crt-say nmb-only @(statusIsSuccess ? "is-ok" : "is-bad")" role="status">@statusMessage</div>
+                            }
+                            <div class="nmb-actionbar">
+                            <button type="button" class="crt-btn crt-btn-primary w-100 nmb-cta" @onclick="SubmitGrvAsync" disabled="@isSubmittingGrv">
+                                <i class="ph ph-plus nmb-wide" aria-hidden="true"></i>@(isSubmittingGrv ? "Creating..." : "Create GRV")
                             </button>
+                            </div>
                         </div>
                     </div>
                 </div>
+            </div>
+
+            <div class="nmb-actionbar nmb-only">
+                <button type="button" class="crt-btn crt-btn-primary nmb-cta" @onclick="() => entryOpen = true">Raise a GRV</button>
             </div>
         }
         else
@@ -91,7 +108,7 @@
                 else
                 {
                     <div class="crt-table-wrap">
-                        <table class="crt-table">
+                        <table class="crt-table crt-awaiting nmb-list">
                             <thead>
                                 <tr>
                                     <th><i class="ph ph-receipt" aria-hidden="true"></i>Invoice</th>
@@ -105,17 +122,28 @@
                                 @foreach (var transaction in GrvEligibleTransactions)
                                 {
                                     <tr>
-                                        <td>
+                                        <td class="nmb-ref">
+                                            @if (canRaiseGrvs)
+                                            {
+                                                <button type="button" class="nmb-only nmb-cover"
+                                                        aria-label="Raise a GRV for @(transaction.ShopName ?? transaction.ShopCardCode), @GetReferenceLabel(transaction)"
+                                                        @onclick="() => OpenGrvFor(transaction)"></button>
+                                            }
                                             <div class="fw-semibold">@GetReferenceLabel(transaction)</div>
+                                            <span class="nmb-only"> · </span>
                                             <div class="crt-muted">@transaction.EffectiveDate.ToString("dd MMM yyyy")</div>
                                         </td>
-                                        <td>
-                                            <div class="fw-semibold">@transaction.ShopCardCode</div>
-                                            <div class="crt-muted">@transaction.ShopName</div>
+                                        <td class="nmb-title">
+                                            <span class="nmb-only">@(transaction.ShopName ?? transaction.ShopCardCode)</span>
+                                            <div class="fw-semibold nmb-wide">@transaction.ShopCardCode</div>
+                                            <div class="crt-muted nmb-wide">@transaction.ShopName</div>
                                         </td>
-                                        <td>@transaction.ExpectedQuantity.ToString("N2")</td>
+                                        <td class="nmb-state">
+                                            <span class="nmb-only">Expected @transaction.ExpectedQuantity.ToString("0.##") · Merch @(transaction.MerchandiserQuantity?.ToString("0.##") ?? "not in")</span>
+                                            <span class="nmb-wide">@transaction.ExpectedQuantity.ToString("N2")</span>
+                                        </td>
                                         <td>@FormatQuantity(transaction.MerchandiserQuantity)</td>
-                                        <td>@FormatVariance(transaction.VarianceQuantity)</td>
+                                        <td class="nmb-figure">@FormatVariance(transaction.VarianceQuantity)</td>
                                     </tr>
                                 }
                             </tbody>
@@ -141,7 +169,7 @@
         else
         {
             <div class="crt-table-wrap">
-                <table class="crt-table">
+                <table class="crt-table crt-raised nmb-list">
                     <thead>
                         <tr>
                             <th><i class="ph ph-file-text" aria-hidden="true"></i>GRV</th>
@@ -155,24 +183,26 @@
                         @foreach (var grv in grvs)
                         {
                             <tr>
-                                <td>
+                                <td class="nmb-ref">
                                     <div class="fw-semibold">@grv.GrvNumber</div>
-                                    <div class="crt-muted">@grv.CreatedAt.ToString("g")</div>
+                                    <span class="nmb-only"> · @GetGrvReferenceLabel(grv) · @PodRowText.ShortWhen(grv.CreatedAt)</span>
+                                    <div class="crt-muted nmb-wide">@IAuditService.ToCAT(grv.CreatedAt).ToString("g")</div>
                                 </td>
-                                <td>
-                                    <div class="fw-semibold">@GetGrvReferenceLabel(grv)</div>
-                                    <div class="crt-muted">@grv.ShopCardCode@if (!string.IsNullOrWhiteSpace(grv.ShopName))
+                                <td class="nmb-title">
+                                    <span class="nmb-only">@(grv.ShopName ?? grv.ShopCardCode)</span>
+                                    <div class="fw-semibold nmb-wide">@GetGrvReferenceLabel(grv)</div>
+                                    <div class="crt-muted nmb-wide">@grv.ShopCardCode@if (!string.IsNullOrWhiteSpace(grv.ShopName))
                                         {
                                             <span> - @grv.ShopName</span>
                                         }
                                     </div>
                                 </td>
-                                <td>
+                                <td class="nmb-figure">
                                     <div>@grv.Direction</div>
                                     <div class="crt-muted">@grv.VarianceQuantity.ToString("N2")</div>
                                 </td>
-                                <td>@grv.Reason</td>
-                                <td>
+                                <td class="crt-reason">@grv.Reason</td>
+                                <td class="crt-docs">
                                     @if (grv.Attachments.Count == 0)
                                     {
                                         <span class="crt-muted">No documents</span>

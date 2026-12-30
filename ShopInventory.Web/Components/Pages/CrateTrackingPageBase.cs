@@ -23,6 +23,10 @@ public abstract class CrateTrackingPageBase : ComponentBase
     protected bool statusIsSuccess;
     protected string? statusMessage;
 
+    /// <summary>On a phone the page's form is a screen of its own over the list; a desktop shows both at once.</summary>
+    protected bool entryOpen;
+    protected bool registerFiltersOpen;
+
     protected bool canManageOpeningBalances;
     protected bool canRaiseGrvs;
     protected bool canChoosePodRole;
@@ -368,9 +372,9 @@ public abstract class CrateTrackingPageBase : ComponentBase
                     openingBalanceFile,
                     openingBalanceNotes);
 
-            SetStatus(result.Success, result.Message);
             if (result.Success)
             {
+                entryOpen = entryOpen && !editingOpeningBalanceId.HasValue;
                 ResetOpeningBalanceForm();
 
                 if (result.Transaction is not null)
@@ -382,6 +386,8 @@ public abstract class CrateTrackingPageBase : ComponentBase
                     await RefreshAllAsync();
                 }
             }
+
+            SetStatus(result.Success, result.Message);
         }
         finally
         {
@@ -417,6 +423,33 @@ public abstract class CrateTrackingPageBase : ComponentBase
         openingBalanceNotes = transaction.Notes;
         openingBalanceFile = null;
         openingBalanceFileKey++;
+        entryOpen = true;
+    }
+
+    /// <summary>Back from the form: a half-made edit is dropped, a new entry is kept to go on with.</summary>
+    protected void CloseEntry()
+    {
+        if (editingOpeningBalanceId.HasValue)
+        {
+            CancelOpeningBalanceEdit();
+        }
+
+        entryOpen = false;
+    }
+
+    /// <summary>A tap on a variance in the phone's list: the form, with that transaction chosen.</summary>
+    protected void OpenGrvFor(CrateTransactionDto transaction)
+    {
+        ClearStatus();
+        selectedGrvTransactionId = transaction.Id;
+        entryOpen = true;
+    }
+
+    protected async Task ClearRegisterFiltersAsync()
+    {
+        transactionSearch = string.Empty;
+        transactionStatusFilter = string.Empty;
+        await RefreshAllAsync();
     }
 
     protected void CancelOpeningBalanceEdit()
@@ -507,12 +540,14 @@ public abstract class CrateTrackingPageBase : ComponentBase
                 role,
                 podNotes);
 
-            SetStatus(success, message);
             if (success)
             {
                 ResetPodForm();
                 await RefreshAllAsync();
             }
+
+            // Last, because a refresh clears the status and the outcome would never be seen.
+            SetStatus(success, message);
         }
         finally
         {
@@ -557,12 +592,13 @@ public abstract class CrateTrackingPageBase : ComponentBase
                 grvReason.Trim(),
                 grvFile);
 
-            SetStatus(success, message);
             if (success)
             {
                 ResetGrvForm();
                 await RefreshAllAsync();
             }
+
+            SetStatus(success, message);
         }
         finally
         {
@@ -685,6 +721,17 @@ public abstract class CrateTrackingPageBase : ComponentBase
         return string.IsNullOrWhiteSpace(businessPartner.CardType)
             || string.Equals(businessPartner.CardType, "cCustomer", StringComparison.OrdinalIgnoreCase)
             || string.Equals(businessPartner.CardType, "C", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>What was counted, in the words a phone's row has room for.</summary>
+    protected static string DescribeCounts(CrateTransactionDto transaction)
+    {
+        var counts = $"Driver {FormatCount(transaction.DriverQuantity)} · Merch {FormatCount(transaction.MerchandiserQuantity)}";
+        return transaction.VarianceQuantity is { } variance && variance != 0
+            ? $"{counts} · Variance {FormatVariance(variance)}"
+            : counts;
+
+        static string FormatCount(decimal? quantity) => quantity is { } counted ? $"{counted:0.##}" : "not in";
     }
 
     protected static string FormatQuantity(decimal? quantity)
