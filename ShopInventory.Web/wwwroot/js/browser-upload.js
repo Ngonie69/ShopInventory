@@ -11,19 +11,25 @@ window.browserUpload = (function () {
     function attach(key, element, page) {
         if (inputs.has(key)) return;
 
-        const input = { files: new Map(), lastFile: 0, choice: 0 };
+        const input = { files: new Map(), lastFile: 0, choice: 0, told: Promise.resolve() };
         inputs.set(key, input);
         // So that choosing the same file again counts as a change.
         element.addEventListener('click', function () { element.value = ''; });
-        element.addEventListener('change', function () { tellPage(key, input, Array.from(element.files), page); });
+        element.addEventListener('change', function () { choose(key, input, Array.from(element.files), page); });
+    }
+
+    // A page may add each choice to the ones before it: photos are taken one at a time. So what was chosen before
+    // can still be sent, and a choice made while the page has yet to hear of the last one waits its turn.
+    function choose(key, input, files, page) {
+        const chosen = files.map(function (file) { return { id: ++input.lastFile, file: file }; });
+        const choice = ++input.choice;
+        chosen.forEach(function (entry) { input.files.set(entry.id, entry.file); });
+        input.told = input.told.then(function () { return tellPage(key, input, choice, chosen, page); });
     }
 
     // The camera or the gallery puts the page in the background, where a phone may drop its connection, so the
     // choice is often made while the page cannot be told. It is told again until it answers.
-    async function tellPage(key, input, files, page) {
-        const chosen = files.map(function (file) { return { id: ++input.lastFile, file: file }; });
-        const choice = ++input.choice;
-        input.files = new Map(chosen.map(function (entry) { return [entry.id, entry.file]; }));
+    async function tellPage(key, input, choice, chosen, page) {
         const details = chosen.map(function (entry) {
             return {
                 id: entry.id,
@@ -43,7 +49,7 @@ window.browserUpload = (function () {
             }
         }
 
-        while (inputs.get(key) === input && input.choice === choice) {
+        while (inputs.get(key) === input) {
             // While the connection is down the call may never settle, one way or the other.
             if (await Promise.race([tell(), wait(1500)])) return;
             await wait(250);
