@@ -339,6 +339,11 @@ public class PodUploadStatusItemDto
     public string? DocDate { get; set; }
     public string? CardCode { get; set; }
     public string? CardName { get; set; }
+
+    /// <summary>
+    /// In US dollars, which SAP keeps every invoice's total in. <see cref="DocCurrency"/> is only what the invoice was
+    /// raised in, so these add up across currencies and are never to be labelled with it.
+    /// </summary>
     public decimal DocTotal { get; set; }
     public string? DocCurrency { get; set; }
     public int? CreatedByUserId { get; set; }

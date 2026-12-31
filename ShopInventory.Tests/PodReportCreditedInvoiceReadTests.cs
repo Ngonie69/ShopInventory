@@ -86,6 +86,30 @@ public sealed class PodReportCreditedInvoiceReadTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// The report's amounts are SAP's dollars, a ZiG invoice's included. The pages and the workbooks print them as
+    /// that, so a ZiG figure here would be shown as dollars.
+    /// </summary>
+    [Fact]
+    public async Task A_ZiG_invoice_is_reported_in_the_dollars_SAP_keeps_it_in()
+    {
+        var invoice = Header(9100, "Inside the dates");
+        (invoice.DocCurrency, invoice.DocTotal, invoice.DocTotalFc) = ("ZiG", 92.40m, 2772m);
+        var sap = StubProxy.For<ISAPServiceLayerClient>((method, _) => method.Name switch
+        {
+            nameof(ISAPServiceLayerClient.GetInvoiceHeadersByDateRangeAsync) => Task.FromResult(new List<Invoice> { invoice }),
+            nameof(ISAPServiceLayerClient.ExecuteParameterisedSqlQueryAsync) => Task.FromResult(new List<Dictionary<string, object?>>()),
+            _ => null
+        });
+
+        var result = await CreateHandler(sap).Handle(
+            new GetPodUploadStatusQuery(FromDate, ToDate, UserId: null, IncludeCreditNoteActivity: true),
+            CancellationToken.None);
+
+        var item = Assert.Single(result.Value.Items);
+        Assert.Equal((92.40m, "ZiG"), (item.DocTotal, item.DocCurrency));
+    }
+
     [Fact]
     public void The_header_read_asks_for_no_lines()
     {

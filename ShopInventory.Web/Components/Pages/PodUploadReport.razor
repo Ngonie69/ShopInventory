@@ -29,9 +29,9 @@
    count the same way — "Missing product POD" is product invoices without one,
    never a crate invoice being asked for a product POD it can never have.
 
-   Two figures the design states as one number are stated per currency here.
-   The window can hold USD, ZWG and ZAR invoices at once, and one total across
-   them would be a number that means nothing.
+   Every amount is in US dollars, a ZiG invoice's included: that is how SAP
+   keeps an invoice's total. The currency an invoice was raised in is a filter
+   and a note on its row, never the label on an amount.
 
    The grid is a CSS grid rather than a <table>: below 1040px the same markup
    re-lays as a labelled card, which a table element cannot do.
@@ -218,10 +218,10 @@
                                                 Caption="Filter by delivery route" AriaLabel="Filter by delivery route" />
                             </label>
                             <label class="podr-field">
-                                <span class="podr-label">Currency</span>
+                                <span class="podr-label">Raised in</span>
                                 <NocturneSelect Class="nsel-block" Options="CurrencyFilterOptions"
                                                 @bind-Value="currencyFilter" OnChanged="OnAdvancedFiltersChanged"
-                                                Caption="Filter by currency" AriaLabel="Filter by currency" />
+                                                Caption="Filter by invoice currency" AriaLabel="Filter by invoice currency" />
                             </label>
                             <label class="podr-field">
                                 <span class="podr-label">Uploaded by</span>
@@ -243,13 +243,13 @@
                                                 AriaLabel="Filter by generated location" />
                             </label>
                             <div class="podr-field">
-                                <span class="podr-label">Amount range</span>
+                                <span class="podr-label">Amount range (USD)</span>
                                 <div class="podr-pair">
                                     <input class="podr-input" type="number" min="0" step="0.01" placeholder="Min"
-                                           inputmode="decimal" aria-label="Minimum amount" @bind="minAmount"
+                                           inputmode="decimal" aria-label="Minimum amount in US dollars" @bind="minAmount"
                                            @bind:after="OnAdvancedFiltersChanged" />
                                     <input class="podr-input" type="number" min="0" step="0.01" placeholder="Max"
-                                           inputmode="decimal" aria-label="Maximum amount" @bind="maxAmount"
+                                           inputmode="decimal" aria-label="Maximum amount in US dollars" @bind="maxAmount"
                                            @bind:after="OnAdvancedFiltersChanged" />
                                 </div>
                             </div>
@@ -464,6 +464,10 @@
                                         <span class="podr-strong podr-docnum">@item.DocNum</span>
                                         <span class="podr-weak">@item.CardName</span>
                                         <span class="podr-weak">@item.CardCode</span>
+                                        @if (!PortalMoney.IsUsd(item.DocCurrency))
+                                        {
+                                            <span class="podr-weak">Raised in @SaleCurrency.Label(item.DocCurrency)</span>
+                                        }
                                         @{
                                             var itemRoutes = routeMap?.FormatRoutes(item.CardCode) ?? string.Empty;
                                         }
@@ -485,7 +489,7 @@
                                     </span>
                                     <span class="podr-cell podr-amount" role="cell">
                                         <span class="podr-strong">
-                                            @item.DocCurrency @item.DocTotal.ToString("N2")
+                                            @Dollars(item.DocTotal)
                                         </span>
                                     </span>
                                     <span class="podr-cell podr-cell-product" role="cell">
@@ -756,7 +760,7 @@
 
     private IEnumerable<NocturneSelectOption<string>> CurrencyFilterOptions =>
         AvailableCurrencies
-            .Select(currency => new NocturneSelectOption<string>(currency, currency, "accent"))
+            .Select(currency => new NocturneSelectOption<string>(currency, SaleCurrency.Label(currency), "accent"))
             .Prepend(AnyRow("All currencies"));
 
     private IEnumerable<NocturneSelectOption<string>> UploaderFilterOptions =>
@@ -796,11 +800,9 @@
     }
 
     private IEnumerable<string> AvailableCurrencies => report?.Items?
-        .Select(i => i.DocCurrency?.Trim())
-        .Where(currency => !string.IsNullOrWhiteSpace(currency))
-        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .Select(i => PortalMoney.Key(i.DocCurrency))
+        .Distinct()
         .OrderBy(currency => currency)
-        .Cast<string>()
         ?? Enumerable.Empty<string>();
 
     private IEnumerable<string> AvailableUploaders => report?.Items?
@@ -872,7 +874,7 @@
 
         if (!string.Equals(currencyFilter, "all", StringComparison.OrdinalIgnoreCase))
         {
-            items = items.Where(i => string.Equals(i.DocCurrency?.Trim(), currencyFilter, StringComparison.OrdinalIgnoreCase));
+            items = items.Where(i => PortalMoney.Key(i.DocCurrency) == currencyFilter);
         }
 
         if (HasUploaderIdentityFilters)
@@ -1020,52 +1022,14 @@
         }
     }
 
-    // Stated per currency rather than summed: the window can hold USD, ZWG and
-    // ZAR invoices at once, and adding them would produce a number that is not
-    // an amount of anything.
-    private static string FormatAtRisk(IEnumerable<PodUploadStatusItem> items)
-    {
-        var totals = items
-            .GroupBy(i => string.IsNullOrWhiteSpace(i.DocCurrency) ? "?" : i.DocCurrency!.Trim(),
-                StringComparer.OrdinalIgnoreCase)
-            .Select(group => new { Currency = group.Key, Total = group.Sum(i => i.DocTotal) })
-            .OrderByDescending(entry => entry.Total)
-            .ToList();
+    private static string FormatAtRisk(IEnumerable<PodUploadStatusItem> items) =>
+        items.Any() ? $"{Dollars(items.Sum(i => i.DocTotal))} at risk" : "Nothing outstanding";
 
-        if (totals.Count == 0)
-            return "Nothing outstanding";
+    private static string FormatCreditedValue(IEnumerable<PodUploadStatusItem> items) =>
+        items.Any() ? $"{Dollars(items.Sum(i => i.DocTotal))} reversed" : "nothing credited";
 
-        var shown = totals.Take(2).Select(entry => $"{entry.Currency} {entry.Total:N2}");
-        var label = string.Join(" · ", shown);
-
-        if (totals.Count > 2)
-            label += $" +{totals.Count - 2} more";
-
-        return label + " at risk";
-    }
-
-    // Per currency, for the reason FormatAtRisk gives: one total across USD, ZWG
-    // and ZAR would be a number that is not an amount of anything.
-    private static string FormatCreditedValue(IEnumerable<PodUploadStatusItem> items)
-    {
-        var totals = items
-            .GroupBy(i => string.IsNullOrWhiteSpace(i.DocCurrency) ? "?" : i.DocCurrency!.Trim(),
-                StringComparer.OrdinalIgnoreCase)
-            .Select(group => new { Currency = group.Key, Total = group.Sum(i => i.DocTotal) })
-            .OrderByDescending(entry => entry.Total)
-            .ToList();
-
-        if (totals.Count == 0)
-            return "nothing credited";
-
-        var shown = totals.Take(2).Select(entry => $"{entry.Currency} {entry.Total:N2}");
-        var label = string.Join(" · ", shown);
-
-        if (totals.Count > 2)
-            label += $" +{totals.Count - 2} more";
-
-        return label + " reversed";
-    }
+    /// <summary>The report's amounts are US dollars, whatever currency the invoice was raised in. They stay on one line.</summary>
+    private static string Dollars(decimal amount) => SaleCurrency.Money(amount, SaleCurrency.Usd).Replace(' ', '\u00A0');
 
     private static string FormatDelay(int index) =>
         (index * 0.09).ToString("0.00", CultureInfo.InvariantCulture) + "s";

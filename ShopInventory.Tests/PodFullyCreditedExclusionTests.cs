@@ -180,10 +180,12 @@ public sealed class PodFullyCreditedExclusionTests
         Assert.Equal("Returned - short delivery", detail.Cell(creditedRow, 9).GetString());
         Assert.Equal("USD", detail.Cell(creditedRow, 7).GetString());
 
-        // Per currency, never one sum across them.
+        // One sum: SAP states the ZiG invoice in dollars too, and only its own column says ZiG.
         var detailText = ReadSheetText(detail);
-        Assert.Contains("USD 200.00", detailText);
-        Assert.Contains("ZWG 90.00", detailText);
+        Assert.Contains("USD 290.00", detailText);
+        Assert.Equal("ZiG", detail.Cell(FindRowByFirstCell(detail, "6002"), 7).GetString());
+        Assert.DoesNotContain("ZWG", detailText);
+        Assert.Equal(290, detail.Cell(FindRowByFirstCell(detail, "TOTAL"), 14).GetDouble());
 
         // The figure the POD report's completion no longer carries, stated where it is missed.
         Assert.Contains("Still Chased", detailText);
@@ -191,6 +193,31 @@ public sealed class PodFullyCreditedExclusionTests
         var byReason = ReadSheetText(workbook.Worksheet("By Reason"));
         Assert.Contains("Returned - short delivery", byReason);
         Assert.Contains("No reason supplied", byReason);
+
+        foreach (var (name, totalColumn) in new[] { ("By Customer", 6), ("By Reason", 5) })
+        {
+            var sheet = workbook.Worksheet(name);
+            Assert.Contains("Credited Value (USD)", ReadSheetText(sheet));
+            Assert.Equal(290, sheet.Cell(FindRowByFirstCell(sheet, "TOTAL"), totalColumn).GetDouble());
+        }
+    }
+
+    /// <summary>The working list says what its amounts are in as well, on the sheets and in the figures above them.</summary>
+    [Fact]
+    public void The_pod_workbook_says_its_amounts_are_in_dollars()
+    {
+        var report = BuildReport();
+        report.Items.Add(WebItem(docNum: 5003, docTotal: 92.40m, currency: "ZiG"));
+
+        using var workbook = new XLWorkbook(new MemoryStream(
+            new ReportExportService().ExportPodUploadStatusToExcel(report, DeliveryRouteDirectory.Build([]))));
+
+        var invoices = ReadSheetText(workbook.Worksheet("Product Invoices"));
+        Assert.Contains("Amount (USD)", invoices);
+        Assert.Contains("TOTAL (USD)", invoices);
+        Assert.Contains("USD 292.40", invoices);
+        Assert.Contains("USD 192.40", ReadSheetText(workbook.Worksheet("Pending PODs")));
+        Assert.DoesNotContain("ZiG", invoices);
     }
 
     /// <summary>
@@ -229,8 +256,8 @@ public sealed class PodFullyCreditedExclusionTests
         var row = FindRowByFirstCell(sheet, invoice);
 
         Assert.Equal(expected, sheet.Cell(row, headers["Fleet Number"]).GetString());
-        Assert.Equal(total, sheet.Cell(row, headers["TOTAL"]).GetDouble());
-        Assert.Equal(headers.Values.Max(), headers["TOTAL"]);
+        Assert.Equal(total, sheet.Cell(row, headers["TOTAL (USD)"]).GetDouble());
+        Assert.Equal(headers.Values.Max(), headers["TOTAL (USD)"]);
     }
 
     /// <summary>

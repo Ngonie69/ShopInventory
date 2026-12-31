@@ -3,6 +3,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using ShopInventory.Common.Fiscalization;
 using ShopInventory.Common.Mobile;
+using ShopInventory.Common.Sales;
 using ShopInventory.Common.Errors;
 using ShopInventory.Configuration;
 using ShopInventory.Data;
@@ -77,7 +78,7 @@ public sealed class GetInvoiceByDocNumHandler(
 
             var headerInvoice = await TryGetSapInvoiceHeaderAsync(request.DocNum, cancellationToken);
             if (headerInvoice is not null)
-                return await AuthorizeAndEnrichInvoiceAsync(headerInvoice.ToDto(), request, cancellationToken);
+                return await AnswerFromSapAsync(headerInvoice, request, cancellationToken);
 
             var cachedResult = await TryGetCachedInvoiceResultAsync(request, "SAP lookup error", cancellationToken);
             if (cachedResult.HasValue)
@@ -97,7 +98,21 @@ public sealed class GetInvoiceByDocNumHandler(
                 return Errors.Invoice.NotFoundByDocNum(request.DocNum);
         }
 
-        return await AuthorizeAndEnrichInvoiceAsync(invoice.ToDto(), request, cancellationToken);
+        return await AnswerFromSapAsync(invoice, request, cancellationToken);
+    }
+
+    private async Task<ErrorOr<InvoiceDto>> AnswerFromSapAsync(
+        Invoice invoice,
+        GetInvoiceByDocNumQuery request,
+        CancellationToken cancellationToken)
+    {
+        var answer = await AuthorizeAndEnrichInvoiceAsync(invoice.ToDto(), request, cancellationToken);
+
+        // Last, because the fiscal sync above stores the invoice's dollar total.
+        if (request.InDocumentCurrency && !answer.IsError)
+            TillInvoices.TryStateInDocumentCurrency(invoice, answer.Value);
+
+        return answer;
     }
 
     private async Task<Invoice?> TryGetSapInvoiceHeaderAsync(

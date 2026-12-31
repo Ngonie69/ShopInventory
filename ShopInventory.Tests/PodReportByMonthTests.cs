@@ -59,7 +59,8 @@ public sealed class PodReportByMonthTests
         var january = FindRow(summary, "Jan 2026");
         Assert.Equal(["3", "1", "2"], Texts(summary, january, 2, 3, 4));
         Assert.Equal(1 / 3d, summary.Cell(january, 5).GetDouble(), 6);
-        Assert.Equal(["1", "1", "ZWG 900.00 | USD 100.00"], Texts(summary, january, 6, 7, 8));
+        // The ZiG invoice's 900.00 is in dollars, as SAP states it, so the two are one sum.
+        Assert.Equal(["1", "1", "USD 1,000.00"], Texts(summary, january, 6, 7, 8));
 
         // A month with no invoices has no completion to state.
         Assert.Equal(["0", "0", "0", "-"], Texts(summary, FindRow(summary, "Feb 2026"), 2, 3, 4, 5));
@@ -67,9 +68,11 @@ public sealed class PodReportByMonthTests
 
         var missing = workbook.Worksheet("Missing Jan 2026");
         var header = FindRow(missing, "Invoice #");
-        Assert.Equal(["102", "Product POD", "USD"], Texts(missing, header + 1, 1, 7, 12));
-        Assert.Equal(["103", "Crate POD", "ZWG"], Texts(missing, header + 2, 1, 7, 12));
+        Assert.Equal(["Raised In", "TOTAL (USD)"], Texts(missing, header, 7, 13));
+        Assert.Equal(["102", "USD", "Product POD"], Texts(missing, header + 1, 1, 7, 8));
+        Assert.Equal(["103", "ZiG", "Crate POD"], Texts(missing, header + 2, 1, 7, 8));
         Assert.Equal("TOTAL", missing.Cell(header + 3, 1).GetString());
+        Assert.Equal(1000, missing.Cell(header + 3, 13).GetDouble());
 
         var noInvoices = workbook.Worksheet("Missing Feb 2026");
         Assert.Equal("No invoices in this month.", noInvoices.Cell(FindRow(noInvoices, "Invoice #") + 1, 1).GetString());

@@ -1095,7 +1095,7 @@ public sealed class FiscalisationConsoleTests : IDisposable
     /// </summary>
     private abstract class StubInvoiceService : IInvoiceService
     {
-        public virtual Task<InvoiceDto?> GetInvoiceByDocNumAsync(int docNum) => throw new NotSupportedException();
+        public virtual Task<InvoiceDto?> GetInvoiceByDocNumAsync(int docNum, bool inDocumentCurrency = false) => throw new NotSupportedException();
 
         public virtual Task<FiscalizationResult> FiscalizeInvoiceAsync(int docEntry) => throw new NotSupportedException();
 
@@ -1136,7 +1136,7 @@ public sealed class FiscalisationConsoleTests : IDisposable
     /// <summary>SAP has the invoice; the fiscalise call gives no answer.</summary>
     private sealed class ThrowingInvoiceService(Exception failure) : StubInvoiceService
     {
-        public override Task<InvoiceDto?> GetInvoiceByDocNumAsync(int docNum) =>
+        public override Task<InvoiceDto?> GetInvoiceByDocNumAsync(int docNum, bool inDocumentCurrency = false) =>
             Task.FromResult<InvoiceDto?>(new InvoiceDto { DocEntry = 51204, DocNum = docNum });
 
         public override Task<FiscalizationResult> FiscalizeInvoiceAsync(int docEntry) => throw failure;
@@ -1145,7 +1145,7 @@ public sealed class FiscalisationConsoleTests : IDisposable
     /// <summary>SAP has no such invoice, so nothing is ever submitted.</summary>
     private sealed class MissingInvoiceService : StubInvoiceService
     {
-        public override Task<InvoiceDto?> GetInvoiceByDocNumAsync(int docNum) =>
+        public override Task<InvoiceDto?> GetInvoiceByDocNumAsync(int docNum, bool inDocumentCurrency = false) =>
             Task.FromResult<InvoiceDto?>(null);
     }
 
