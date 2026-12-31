@@ -1323,3 +1323,319 @@
         margin-left: 0;
     }
 }
+
+/* ── On a phone ────────────────────────────────────────────────────────────
+   The greeting, the figures two to a line, then the queues, which are what is
+   opened from here. The shared pieces are in nocturne-mobile.css. */
+@media (max-width: 699.98px) {
+    .dpd.nmb-page {
+        min-height: 0;
+    }
+
+    .dpd .dpd-rule {
+        display: none;
+    }
+
+    .dpd .dpd-shell {
+        gap: 12px;
+        padding: 0 0 12px;
+    }
+
+    .dpd .dpd-kicker {
+        margin-bottom: 2px;
+        font-size: 13px;
+        font-weight: 500;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .dpd .dpd-title {
+        font-size: 22px;
+        font-weight: 600;
+        line-height: 1.3;
+    }
+
+    .dpd .dpd-sub {
+        font-size: 14px;
+    }
+
+    .dpd .dpd-head-actions {
+        gap: 8px;
+    }
+
+    .dpd .dpd-seg {
+        flex: 1;
+    }
+
+    .dpd .dpd-seg .dpd-seg-opt {
+        flex: 1;
+        height: 44px;
+        font-size: 14px;
+    }
+
+    .dpd .dpd-body {
+        gap: 12px;
+        padding: 0 0 84px;
+    }
+
+    .dpd .dpd-kpi {
+        gap: 6px;
+    }
+
+    .dpd .dpd-kpi-label {
+        font-size: 13px;
+        font-weight: 500;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .dpd .dpd-kpi-fig {
+        gap: 6px;
+    }
+
+    .dpd .dpd-kpi-value {
+        font-size: 24px;
+    }
+
+    .dpd .dpd-kpi-unit {
+        font-size: 13px;
+    }
+
+    .dpd .dpd-kpi-foot {
+        align-items: flex-start;
+        font-size: 13px;
+        line-height: 1.4;
+    }
+
+    .dpd :is(.dpd-split, .dpd-col) {
+        gap: 12px;
+    }
+
+    /* What waits on you, ahead of the chart and the list. */
+    .dpd .dpd-split {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .dpd .dpd-col {
+        display: contents;
+    }
+
+    .dpd .dpd-col:last-child > .dpd-card:first-child {
+        order: -1;
+    }
+
+    .dpd .dpd-card {
+        padding: 14px;
+        border-radius: var(--dpd-r-md);
+    }
+
+    .dpd .dpd-card-title {
+        font-size: 16px;
+    }
+
+    .dpd :is(.dpd-card-note, .dpd-card-sub) {
+        font-size: 13px;
+    }
+
+    .dpd .dpd-card-head > .dpd-link {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        margin-block: -11px;
+        font-size: 14px;
+    }
+
+    .dpd .dpd-queues {
+        gap: 0;
+        margin: 6px -14px -14px;
+    }
+
+    .dpd .dpd-queue {
+        min-height: 60px;
+        padding: 10px 14px;
+        border: 0;
+        border-top: 1px solid var(--dpd-rule);
+        border-radius: 0;
+        background: none;
+        box-shadow: none;
+    }
+
+    .dpd .dpd-queue-label {
+        font-size: 15px;
+    }
+
+    .dpd .dpd-queue-note {
+        font-size: 13px;
+    }
+
+    .dpd .dpd-chart-head {
+        flex-direction: row;
+        gap: 12px;
+        margin-bottom: 16px;
+    }
+
+    .dpd .dpd-chart-total {
+        margin-left: auto;
+    }
+
+    .dpd :is(.dpd-ytick, .dpd-xaxis) {
+        font-size: 12px;
+    }
+
+    .dpd .dpd-plot {
+        gap: 4px;
+    }
+
+    .dpd :is(.dpd-tip-head, .dpd-tip-note) {
+        font-size: 12px;
+    }
+
+    .dpd .dpd-btn.dpd-btn-block {
+        height: 44px;
+    }
+
+    .dpd :is(.dpd-legend-row, .dpd-empty, .dpd-alert) {
+        font-size: 14px;
+    }
+
+    /* Three ways on, a line each. */
+    .dpd .dpd-steps {
+        gap: 0;
+        border: 1px solid var(--dpd-divider);
+        border-radius: var(--dpd-r-md);
+        background: var(--dpd-surface);
+    }
+
+    .dpd .dpd-step {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 0 12px;
+        padding: 4px 14px;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        box-shadow: none;
+    }
+
+    .dpd .dpd-step + .dpd-step {
+        border-top: 1px solid var(--dpd-rule);
+    }
+
+    .dpd .dpd-step::before,
+    .dpd :is(.dpd-step-n, .dpd-step-body) {
+        display: none;
+    }
+
+    .dpd .dpd-step-title {
+        font-size: 14px;
+    }
+
+    .dpd .dpd-step .dpd-link {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        margin: 0;
+        font-size: 14px;
+    }
+
+    .dpd .dpd-head-actions > .nsel {
+        flex: 1 1 100%;
+    }
+
+    /* An icon beside the range, still named for whoever cannot see it. */
+    .dpd .dpd-btn.dpd-refresh {
+        width: 50px;
+        height: 50px;
+        padding: 0;
+    }
+
+    .dpd .dpd-btn.dpd-refresh > span:not(.dpd-spin) {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .dpd .dpd-btn.dpd-refresh > i {
+        font-size: 18px;
+    }
+
+    .dpd .nmb-actionbar .dpd-btn {
+        padding-inline: 10px;
+    }
+
+    .dpd .dpd-scope {
+        font-size: 13px;
+    }
+
+    .dpd .dpd-move {
+        margin: 0 -14px;
+        padding: 12px 14px;
+        gap: 2px 12px;
+        border-radius: 0;
+        font-size: 13px;
+    }
+
+    .dpd .dpd-card > .dpd-move:last-child {
+        margin-bottom: -14px;
+    }
+
+    .dpd .dpd-move > .dpd-move-party {
+        grid-column: 1;
+        grid-row: 1;
+        font-size: 15px;
+        font-weight: 600;
+    }
+
+    .dpd .dpd-move > .dpd-move-id {
+        grid-row: 2;
+    }
+
+    .dpd .dpd-move > .dpd-move-date {
+        grid-row: 2;
+        text-align: right;
+    }
+
+    .dpd .dpd-move > .dpd-move-lines {
+        grid-column: 1 / -1;
+        grid-row: 3;
+    }
+
+    .dpd .dpd-move-date .dpd-rl {
+        display: none;
+    }
+
+    .dpd .dpd-rl {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .dpd .dpd-dir {
+        font-size: 12px;
+        font-weight: 500;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .dpd :is(.dpd-stock-cap, .dpd-flow) {
+        font-size: 13px;
+    }
+
+    .dpd .dpd-supply-row {
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+    .dpd :is(.dpd-scope-depot, .dpd-snap, .dpd-supply-age) {
+        font-size: 13px;
+    }
+
+    .dpd :is(.dpd-rl, .dpd-scope-sep) {
+        color: var(--noct-mute-3);
+    }
+}

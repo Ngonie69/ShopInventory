@@ -7803,3 +7803,153 @@
         inset: 0;
     }
 }
+
+/* ── G/L accounts and one account's ledger, on a phone ─────────────────── */
+
+@media (max-width: 699.98px) {
+    :is(.ops-gl, .ops-glled).nmb-page .ops-panel-head {
+        padding: 12px 14px 8px;
+    }
+
+    :is(.ops-gl, .ops-glled).nmb-page :is(.ops-count, .ops-sub, .ops-code, .ops-unit, .ops-foot-info) {
+        font-size: 13px;
+    }
+
+    :is(.ops-gl, .ops-glled).nmb-page .ops-badge {
+        font-size: 12px;
+    }
+
+    :is(.ops-gl, .ops-glled).nmb-page .ops-label {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    :is(.ops-gl, .ops-glled).nmb-page .ops-scroll {
+        overflow: visible;
+        border-top: 1px solid var(--ops-rule);
+    }
+
+    :is(.ops-gl, .ops-glled).nmb-page .nmb-stats .ops-figure-num {
+        overflow-wrap: anywhere;
+    }
+
+    /* A name is what tells one account from the next, so it is written out. */
+    :is(.ops-gl, .ops-glled) table.nmb-list.nmb-list > tbody > tr > .nmb-title.nmb-title {
+        overflow: visible;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .ops-gl .ops-hero-actions .ops-count {
+        flex: 1 1 100%;
+    }
+
+    /* The link is the whole row; its own words would say again what a tap does. */
+    .ops-gl table.nmb-list.nmb-list > tbody > tr > .nmb-go {
+        display: block;
+        grid-area: title;
+        font-size: 0;
+        line-height: 0;
+    }
+
+    .ops-gl .nmb-list .nmb-go > .nmb-opens.nmb-opens {
+        min-height: 0;
+        font-size: 0;
+    }
+
+    .ops-gl .nmb-go > .nmb-opens > i {
+        display: none;
+    }
+
+    .ops-glled .ops-hero-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        width: 100%;
+    }
+
+    .ops-glled .ops-hero-actions .ops-btn,
+    .ops-glled .ops-glled-period .ops-btn {
+        justify-content: center;
+    }
+
+    .ops-glled .ops-hero h1 {
+        overflow-wrap: anywhere;
+    }
+
+    .ops-glled .nmb-stats .ops-figure-num {
+        font-size: 18px;
+    }
+
+    .ops-glled .nmb-stats .ops-figure .ops-figure-sub {
+        display: block;
+        font-size: 12px;
+    }
+
+    /* Five of them: the one that is checked against SAP takes the last line. */
+    .ops-glled .nmb-stats > .ops-figure:last-child {
+        grid-column: 1 / -1;
+    }
+
+    .ops-glled .ops-msg {
+        font-size: 14px;
+    }
+
+    /* Side by side where a whole date fits in half the width, else one under the other. */
+    .ops-glled .ops-glled-period {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 10px;
+        padding: 0 14px 14px;
+    }
+
+    .ops-glled .ops-glled-period > * {
+        min-width: 0;
+        width: auto;
+    }
+
+    .ops-glled .ops-glled-period > .ops-filter-actions {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        margin: 0;
+    }
+
+    .ops-glled .ops-hint {
+        margin: 0;
+        padding: 0 14px 12px;
+        font-size: 14px;
+    }
+
+    /* What it was, which paper it is and when, then the amount and what it left. */
+    .ops-glled table.nmb-figures.nmb-list > tbody > tr > .nmb-ref.nmb-ref {
+        grid-area: 2 / 1 / auto / 3;
+    }
+
+    .ops-glled table.nmb-figures.nmb-list > tbody > tr > .nmb-when.nmb-when {
+        grid-area: 2 / 3;
+    }
+
+    .ops-glled table.nmb-list :is(.nmb-ref, .nmb-state) > :is(.ops-sub, .ops-badge) {
+        display: inline;
+        margin: 0 0 0 4px;
+    }
+
+    .ops-glled table.nmb-list .nmb-state > .ops-badge {
+        margin: 0;
+    }
+
+    .ops-glled table.nmb-list .nmb-title > .ops-sub {
+        font-weight: 400;
+    }
+
+    .ops-glled table.nmb-list .nmb-kv :is(.ops-code, .ops-unit, .ops-qty) {
+        font-size: 14px;
+    }
+
+    :is(.ops-gl, .ops-glled).nmb-page .ops-kicker {
+        font-size: 12px;
+    }
+}

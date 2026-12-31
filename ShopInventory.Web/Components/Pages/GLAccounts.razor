@@ -15,13 +15,13 @@
    with the other four operational pages — see that file's header. `ops` is the
    scope; `ops-gl` is this page's own half of it. *@
 
-<div class="ops ops-gl">
+<div class="ops ops-gl nmb-page">
 
     <div class="ops-hero">
         <div class="ops-hero-text">
             <div class="ops-kicker">Master data</div>
             <h1>G/L Accounts</h1>
-            <p>
+            <p class="nmb-wide">
                 The chart of accounts as SAP holds it. Read-only here — accounts are created and
                 edited in SAP, and this page shows what the last sync brought back.
             </p>
@@ -46,7 +46,7 @@
     {
         @* Revenue and expenses take good and bad because that is what they are on
            a ledger — neither is a problem, and neither figure is an alert. *@
-        <div class="ops-figures">
+        <div class="ops-figures nmb-stats">
             <div class="ops-figure ops-fam-accent">
                 <div class="ops-figure-head"><span class="ops-figure-rule"></span>Total accounts</div>
                 <div class="ops-figure-num">@accounts.Count</div>
@@ -77,35 +77,54 @@
             }
         </div>
 
-        <div class="ops-filters">
-            <div class="ops-field">
-                <label class="ops-label" for="gl-search">Search</label>
-                <div class="ops-search">
-                    <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
-                    <input id="gl-search" type="search" class="ops-input" placeholder="Code or name"
-                           @bind="searchTerm" @bind:event="oninput" @onkeyup="OnSearchChanged" />
+        <NocturneFilterSheet Title="Filter accounts" ApplyText="Show accounts" @bind-Open="filterSheetOpen"
+                             ActiveCount="SheetFilterCount" OnClear="ClearSheetFilters">
+            <Lead>
+                <div class="nfs-search">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg>
+                    <input class="nfs-search-input" type="search" placeholder="Code or name" aria-label="Search accounts"
+                               @bind="searchTerm" @bind:event="oninput" @bind:after="ApplyFilters" />
                 </div>
-            </div>
-            <div class="ops-field">
-                <label class="ops-label" for="gl-type">Account type</label>
-                <NocturneSelect Id="gl-type" Class="nsel-block" TValue="string"
-                                Options="AccountTypeFilterOptions" @bind-Value="selectedAccountType"
-                                OnChanged="ApplyFilters" Caption="Filter by account type"
-                                AriaLabel="Filter by account type" Placeholder="All types" />
-            </div>
-            <div class="ops-field">
-                <label class="ops-label" for="gl-currency">Currency</label>
-                <NocturneSelect Id="gl-currency" Class="nsel-block" Options="CurrencyFilterOptions"
-                                @bind-Value="selectedCurrency" OnChanged="ApplyFilters"
-                                Caption="Filter by currency" AriaLabel="Filter by currency"
-                                Placeholder="All currencies" />
-            </div>
-            <div class="ops-filter-actions">
-                <button type="button" class="ops-btn ops-btn-ghost" @onclick="ClearFilters">
-                    <i class="ph ph-x-circle" aria-hidden="true"></i>Clear
-                </button>
-            </div>
-        </div>
+            </Lead>
+            <ChildContent>
+                <div class="ops-filters">
+                    <div class="ops-field nmb-wide">
+                        <label class="ops-label" for="gl-search">Search</label>
+                        <div class="ops-search">
+                            <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
+                            <input id="gl-search" type="search" class="ops-input" placeholder="Code or name"
+                                   @bind="searchTerm" @bind:event="oninput" @onkeyup="OnSearchChanged" />
+                        </div>
+                    </div>
+                    <div class="ops-field">
+                        <label class="ops-label" for="gl-type">Account type</label>
+                        <NocturneSelect Id="gl-type" Class="nsel-block" TValue="string"
+                                        Options="AccountTypeFilterOptions" @bind-Value="selectedAccountType"
+                                        OnChanged="ApplyFilters" Caption="Filter by account type"
+                                        AriaLabel="Filter by account type" Placeholder="All types" />
+                    </div>
+                    <div class="ops-field">
+                        <label class="ops-label" for="gl-currency">Currency</label>
+                        <NocturneSelect Id="gl-currency" Class="nsel-block" Options="CurrencyFilterOptions"
+                                        @bind-Value="selectedCurrency" OnChanged="ApplyFilters"
+                                        Caption="Filter by currency" AriaLabel="Filter by currency"
+                                        Placeholder="All currencies" />
+                    </div>
+                    @* A table's headings do this on a wider screen. *@
+                    <div class="ops-field nmb-only">
+                        <label class="ops-label" for="gl-sort">Sort by</label>
+                        <NocturneSelect Id="gl-sort" Class="nsel-block" TValue="string" Options="SortOptions"
+                                        Value="@SortChoice" ValueChanged="PickSort" Caption="Sort accounts by"
+                                        AriaLabel="Sort accounts by" />
+                    </div>
+                    <div class="ops-filter-actions nmb-wide">
+                        <button type="button" class="ops-btn ops-btn-ghost" @onclick="ClearFilters">
+                            <i class="ph ph-x-circle" aria-hidden="true"></i>Clear
+                        </button>
+                    </div>
+                </div>
+            </ChildContent>
+        </NocturneFilterSheet>
 
         @if (isLoading)
         {
@@ -149,7 +168,7 @@
         else
         {
             <div class="ops-scroll">
-                <table class="ops-table">
+                <table class="ops-table nmb-list">
                     <thead>
                         <tr>
                             <th class="ops-th-sort" @onclick="@(() => SortBy(nameof(GLAccountDto.Code)))">
@@ -173,22 +192,22 @@
                         @foreach (var account in pagedAccounts)
                         {
                             <tr>
-                                <td><span class="ops-code">@account.Code</span></td>
-                                <td class="ops-name">@account.Name</td>
-                                <td>
+                                <td class="nmb-ref"><span class="ops-code">@account.Code</span></td>
+                                <td class="ops-name nmb-title">@account.Name</td>
+                                <td class="nmb-state">
                                     <span class="ops-badge @GetAccountTypeFamily(account.AccountType)">
                                         @GetAccountTypeLabel(account.AccountType)
                                     </span>
                                 </td>
-                                <td><span class="ops-unit">@account.Currency</span></td>
+                                <td class="nmb-when"><span class="ops-unit">@account.Currency</span></td>
                                 @* A negative balance is a fact about the account, not an error —
                                    so it takes the family and nothing else about the row changes. *@
-                                <td class="ops-num">
+                                <td class="ops-num nmb-figure">
                                     <span class="ops-qty @(account.Balance < 0 ? "ops-fam-bad" : "")">
                                         @account.Balance.ToString("N2")
                                     </span>
                                 </td>
-                                <td class="ops-mid">
+                                <td class="ops-mid @(account.IsActive ? null : "nmb-note")">
                                     <span class="ops-badge @(account.IsActive ? "ops-fam-good" : "ops-fam-neutral")">
                                         @(account.IsActive ? "Active" : "Inactive")
                                     </span>
@@ -197,8 +216,8 @@
                                    handler is not reachable by keyboard and cannot be opened in a new
                                    tab, and comparing two accounts side by side is the obvious thing
                                    to want from this page. *@
-                                <td class="ops-mid">
-                                    <a class="ops-link" href="@($"/gl-accounts/{Uri.EscapeDataString(account.Code ?? string.Empty)}")">
+                                <td class="ops-mid nmb-go">
+                                    <a class="ops-link nmb-opens" href="@($"/gl-accounts/{Uri.EscapeDataString(account.Code ?? string.Empty)}")">
                                         Transactions<i class="ph ph-caret-right" aria-hidden="true"></i>
                                     </a>
                                 </td>
@@ -210,7 +229,7 @@
 
             @if (totalPages > 1)
             {
-                <div class="ops-foot">
+                <div class="ops-foot nmb-foot">
                     <span class="ops-foot-info">Page @currentPage of @totalPages</span>
                     <div class="ops-pages">
                         <button type="button" class="ops-step" disabled="@(currentPage <= 1)" @onclick="PreviousPage">
@@ -238,6 +257,13 @@
     private string searchTerm = "";
     private string selectedAccountType = "";
     private string selectedCurrency = "";
+
+    // A phone has the search box on the page and the rest in the sheet.
+    private bool filterSheetOpen;
+
+    private int SheetFilterCount =>
+        (string.IsNullOrEmpty(selectedAccountType) ? 0 : 1)
+        + (string.IsNullOrEmpty(selectedCurrency) ? 0 : 1);
     private List<string> availableCurrencies = new();
 
     private static readonly NocturneSelectOption<string>[] AccountTypeFilterOptions =
@@ -256,6 +282,29 @@
     // Sorting
     private string sortColumn = nameof(GLAccountDto.Code);
     private bool sortAscending = true;
+
+    private static readonly NocturneSelectOption<string>[] SortOptions =
+    [
+        new(nameof(GLAccountDto.Code) + "+", "Code", "neutral"),
+        new(nameof(GLAccountDto.Name) + "+", "Name, A to Z", "neutral"),
+        new(nameof(GLAccountDto.AccountType) + "+", "Type", "neutral"),
+        new(nameof(GLAccountDto.Balance) + "-", "Balance, highest first", "neutral"),
+        new(nameof(GLAccountDto.Balance) + "+", "Balance, lowest first", "neutral")
+    ];
+
+    private string SortChoice => sortColumn + (sortAscending ? "+" : "-");
+
+    private void PickSort(string? choice)
+    {
+        if (string.IsNullOrEmpty(choice))
+        {
+            return;
+        }
+
+        sortColumn = choice[..^1];
+        sortAscending = choice[^1] == '+';
+        ApplyFilters();
+    }
 
     // Pagination
     private int currentPage = 1;
@@ -373,6 +422,14 @@
     private void ClearFilters()
     {
         searchTerm = "";
+        selectedAccountType = "";
+        selectedCurrency = "";
+        ApplyFilters();
+    }
+
+    // The sheet's Clear leaves the search box alone: it is on the page, in plain sight.
+    private void ClearSheetFilters()
+    {
         selectedAccountType = "";
         selectedCurrency = "";
         ApplyFilters();

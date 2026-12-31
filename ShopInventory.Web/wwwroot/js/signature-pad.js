@@ -10,6 +10,8 @@ window.initializeSignaturePad = function (canvasId) {
     canvas = document.getElementById(canvasId);
     if (!canvas) return;
 
+    fitToPhone(canvas);
+
     ctx = canvas.getContext('2d');
     ctx.strokeStyle = '#000';
     ctx.lineWidth = 2;
@@ -27,6 +29,25 @@ window.initializeSignaturePad = function (canvasId) {
     canvas.addEventListener('touchmove', handleTouchMove);
     canvas.addEventListener('touchend', stopDrawing);
 };
+
+// A phone is narrower than the canvas, and the canvas swallows the swipe that would
+// scroll it, so the far end could not be signed on. There it is made as wide as its
+// box. The drawing area itself is resized, not the picture of it: a canvas scaled by
+// CSS would put the line somewhere other than under the finger.
+function fitToPhone(canvas) {
+    const box = canvas.parentElement;
+    if (!box || !window.matchMedia('(max-width: 699.98px)').matches) return;
+
+    const boxStyle = getComputedStyle(box);
+    const canvasStyle = getComputedStyle(canvas);
+    const room = Math.floor(box.clientWidth
+        - parseFloat(boxStyle.paddingLeft) - parseFloat(boxStyle.paddingRight)
+        - parseFloat(canvasStyle.borderLeftWidth) - parseFloat(canvasStyle.borderRightWidth));
+
+    if (room > 0 && room < canvas.width) {
+        canvas.width = room;
+    }
+}
 
 function startDrawing(e) {
     isDrawing = true;

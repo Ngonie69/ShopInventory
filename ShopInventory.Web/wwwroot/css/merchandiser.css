@@ -1314,6 +1314,11 @@
     opacity: 1;
 }
 
+/* A bigger target round the box on a phone; anywhere wider it is only the box. */
+.mp-pick {
+    display: contents;
+}
+
 .mp-code {
     flex: none;
     min-width: 104px;
@@ -1641,5 +1646,407 @@
     .mp-bulk {
         margin-left: 0;
         width: 100%;
+    }
+}
+
+/* ── On a phone ────────────────────────────────────────────────────────────
+   Between a phone and a desktop app.css pads any class with "-page" in it, but
+   leaves one that is also an nmb-page alone, so that padding is put back. */
+@media (min-width: 700px) and (max-width: 991.98px) {
+    html body .kf-container > :is(.mp-page, .macc-page).nmb-page {
+        padding: 1rem !important;
+    }
+}
+
+@media (min-width: 700px) and (max-width: 767.98px) {
+    html body .kf-container > :is(.mp-page, .macc-page).nmb-page {
+        padding: 0.75rem !important;
+    }
+}
+
+@media (max-width: 699.98px) {
+    :is(.mp-page, .macc-page).nmb-page {
+        gap: 12px;
+        min-height: 0;
+    }
+
+    html body .kf-container > :is(.mp-page, .macc-page).nmb-page {
+        padding-top: 0 !important;
+        padding-bottom: 84px !important;
+    }
+
+    .nmb-page :is(.mp-title, .macc-title) {
+        margin-bottom: 2px;
+        font-size: 22px;
+        font-weight: 600;
+        line-height: 1.3;
+    }
+
+    .nmb-page :is(.mp-subtitle, .macc-subtitle) {
+        font-size: 14px;
+    }
+
+    .nmb-page :is(.mp-header, .macc-header) {
+        gap: 10px;
+    }
+
+    .nmb-page :is(.mp-panel, .macc-card) {
+        border-radius: var(--mch-r-md);
+    }
+
+    .nmb-page :is(.mp-panel-header, .macc-card-header) {
+        padding: 12px 14px 8px;
+        border-bottom: 0;
+    }
+
+    .nmb-page :is(.mp-panel-header h2, .macc-card-header h2, .macc-section-head h2) {
+        font-size: 16px;
+    }
+
+    .nmb-page :is(.macc-card-note, .macc-section-count, .macc-fact, .macc-account-sub) {
+        font-size: 13px;
+    }
+
+    .nmb-page .mch-badge {
+        font-size: 12px;
+        letter-spacing: 0;
+    }
+
+    .nmb-page .mch-search {
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+
+    .nmb-page .mch-select {
+        min-height: 44px;
+        font-size: 16px;
+    }
+
+    :is(.mp-page, .macc-page, .mp-overlay) input[type="checkbox"] {
+        width: 22px;
+        height: 22px;
+    }
+
+    :is(.mp-page, .macc-page, .mp-overlay) :is(.mp-empty, .macc-empty, .macc-empty-inline, .mp-state, .macc-state) {
+        font-size: 14px;
+    }
+
+    /* The products */
+
+    .mp-page .mp-figures .mp-figure {
+        border-radius: var(--mch-r-md);
+    }
+
+    .mp-page .mp-figure-value {
+        font-size: 24px;
+    }
+
+    .mp-page .mp-figure-label {
+        margin-top: 2px;
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .mp-page .mp-toolbar {
+        gap: 8px;
+        padding: 0 14px 12px;
+    }
+
+    .mp-page .mp-toolbar > .nsel {
+        width: 100%;
+    }
+
+    .mp-page .mp-segment {
+        display: flex;
+        width: 100%;
+        border-radius: var(--mch-r-md);
+    }
+
+    .mp-page .mp-segment .mp-segment-btn {
+        flex: 1;
+        border-radius: calc(var(--mch-r-md) - 2px);
+        font-size: 14px;
+    }
+
+    .mp-page .mp-list {
+        max-height: none;
+        overflow: visible;
+    }
+
+    .mp-page .mp-row {
+        display: grid;
+        grid-template-columns: 22px minmax(0, 1fr) auto;
+        gap: 2px 12px;
+        padding: 12px 14px 8px;
+    }
+
+    /* As wide as a finger, out over the row's own padding. */
+    .mp-page .mp-row > .mp-pick {
+        display: grid;
+        place-items: center;
+        grid-area: 1 / 1 / 3 / 2;
+        align-self: stretch;
+        width: 44px;
+        margin: -12px 0 0 -12px;
+        padding-top: 12px;
+    }
+
+    .mp-page .mp-row > .mp-name {
+        grid-area: 1 / 2 / 2 / 4;
+        font-size: 15px;
+        font-weight: 500;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .mp-page .mp-row > .mp-code {
+        grid-area: 2 / 2 / 3 / 4;
+        font-size: 13px;
+    }
+
+    .mp-page .mp-row > .mp-row-meta {
+        grid-area: 3 / 1 / 4 / 3;
+        flex-wrap: wrap;
+        gap: 4px 6px;
+        min-width: 0;
+    }
+
+    .mp-page .mp-row > .mp-row-actions {
+        grid-area: 3 / 3;
+        margin-right: -8px;
+    }
+
+    .mp-page .mp-row-actions .mch-btn {
+        border-color: transparent;
+        font-size: 14px;
+    }
+
+    .mp-page .mch-icon-btn i {
+        font-size: 18px;
+    }
+
+    /* What to do with the ticked ones takes the pinned button's place. */
+    .mp-page:has(.mp-bulk) .nmb-actionbar {
+        display: none;
+    }
+
+    html body .kf-container > .mp-page.nmb-page:has(.mp-bulk) {
+        padding-bottom: 116px !important;
+    }
+
+    .mp-page .mp-bulk {
+        position: fixed;
+        inset: auto 0 0;
+        z-index: 29;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+        margin: 0;
+        padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+        border-top: 1px solid var(--noct-divider);
+        background: var(--noct-surface);
+    }
+
+    .mp-page .mp-bulk-count {
+        grid-column: 1 / -1;
+        font-size: 14px;
+    }
+
+    .mp-page .mp-bulk .mch-btn {
+        height: 48px;
+        padding: 0 6px;
+        font-size: 14px;
+    }
+
+    /* Choosing what to assign */
+
+    .mp-overlay.nmb-overlay {
+        align-items: stretch;
+        padding: 0;
+        backdrop-filter: none;
+    }
+
+    .mp-overlay .mp-modal {
+        max-height: none;
+        border: 0;
+        border-radius: 0;
+    }
+
+    .mp-overlay .mp-modal-close {
+        width: 44px;
+        height: 44px;
+        font-size: 18px;
+    }
+
+    .mp-overlay .mp-modal-body.nmb-drawer-body.nmb-drawer-body.nmb-drawer-body {
+        gap: 8px;
+    }
+
+    .mp-overlay .mp-select-all {
+        min-height: 44px;
+        padding: 0 12px;
+        font-size: 15px;
+    }
+
+    .mp-overlay .mp-assign-list {
+        flex: none;
+        max-height: none;
+        overflow: visible;
+    }
+
+    .mp-overlay .mp-assign-item,
+    .macc-page .macc-customer-item {
+        gap: 12px;
+        min-height: 56px;
+        padding: 8px 12px;
+    }
+
+    .mp-overlay .mp-assign-text,
+    .macc-page :is(.macc-customer-text, .macc-selected-text) {
+        flex-direction: column-reverse;
+        gap: 2px;
+    }
+
+    .mp-overlay .mp-assign-text strong,
+    .macc-page :is(.macc-customer-text, .macc-selected-text) strong {
+        min-width: 0;
+        color: var(--noct-mute);
+        font-size: 13px;
+        font-weight: 400;
+    }
+
+    .mp-overlay .mp-assign-text span,
+    .macc-page :is(.macc-customer-text, .macc-selected-text) span {
+        max-width: 100%;
+        font-size: 15px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .mp-overlay .mp-modal-note {
+        font-size: 14px;
+    }
+
+    /* The accounts */
+
+    .macc-page form,
+    .macc-page .macc-grid {
+        gap: 12px;
+    }
+
+    .macc-page .macc-card-body {
+        gap: 14px;
+        padding: 4px 14px 14px;
+    }
+
+    .macc-page .macc-field > label,
+    .macc-page .macc-editor-col-head h4 {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .macc-page .macc-field :is(small, .validation-message),
+    .macc-page .validation-message {
+        font-size: 13px;
+    }
+
+    .macc-page :is(.macc-customer-list, .macc-selected-list),
+    .macc-page .macc-editor .macc-customer-list {
+        max-height: none;
+        overflow: visible;
+    }
+
+    .macc-page .macc-section-head {
+        gap: 8px;
+    }
+
+    .macc-page .macc-account-list {
+        border-radius: var(--mch-r-md);
+    }
+
+    .macc-page .macc-account-summary {
+        gap: 8px;
+        padding: 12px 14px;
+    }
+
+    .macc-page .macc-account-main {
+        flex: 1 1 100%;
+    }
+
+    .macc-page .macc-account-name {
+        justify-content: space-between;
+    }
+
+    .macc-page .macc-account-name h3 {
+        font-size: 15px;
+        font-weight: 600;
+    }
+
+    .macc-page .macc-account-facts {
+        gap: 6px 14px;
+    }
+
+    .macc-page .macc-bp-tag {
+        max-width: 100%;
+        font-size: 12px;
+    }
+
+    .macc-page .macc-account-summary > .mch-btn {
+        width: 100%;
+        font-size: 14px;
+    }
+
+    .macc-page .macc-editor {
+        gap: 14px;
+        padding: 14px 14px 0;
+    }
+
+    .macc-page .macc-selected-item {
+        min-height: 56px;
+        padding: 6px 4px 6px 12px;
+    }
+
+    .macc-page .macc-selected-remove {
+        width: 44px;
+        height: 44px;
+        font-size: 16px;
+    }
+
+    /* Below a list that can run to hundreds, so they come along with it. */
+    .macc-page .macc-editor > .macc-actions {
+        position: sticky;
+        bottom: 0;
+        z-index: 2;
+        display: grid;
+        grid-template-columns: 1fr 2fr;
+        gap: 10px;
+        margin: 0 -14px;
+        padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+        border-top: 1px solid var(--noct-divider);
+        background: var(--noct-surface);
+    }
+
+    .macc-page .macc-editor > .macc-actions .mch-btn {
+        height: 48px;
+    }
+
+    /* Nothing is pinned while the accounts are showing. */
+    html body .kf-container > .macc-page.nmb-page:has(> form.nmb-wide) {
+        padding-bottom: 16px !important;
+    }
+
+    .macc-page .nmb-actionbar:has(> .macc-refused) {
+        display: block;
+    }
+
+    .macc-page .nmb-actionbar > .macc-refused.nmb-only.nmb-only.nmb-only {
+        display: block;
+        min-height: 0;
+        margin-bottom: 8px;
+        color: var(--mch-fam-bad);
+        font-size: 14px;
+        line-height: 1.4;
     }
 }

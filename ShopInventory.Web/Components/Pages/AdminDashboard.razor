@@ -23,10 +23,10 @@
    the design's Phosphor webfont: this is the first page a session paints, and
    it paints before any icon font has arrived. *@
 
-<div class="opd">
+<div class="opd nmb-page nmb-titled">
 
-    <header class="opd-head">
-        <nav class="opd-crumbs" aria-label="Breadcrumb">
+    <header class="opd-head nmb-head">
+        <nav class="opd-crumbs nmb-wide" aria-label="Breadcrumb">
             <span>System</span>
             <span class="opd-crumb-sep" aria-hidden="true">/</span>
             <span class="opd-crumb-now" aria-current="page">Operations</span>
@@ -58,20 +58,20 @@
                 Refresh
             </button>
 
-            <a class="opd-btn opd-btn-primary" href="/exception-center">
+            <a class="opd-btn opd-btn-primary nmb-wide" href="/exception-center">
                 <DashIcon Name="warning" Size="15" />
                 Exception centre
             </a>
         </div>
     </header>
 
-    <div class="opd-body">
+    <div class="opd-body nmb-body">
 
-        <section class="opd-hero">
+        <section class="opd-hero nmb-name">
             <div class="opd-hero-titles">
                 <div class="opd-kicker">Operations</div>
                 <h1 class="opd-title">@GreetingText, @DisplayName</h1>
-                <p class="opd-sub">
+                <p class="opd-sub nmb-wide">
                     What the system is doing, what is stuck, and what is waiting on you.
                     Figures are read once when the page opens.
                 </p>
@@ -419,7 +419,7 @@
                 else if (VisibleClusters is { Count: > 0 } visibleClusters)
                 {
                     <div class="opd-scroll">
-                        <table class="opd-table">
+                        <table class="opd-table nmb-list">
                             <thead>
                                 <tr>
                                     <th scope="col" style="width:34%">Failure</th>
@@ -432,10 +432,10 @@
                                 @foreach (var cluster in visibleClusters)
                                 {
                                     <tr>
-                                        <td class="opd-name" title="@cluster.SampleError">@cluster.Label</td>
-                                        <td><span class="opd-tag">@cluster.Family</span></td>
-                                        <td class="opd-num">@cluster.Count.ToString("N0")</td>
-                                        <td class="opd-guide" title="@cluster.Guidance">@cluster.Guidance</td>
+                                        <td class="opd-name nmb-title" title="@cluster.SampleError">@cluster.Label</td>
+                                        <td class="nmb-state"><span class="opd-tag">@cluster.Family</span></td>
+                                        <td class="opd-num nmb-figure">@cluster.Count.ToString("N0")</td>
+                                        <td class="opd-guide nmb-ref" title="@cluster.Guidance">@cluster.Guidance</td>
                                     </tr>
                                 }
                             </tbody>
@@ -472,7 +472,7 @@
                 else if (recentActivity is { Count: > 0 })
                 {
                     <div class="opd-scroll">
-                        <table class="opd-table">
+                        <table class="opd-table nmb-list">
                             <thead>
                                 <tr>
                                     <th scope="col" style="width:30%">User</th>
@@ -485,10 +485,10 @@
                                 @foreach (var entry in recentActivity)
                                 {
                                     <tr>
-                                        <td class="opd-name" title="@entry.Username">@entry.Username</td>
-                                        <td class="opd-guide" title="@ActivityDetail(entry)">@entry.Action</td>
-                                        <td class="opd-when">@entry.Timestamp.ToLocalTime().ToString("dd MMM HH:mm")</td>
-                                        <td class="opd-num">
+                                        <td class="opd-name nmb-title" title="@entry.Username">@entry.Username</td>
+                                        <td class="opd-guide nmb-ref" title="@ActivityDetail(entry)">@entry.Action</td>
+                                        <td class="opd-when nmb-when">@entry.Timestamp.ToLocalTime().ToString("dd MMM HH:mm")</td>
+                                        <td class="opd-num nmb-figure">
                                             <span class="opd-tag @(entry.IsSuccess ? "opd-tag-ok" : "opd-tag-bad")">
                                                 @(entry.IsSuccess ? "OK" : "Failed")
                                             </span>

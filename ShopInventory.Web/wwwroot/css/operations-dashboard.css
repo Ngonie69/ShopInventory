@@ -1120,3 +1120,231 @@ a.opd-fig:hover {
         gap: var(--opd-s4);
     }
 }
+
+/* ── On a phone ────────────────────────────────────────────────────────────
+   The greeting, how the system is, then what is waiting, two to a line. The
+   shared pieces are in nocturne-mobile.css. */
+@media (max-width: 699.98px) {
+    .opd.nmb-page {
+        min-height: 0;
+    }
+
+    .opd .opd-hero {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 2px;
+    }
+
+    .opd .opd-hero-titles {
+        order: 1;
+    }
+
+    .opd .opd-date {
+        padding: 0;
+        border: 0;
+        background: none;
+        font-size: 13px;
+    }
+
+    .opd .opd-date svg,
+    .opd .opd-kicker {
+        display: none;
+    }
+
+    .opd .opd-head-meta {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .opd .opd-stamp {
+        font-size: 13px;
+    }
+
+    .opd .opd-health {
+        gap: 10px 12px;
+        padding: 14px;
+    }
+
+    .opd .opd-health-text {
+        flex: 1;
+    }
+
+    .opd .opd-health-state {
+        font-size: 17px;
+    }
+
+    .opd .opd-health-note {
+        font-size: 13px;
+    }
+
+    .opd .opd-health-rail {
+        gap: 12px;
+    }
+
+    .opd .opd-rail-item {
+        flex: 1 1 0;
+    }
+
+    .opd .opd-rail-label {
+        font-size: 12px;
+        font-weight: 400;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .opd .opd-section {
+        gap: 8px;
+    }
+
+    .opd .opd-band-label {
+        font-size: 14px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .opd .opd-link {
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+    .opd :is(.opd-calls, .opd-today) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .opd :is(.opd-call, .opd-fig) {
+        gap: 6px;
+        padding: 12px;
+    }
+
+    .opd :is(.opd-call-label, .opd-fig-label) {
+        font-size: 13px;
+        font-weight: 500;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .opd :is(.opd-call-mark, .opd-fig-mark) {
+        display: none;
+    }
+
+    .opd :is(.opd-call-value, .opd-fig-value) {
+        font-size: 26px;
+    }
+
+    .opd :is(.opd-call-what, .opd-fig-amount) {
+        font-size: 13px;
+        line-height: 1.4;
+    }
+
+    .opd .opd-fig-line {
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .opd :is(.opd-call-foot, .opd-fig-foot) {
+        padding-top: 4px;
+        border-top: 0;
+    }
+
+    .opd .opd-quiet-stack {
+        gap: 8px;
+    }
+
+    .opd .opd-quiet {
+        gap: 10px;
+        min-height: 52px;
+        padding: 8px 12px;
+    }
+
+    .opd .opd-quiet-label {
+        font-size: 13px;
+    }
+
+    .opd .opd-quiet :is(.opd-quiet-note, .opd-quiet-glyph) {
+        display: none;
+    }
+
+    .opd .opd-panels {
+        gap: 12px;
+    }
+
+    .opd .opd-panel {
+        gap: 0;
+        padding: 0;
+        overflow: hidden;
+    }
+
+    .opd .opd-panel-head {
+        flex-wrap: nowrap;
+        gap: 10px;
+        padding: 2px 14px;
+    }
+
+    .opd .opd-panel-note {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 13px;
+    }
+
+    .opd .opd-panel-title {
+        flex: none;
+    }
+
+    .opd .opd-seg {
+        align-self: stretch;
+        flex-wrap: nowrap;
+        margin: 0 14px 8px;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .opd .opd-seg .opd-seg-opt {
+        flex: 1 0 auto;
+        height: 44px;
+        font-size: 14px;
+    }
+
+    .opd .opd-scroll {
+        overflow: visible;
+    }
+
+    .opd table.nmb-list > tbody > tr > .opd-guide {
+        overflow-wrap: anywhere;
+    }
+
+    .opd table.nmb-list > tbody > tr > .opd-name {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .opd .opd-tag {
+        font-size: 12px;
+    }
+
+    .opd .opd-state {
+        padding: 20px 14px;
+        font-size: 14px;
+    }
+
+    .opd .opd-acts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .opd .opd-act {
+        gap: 10px;
+        min-height: 56px;
+        padding: 10px 12px;
+    }
+
+    .opd .opd-act-title {
+        font-size: 14px;
+    }
+
+    .opd .opd-act :is(.opd-act-note, .opd-act-chev) {
+        display: none;
+    }
+}

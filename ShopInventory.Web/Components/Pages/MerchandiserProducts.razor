@@ -7,7 +7,7 @@
    with /merchandiser-account — see that file's header. The `mp-` names are the
    ones this page already used; what changed is what they resolve to. *@
 
-<div class="mp-page">
+<div class="mp-page nmb-page">
 
     <div class="mp-header">
         <div class="mp-header-text">
@@ -43,7 +43,7 @@
     }
     else
     {
-        <div class="mp-figures">
+        <div class="mp-figures nmb-stats">
             <div class="mp-figure mch-fam-info">
                 <div class="mp-figure-value">@(productResponse?.TotalCount ?? 0)</div>
                 <div class="mp-figure-label">Assigned products</div>
@@ -57,10 +57,12 @@
         <section class="mp-panel">
             <div class="mp-panel-header">
                 <h2><i class="ph ph-package" aria-hidden="true"></i>Products for all merchandisers</h2>
-                <button type="button" class="mch-btn mch-btn-primary" @onclick="ShowAssignModal"
-                        disabled="@isLoadingProducts">
-                    <i class="ph ph-plus" aria-hidden="true"></i>Assign products
-                </button>
+                <div class="nmb-actionbar">
+                    <button type="button" class="mch-btn mch-btn-primary nmb-cta" @onclick="ShowAssignModal"
+                            disabled="@isLoadingProducts">
+                        <i class="ph ph-plus" aria-hidden="true"></i>Assign products
+                    </button>
+                </div>
             </div>
 
             <div class="mp-toolbar">
@@ -128,9 +130,11 @@
                     {
                         var isSelected = selectedProductCodes.Contains(product.ItemCode);
                         <div class="mp-row @(product.IsActive ? "" : "is-inactive")">
-                            <input type="checkbox" checked="@isSelected"
-                                   aria-label="@($"Select {product.ItemCode}")"
-                                   @onchange="(e) => ToggleProductSelection(product.ItemCode, (bool)(e.Value ?? false))" />
+                            <label class="mp-pick">
+                                <input type="checkbox" checked="@isSelected"
+                                       aria-label="@($"Select {product.ItemCode}")"
+                                       @onchange="(e) => ToggleProductSelection(product.ItemCode, (bool)(e.Value ?? false))" />
+                            </label>
                             <span class="mp-code">@product.ItemCode</span>
                             <span class="mp-name">@product.ItemName</span>
 
@@ -178,17 +182,17 @@
    header for why it carries the token block itself. *@
 @if (showAssignModal)
 {
-    <div class="mp-overlay" @onclick="CloseAssignModal">
-        <div class="mp-modal" role="dialog" aria-modal="true" aria-label="Assign products"
+    <div class="mp-overlay nmb-overlay" @onclick="CloseAssignModal">
+        <div class="mp-modal nmb-drawer" role="dialog" aria-modal="true" aria-label="Assign products"
              @onclick:stopPropagation="true">
-            <div class="mp-modal-header">
+            <div class="mp-modal-header nmb-drawer-head">
                 <h2>Assign products</h2>
                 <button type="button" class="mp-modal-close" aria-label="Close" @onclick="CloseAssignModal">
                     <i class="ph ph-x" aria-hidden="true"></i>
                 </button>
             </div>
 
-            <div class="mp-modal-body">
+            <div class="mp-modal-body nmb-drawer-body">
                 @if (isLoadingAssignProducts)
                 {
                     <div class="mp-state">
@@ -240,9 +244,9 @@
                 }
             </div>
 
-            <div class="mp-modal-footer">
+            <div class="mp-modal-footer nmb-drawer-foot">
                 <button type="button" class="mch-btn mch-btn-ghost" @onclick="CloseAssignModal">Cancel</button>
-                <button type="button" class="mch-btn mch-btn-primary" @onclick="AssignSelectedProducts"
+                <button type="button" class="mch-btn mch-btn-primary nmb-cta" @onclick="AssignSelectedProducts"
                         disabled="@(assignSelectedCodes.Count == 0 || isSaving)">
                     @if (isSaving)
                     {

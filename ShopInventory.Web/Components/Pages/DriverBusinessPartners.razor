@@ -18,11 +18,11 @@
    key and the "checked" a screen reader announces, none of which a button
    gives for free. *@
 
-<div class="dsa">
+<div class="dsa nmb-page nmb-titled">
 
-    <header class="dsa-head">
+    <header class="dsa-head nmb-head">
         <div class="dsa-head-inner">
-            <nav class="dsa-crumbs" aria-label="Breadcrumb">
+            <nav class="dsa-crumbs nmb-wide" aria-label="Breadcrumb">
                 <span>Field operations</span>
                 <span class="dsa-crumb-sep" aria-hidden="true">/</span>
                 <span class="dsa-crumb-now" aria-current="page">Driver shop access</span>
@@ -40,27 +40,28 @@
                     </svg>
                     <span>Data Sync</span>
                 </a>
-                <button type="button" class="dsa-btn dsa-btn-primary"
-                        disabled="@(isLoading || isSaving)" @onclick="SaveAsync">
-                    @if (isSaving)
-                    {
-                        <span class="dsa-spin" aria-hidden="true"></span>
-                        <span>Saving&#8230;</span>
-                    }
-                    else
-                    {
-                        <span>Save access</span>
-                    }
-                </button>
+                <div class="nmb-actionbar">
+                    <button type="button" class="dsa-btn dsa-btn-primary nmb-cta" disabled="@(isLoading || isSaving)" @onclick="SaveAsync">
+                        @if (isSaving)
+                        {
+                            <span class="dsa-spin" aria-hidden="true"></span>
+                            <span>Saving&#8230;</span>
+                        }
+                        else
+                        {
+                            <span>Save access</span>
+                        }
+                    </button>
+                </div>
             </div>
         </div>
     </header>
 
-    <div class="dsa-body">
+    <div class="dsa-body nmb-body">
 
-        <section class="dsa-hero">
+        <section class="dsa-hero nmb-name">
             <div>
-                <div class="dsa-kicker">Blanket scope</div>
+                <div class="dsa-kicker nmb-wide">Blanket scope</div>
                 <h1>Driver shop access</h1>
                 <p>
                     One business-partner allowlist for every driver account — not a per-driver assignment.
@@ -94,10 +95,18 @@
                 filtered.All(c => selectedCustomerCodes.Contains(c.CardCode ?? string.Empty));
             var shownSelected = FilteredSelectedCodes;
 
+            @* A phone shows one of the two lists at a time; a wider screen has room for both. *@
+            <div class="nmb-tabs" role="group" aria-label="Show">
+                <button type="button" aria-pressed="@(phoneShowsScope ? "false" : "true")"
+                        @onclick="() => phoneShowsScope = false">Business partners</button>
+                <button type="button" aria-pressed="@(phoneShowsScope ? "true" : "false")"
+                        @onclick="() => phoneShowsScope = true">In scope @selectedCustomerCodes.Count</button>
+            </div>
+
             <section class="dsa-grid">
 
                 <!-- ── The catalogue ──────────────────────────────────────── -->
-                <div class="dsa-panel dsa-panel-catalogue">
+                <div class="dsa-panel dsa-panel-catalogue @(phoneShowsScope ? "nmb-wide" : null)">
                     <div class="dsa-panel-head">
                         <div class="dsa-panel-title">
                             <h2>Business partners</h2>
@@ -172,7 +181,7 @@
                 </div>
 
                 <!-- ── What the drivers will see ──────────────────────────── -->
-                <div class="dsa-panel dsa-panel-scope">
+                <div class="dsa-panel dsa-panel-scope @(phoneShowsScope ? null : "nmb-wide")">
                     <div class="dsa-panel-head">
                         <div class="dsa-panel-title">
                             <h2>In scope</h2>
@@ -226,7 +235,8 @@
                         }
                     </div>
 
-                    <div class="dsa-panel-foot">
+                    @* A phone has the same button pinned to the bottom edge. *@
+                    <div class="dsa-panel-foot nmb-wide">
                         <span class="dsa-count">@shownSelected.Count shown</span>
                         <button type="button" class="dsa-btn dsa-btn-primary dsa-btn-lg"
                                 disabled="@isSaving" @onclick="SaveAsync">

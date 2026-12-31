@@ -11,7 +11,7 @@
    with /merchandiser-products — see that file's header. The `macc-` names are
    the ones this page already used; what changed is what they resolve to. *@
 
-<div class="macc-page">
+<div class="macc-page nmb-page">
 
     <div class="macc-header">
         <div class="macc-header-text">
@@ -32,7 +32,17 @@
     }
     else
     {
-        <EditForm EditContext="@createEditContext" OnValidSubmit="CreateAccountAsync">
+        @* A phone shows the accounts or the form for a new one; a wider screen has both. *@
+        <div class="nmb-tabs" role="group" aria-label="Show">
+            <button type="button" aria-pressed="@(phoneShowsForm ? "false" : "true")"
+                    @onclick="() => phoneShowsForm = false">Accounts @merchandisers.Count</button>
+            <button type="button" aria-pressed="@(phoneShowsForm ? "true" : "false")"
+                    @onclick="() => phoneShowsForm = true">New account</button>
+        </div>
+
+        <EditForm EditContext="@createEditContext" OnValidSubmit="CreateAccountAsync"
+                  OnInvalidSubmit="() => createRefused = true"
+                  class="@(phoneShowsForm ? null : "nmb-wide")">
             <DataAnnotationsValidator />
 
             <div class="macc-grid">
@@ -148,22 +158,31 @@
             </div>
 
             <div class="macc-actions">
-                <button type="submit" class="mch-btn mch-btn-primary" disabled="@isCreating">
-                    @if (isCreating)
+                <div class="nmb-actionbar">
+                    @* Pinned on a phone, where what stopped it can be a long way up the page. *@
+                    @if (createRefused && createEditContext.GetValidationMessages().Count() is > 0 and var toPutRight)
                     {
-                        <span class="mch-spinner"></span>
-                        <span>Creating&hellip;</span>
+                        <span class="macc-refused nmb-only" role="alert">
+                            Not created yet: @toPutRight @(toPutRight == 1 ? "detail" : "details") above to put right.
+                        </span>
                     }
-                    else
-                    {
-                        <i class="ph ph-user-plus" aria-hidden="true"></i>
-                        <span>Create merchandiser account</span>
-                    }
-                </button>
+                    <button type="submit" class="mch-btn mch-btn-primary nmb-cta" disabled="@isCreating">
+                        @if (isCreating)
+                        {
+                            <span class="mch-spinner"></span>
+                            <span>Creating&hellip;</span>
+                        }
+                        else
+                        {
+                            <i class="ph ph-user-plus" aria-hidden="true"></i>
+                            <span>Create merchandiser account</span>
+                        }
+                    </button>
+                </div>
             </div>
         </EditForm>
 
-        <section class="macc-section">
+        <section class="macc-section @(phoneShowsForm ? "nmb-wide" : null)">
             <div class="macc-section-head">
                 <h2>
                     <i class="ph ph-users" aria-hidden="true"></i>Existing accounts
@@ -364,7 +383,7 @@
                 <div class="macc-empty">
                     <i class="ph ph-users-three" aria-hidden="true"></i>
                     <h3>No merchandiser accounts found</h3>
-                    <p>Try a different search, or create the first account above.</p>
+                    <p>Try a different search, or create the first account<span class="nmb-wide"> above</span>.</p>
                 </div>
             }
         </section>

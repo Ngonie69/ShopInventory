@@ -38,6 +38,12 @@ public partial class CreateMerchandiserAccount : ComponentBase, IDisposable
     private bool isCreating;
     private bool isUpdating;
 
+    // Whether a phone is showing the form for a new account rather than the list.
+    private bool phoneShowsForm;
+
+    // Set when a new account was sent with details missing or wrong.
+    private bool createRefused;
+
     private IEnumerable<BusinessPartnerDto> filteredCreateCustomers => FilterCustomers(createCustomerSearchTerm);
 
     private IEnumerable<BusinessPartnerDto> filteredEditCustomers => FilterCustomers(editCustomerSearchTerm, editingAssignedCustomerCodes);
@@ -113,6 +119,7 @@ public partial class CreateMerchandiserAccount : ComponentBase, IDisposable
 
             Snackbar.Add($"Merchandiser account {result.Value} created successfully.", Severity.Success);
             ResetCreateForm();
+            phoneShowsForm = false;
             await LoadViewAsync();
         }
         finally
@@ -124,6 +131,7 @@ public partial class CreateMerchandiserAccount : ComponentBase, IDisposable
     private void ResetCreateForm()
     {
         createForm = new CreateMerchandiserAccountFormModel();
+        createRefused = false;
         selectedWarehouseCode = string.Empty;
         createCustomerSearchTerm = string.Empty;
         createEditContext = new EditContext(createForm);

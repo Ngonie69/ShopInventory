@@ -14,7 +14,7 @@
    delivery-proof panel follows the range control rather than being pinned to
    30 days, so the one control drives the whole page. *@
 
-<div class="srd">
+<div class="srd nmb-page">
 
     <header>
         <div class="srd-shell">
@@ -36,12 +36,15 @@
                         </button>
                     }
                 </div>
-                <a class="srd-btn srd-btn-quiet" href="/mobile-drafts">
+                @* The first of the queues below goes there too, so a phone has it once. *@
+                <a class="srd-btn srd-btn-quiet nmb-wide" href="/mobile-drafts">
                     <i class="ph ph-device-mobile" aria-hidden="true"></i>Retail orders
                 </a>
-                <a class="srd-btn srd-btn-primary" href="/sales-orders/create">
-                    <i class="ph ph-plus" aria-hidden="true"></i>Create sale order
-                </a>
+                <div class="nmb-actionbar">
+                    <a class="srd-btn srd-btn-primary nmb-cta" href="/sales-orders/create">
+                        <i class="ph ph-plus" aria-hidden="true"></i>Create sale order
+                    </a>
+                </div>
             </div>
         </div>
         <div class="srd-rule"></div>
@@ -59,7 +62,7 @@
 
         @* Figures read "—" until their numbers are in, rather than showing
            zeroes that are about to jump. *@
-        <section class="srd-kpis" aria-label="Today's figures">
+        <section class="srd-kpis nmb-stats" aria-label="Today's figures">
             <div class="srd-kpi">
                 <div class="srd-kpi-top">
                     <span class="srd-kpi-label">Orders today</span>
