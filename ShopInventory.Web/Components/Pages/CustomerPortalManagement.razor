@@ -25,21 +25,21 @@
    live search, per-status counts and sortable columns — each of which would
    otherwise be a server round trip. *@
 
-<div class="cpa">
+<div class="cpa nmb-page">
     <div class="cpa-body">
 
         <section class="cpa-hero">
             <div class="cpa-hero-text">
-                <div class="cpa-crumbs">
+                <div class="cpa-crumbs nmb-wide">
                     <span>Administration</span><span aria-hidden="true">/</span><span>Portal management</span>
                 </div>
                 <h1>Customer portal accounts</h1>
-                <p>Who can sign in to the customer portal, and what they can see there.</p>
+                <p class="nmb-wide">Who can sign in to the customer portal, and what they can see there.</p>
             </div>
             <div class="cpa-hero-actions">
                 @if (lastSyncedAt.HasValue)
                 {
-                    <span class="cpa-synced">Loaded @lastSyncedAt.Value.ToString("d MMM yyyy, HH:mm")</span>
+                    <span class="cpa-synced nmb-wide">Loaded @lastSyncedAt.Value.ToString("d MMM yyyy, HH:mm")</span>
                 }
                 <button type="button" class="cpa-btn cpa-btn-quiet" disabled="@isLoading" @onclick="Refresh">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
@@ -51,13 +51,15 @@
                     </svg>
                     Refresh
                 </button>
-                <button type="button" class="cpa-btn cpa-btn-primary" @onclick="OpenCreateDialog">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                         stroke-linecap="round" aria-hidden="true">
-                        <path d="M12 5v14M5 12h14"></path>
-                    </svg>
-                    Add account
-                </button>
+                <div class="nmb-actionbar">
+                    <button type="button" class="cpa-btn cpa-btn-primary nmb-cta" @onclick="OpenCreateDialog">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                             stroke-linecap="round" aria-hidden="true">
+                            <path d="M12 5v14M5 12h14"></path>
+                        </svg>
+                        Add account
+                    </button>
+                </div>
             </div>
         </section>
 
@@ -130,7 +132,7 @@
             var rows = Filtered;
 
             <section class="cpa-summary">
-                <div class="cpa-sum-lead">
+                <div class="cpa-sum-lead nmb-wide">
                     <div class="cpa-sum-headline">
                         <div class="cpa-sum-total">@TotalCount</div>
                         <div class="cpa-sum-of">@ActiveCount of @TotalCount active</div>
@@ -177,11 +179,11 @@
                                    placeholder="Card code, customer or email"
                                    @bind="searchTerm" @bind:event="oninput" />
                         </label>
-                        <div class="cpa-seg" role="group" aria-label="Account status">
+                        <div class="cpa-seg nmb-chips" role="group" aria-label="Account status">
                             @foreach (var (value, label) in StatusFilters)
                             {
                                 <button type="button" class="cpa-seg-opt @(statusFilter == value ? "cpa-seg-on" : "")"
-                                        aria-pressed="@(statusFilter == value)" @onclick="() => SetStatusFilter(value)">
+                                        aria-pressed="@(statusFilter == value ? "true" : "false")" @onclick="() => SetStatusFilter(value)">
                                     @label
                                     @if (value != FilterAll)
                                     {
@@ -201,7 +203,7 @@
                     else
                     {
                         <div class="cpa-scroll">
-                            <table class="cpa-table">
+                            <table class="cpa-table nmb-list">
                                 <thead>
                                     <tr>
                                         <th scope="col">
@@ -239,7 +241,7 @@
                                         var isOn = account.Id == selectedId;
 
                                         <tr class="@(isOn ? "cpa-row-on" : "")" @onclick="() => SelectAccount(account)">
-                                            <td>
+                                            <td class="nmb-title">
                                                 <div class="cpa-account">
                                                     <span class="cpa-avatar" aria-hidden="true">@Initials(account.CardName)</span>
                                                     <span class="cpa-account-text">
@@ -248,7 +250,7 @@
                                                     </span>
                                                 </div>
                                             </td>
-                                            <td class="cpa-td-nowrap">
+                                            <td class="cpa-td-nowrap nmb-ref">
                                                 <span class="cpa-codes">
                                                     <span class="cpa-code">@account.CardCode</span>
                                                     @foreach (var linked in account.LinkedAccounts
@@ -267,12 +269,12 @@
                                                 </span>
                                                 <span class="cpa-type">@StructureLabel(account)</span>
                                             </td>
-                                            <td>
+                                            <td class="nmb-state">
                                                 <span class="cpa-status cpa-status-@status">
                                                     <span class="cpa-dot" aria-hidden="true"></span>@StatusLabel(status)
                                                 </span>
                                             </td>
-                                            <td>
+                                            <td class="cpa-cell-access">
                                                 <span class="cpa-rl">Access</span>
                                                 <span class="cpa-access">
                                                     <span class="cpa-chip @(account.ReceiveStatements ? "cpa-chip-on" : "")">
@@ -283,12 +285,14 @@
                                                     </span>
                                                 </span>
                                             </td>
-                                            <td class="cpa-td-nowrap">
+                                            <td class="cpa-td-nowrap nmb-when">
                                                 <span class="cpa-rl">Last login</span>
                                                 <span class="cpa-when">@When(account.LastLoginAt)</span>
                                                 <span class="cpa-when-sub">Created @Day(account.CreatedAt)</span>
                                             </td>
                                             <td class="cpa-td-right">
+                                                @* The row opens on a click anywhere; this is the same for a finger or a keyboard on a phone. *@
+                                                <button type="button" class="nmb-only nmb-cover" aria-label="Open @account.CardName"></button>
                                                 <span class="cpa-chevron" aria-hidden="true">&#8250;</span>
                                             </td>
                                         </tr>
@@ -315,7 +319,7 @@
                     </div>
                 </section>
 
-                <aside class="cpa-side" aria-label="Account detail">
+                <aside class="cpa-side nmb-side @(phoneDetail ? "is-open" : null)" aria-label="Account detail">
                     @* `is not { } selected` rather than a plain local: the
                        designation is definitely assigned wherever the pattern
                        matched — the else branch — so the detail block's
@@ -339,6 +343,22 @@
                     else
                     {
                         var status = StatusOf(selected);
+
+                        @* A phone opens this over the list, by the account's row. *@
+                        <div class="nmb-side-head nmb-only">
+                            <button type="button" aria-label="Back to the accounts" @onclick="() => phoneDetail = false">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+                            </button>
+                            <span role="heading" aria-level="2">Account</span>
+                        </div>
+
+                        @* The page's own message is underneath this on a phone. *@
+                        @if (PhoneDetailMessage is { } outcome)
+                        {
+                            <div class="cpa-msg @(successMessage is null ? "cpa-msg-bad" : "cpa-msg-good") cpa-side-msg nmb-only" role="status">
+                                <span class="cpa-msg-text">@outcome</span>
+                            </div>
+                        }
 
                         <div class="cpa-side-head">
                             <div class="cpa-side-id">
@@ -488,7 +508,7 @@
 
 @if (showFormDialog)
 {
-    <div class="cpa-overlay">
+    <div class="cpa-overlay nmb-overlay">
         <div class="cpa-scrim" @onclick="CloseFormDialog"></div>
         <div class="cpa-modal">
             <div class="cpa-dialog cpa-dialog-lg" role="dialog" aria-modal="true" aria-label="Portal account">
@@ -673,7 +693,7 @@
 {
     var account = Selected;
 
-    <div class="cpa-overlay">
+    <div class="cpa-overlay nmb-overlay">
         <div class="cpa-scrim" @onclick="() => showResetDialog = false"></div>
         <div class="cpa-modal">
             <div class="cpa-dialog" role="dialog" aria-modal="true" aria-label="Reset password">
@@ -743,7 +763,7 @@
 {
     var account = Selected;
 
-    <div class="cpa-overlay">
+    <div class="cpa-overlay nmb-overlay">
         <div class="cpa-scrim" @onclick="() => showDeleteDialog = false"></div>
         <div class="cpa-modal">
             <div class="cpa-dialog" role="dialog" aria-modal="true" aria-label="Delete portal account">
@@ -789,7 +809,7 @@
 {
     var account = Selected;
 
-    <div class="cpa-overlay">
+    <div class="cpa-overlay nmb-overlay">
         <div class="cpa-scrim" @onclick="() => showActivityDialog = false"></div>
         <div class="cpa-modal">
             <div class="cpa-dialog cpa-dialog-lg" role="dialog" aria-modal="true" aria-label="Account activity">
@@ -821,7 +841,7 @@
                     else
                     {
                         <div class="cpa-mini-wrap">
-                            <table class="cpa-mini">
+                            <table class="cpa-mini nmb-list">
                                 <thead>
                                     <tr>
                                         <th scope="col">When</th>
@@ -834,14 +854,14 @@
                                     @foreach (var entry in activity)
                                     {
                                         <tr>
-                                            <td class="cpa-fact-num">@When(entry.Timestamp)</td>
-                                            <td>@entry.Action</td>
-                                            <td>
+                                            <td class="cpa-fact-num nmb-ref">@When(entry.Timestamp)</td>
+                                            <td class="nmb-title">@entry.Action</td>
+                                            <td class="nmb-figure">
                                                 <span class="cpa-chip @(entry.Success ? "cpa-chip-on" : "")">
                                                     @(entry.Success ? "OK" : Dash(entry.FailureReason))
                                                 </span>
                                             </td>
-                                            <td class="cpa-fact-num">@Dash(entry.IpAddress)</td>
+                                            <td class="cpa-fact-num nmb-when">@Dash(entry.IpAddress)</td>
                                         </tr>
                                     }
                                 </tbody>
@@ -864,7 +884,7 @@
 {
     var account = Selected;
 
-    <div class="cpa-overlay">
+    <div class="cpa-overlay nmb-overlay">
         <div class="cpa-scrim" @onclick="CloseLinkedDialog"></div>
         <div class="cpa-modal">
             <div class="cpa-dialog cpa-dialog-xl" role="dialog" aria-modal="true" aria-label="Linked accounts">
@@ -907,7 +927,7 @@
                     @if (linkedAccounts is { Count: > 0 })
                     {
                         <div class="cpa-mini-wrap">
-                            <table class="cpa-mini">
+                            <table class="cpa-mini cpa-mini-linked nmb-list nmb-figures">
                                 <thead>
                                     <tr>
                                         <th scope="col">Card code</th>
@@ -924,16 +944,16 @@
                                     @foreach (var linked in linkedAccounts)
                                     {
                                         <tr>
-                                            <td><span class="cpa-code">@linked.CardCode</span></td>
-                                            <td>@linked.CardName</td>
-                                            <td>
+                                            <td class="nmb-ref"><span class="cpa-code">@linked.CardCode</span></td>
+                                            <td class="nmb-title">@linked.CardName</td>
+                                            <td class="nmb-kv" data-label="Type">
                                                 <span class="cpa-chip @(linked.AccountType == "Main" ? "cpa-chip-on" : "")">
                                                     @linked.AccountType
                                                 </span>
                                             </td>
-                                            <td>@Dash(linked.Currency)</td>
-                                            <td>@Dash(linked.ParentCardCode)</td>
-                                            <td>
+                                            <td class="nmb-kv" data-label="Currency">@Dash(linked.Currency)</td>
+                                            <td class="nmb-kv" data-label="Parent">@Dash(linked.ParentCardCode)</td>
+                                            <td class="nmb-state">
                                                 <span class="cpa-access">
                                                     @foreach (var transaction in linked.AllowedTransactions)
                                                     {
@@ -941,8 +961,8 @@
                                                     }
                                                 </span>
                                             </td>
-                                            <td>@Dash(linked.Description)</td>
-                                            <td class="cpa-td-right">
+                                            <td class="nmb-state">@Dash(linked.Description)</td>
+                                            <td class="cpa-td-right cpa-cell-do">
                                                 <button type="button" class="cpa-icon-btn" disabled="@isSaving"
                                                         title="Remove @linked.CardCode"
                                                         aria-label="Remove @linked.CardCode"

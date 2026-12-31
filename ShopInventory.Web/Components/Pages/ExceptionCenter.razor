@@ -9,17 +9,17 @@
    carries a light one built from the shell's palette, so the page follows the app's
    light/dark toggle — same arrangement as /settings and /invoices/create. *@
 
-<div class="exc">
+<div class="exc nmb-page nmb-plain">
 
     <!-- ── Header ─────────────────────────────────────────────────────── -->
-    <header class="exc-header">
+    <header class="exc-header nmb-head">
         <div class="exc-header-inner">
             <div class="exc-header-title">
                 <div class="exc-header-title-row">
                     <i class="ph ph-siren"></i>
                     <h1>Exception Center</h1>
                 </div>
-                <p>What is stuck across SAP posting, fiscalization, mobile sync and payments — grouped by cause, priced by impact</p>
+                <p class="nmb-wide">What is stuck across SAP posting, fiscalization, mobile sync and payments — grouped by cause, priced by impact</p>
             </div>
             <div class="exc-header-actions">
                 @if (dashboard is not null)
@@ -58,7 +58,7 @@
     }
     else
     {
-        <div class="exc-body">
+        <div class="exc-body nmb-body">
 
             <SystemHealthBanner ShowDetailsButton="false" />
 
@@ -227,10 +227,18 @@
             }
             else
             {
-                <div class="exc-split">
+                @* A phone shows the queue, the causes or the figures; a wider screen has room for all three. *@
+                <div class="nmb-tabs" role="group" aria-label="Show">
+                    @foreach (var (key, name) in PhoneViews)
+                    {
+                        <button type="button" aria-pressed="@(phoneView == key ? "true" : "false")" @onclick="() => phoneView = key">@name</button>
+                    }
+                </div>
+
+                <div class="exc-split @(phoneView == "queue" ? "nmb-wide" : null)">
 
                     <!-- ── Root causes ────────────────────────────────── -->
-                    <section class="exc-card">
+                    <section class="exc-card @(phoneView == "causes" ? null : "nmb-wide")">
                         <div class="exc-card-head">
                             <span class="exc-card-icon exc-card-icon-danger"><i class="ph ph-git-fork"></i></span>
                             <div class="exc-card-text">
@@ -320,7 +328,7 @@
                         </div>
                     </section>
 
-                    <div>
+                    <div class="@(phoneView == "figures" ? null : "nmb-wide")">
                         <!-- ── Arrivals & aging ───────────────────────── -->
                         <section class="exc-card">
                             <div class="exc-card-head">
@@ -441,7 +449,7 @@
                 </div>
 
                 <!-- ── Work queue ─────────────────────────────────────── -->
-                <section class="exc-card">
+                <section class="exc-card exc-queue @(phoneView == "queue" ? null : "nmb-wide")">
                     <div class="exc-card-head">
                         <span class="exc-card-icon"><i class="ph ph-list-checks"></i></span>
                         <div class="exc-card-text">
@@ -462,44 +470,57 @@
                     </div>
 
                     <div class="exc-filters">
-                        <button type="button" class="exc-preset @(preset == PresetNeedsHuman ? "exc-preset-on" : null)"
-                                @onclick="() => SetPreset(PresetNeedsHuman)">
-                            Needs a human <span class="exc-preset-count">@PresetCount(PresetNeedsHuman)</span>
-                        </button>
-                        <button type="button" class="exc-preset @(preset == PresetStalled ? "exc-preset-on" : null)"
-                                @onclick="() => SetPreset(PresetStalled)">
-                            Stalled <span class="exc-preset-count">@PresetCount(PresetStalled)</span>
-                        </button>
-                        <button type="button" class="exc-preset @(preset == PresetRetrying ? "exc-preset-on" : null)"
-                                @onclick="() => SetPreset(PresetRetrying)">
-                            Self-healing <span class="exc-preset-count">@PresetCount(PresetRetrying)</span>
-                        </button>
-                        <button type="button" class="exc-preset @(preset == PresetMine ? "exc-preset-on" : null)"
-                                @onclick="() => SetPreset(PresetMine)">
-                            Mine <span class="exc-preset-count">@PresetCount(PresetMine)</span>
-                        </button>
-                        <button type="button" class="exc-preset @(preset == PresetUnassigned ? "exc-preset-on" : null)"
-                                @onclick="() => SetPreset(PresetUnassigned)">
-                            Unassigned <span class="exc-preset-count">@PresetCount(PresetUnassigned)</span>
-                        </button>
-                        <button type="button" class="exc-preset @(preset == PresetAll ? "exc-preset-on" : null)"
-                                @onclick="() => SetPreset(PresetAll)">
-                            Everything <span class="exc-preset-count">@PresetCount(PresetAll)</span>
-                        </button>
+                        <div class="exc-presets nmb-chips" role="group" aria-label="Which items">
+                            <button type="button" class="exc-preset @(preset == PresetNeedsHuman ? "exc-preset-on" : null)" aria-pressed="@(preset == PresetNeedsHuman ? "true" : "false")"
+                                    @onclick="() => SetPreset(PresetNeedsHuman)">
+                                Needs a human <span class="exc-preset-count">@PresetCount(PresetNeedsHuman)</span>
+                            </button>
+                            <button type="button" class="exc-preset @(preset == PresetStalled ? "exc-preset-on" : null)" aria-pressed="@(preset == PresetStalled ? "true" : "false")"
+                                    @onclick="() => SetPreset(PresetStalled)">
+                                Stalled <span class="exc-preset-count">@PresetCount(PresetStalled)</span>
+                            </button>
+                            <button type="button" class="exc-preset @(preset == PresetRetrying ? "exc-preset-on" : null)" aria-pressed="@(preset == PresetRetrying ? "true" : "false")"
+                                    @onclick="() => SetPreset(PresetRetrying)">
+                                Self-healing <span class="exc-preset-count">@PresetCount(PresetRetrying)</span>
+                            </button>
+                            <button type="button" class="exc-preset @(preset == PresetMine ? "exc-preset-on" : null)" aria-pressed="@(preset == PresetMine ? "true" : "false")"
+                                    @onclick="() => SetPreset(PresetMine)">
+                                Mine <span class="exc-preset-count">@PresetCount(PresetMine)</span>
+                            </button>
+                            <button type="button" class="exc-preset @(preset == PresetUnassigned ? "exc-preset-on" : null)" aria-pressed="@(preset == PresetUnassigned ? "true" : "false")"
+                                    @onclick="() => SetPreset(PresetUnassigned)">
+                                Unassigned <span class="exc-preset-count">@PresetCount(PresetUnassigned)</span>
+                            </button>
+                            <button type="button" class="exc-preset @(preset == PresetAll ? "exc-preset-on" : null)" aria-pressed="@(preset == PresetAll ? "true" : "false")"
+                                    @onclick="() => SetPreset(PresetAll)">
+                                Everything <span class="exc-preset-count">@PresetCount(PresetAll)</span>
+                            </button>
+                        </div>
 
                         <span class="exc-filter-spacer"></span>
 
-                        <div class="exc-search">
-                            <i class="ph ph-magnifying-glass"></i>
-                            <input type="text" class="exc-input" @bind="searchText" @bind:event="oninput"
-                                   placeholder="Reference, customer, error…" />
-                        </div>
-                        <NocturneSelect Options="SourceFilterOptions" @bind-Value="selectedSource"
-                                        Caption="Filter by pipeline" AriaLabel="Filter by pipeline" />
-                        <NocturneSelect Options="FamilyFilterOptions" @bind-Value="selectedFamily"
-                                        Caption="Filter by cause type" AriaLabel="Filter by cause type" />
-                        <NocturneSelect Options="SortSelectOptions" @bind-Value="sortOrder"
-                                        Icon="ph ph-sort-ascending" Caption="Sort by" AriaLabel="Sort order" />
+                        <NocturneFilterSheet Title="Filter the queue" ApplyText="Show the queue" ActiveCount="ActiveSheetFilters" OnClear="ClearSheetFilters">
+                            <Lead>
+                                <label class="nfs-search">
+                                    <span class="visually-hidden">Find in the queue</span>
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+                                    <input type="search" class="nfs-search-input" autocomplete="off" placeholder="Find an item" @bind="searchText" @bind:event="oninput" />
+                                </label>
+                            </Lead>
+                            <ChildContent>
+                                <div class="exc-search nmb-wide">
+                                    <i class="ph ph-magnifying-glass"></i>
+                                    <input type="text" class="exc-input" @bind="searchText" @bind:event="oninput"
+                                           placeholder="Reference, customer, error…" />
+                                </div>
+                                <NocturneSelect Options="SourceFilterOptions" @bind-Value="selectedSource"
+                                                Caption="Filter by pipeline" AriaLabel="Filter by pipeline" />
+                                <NocturneSelect Options="FamilyFilterOptions" @bind-Value="selectedFamily"
+                                                Caption="Filter by cause type" AriaLabel="Filter by cause type" />
+                                <NocturneSelect Options="SortSelectOptions" @bind-Value="sortOrder"
+                                                Icon="ph ph-sort-ascending" Caption="Sort by" AriaLabel="Sort order" />
+                            </ChildContent>
+                        </NocturneFilterSheet>
                     </div>
 
                     @if (!string.IsNullOrWhiteSpace(focusedCluster))
@@ -523,7 +544,7 @@
                     else
                     {
                         <div class="exc-table-wrap">
-                            <table class="exc-table">
+                            <table class="exc-table nmb-list">
                                 <thead>
                                     <tr>
                                         <th>Document</th>
@@ -543,10 +564,12 @@
                                         var occurred = item.OccurredAtUtc ?? item.CreatedAtUtc;
 
                                         <tr class="@(isOpen ? "exc-row-open" : null)">
-                                            <td>
+                                            <td class="nmb-title">
                                                 <div class="exc-cell-main">
                                                     <span class="exc-ref">
-                                                        <button type="button" class="exc-ref-open" @onclick="() => ToggleRow(item)"
+                                                        <button type="button" class="exc-ref-open" aria-expanded="@(isOpen ? "true" : "false")"
+                                                                aria-label="@(isOpen ? $"Hide detail of {item.Reference}" : $"Show detail of {item.Reference}")"
+                                                                @onclick="() => ToggleRow(item)"
                                                                 title="@(isOpen ? "Hide detail" : "Show detail")">
                                                             <i class="ph @(isOpen ? "ph-caret-down" : "ph-caret-right")"></i>
                                                         </button>
@@ -565,7 +588,7 @@
                                                     }
                                                 </div>
                                             </td>
-                                            <td>
+                                            <td class="nmb-ref">
                                                 <button type="button" class="exc-cause-link @FamilyClass(item.Family)"
                                                         @onclick="() => FocusCluster(item.ClusterSignature)"
                                                         title="Filter the queue to this cause">
@@ -573,7 +596,7 @@
                                                     <span>@item.RootCause</span>
                                                 </button>
                                             </td>
-                                            <td>
+                                            <td class="nmb-state">
                                                 <span class="exc-badge @TriageBadgeClass(item.Triage)">
                                                     <i class="@TriageIcon(item.Triage)"></i>@TriageLabel(item.Triage)
                                                 </span>
@@ -584,7 +607,7 @@
                                                     </div>
                                                 }
                                             </td>
-                                            <td>
+                                            <td class="nmb-note">
                                                 @if (item.MaxRetries > 0)
                                                 {
                                                     var exhausted = item.RetryCount >= item.MaxRetries;
@@ -609,11 +632,11 @@
                                                     <span class="exc-attempts-text">no auto retry</span>
                                                 }
                                             </td>
-                                            <td>
+                                            <td class="nmb-when">
                                                 <span class="exc-age @AgeClass(occurred)">@FormatAge(occurred)</span>
                                                 <div class="exc-sub">@FormatDateTime(occurred)</div>
                                             </td>
-                                            <td class="exc-right">
+                                            <td class="exc-right nmb-figure">
                                                 @if (item.Amount.HasValue && item.Amount.Value != 0)
                                                 {
                                                     <span class="exc-money">@FormatMoney(item.Amount.Value, item.Currency)</span>
@@ -627,7 +650,7 @@
                                                     <span class="exc-sub">—</span>
                                                 }
                                             </td>
-                                            <td class="exc-right">
+                                            <td class="exc-right exc-cell-do">
                                                 <div class="exc-actions">
                                                     @if (canWork && !item.IsAcknowledged)
                                                     {

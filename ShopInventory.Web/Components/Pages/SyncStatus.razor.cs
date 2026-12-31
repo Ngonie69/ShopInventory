@@ -55,6 +55,11 @@ public partial class SyncStatus : IDisposable
 
     private const int TopEndpointCount = 8;
 
+    /// <summary>The parts of the page a phone shows one at a time. A wider screen always shows them all.</summary>
+    private static readonly (string Key, string Name)[] PhoneViews =
+        [("link", "Link"), ("caches", "Caches"), ("queue", "Queue"), ("log", "Log")];
+    private string phoneView = "link";
+
     private bool isRefreshing;
     private bool isTesting;
     private bool isProcessing;

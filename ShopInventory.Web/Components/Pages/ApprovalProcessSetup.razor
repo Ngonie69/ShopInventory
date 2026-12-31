@@ -21,9 +21,9 @@
    space key and the "checked" a screen reader announces, none of which a
    button gives for free. The Active switch is the same trick. *@
 
-<div class="apr">
+<div class="apr nmb-page nmb-titled nmb-plain">
 
-    <header class="apr-head">
+    <header class="apr-head nmb-head">
         <div class="apr-head-inner">
             <nav class="apr-crumbs" aria-label="Breadcrumb">
                 <span>Administration</span>
@@ -54,9 +54,9 @@
         </div>
     </header>
 
-    <div class="apr-body">
+    <div class="apr-body nmb-body">
 
-        <section class="apr-hero">
+        <section class="apr-hero nmb-name">
             <div class="apr-kicker">Workflow</div>
             <h1>Approval process</h1>
             <p>
@@ -96,11 +96,11 @@
 
         <div class="apr-tabs" role="tablist">
             <button type="button" role="tab" class="apr-tab @(OnStages ? "apr-tab-on" : "")"
-                    aria-selected="@OnStages" @onclick="() => SwitchTab(StagesTab)">
+                    aria-selected="@(OnStages ? "true" : "false")" @onclick="() => SwitchTab(StagesTab)">
                 Approval stages
             </button>
             <button type="button" role="tab" class="apr-tab @(OnStages ? "" : "apr-tab-on")"
-                    aria-selected="@(!OnStages)" @onclick="() => SwitchTab(TemplatesTab)">
+                    aria-selected="@(OnStages ? "false" : "true")" @onclick="() => SwitchTab(TemplatesTab)">
                 Approval templates
             </button>
         </div>
@@ -118,13 +118,15 @@
 
                 <!-- ── The stages ─────────────────────────────────────────── -->
                 <div class="apr-rail">
-                    <button type="button" class="apr-btn apr-btn-primary apr-btn-block" @onclick="NewStage">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                             stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-                            <path d="M12 5v14M5 12h14"></path>
-                        </svg>
-                        <span>New stage</span>
-                    </button>
+                    <div class="nmb-actionbar">
+                        <button type="button" class="apr-btn apr-btn-primary apr-btn-block nmb-cta" @onclick="NewStage">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                 stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                                <path d="M12 5v14M5 12h14"></path>
+                            </svg>
+                            <span>New stage</span>
+                        </button>
+                    </div>
                     @if (stages.Count == 0)
                     {
                         <p class="apr-rail-empty">
@@ -147,9 +149,16 @@
                 </div>
 
                 <!-- ── The stage editor ───────────────────────────────────── -->
-                <div class="apr-panel">
+                <div class="apr-panel nmb-side @(phoneEditing ? "is-open" : null)">
+                    @* A phone opens this over the list, by a stage or by New stage. *@
+                    <div class="nmb-side-head nmb-only">
+                        <button type="button" aria-label="Back to the approval stages" disabled="@isSaving" @onclick="CancelStage">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+                        </button>
+                        <span role="heading" aria-level="2">@(editingStage.Id == Guid.Empty ? "New stage" : "Edit stage")</span>
+                    </div>
 
-                    <div class="apr-panel-head">
+                    <div class="apr-panel-head nmb-wide">
                         <h2>@(editingStage.Id == Guid.Empty ? "Create approval stage" : "Edit approval stage")</h2>
                         <p>Who signs off, and how many approvals or rejections settle the request.</p>
                     </div>
@@ -187,7 +196,7 @@
                             @foreach (var role in availableRoles)
                             {
                                 var picked = editingStage.AuthorizerRoles.Contains(role);
-                                <label class="apr-choice @(picked ? "apr-choice-on" : "")">
+                                <label class="apr-choice @(picked ? "apr-choice-on" : "") @(FriendlyRole(role).Length > 17 ? "apr-choice-long" : "")">
                                     <input type="checkbox" class="apr-choice-check" checked="@picked"
                                            @onchange="e => Toggle(editingStage.AuthorizerRoles, role, e.Value as bool? == true)" />
                                     <span class="apr-box @(picked ? "apr-box-on" : "")" aria-hidden="true">@Tick</span>
@@ -301,6 +310,11 @@
                     }
 
                     <div class="apr-foot">
+                        @if (isError && !string.IsNullOrWhiteSpace(message))
+                        {
+                            @* The page's own notice is behind this panel on a phone. *@
+                            <p class="apr-foot-error nmb-only" role="alert">@message</p>
+                        }
                         <label class="apr-switch">
                             <input type="checkbox" class="apr-switch-check" @bind="editingStage.IsActive" />
                             <span class="apr-track @(editingStage.IsActive ? "apr-track-on" : "")" aria-hidden="true">
@@ -322,8 +336,7 @@
                                     @onclick="CancelStage">
                                 Cancel
                             </button>
-                            <button type="button" class="apr-btn apr-btn-primary apr-btn-lg" disabled="@isSaving"
-                                    @onclick="SaveStageAsync">
+                            <button type="button" class="apr-btn apr-btn-primary apr-btn-lg nmb-cta" disabled="@isSaving" @onclick="SaveStageAsync">
                                 @if (isSaving)
                                 {
                                     <span class="apr-spin" aria-hidden="true"></span>
@@ -346,13 +359,15 @@
 
                 <!-- ── The templates ──────────────────────────────────────── -->
                 <div class="apr-rail">
-                    <button type="button" class="apr-btn apr-btn-primary apr-btn-block" @onclick="NewTemplate">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                             stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-                            <path d="M12 5v14M5 12h14"></path>
-                        </svg>
-                        <span>New template</span>
-                    </button>
+                    <div class="nmb-actionbar">
+                        <button type="button" class="apr-btn apr-btn-primary apr-btn-block nmb-cta" @onclick="NewTemplate">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                 stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                                <path d="M12 5v14M5 12h14"></path>
+                            </svg>
+                            <span>New template</span>
+                        </button>
+                    </div>
                     @if (templates.Count == 0)
                     {
                         <p class="apr-rail-empty">
@@ -375,9 +390,16 @@
                 </div>
 
                 <!-- ── The template editor ────────────────────────────────── -->
-                <div class="apr-panel">
+                <div class="apr-panel nmb-side @(phoneEditing ? "is-open" : null)">
+                    @* A phone opens this over the list, by a template or by New template. *@
+                    <div class="nmb-side-head nmb-only">
+                        <button type="button" aria-label="Back to the approval templates" disabled="@isSaving" @onclick="CancelTemplate">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+                        </button>
+                        <span role="heading" aria-level="2">@(editingTemplate.Id == Guid.Empty ? "New template" : "Edit template")</span>
+                    </div>
 
-                    <div class="apr-panel-head">
+                    <div class="apr-panel-head nmb-wide">
                         <h2>@(editingTemplate.Id == Guid.Empty ? "Create approval template" : "Edit approval template")</h2>
                         <p>Which documents route here, in what order, and who may raise them.</p>
                     </div>
@@ -510,6 +532,11 @@
                     </div>
 
                     <div class="apr-foot">
+                        @if (isError && !string.IsNullOrWhiteSpace(message))
+                        {
+                            @* The page's own notice is behind this panel on a phone. *@
+                            <p class="apr-foot-error nmb-only" role="alert">@message</p>
+                        }
                         <label class="apr-switch">
                             <input type="checkbox" class="apr-switch-check" @bind="editingTemplate.IsActive" />
                             <span class="apr-track @(editingTemplate.IsActive ? "apr-track-on" : "")" aria-hidden="true">
@@ -529,8 +556,7 @@
                                     @onclick="CancelTemplate">
                                 Cancel
                             </button>
-                            <button type="button" class="apr-btn apr-btn-primary apr-btn-lg" disabled="@isSaving"
-                                    @onclick="SaveTemplateAsync">
+                            <button type="button" class="apr-btn apr-btn-primary apr-btn-lg nmb-cta" disabled="@isSaving" @onclick="SaveTemplateAsync">
                                 @if (isSaving)
                                 {
                                     <span class="apr-spin" aria-hidden="true"></span>
@@ -568,6 +594,9 @@
     private string tab = StagesTab;
     private string peopleQuery = string.Empty;
     private bool isLoading = true, isSaving, isError;
+
+    /// <summary>Whether a phone has the editor over the list. A wider screen always shows both.</summary>
+    private bool phoneEditing;
     private string? message;
 
     private bool OnStages => tab == StagesTab;
@@ -625,13 +654,16 @@
     private void SwitchTab(string value)
     {
         tab = value;
+        phoneEditing = false;
         peopleQuery = string.Empty;
     }
 
-    private void NewStage() => editingStage = new();
-    private void NewTemplate() => editingTemplate = new();
-    private void EditStage(ApprovalStageDefinitionModel value) => editingStage = Clone(value);
-    private void EditTemplate(ApprovalTemplateDefinitionModel value) => editingTemplate = Clone(value);
+    private void OpenEditor() => phoneEditing = true;
+
+    private void NewStage() { editingStage = new(); OpenEditor(); }
+    private void NewTemplate() { editingTemplate = new(); OpenEditor(); }
+    private void EditStage(ApprovalStageDefinitionModel value) { editingStage = Clone(value); OpenEditor(); }
+    private void EditTemplate(ApprovalTemplateDefinitionModel value) { editingTemplate = Clone(value); OpenEditor(); }
 
     // Cancel drops unsaved edits: back to the stored definition, or to a blank
     // form when the edit was a new one.
@@ -640,6 +672,7 @@
         var stored = stages.FirstOrDefault(stage => stage.Id == editingStage.Id);
         editingStage = stored is null ? new() : Clone(stored);
         message = null;
+        phoneEditing = false;
     }
 
     private void CancelTemplate()
@@ -647,12 +680,13 @@
         var stored = templates.FirstOrDefault(template => template.Id == editingTemplate.Id);
         editingTemplate = stored is null ? new() : Clone(stored);
         message = null;
+        phoneEditing = false;
     }
 
-    private async Task SaveStageAsync() { if(!ValidateStage())return; isSaving=true; var result=await ApprovalService.SaveStageAsync(editingStage); if(result.Success){await LoadAsync(); if(result.Value is not null) EditStage(result.Value);} SetMessage(result.Success,result.Message); isSaving=false; }
-    private async Task SaveTemplateAsync() { if(!ValidateTemplate())return; isSaving=true; var result=await ApprovalService.SaveTemplateAsync(editingTemplate); if(result.Success){await LoadAsync(); if(result.Value is not null) EditTemplate(result.Value);} SetMessage(result.Success,result.Message); isSaving=false; }
-    private async Task DeleteStageAsync() { if(IsEditingStageLinked){SetMessage(false,LinkedStageMessage());return;} var result=await ApprovalService.DeleteStageAsync(editingStage.Id); if(result.Success){NewStage();await LoadAsync();} SetMessage(result.Success,result.Message); }
-    private async Task DeleteTemplateAsync() { var result=await ApprovalService.DeleteTemplateAsync(editingTemplate.Id); if(result.Success){NewTemplate();await LoadAsync();} SetMessage(result.Success,result.Message); }
+    private async Task SaveStageAsync() { if(!ValidateStage())return; isSaving=true; var result=await ApprovalService.SaveStageAsync(editingStage); if(result.Success){await LoadAsync(); if(result.Value is not null) EditStage(result.Value); phoneEditing=false;} SetMessage(result.Success,result.Message); isSaving=false; }
+    private async Task SaveTemplateAsync() { if(!ValidateTemplate())return; isSaving=true; var result=await ApprovalService.SaveTemplateAsync(editingTemplate); if(result.Success){await LoadAsync(); if(result.Value is not null) EditTemplate(result.Value); phoneEditing=false;} SetMessage(result.Success,result.Message); isSaving=false; }
+    private async Task DeleteStageAsync() { if(IsEditingStageLinked){SetMessage(false,LinkedStageMessage());return;} var result=await ApprovalService.DeleteStageAsync(editingStage.Id); if(result.Success){NewStage();phoneEditing=false;await LoadAsync();} SetMessage(result.Success,result.Message); }
+    private async Task DeleteTemplateAsync() { var result=await ApprovalService.DeleteTemplateAsync(editingTemplate.Id); if(result.Success){NewTemplate();phoneEditing=false;await LoadAsync();} SetMessage(result.Success,result.Message); }
     private void SetMessage(bool success,string text){isError=!success;message=FriendlyMessage(text);}
     private bool ValidateStage(){if(string.IsNullOrWhiteSpace(editingStage.Name)){SetMessage(false,"Enter a stage name.");return false;}if(editingStage.ApprovalsRequired<1||editingStage.RejectionsRequired<1){SetMessage(false,"Approval and rejection requirements must be at least one.");return false;}if(editingStage.AuthorizerRoles.Count==0&&editingStage.AuthorizerUserIds.Count==0){SetMessage(false,"Select at least one authorizer role or specific authorizer.");return false;}return true;}
     private bool ValidateTemplate(){if(string.IsNullOrWhiteSpace(editingTemplate.Name)){SetMessage(false,"Enter a template name.");return false;}if(editingTemplate.StageIds.Count==0){SetMessage(false,"Select at least one approval stage.");return false;}return true;}

@@ -1332,3 +1332,98 @@
         font-size: 16px;
     }
 }
+
+/* ── On a phone ────────────────────────────────────────────────────────────
+   A template to a card the width of the screen, the kinds in a row that scrolls, and
+   New template pinned to the bottom edge. The shared pieces are in nocturne-mobile.css. */
+@media (max-width: 699.98px) {
+    .dtp .dtp-chips {
+        padding: 0 14px 12px;
+        scroll-padding-inline: 14px;
+    }
+
+    .dtp .dtp-grid {
+        gap: 8px;
+        padding: 0 14px 14px;
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .dtp .dtp-card-head {
+        gap: 8px;
+        padding: 12px 14px 6px;
+    }
+
+    .dtp .dtp-card-title {
+        font-size: 15px;
+        overflow-wrap: anywhere;
+    }
+
+    .dtp .dtp-mark {
+        font-size: 12px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .dtp .dtp-card-body {
+        gap: 4px;
+        padding: 0 14px 8px;
+    }
+
+    .dtp :is(.dtp-paper, .dtp-dates) {
+        font-size: 13px;
+    }
+
+    .dtp .dtp-card-foot {
+        gap: 0;
+        padding: 2px 6px;
+    }
+
+    .dtp .dtp-icon-btn.dtp-icon-btn {
+        height: 44px;
+    }
+
+    .dtp .dtp-icon-btn svg {
+        width: 18px;
+        height: 18px;
+    }
+
+    .dtp .dtp-checks {
+        gap: 20px;
+    }
+
+    .dtp .dtp-check {
+        min-height: 44px;
+        gap: 10px;
+        font-size: 15px;
+    }
+
+    .dtp .dtp-check input[type="checkbox"] {
+        width: 22px;
+        height: 22px;
+    }
+
+    .dtp .dtp-legend {
+        font-size: 15px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .dtp .dtp-ph-row {
+        padding: 6px 0;
+    }
+
+    .dtp .dtp-ph-key {
+        font-size: 14px;
+        overflow-wrap: anywhere;
+    }
+
+    .dtp .dtp-ph-desc {
+        font-size: 13px;
+    }
+
+    .dtp .dtp-section h3 {
+        font-size: 14px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+}

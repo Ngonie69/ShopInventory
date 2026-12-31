@@ -24,9 +24,9 @@
    otherwise, and the old block's hard-coded #fff is why they stayed white in
    dark mode. *@
 
-<div class="dtp">
+<div class="dtp nmb-page nmb-titled nmb-plain">
 
-    <header class="dtp-head">
+    <header class="dtp-head nmb-head">
         <div class="dtp-head-inner">
             <nav class="dtp-crumbs" aria-label="Breadcrumb">
                 <span>Administration</span>
@@ -34,21 +34,23 @@
                 <span class="dtp-crumb-now" aria-current="page">Document templates</span>
             </nav>
             <div class="dtp-head-actions">
-                <button type="button" class="dtp-btn dtp-btn-primary" @onclick="OpenCreateModal">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                         stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M12 5v14"></path>
-                        <path d="M5 12h14"></path>
-                    </svg>
-                    <span>New template</span>
-                </button>
+                <div class="nmb-actionbar">
+                    <button type="button" class="dtp-btn dtp-btn-primary nmb-cta" @onclick="OpenCreateModal">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                             stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 5v14"></path>
+                            <path d="M5 12h14"></path>
+                        </svg>
+                        <span>New template</span>
+                    </button>
+                </div>
             </div>
         </div>
     </header>
 
-    <div class="dtp-body">
+    <div class="dtp-body nmb-body">
 
-        <section class="dtp-hero">
+        <section class="dtp-hero nmb-name">
             <div>
                 <div class="dtp-kicker">Print and PDF</div>
                 <h1>Document templates</h1>
@@ -61,7 +63,7 @@
 
         @if (!isLoading && templates != null)
         {
-            <section class="dtp-stats">
+            <section class="dtp-stats nmb-stats">
                 <div class="dtp-stat dtp-stat-lead">
                     <div class="dtp-stat-head"><span class="dtp-stat-rule"></span>Templates</div>
                     <div class="dtp-stat-num">@totalCount</div>
@@ -72,12 +74,12 @@
                     <div class="dtp-stat-num">@templates.Count(t => t.IsActive)</div>
                     <div class="dtp-stat-sub">on this page</div>
                 </div>
-                <div class="dtp-stat">
+                <div class="dtp-stat nmb-wide">
                     <div class="dtp-stat-head"><span class="dtp-stat-rule"></span>Defaults set</div>
                     <div class="dtp-stat-num">@templates.Count(t => t.IsDefault)</div>
                     <div class="dtp-stat-sub">one per type is used</div>
                 </div>
-                <div class="dtp-stat">
+                <div class="dtp-stat nmb-wide">
                     <div class="dtp-stat-head"><span class="dtp-stat-rule"></span>Doc types</div>
                     <div class="dtp-stat-num">@templates.Select(t => t.DocumentType).Distinct().Count()</div>
                     <div class="dtp-stat-sub">represented on this page</div>
@@ -128,13 +130,13 @@
                 </span>
             </div>
 
-            <div class="dtp-chips" role="group" aria-label="Document type">
-                <button type="button" class="dtp-chip @(selectedDocumentType == null ? "dtp-chip-on" : "")"
+            <div class="dtp-chips nmb-chips" role="group" aria-label="Document type">
+                <button type="button" class="dtp-chip @(selectedDocumentType == null ? "dtp-chip-on" : "")" aria-pressed="@(selectedDocumentType == null ? "true" : "false")"
                         @onclick="() => FilterByType(null)">All</button>
                 @foreach (var t in documentTypes)
                 {
                     var type = t;
-                    <button type="button" class="dtp-chip @(selectedDocumentType == type ? "dtp-chip-on" : "")"
+                    <button type="button" class="dtp-chip @(selectedDocumentType == type ? "dtp-chip-on" : "")" aria-pressed="@(selectedDocumentType == type ? "true" : "false")"
                             @onclick="() => FilterByType(type)">@FormatDocType(type)</button>
                 }
             </div>
@@ -222,7 +224,7 @@
 
                 @if (totalPages > 1)
                 {
-                    <div class="dtp-foot">
+                    <div class="dtp-foot nmb-foot">
                         <span class="dtp-foot-info">
                             @(((currentPage - 1) * pageSize) + 1)&#8211;@(Math.Min(currentPage * pageSize, totalCount)) of @totalCount
                         </span>
@@ -232,7 +234,7 @@
                             @foreach (var pg in GetPageNumbers())
                             {
                                 var p = pg;
-                                <button type="button" class="dtp-page @(currentPage == p ? "dtp-page-on" : "")"
+                                <button type="button" class="dtp-page nmb-wide @(currentPage == p ? "dtp-page-on" : "")"
                                         @onclick="() => OnPageChanged(p)">@p</button>
                             }
                             <button type="button" class="dtp-step" disabled="@(currentPage == totalPages)"
@@ -273,7 +275,7 @@
 @* ── The editor ────────────────────────────────────────────────────────── *@
 @if (showTemplateModal)
 {
-    <div class="dtp dtp-scrim" @onclick="CloseTemplateModal">
+    <div class="dtp dtp-scrim nmb-overlay nmb-plain" @onclick="CloseTemplateModal">
         <div class="dtp-modal" role="dialog" aria-modal="true" aria-label="@(editingTemplate == null ? "Create template" : "Edit template")"
              @onclick:stopPropagation="true">
             <div class="dtp-modal-head">
@@ -413,9 +415,9 @@
 @* ── Placeholders ──────────────────────────────────────────────────────── *@
 @if (showPlaceholderDrawer)
 {
-    <div class="dtp dtp-drawer-scrim" @onclick="ClosePlaceholderDrawer"></div>
-    <aside class="dtp dtp-drawer" role="dialog" aria-modal="true" aria-label="Template placeholders">
-        <div class="dtp-drawer-head">
+    <div class="dtp dtp-drawer-scrim nmb-plain" @onclick="ClosePlaceholderDrawer"></div>
+    <aside class="dtp dtp-drawer nmb-overlay nmb-drawer nmb-plain" role="dialog" aria-modal="true" aria-label="Template placeholders">
+        <div class="dtp-drawer-head nmb-drawer-head">
             <div>
                 <h2>Placeholders</h2>
                 <div class="dtp-drawer-sub">
@@ -429,7 +431,7 @@
                 </svg>
             </button>
         </div>
-        <div class="dtp-drawer-body">
+        <div class="dtp-drawer-body nmb-drawer-body">
             @if (placeholders != null)
             {
                 @foreach (var group in placeholders.Placeholders.GroupBy(p => p.Category))
@@ -473,9 +475,9 @@
 @* ── Preview ───────────────────────────────────────────────────────────── *@
 @if (showPreviewDrawer && previewTemplate != null)
 {
-    <div class="dtp dtp-drawer-scrim" @onclick="ClosePreviewDrawer"></div>
-    <aside class="dtp dtp-drawer dtp-drawer-wide" role="dialog" aria-modal="true" aria-label="Template preview">
-        <div class="dtp-drawer-head">
+    <div class="dtp dtp-drawer-scrim nmb-plain" @onclick="ClosePreviewDrawer"></div>
+    <aside class="dtp dtp-drawer dtp-drawer-wide nmb-overlay nmb-drawer nmb-plain" role="dialog" aria-modal="true" aria-label="Template preview">
+        <div class="dtp-drawer-head nmb-drawer-head">
             <div>
                 <h2>@previewTemplate.Name</h2>
                 <div class="dtp-drawer-sub">
@@ -494,7 +496,7 @@
                 </svg>
             </button>
         </div>
-        <div class="dtp-drawer-body">
+        <div class="dtp-drawer-body nmb-drawer-body">
             @if (!string.IsNullOrWhiteSpace(previewTemplate.CssStyles))
             {
                 <section class="dtp-section">
@@ -521,9 +523,9 @@
                 </section>
             }
         </div>
-        <div class="dtp-drawer-foot">
+        <div class="dtp-drawer-foot nmb-drawer-foot">
             <button type="button" class="dtp-btn dtp-btn-quiet" @onclick="ClosePreviewDrawer">Close</button>
-            <button type="button" class="dtp-btn dtp-btn-primary" @onclick="() => EditTemplate(previewTemplate)">
+            <button type="button" class="dtp-btn dtp-btn-primary nmb-cta" @onclick="() => EditTemplate(previewTemplate)">
                 Edit template
             </button>
         </div>

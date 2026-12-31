@@ -54,6 +54,11 @@ public partial class CallTimings
 
     private readonly CancellationTokenSource disposed = new();
 
+    /// <summary>The parts of the page a phone shows one at a time. A wider screen always shows them all.</summary>
+    private static readonly (string Key, string Name)[] PhoneViews =
+        [("now", "Now"), ("sap", "SAP calls"), ("api", "API routes")];
+    private string phoneView = "now";
+
     private bool isLoading = true;
     private bool isRefreshing;
     private bool live = true;

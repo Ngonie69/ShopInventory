@@ -1368,6 +1368,9 @@
     inset: var(--kf-topbar-h, 74px) 0 0;
     z-index: 9999;
     display: grid;
+    /* A row no taller than the window, or a long dialog's 100% is its own height and its
+       buttons are below the fold with nothing to scroll. */
+    grid-template-rows: minmax(0, 1fr);
     place-items: center;
     padding: var(--cpa-s6);
     pointer-events: none;
@@ -1446,6 +1449,11 @@
     display: flex;
     flex-direction: column;
     gap: var(--cpa-s6);
+}
+
+/* The body is what scrolls: a table in it that may shrink is squeezed to a line instead. */
+.cpa-dialog-body > * {
+    flex: none;
 }
 
 .cpa-dialog-foot {
@@ -1849,5 +1857,336 @@
     .cpa .cpa-input,
     .cpa-overlay .cpa-input {
         font-size: 16px;
+    }
+}
+
+/* ── On a phone ────────────────────────────────────────────────────────────
+   The list alone, an account's panel over it when its row is tapped, and Add
+   account pinned to the bottom edge. The shared pieces are in nocturne-mobile.css. */
+@media (max-width: 699.98px) {
+    .cpa.nmb-page {
+        min-height: 0;
+        background: none;
+    }
+
+    html body .kf-container > .cpa.nmb-page {
+        padding-bottom: 84px !important;
+    }
+
+    .cpa .cpa-body {
+        gap: 12px;
+        padding: 0;
+    }
+
+    .cpa .cpa-hero {
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 12px;
+        min-height: 44px;
+    }
+
+    .cpa .cpa-hero-text {
+        flex: 1;
+    }
+
+    .cpa .cpa-hero h1 {
+        margin: 0;
+        font-size: 22px;
+        font-weight: 600;
+        line-height: 1.25;
+    }
+
+    .cpa .cpa-hero-actions {
+        flex: none;
+        width: auto;
+        margin: 0;
+    }
+
+    .cpa .cpa-summary {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .cpa .cpa-sum-cell {
+        min-width: 0;
+        gap: 2px;
+        padding: 10px;
+        border-top: 0;
+    }
+
+    .cpa .cpa-sum-cell:not(:nth-child(2)) {
+        border-left: 1px solid var(--cpa-divider);
+    }
+
+    .cpa .cpa-sum-num {
+        font-size: 22px;
+    }
+
+    .cpa .cpa-sum-label {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .cpa .cpa-sum-note {
+        display: none;
+    }
+
+    .cpa .cpa-panel-head {
+        gap: 10px;
+        padding: 12px 14px;
+    }
+
+    .cpa .cpa-search {
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+
+    .cpa .cpa-seg {
+        width: auto;
+        min-width: 0;
+        margin: 0 -14px;
+        padding: 0 14px;
+        scroll-padding-inline: 14px;
+        gap: 6px;
+        border: 0;
+        border-radius: 0;
+    }
+
+    .cpa .cpa-seg .cpa-seg-opt {
+        flex: none;
+        padding: 0 14px;
+        border: 1px solid var(--noct-field-edge);
+        border-radius: 999px;
+        font-size: 14px;
+    }
+
+    .cpa .cpa-seg .cpa-seg-opt.cpa-seg-on {
+        border-color: var(--noct-accent);
+    }
+
+    /* ── The list ────────────────────────────────────────────────────── */
+
+    .cpa .cpa-table.nmb-list.nmb-list > tbody > tr {
+        grid-template-areas:
+            "title state"
+            "ref ref"
+            "when when";
+        gap: 6px 12px;
+        padding: 12px 14px;
+    }
+
+    .cpa .cpa-table.nmb-list.nmb-list > tbody > tr > .nmb-title {
+        overflow: visible;
+        white-space: normal;
+    }
+
+    .cpa .cpa-table.nmb-list.nmb-list > tbody > tr > .cpa-td-right.cpa-td-right {
+        display: block;
+        position: static;
+        width: 0;
+        height: 0;
+        overflow: visible;
+    }
+
+    .cpa .cpa-table.nmb-list.nmb-list > tbody > tr > .nmb-when {
+        text-align: left;
+        white-space: normal;
+    }
+
+    .cpa :is(.cpa-avatar:not(.cpa-avatar-lg), .cpa-chevron, .cpa-table .cpa-when-sub) {
+        display: none;
+    }
+
+    .cpa .cpa-name {
+        font-size: 15px;
+        white-space: normal;
+    }
+
+    .cpa :is(.cpa-email, .cpa-type, .cpa-when, .cpa-code) {
+        font-size: 13px;
+        font-weight: 400;
+    }
+
+    .cpa .cpa-email {
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
+
+    .cpa .cpa-table .cpa-when {
+        display: inline;
+    }
+
+    .cpa .cpa-rl {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .cpa .cpa-panel-foot {
+        padding: 6px 14px;
+        font-size: 13px;
+    }
+
+    .cpa .cpa-side-none {
+        display: none;
+    }
+
+    /* ── An account ──────────────────────────────────────────────────── */
+
+    .cpa :is(.cpa-side-label, .cpa-fact-label) {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .cpa .cpa-side-id h2 {
+        font-size: 17px;
+    }
+
+    .cpa :is(.cpa-side-email, .cpa-switch-title, .cpa-fact-value) {
+        font-size: 15px;
+    }
+
+    .cpa .cpa-tag {
+        font-size: 12px;
+    }
+
+    .cpa .cpa-facts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .cpa .cpa-side-msg.cpa-side-msg {
+        margin: 12px 16px 0;
+        font-size: 14px;
+    }
+
+    :is(.cpa, .cpa-overlay) .cpa-switch {
+        min-height: 44px;
+        margin: 0;
+    }
+
+    :is(.cpa, .cpa-overlay) .cpa-switch-note {
+        font-size: 13px;
+    }
+
+    :is(.cpa, .cpa-overlay) .cpa-icon-btn {
+        width: 44px;
+        height: 44px;
+    }
+
+    :is(.cpa, .cpa-overlay) .cpa-msg {
+        font-size: 14px;
+    }
+
+    :is(.cpa, .cpa-overlay) .cpa-msg .cpa-icon-btn {
+        margin: -10px -12px -10px 0;
+    }
+
+    /* ── A dialog comes up from the bottom edge ──────────────────────── */
+
+    .cpa-overlay .cpa-modal {
+        place-items: end stretch;
+        padding: 0;
+    }
+
+    .cpa-overlay .cpa-dialog {
+        width: 100%;
+        border-radius: var(--noct-r-lg) var(--noct-r-lg) 0 0;
+    }
+
+    .cpa-overlay .cpa-dialog-head {
+        padding: 16px 16px 10px;
+    }
+
+    .cpa-overlay .cpa-dialog-head .cpa-icon-btn {
+        margin: -8px -8px -8px auto;
+    }
+
+    .cpa-overlay .cpa-dialog-body {
+        gap: 16px;
+        padding: 4px 16px 16px;
+        overscroll-behavior: contain;
+    }
+
+    .cpa-overlay .cpa-dialog-foot {
+        padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+    }
+
+    .cpa-overlay .cpa-dialog-foot > .cpa-btn {
+        flex: 1;
+        min-height: 48px;
+    }
+
+    .cpa-overlay .cpa-dialog-foot > .cpa-btn:last-child:not(:only-child) {
+        flex: 2;
+    }
+
+    .cpa-overlay :is(.cpa-dialog-sub, .cpa-label, .cpa-hint, .cpa-guide, .cpa-mini-empty, .cpa-selected-count, .cpa-side-label, .cpa-code, .cpa-type) {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .cpa-overlay .cpa-input {
+        min-height: 44px;
+    }
+
+    .cpa-overlay .cpa-input-wrap .cpa-input {
+        padding-right: 48px;
+    }
+
+    .cpa-overlay .cpa-input-wrap .cpa-icon-btn {
+        right: 0;
+    }
+
+    .cpa-overlay .cpa-picker-opt {
+        min-height: 44px;
+        font-size: 15px;
+    }
+
+    .cpa-overlay .cpa-box {
+        width: 20px;
+        height: 20px;
+    }
+
+    .cpa-overlay .cpa-mini-wrap {
+        max-height: none;
+    }
+
+    .cpa-overlay .cpa-mini:not(.nmb-list) thead th {
+        font-size: 12px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .cpa-overlay .cpa-mini.nmb-list.nmb-list > tbody > tr > .nmb-title {
+        overflow: visible;
+        white-space: normal;
+    }
+
+    .cpa-overlay .cpa-mini.nmb-list.nmb-list > tbody > tr > .nmb-figure {
+        white-space: normal;
+    }
+
+    .cpa-overlay .cpa-mini-linked.nmb-list.nmb-list > tbody > tr > .nmb-title.nmb-title {
+        padding-right: 44px;
+    }
+
+    .cpa-overlay .cpa-mini-linked.nmb-list.nmb-list > tbody > tr > .cpa-cell-do.cpa-cell-do {
+        position: absolute;
+        top: 2px;
+        right: 2px;
+        display: block;
+    }
+
+    .cpa-overlay .cpa-bulk-bar {
+        align-items: center;
+    }
+
+    /* The page's faintest ink is too pale for small words in daylight. */
+    .cpa,
+    .cpa-overlay {
+        --cpa-faint: var(--noct-mute-3);
     }
 }

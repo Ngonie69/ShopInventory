@@ -71,18 +71,18 @@
    are deliberately not here, and a greyed-out one would only invite a hunt for
    whatever would enable it. *@
 
-<div class="fcx">
+<div class="fcx nmb-page">
 
     <header class="fcx-head">
         <div class="fcx-head-inner">
             <div class="fcx-head-main">
-                <div class="fcx-crumb">
+                <div class="fcx-crumb nmb-wide">
                     Administration
                     <i class="bi bi-chevron-right" aria-hidden="true"></i>
                     <span class="fcx-crumb-here">Fiscalisation</span>
                 </div>
                 <h1 class="fcx-title">Fiscalisation</h1>
-                <p class="fcx-lede">
+                <p class="fcx-lede nmb-wide">
                     A receipt is with ZIMRA once its fiscal day has been closed, packaged into an offline
                     file and that file accepted. Everything short of that is on this page.
                 </p>
@@ -252,7 +252,7 @@
         <section class="fcx-section" role="tabpanel" aria-label="Work queue">
             <div class="fcx-section-head">
                 <h2 class="fcx-section-title">Work queue</h2>
-                <span class="fcx-section-note">
+                <span class="fcx-section-note nmb-wide">
                     Everything eligible for fiscalisation or failed at it, narrowed by the server — so the
                     count is the whole of it, not the part that fitted on one page.
                 </span>
@@ -261,55 +261,72 @@
                     <span class="fcx-section-count">
                         @queue.TotalCount outstanding · @queue.SaleCount sale(s) · @queue.DocumentCount SAP document(s)
                     </span>
+                    @* Among the filters on a desktop, which a phone folds away. *@
+                    <button type="button" class="fcx-btn fcx-head-export nmb-only" disabled="@(isLoadingQueue || queue.Items.Count == 0)" @onclick="ExportQueueAsync">
+                        <i class="bi bi-download" aria-hidden="true"></i> Export
+                    </button>
                 }
             </div>
 
             <div class="fcx-filters">
-                <div class="fcx-filter">
-                    <label class="fcx-filter-label" for="fcx-status">Status</label>
-                    <NocturneSelect Id="fcx-status" Class="nsel-block fcx-filter-status" TValue="string"
-                                    Options="StatusOptions" @bind-Value="statusFilter"
-                                    OnChanged="ApplyQueueFilterAsync"
-                                    Caption="Filter by what is outstanding" AriaLabel="Filter by status"
-                                    Placeholder="Everything outstanding" />
-                </div>
-                <div class="fcx-filter">
-                    <label class="fcx-filter-label" for="fcx-device">Device</label>
-                    <NocturneSelect Id="fcx-device" Class="nsel-block fcx-filter-device" TValue="string"
-                                    Options="DeviceOptions" @bind-Value="deviceFilter"
-                                    OnChanged="ApplyQueueFilterAsync"
-                                    Caption="Filter by fiscal device" AriaLabel="Filter by fiscal device"
-                                    Placeholder="All devices" />
-                </div>
-                <div class="fcx-filter">
-                    <label class="fcx-filter-label" for="fcx-from">From</label>
-                    <div class="fcx-filter-date">
-                        <NocturneDateField Id="fcx-from" @bind-Date="fromDate" AriaLabel="From date" />
-                    </div>
-                </div>
-                <div class="fcx-filter">
-                    <label class="fcx-filter-label" for="fcx-to">To</label>
-                    <div class="fcx-filter-date">
-                        <NocturneDateField Id="fcx-to" @bind-Date="toDate" AriaLabel="To date" />
-                    </div>
-                </div>
-                <div class="fcx-filter fcx-filter-search">
-                    <label class="fcx-filter-label" for="fcx-search">Reference or customer</label>
-                    <input id="fcx-search" class="fcx-input" type="text" placeholder="Reference, customer or DocNum"
-                           @bind="searchTerm" @bind:event="oninput" @onkeydown="OnSearchKeyDown" />
-                </div>
-                <div class="fcx-filter-actions">
-                    <button type="button" class="fcx-btn fcx-btn-accent" disabled="@isLoadingQueue" @onclick="ApplyQueueFilterAsync">
-                        <i class="bi bi-funnel" aria-hidden="true"></i> Apply
-                    </button>
-                    <button type="button" class="fcx-btn" disabled="@(isLoadingQueue || queue is null or { Items.Count: 0 })"
-                            @onclick="ExportQueueAsync">
-                        <i class="bi bi-download" aria-hidden="true"></i> Export
-                    </button>
-                    <button type="button" class="fcx-btn fcx-btn-quiet" disabled="@isLoadingQueue" @onclick="ClearQueueFilterAsync">
-                        Clear
-                    </button>
-                </div>
+                <NocturneFilterSheet Title="Filter the queue" ApplyText="Show the queue" ActiveCount="ActiveQueueFilters" Busy="isLoadingQueue"
+                                     OnApply="ApplyQueueFilterAsync" OnClear="ClearQueueFilterAsync">
+                    <Lead>
+                        <label class="nfs-search">
+                            <span class="visually-hidden">Reference, customer or DocNum</span>
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+                            <input type="search" class="nfs-search-input" autocomplete="off" enterkeyhint="search" placeholder="Find a document"
+                                   @bind="searchTerm" @bind:event="oninput" @onkeydown="OnSearchKeyDown" />
+                        </label>
+                    </Lead>
+                    <ChildContent>
+                        <div class="fcx-filter">
+                            <label class="fcx-filter-label" for="fcx-status">Status</label>
+                            <NocturneSelect Id="fcx-status" Class="nsel-block fcx-filter-status" TValue="string"
+                                            Options="StatusOptions" @bind-Value="statusFilter"
+                                            OnChanged="ApplyQueueFilterAsync"
+                                            Caption="Filter by what is outstanding" AriaLabel="Filter by status"
+                                            Placeholder="Everything outstanding" />
+                        </div>
+                        <div class="fcx-filter">
+                            <label class="fcx-filter-label" for="fcx-device">Device</label>
+                            <NocturneSelect Id="fcx-device" Class="nsel-block fcx-filter-device" TValue="string"
+                                            Options="DeviceOptions" @bind-Value="deviceFilter"
+                                            OnChanged="ApplyQueueFilterAsync"
+                                            Caption="Filter by fiscal device" AriaLabel="Filter by fiscal device"
+                                            Placeholder="All devices" />
+                        </div>
+                        <div class="fcx-filter">
+                            <label class="fcx-filter-label" for="fcx-from">From</label>
+                            <div class="fcx-filter-date">
+                                <NocturneDateField Id="fcx-from" @bind-Date="fromDate" AriaLabel="From date" />
+                            </div>
+                        </div>
+                        <div class="fcx-filter">
+                            <label class="fcx-filter-label" for="fcx-to">To</label>
+                            <div class="fcx-filter-date">
+                                <NocturneDateField Id="fcx-to" @bind-Date="toDate" AriaLabel="To date" />
+                            </div>
+                        </div>
+                        <div class="fcx-filter fcx-filter-search nmb-wide">
+                            <label class="fcx-filter-label" for="fcx-search">Reference or customer</label>
+                            <input id="fcx-search" class="fcx-input" type="text" placeholder="Reference, customer or DocNum"
+                                   @bind="searchTerm" @bind:event="oninput" @onkeydown="OnSearchKeyDown" />
+                        </div>
+                        <div class="fcx-filter-actions nmb-wide">
+                            <button type="button" class="fcx-btn fcx-btn-accent" disabled="@isLoadingQueue" @onclick="ApplyQueueFilterAsync">
+                                <i class="bi bi-funnel" aria-hidden="true"></i> Apply
+                            </button>
+                            <button type="button" class="fcx-btn" disabled="@(isLoadingQueue || queue is null or { Items.Count: 0 })"
+                                    @onclick="ExportQueueAsync">
+                                <i class="bi bi-download" aria-hidden="true"></i> Export
+                            </button>
+                            <button type="button" class="fcx-btn fcx-btn-quiet" disabled="@isLoadingQueue" @onclick="ClearQueueFilterAsync">
+                                Clear
+                            </button>
+                        </div>
+                    </ChildContent>
+                </NocturneFilterSheet>
             </div>
 
             @if (SelectedItems.Count > 0)
@@ -353,7 +370,7 @@
             else
             {
                 <div class="fcx-table-wrap">
-                    <table class="fcx-table fcx-table-queue">
+                    <table class="fcx-table fcx-table-queue nmb-list">
                         <thead>
                             <tr>
                                 <th class="fcx-col-check">
@@ -378,30 +395,32 @@
                             @foreach (var item in queue.Items)
                             {
                                 <tr class="@(expandedKey == item.Key ? "fcx-row-open" : "")">
-                                    <td class="fcx-col-check">
+                                    <td class="fcx-col-check nmb-pick">
                                         @if (CanFiscalise(item))
                                         {
-                                            <input type="checkbox" class="fcx-check" aria-label="@($"Select {item.Reference}")"
-                                                   checked="@selectedKeys.Contains(item.Key)"
-                                                   @onchange="() => ToggleRow(item.Key)" />
+                                            <label class="fcx-pick">
+                                                <input type="checkbox" class="fcx-check" aria-label="@($"Select {item.Reference}")"
+                                                       checked="@selectedKeys.Contains(item.Key)"
+                                                       @onchange="() => ToggleRow(item.Key)" />
+                                            </label>
                                         }
                                     </td>
-                                    <td>
+                                    <td class="nmb-title">
                                         <span class="fcx-cell-strong">@item.Reference</span>
                                         <span class="fcx-cell-sub">@item.Source</span>
                                     </td>
-                                    <td>
+                                    <td class="nmb-ref">
                                         @(string.IsNullOrWhiteSpace(item.CustomerName) ? "—" : item.CustomerName)
                                         @if (!string.IsNullOrWhiteSpace(item.WarehouseCode))
                                         {
                                             <span class="fcx-cell-sub">@item.WarehouseCode</span>
                                         }
                                     </td>
-                                    <td class="fcx-right fcx-num">
+                                    <td class="fcx-right fcx-num nmb-figure">
                                         @item.Amount.ToString("N2") @item.Currency
                                     </td>
-                                    <td>@item.Stage</td>
-                                    <td>
+                                    <td class="fcx-cell-step nmb-kv" data-label="Step">@item.Stage</td>
+                                    <td class="nmb-state">
                                         <span class="fcx-cell-status">
                                             <span class="fcx-dot @DotClass(item.Severity)" aria-hidden="true"></span>
                                             @item.Status
@@ -419,16 +438,16 @@
                                             }
                                         </span>
                                     </td>
-                                    <td class="fcx-num">
+                                    <td class="fcx-num fcx-cell-device nmb-kv" data-label="Device">
                                         @(item.DeviceId is null ? "—" : item.DeviceId.Value.ToString())
                                         @if (item.ReceiptGlobalNo is not null)
                                         {
                                             <span class="fcx-cell-sub">receipt @item.ReceiptGlobalNo</span>
                                         }
                                     </td>
-                                    <td class="fcx-right fcx-num">@item.Attempts</td>
-                                    <td class="fcx-num">@item.OccurredAtUtc.ToLocalTime().ToString("dd MMM HH:mm")</td>
-                                    <td>
+                                    <td class="fcx-right fcx-num fcx-cell-tries nmb-kv" data-label="Tries">@item.Attempts</td>
+                                    <td class="fcx-num nmb-when">@item.OccurredAtUtc.ToLocalTime().ToString("dd MMM HH:mm")</td>
+                                    <td class="fcx-cell-do">
                                         @* The action cell. A retry is offered only where sending the document
                                            again cannot make things worse, and only behind a confirmation. Where
                                            it must not happen, the cell says so in words — a greyed-out button
@@ -553,7 +572,7 @@
         <section class="fcx-section" role="tabpanel" aria-label="Devices">
             <div class="fcx-section-head">
                 <h2 class="fcx-section-title">Devices</h2>
-                <span class="fcx-section-note">
+                <span class="fcx-section-note nmb-wide">
                     One device is one hash-chained sequence of receipts. What ZIMRA holds about it, and what
                     this system is still holding for it.
                 </span>
@@ -876,7 +895,7 @@
         <section class="fcx-section" role="tabpanel" aria-label="Fiscal days">
             <div class="fcx-section-head">
                 <h2 class="fcx-section-title">Fiscal days</h2>
-                <span class="fcx-section-note">
+                <span class="fcx-section-note nmb-wide">
                     Closed, packaged, submitted — the three steps between a stamped receipt and ZIMRA actually
                     holding it. A day that is not Submitted is a day ZIMRA has nothing for.
                 </span>
@@ -966,7 +985,7 @@
             else
             {
                 <div class="fcx-table-wrap">
-                    <table class="fcx-table fcx-table-days">
+                    <table class="fcx-table fcx-table-days nmb-list nmb-figures">
                         <thead>
                             <tr>
                                 <th>Device</th>
@@ -984,9 +1003,9 @@
                             @foreach (var day in days.Days)
                             {
                                 <tr>
-                                    <td class="fcx-num fcx-cell-strong">@day.DeviceId</td>
-                                    <td class="fcx-right fcx-num">@day.FiscalDayNo</td>
-                                    <td>
+                                    <td class="fcx-num fcx-cell-strong nmb-title"><span class="nmb-only">Device </span>@day.DeviceId</td>
+                                    <td class="fcx-right fcx-num nmb-figure"><span class="nmb-only">Day </span>@day.FiscalDayNo</td>
+                                    <td class="nmb-state">
                                         <span class="fcx-cell-status">
                                             <span class="fcx-dot @DotClass(DaySeverity(day))" aria-hidden="true"></span>
                                             @DayStatusLabel(day.Status)
@@ -1000,18 +1019,18 @@
                                             <span class="fcx-cell-sub">file @day.OfflineFileReference</span>
                                         }
                                     </td>
-                                    <td class="fcx-right fcx-num">@day.IngestedReceiptCount</td>
-                                    <td class="fcx-num">
+                                    <td class="fcx-right fcx-num nmb-kv" data-label="Receipts">@day.IngestedReceiptCount</td>
+                                    <td class="fcx-num nmb-kv" data-label="Opened">
                                         @Wall(day.OpenedAtLocal)
                                         @if (day.MaxDurationHours is > 0)
                                         {
                                             <span class="fcx-cell-sub">@day.MaxDurationHours hr limit</span>
                                         }
                                     </td>
-                                    <td class="fcx-num">@Moment(day.ClosedAtUtc)</td>
-                                    <td class="fcx-num">@Moment(day.FileGeneratedAtUtc)</td>
-                                    <td class="fcx-num">@Moment(day.FileSubmittedAtUtc)</td>
-                                    <td class="fcx-right fcx-num">@day.Attempts</td>
+                                    <td class="fcx-num nmb-kv" data-label="Closed">@Moment(day.ClosedAtUtc)</td>
+                                    <td class="fcx-num nmb-kv" data-label="File built">@Moment(day.FileGeneratedAtUtc)</td>
+                                    <td class="fcx-num nmb-kv" data-label="Submitted">@Moment(day.FileSubmittedAtUtc)</td>
+                                    <td class="fcx-right fcx-num nmb-kv" data-label="Tries">@day.Attempts</td>
                                 </tr>
                             }
                         </tbody>
@@ -1043,7 +1062,7 @@
 
 @if (bulkIntent is not null)
 {
-    <div class="fcx-scrim" role="presentation">
+    <div class="fcx-scrim nmb-overlay" role="presentation">
         <div class="fcx-modal" role="dialog" aria-modal="true" aria-labelledby="fcx-bulk-title">
             @if (isBulkRunning)
             {
@@ -1371,6 +1390,13 @@
         armedKey = null;
         await LoadQueueAsync();
     }
+
+    /// <summary>What a phone's Filters button counts: the choices folded away behind it.</summary>
+    private int ActiveQueueFilters =>
+        (string.IsNullOrEmpty(statusFilter) ? 0 : 1)
+        + (string.IsNullOrEmpty(deviceFilter) ? 0 : 1)
+        + (fromDate is null ? 0 : 1)
+        + (toDate is null ? 0 : 1);
 
     private async Task ClearQueueFilterAsync()
     {

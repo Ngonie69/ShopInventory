@@ -43,9 +43,57 @@
         height: 400px;
         text-align: center;
     }
+
+    /* On a phone: the page's name, then its two buttons on a line of their own, and the
+       documentation the rest of the screen. */
+    @@media (max-width: 699.98px) {
+        html body .kf-container > .swg.nmb-page.nmb-page {
+            padding: 0 0 16px !important;
+        }
+
+        .swg .swagger-toolbar {
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 12px;
+            padding: 12px 14px;
+        }
+
+        .swg .swagger-toolbar > div {
+            width: 100%;
+            min-width: 0;
+        }
+
+        .swg .swagger-toolbar .mud-icon-size-large {
+            display: none;
+        }
+
+        .swg .swagger-toolbar .mud-typography-h5 {
+            font-size: 20px;
+            font-weight: 600;
+        }
+
+        .swg .swagger-toolbar .mud-typography-caption {
+            overflow-wrap: anywhere;
+        }
+
+        .swg .swagger-toolbar .mud-button-root {
+            flex: 1;
+            min-height: 44px !important;
+            padding-inline: 10px;
+            letter-spacing: 0;
+            text-transform: none;
+            white-space: nowrap;
+        }
+
+        .swg .swagger-container {
+            height: calc(100vh - 230px);
+            height: calc(100dvh - 230px);
+            min-height: 420px;
+        }
+    }
 </style>
 
-<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-4">
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-4 swg nmb-page">
     <div class="swagger-toolbar">
         <div style="display: flex; align-items: center; gap: 12px;">
             <MudIcon Icon="@Icons.Material.Filled.Api" Size="Size.Large" Color="Color.Primary" />

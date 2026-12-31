@@ -18,9 +18,9 @@
 
    A tone always arrives with a word; a dot is never the only signal. *@
 
-<div class="ctm">
+<div class="ctm nmb-page nmb-titled nmb-plain">
 
-    <header class="ctm-head">
+    <header class="ctm-head nmb-head">
         <div class="ctm-head-inner">
             <nav class="ctm-crumbs" aria-label="Breadcrumb">
                 <span>System</span>
@@ -56,9 +56,9 @@
         </div>
     </header>
 
-    <div class="ctm-body">
+    <div class="ctm-body nmb-body">
 
-        <div class="ctm-hero">
+        <div class="ctm-hero nmb-name">
             <div class="ctm-hero-text">
                 <h1 class="ctm-title">Call timings</h1>
                 <p class="ctm-lede">How long the API's own requests and its SAP Service Layer calls are taking, read from the API's memory.</p>
@@ -102,7 +102,7 @@
         }
         else if (timings is not null)
         {
-            <section class="ctm-tiles" aria-label="Now">
+            <section class="ctm-tiles nmb-stats" aria-label="Now">
                 <article class="ctm-tile ctm-tone-@SlotTone">
                     <span class="ctm-tile-label">SAP slots in use</span>
                     <span class="ctm-tile-value ctm-num">@timings.Slots.InUse <span class="ctm-tile-of">of @timings.Slots.Limit</span></span>
@@ -145,9 +145,17 @@
                 </article>
             </section>
 
+            @* A phone shows what is happening now, SAP's calls or the API's own; a wider screen has room for all three. *@
+            <div class="nmb-tabs" role="group" aria-label="Show">
+                @foreach (var (key, name) in PhoneViews)
+                {
+                    <button type="button" aria-pressed="@(phoneView == key ? "true" : "false")" @onclick="() => phoneView = key">@name</button>
+                }
+            </div>
+
             @if (timings.Slots.Families.Count > 0)
             {
-                <section class="ctm-families-now" aria-label="Read family slots now">
+                <section class="ctm-families-now @(phoneView == "now" ? null : "nmb-wide")" aria-label="Read family slots now">
                     @foreach (var family in timings.Slots.Families)
                     {
                         <div class="ctm-famslot ctm-tone-@FamilySlotTone(family)">
@@ -166,7 +174,7 @@
                 </section>
             }
 
-            <section class="ctm-section" aria-labelledby="ctm-inflight-title">
+            <section class="ctm-section @(phoneView == "now" ? null : "nmb-wide")" aria-labelledby="ctm-inflight-title">
                 <div class="ctm-section-head">
                     <h2 class="ctm-section-title" id="ctm-inflight-title">In flight now</h2>
                     <span class="ctm-section-note">SAP calls this API is waiting on, oldest first. A read SAP has had 15 s or more is the kind that gets stuck.</span>
@@ -178,7 +186,7 @@
                 else
                 {
                     <div class="ctm-table-wrap">
-                        <table class="ctm-table">
+                        <table class="ctm-table nmb-list nmb-figures">
                             <thead>
                                 <tr>
                                     <th class="ctm-th-num">Age</th>
@@ -194,13 +202,13 @@
                                 @foreach (var call in timings.InFlight)
                                 {
                                     <tr class="ctm-row-inflight">
-                                        <td class="ctm-cell-num ctm-num">@FormatDuration(call.AgeMs)</td>
-                                        <td><span class="ctm-state ctm-tone-@StageTone(call)"><span class="ctm-dot" aria-hidden="true"></span>@StageText(call.Stage)</span></td>
-                                        <td class="ctm-cell-num ctm-num">@(call.AtSapMs > 0 ? FormatDuration(call.AtSapMs) : "—")</td>
-                                        <td class="ctm-mono">@call.Family</td>
-                                        <td class="ctm-mono ctm-cell-wrap">@call.Operation</td>
-                                        <td>@(call.Interactive ? "a person" : "background")</td>
-                                        <td class="ctm-mono ctm-cell-muted ctm-cell-wrap">@call.Origin</td>
+                                        <td class="ctm-cell-num ctm-num nmb-figure">@FormatDuration(call.AgeMs)</td>
+                                        <td class="nmb-state"><span class="ctm-state ctm-tone-@StageTone(call)"><span class="ctm-dot" aria-hidden="true"></span>@StageText(call.Stage)</span></td>
+                                        <td class="ctm-cell-num ctm-num nmb-kv" data-label="At SAP">@(call.AtSapMs > 0 ? FormatDuration(call.AtSapMs) : "—")</td>
+                                        <td class="ctm-mono nmb-kv" data-label="Family">@call.Family</td>
+                                        <td class="ctm-mono ctm-cell-wrap nmb-title">@call.Operation</td>
+                                        <td class="nmb-kv" data-label="For">@(call.Interactive ? "a person" : "background")</td>
+                                        <td class="ctm-mono ctm-cell-muted ctm-cell-wrap nmb-kv ctm-cell-line" data-label="Sent by">@call.Origin</td>
                                     </tr>
                                 }
                             </tbody>
@@ -209,7 +217,7 @@
                 }
             </section>
 
-            <section class="ctm-section" aria-labelledby="ctm-families-title">
+            <section class="ctm-section @(phoneView == "sap" ? null : "nmb-wide")" aria-labelledby="ctm-families-title">
                 <div class="ctm-section-head">
                     <h2 class="ctm-section-title" id="ctm-families-title">SAP time by family</h2>
                     <span class="ctm-section-note">Percentiles are of the time SAP had each call, without the queueing. Where SAP spent most time comes first.</span>
@@ -221,7 +229,7 @@
                 else
                 {
                     <div class="ctm-table-wrap">
-                        <table class="ctm-table">
+                        <table class="ctm-table nmb-list nmb-figures">
                             <thead>
                                 <tr>
                                     <th>Family</th>
@@ -239,20 +247,20 @@
                                 @foreach (var family in VisibleFamilies)
                                 {
                                     <tr class="ctm-row-family">
-                                        <td>
-                                            <span class="ctm-mono">@family.Family</span>
+                                        <td class="nmb-title">
+                                    <span class="ctm-mono">@family.Family</span>
                                             @if (family.Limited)
                                             {
                                                 <span class="ctm-tag" title="Capped in SAP:ReadFamilies">capped</span>
                                             }
                                         </td>
-                                        <td class="ctm-cell-num ctm-num">@family.Calls.ToString("N0")</td>
-                                        <td class="ctm-cell-num ctm-num">@FormatDuration(family.P50Ms)</td>
-                                        <td class="ctm-cell-num ctm-num ctm-tone-@LatencyTone(family.P95Ms)"><span class="ctm-toned">@FormatDuration(family.P95Ms)</span></td>
-                                        <td class="ctm-cell-num ctm-num">@FormatDuration(family.MaxMs)</td>
-                                        <td class="ctm-cell-num ctm-num">@FormatSeconds(family.TotalSeconds)</td>
-                                        <td>
-                                            <span class="ctm-chips">
+                                        <td class="ctm-cell-num ctm-num nmb-kv" data-label="Calls">@family.Calls.ToString("N0")</td>
+                                        <td class="ctm-cell-num ctm-num nmb-kv" data-label="p50">@FormatDuration(family.P50Ms)</td>
+                                        <td class="ctm-cell-num ctm-num ctm-tone-@LatencyTone(family.P95Ms) nmb-kv" data-label="p95"><span class="ctm-toned">@FormatDuration(family.P95Ms)</span></td>
+                                        <td class="ctm-cell-num ctm-num nmb-kv" data-label="Longest">@FormatDuration(family.MaxMs)</td>
+                                        <td class="ctm-cell-num ctm-num nmb-figure">@FormatSeconds(family.TotalSeconds)</td>
+                                        <td class="nmb-state @(family.Timeouts + family.GaveUp + family.Errors + family.NotSent + family.PresumedStuck == 0 ? "ctm-cell-none" : null)">
+                                    <span class="ctm-chips">
                                                 @if (family.Timeouts > 0) { <span class="ctm-chip ctm-tone-bad">@family.Timeouts timed out</span> }
                                                 @if (family.GaveUp > 0) { <span class="ctm-chip ctm-tone-warn">@family.GaveUp abandoned</span> }
                                                 @if (family.Errors > 0) { <span class="ctm-chip ctm-tone-bad">@family.Errors errors</span> }
@@ -261,8 +269,8 @@
                                                 @if (family.Timeouts + family.GaveUp + family.Errors + family.NotSent == 0) { <span class="ctm-cell-muted">—</span> }
                                             </span>
                                         </td>
-                                        <td class="ctm-cell-num ctm-num">@(family.WaitP95Ms > 0 ? FormatDuration(family.WaitP95Ms) : "—")</td>
-                                        <td class="ctm-cell-num ctm-num">@(family.InFlightNow > 0 ? family.InFlightNow.ToString() : "—")</td>
+                                        <td class="ctm-cell-num ctm-num nmb-kv" data-label="Queued p95">@(family.WaitP95Ms > 0 ? FormatDuration(family.WaitP95Ms) : "—")</td>
+                                        <td class="ctm-cell-num ctm-num nmb-kv" data-label="Now">@(family.InFlightNow > 0 ? family.InFlightNow.ToString() : "—")</td>
                                     </tr>
                                 }
                             </tbody>
@@ -277,8 +285,8 @@
                 }
             </section>
 
-            <div class="ctm-columns">
-                <section class="ctm-section" aria-labelledby="ctm-slowest-title">
+            <div class="ctm-columns @(phoneView == "now" ? "nmb-wide" : null)">
+                <section class="ctm-section @(phoneView == "sap" ? null : "nmb-wide")" aria-labelledby="ctm-slowest-title">
                     <div class="ctm-section-head">
                         <h2 class="ctm-section-title" id="ctm-slowest-title">Slowest SAP calls</h2>
                         <span class="ctm-section-note">The @timings.Slowest.Count longest, queueing included.</span>
@@ -290,7 +298,7 @@
                     else
                     {
                         <div class="ctm-table-wrap">
-                            <table class="ctm-table">
+                            <table class="ctm-table nmb-list nmb-figures">
                                 <thead>
                                     <tr>
                                         <th>Started</th>
@@ -305,19 +313,19 @@
                                     @foreach (var call in timings.Slowest)
                                     {
                                         <tr class="ctm-row-slow">
-                                            <td class="ctm-num ctm-nowrap">@FormatTime(call.StartedUtc)</td>
-                                            <td class="ctm-cell-wrap">
-                                                <span class="ctm-mono">@call.Operation</span>
+                                            <td class="ctm-num ctm-nowrap nmb-kv" data-label="Started">@FormatTime(call.StartedUtc)</td>
+                                            <td class="ctm-cell-wrap nmb-title">
+                                        <span class="ctm-mono">@call.Operation</span>
                                                 <span class="ctm-sub">@(call.Interactive ? "a person waited" : "background")@if (call.Origin != BackgroundOrigin)
                                                     {
                                                         <text> · </text><span class="ctm-mono">@call.Origin</span>
                                                     }</span>
                                             </td>
-                                            <td class="ctm-cell-num ctm-num">@FormatDuration(call.DurationMs)</td>
-                                            <td class="ctm-cell-num ctm-num">@FormatDuration(call.AtSapMs)</td>
-                                            <td class="ctm-cell-num ctm-num">@(call.FamilyWaitMs + call.SlotWaitMs > 0 ? FormatDuration(call.FamilyWaitMs + call.SlotWaitMs) : "—")</td>
-                                            <td>
-                                                <span class="ctm-state ctm-tone-@OutcomeTone(call.Outcome)"><span class="ctm-dot" aria-hidden="true"></span>@OutcomeText(call)</span>
+                                            <td class="ctm-cell-num ctm-num nmb-figure">@FormatDuration(call.DurationMs)</td>
+                                            <td class="ctm-cell-num ctm-num nmb-kv" data-label="At SAP">@FormatDuration(call.AtSapMs)</td>
+                                            <td class="ctm-cell-num ctm-num nmb-kv" data-label="Queued">@(call.FamilyWaitMs + call.SlotWaitMs > 0 ? FormatDuration(call.FamilyWaitMs + call.SlotWaitMs) : "—")</td>
+                                            <td class="nmb-state">
+                                        <span class="ctm-state ctm-tone-@OutcomeTone(call.Outcome)"><span class="ctm-dot" aria-hidden="true"></span>@OutcomeText(call)</span>
                                                 @if (call.PresumedStuck)
                                                 {
                                                     <span class="ctm-sub ctm-sub-bad">SAP still working on it</span>
@@ -332,7 +340,7 @@
                 </section>
 
                 <aside class="ctm-aside">
-                    <section class="ctm-section" aria-labelledby="ctm-waits-title">
+                    <section class="ctm-section @(phoneView == "sap" ? null : "nmb-wide")" aria-labelledby="ctm-waits-title">
                         <div class="ctm-section-head">
                             <h2 class="ctm-section-title" id="ctm-waits-title">Slot waits</h2>
                         </div>
@@ -351,7 +359,7 @@
                         </div>
                     </section>
 
-                    <section class="ctm-section" aria-labelledby="ctm-callers-title">
+                    <section class="ctm-section @(phoneView == "api" ? null : "nmb-wide")" aria-labelledby="ctm-callers-title">
                         <div class="ctm-section-head">
                             <h2 class="ctm-section-title" id="ctm-callers-title">Who is calling the API</h2>
                         </div>
@@ -362,7 +370,7 @@
                             }
                             else
                             {
-                                <table class="ctm-table">
+                                <table class="ctm-table nmb-list nmb-figures">
                                     <thead>
                                         <tr>
                                             <th>Caller</th>
@@ -375,10 +383,10 @@
                                         @foreach (var caller in timings.Callers)
                                         {
                                             <tr class="ctm-row-caller">
-                                                <td>@caller.Caller</td>
-                                                <td class="ctm-cell-num ctm-num">@caller.Calls.ToString("N0")</td>
-                                                <td class="ctm-cell-num ctm-num">@FormatDuration(caller.P95Ms)</td>
-                                                <td class="ctm-cell-num ctm-num">@(caller.ServerErrors > 0 ? caller.ServerErrors.ToString("N0") : "—")</td>
+                                                <td class="nmb-title">@caller.Caller</td>
+                                                <td class="ctm-cell-num ctm-num nmb-figure">@caller.Calls.ToString("N0")</td>
+                                                <td class="ctm-cell-num ctm-num nmb-kv" data-label="p95">@FormatDuration(caller.P95Ms)</td>
+                                                <td class="ctm-cell-num ctm-num nmb-kv" data-label="5xx">@(caller.ServerErrors > 0 ? caller.ServerErrors.ToString("N0") : "—")</td>
                                             </tr>
                                         }
                                     </tbody>
@@ -389,7 +397,7 @@
                 </aside>
             </div>
 
-            <section class="ctm-section" aria-labelledby="ctm-routes-title">
+            <section class="ctm-section @(phoneView == "api" ? null : "nmb-wide")" aria-labelledby="ctm-routes-title">
                 <div class="ctm-section-head">
                     <h2 class="ctm-section-title" id="ctm-routes-title">Busiest API routes</h2>
                     <div class="ctm-section-tools">
@@ -406,7 +414,7 @@
                 else
                 {
                     <div class="ctm-table-wrap">
-                        <table class="ctm-table">
+                        <table class="ctm-table nmb-list nmb-figures">
                             <thead>
                                 <tr>
                                     <th>Route</th>
@@ -425,16 +433,16 @@
                                 @foreach (var route in VisibleRoutes)
                                 {
                                     <tr class="ctm-row-route">
-                                        <td class="ctm-cell-wrap"><span class="ctm-method">@route.Method</span> <span class="ctm-mono">@route.Route</span></td>
-                                        <td class="ctm-cell-num ctm-num">@route.Calls.ToString("N0")</td>
-                                        <td class="ctm-cell-num ctm-num">@FormatDuration(route.P50Ms)</td>
-                                        <td class="ctm-cell-num ctm-num ctm-tone-@LatencyTone(route.P95Ms)"><span class="ctm-toned">@FormatDuration(route.P95Ms)</span></td>
-                                        <td class="ctm-cell-num ctm-num">@FormatDuration(route.MaxMs)</td>
-                                        <td class="ctm-cell-num ctm-num">@FormatSeconds(route.TotalSeconds)</td>
-                                        <td class="ctm-cell-num ctm-num">@(route.SapCalls > 0 ? route.SapCalls.ToString("N0") : "—")</td>
-                                        <td class="ctm-cell-num ctm-num">@(route.SapCalls > 0 ? FormatSeconds(route.SapSeconds) : "—")</td>
-                                        <td class="ctm-cell-num ctm-num">@route.ClientErrors / <span class="@(route.ServerErrors > 0 ? "ctm-bad-ink" : "")">@route.ServerErrors</span></td>
-                                        <td class="ctm-cell-muted">@string.Join(", ", route.TopCallers.Select(share => $"{share.Caller} {share.Calls:N0}"))</td>
+                                        <td class="ctm-cell-wrap nmb-title"><span class="ctm-method">@route.Method</span> <span class="ctm-mono">@route.Route</span></td>
+                                        <td class="ctm-cell-num ctm-num nmb-figure">@route.Calls.ToString("N0")</td>
+                                        <td class="ctm-cell-num ctm-num nmb-kv" data-label="p50">@FormatDuration(route.P50Ms)</td>
+                                        <td class="ctm-cell-num ctm-num ctm-tone-@LatencyTone(route.P95Ms) nmb-kv" data-label="p95"><span class="ctm-toned">@FormatDuration(route.P95Ms)</span></td>
+                                        <td class="ctm-cell-num ctm-num nmb-kv" data-label="Longest">@FormatDuration(route.MaxMs)</td>
+                                        <td class="ctm-cell-num ctm-num nmb-kv" data-label="Time">@FormatSeconds(route.TotalSeconds)</td>
+                                        <td class="ctm-cell-num ctm-num nmb-kv" data-label="SAP calls">@(route.SapCalls > 0 ? route.SapCalls.ToString("N0") : "—")</td>
+                                        <td class="ctm-cell-num ctm-num nmb-kv" data-label="SAP time">@(route.SapCalls > 0 ? FormatSeconds(route.SapSeconds) : "—")</td>
+                                        <td class="ctm-cell-num ctm-num nmb-kv" data-label="4xx / 5xx">@route.ClientErrors / <span class="@(route.ServerErrors > 0 ? "ctm-bad-ink" : "")">@route.ServerErrors</span></td>
+                                        <td class="ctm-cell-muted nmb-kv ctm-cell-line" data-label="Mostly from">@string.Join(", ", route.TopCallers.Select(share => $"{share.Caller} {share.Calls:N0}"))</td>
                                     </tr>
                                 }
                             </tbody>

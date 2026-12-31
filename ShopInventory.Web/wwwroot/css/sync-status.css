@@ -1467,3 +1467,241 @@
         font-size: 25px;
     }
 }
+
+/* ── On a phone ────────────────────────────────────────────────────────────
+   The verdict in four tiles, then the link, the caches, the queue or the log. The shared pieces are in nocturne-mobile.css. */
+@media (max-width: 699.98px) {
+    .syn .syn-notice-close {
+        width: 44px;
+        height: 44px;
+        margin: -10px -10px -10px auto;
+    }
+
+    .syn .syn-hero h1 {
+        margin: 0;
+    }
+
+    .syn .syn-hero-facts {
+        align-items: flex-start;
+        gap: 2px;
+        margin-top: 2px;
+        font-size: 13px;
+    }
+
+    .syn .syn-hero-fact i {
+        display: none;
+    }
+
+    .syn .syn-fig {
+        padding: 12px;
+    }
+
+    .syn .syn-fig-head {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .syn .syn-fig-rule {
+        display: none;
+    }
+
+    .syn .syn-fig-num {
+        margin-top: 2px;
+        font-size: 24px;
+    }
+
+    .syn .syn-fig-num-word {
+        font-size: 20px;
+        line-height: 30px;
+    }
+
+    .syn .syn-fig-sub {
+        margin-top: 0;
+        font-size: 13px;
+        white-space: normal;
+    }
+
+    .syn .syn-fig .syn-state {
+        font-size: 13px;
+        white-space: normal;
+    }
+
+    .syn .syn-card {
+        border-radius: var(--noct-r-md);
+    }
+
+    .syn .syn-card-head {
+        gap: 8px;
+        padding: 14px 14px 10px;
+    }
+
+    .syn .syn-card-icon {
+        display: none;
+    }
+
+    .syn .syn-card-body {
+        padding: 0 14px 14px;
+    }
+
+    .syn .syn-card-text h2 {
+        font-size: 16px;
+    }
+
+    .syn :is(.syn-card-text p, .syn-footnote, .syn-ep-meta, .syn-cache-budget-line, .syn-cache-err, .syn-spark-axis) {
+        font-size: 13px;
+    }
+
+    .syn :is(.syn-ep-num, .syn-ep-name, .syn-empty, .syn-finding-list li, .syn-notice) {
+        font-size: 14px;
+    }
+
+    .syn .syn-ep-name {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .syn :is(.syn-ep-num em, .syn-cache-count em, .syn-pct :is(span, em)) {
+        font-size: 12px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .syn .syn-finding-col h3 {
+        font-size: 14px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .syn .syn-split,
+    .syn .syn-caches {
+        gap: 12px;
+    }
+
+    .syn.nmb-plain.nmb-plain .syn-cache-count {
+        font-size: 22px;
+    }
+
+    .syn .syn-cache-name {
+        font-size: 15px;
+    }
+
+    /* The queue's own button under its heading, where there is room for its words. */
+    .syn .syn-card-head:has(.syn-btn-ghost) {
+        flex-wrap: wrap;
+    }
+
+    .syn .syn-card-tools:has(.syn-btn-ghost) {
+        width: 100%;
+        margin: 0;
+    }
+
+    .syn .syn-card-tools > .syn-btn-ghost {
+        flex: 1;
+    }
+
+    .syn .syn-card:has(.syn-table) > .syn-card-body {
+        padding: 0;
+    }
+
+    .syn .syn-card:has(.syn-table) .syn-footnote {
+        margin: 0;
+        padding: 12px 14px;
+    }
+
+    .syn .syn-table-wrap {
+        max-height: none;
+        overflow: visible;
+        border-top: 1px solid var(--noct-divider);
+        border-radius: 0;
+        box-shadow: none;
+    }
+
+    .syn .syn-table.nmb-list {
+        min-width: 0;
+    }
+
+    .syn .syn-table.nmb-list.nmb-list > tbody > tr {
+        grid-template-areas:
+            "title figure"
+            "ref when"
+            "err err"
+            "state do";
+        gap: 4px 12px;
+    }
+
+    .syn .syn-table.nmb-list.nmb-list > tbody > .syn-row-fail {
+        background: rgba(var(--noct-fam-bad-rgb), .06);
+        box-shadow: inset 3px 0 0 var(--noct-fam-bad);
+    }
+
+    .syn .syn-table.nmb-list.nmb-list > tbody > .syn-row-fail > td {
+        background: none;
+    }
+
+    .syn .syn-table.nmb-list.nmb-list > tbody > tr > .nmb-title {
+        overflow: visible;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .syn .syn-table.nmb-list .nmb-title .syn-mono {
+        margin-top: 2px;
+        color: var(--noct-mute-2);
+        font-size: 13px;
+        font-weight: 400;
+    }
+
+    .syn .syn-table.nmb-list.nmb-list > tbody > tr > .nmb-state {
+        align-self: center;
+    }
+
+    .syn .syn-attempts-text {
+        font-size: 13px;
+    }
+
+    .syn .syn-table.nmb-list.nmb-list > tbody > tr > .syn-cell-err.syn-cell-err {
+        display: block;
+        grid-area: err;
+    }
+
+    .syn .syn-err-text {
+        display: block;
+        max-width: none;
+        overflow: visible;
+        font-size: 13px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .syn .syn-table.nmb-list.nmb-list > tbody > tr > .syn-cell-do.syn-cell-do {
+        display: block;
+        grid-area: do;
+        margin: 0 -8px -6px 0;
+    }
+
+    .syn .syn-cell-do .syn-btn-icon.syn-btn-icon {
+        height: 44px;
+    }
+
+    .syn .syn-card-tools .syn-btn-icon.syn-btn-icon {
+        height: 44px;
+        margin: -8px -8px -8px 0;
+    }
+
+    .syn .syn-card-tools:has(.syn-btn-ghost) .syn-btn-icon.syn-btn-icon {
+        margin: 0;
+    }
+
+    .syn .syn-toast {
+        right: 16px;
+        bottom: calc(80px + env(safe-area-inset-bottom));
+        left: 16px;
+        max-width: none;
+        font-size: 14px;
+    }
+
+    .syn code {
+        font-size: 12px;
+    }
+}

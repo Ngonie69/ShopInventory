@@ -185,7 +185,7 @@ public sealed class AssignmentPhonePageTests
     // ── Pages with made-up lists behind them ────────────────────────────────
 
     /// <summary>What the pressed tab says, with its count beside it closed up to one space.</summary>
-    private static string PressedTab(string html)
+    internal static string PressedTab(string html)
     {
         var tabs = Regex.Match(html, "<div class=\"nmb-tabs.*?</div>", RegexOptions.Singleline).Value;
         var pressed = Assert.Single(Regex.Matches(tabs, "<button[^>]*aria-pressed=\"true\"[^>]*>(.*?)</button>", RegexOptions.Singleline));

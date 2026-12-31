@@ -17,9 +17,9 @@
 
    Status is always a coloured dot plus a word, never colour alone. *@
 
-<div class="tel">
+<div class="tel nmb-page nmb-titled nmb-plain">
 
-    <header class="tel-head">
+    <header class="tel-head nmb-head">
         <div class="tel-head-inner">
             <nav class="tel-crumbs" aria-label="Breadcrumb">
                 <span>System</span>
@@ -41,26 +41,28 @@
                     <i class="ph ph-arrows-clockwise" aria-hidden="true"></i>
                     <span>Refresh</span>
                 </button>
-                <button type="button" class="tel-btn tel-btn-primary" @onclick="CheckNowAsync"
-                        disabled="@(isChecking || status is null || !status.Reachable)"
-                        title="Make the listener read SAP and retry waiting lines now, instead of at its next cycle">
-                    @if (isChecking)
-                    {
-                        <span class="tel-spin" aria-hidden="true"></span>
-                    }
-                    else
-                    {
-                        <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
-                    }
-                    <span>Check SAP now</span>
-                </button>
+                <div class="nmb-actionbar">
+                    <button type="button" class="tel-btn tel-btn-primary nmb-cta" @onclick="CheckNowAsync"
+                            disabled="@(isChecking || status is null || !status.Reachable)"
+                            title="Make the listener read SAP and retry waiting lines now, instead of at its next cycle">
+                        @if (isChecking)
+                        {
+                            <span class="tel-spin" aria-hidden="true"></span>
+                        }
+                        else
+                        {
+                            <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
+                        }
+                        <span>Check SAP now</span>
+                    </button>
+                </div>
             </div>
         </div>
     </header>
 
-    <div class="tel-body">
+    <div class="tel-body nmb-body">
 
-        <div class="tel-hero">
+        <div class="tel-hero nmb-name">
             <div class="tel-hero-text">
                 <h1 class="tel-title">Transfer listener</h1>
                 <p class="tel-lede">Carries SAP stock transfers into each warehouse's local stock snapshot, which the tills sell from.</p>
@@ -194,7 +196,7 @@
                         else
                         {
                             <div class="tel-table-wrap">
-                                <table class="tel-table">
+                                <table class="tel-table nmb-list">
                                     <thead>
                                         <tr>
                                             <th scope="col">Doc</th>
@@ -209,10 +211,10 @@
                                         {
                                             var state = DocumentState(document);
                                             <tr>
-                                                <td class="tel-mono tel-cell-doc">@(document.SapDocNum?.ToString() ?? "—")</td>
-                                                <td class="tel-cell-muted tel-nowrap tel-num">@FormatShort(document.DetectedAt)</td>
-                                                <td>
-                                                    <div class="tel-move">
+                                                <td class="tel-mono tel-cell-doc nmb-title">@(document.SapDocNum?.ToString() ?? "—")</td>
+                                                <td class="tel-cell-muted tel-nowrap tel-num nmb-when">@FormatShort(document.DetectedAt)</td>
+                                                <td class="nmb-ref">
+                                                <div class="tel-move">
                                                         <span class="tel-dir @(IsInbound(document) ? "tel-dir-in" : "tel-dir-out")">@(document.Direction ?? "—")</span>
                                                         <span class="tel-mono">@document.SourceWarehouse</span>
                                                         <span class="tel-arrow" aria-label="to">→</span>
@@ -243,9 +245,9 @@
                                                         <div class="tel-move-item">@FirstLineSummary(document)</div>
                                                     }
                                                 </td>
-                                                <td class="tel-cell-num tel-num">@document.LineCount</td>
-                                                <td class="tel-nowrap">
-                                                    <span class="tel-state tel-tone-@state.Tone">
+                                                <td class="tel-cell-num tel-num nmb-wide">@document.LineCount</td>
+                                                <td class="tel-nowrap nmb-state">
+                                                <span class="tel-state tel-tone-@state.Tone">
                                                         <span class="tel-dot" aria-hidden="true"></span>
                                                         <span class="tel-state-word">@state.Label</span>
                                                     </span>

@@ -1377,3 +1377,138 @@
         padding-inline: var(--aud-s6);
     }
 }
+
+/* ── On a phone ────────────────────────────────────────────────────────────
+   The log an event to three lines, and its filters behind one button. The shared pieces are in nocturne-mobile.css. */
+@media (max-width: 699.98px) {
+    .aud .aud-msg {
+        padding: 12px 14px;
+        font-size: 14px;
+    }
+
+    .aud .aud-msg-x {
+        width: 44px;
+        height: 44px;
+        margin: -12px -14px -12px auto;
+    }
+
+    .aud .aud-head-meta {
+        justify-content: space-between;
+        width: 100%;
+        margin: 0;
+    }
+
+    .aud .aud-range {
+        font-size: 14px;
+    }
+
+    .aud .aud-head-meta .aud-btn {
+        flex: none;
+        padding-inline: 0;
+    }
+
+    .aud .aud-panel-tools .aud-tool {
+        flex: none;
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+    .aud .aud-panel > .nfs {
+        padding: 0 14px 14px;
+        border-bottom: 1px solid var(--noct-divider);
+    }
+
+    /* Who did it and when on the second line, what it says under them. */
+    .aud .aud-grid.nmb-list > .nmb-row {
+        grid-template-areas:
+            "title figure"
+            "ref when"
+            "state state";
+        border-top: 0;
+        cursor: pointer;
+    }
+
+    .aud .aud-grid.nmb-list > .nmb-row > .nmb-title .aud-badge {
+        padding: 0;
+        border: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+    }
+
+    .aud .aud-grid.nmb-list > .nmb-row .aud-avatar {
+        display: none;
+    }
+
+    .aud .aud-grid.nmb-list > .nmb-row > .nmb-ref > * {
+        font-size: 13px;
+        color: var(--noct-ink-2);
+    }
+
+    .aud .aud-row-failed.nmb-row {
+        box-shadow: inset 3px 0 0 var(--noct-fam-bad);
+    }
+
+    .aud .aud-row .aud-ts {
+        order: 0;
+    }
+
+    .aud .aud-row .aud-ts > * {
+        font-size: 13px;
+        color: var(--noct-mute-2);
+    }
+
+    .aud .aud-row .aud-ts > .aud-ts-time {
+        margin-left: 4px;
+    }
+
+    .aud .aud-row > .aud-cell-status {
+        margin: 0;
+    }
+
+    .aud .aud-row > .nmb-state .aud-detail-line {
+        display: inline-flex;
+        gap: 6px;
+        margin-right: 6px;
+    }
+
+    .aud .aud-row > .nmb-state .aud-tag {
+        font-size: 12px;
+    }
+
+    .aud .aud-row > .nmb-state :is(.aud-detail-text, .aud-err) {
+        display: block;
+        margin-top: 2px;
+        font-size: 13px;
+    }
+
+    .aud .aud-section h3 {
+        margin: 0 0 10px;
+        font-size: 14px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .aud .aud-meta-row,
+    .aud .aud-meta-row:not(:has(.aud-icon-btn)) {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 0 8px;
+        padding: 8px 4px 8px 12px;
+        align-items: center;
+    }
+
+    .aud .aud-meta-value {
+        grid-column: 1;
+        font-size: 14px;
+    }
+
+    .aud .aud-meta-row .aud-icon-btn {
+        grid-area: 1 / 2 / 3 / 3;
+        height: 44px;
+    }
+
+    /* The page's faintest ink is too pale for small words in daylight. */
+    .aud {
+        --aud-faint: var(--noct-mute-3);
+    }
+}

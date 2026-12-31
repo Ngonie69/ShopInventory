@@ -34,11 +34,12 @@
    MudDatePicker it replaces would have to be re-skinned against a stylesheet
    that loads last. *@
 
-<div class="aud">
+<div class="aud nmb-page nmb-titled nmb-plain">
 
-    <header class="aud-head">
+    <header class="aud-head nmb-head">
         <div class="aud-head-inner">
-            <label class="aud-head-search">
+            @* A phone has this box beside its Filters button. *@
+            <label class="aud-head-search nmb-wide">
                 <span class="visually-hidden">Search the events on this page</span>
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
                      stroke-linecap="round" aria-hidden="true">
@@ -74,9 +75,9 @@
         </div>
     </header>
 
-    <div class="aud-body">
+    <div class="aud-body nmb-body">
 
-        <section class="aud-hero">
+        <section class="aud-hero nmb-name">
             <div>
                 <div class="aud-kicker">Security</div>
                 <h1>Audit trail</h1>
@@ -114,18 +115,18 @@
             </div>
         }
 
-        <section class="aud-stats">
+        <section class="aud-stats nmb-stats">
             <div class="aud-stat aud-stat-lead">
                 <div class="aud-stat-head"><span class="aud-stat-rule" aria-hidden="true"></span>Total events</div>
                 <div class="aud-stat-num">@GetTotalCountText()</div>
                 <div class="aud-stat-sub">In the selected window</div>
             </div>
-            <div class="aud-stat">
+            <div class="aud-stat nmb-wide">
                 <div class="aud-stat-head"><span class="aud-stat-rule" aria-hidden="true"></span>Unique users</div>
                 <div class="aud-stat-num">@distinctUsers.Count.ToString("N0")</div>
                 <div class="aud-stat-sub">Everyone on record</div>
             </div>
-            <div class="aud-stat">
+            <div class="aud-stat nmb-wide">
                 <div class="aud-stat-head"><span class="aud-stat-rule" aria-hidden="true"></span>Action types</div>
                 <div class="aud-stat-num">@distinctActions.Count.ToString("N0")</div>
                 <div class="aud-stat-sub">Distinct kinds of event</div>
@@ -156,51 +157,64 @@
                 </div>
             </div>
 
-            <div class="aud-filters">
-                @* Not a <label>: the field carries a button and a popup, which a
-                   label would swallow the clicks of. *@
-                <div class="aud-field">
-                    <span class="aud-label" id="aud-from-label">From date</span>
-                    <NocturneDateField @bind-Date="fromDate" AriaLabel="From date" />
-                </div>
-                <div class="aud-field">
-                    <span class="aud-label" id="aud-to-label">To date</span>
-                    <NocturneDateField @bind-Date="toDate" AriaLabel="To date" />
-                </div>
-                <label class="aud-field">
-                    <span class="aud-label">User</span>
-                    <NocturneSelect Class="nsel-block" Options="UserFilterOptions"
-                                    @bind-Value="selectedUser" Caption="Filter by user"
-                                    AriaLabel="Filter by user" Placeholder="All users" />
-                </label>
-                <label class="aud-field">
-                    <span class="aud-label">Action</span>
-                    <NocturneSelect Class="nsel-block" Options="ActionFilterOptions"
-                                    @bind-Value="selectedAction" Caption="Filter by action"
-                                    AriaLabel="Filter by action" Placeholder="All actions" />
-                </label>
-                <label class="aud-field">
-                    <span class="aud-label">Per page</span>
-                    <NocturneSelect Class="nsel-block" Options="PageSizeSelectOptions"
-                                    @bind-Value="pageSize" OnChanged="OnPageSizeChanged"
-                                    AriaLabel="Rows per page" />
-                </label>
-                @* These four go back to the database, so they are applied on the
-                   button rather than on change. *@
-                <div class="aud-field">
-                    <span class="aud-label">&nbsp;</span>
-                    <div class="aud-filter-actions">
-                        <button type="button" class="aud-btn aud-btn-primary" disabled="@isLoading"
-                                @onclick="ApplyFilters">
-                            Apply
-                        </button>
-                        <button type="button" class="aud-btn aud-btn-quiet" disabled="@isLoading"
-                                @onclick="ClearFilters">
-                            Clear
-                        </button>
+            <NocturneFilterSheet Title="Filter the log" ActiveCount="ActiveFilterCount" Busy="isLoading"
+                                 OnApply="ApplyFilters" OnClear="ClearFilters">
+                <Lead>
+                    <label class="nfs-search">
+                        <span class="visually-hidden">Search the events on this page</span>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+                        <input type="search" class="nfs-search-input" autocomplete="off" placeholder="Search this page"
+                               @bind="_searchString" @bind:event="oninput" />
+                    </label>
+                </Lead>
+                <ChildContent>
+                    <div class="aud-filters">
+                        @* Not a <label>: the field carries a button and a popup, which a
+                           label would swallow the clicks of. *@
+                        <div class="aud-field nmb-half">
+                            <span class="aud-label" id="aud-from-label">From date</span>
+                            <NocturneDateField @bind-Date="fromDate" AriaLabel="From date" />
+                        </div>
+                        <div class="aud-field nmb-half">
+                            <span class="aud-label" id="aud-to-label">To date</span>
+                            <NocturneDateField @bind-Date="toDate" AriaLabel="To date" />
+                        </div>
+                        <label class="aud-field">
+                            <span class="aud-label">User</span>
+                            <NocturneSelect Class="nsel-block" Options="UserFilterOptions"
+                                            @bind-Value="selectedUser" Caption="Filter by user"
+                                            AriaLabel="Filter by user" Placeholder="All users" />
+                        </label>
+                        <label class="aud-field">
+                            <span class="aud-label">Action</span>
+                            <NocturneSelect Class="nsel-block" Options="ActionFilterOptions"
+                                            @bind-Value="selectedAction" Caption="Filter by action"
+                                            AriaLabel="Filter by action" Placeholder="All actions" />
+                        </label>
+                        <label class="aud-field">
+                            <span class="aud-label">Per page</span>
+                            <NocturneSelect Class="nsel-block" Options="PageSizeSelectOptions"
+                                            @bind-Value="pageSize" OnChanged="OnPageSizeChanged"
+                                            AriaLabel="Rows per page" />
+                        </label>
+                        @* These four go back to the database, so they are applied on the
+                           button rather than on change. *@
+                        <div class="aud-field nmb-wide">
+                            <span class="aud-label">&nbsp;</span>
+                            <div class="aud-filter-actions">
+                                <button type="button" class="aud-btn aud-btn-primary" disabled="@isLoading"
+                                        @onclick="ApplyFilters">
+                                    Apply
+                                </button>
+                                <button type="button" class="aud-btn aud-btn-quiet" disabled="@isLoading"
+                                        @onclick="ClearFilters">
+                                    Clear
+                                </button>
+                            </div>
+                        </div>
                     </div>
-                </div>
-            </div>
+                </ChildContent>
+            </NocturneFilterSheet>
 
             @if (isLoading)
             {
@@ -244,7 +258,7 @@
                 else
                 {
                     <div class="aud-scroll">
-                        <div class="aud-grid" role="table" aria-label="Audit events">
+                        <div class="aud-grid nmb-list" role="table" aria-label="Audit events">
                             <div class="aud-thead" role="row">
                                 <span role="columnheader">Timestamp</span>
                                 <span role="columnheader">User</span>
@@ -258,23 +272,25 @@
                             @foreach (var log in rows)
                             {
                                 var stamp = IAuditService.ToCAT(log.Timestamp);
-                                <div class="aud-row @(log.IsSuccess ? "" : "aud-row-failed")" role="row"
+                                <div class="aud-row nmb-row @(log.IsSuccess ? "" : "aud-row-failed")" role="row"
                                      @onclick="() => SelectLog(log)">
-                                    <span class="aud-ts" role="cell">
+                                    <span class="aud-ts nmb-when" role="cell">
                                         <span class="aud-ts-date">@stamp.ToString("dd MMM yyyy")</span>
                                         <span class="aud-ts-time">@stamp.ToString("HH:mm:ss")</span>
                                     </span>
-                                    <span class="aud-user" role="cell">
+                                    <span class="aud-user nmb-ref" role="cell">
                                         <span class="aud-avatar" aria-hidden="true">@GetInitials(log.Username)</span>
                                         <span class="aud-name">@log.Username</span>
                                     </span>
                                     <span class="aud-cell-role" role="cell">
                                         <span class="aud-badge @GetRoleFamily(log.UserRole)">@log.UserRole</span>
                                     </span>
-                                    <span class="aud-cell-action" role="cell">
+                                    <span class="aud-cell-action nmb-title" role="cell">
+                                        @* The whole row on a phone; the click is the row's own. *@
+                                        <button type="button" class="nmb-only nmb-cover" aria-label="Open @FormatAction(log.Action) by @log.Username"></button>
                                         <span class="aud-badge @GetActionFamily(log.Action)">@FormatAction(log.Action)</span>
                                     </span>
-                                    <span class="aud-detail" role="cell">
+                                    <span class="aud-detail nmb-state" role="cell">
                                         @if (!string.IsNullOrEmpty(log.EntityType) || !string.IsNullOrWhiteSpace(log.AppVersion))
                                         {
                                             <span class="aud-detail-line">
@@ -319,7 +335,7 @@
                                             <span class="aud-ip-none"><span class="aud-rl">IP</span>Not captured</span>
                                         }
                                     </span>
-                                    <span class="aud-cell-status" role="cell">
+                                    <span class="aud-cell-status nmb-figure" role="cell">
                                         @if (log.IsSuccess)
                                         {
                                             <span class="aud-badge aud-fam-good">
@@ -348,7 +364,7 @@
                         </div>
                     </div>
 
-                    <div class="aud-foot">
+                    <div class="aud-foot nmb-foot">
                         <span class="aud-foot-info">
                             @if (currentRangeStart == 0)
                             {
@@ -370,7 +386,7 @@
                         <div class="aud-pages">
                             @if (totalCount.HasValue)
                             {
-                                <button type="button" class="aud-step" disabled="@(currentPage <= 1)"
+                                <button type="button" class="aud-step nmb-wide" disabled="@(currentPage <= 1)"
                                         aria-label="First page" @onclick="() => GoToPage(1)">
                                     &#8676;
                                 </button>
@@ -383,7 +399,7 @@
                             {
                                 @foreach (var p in GetPageNumbers())
                                 {
-                                    <button type="button" class="aud-page @(p == currentPage ? "aud-page-on" : "")"
+                                    <button type="button" class="aud-page nmb-wide @(p == currentPage ? "aud-page-on" : "")"
                                             aria-current="@(p == currentPage ? "page" : null)"
                                             @onclick="() => GoToPage(p)">
                                         @p
@@ -392,7 +408,7 @@
                             }
                             else
                             {
-                                <span class="aud-gap">Page @currentPage</span>
+                                <span class="aud-gap nmb-wide">Page @currentPage</span>
                             }
                             <button type="button" class="aud-step"
                                     disabled="@(totalCount.HasValue ? currentPage >= totalPages : !hasMorePages)"
@@ -401,7 +417,7 @@
                             </button>
                             @if (totalCount.HasValue)
                             {
-                                <button type="button" class="aud-step" disabled="@(currentPage >= totalPages)"
+                                <button type="button" class="aud-step nmb-wide" disabled="@(currentPage >= totalPages)"
                                         aria-label="Last page" @onclick="() => GoToPage(totalPages)">
                                     &#8677;
                                 </button>
@@ -421,9 +437,9 @@
 {
     var detailStamp = IAuditService.ToCAT(detail.Timestamp);
 
-    <div class="aud aud-scrim" @onclick="CloseDrawer"></div>
-    <aside class="aud aud-drawer" role="dialog" aria-modal="true" aria-label="Event details">
-        <div class="aud-drawer-head">
+    <div class="aud aud-scrim nmb-plain" @onclick="CloseDrawer"></div>
+    <aside class="aud aud-drawer nmb-overlay nmb-drawer nmb-plain" role="dialog" aria-modal="true" aria-label="Event details">
+        <div class="aud-drawer-head nmb-drawer-head">
             <div>
                 <h2>@FormatAction(detail.Action)</h2>
                 <div class="aud-drawer-sub">@detailStamp.ToString("dd MMM yyyy, HH:mm:ss") CAT · @detail.Username</div>
@@ -436,10 +452,10 @@
             </button>
         </div>
 
-        <div class="aud-drawer-body">
+        <div class="aud-drawer-body nmb-drawer-body">
             <section class="aud-section">
                 <h3>Event</h3>
-                <div class="aud-dl">
+                <div class="aud-dl nmb-facts">
                     <div>
                         <div class="aud-dt">Timestamp</div>
                         <div class="aud-dd aud-dd-num">@detailStamp.ToString("dd MMM yyyy, HH:mm:ss") CAT</div>
@@ -922,6 +938,18 @@ StringComparison.Ordinal))
         catch
         {
             // The count task is deliberately fire-and-forget; a disposed circuit should not surface here.
+        }
+    }
+
+    /// <summary>How many filters a phone's Filters button says are set: the week it opens on counts as none.</summary>
+    private int ActiveFilterCount
+    {
+        get
+        {
+            var today = IAuditService.ToCAT(DateTime.UtcNow).Date;
+            return (fromDate == today.AddDays(-7) && toDate == today ? 0 : 1)
+                + (string.IsNullOrEmpty(selectedUser) ? 0 : 1)
+                + (string.IsNullOrEmpty(selectedAction) ? 0 : 1);
         }
     }
 

@@ -82,6 +82,9 @@ public partial class WhatsAppContacts : ComponentBase, IDisposable
 
     [Inject] private NavigationManager Navigation { get; set; } = default!;
 
+    /// <summary>The filters a phone keeps in its sheet: the search stands beside the button.</summary>
+    private int ActiveSheetFilters => (string.IsNullOrEmpty(stateFilter) ? 0 : 1) + (string.IsNullOrEmpty(sourceFilter) ? 0 : 1);
+
     private bool HasFilters =>
         !string.IsNullOrWhiteSpace(searchText)
         || !string.IsNullOrEmpty(stateFilter)

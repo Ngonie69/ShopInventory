@@ -19,9 +19,9 @@
    Icons are Phosphor and purely decorative: every status is a coloured dot plus
    the word, so a font that failed to load costs nothing but the picture. *@
 
-<div class="syn">
+<div class="syn nmb-page nmb-titled nmb-plain">
 
-    <header class="syn-head">
+    <header class="syn-head nmb-head">
         <div class="syn-head-inner">
             <nav class="syn-crumbs" aria-label="Breadcrumb">
                 <span>Administration</span>
@@ -52,17 +52,19 @@
                     <i class="ph ph-arrows-clockwise" aria-hidden="true"></i>
                     <span>Refresh</span>
                 </button>
-                <button type="button" class="syn-btn syn-btn-primary" @onclick="TestConnection" disabled="@isTesting">
-                    @if (isTesting)
-                    {
-                        <span class="syn-spin" aria-hidden="true"></span>
-                    }
-                    else
-                    {
-                        <i class="ph ph-plugs" aria-hidden="true"></i>
-                    }
-                    <span>Test SAP connection</span>
-                </button>
+                <div class="nmb-actionbar">
+                    <button type="button" class="syn-btn syn-btn-primary nmb-cta" @onclick="TestConnection" disabled="@isTesting">
+                        @if (isTesting)
+                        {
+                            <span class="syn-spin" aria-hidden="true"></span>
+                        }
+                        else
+                        {
+                            <i class="ph ph-plugs" aria-hidden="true"></i>
+                        }
+                        <span>Test SAP connection</span>
+                    </button>
+                </div>
             </div>
         </div>
     </header>
@@ -76,11 +78,11 @@
     }
     else
     {
-        <div class="syn-body">
+        <div class="syn-body nmb-body">
 
             <!-- ── Hero ───────────────────────────────────────────────────── -->
 
-            <section class="syn-hero">
+            <section class="syn-hero nmb-name">
                 <div>
                     <div class="syn-kicker">Integration</div>
                     <h1>Sync status &amp; health</h1>
@@ -106,7 +108,7 @@
 
             <!-- ── The verdict ────────────────────────────────────────────── -->
 
-            <section class="syn-verdict">
+            <section class="syn-verdict nmb-stats">
                 <article class="syn-fig syn-fig-lead">
                     <div class="syn-fig-head">
                         <span class="syn-fig-rule" aria-hidden="true"></span>
@@ -223,13 +225,21 @@
                 </article>
             </section>
 
+            @* A phone shows one of these at a time; a wider screen has room for all of them. *@
+            <div class="nmb-tabs" role="group" aria-label="Show">
+                @foreach (var (key, name) in PhoneViews)
+                {
+                    <button type="button" aria-pressed="@(phoneView == key ? "true" : "false")" @onclick="() => phoneView = key">@name</button>
+                }
+            </div>
+
             <!-- ── Findings ───────────────────────────────────────────────── -->
             @* The health check computes both the issues and what to do about
                them; this page used to render the first list and drop the second. *@
 
             @if (HealthIssues.Count > 0 || HealthAdvice.Count > 0)
             {
-                <section class="syn-card">
+                <section class="syn-card @(phoneView == "link" ? null : "nmb-wide")">
                     <div class="syn-card-head">
                         <span class="syn-card-icon"><i class="ph ph-warning-circle" aria-hidden="true"></i></span>
                         <div class="syn-card-text">
@@ -291,7 +301,7 @@
 
             <!-- ── The link itself ────────────────────────────────────────── -->
 
-            <div class="syn-split">
+            <div class="syn-split @(phoneView == "link" ? null : "nmb-wide")">
 
                 <section class="syn-card">
                     <div class="syn-card-head">
@@ -418,7 +428,7 @@
 
             <!-- ── Cache freshness ────────────────────────────────────────── -->
 
-            <section class="syn-card">
+            <section class="syn-card @(phoneView == "caches" ? null : "nmb-wide")">
                 <div class="syn-card-head">
                     <span class="syn-card-icon"><i class="ph ph-database" aria-hidden="true"></i></span>
                     <div class="syn-card-text">
@@ -511,7 +521,7 @@
 
             <!-- ── Offline queue ──────────────────────────────────────────── -->
 
-            <section class="syn-card">
+            <section class="syn-card @(phoneView == "queue" ? null : "nmb-wide")">
                 <div class="syn-card-head">
                     <span class="syn-card-icon"><i class="ph ph-queue" aria-hidden="true"></i></span>
                     <div class="syn-card-text">
@@ -543,7 +553,7 @@
                     @if (queuedTransactions.Count > 0)
                     {
                         <div class="syn-table-wrap">
-                            <table class="syn-table">
+                            <table class="syn-table nmb-list">
                                 <thead>
                                     <tr>
                                         <th>Item</th>
@@ -559,20 +569,20 @@
                                     @foreach (var item in queuedTransactions)
                                     {
                                         <tr class="@(item.Status == "Failed" ? "syn-row-fail" : "")">
-                                            <td>
-                                                <strong>@(string.IsNullOrWhiteSpace(item.Summary) ? $"Item {item.Id}" : item.Summary)</strong>
+                                            <td class="nmb-title">
+                                            <strong>@(string.IsNullOrWhiteSpace(item.Summary) ? $"Item {item.Id}" : item.Summary)</strong>
                                                 <div class="syn-mono">#@item.Id@(string.IsNullOrWhiteSpace(item.CreatedBy) ? "" : $" · {item.CreatedBy}")</div>
                                             </td>
-                                            <td>@item.TransactionType</td>
-                                            <td>
-                                                <span class="syn-state @QueueStateTone(item.Status)">
+                                            <td class="nmb-ref">@item.TransactionType</td>
+                                            <td class="nmb-figure">
+                                            <span class="syn-state @QueueStateTone(item.Status)">
                                                     <span class="syn-dot" aria-hidden="true"></span>
                                                     <span>@item.Status</span>
                                                 </span>
                                             </td>
-                                            <td class="syn-num" title="@FormatDateTime(item.CreatedAt)">@FormatAge(item.CreatedAt)</td>
-                                            <td>
-                                                <span class="syn-attempts">
+                                            <td class="syn-num nmb-when" title="@FormatDateTime(item.CreatedAt)">@FormatAge(item.CreatedAt)</td>
+                                            <td class="nmb-state">
+                                            <span class="syn-attempts">
                                                     <span class="syn-pips" aria-hidden="true">
                                                         @for (var pip = 0; pip < QueueMaxAttempts; pip++)
                                                         {
@@ -582,8 +592,8 @@
                                                     <span class="syn-attempts-text">@item.AttemptCount/@QueueMaxAttempts</span>
                                                 </span>
                                             </td>
-                                            <td>
-                                                @if (!string.IsNullOrWhiteSpace(item.LastError))
+                                            <td class="@(string.IsNullOrWhiteSpace(item.LastError) ? null : "syn-cell-err")">
+                                            @if (!string.IsNullOrWhiteSpace(item.LastError))
                                                 {
                                                     <span class="syn-err-text" title="@item.LastError">@item.LastError</span>
                                                 }
@@ -592,8 +602,8 @@
                                                     <span class="syn-state-quiet">&mdash;</span>
                                                 }
                                             </td>
-                                            <td class="syn-right">
-                                                <div class="syn-actions">
+                                            <td class="syn-right syn-cell-do">
+                                            <div class="syn-actions">
                                                     @if (item.Status == "Failed")
                                                     {
                                                         <button type="button" class="syn-btn syn-btn-icon"
@@ -638,7 +648,7 @@
 
             <!-- ── Request log ────────────────────────────────────────────── -->
 
-            <section class="syn-card">
+            <section class="syn-card @(phoneView == "log" ? null : "nmb-wide")">
                 <div class="syn-card-head">
                     <span class="syn-card-icon"><i class="ph ph-list-bullets" aria-hidden="true"></i></span>
                     <div class="syn-card-text">
@@ -656,7 +666,7 @@
                     @if (connectionLogs.Count > 0)
                     {
                         <div class="syn-table-wrap syn-scroll">
-                            <table class="syn-table">
+                            <table class="syn-table nmb-list">
                                 <thead>
                                     <tr>
                                         <th>Time</th>
@@ -670,17 +680,17 @@
                                     @foreach (var log in connectionLogs)
                                     {
                                         <tr class="@(log.IsSuccess ? "" : "syn-row-fail")">
-                                            <td class="syn-num">@FormatSeconds(log.CheckedAt)</td>
-                                            <td class="syn-mono">@(log.Endpoint ?? "unknown")</td>
-                                            <td>
-                                                <span class="syn-state @(log.IsSuccess ? "syn-state-good" : "syn-state-danger")">
+                                            <td class="syn-num nmb-ref">@FormatSeconds(log.CheckedAt)</td>
+                                            <td class="syn-mono nmb-title">@(log.Endpoint ?? "unknown")</td>
+                                            <td class="nmb-when">
+                                            <span class="syn-state @(log.IsSuccess ? "syn-state-good" : "syn-state-danger")">
                                                     <span class="syn-dot" aria-hidden="true"></span>
                                                     <span>@(log.IsSuccess ? "OK" : "Failed")</span>
                                                 </span>
                                             </td>
-                                            <td class="syn-right syn-num">@FormatMs(log.ResponseTimeMs)</td>
-                                            <td>
-                                                @if (!string.IsNullOrWhiteSpace(log.ErrorMessage))
+                                            <td class="syn-right syn-num nmb-figure">@FormatMs(log.ResponseTimeMs)</td>
+                                            <td class="@(string.IsNullOrWhiteSpace(log.ErrorMessage) ? null : "syn-cell-err")">
+                                            @if (!string.IsNullOrWhiteSpace(log.ErrorMessage))
                                                 {
                                                     <span class="syn-err-text" title="@log.ErrorMessage">@log.ErrorMessage</span>
                                                 }

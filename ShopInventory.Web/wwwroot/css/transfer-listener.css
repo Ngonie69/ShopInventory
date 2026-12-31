@@ -1017,3 +1017,183 @@
         text-align: left;
     }
 }
+
+/* ── On a phone ────────────────────────────────────────────────────────────
+   A document to its number, how local stock took it, and what moved where; Check SAP
+   now pinned to the bottom edge. The shared pieces are in nocturne-mobile.css. */
+@media (max-width: 699.98px) {
+    .tel .tel-host {
+        padding: 0;
+        border: 0;
+        background: none;
+        font-size: 13px;
+        overflow-wrap: anywhere;
+    }
+
+    .tel .tel-verdict {
+        padding: 14px;
+        border-radius: var(--noct-r-md);
+    }
+
+    .tel .tel-verdict-head {
+        font-size: 17px;
+    }
+
+    .tel .tel-verdict-cause .tel-mono {
+        overflow-wrap: anywhere;
+    }
+
+    .tel .tel-pipeline {
+        gap: 8px;
+    }
+
+    .tel .tel-stage {
+        gap: 6px;
+        padding: 12px 14px;
+        border-radius: var(--noct-r-md);
+    }
+
+    .tel .tel-stage-value {
+        font-size: 24px;
+    }
+
+    .tel :is(.tel-stage-step, .tel-dir) {
+        font-size: 12px;
+    }
+
+    .tel :is(.tel-stage-unit, .tel-stage-note, .tel-stage-foot, .tel-section-note, .tel-coverage, .tel-rows-note, .tel-state) {
+        font-size: 13px;
+    }
+
+    .tel .tel-stage-foot {
+        align-items: center;
+        margin-top: 2px;
+        padding-top: 8px;
+    }
+
+    .tel .tel-stage-foot .tel-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        min-height: 44px;
+        margin-block: -8px;
+        font-size: 14px;
+    }
+
+    .tel .tel-columns,
+    .tel .tel-aside {
+        gap: 20px;
+    }
+
+    .tel .tel-section-title {
+        font-size: 16px;
+    }
+
+    .tel .tel-table-wrap,
+    .tel .tel-card {
+        overflow: hidden;
+        border-radius: var(--noct-r-md);
+    }
+
+    .tel .tel-table.nmb-list.nmb-list > tbody > tr {
+        grid-template-areas:
+            "title when"
+            "ref ref"
+            "state state";
+        gap: 6px 12px;
+    }
+
+    .tel .tel-table.nmb-list.nmb-list > tbody > tr > .nmb-state {
+        white-space: normal;
+    }
+
+    .tel .tel-move {
+        font-size: 14px;
+    }
+
+    .tel .tel-move-item,
+    .tel .tel-lines ul,
+    .tel .tel-state-note {
+        font-size: 13px;
+    }
+
+    .tel .tel-lines > summary {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+        margin: 0;
+        font-size: 14px;
+    }
+
+    .tel .tel-lines > summary::after {
+        content: "";
+        flex: none;
+        width: 7px;
+        height: 7px;
+        margin: -4px 4px 0 auto;
+        border: solid var(--noct-mute-2);
+        border-width: 0 1.5px 1.5px 0;
+        transform: rotate(45deg);
+    }
+
+    .tel .tel-lines[open] > summary::after {
+        margin-top: 4px;
+        transform: rotate(225deg);
+    }
+
+    .tel .tel-lines li {
+        flex-wrap: wrap;
+        padding: 6px 0;
+    }
+
+    .tel .tel-lines li > :nth-child(2) {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .tel .tel-delivery-note {
+        max-width: none;
+        overflow: visible;
+        font-size: 13px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .tel .tel-rows {
+        padding: 0 14px;
+    }
+
+    .tel .tel-row {
+        flex-direction: row;
+        gap: 12px;
+        font-size: 14px;
+    }
+
+    .tel .tel-row-value {
+        text-align: right;
+    }
+
+    .tel .tel-warehouses {
+        padding: 12px 14px;
+    }
+
+    .tel .tel-wh {
+        min-height: 32px;
+        font-size: 13px;
+    }
+
+    .tel .tel-alert {
+        font-size: 14px;
+    }
+
+    .tel .tel-alert-close {
+        width: 44px;
+        height: 44px;
+        margin: -10px -10px -10px 0;
+    }
+
+    /* The page's faintest ink is too pale for small words in daylight. */
+    .tel {
+        --tel-faint: var(--noct-mute-3);
+    }
+}

@@ -1303,3 +1303,144 @@
         font-size: 16px;
     }
 }
+
+/* ── On a phone ────────────────────────────────────────────────────────────
+   A hook to a card the width of the screen, its address in full, and Add webhook
+   pinned to the bottom edge. The shared pieces are in nocturne-mobile.css. */
+@media (max-width: 699.98px) {
+    .whk .whk-grid {
+        gap: 12px;
+    }
+
+    .whk .whk-card-head {
+        gap: 8px;
+        padding: 10px 14px;
+    }
+
+    .whk .whk-card-title {
+        flex: 1;
+        overflow: visible;
+        font-size: 15px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .whk .whk-card-body {
+        gap: 12px;
+        padding: 0 14px 12px;
+    }
+
+    .whk .whk-block-label {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .whk .whk-url,
+    .whk .whk-code {
+        font-size: 13px;
+    }
+
+    .whk .whk-figures {
+        gap: 6px;
+    }
+
+    .whk .whk-figure {
+        min-width: 0;
+        padding: 8px 2px;
+        text-align: center;
+    }
+
+    .whk .whk-figure-label {
+        font-size: 12px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .whk .whk-card-when {
+        font-size: 13px;
+    }
+
+    .whk .whk-card-foot {
+        gap: 8px;
+        padding: 8px 6px 8px 14px;
+    }
+
+    .whk .whk-ref-row {
+        padding: 6px 0;
+    }
+
+    .whk .whk-ref-group h3,
+    .whk .whk-picker-group h4 {
+        font-size: 14px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .whk .whk-ref-desc {
+        font-size: 14px;
+    }
+
+    .whk .whk-guide :is(p, li, dd) {
+        font-size: 14px;
+    }
+
+    .whk .whk-picker {
+        max-height: none;
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .whk .whk-check {
+        min-height: 44px;
+        gap: 12px;
+    }
+
+    .whk .whk-check input[type="checkbox"] {
+        width: 22px;
+        height: 22px;
+    }
+
+    .whk .whk-check-label,
+    .whk .whk-picker-count {
+        font-size: 14px;
+    }
+
+    .whk .whk-modal-lg .whk-modal-body:has(.whk-log) {
+        padding: 0;
+    }
+
+    .whk .whk-log {
+        min-width: 0;
+    }
+
+    .whk .whk-log.nmb-list > .nmb-row {
+        border-top: 0;
+        grid-template-areas:
+            "title figure"
+            "ref when"
+            "state note";
+    }
+
+    .whk .whk-log > .nmb-row > .nmb-title .whk-code {
+        padding: 0;
+        background: none;
+        color: inherit;
+        font-size: 15px;
+    }
+
+    .whk .whk-log > .nmb-row > .whk-log-err {
+        max-width: none;
+        overflow: visible;
+        white-space: normal;
+        color: var(--noct-fam-bad);
+    }
+
+    .whk .whk-log-row-failed.nmb-row {
+        box-shadow: inset 3px 0 0 var(--noct-fam-bad);
+    }
+
+    /* Clear of the pinned action. */
+    .whk.whk-toast {
+        bottom: calc(80px + env(safe-area-inset-bottom));
+    }
+}

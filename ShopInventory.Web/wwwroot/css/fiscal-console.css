@@ -41,7 +41,10 @@
    horizontally and the sticky page header keeps its own scrollport.
    ========================================================================== */
 
-.fcx {
+/* The bulk confirmation is drawn outside .fcx, so it takes the palette by name:
+   without it the sheet had no ground and its words stood on the page behind. */
+.fcx,
+.fcx-scrim {
     /* Palette from nocturne-tokens.css; see that file for why these are aliases
        rather than values, and which sheets share them. */
     --fcx-bg: var(--noct-bg);
@@ -98,7 +101,9 @@
        page. */
     --fcx-queue-min: 1180px;
     --fcx-days-min: 1040px;
+}
 
+.fcx {
     color-scheme: var(--fcx-scheme);
     color: var(--fcx-ink);
     font-family: 'Inter', system-ui, sans-serif;
@@ -1734,4 +1739,445 @@
 
 .fcx-modal .fcx-meter {
     margin-top: 0;
+}
+
+/* The checkbox's own box on a desktop; a finger's target round it on a phone. */
+.fcx-pick {
+    display: contents;
+}
+
+/* ── On a phone ────────────────────────────────────────────────────────────
+   What is owed to ZIMRA first, the three panels under it, and the queue as a list
+   with its filters in a sheet. The shared pieces are in nocturne-mobile.css. */
+@media (max-width: 699.98px) {
+    .fcx .fcx-head {
+        position: static;
+        margin-bottom: 12px;
+        border: 0;
+        background: none;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+    }
+
+    .fcx .fcx-head-inner {
+        display: block;
+        padding: 0;
+    }
+
+    .fcx .fcx-title {
+        margin: 0;
+        font-size: 22px;
+        font-weight: 600;
+        line-height: 1.5;
+    }
+
+    .fcx .fcx-head-actions {
+        justify-content: flex-end;
+    }
+
+    .fcx .fcx-stamp {
+        margin-right: auto;
+        font-size: 13px;
+    }
+
+    .fcx .fcx-alert {
+        font-size: 14px;
+    }
+
+    .fcx .fcx-alert-detail {
+        font-size: 13px;
+    }
+
+    .fcx .fcx-alert-close {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        margin: -12px -14px -12px 0;
+    }
+
+    /* ── What is owed ────────────────────────────────────────────────── */
+
+    .fcx .fcx-band {
+        margin-bottom: 12px;
+        border-radius: var(--noct-r-md);
+    }
+
+    .fcx :is(.fcx-band-lead, .fcx-band-side) {
+        gap: 12px;
+        padding: 14px;
+    }
+
+    .fcx :is(.fcx-band-rule, .fcx-fact-label) {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .fcx .fcx-band-count {
+        font-size: 40px;
+    }
+
+    .fcx .fcx-band-unit {
+        padding-bottom: 2px;
+        font-size: 13px;
+    }
+
+    .fcx .fcx-band-actions {
+        gap: 8px;
+    }
+
+    .fcx .fcx-band-actions > .fcx-btn {
+        flex: 1 1 auto;
+        padding-inline: 10px;
+    }
+
+    .fcx .fcx-band-figures {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+    .fcx .fcx-band-device {
+        gap: 4px 10px;
+    }
+
+    .fcx .fcx-band-device > .bi {
+        display: none;
+    }
+
+    .fcx .fcx-band-device-body {
+        width: 100%;
+    }
+
+    .fcx .fcx-band-device-name {
+        font-size: 14px;
+    }
+
+    .fcx .fcx-band-link {
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+    .fcx :is(.fcx-fact-note, .fcx-band-device-sub, .fcx-device-serial, .fcx-cell-sub, .fcx-error, .fcx-no-retry, .fcx-pager-info, .fcx-pager-size, .fcx-empty-note, .fcx-section-count, .fcx-reason-meta, .fcx-reason-label, .fcx-dv-stat-label, .fcx-dv-stat-note, .fcx-dv-sub, .fcx-dv-label, .fcx-dv-details summary) {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .fcx .fcx-tag {
+        font-size: 12px;
+    }
+
+    /* ── The three panels ────────────────────────────────────────────── */
+
+    .fcx .fcx-tabs {
+        gap: 6px;
+        margin-bottom: 14px;
+        overflow: visible;
+        border: 0;
+        box-shadow: none;
+    }
+
+    .fcx .fcx-tab {
+        flex: 1 1 auto;
+        justify-content: center;
+        min-height: 44px;
+        padding: 0 8px;
+        border: 1px solid var(--noct-field-edge);
+        border-radius: var(--noct-r-md);
+        background: var(--noct-surface);
+        font-size: 14px;
+        white-space: nowrap;
+    }
+
+    .fcx .fcx-tab.fcx-tab-on {
+        border-color: var(--noct-accent);
+        background: rgba(var(--noct-accent-rgb), .13);
+        color: var(--noct-accent-text);
+    }
+
+    .fcx .fcx-tab > .bi,
+    .fcx .fcx-tab.fcx-tab-on::after {
+        display: none;
+    }
+
+    .fcx .fcx-tab-count {
+        font-size: 13px;
+    }
+
+    .fcx .fcx-section {
+        margin-bottom: 12px;
+    }
+
+    .fcx .fcx-section-head {
+        align-items: center;
+        gap: 2px 12px;
+        margin-bottom: 10px;
+    }
+
+    .fcx .fcx-section-title {
+        flex: 1;
+    }
+
+    .fcx .fcx-section-count {
+        order: 1;
+        width: 100%;
+        margin: 0;
+    }
+
+    .fcx .fcx-filters {
+        display: block;
+        padding: 0;
+        margin-bottom: 12px;
+        border: 0;
+        background: none;
+        box-shadow: none;
+    }
+
+    /* The days have two, short enough to stand side by side. */
+    .fcx .fcx-filters:not(:has(> .nfs)) {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .fcx .fcx-filter-label {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .fcx .fcx-selbar {
+        gap: 2px 12px;
+        padding: 12px 14px;
+    }
+
+    .fcx .fcx-selbar-count {
+        font-size: 15px;
+    }
+
+    .fcx .fcx-selbar-value {
+        margin-left: auto;
+        font-size: 14px;
+    }
+
+    .fcx .fcx-selbar-end {
+        width: 100%;
+        margin: 8px 0 0;
+    }
+
+    .fcx .fcx-selbar-end > .fcx-btn:first-child {
+        flex: 1;
+    }
+
+    /* ── The queue ───────────────────────────────────────────────────── */
+
+    .fcx .fcx-table-wrap {
+        overflow: hidden;
+    }
+
+    .fcx .fcx-table.nmb-list {
+        min-width: 0;
+    }
+
+    .fcx .fcx-table-queue.nmb-list.nmb-list > tbody > tr:not(.fcx-reason-row) {
+        grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1fr) auto;
+        grid-template-areas:
+            "pick title title figure"
+            "pick ref ref when"
+            "pick state state state"
+            "pick step device tries"
+            "pick do do do";
+        gap: 4px 12px;
+    }
+
+    .fcx .fcx-table-queue.nmb-list.nmb-list > tbody > tr > .nmb-title,
+    .fcx .fcx-table-queue.nmb-list.nmb-list > tbody > tr > .nmb-ref {
+        overflow: visible;
+        white-space: normal;
+    }
+
+    .fcx .fcx-table-queue.nmb-list.nmb-list > tbody > tr > .nmb-title .fcx-cell-sub {
+        display: inline;
+        margin-left: 6px;
+        font-weight: 400;
+    }
+
+    .fcx .fcx-table-queue.nmb-list.nmb-list > tbody > tr > :is(.fcx-cell-step, .fcx-cell-device, .fcx-cell-tries, .fcx-cell-do):not(.nmb-title) {
+        display: block;
+        white-space: normal;
+        color: var(--noct-ink-2);
+    }
+
+    .fcx .fcx-table-queue.nmb-list.nmb-list > tbody > tr > .fcx-cell-step.fcx-cell-step {
+        grid-area: step;
+    }
+
+    .fcx .fcx-table-queue.nmb-list.nmb-list > tbody > tr > .fcx-cell-device.fcx-cell-device {
+        grid-area: device;
+    }
+
+    .fcx .fcx-table-queue.nmb-list.nmb-list > tbody > tr > .fcx-cell-tries.fcx-cell-tries {
+        grid-area: tries;
+        text-align: right;
+    }
+
+    .fcx .fcx-table-queue.nmb-list.nmb-list > tbody > tr > .fcx-cell-do.fcx-cell-do {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        grid-area: do;
+        margin-top: 4px;
+    }
+
+    .fcx .fcx-cell-do > .fcx-btn {
+        flex: 1;
+    }
+
+    .fcx .fcx-no-retry {
+        max-width: none;
+    }
+
+    .fcx .fcx-table-queue .nmb-kv::before {
+        content: attr(data-label);
+        display: block;
+        font-size: 12px;
+    }
+
+    .fcx .fcx-cell-status {
+        display: flex;
+        gap: 8px;
+        min-height: 32px;
+        color: var(--noct-ink-2);
+        font-size: 14px;
+    }
+
+    .fcx .fcx-pick {
+        display: grid;
+    }
+
+    .fcx .fcx-check {
+        width: 20px;
+        height: 20px;
+    }
+
+    .fcx .fcx-why {
+        position: relative;
+        width: 32px;
+        height: 32px;
+    }
+
+    /* A finger's worth round a button this small. */
+    .fcx .fcx-why::after {
+        content: "";
+        position: absolute;
+        inset: -6px;
+    }
+
+    .fcx .fcx-table.nmb-list.nmb-list > tbody > .fcx-row-open {
+        border-bottom: 0;
+        padding-bottom: 8px;
+    }
+
+    .fcx .fcx-reason {
+        flex-direction: column;
+        gap: 4px;
+        margin: 0;
+        padding: 12px;
+    }
+
+    .fcx .fcx-reason-text {
+        font-size: 14px;
+    }
+
+    .fcx .fcx-reason-link {
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+    .fcx .fcx-table-days .nmb-state {
+        font-size: 14px;
+    }
+
+    .fcx .fcx-pager {
+        gap: 10px 12px;
+        padding-top: 10px;
+    }
+
+    .fcx .fcx-pager-select {
+        width: 96px;
+    }
+
+    .fcx .fcx-pager-info {
+        flex: 1 1 100%;
+    }
+
+    /* ── The devices ─────────────────────────────────────────────────── */
+
+    .fcx .fcx-dv-summary,
+    .fcx .fcx-facts-steps {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .fcx :is(.fcx-dv-stat, .fcx-fact-step) {
+        padding: 10px 12px;
+    }
+
+    .fcx .fcx-dv {
+        padding: 14px;
+    }
+
+    .fcx .fcx-dv-row {
+        gap: 12px;
+    }
+
+    .fcx .fcx-dv-note {
+        font-size: 14px;
+    }
+
+    .fcx .fcx-dv-details summary {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+    }
+
+    /* ── The question before a run ───────────────────────────────────── */
+
+    .fcx-scrim.nmb-overlay {
+        inset: var(--kf-topbar-h, 54px) 0 0;
+        place-items: end stretch;
+        padding: 0;
+    }
+
+    .nmb-overlay .fcx-modal {
+        width: 100%;
+        max-height: 100%;
+        overflow-y: auto;
+        padding: 18px 16px calc(12px + env(safe-area-inset-bottom));
+        border-radius: var(--noct-r-lg) var(--noct-r-lg) 0 0;
+    }
+
+    .nmb-overlay :is(.fcx-modal-body, .fcx-modal-meta) {
+        font-size: 14px;
+    }
+
+    .nmb-overlay .fcx-modal-end > .fcx-btn {
+        flex: 1;
+        min-height: 48px;
+    }
+
+    .nmb-overlay .fcx-modal-end > .fcx-btn-accent {
+        flex: 2;
+    }
+
+    .fcx .fcx-filter-label {
+        margin: 0;
+    }
+
+    /* The page's faintest ink is too pale for small words in daylight. */
+    .fcx,
+    .fcx-scrim {
+        --fcx-faint: var(--noct-mute-3);
+    }
 }

@@ -57,6 +57,15 @@ public partial class CustomerPortalManagement : ComponentBase
     private bool sortDescending;
 
     private int? selectedId;
+
+    /// <summary>A phone shows the account's panel over the list; a desktop has both, and ignores this.</summary>
+    private bool phoneDetail;
+
+    /// <summary>What the page already said when the panel opened, so the panel repeats only what came after.</summary>
+    private string? messageAtOpen;
+
+    private string? PhoneDetailMessage =>
+        phoneDetail && !ReferenceEquals(successMessage ?? errorMessage, messageAtOpen) ? successMessage ?? errorMessage : null;
     private CachedBusinessPartner? selectedPartner;
 
     // Create / edit dialog
@@ -213,7 +222,10 @@ public partial class CustomerPortalManagement : ComponentBase
 
             // A row that has gone away should not leave a stale detail panel.
             if (selectedId is not null && accounts.All(a => a.Id != selectedId))
+            {
                 selectedId = null;
+                phoneDetail = false;
+            }
 
             await LoadSelectedPartner();
         }
@@ -238,6 +250,8 @@ public partial class CustomerPortalManagement : ComponentBase
     private async Task SelectAccount(CustomerPortalUser account)
     {
         selectedId = account.Id;
+        phoneDetail = true;
+        messageAtOpen = successMessage ?? errorMessage;
         await LoadSelectedPartner();
     }
 
@@ -775,6 +789,7 @@ public partial class CustomerPortalManagement : ComponentBase
 
             showDeleteDialog = false;
             selectedId = null;
+            phoneDetail = false;
             await LoadAccounts();
         }
         catch (Exception ex)

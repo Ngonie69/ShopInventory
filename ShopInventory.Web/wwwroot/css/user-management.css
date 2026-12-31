@@ -2848,3 +2848,89 @@
         font-size: 16px;
     }
 }
+
+/* ── SAP's own accounts on a phone ────────────────────────────────────────
+   The same rows, with the one or two things that can be done at the end of each. */
+@media (max-width: 699.98px) {
+    .um-sap.nmb-page .um-note {
+        font-size: 14px;
+    }
+
+    .um-sap.nmb-page .um-stats-grid.nmb-stats {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .um-sap.nmb-page .um-stat-card {
+        padding: 10px 12px;
+        text-align: left;
+    }
+
+    .um-sap.nmb-page .um-stat-value {
+        font-size: 22px;
+    }
+
+    .um-sap.nmb-page .um-stat-label {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .um-sap.nmb-page .um-search-box {
+        width: 100%;
+        max-width: none;
+    }
+
+    .um-sap.nmb-page .um-user-card {
+        display: flex;
+        align-items: center;
+        padding-right: 6px;
+    }
+
+    .um-sap.nmb-page .um-user-main {
+        flex: 1;
+        min-width: 0;
+        grid-template-areas:
+            "face name name"
+            "face role state";
+        padding-right: 8px;
+        pointer-events: auto;
+    }
+
+    .um-sap.nmb-page :is(.um-user-name, .nmb-only.um-user-role) {
+        overflow: visible;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .um-sap.nmb-page .um-user-actions {
+        flex: none;
+        display: flex;
+        gap: 0;
+        width: auto;
+        margin: 0;
+        padding: 0;
+        border: 0;
+    }
+
+    .um-sap.nmb-page .um-user-actions .um-action-btn {
+        width: 44px;
+        height: 44px;
+    }
+
+    .um-sap.nmb-page .um-search-box input {
+        height: 44px;
+    }
+}
+
+/* What app.css gives every page wrapper that is not an nmb-page. */
+@media (min-width: 700px) and (max-width: 991.98px) {
+    .um-sap.nmb-page {
+        padding: 1rem !important;
+    }
+}
+
+@media (min-width: 700px) and (max-width: 767.98px) {
+    .um-sap.nmb-page {
+        padding: .75rem !important;
+    }
+}

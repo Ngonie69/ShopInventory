@@ -38,6 +38,11 @@ public partial class ExceptionCenter : IDisposable
 
     // Filters. The preset is the primary control — an operator almost always wants
     // one of these five slices rather than a hand-built combination.
+    /// <summary>The parts of the page a phone shows one at a time. A wider screen always shows them all.</summary>
+    private static readonly (string Key, string Name)[] PhoneViews =
+        [("queue", "Queue"), ("causes", "Causes"), ("figures", "Figures")];
+    private string phoneView = "queue";
+
     private string preset = PresetNeedsHuman;
     private string searchText = string.Empty;
     private string selectedSource = "All";
@@ -441,6 +446,7 @@ public partial class ExceptionCenter : IDisposable
     {
         preset = value;
         focusedCluster = null;
+        phoneView = "queue";
     }
 
     private void FocusCluster(string? signature)
@@ -454,7 +460,18 @@ public partial class ExceptionCenter : IDisposable
         if (focusedCluster is not null)
         {
             preset = PresetAll;
+            phoneView = "queue";
         }
+    }
+
+    private int ActiveSheetFilters => (selectedSource == "All" ? 0 : 1) + (selectedFamily == "All" ? 0 : 1);
+
+    /// <summary>The filters a phone keeps in its sheet, without the slice chosen beside it.</summary>
+    private void ClearSheetFilters()
+    {
+        selectedSource = "All";
+        selectedFamily = "All";
+        sortOrder = SortOldest;
     }
 
     private void ResetFilters()

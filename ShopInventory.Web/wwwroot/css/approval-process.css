@@ -1202,3 +1202,204 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
+
+/* ── On a phone ────────────────────────────────────────────────────────────
+   The list, then the one that was opened over it with Save held at the bottom. The shared pieces are in nocturne-mobile.css. */
+@media (max-width: 699.98px) {
+    .apr .apr-msg {
+        padding: 12px 14px;
+        font-size: 14px;
+    }
+
+    .apr .apr-msg-x {
+        width: 44px;
+        height: 44px;
+        margin: -12px -14px -12px auto;
+    }
+
+    .apr .apr-tabs {
+        gap: 0;
+    }
+
+    .apr .apr-tabs > .apr-tab {
+        flex: 1;
+        justify-content: center;
+        min-height: 44px;
+        font-size: 15px;
+    }
+
+    .apr .apr-grid {
+        display: block;
+    }
+
+    .apr .apr-rail {
+        position: static;
+        max-height: none;
+        gap: 8px;
+        margin: 0;
+        padding: 0;
+        overflow: visible;
+    }
+
+    /* Which one is being edited shows by its being open. */
+    .apr .apr-rail > .apr-card {
+        padding: 12px 14px;
+        border-color: var(--noct-divider);
+        background: var(--noct-surface);
+        box-shadow: none;
+    }
+
+    .apr .apr-card-name {
+        font-size: 15px;
+    }
+
+    .apr .apr-card-meta,
+    .apr .apr-pill {
+        font-size: 13px;
+    }
+
+    .apr .apr-grid > .apr-panel.nmb-side.is-open {
+        display: flex;
+        gap: 20px;
+        padding-bottom: 0;
+    }
+
+    .apr .apr-panel.nmb-side > :not(.nmb-side-head) {
+        margin-inline: 16px;
+    }
+
+    .apr .apr-fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px 10px;
+    }
+
+    .apr .apr-field-wide {
+        grid-column: 1 / -1;
+    }
+
+    .apr .apr-field > .apr-label {
+        white-space: nowrap;
+    }
+
+    .apr :is(.apr-label-note, .apr-block-count, .apr-note, .apr-rail-empty, .apr-choices-empty) {
+        font-size: 13px;
+    }
+
+    .apr .apr-block-search {
+        width: 100%;
+        margin: 0;
+    }
+
+    .apr .apr-block-search .apr-input-search {
+        min-height: 44px;
+        padding-left: 36px;
+        border-radius: var(--noct-r-md);
+        font-size: 16px;
+    }
+
+    .apr .apr-choices {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .apr .apr-choices-scroll {
+        grid-template-columns: minmax(0, 1fr);
+        max-height: 264px;
+        overscroll-behavior: contain;
+    }
+
+    .apr .apr-choice {
+        min-height: 44px;
+        gap: 10px;
+        font-size: 14px;
+    }
+
+    .apr .apr-choice :is(.apr-choice-name, .apr-choice-role) {
+        font-size: 14px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .apr .apr-choice .apr-choice-role {
+        font-size: 13px;
+    }
+
+    .apr .apr-box {
+        width: 20px;
+        height: 20px;
+    }
+
+    .apr .apr-options {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .apr .apr-option {
+        min-height: 52px;
+    }
+
+    .apr .apr-option-name {
+        font-size: 15px;
+    }
+
+    .apr .apr-option-desc {
+        font-size: 13px;
+    }
+
+    .apr .apr-chip {
+        font-size: 13px;
+    }
+
+    .apr .apr-chip-x.apr-chip-x {
+        width: 36px;
+        height: 36px;
+    }
+
+    .apr .apr-panel.nmb-side > .apr-foot {
+        position: sticky;
+        bottom: 0;
+        z-index: 2;
+        display: grid;
+        gap: 4px;
+        margin: auto 0 0;
+        padding: 6px 16px calc(12px + env(safe-area-inset-bottom));
+        border-top: 1px solid var(--noct-divider);
+        background: var(--noct-surface);
+    }
+
+    .apr .apr-foot-error {
+        margin: 6px 0 0;
+        color: var(--noct-fam-bad);
+        font-size: 14px;
+    }
+
+    .apr .apr-switch-label {
+        font-size: 15px;
+    }
+
+    .apr .apr-foot-actions {
+        display: flex;
+        gap: 8px;
+        width: 100%;
+        margin: 0;
+    }
+
+    .apr .apr-foot-actions > .apr-btn {
+        flex: 1;
+        justify-content: center;
+        min-height: 48px;
+        padding-inline: 8px;
+    }
+
+    .apr .apr-foot-actions > .nmb-cta {
+        flex: 2;
+    }
+
+    /* One unbroken word too long for half the width. */
+    .apr .apr-choice-long {
+        grid-column: 1 / -1;
+    }
+
+    /* The page's faintest ink is too pale for small words in daylight. */
+    .apr {
+        --apr-faint: var(--noct-mute-3);
+    }
+}
