@@ -1,6 +1,7 @@
 ﻿@page "/invoices"
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.JSInterop
+@using ShopInventory.Web.Common
 @using ShopInventory.Web.Models
 @using ShopInventory.Web.Services
 @attribute [Authorize(Roles = UserRoles.InvoiceViewRoles)]
@@ -83,7 +84,7 @@
                 <span class="ivx-stat-mark nmb-wide" aria-hidden="true"><i class="ph ph-coins"></i></span>
                 <div>
                     <div class="ivx-stat-value">@Figure(summary?.Total)</div>
-                    <div class="ivx-stat-label">Total value</div>
+                    <div class="ivx-stat-label">Total value (USD)</div>
                 </div>
             </div>
             <div class="ivx-stat nmb-wide">
@@ -97,7 +98,7 @@
                 <span class="ivx-stat-mark is-quiet nmb-wide" aria-hidden="true"><i class="ph ph-percent"></i></span>
                 <div>
                     <div class="ivx-stat-value">@Figure(summary?.Vat)</div>
-                    <div class="ivx-stat-label">Total VAT</div>
+                    <div class="ivx-stat-label">Total VAT (USD)</div>
                 </div>
             </div>
         </section>
@@ -237,7 +238,7 @@
                             <th>Date</th>
                             <th>Due date</th>
                             <th>Fiscal</th>
-                            <th>Currency</th>
+                            <th>Raised in</th>
                             <th class="ivx-num">VAT</th>
                             <th class="ivx-num">Total</th>
                             <th></th>
@@ -303,9 +304,9 @@
                                             </span>
                                         }
                                     </td>
-                                    <td class="ivx-curr">@invoice.DocCurrency</td>
-                                    <td class="ivx-num">@invoice.VatSum.ToString("N2")</td>
-                                    <td class="ivx-num nmb-figure"><span class="nmb-only">@invoice.DocCurrency&nbsp;</span>@invoice.DocTotal.ToString("N2")</td>
+                                    <td class="ivx-curr">@SaleCurrency.Label(invoice.DocCurrency)</td>
+                                    <td class="ivx-num">@Money(invoice, invoice.VatSum)</td>
+                                    <td class="ivx-num nmb-figure">@Money(invoice, invoice.DocTotal)</td>
                                     <td>
                                         <span class="ivx-rowactions">
                                             @if (CanFiscalize(invoice) || IsInvoiceFiscalizeBusy(invoice.DocEntry))
@@ -412,7 +413,7 @@
                                 @(unresolvedDocEntries.Contains(selectedInvoice.DocEntry) ? "Unresolved" : GetFiscalStatusText(selectedInvoice))
                             </span>
                         </span>
-                        <div class="nmb-lead-total">@selectedInvoice.DocCurrency @selectedInvoice.DocTotal.ToString("N2")</div>
+                        <div class="nmb-lead-total">@Money(selectedInvoice, selectedInvoice.DocTotal)</div>
                         <div class="nmb-lead-name">@selectedInvoice.CardName</div>
                         <div class="nmb-lead-code">@selectedInvoice.CardCode</div>
                     </div>
@@ -425,7 +426,7 @@
                         <i class="ph ph-warning" aria-hidden="true"></i>
                         <div>
                             <strong>@GetActiveCreditNoteCount() credit note(s)</strong> totalling
-                            <strong>@GetActiveCreditedAmount().ToString("N2") @selectedInvoice.DocCurrency</strong>
+                            <strong>@ActiveCreditedLabel</strong>
                             already exist for this invoice.
                             @if (IsSelectedInvoiceFullyCredited())
                             {
@@ -460,8 +461,8 @@
                         <div class="ivx-dd">@selectedInvoice.DocEntry</div>
                     </div>
                     <div class="nmb-wide">
-                        <div class="ivx-dt">Currency</div>
-                        <div class="ivx-dd">@selectedInvoice.DocCurrency</div>
+                        <div class="ivx-dt">Raised in</div>
+                        <div class="ivx-dd">@SaleCurrency.Label(selectedInvoice.DocCurrency)</div>
                     </div>
                     <div class="nmb-wide">
                         <div class="ivx-dt">Fiscal status</div>
@@ -563,7 +564,7 @@
 
                 <div class="ivx-total">
                     <span class="ivx-total-label">Invoice total</span>
-                    <span class="ivx-total-value">@selectedInvoice.DocCurrency @selectedInvoice.DocTotal.ToString("N2")</span>
+                    <span class="ivx-total-value">@Money(selectedInvoice, selectedInvoice.DocTotal)</span>
                 </div>
 
                 @* What was sent to the customer on WhatsApp, for everyone who reads the invoice; the
@@ -645,7 +646,7 @@
                 <div class="ivx-dialog-body">
                     <div class="ivx-note">
                         <span class="ivx-dt">Active total credited</span>
-                        @GetActiveCreditedAmount().ToString("N2") @selectedInvoice?.DocCurrency
+                        @ActiveCreditedLabel
                     </div>
                     <div class="ivx-linescroll nmb-lines">
                         <table class="ivx-lines nmb-list">
@@ -673,7 +674,7 @@
                                             </span>
                                         </td>
                                         <td class="nmb-note">@TruncateText(creditNote.Reason, 30)</td>
-                                        <td class="ivx-num nmb-figure">@creditNote.DocTotal.ToString("N2")</td>
+                                        <td class="ivx-num nmb-figure">@SaleCurrency.Money(creditNote.DocTotal, PortalMoney.Key(creditNote.Currency))</td>
                                     </tr>
                                 }
                             </tbody>
@@ -732,8 +733,11 @@
                         {
                             <div class="ivx-note is-warn">
                                 This invoice already has @GetActiveCreditNoteCount() active credit note(s) totalling
-                                @GetActiveCreditedAmount().ToString("N2") @selectedInvoice.DocCurrency. Remaining creditable
-                                amount: @GetRemainingCreditableAmount().ToString("N2") @selectedInvoice.DocCurrency.
+                                @ActiveCreditedLabel.
+                                @if (GetRemainingCreditableAmount() is { } remaining)
+                                {
+                                    <text>Remaining creditable amount: @Money(selectedInvoice, remaining).</text>
+                                }
                             </div>
                         }
 
@@ -880,7 +884,7 @@
                     <div class="ivx-dialog-body">
                         <div class="ivx-note is-warn">
                             This reverses the whole invoice. A credit note for
-                            <strong>@selectedInvoice.DocCurrency @selectedInvoice.DocTotal.ToString("N2")</strong>
+                            <strong>@Money(selectedInvoice, selectedInvoice.DocTotal)</strong>
                             is posted to SAP against
                             <strong>@(selectedInvoice.CardName ?? selectedInvoice.CardCode)</strong>, fiscalised,
                             and the till that issued the receipt is told. Nothing is deleted: the invoice
@@ -892,10 +896,10 @@
                         {
                             <div class="ivx-note is-warn">
                                 This invoice already has @GetActiveCreditNoteCount() active credit note(s) totalling
-                                @GetActiveCreditedAmount().ToString("N2") @selectedInvoice.DocCurrency, so cancelling
-                                it in full will be refused as over-crediting. Credit the remaining
-                                @GetRemainingCreditableAmount().ToString("N2") @selectedInvoice.DocCurrency with
-                                <strong>Create credit note</strong> instead.
+                                @ActiveCreditedLabel, so cancelling it in full will be refused as over-crediting.
+                                Credit @(GetRemainingCreditableAmount() is { } remaining
+                                    ? $"the remaining {Money(selectedInvoice, remaining)}"
+                                    : "what is left") with <strong>Create credit note</strong> instead.
                             </div>
                         }
 
@@ -1510,7 +1514,8 @@
 
     private async Task ViewInvoice(int docEntry)
     {
-        selectedInvoice = await InvoiceService.GetInvoiceByDocEntryAsync(docEntry);
+        // In the invoice's own currency, which its unit prices and its credit notes are in whatever is asked for.
+        selectedInvoice = await InvoiceService.GetInvoiceByDocEntryAsync(docEntry, inDocumentCurrency: true);
         if (selectedInvoice != null)
         {
             existingCreditNotes = await CreditNoteService.GetCreditNotesForInvoiceAsync(docEntry);
@@ -1571,9 +1576,8 @@
         bulkQueue = [];
     }
 
-    private string BulkTotalsLabel => string.Join(" · ", bulkQueue
-        .GroupBy(invoice => invoice.DocCurrency ?? string.Empty)
-        .Select(group => $"{group.Key} {group.Sum(invoice => invoice.DocTotal):N2}".Trim()));
+    private string BulkTotalsLabel => SaleCurrency.MoneyByCurrency(SaleCurrency.Totals(
+        bulkQueue, invoice => PortalMoney.Key(invoice.AmountsCurrency), invoice => invoice.DocTotal));
 
     private async Task RunBulkFiscaliseAsync()
     {
@@ -1659,7 +1663,10 @@
 
             if (selectedInvoice?.DocEntry == docEntry)
             {
-                selectedInvoice = refreshedInvoice;
+                // The row is in dollars. Details opened in ZiG stay in it.
+                selectedInvoice = selectedInvoice.AmountsCurrency is null
+                    ? refreshedInvoice
+                    : await InvoiceService.GetInvoiceByDocEntryAsync(docEntry, inDocumentCurrency: true) ?? refreshedInvoice;
             }
 
             UpsertInvoice(refreshedInvoice);
@@ -1912,7 +1919,7 @@
                 creditNoteSuccess = true;
                 creditNoteMessage =
                     $"Invoice #{result.InvoiceDocNum} cancelled. Credit note {result.CreditNoteNumber} " +
-                    $"for {result.Currency} {result.CreditedAmount:N2} was posted to SAP. {reach}";
+                    $"for {SaleCurrency.Money(result.CreditedAmount, result.Currency)} was posted to SAP. {reach}";
 
                 showCancelInvoiceModal = false;
 
@@ -2171,26 +2178,44 @@
         return existingCreditNotes?.CreditNotes?.Count(IsActiveCreditNote) ?? 0;
     }
 
-    private decimal GetActiveCreditedAmount()
-    {
-        return existingCreditNotes?.CreditNotes?
-            .Where(IsActiveCreditNote)
-            .Sum(note => note.DocTotal) ?? 0m;
-    }
+    /// <summary>
+    /// An amount on an invoice, in the currency it is in. That is not always the one the invoice was raised in: the
+    /// list has a ZiG invoice in the US dollars SAP keeps it in. It does not break between the two in a sentence.
+    /// </summary>
+    private static string Money(InvoiceDto invoice, decimal amount) =>
+        SaleCurrency.Money(amount, PortalMoney.Key(invoice.AmountsCurrency)).Replace(' ', '\u00A0');
 
-    private decimal GetRemainingCreditableAmount()
+    /// <summary>What has been credited, a total per currency. A credit note's total is in its own currency.</summary>
+    private List<(string Currency, decimal Total)> GetActiveCreditedTotals() =>
+        SaleCurrency.Totals(
+            existingCreditNotes?.CreditNotes?.Where(IsActiveCreditNote) ?? [],
+            note => PortalMoney.Key(note.Currency),
+            note => note.DocTotal);
+
+    private string ActiveCreditedLabel => string.Join(
+        " and ",
+        DashboardFigures.MoneyLines(GetActiveCreditedTotals()).Select(line => line.Replace(' ', '\u00A0')));
+
+    /// <summary>
+    /// What is left to credit, in the currency of the invoice's amounts. Null when a credit note is in another one:
+    /// ZiG cannot be taken from dollars, and SAP refuses an over-credit whatever this page says.
+    /// </summary>
+    private decimal? GetRemainingCreditableAmount()
     {
         if (selectedInvoice == null)
         {
-            return 0m;
+            return null;
         }
 
-        return Math.Max(0m, selectedInvoice.DocTotal - GetActiveCreditedAmount());
+        var credited = GetActiveCreditedTotals();
+        return credited.All(total => total.Currency == PortalMoney.Key(selectedInvoice.AmountsCurrency))
+            ? Math.Max(0m, selectedInvoice.DocTotal - credited.Sum(total => total.Total))
+            : null;
     }
 
     private bool IsSelectedInvoiceFullyCredited()
     {
-        return selectedInvoice != null && GetRemainingCreditableAmount() <= 0.01m;
+        return GetRemainingCreditableAmount() <= 0.01m;
     }
 
     private static bool IsActiveCreditNote(CreditNoteDto creditNote)

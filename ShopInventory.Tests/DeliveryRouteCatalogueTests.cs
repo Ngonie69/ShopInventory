@@ -264,8 +264,8 @@ public sealed class DeliveryRouteCatalogueTests
             var headers = Enumerable.Range(1, sheet.LastColumnUsed()!.ColumnNumber())
                 .Select(column => sheet.Cell(headerRow, column).GetString())
                 .ToList();
-            Assert.Contains("TOTAL", headers);
-            Assert.Equal("TOTAL", headers[^1]);
+            Assert.Contains("TOTAL (USD)", headers);
+            Assert.Equal("TOTAL (USD)", headers[^1]);
         }
 
         var product = workbook.Worksheets.Worksheet("Product Invoices");

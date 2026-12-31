@@ -142,7 +142,7 @@ public sealed class InvoiceFiscalisationRunTests
             return Task.FromResult(answer(docEntry));
         }
 
-        public Task<InvoiceDto?> GetInvoiceByDocNumAsync(int docNum) => throw new NotSupportedException();
+        public Task<InvoiceDto?> GetInvoiceByDocNumAsync(int docNum, bool inDocumentCurrency = false) => throw new NotSupportedException();
 
         public Task<InvoiceListResponse?> GetInvoicesAsync(
             int page = 1, int pageSize = 20, int? docNum = null, string? cardCode = null,
