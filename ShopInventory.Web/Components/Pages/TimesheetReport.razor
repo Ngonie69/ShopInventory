@@ -483,6 +483,23 @@
 
 <style>
     .tsr-container { max-width: 1400px; margin: 0 auto; padding: 24px; }
+
+    /* In the light theme the page takes its colours from the app and not from MudBlazor's
+       palette, so the cards and the words on them always belong to the same theme. */
+    @@media (min-width: 700px) {
+        html:not(.dark-theme) .tsr-container {
+            --mud-palette-surface: var(--noct-surface);
+            --mud-palette-background: var(--noct-bg);
+            --mud-palette-lines-default: var(--noct-divider);
+            --mud-palette-lines-inputs: var(--noct-field-edge-hi);
+            --mud-palette-text-primary: var(--noct-ink);
+            --mud-palette-text-secondary: var(--noct-mute-2);
+            --mud-palette-action-default-hover: var(--noct-hover);
+        }
+        /* MudBlazor draws this edge from the palette's text colour as bare numbers. */
+        html:not(.dark-theme) .tsr-container .mud-button-outlined-default { border-color: var(--noct-ink); }
+    }
+
     .tsr-header { margin-bottom: 24px; }
     .tsr-title { font-size: 1.6rem; font-weight: 700; display: flex; align-items: center; gap: 10px; margin: 0; }
     .tsr-title-icon { font-size: 28px !important; }
