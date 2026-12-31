@@ -1,4 +1,5 @@
 using System.Globalization;
+using ShopInventory.Common.Sales;
 using ShopInventory.DTOs;
 using ShopInventory.Features.CreditNotes.Queries.GetCreditNoteReasons;
 using ShopInventory.Features.Notifications;
@@ -26,7 +27,8 @@ internal static class InvoiceCancellationNotificationFactory
         string? comments)
     {
         var customer = ModuleNotificationFactory.DescribeBusinessPartner(invoice.CardCode, invoice.CardName);
-        var amount = ModuleNotificationFactory.DescribeMoney(invoice.DocCurrency, invoice.DocTotal);
+        var (currency, total) = SapDocumentAmounts.TotalToShow(invoice.DocCurrency, invoice);
+        var amount = ModuleNotificationFactory.DescribeMoney(currency, total);
 
         var message =
             $"Invoice {invoice.DocNum} for {customer} totaling {amount} was cancelled ({reason.Description}). " +
@@ -39,10 +41,11 @@ internal static class InvoiceCancellationNotificationFactory
             ["invoiceDocNum"] = invoice.DocNum.ToString(CultureInfo.InvariantCulture),
             ["cardCode"] = invoice.CardCode ?? string.Empty,
             ["cardName"] = invoice.CardName ?? string.Empty,
-            ["currency"] = invoice.DocCurrency ?? string.Empty,
+            // The currency docTotal is in: the invoice's own, or USD when SAP gave no total in that.
+            ["currency"] = currency ?? string.Empty,
             // Invariant and ungrouped: a value to be parsed, not a figure to be printed. The
             // readable amount is already in the message.
-            ["docTotal"] = invoice.DocTotal.ToString(CultureInfo.InvariantCulture),
+            ["docTotal"] = total.ToString(CultureInfo.InvariantCulture),
             ["creditNoteId"] = creditNote.Id.ToString(CultureInfo.InvariantCulture),
             ["creditNoteNumber"] = creditNote.CreditNoteNumber,
             ["creditNoteDocNum"] = creditNote.SAPDocNum?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
