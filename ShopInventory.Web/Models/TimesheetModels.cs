@@ -84,9 +84,16 @@ public class TimesheetEntryDto
 public class TimesheetListResponse
 {
     public List<TimesheetEntryDto> Entries { get; set; } = [];
+
+    /// <summary>Every visit that matched, on all pages. The three figures below cover the same visits.</summary>
     public int TotalCount { get; set; }
     public int Page { get; set; }
     public int PageSize { get; set; }
+
+    // Null from an API that does not send them yet: it is deployed separately, and a missing figure is not a zero.
+    public int? CompletedCount { get; set; }
+    public int? ActiveCount { get; set; }
+    public double? TotalMinutes { get; set; }
 }
 
 public class TimesheetReportResponse

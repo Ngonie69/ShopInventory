@@ -284,7 +284,7 @@ public sealed class CallerAccountScopingTests : IDisposable
 
             return request switch
             {
-                GetTimesheetsQuery query => (object)Task.FromResult<ErrorOr<TimesheetListResult>>(new TimesheetListResult([], 0, query.Page, query.PageSize)),
+                GetTimesheetsQuery query => (object)Task.FromResult<ErrorOr<TimesheetListResult>>(new TimesheetListResult([], 0, query.Page, query.PageSize, 0, 0, 0)),
                 GetTimesheetReportQuery query => Task.FromResult<ErrorOr<TimesheetReportResult>>(new TimesheetReportResult(query.FromDate, query.ToDate, [], 0, 0, 0)),
                 GetNotificationsQuery => Task.FromResult<ErrorOr<NotificationListResponseDto>>(new NotificationListResponseDto()),
                 GetUnreadCountQuery => Task.FromResult<ErrorOr<int>>(0),

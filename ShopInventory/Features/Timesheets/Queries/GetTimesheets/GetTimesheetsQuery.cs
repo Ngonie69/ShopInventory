@@ -24,11 +24,18 @@ public sealed record GetTimesheetsQuery(
     DateTime? ToDate
 ) : IRequest<ErrorOr<TimesheetListResult>>;
 
+/// <summary>
+/// One page of visits, with four figures over every visit that matched: how many there are, how many have been checked
+/// out of, how many are still open, and the time on site. A visit with no duration adds nothing to the time.
+/// </summary>
 public sealed record TimesheetListResult(
     List<TimesheetEntryDto> Entries,
     int TotalCount,
     int Page,
-    int PageSize
+    int PageSize,
+    int CompletedCount,
+    int ActiveCount,
+    double TotalMinutes
 );
 
 public sealed record TimesheetEntryDto(

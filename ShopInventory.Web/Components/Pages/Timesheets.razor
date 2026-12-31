@@ -89,15 +89,15 @@
                 <div class="ts-summary-label">Total Visits</div>
             </div>
             <div class="ts-summary-card">
-                <div class="ts-summary-value">@completedCount</div>
+                <div class="ts-summary-value">@(timesheetData.CompletedCount?.ToString() ?? NotKnown)</div>
                 <div class="ts-summary-label">Completed</div>
             </div>
             <div class="ts-summary-card">
-                <div class="ts-summary-value">@activeCount</div>
+                <div class="ts-summary-value">@(timesheetData.ActiveCount?.ToString() ?? NotKnown)</div>
                 <div class="ts-summary-label">Active</div>
             </div>
             <div class="ts-summary-card">
-                <div class="ts-summary-value">@FormatHours(totalMinutes)</div>
+                <div class="ts-summary-value">@(timesheetData.TotalMinutes is { } minutes ? FormatHours(minutes) : NotKnown)</div>
                 <div class="ts-summary-label">Total Time</div>
             </div>
         </div>
@@ -314,9 +314,8 @@
         (fromDate != DateTime.Today.AddDays(-30) || toDate != DateTime.Today ? 1 : 0)
         + (string.IsNullOrWhiteSpace(filterUsername) ? 0 : 1);
 
-    private int completedCount;
-    private int activeCount;
-    private double totalMinutes;
+    /// <summary>A figure the API did not send. Counting it from the visits on this page would give the page's, not the result's.</summary>
+    private const string NotKnown = "—";
 
     // Map dialog state
     private bool showMapDialog;
@@ -358,11 +357,6 @@
             if (timesheetData is not null)
             {
                 totalPages = (int)Math.Ceiling((double)timesheetData.TotalCount / pageSize);
-                completedCount = timesheetData.Entries.Count(e => e.CheckOutTime.HasValue);
-                activeCount = timesheetData.Entries.Count(e => !e.CheckOutTime.HasValue);
-                totalMinutes = timesheetData.Entries
-                    .Where(e => e.DurationMinutes.HasValue)
-                    .Sum(e => e.DurationMinutes!.Value);
             }
             else
             {

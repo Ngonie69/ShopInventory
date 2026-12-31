@@ -5093,7 +5093,9 @@ neither takes a channel from the caller, and there is no query string that cross
 | GET | `/api/Timesheet/report` | `timesheets.view` | Time on the round, summarised per user |
 
 **`GET /api/Timesheet`:** `page` (1), `pageSize` (20), `userId`, `username`, `customerCode`,
-`fromDate`, `toDate`
+`fromDate`, `toDate`. Answers with `entries` (that page's visits), `page` and `pageSize`, and with four
+figures over every visit that matched, the same on every page: `totalCount`, `completedCount`,
+`activeCount` and `totalMinutes`. A visit with no duration adds nothing to `totalMinutes`.
 **`GET /api/Timesheet/report`:** `userId`, `username`, `fromDate`, `toDate`
 
 The report groups on the **raw UTC date**, unlike the van report, which counts CAT trading days —
