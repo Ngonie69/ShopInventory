@@ -11,6 +11,7 @@ namespace ShopInventory.Features.Users.Commands.UnlockUser;
 public sealed class UnlockUserHandler(
     ApplicationDbContext context,
     IAuditService auditService,
+    SignInThrottle signInThrottle,
     ILogger<UnlockUserHandler> logger
 ) : IRequestHandler<UnlockUserCommand, ErrorOr<Success>>
 {
@@ -33,6 +34,7 @@ public sealed class UnlockUserHandler(
         user.UpdatedAt = DateTime.UtcNow;
 
         await context.SaveChangesAsync(cancellationToken);
+        signInThrottle.ClearAccount(user.Username, user.Email);
 
         logger.LogInformation("User {Username} unlocked by admin", user.Username);
 

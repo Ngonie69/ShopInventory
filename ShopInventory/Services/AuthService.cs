@@ -96,15 +96,11 @@ public class AuthService : IAuthService
     // The active keys by their stored form (ApiKeyHash), so a caller's key is hashed and looked up.
     private readonly Dictionary<string, ApiKeyConfig> _apiKeyLookup;
 
-    // One for the process: this service is scoped, and the counts have to outlive a request.
-    private static readonly SignInThrottle SharedThrottle = new();
-
     private readonly SignInThrottle _throttle;
     private readonly ITwoFactorPendingStore _pendingStore;
     private readonly ITwoFactorService _twoFactorService;
     private readonly UserPasswords _passwords;
 
-    // throttle: for tests, which need counts of their own; the process's own otherwise.
     public AuthService(
         ApplicationDbContext dbContext,
         IOptions<JwtSettings> jwtSettings,
@@ -113,7 +109,7 @@ public class AuthService : IAuthService
         ITwoFactorPendingStore pendingStore,
         ITwoFactorService twoFactorService,
         UserPasswords passwords,
-        SignInThrottle? throttle = null)
+        SignInThrottle throttle)
     {
         _dbContext = dbContext;
         _jwtSettings = jwtSettings.Value;
@@ -122,7 +118,7 @@ public class AuthService : IAuthService
         _pendingStore = pendingStore;
         _twoFactorService = twoFactorService;
         _passwords = passwords;
-        _throttle = throttle ?? SharedThrottle;
+        _throttle = throttle;
 
         // Build dictionary once at construction for fast API key validation.
         // Production config can merge appsettings + web.config arrays, so do not let a
@@ -199,10 +195,8 @@ public class AuthService : IAuthService
             RecordFailedAttempt(ipAddress, request.Username);
 
             // Also track failed attempts on the user record
-            user.FailedLoginAttempts++;
-            if (user.FailedLoginAttempts >= _securitySettings.MaxFailedLoginAttempts)
+            if (AccountLockout.RecordFailure(user, _securitySettings, DateTime.UtcNow))
             {
-                user.LockoutEnd = DateTime.UtcNow.AddMinutes(_securitySettings.LockoutDurationMinutes);
                 _logger.LogWarning("User {Username} locked out after {AttemptCount} failed attempts",
                     user.Username, user.FailedLoginAttempts);
             }

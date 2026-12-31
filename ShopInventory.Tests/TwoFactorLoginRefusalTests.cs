@@ -271,6 +271,8 @@ public sealed class TwoFactorLoginRefusalTests : IDisposable
         LockoutDurationMinutes = LockoutMinutes
     });
 
+    private readonly SignInThrottle _throttle = new();
+
     private TwoFactorService NewTwoFactorService() =>
         new(_context, NullLogger<TwoFactorService>.Instance, Security(), _dataProtection);
 
@@ -288,7 +290,8 @@ public sealed class TwoFactorLoginRefusalTests : IDisposable
             NullLogger<AuthService>.Instance,
             _pendingStore,
             NewTwoFactorService(),
-            TestPasswords.For(_context));
+            TestPasswords.For(_context),
+            _throttle);
 
     private string CurrentCode() => Totp(_secret, DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 30);
 

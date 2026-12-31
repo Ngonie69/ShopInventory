@@ -35,7 +35,7 @@ public static class ApiRateLimiting
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
-            // Default fixed window policy, partitioned by API key, authenticated user, or IP.
+            // Default fixed window policy, partitioned by authenticated user, API key, or IP.
             options.AddPolicy(FixedPolicy, httpContext =>
             {
                 var rateLimitSettings = GetLiveRateLimitSettings(httpContext);
@@ -178,11 +178,30 @@ public static class ApiRateLimiting
     private static bool IsAuthEndpoint(HttpContext httpContext) =>
         httpContext.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName == AuthPolicy;
 
+    /// <summary>
+    /// Whose allowance a request spends: the signed-in user's, else the API key's, else the address's.
+    /// </summary>
+    /// <remarks>
+    /// The user comes before the key because the Web sends its one key beside the signed-in user's token
+    /// on every call. With the key first, everybody on the Web shared one allowance: on 2026-12-31 one
+    /// page reading the audit log spent it, and other people's pages and sign-in checks were answered
+    /// 429. Only a token that validated counts as a user here, so a made-up one still spends the key's.
+    /// </remarks>
     private static string GetClientPartitionKey(
         HttpContext httpContext,
         RateLimitSettings settings,
         IReadOnlyDictionary<string, ApiKeyConfig> apiKeyRateLimitPartitions)
     {
+        if (httpContext.User.Identity?.IsAuthenticated == true)
+        {
+            var userId = httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? httpContext.User.FindFirstValue("sub")
+                ?? httpContext.User.Identity.Name;
+
+            if (!string.IsNullOrWhiteSpace(userId))
+                return $"{settings.Fingerprint()}|user:{userId}";
+        }
+
         if (httpContext.Request.Headers.TryGetValue("X-API-Key", out var apiKeyHeaderValues))
         {
             var apiKey = apiKeyHeaderValues.FirstOrDefault();
@@ -194,16 +213,6 @@ public static class ApiRateLimiting
                 var keyName = string.IsNullOrWhiteSpace(keyConfig.Name) ? "unnamed" : keyConfig.Name;
                 return $"{settings.Fingerprint()}|api-key:{keyName}";
             }
-        }
-
-        if (httpContext.User.Identity?.IsAuthenticated == true)
-        {
-            var userId = httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
-                ?? httpContext.User.FindFirstValue("sub")
-                ?? httpContext.User.Identity.Name;
-
-            if (!string.IsNullOrWhiteSpace(userId))
-                return $"{settings.Fingerprint()}|user:{userId}";
         }
 
         if (settings.EnableIpRateLimiting)

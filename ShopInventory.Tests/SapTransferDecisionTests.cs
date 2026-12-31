@@ -319,7 +319,7 @@ public sealed class SapTransferDecisionTests : IDisposable
         Lookups(),
         new SapTransferApprovalAccess(_context, new TransferWarehouseAuthorizer(_context)),
         scope,
-        new UserManagementService(_context, new MemoryCache(new MemoryCacheOptions()), NullLogger<UserManagementService>.Instance),
+        new UserManagementService(_context, new MemoryCache(new MemoryCacheOptions()), NullLogger<UserManagementService>.Instance, new SignInThrottle()),
         Options.Create(new SAPSettings { Enabled = true }),
         NullLogger<GetSapTransferApprovalsHandler>.Instance);
 
@@ -385,7 +385,7 @@ public sealed class SapTransferDecisionTests : IDisposable
         Lookups(),
         new SapTransferApprovalAccess(_context, new TransferWarehouseAuthorizer(_context)),
         scope,
-        new UserManagementService(_context, new MemoryCache(new MemoryCacheOptions()), NullLogger<UserManagementService>.Instance),
+        new UserManagementService(_context, new MemoryCache(new MemoryCacheOptions()), NullLogger<UserManagementService>.Instance, new SignInThrottle()),
         Options.Create(new SAPSettings { Enabled = true }),
         NullLogger<GetSapTransferApprovalHandler>.Instance);
 

@@ -434,10 +434,8 @@ public class PasswordResetService : IPasswordResetService
     /// </summary>
     private async Task RecordWrongPasswordAsync(User user, string attempted)
     {
-        user.FailedLoginAttempts++;
-        if (user.FailedLoginAttempts >= _securitySettings.MaxFailedLoginAttempts)
+        if (AccountLockout.RecordFailure(user, _securitySettings, DateTime.UtcNow))
         {
-            user.LockoutEnd = DateTime.UtcNow.AddMinutes(_securitySettings.LockoutDurationMinutes);
             _logger.LogWarning(
                 "User {UserId} locked out after {AttemptCount} failed attempts, the last a {Attempted}",
                 user.Id,

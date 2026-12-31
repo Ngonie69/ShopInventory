@@ -160,7 +160,7 @@ public sealed class CartVendorCashierRoleTests : IDisposable
     {
         var plain = await CreatedUserAsync([], "plain-vendor");
         var both = await CreatedUserAsync([ApplicationRoles.Cashier], "vendor-and-cashier");
-        var service = new UserManagementService(_context, new MemoryCache(new MemoryCacheOptions()), NullLogger<UserManagementService>.Instance);
+        var service = new UserManagementService(_context, new MemoryCache(new MemoryCacheOptions()), NullLogger<UserManagementService>.Instance, new SignInThrottle());
 
         var plainPermissions = await service.GetEffectivePermissionsAsync(plain.Id);
         var bothPermissions = await service.GetEffectivePermissionsAsync(both.Id);
@@ -361,7 +361,8 @@ public sealed class CartVendorCashierRoleTests : IDisposable
             new CapturingLogger<AuthService>(),
             StubProxy.Unused<ITwoFactorPendingStore>(),
             StubProxy.Unused<ITwoFactorService>(),
-            TestPasswords.For(_context));
+            TestPasswords.For(_context),
+            new SignInThrottle());
 
         var response = await service.RefreshTokenAsync(refreshValue, Ip);
         Assert.NotNull(response);
