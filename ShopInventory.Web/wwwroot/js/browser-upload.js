@@ -16,7 +16,21 @@ window.browserUpload = (function () {
         // So that choosing the same file again counts as a change.
         element.addEventListener('click', function () { element.value = ''; });
         element.addEventListener('change', function () { choose(key, input, Array.from(element.files), page); });
+        // For the page's stylesheet: a file is held over the input.
+        element.addEventListener('dragenter', function () { element.setAttribute('data-over', ''); });
+        ['dragleave', 'drop'].forEach(function (type) {
+            element.addEventListener(type, function () { element.removeAttribute('data-over'); });
+        });
     }
+
+    // A file let go beside the input it was meant for would open in place of the page, and lose what is on it.
+    window.addEventListener('dragover', function (event) {
+        const isFile = event.dataTransfer && Array.from(event.dataTransfer.types).includes('Files');
+        if (isFile && !event.defaultPrevented && !event.target.closest?.('input[type="file"]')) {
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'none';
+        }
+    });
 
     // A page may add each choice to the ones before it: photos are taken one at a time. So what was chosen before
     // can still be sent, and a choice made while the page has yet to hear of the last one waits its turn.

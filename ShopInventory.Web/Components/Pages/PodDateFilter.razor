@@ -1,0 +1,33 @@
+@* A crate POD list's date filter: a few common spans, or two dates of the reader's own. *@
+<div class="podx-field">
+    <label class="nmb-only" for="@($"{Id}-span")">@Label</label>
+    <NocturneSelect TValue="string" Id="@($"{Id}-span")" Class="nsel-block" Options="PodDateSpan.Options"
+                    Value="@Span" ValueChanged="@(span => SpanChanged.InvokeAsync(span ?? PodDateSpan.Any))"
+                    Caption="@Label" AriaLabel="@Label" />
+</div>
+@if (Span == PodDateSpan.Chosen)
+{
+    <div class="podx-field podx-day nmb-half">
+        <label class="nmb-only" for="@($"{Id}-from")">From</label>
+        <NocturneDateField Id="@($"{Id}-from")" AriaLabel="From date" Date="From" DateChanged="FromChanged" />
+    </div>
+    <div class="podx-field podx-day nmb-half">
+        <label class="nmb-only" for="@($"{Id}-to")">To</label>
+        <NocturneDateField Id="@($"{Id}-to")" AriaLabel="To date" Date="To" DateChanged="ToChanged" />
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Id { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
+    [Parameter] public string Span { get; set; } = PodDateSpan.Any;
+    [Parameter] public EventCallback<string> SpanChanged { get; set; }
+
+    [Parameter] public DateTime? From { get; set; }
+    [Parameter] public EventCallback<DateTime?> FromChanged { get; set; }
+
+    [Parameter] public DateTime? To { get; set; }
+    [Parameter] public EventCallback<DateTime?> ToChanged { get; set; }
+}

@@ -1,0 +1,32 @@
+@* Under a crate POD list: which rows these are, and the ones before and after. *@
+<div class="podx-foot nmb-foot">
+    <span class="podx-foot-range" role="status">
+        @(Total == 0 ? $"0 {Noun}" : $"{(Page - 1) * PageSize + 1:N0}–{Math.Min(Page * PageSize, Total):N0} of {Total:N0}")
+    </span>
+    <div class="podx-pager">
+        <button type="button" class="podx-btn podx-btn-secondary podx-btn-icon" title="Previous page" aria-label="Previous page"
+                disabled="@(Page <= 1)" @onclick="() => OnGo.InvokeAsync(Page - 1)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+        </button>
+        <button type="button" class="podx-btn podx-btn-secondary podx-btn-icon" title="Next page" aria-label="Next page"
+                disabled="@(Page * PageSize >= Total)" @onclick="() => OnGo.InvokeAsync(Page + 1)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+        </button>
+    </div>
+</div>
+
+@code {
+    public const int PageSize = 10;
+
+    [Parameter, EditorRequired] public int Page { get; set; }
+
+    [Parameter, EditorRequired] public int Total { get; set; }
+
+    /// <summary>What the list is of, in the plural.</summary>
+    [Parameter, EditorRequired] public string Noun { get; set; } = string.Empty;
+
+    [Parameter] public EventCallback<int> OnGo { get; set; }
+
+    /// <summary>The nearest page there is, so that a list which got shorter cannot leave the reader past its end.</summary>
+    public static int Nearest(int page, int total) => Math.Clamp(page, 1, Math.Max(1, (total + PageSize - 1) / PageSize));
+}
