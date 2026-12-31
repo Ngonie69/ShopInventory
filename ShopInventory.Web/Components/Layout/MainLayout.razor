@@ -14,7 +14,9 @@
 @inject IBrowserViewportService BrowserViewportService
 @implements IAsyncDisposable
 
-<MudThemeProvider @ref="_mudThemeProvider" @bind-IsDarkMode="@_isDarkMode" />
+@* The app's own theme decides. Left on, MudBlazor also follows Windows when it changes theme while a
+   page is open, and its cards then stand in one theme with the page's words in the other. *@
+<MudThemeProvider @ref="_mudThemeProvider" ObserveSystemDarkModeChange="false" @bind-IsDarkMode="@_isDarkMode" />
 <MudPopoverProvider />
 <MudDialogProvider />
 <MudSnackbarProvider />
