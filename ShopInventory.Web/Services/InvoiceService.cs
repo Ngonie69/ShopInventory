@@ -14,7 +14,9 @@ public interface IInvoiceService
     /// not in the US dollars SAP keeps them in.
     /// </param>
     Task<InvoiceDto?> GetInvoiceByDocEntryAsync(int docEntry, bool inDocumentCurrency = false);
-    Task<InvoiceDto?> GetInvoiceByDocNumAsync(int docNum);
+    /// <param name="docNum">The SAP document number of the invoice.</param>
+    /// <param name="inDocumentCurrency">As for <see cref="GetInvoiceByDocEntryAsync"/>.</param>
+    Task<InvoiceDto?> GetInvoiceByDocNumAsync(int docNum, bool inDocumentCurrency = false);
     Task<FiscalizationResult> FiscalizeInvoiceAsync(int docEntry);
     Task<InvoiceDateResponse?> GetInvoicesByCustomerAsync(string cardCode, DateTime? fromDate = null, DateTime? toDate = null, int? page = null, int? pageSize = null, bool includeLines = false);
 
@@ -161,9 +163,10 @@ public class InvoiceService : IInvoiceService
         }
     }
 
-    public async Task<InvoiceDto?> GetInvoiceByDocNumAsync(int docNum)
+    public async Task<InvoiceDto?> GetInvoiceByDocNumAsync(int docNum, bool inDocumentCurrency = false)
     {
-        using var response = await _httpClient.GetAsync($"api/invoice/by-docnum/{docNum}");
+        using var response = await _httpClient.GetAsync(
+            $"api/invoice/by-docnum/{docNum}{(inDocumentCurrency ? "?inDocumentCurrency=true" : "")}");
 
         if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
         {

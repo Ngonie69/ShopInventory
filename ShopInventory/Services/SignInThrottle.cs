@@ -39,9 +39,9 @@ public enum SignInLockout
 /// a failure after that starts it again. Before, a count was kept until a successful sign-in from the
 /// address, so a few typos spread over a week added up to a lockout.
 /// <para>
-/// In memory and per process: a restart clears every count. Private, loopback and unreadable
-/// addresses are never counted, because behind a proxy that does not forward the client's address
-/// they would put every caller in one count.
+/// In memory and one for the process (a singleton, where the services that use it are scoped): a restart
+/// clears every count. Private, loopback and unreadable addresses are never counted, because behind a
+/// proxy that does not forward the client's address they would put every caller in one count.
 /// </para>
 /// </remarks>
 public sealed class SignInThrottle(TimeProvider? clock = null)
@@ -104,6 +104,39 @@ public sealed class SignInThrottle(TimeProvider? clock = null)
         if (TryGetTrackedAddress(ipAddress, out var address))
         {
             _windows.TryRemove(AccountKey(address, username), out _);
+        }
+    }
+
+    /// <summary>
+    /// Forgets the failures for an account from every address, when its lockout is lifted: an
+    /// administrator unlocked it, or its password was replaced.
+    /// </summary>
+    /// <remarks>
+    /// Without this, somebody unlocked by an administrator went on being refused from the address they
+    /// had failed at until this count ran out. Each address's own count is left alone, as in
+    /// <see cref="Clear"/>. Only this process's counts are reached.
+    /// </remarks>
+    /// <param name="names">Every name the account signs in with: its username and its email.</param>
+    public void ClearAccount(params string?[] names)
+    {
+        foreach (var name in names)
+        {
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                continue;
+            }
+
+            var suffix = AccountKey(string.Empty, name);
+            foreach (var key in _windows.Keys)
+            {
+                // From the first "|", which is where the address ends, so a name with one of its own
+                // is compared whole.
+                var separator = key.IndexOf('|');
+                if (separator >= 0 && string.Equals(key[separator..], suffix, StringComparison.Ordinal))
+                {
+                    _windows.TryRemove(key, out _);
+                }
+            }
         }
     }
 

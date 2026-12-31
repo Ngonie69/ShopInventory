@@ -18,6 +18,11 @@ otherwise be surprised.
 
 ### Changed
 
+- **The API's general rate limit is counted per signed-in user, also when an API key comes with the token.**
+  It used to be counted per key, so everybody on the Web shared one allowance of 100 requests a minute, and
+  one busy page had other people's requests answered 429. A key with no user token still has one allowance of
+  its own. The limits themselves are unchanged.
+
 - **A credit note approval counts what ZIMRA shows credited against a REVMax invoice.** The approval page and
   Add used to count the credit notes the fiscal console and SAP hold, so invoice 661791 showed USD 370.66 left
   while ZIMRA had all USD 1,120.35 of it credited. When ZIMRA shows more, the page says "ZIMRA already shows

@@ -27,7 +27,8 @@ namespace ShopInventory.Features.Password;
 public sealed class UserPasswords(
     ApplicationDbContext db,
     IOptionsMonitor<PasswordPolicySettings> options,
-    TimeProvider clock)
+    TimeProvider clock,
+    SignInThrottle signInThrottle)
 {
     public const string UsedBefore =
         "Choose a password this account has not used recently.";
@@ -145,6 +146,7 @@ public sealed class UserPasswords(
         // Somebody locked out by guessing their old password has just proved who they are.
         user.FailedLoginAttempts = 0;
         user.LockoutEnd = null;
+        signInThrottle.ClearAccount(user.Username, user.Email);
 
         await EndSessionsAsync(user.Id, sessionsEndedBecause, cancellationToken);
     }

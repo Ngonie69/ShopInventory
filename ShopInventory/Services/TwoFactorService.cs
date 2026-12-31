@@ -407,13 +407,12 @@ public class TwoFactorService : ITwoFactorService
     /// </summary>
     private async Task<ServiceResult> RecordFailedTwoFactorAttemptAsync(User user, ServiceResult failure)
     {
-        user.FailedLoginAttempts++;
-        user.UpdatedAt = DateTime.UtcNow;
+        var now = DateTime.UtcNow;
+        var lockedNow = AccountLockout.RecordFailure(user, _securitySettings, now);
+        user.UpdatedAt = now;
 
-        var lockedNow = user.FailedLoginAttempts >= _securitySettings.MaxFailedLoginAttempts;
         if (lockedNow)
         {
-            user.LockoutEnd = DateTime.UtcNow.AddMinutes(_securitySettings.LockoutDurationMinutes);
             _logger.LogWarning(
                 "User {UserId} locked out after {AttemptCount} failed two-factor attempts",
                 user.Id,

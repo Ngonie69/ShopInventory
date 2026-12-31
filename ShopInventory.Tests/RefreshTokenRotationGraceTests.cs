@@ -219,5 +219,6 @@ public sealed class RefreshTokenRotationGraceTests : IDisposable
             _log,
             StubProxy.Unused<ITwoFactorPendingStore>(),
             StubProxy.Unused<ITwoFactorService>(),
-            TestPasswords.For(_context));
+            TestPasswords.For(_context),
+            new SignInThrottle());
 }

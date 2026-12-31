@@ -140,6 +140,7 @@ public class InvoiceController(ISender mediator, ICallerAccountReader callerAcco
     [ProducesResponseType(typeof(ErrorResponseDto), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetInvoiceByDocNum(
         int docNum,
+        [FromQuery] bool inDocumentCurrency = false,
         CancellationToken cancellationToken = default)
     {
         // By account, not by the request's role claims — see ICallerAccountReader.
@@ -152,7 +153,8 @@ public class InvoiceController(ISender mediator, ICallerAccountReader callerAcco
             new GetInvoiceByDocNumQuery(
                 docNum,
                 restrictToAssignedCustomers ? caller.Value.UserId : null,
-                restrictToAssignedCustomers),
+                restrictToAssignedCustomers,
+                inDocumentCurrency),
             cancellationToken);
         return result.Match(Ok, Problem);
     }

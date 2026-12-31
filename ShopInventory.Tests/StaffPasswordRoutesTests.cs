@@ -511,6 +511,8 @@ public sealed class StaffPasswordRoutesTests : IDisposable
 
     private DateOnly Yesterday() => DateOnly.FromDateTime(_clock.GetUtcNow().UtcDateTime.AddDays(-1));
 
+    private readonly SignInThrottle _throttle = new();
+
     private AuthService AuthService(ITwoFactorPendingStore? pending = null) =>
         new(_context,
             Options.Create(new JwtSettings
@@ -525,7 +527,8 @@ public sealed class StaffPasswordRoutesTests : IDisposable
             NullLogger<AuthService>.Instance,
             pending ?? StubProxy.Unused<ITwoFactorPendingStore>(),
             StubProxy.Unused<ITwoFactorService>(),
-            Passwords());
+            Passwords(),
+            _throttle);
 
     private AuthLoginRequest Credentials() => new() { Username = _user.Username, Password = Original };
 

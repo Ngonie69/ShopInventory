@@ -113,7 +113,7 @@
                                             <div class="podx-found nmb-only" role="status">
                                                 <div class="podx-found-top">
                                                     <span>@lookupInvoice.CardName</span>
-                                                    <span>@lookupInvoice.DocCurrency @lookupInvoice.DocTotal.ToString("N2")</span>
+                                                    <span>@Money(lookupInvoice, lookupInvoice.DocTotal)</span>
                                                 </div>
                                                 <div class="podx-found-sub">@DescribeInvoice(lookupInvoice)</div>
                                             </div>
@@ -461,17 +461,17 @@
                                 </div>
                                 <div>
                                     <div class="podx-dt">Total</div>
-                                    <div class="podx-dd">@lookupInvoice.DocCurrency @lookupInvoice.DocTotal.ToString("N2")</div>
+                                    <div class="podx-dd">@Money(lookupInvoice, lookupInvoice.DocTotal)</div>
                                 </div>
                                 <div>
                                     <div class="podx-dt">Paid</div>
-                                    <div class="podx-dd">@lookupInvoice.DocCurrency @lookupInvoice.PaidToDate.ToString("N2")</div>
+                                    <div class="podx-dd">@Money(lookupInvoice, lookupInvoice.PaidToDate)</div>
                                     @{
                                         var balance = lookupInvoice.DocTotal - lookupInvoice.PaidToDate;
                                     }
                                     @if (balance > 0)
                                     {
-                                        <span class="podx-dd-flag">Balance: @lookupInvoice.DocCurrency @balance.ToString("N2")</span>
+                                        <span class="podx-dd-flag">Balance: @Money(lookupInvoice, balance)</span>
                                     }
                                 </div>
                                 @if (!string.IsNullOrEmpty(lookupInvoice.NumAtCard))
@@ -521,7 +521,7 @@
                                                 </tr>
                                                 <tr>
                                                     <td colspan="6" class="podx-num">Total</td>
-                                                    <td class="podx-num">@lookupInvoice.DocCurrency @lookupInvoice.DocTotal.ToString("N2")</td>
+                                                    <td class="podx-num">@Money(lookupInvoice, lookupInvoice.DocTotal)</td>
                                                 </tr>
                                             </tfoot>
                                         </table>
@@ -1325,6 +1325,10 @@ filterUploadedFromLocation.Trim();
         await InvokeAsync(StateHasChanged);
     }
 
+    /// <summary>In the currency the amounts are in: ZiG when the lookup gave them in it, and US dollars otherwise.</summary>
+    private static string Money(InvoiceDto invoice, decimal amount) =>
+        SaleCurrency.Money(amount, PortalMoney.Key(invoice.AmountsCurrency)).Replace(' ', '\u00A0');
+
     private async Task LookupInvoice()
     {
         if (uploadDocNum is null or <= 0 || isLookingUp) return;
@@ -1338,7 +1342,7 @@ filterUploadedFromLocation.Trim();
 
         try
         {
-            var found = await InvoiceService.GetInvoiceByDocNumAsync(asked);
+            var found = await InvoiceService.GetInvoiceByDocNumAsync(asked, inDocumentCurrency: true);
             // The number was changed while this one was being looked up.
             if (uploadDocNum != asked) return;
 
