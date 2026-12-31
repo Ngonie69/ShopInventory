@@ -694,6 +694,25 @@ try
             Roles = "Admin,Manager,Cashier,Merchandiser,SalesRep,MerchandiserPurchaseOrderViewer"
         });
 
+    // Photos and papers on a crate POD, GRV or opening balance. The API decides which of them this
+    // person may open; the roles here are the crate pages' own.
+    app.MapGet("/download/crate-attachment/{attachmentId:int}", async (
+        int attachmentId,
+        HttpContext httpContext,
+        AuthenticatedDownloadProxy proxy,
+        CancellationToken ct) =>
+        await proxy.ProxyAsync(
+            httpContext,
+            $"api/document/attachments/{attachmentId}/download",
+            $"crate-attachment-{attachmentId}",
+            ShopInventory.Web.Data.UserRoles.CrateAttachmentRoles.Split(','),
+            ct))
+        .RequireAuthorization(new AuthorizeAttribute
+        {
+            AuthenticationSchemes = ApiBearerAuthenticationHandler.SchemeName,
+            Roles = ShopInventory.Web.Data.UserRoles.CrateAttachmentRoles
+        });
+
     // Files attached to a SAP-held credit memo draft, streamed from SAP through the API. The same
     // shape as the POD route above: the page turns the response into a blob URL for its viewer.
     // Whoever may open the page may open its files, so both read the page's own role list; the API

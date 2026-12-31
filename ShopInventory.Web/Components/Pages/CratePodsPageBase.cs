@@ -824,7 +824,7 @@ public abstract class CratePodsPageBase : CrateTrackingPageBase
 
             attachmentViewerUrl = await JS.InvokeAsync<string>(
                 "createAuthenticatedObjectUrl",
-                attachment.DownloadUrl);
+                AttachmentAddress(attachment));
         }
         catch (Exception ex)
         {
@@ -833,7 +833,7 @@ public abstract class CratePodsPageBase : CrateTrackingPageBase
             attachmentViewer = null;
             attachmentViewerPod = null;
             attachmentViewerUrl = null;
-            SetStatus(false, "The document preview could not be opened.");
+            SetStatus(false, JsInteropErrors.DescribeOrDefault(ex, "The document preview could not be opened."));
         }
         finally
         {

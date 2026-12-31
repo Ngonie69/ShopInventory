@@ -293,6 +293,12 @@ public static class UserRoles
     public const string CreditNoteAddRoles = "Admin,WashBay";
 
     /// <summary>
+    /// Who can open a file from the crate pages: everybody one of those pages lets in. The API narrows it
+    /// to the submissions each of them may see.
+    /// </summary>
+    public const string CrateAttachmentRoles = "Admin,Manager,Merchandiser,PodOperator,Operator,Driver,SalesRep";
+
+    /// <summary>
     /// Who can open /approvals: everybody with something to decide on it, which is the union of the roles in
     /// <c>ApprovalSources</c>. Each source inside it is gated on its own page's roles. Not the manager, who
     /// decides nothing (2026-10-28).
