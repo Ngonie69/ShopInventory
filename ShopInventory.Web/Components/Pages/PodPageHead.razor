@@ -1,0 +1,34 @@
+@* The bar over the three POD pages: what they are, the tabs between them, and what the open one can do.
+   Styles are in wwwroot/css/pods.css. *@
+<header class="podx-head nmb-head">
+    <div class="podx-shell">
+        <h1 class="podx-title">Proof of delivery</h1>
+        <PodNavTabs Active="Active" />
+        <div class="podx-head-actions">
+            @ChildContent
+            @* Its glyph is its whole label, so it is drawn inline: an icon font that fails to load would leave it blank. *@
+            <button type="button" class="podx-btn podx-btn-secondary podx-btn-square nmb-wide" title="Refresh"
+                    aria-label="Refresh" disabled="@Refreshing" @onclick="OnRefresh">
+                @if (Refreshing)
+                {
+                    <span class="podx-spin" aria-hidden="true"></span>
+                }
+                else
+                {
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3"></path><path d="M20 5v6h-6"></path></svg>
+                }
+            </button>
+        </div>
+    </div>
+</header>
+
+@code {
+    [Parameter, EditorRequired] public PodNavTabs.PodNavTab Active { get; set; }
+
+    [Parameter] public bool Refreshing { get; set; }
+
+    [Parameter] public EventCallback OnRefresh { get; set; }
+
+    /// <summary>What stands before Refresh: a count, a switch or a link.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

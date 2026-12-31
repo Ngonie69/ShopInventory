@@ -25,10 +25,21 @@ internal static class PodRowText
             : ShortDate(uploaded);
     }
 
+    /// <summary>The day and the time, where there is room for both.</summary>
+    public static string When(DateTime uploadedAtUtc)
+    {
+        var uploaded = IAuditService.ToCAT(uploadedAtUtc);
+        return $"{ShortDate(uploaded)}, {uploaded:HH:mm}";
+    }
+
     /// <summary>A day, without its year while that is this one.</summary>
     public static string ShortDate(DateTime date) => date.ToString(
         date.Year == IAuditService.ToCAT(DateTime.UtcNow).Year ? "dd MMM" : "dd MMM yyyy", CultureInfo.InvariantCulture);
 
-    public static string Crates(decimal quantity) =>
-        quantity == 1 ? "1 crate" : $"{quantity.ToString("#,0.##", CultureInfo.InvariantCulture)} crates";
+    public static string Crates(decimal quantity) => quantity == 1 ? "1 crate" : $"{Number(quantity)} crates";
+
+    public static string Number(decimal quantity) => quantity.ToString("#,0.##", CultureInfo.InvariantCulture);
+
+    /// <summary>The same number without the noughts it was stored with, which a box to type in would show.</summary>
+    public static decimal Plain(decimal quantity) => quantity / 1.0000000000000000000000000000m;
 }

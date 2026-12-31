@@ -31,31 +31,9 @@
 
 <div class="podx nmb-page">
 
-    <header class="podx-head nmb-head">
-        <div class="podx-shell">
-            <div class="podx-head-row">
-                <div class="podx-titles">
-                    <div class="podx-titles-row">
-                        <i class="ph ph-clipboard-text nmb-wide" aria-hidden="true"></i>
-                        <h1 class="podx-title">Product PODs</h1>
-                    </div>
-                    <p class="podx-sub nmb-wide">Review and manage product delivery POD attachments for invoices.</p>
-                </div>
-                <div class="podx-head-actions">
-                    <span class="podx-count">@((podResponse?.TotalCount ?? 0).ToString("N0")) <span class="nmb-wide">POD </span>records</span>
-                    <button type="button" class="podx-btn podx-btn-secondary nmb-wide" @onclick="RefreshData"
-                            disabled="@isLoading">
-                        @if (isLoading)
-                        {
-                            <span class="podx-spin" aria-hidden="true"></span>
-                        }
-                        <span>Refresh</span>
-                    </button>
-                </div>
-            </div>
-            <PodNavTabs Active="PodNavTabs.PodNavTab.Product" />
-        </div>
-    </header>
+    <PodPageHead Active="PodNavTabs.PodNavTab.Product" Refreshing="isLoading" OnRefresh="RefreshData">
+        <span class="podx-count">@((podResponse?.TotalCount ?? 0).ToString("N0")) <span class="nmb-wide">POD </span>records</span>
+    </PodPageHead>
 
     <div class="podx-body nmb-body">
 

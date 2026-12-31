@@ -160,13 +160,6 @@
     background: rgba(var(--podx-accent-rgb), .3);
 }
 
-.podx-rule {
-    height: 1px;
-    background: linear-gradient(to right,
-            transparent, var(--podx-divider) 48px,
-            var(--podx-divider) calc(100% - 48px), transparent);
-}
-
 /* ── Header ────────────────────────────────────────────────────────────── */
 /* Opaque rather than the design's frosted glass: a translucent bar only hides
    what passes beneath it while the compositor honours the backdrop blur, and
@@ -178,58 +171,47 @@
     top: var(--kf-topbar-h, 74px);
     z-index: 30;
     background: var(--podx-bg);
+    border-bottom: 1px solid var(--podx-divider);
 }
 
 .podx-shell {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 32px;
     max-width: 1400px;
     margin: 0 auto;
-    padding: var(--podx-s6) 32px 0;
-}
-
-.podx-head-row {
-    display: flex;
-    align-items: flex-end;
-    gap: var(--podx-s8);
-}
-
-.podx-titles {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    margin-right: auto;
-    min-width: 0;
-}
-
-.podx-titles-row {
-    display: flex;
-    align-items: center;
-    gap: var(--podx-s3);
-}
-
-.podx-titles-row i {
-    font-size: 17px;
-    color: var(--podx-accent);
+    padding: 0 32px;
 }
 
 .podx-title {
     margin: 0;
-    font-size: 22px;
-    font-weight: 500;
-    line-height: 1.12;
+    padding: 17px 0;
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.3;
     letter-spacing: -.01em;
     color: var(--podx-ink);
-}
-
-.podx-sub {
-    margin: 0;
-    font-size: 12.5px;
-    color: var(--podx-mute-2);
 }
 
 .podx-head-actions {
     display: flex;
     align-items: center;
     gap: var(--podx-s4);
+}
+
+@media (min-width: 700px) and (max-width: 1099.98px) {
+    .podx-shell {
+        column-gap: 20px;
+    }
+}
+
+/* The choice of one or several drops below the tabs, clear of the line under both. */
+@media (min-width: 700px) and (max-width: 979.98px) {
+    .podx-shell > .podx-head-actions:has(.podx-choice) {
+        width: 100%;
+        padding: 4px 0 12px;
+    }
 }
 
 .podx-count {
@@ -239,36 +221,6 @@
     white-space: nowrap;
 }
 
-/* The crate surfaces carry a count row in the header rather than a stat grid in
-   the body: they are three numbers about the same set, not four separate
-   measures, so they read as a line. */
-.podx-counts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--podx-s6);
-    margin-top: var(--podx-s4);
-}
-
-.podx-counts-item {
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-}
-
-.podx-counts-value {
-    font-size: 17px;
-    font-weight: 500;
-    line-height: 1.15;
-    font-variant-numeric: tabular-nums;
-}
-
-.podx-counts-label {
-    font-size: 11px;
-    letter-spacing: .08em;
-    text-transform: uppercase;
-    color: var(--podx-mute-3);
-}
-
 /* ── Tab bar ───────────────────────────────────────────────────────────── */
 /* Sits inside the sticky header so the three POD surfaces stay one click
    apart however far the list below has scrolled. */
@@ -276,11 +228,10 @@
 .podx-tabs {
     display: flex;
     gap: var(--podx-s1);
-    align-items: stretch;
-    margin-top: var(--podx-s4);
+    align-self: stretch;
+    margin-right: auto;
     overflow-x: auto;
     scrollbar-width: none;
-    box-shadow: inset 0 -1px 0 var(--podx-divider);
 }
 
 .podx-tabs::-webkit-scrollbar {
@@ -290,19 +241,14 @@
 .podx-tab {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: var(--podx-s3) var(--podx-s4);
-    border-bottom: 2px solid transparent;
+    min-height: 44px;
+    padding: 0 12px;
     color: var(--podx-mute-2);
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 500;
     text-decoration: none;
     white-space: nowrap;
-    transition: color .15s ease, border-color .15s ease;
-}
-
-.podx-tab i {
-    font-size: 15px;
+    transition: color .15s ease;
 }
 
 .podx-tab:hover {
@@ -311,7 +257,7 @@
 
 .podx-tab.is-on {
     color: var(--podx-accent-text);
-    border-bottom-color: var(--podx-accent);
+    box-shadow: inset 0 -2px 0 var(--podx-accent);
 }
 
 /* ── Body ──────────────────────────────────────────────────────────────── */
@@ -470,13 +416,6 @@
     overflow: visible;
 }
 
-/* Uploading is what this page is for, so its card is the one container given
-   an accent outline — everything else on the page is a record of it. */
-.podx-card.is-primary {
-    box-shadow: 0 0 0 1px var(--podx-accent-line, rgba(var(--podx-accent-rgb), .45)),
-        0 1px 2px rgba(27, 28, 38, .05);
-}
-
 .podx-card-head {
     display: flex;
     align-items: center;
@@ -555,8 +494,7 @@
     align-items: end;
 }
 
-.podx-field > label,
-.podx-label {
+.podx-field > label {
     display: block;
     font-size: 12px;
     margin-bottom: 5px;
@@ -984,89 +922,6 @@
     align-items: center;
 }
 
-/* The row the single-upload form is pointed at. It is not a selection in the
-   checkbox sense — it is which record the form above will write to, so it
-   carries the accent rather than a neutral tint. */
-.podx-table tbody tr.is-selected,
-.podx-table tbody tr.is-selected:hover {
-    background:
-        linear-gradient(rgba(var(--podx-accent-rgb), .09), rgba(var(--podx-accent-rgb), .09)) no-repeat 0 0 / 100% 100%,
-        linear-gradient(to right,
-            transparent, var(--podx-rowline) 48px,
-            var(--podx-rowline) calc(100% - 48px), transparent) no-repeat bottom / 100% 1px;
-}
-
-/* Driver / merchandiser document presence. Two of these sit in one cell and are
-   read as a pair — "both in" or "one still out" — so the off state stays
-   visible rather than being hidden. */
-.podx-flags {
-    display: inline-flex;
-    flex-wrap: wrap;
-    gap: var(--podx-s1);
-}
-
-.podx-flag {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 11.5px;
-    padding: 2px 8px;
-    border-radius: calc(var(--podx-r-md) * .75);
-    white-space: nowrap;
-    border: 1px solid var(--podx-divider);
-    color: var(--podx-mute-3);
-}
-
-.podx-flag i {
-    font-size: 12px;
-}
-
-.podx-flag.is-on {
-    border-color: var(--podx-ok-edge);
-    background: var(--podx-ok-bg);
-    color: var(--podx-ok);
-}
-
-/* A free-text cell that must not push the table wider than the screen. */
-.podx-clip {
-    display: block;
-    max-width: 220px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: var(--podx-mute);
-}
-
-.podx-codeblock {
-    margin: 0;
-    padding: var(--podx-s3) var(--podx-s4);
-    border-radius: var(--podx-r-md);
-    border: 1px solid var(--podx-divider);
-    background: var(--podx-hover);
-    color: var(--podx-ink-2);
-    font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
-    font-size: 11.5px;
-    line-height: 1.6;
-    white-space: pre;
-    overflow-x: auto;
-}
-
-.podx-guide {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--podx-s4);
-}
-
-.podx-qty {
-    width: 96px;
-    min-height: 28px;
-    padding: 2px 8px;
-    font-size: 12.5px;
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-    border-radius: var(--podx-r-sm);
-}
-
 /* ── Status dot ────────────────────────────────────────────────────────── */
 
 .podx-status {
@@ -1413,14 +1268,1064 @@
     }
 }
 
-.podx-loading {
+/* ── The crate surfaces ────────────────────────────────────────────────── */
+/* A list to pick from, and beside it a panel for the one that was picked: the
+   upload on /crates/pods, the document on /crates/pods/history. The panel goes
+   under the list on a window too narrow for both, and is a screen of its own on
+   a phone. */
+
+.podx {
+    /* Read against the surface, not the page: 12px labels have to carry. */
+    --podx-soft: #4e5164;
+    --podx-quiet: #656879;
+    --podx-link: var(--noct-fam-accent);
+    --podx-track: rgba(27, 28, 38, .07);
+    --podx-thumb: #ffffff;
+    --podx-thumb-ink: var(--podx-ink);
+    --podx-sheet-ring: 0 0 0 1px #e3e4ee, 0 1px 2px rgba(27, 28, 38, .05);
+}
+
+.dark-theme .podx {
+    --podx-soft: #b2b6ca;
+    --podx-quiet: #9397ab;
+    --podx-track: rgba(243, 245, 254, .06);
+    --podx-thumb: #3f424d;
+    --podx-thumb-ink: #f3f5fe;
+    --podx-sheet-ring: none;
+}
+
+/* Hidden is how a form that holds a chosen file is put away, so no display
+   below may bring it back. */
+.podx [hidden] {
+    display: none !important;
+}
+
+.podx-duo {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 24px;
+}
+
+.podx-side-list {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+}
+
+.podx-sheet,
+.podx-panel {
+    min-width: 0;
+    border-radius: 10px;
+    background: var(--podx-surface);
+    box-shadow: var(--podx-sheet-ring);
+}
+
+.podx-panel {
+    scroll-margin-top: calc(var(--kf-topbar-h, 74px) + 80px);
+}
+
+/* A batch is read from its panel down: what to add, then what came of it. */
+.podx-batch > .podx-panel {
+    order: -1;
+}
+
+@media (min-width: 1240px) {
+    .podx-duo:not(.is-alone) {
+        grid-template-columns: minmax(0, 1fr) clamp(340px, 28vw, 400px);
+    }
+
+    .podx-duo.is-even {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .podx-duo > .podx-panel {
+        position: sticky;
+        top: calc(var(--kf-topbar-h, 74px) + 80px);
+        order: 0;
+    }
+}
+
+/* Six columns want more room than that. */
+@media (min-width: 1400px) {
+    .podx-duo.podx-batch {
+        grid-template-columns: minmax(0, 1fr) 340px;
+    }
+}
+
+@media (min-width: 1240px) and (max-width: 1399.98px) {
+    .podx-duo.podx-batch {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .podx-batch > .podx-panel {
+        position: static;
+        order: -1;
+    }
+}
+
+.podx-panel-body {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 20px;
+}
+
+.podx-panel-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.podx-panel-head > :first-child {
+    flex: 1;
+    min-width: 0;
+}
+
+.podx-panel h2,
+.podx-none h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: -.01em;
+    overflow-wrap: anywhere;
+}
+
+.podx-panel-head p,
+.podx-idle p,
+.podx-sent p {
+    margin: 4px 0 0;
+    color: var(--podx-soft);
+}
+
+.podx-idle {
+    gap: 0;
+    padding-block: 32px;
+}
+
+.podx-sent {
+    align-items: flex-start;
+    gap: 8px;
+    padding-block: 32px;
+}
+
+.podx-sent > svg {
+    width: 34px;
+    height: 34px;
+    margin-bottom: 4px;
+    fill: none;
+    stroke: var(--noct-fam-good);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.podx-sent .podx-btn-fill {
+    margin-top: 12px;
+}
+
+.podx-link {
+    color: var(--podx-link);
+    font-weight: 500;
+    text-decoration: none;
+}
+
+a.podx-link {
+    display: inline-block;
+    padding: 6px 0 0;
+}
+
+a.podx-link:hover {
+    color: var(--podx-link);
+    text-decoration: underline;
+}
+
+.podx-under {
+    font-size: 12px;
+    color: var(--podx-quiet);
+}
+
+.podx-line {
+    display: block;
+}
+
+.podx-remark {
+    margin: 0;
+    padding: 10px 12px;
+    border-radius: var(--podx-r-md);
+    background: var(--podx-hover);
+    color: var(--podx-ink-2);
+    overflow-wrap: anywhere;
+}
+
+.podx :is(.podx-mark, .podx-under, .podx-tally > span, .podx-facts dd, .podx-panel-head p).is-good {
+    color: var(--noct-fam-good);
+}
+
+.podx :is(.podx-mark, .podx-under, .podx-tally > span, .podx-facts dd, .podx-panel-head p).is-warn {
+    color: var(--noct-fam-warn);
+}
+
+.podx .podx-mark.is-bad {
+    color: var(--noct-fam-bad);
+}
+
+.podx .podx-mark.is-info {
+    color: var(--noct-fam-info);
+}
+
+.podx .podx-mark.is-quiet {
+    color: var(--podx-quiet);
+}
+
+/* ── Its buttons ───────────────────────────────────────────────────────── */
+
+.podx .podx-btn-square {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+}
+
+.podx .podx-btn-fill,
+.podx .podx-btn-badfill {
+    height: 40px;
+    padding: 0 16px;
+    border: 0;
+    background: var(--noct-accent);
+    color: var(--noct-on-accent);
+    font-weight: 600;
+}
+
+.podx .podx-btn-badfill {
+    background: var(--noct-fam-bad);
+}
+
+.podx :is(.podx-btn-fill, .podx-btn-badfill):hover:not(:disabled) {
+    filter: brightness(1.08);
+}
+
+.podx .nmb-actionbar > .podx-btn-fill {
+    width: 100%;
+    height: 48px;
+    min-width: 0;
+    font-size: 15px;
+}
+
+/* The next shop's name is in this one, and may be longer than the button. */
+.podx .nmb-actionbar > .podx-btn-fill > span:not(.podx-spin) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.podx-duo .podx-btn.podx-btn-ghost {
+    padding-inline: 10px;
+    color: var(--podx-link);
+}
+
+.podx-duo .podx-btn.podx-btn-quietbad {
+    margin-left: -10px;
+    color: var(--noct-fam-bad);
+}
+
+.podx-duo .podx-btn.podx-btn-quietbad:hover:not(:disabled) {
+    background: rgba(var(--noct-fam-bad-rgb), .1);
+}
+
+.podx-duo .podx-btn.podx-btn-icon {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-color: transparent;
+    color: var(--podx-soft);
+}
+
+.podx-duo .podx-btn.podx-btn-icon svg {
+    width: 18px;
+    height: 18px;
+}
+
+.podx-panel-head > .podx-btn-icon {
+    margin: -6px -8px 0 0;
+}
+
+/* One of two or three, all of them in sight. */
+.podx-choice {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 2px;
+    padding: 3px;
+    border-radius: var(--podx-r-md);
+    background: var(--podx-track);
+}
+
+.podx .podx-choice > button {
+    display: block;
+    min-height: 34px;
+    padding: 4px 14px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--podx-soft);
+    font: 500 14px/1.3 'Inter', system-ui, sans-serif;
+    white-space: nowrap;
+}
+
+.podx .podx-choice > button:hover:not(:disabled) {
+    color: var(--podx-ink);
+}
+
+.podx .podx-choice > button[aria-pressed="true"] {
+    background: var(--podx-thumb);
+    color: var(--podx-thumb-ink);
+}
+
+.podx .podx-choice > button:disabled {
+    cursor: not-allowed;
+}
+
+.podx .podx-choice > button > :is(span, small) {
+    display: block;
+}
+
+.podx .podx-choice small {
+    font-size: 12px;
+    font-weight: 400;
+}
+
+.podx-panel .podx-choice {
+    background: var(--podx-bg);
+}
+
+.podx .podx-panel .podx-choice > button {
+    min-height: 38px;
+    padding-inline: 8px;
+}
+
+/* On the page's ground a white thumb needs an edge to be seen. */
+.podx-choice > button[aria-pressed="true"] {
+    box-shadow: var(--podx-sheet-ring);
+}
+
+/* ── Its toolbar ───────────────────────────────────────────────────────── */
+
+.podx-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+}
+
+.podx-find {
+    flex: 1 1 210px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 40px;
+    margin: 0;
+    padding: 0 12px;
+    border: 1px solid var(--podx-field-edge);
+    border-radius: var(--podx-r-md);
+    background: var(--podx-field);
+}
+
+.podx-find:hover {
+    border-color: var(--podx-field-edge-hi);
+}
+
+.podx-find:focus-within {
+    border-color: var(--podx-accent);
+    outline: 2px solid var(--podx-accent);
+    outline-offset: 0;
+}
+
+.podx-find svg {
+    flex: none;
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: var(--podx-quiet);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+}
+
+.podx .podx-find.podx-find input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--podx-ink);
+    font: 400 14px/1.3 'Inter', system-ui, sans-serif;
+}
+
+.podx .podx-find.podx-find input::placeholder {
+    color: var(--podx-quiet);
+    -webkit-text-fill-color: var(--podx-quiet);
+    opacity: 1;
+}
+
+.podx-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.podx .podx-filters > button {
+    height: 40px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: var(--podx-r-md);
+    background: transparent;
+    color: var(--podx-soft);
+    font: 500 14px/1.3 'Inter', system-ui, sans-serif;
+    white-space: nowrap;
+}
+
+.podx .podx-filters > button:hover {
+    background: var(--podx-hover);
+    color: var(--podx-ink);
+}
+
+.podx .podx-filters > button[aria-pressed="true"] {
+    background: var(--podx-tag-bg);
+    color: var(--podx-tag-ink);
+}
+
+@media (min-width: 700px) {
+    .podx-bar {
+        --nsel-h: 40px;
+        --ndf-h: 40px;
+    }
+
+    .podx-head .podx-btn {
+        height: 40px;
+        padding-inline: 14px;
+    }
+
+    .podx-head .podx-btn-square {
+        padding: 0;
+    }
+
+    .podx-days {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .podx-days > * {
+        width: 150px;
+    }
+}
+
+/* ── Its lists ─────────────────────────────────────────────────────────── */
+
+.podx-rows {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Two classes, for the navy that app.css puts behind every table head. */
+.podx .podx-rows th {
+    padding: 12px 12px 10px;
+    border: 0;
+    border-bottom: 1px solid var(--podx-divider);
+    background: none;
+    color: var(--podx-quiet);
+    font-size: 12px;
+    font-weight: 500;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.podx-rows td {
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--podx-rowline);
+    line-height: 1.45;
+    white-space: nowrap;
+}
+
+.podx .podx-rows :is(th, td):first-child {
+    width: 100%;
+    padding-left: 20px;
+    white-space: normal;
+}
+
+.podx .podx-rows :is(th, td):last-child {
+    padding-right: 20px;
+}
+
+.podx .podx-rows .podx-num {
+    text-align: right;
+}
+
+.podx-rows td.podx-num {
+    font-weight: 500;
+}
+
+.podx .podx-rows .podx-first-mark {
+    padding-left: 28px;
+}
+
+.podx-rows td.podx-spare {
+    color: var(--podx-soft);
+}
+
+@media (min-width: 1240px) and (max-width: 1359.98px) {
+    .podx-duo:not(.is-alone) .podx-spare {
+        display: none;
+    }
+}
+
+/* The shop's name is the button, stretched over its row. Static, because app.css
+   positions every button and the stretch would stop at the button's own box. */
+.podx-rows tr {
+    position: relative;
+}
+
+.podx .podx-rows .podx-rowbtn {
+    position: static;
+    display: inline;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 500;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.podx .podx-rows .podx-rowbtn::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    cursor: pointer;
+}
+
+.podx .podx-rows .podx-rowbtn:disabled::after {
+    cursor: not-allowed;
+}
+
+.podx .podx-rows .podx-rowbtn:focus-visible {
+    outline: none;
+}
+
+.podx .podx-rows .podx-rowbtn:focus-visible::after {
+    outline: 2px solid var(--podx-accent);
+    outline-offset: -2px;
+}
+
+.podx-rowname {
+    font-weight: 500;
+}
+
+.podx-rows tbody tr:has(.podx-rowbtn:enabled):hover {
+    background: var(--podx-hover);
+}
+
+.podx .podx-rows.podx-rows tbody tr.is-picked.is-picked {
+    background: rgba(var(--podx-accent-rgb), .14);
+}
+
+.podx-mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.podx-mark > svg {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.podx-mark > .podx-spin {
+    flex: none;
+}
+
+.podx-none {
+    padding: 40px 20px;
+    color: var(--podx-soft);
+    text-align: center;
+}
+
+.podx-none h2 {
+    color: var(--podx-ink);
+}
+
+.podx-none p {
+    margin: 0 0 4px;
+}
+
+.podx-none .podx-spin {
+    display: inline-block;
+    margin-right: 6px;
+    vertical-align: -1px;
+}
+
+.podx-batch .podx-none {
+    padding-block: 72px;
+}
+
+.podx-batch .podx-none p {
+    margin-top: 6px;
+}
+
+.podx-duo .podx-foot {
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 10px 12px 10px 20px;
+    border-top: 0;
+}
+
+.podx-duo .podx-foot-range {
+    font-size: 14px;
+    color: var(--podx-soft);
+}
+
+.podx-duo .podx-pager {
+    width: auto;
+    margin-left: auto;
+}
+
+.podx-uploads td {
+    white-space: normal;
+}
+
+.podx .podx-uploads :is(th, td):first-child {
+    width: 42%;
+}
+
+/* Files, each with its own small form. */
+.podx-files-table {
+    --nsel-h: 36px;
+    --nsel-min-w: 0;
+    min-width: 640px;
+    table-layout: fixed;
+}
+
+.podx .podx-files-table .podx-input {
+    height: 36px;
+}
+
+.podx-files-table td {
+    height: 62px;
+    padding-block: 8px;
+    white-space: normal;
+}
+
+.podx .podx-files-table th:nth-child(1) {
+    width: 21%;
+}
+
+.podx-files-table th:nth-child(2) {
+    width: 23%;
+}
+
+.podx-files-table th:nth-child(3) {
+    width: 116px;
+}
+
+.podx-files-table th:nth-child(4) {
+    width: 80px;
+}
+
+.podx-files-table th:nth-child(6) {
+    width: 48px;
+}
+
+.podx .podx-files-table :is(th, td):is(:nth-child(3), :nth-child(4)) {
+    padding-inline: 6px;
+}
+
+.podx .podx-files-table :is(th, td):last-child {
+    padding: 0 12px 0 0;
+    text-align: right;
+}
+
+.podx-files-table .podx-btn-ghost.podx-btn-sm {
+    display: flex;
+    margin-left: 11px;
+}
+
+.podx-filename {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.podx-filename:not(.podx-under) {
+    font-weight: 500;
+}
+
+.podx .podx-input.is-asking {
+    border-color: var(--noct-fam-warn);
+}
+
+.podx-from > .is-asking {
+    --nsel-edge: var(--noct-fam-warn);
+}
+
+/* ── Its upload form ───────────────────────────────────────────────────── */
+
+.podx-ask {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.podx-ask > :is(label, span:first-child) {
+    margin: 0;
+    font-size: 13px;
+    color: var(--podx-soft);
+}
+
+.podx-panel .podx-ask > .podx-input {
+    height: 42px;
+    background: transparent;
+}
+
+.podx-tally {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+}
+
+.podx-tally > span {
+    font-size: 13px;
+}
+
+.podx-stepper {
+    display: flex;
+    border: 1px solid var(--podx-field-edge);
+    border-radius: var(--podx-r-md);
+}
+
+.podx-stepper:focus-within {
+    border-color: var(--podx-accent);
+}
+
+.podx .podx-stepper > button {
+    width: 44px;
+    height: 42px;
+    padding: 0;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--podx-ink);
+    font: 400 20px/1 'Inter', system-ui, sans-serif;
+}
+
+.podx .podx-stepper > button:hover:not(:disabled) {
+    background: var(--podx-hover);
+}
+
+.podx .podx-stepper > button:disabled {
+    opacity: .4;
+}
+
+.podx .podx-stepper.podx-stepper > input {
+    width: 72px;
+    height: 42px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--podx-ink);
+    font: 600 18px/1 'Inter', system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    appearance: textfield;
+    -moz-appearance: textfield;
+}
+
+.podx-stepper > input::-webkit-inner-spin-button,
+.podx-stepper > input::-webkit-outer-spin-button {
+    margin: 0;
+    -webkit-appearance: none;
+}
+
+/* The browser's own file input lies over the whole box, unseen, so that a click
+   and a file let go anywhere on it are both the browser's to handle. */
+.podx-drop {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: var(--podx-s3);
-    padding: 56px var(--podx-s6);
+    justify-content: center;
+    gap: 4px;
+    min-height: 148px;
+    padding: 16px;
+    border: 1.5px dashed var(--podx-field-edge-hi);
+    border-radius: 10px;
+    text-align: center;
+}
+
+.podx-drop > svg {
+    width: 26px;
+    height: 26px;
+    margin-bottom: 4px;
+    fill: none;
+    stroke: var(--podx-link);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.podx-drop-say {
+    font-weight: 500;
+}
+
+.podx .podx-drop > input[type="file"] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.podx-drop:hover,
+.podx-drop:has(> input[data-over]) {
+    border-color: var(--podx-accent);
+    background: rgba(var(--podx-accent-rgb), .07);
+}
+
+.podx-drop:has(> input[data-over]) {
+    border-style: solid;
+}
+
+.podx-drop:focus-within:has(:focus-visible) {
+    outline: 2px solid var(--podx-accent);
+    outline-offset: 2px;
+}
+
+.podx-drop.is-off {
+    opacity: .45;
+}
+
+.podx-filecard {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 8px 9px 10px;
+    border: 1px solid var(--podx-field-edge);
+    border-radius: 10px;
+}
+
+.podx-filecard > div {
+    flex: 1;
+    min-width: 0;
+}
+
+.podx-kind {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 6px;
+    background: var(--podx-tag-bg);
+    color: var(--podx-tag-ink);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.podx-naming {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
     font-size: 13px;
-    color: var(--podx-mute-2);
+    color: var(--podx-soft);
+}
+
+.podx-naming > p {
+    flex: 1 0 100%;
+    margin: 0;
+}
+
+.podx-naming > code {
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: var(--podx-hover);
+    color: var(--podx-ink-2);
+    font: 400 13px/1.4 ui-monospace, 'Cascadia Mono', Consolas, monospace;
+}
+
+/* ── Its open document ─────────────────────────────────────────────────── */
+
+.podx-doc-head {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 24px;
+}
+
+.podx-doc-head > :first-child {
+    flex: 1 1 200px;
+}
+
+.podx-doc-head > .podx-choice {
+    flex: 0 1 310px;
+}
+
+.podx .podx-doc-head .podx-choice > button {
+    min-height: 46px;
+}
+
+.podx-doc {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.podx-page {
+    display: block;
+    width: 100%;
+    height: clamp(320px, calc(100vh - 430px), 560px);
+    padding: 12px;
+    border: 0;
+    border-radius: var(--podx-r-md);
+    background: var(--podx-bg);
+    overflow: auto;
+    text-align: center;
+}
+
+iframe.podx-page {
+    padding: 0;
+    background: #ffffff;
+}
+
+.podx-page > img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+/* As wide as twice the frame, for the small print, and scrolled about in. */
+.podx-page.is-zoomed > img {
+    width: 200%;
+    max-width: none;
+    height: auto;
+}
+
+.podx-page > :is(p, .podx-spin) {
+    display: block;
+    margin: 120px auto 0;
+    color: var(--podx-soft);
+}
+
+.podx-page > .podx-spin {
+    color: var(--podx-accent);
+}
+
+.podx-doc-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.podx-doc-foot > div {
+    flex: 1 1 150px;
+    min-width: 0;
+}
+
+.podx-doc-foot .podx-btn {
+    height: 40px;
+}
+
+.podx-doc-foot .podx-btn-secondary {
+    padding-inline: 14px;
+}
+
+.podx-doc > p {
+    margin: 0;
+}
+
+.podx-gap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 300px;
+    padding: 24px;
+    border-radius: var(--podx-r-md);
+    background: var(--podx-bg);
+    text-align: center;
+}
+
+.podx-gap h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.podx-gap p {
+    margin: 0;
+    color: var(--podx-soft);
+}
+
+.podx-gap > .podx-btn {
+    height: 44px;
+    margin-top: 10px;
+}
+
+.podx-facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
+    gap: 12px 20px;
+    margin: 0;
+    padding-top: 16px;
+    border-top: 1px solid var(--podx-divider);
+}
+
+.podx-facts dt {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--podx-quiet);
+}
+
+.podx-facts dd {
+    margin: 2px 0 0;
+    overflow-wrap: anywhere;
+}
+
+.podx-sure {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 12px;
+    border-radius: var(--podx-r-md);
+    background: rgba(var(--noct-fam-bad-rgb), .1);
+}
+
+.podx-sure > span:first-child {
+    flex: 1 1 200px;
+}
+
+.podx-sure > .podx-btn {
+    height: 40px;
+    padding-inline: 14px;
 }
 
 /* ── Narrow screens ───────────────────────────────────────────────────── */
@@ -1430,16 +2335,6 @@
     .podx-body {
         padding-left: var(--podx-s6);
         padding-right: var(--podx-s6);
-    }
-
-    .podx-head-row {
-        flex-direction: column;
-        align-items: stretch;
-        gap: var(--podx-s4);
-    }
-
-    .podx-head-actions {
-        justify-content: space-between;
     }
 
     .podx-field.is-wide {
@@ -1456,10 +2351,6 @@
         margin-right: 0;
         width: 100%;
     }
-
-    .podx-guide {
-        grid-template-columns: 1fr;
-    }
 }
 
 /* ── On a phone ────────────────────────────────────────────────────────── */
@@ -1468,47 +2359,43 @@
 
 @media (max-width: 699.98px) {
 
-    /* One finger-tall button each, the same on all three surfaces. */
+    /* The title and the count on one line, then the tabs, one finger-tall button
+       each, then what the page itself chooses between. */
+    .podx.nmb-page .podx-title {
+        padding: 0;
+    }
+
+    .podx.nmb-page .podx-head-actions {
+        display: contents;
+    }
+
+    .podx.nmb-page :is(.podx-tabs, .podx-head .podx-choice) {
+        flex: 1 0 100%;
+        order: 1;
+    }
+
+    .podx.nmb-page .podx-head .podx-choice {
+        order: 2;
+    }
+
     .podx-tabs {
         gap: 6px;
-        box-shadow: none;
     }
 
     .podx-tab {
         flex: 1 0 auto;
         justify-content: center;
-        min-height: 44px;
         padding: 0 10px;
         border: 1px solid var(--podx-field-edge);
         border-radius: var(--podx-r-md);
         background: var(--podx-surface);
         color: var(--podx-mute);
-        font-size: 14px;
-    }
-
-    .podx-tab i {
-        display: none;
     }
 
     .podx-tab.is-on {
         border-color: var(--podx-accent);
         background: rgba(var(--podx-accent-rgb), .13);
-    }
-
-    .podx.nmb-page .podx-shell {
-        display: flex;
-    }
-
-    .podx.nmb-page .podx-head-row {
-        flex: 1 0 100%;
-        flex-direction: row;
-        align-items: baseline;
-        gap: 12px;
-    }
-
-    .podx.nmb-page .podx-tabs {
-        flex: 1 0 100%;
-        margin-top: 0;
+        box-shadow: none;
     }
 
     /* ── The list ──────────────────────────────────────────────────────── */
@@ -1561,36 +2448,6 @@
         border-top: 1.7px solid var(--podx-mute-3);
         border-right: 1.7px solid var(--podx-mute-3);
         transform: rotate(45deg);
-    }
-
-    /* A crate delivery has no one file to stand for it, so its row has no tile. */
-    .podx.nmb-page .podx-list table.podx-notile.nmb-list > tbody > tr:not(.nmb-loading) {
-        grid-template-columns: minmax(0, 1fr) auto auto 10px;
-        grid-template-areas:
-            "title title when go"
-            "ref ref ref go"
-            "state note note go";
-        padding-left: 14px;
-    }
-
-    .podx.nmb-page .podx-list table.podx-notile.nmb-list > tbody > tr:not(:has(.nmb-cover))::after {
-        display: none;
-    }
-
-    .podx.nmb-page table.podx-notile .podx-flags {
-        flex-flow: row;
-        gap: 10px;
-    }
-
-    .podx.nmb-page table.podx-notile .podx-flag {
-        padding: 0;
-        border: 0;
-        background: none;
-        font-size: 13px;
-    }
-
-    .podx.nmb-page table.podx-notile .podx-flag i {
-        font-size: 15px;
     }
 
     .podx.nmb-page .podx-list table.nmb-list > tbody > tr > td.podx-tile-cell {
@@ -1789,7 +2646,7 @@
         gap: 8px;
     }
 
-    .podx.nmb-page .podx-up .podx-pick.podx-pick {
+    .podx.nmb-page :is(.podx-up, .podx-panel) .podx-pick.podx-pick {
         position: relative;
         display: flex;
         height: 84px;
@@ -1799,20 +2656,20 @@
         color: var(--podx-ink-2);
     }
 
-    .podx.nmb-page .podx-up .podx-pick.podx-pick.is-main {
+    .podx.nmb-page :is(.podx-up, .podx-panel) .podx-pick.podx-pick.is-main {
         border-color: var(--podx-accent);
         color: var(--podx-accent-text);
     }
 
-    .podx.nmb-page .podx-up .podx-pick.podx-pick:active {
+    .podx.nmb-page :is(.podx-up, .podx-panel) .podx-pick.podx-pick:active {
         background: var(--podx-press);
     }
 
-    .podx.nmb-page .podx-up .podx-pick:has(:disabled) {
+    .podx.nmb-page :is(.podx-up, .podx-panel) .podx-pick:has(:disabled) {
         opacity: .45;
     }
 
-    .podx.nmb-page .podx-up .podx-pick:focus-within {
+    .podx.nmb-page :is(.podx-up, .podx-panel) .podx-pick:focus-within {
         outline: 2px solid var(--podx-accent);
         outline-offset: 2px;
     }
@@ -1962,24 +2819,6 @@
         padding-right: 10px;
     }
 
-    /* A crate batch also takes the count off each sheet. */
-    .podx.nmb-page table.podx-bulk-crates.nmb-list > tbody > tr {
-        align-items: center;
-    }
-
-    .podx.nmb-page table.podx-bulk-crates.nmb-list .podx-qty {
-        width: 88px;
-    }
-
-    .podx.nmb-page table.podx-bulk-crates.nmb-list > tbody > tr > .nmb-note .podx-weak {
-        display: block;
-        font-size: 12px;
-    }
-
-    .podx.nmb-page :is(.podx-send, .podx-send > .podx-bulk-actions) {
-        display: contents;
-    }
-
     .podx.nmb-page .nmb-list .podx-pill {
         font-size: 12px;
         white-space: normal;
@@ -2000,6 +2839,207 @@
     }
 
     .podx.nmb-page .podx-bulk-actions > .podx-btn {
+        flex: 1;
+    }
+
+    /* ── Crate PODs ────────────────────────────────────────────────────── */
+
+    .podx.nmb-page .podx-choice > button {
+        min-height: 44px;
+    }
+
+    .podx.nmb-page .podx-duo {
+        gap: 12px;
+    }
+
+    .podx-side-list {
+        gap: 12px;
+    }
+
+    .podx-bar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .podx-bar > .nfs {
+        order: -1;
+    }
+
+    .podx.nmb-page .podx-filters > button {
+        padding-inline: 14px;
+        border: 1px solid var(--podx-field-edge);
+        background: var(--podx-surface);
+    }
+
+    .podx.nmb-page .podx-filters > button[aria-pressed="true"] {
+        border-color: var(--podx-accent);
+        background: rgba(var(--podx-accent-rgb), .13);
+        color: var(--podx-accent-text);
+    }
+
+    .podx-sheet {
+        overflow: hidden;
+    }
+
+    .podx.nmb-page .podx-duo .podx-foot {
+        padding: 6px 6px 6px 14px;
+        border-top: 1px solid var(--podx-rowline);
+    }
+
+    /* The shop and the day, what it is, and how each side stands. The arrow says
+       that the row opens, so a row that does not has none. */
+    .podx.nmb-page table.podx-rows.nmb-list > tbody > tr {
+        grid-template-columns: auto minmax(0, 1fr) auto 10px;
+        grid-template-areas:
+            "title title when go"
+            "ref ref ref go"
+            "state note note go";
+        gap: 2px 14px;
+        padding: 11px 14px;
+    }
+
+    .podx.nmb-page table.podx-rows.nmb-list > tbody > tr:has(.podx-rowbtn)::after {
+        content: "";
+        grid-area: go;
+        align-self: center;
+        width: 8px;
+        height: 8px;
+        border-top: 1.7px solid var(--podx-mute-3);
+        border-right: 1.7px solid var(--podx-mute-3);
+        transform: rotate(45deg);
+    }
+
+    .podx.nmb-page table.podx-rows.nmb-list > tbody > tr > .nmb-note {
+        overflow: hidden;
+        text-align: left;
+        text-overflow: ellipsis;
+    }
+
+    .podx.nmb-page table.podx-rows.nmb-list > tbody > tr > td.podx-first-mark {
+        padding-left: 0;
+        white-space: nowrap;
+    }
+
+    /* A button is one box to the line it is in, so the dots are its own to draw. */
+    .podx.nmb-page .podx-rows .podx-rowbtn {
+        display: block;
+        max-width: 100%;
+        overflow: hidden;
+        font-weight: 600;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .podx.nmb-page .podx-uploads .podx-line {
+        display: inline;
+        font-size: inherit;
+    }
+
+    .podx.nmb-page .podx-uploads .podx-line:not(.is-warn) {
+        color: inherit;
+    }
+
+    .podx.nmb-page table.podx-uploads.nmb-list > tbody > tr {
+        grid-template-areas:
+            "title title when go"
+            "ref ref ref go";
+    }
+
+    /* A file, what it was matched to, and what came of it. */
+    .podx.nmb-page table.podx-files-table.nmb-list > tbody > tr {
+        --nsel-h: 44px;
+        grid-template-columns: minmax(0, 1fr) 106px 16px 44px;
+        grid-template-areas:
+            "title title title drop"
+            "state state state drop"
+            "ref from tally tally";
+        align-items: center;
+        gap: 4px 8px;
+        padding: 10px 10px 12px 14px;
+    }
+
+    .podx.nmb-page table.podx-files-table.nmb-list > tbody > tr > td {
+        height: auto;
+    }
+
+    .podx.nmb-page table.podx-files-table.nmb-list > tbody > tr > .podx-from {
+        display: block;
+        grid-area: from;
+    }
+
+    .podx.nmb-page table.podx-files-table.nmb-list > tbody > tr > .podx-tally-cell {
+        display: block;
+        grid-area: tally;
+    }
+
+    .podx.nmb-page table.podx-files-table.nmb-list > tbody > tr > .nmb-drop {
+        display: block;
+        grid-area: drop;
+        align-self: start;
+    }
+
+    .podx.nmb-page .podx-files-table .nmb-title > .podx-under {
+        display: none;
+    }
+
+    .podx.nmb-page .podx-panel-body {
+        padding: 16px;
+    }
+
+    .podx.nmb-page .podx-panel.nmb-side > .podx-panel-body {
+        padding-top: 8px;
+    }
+
+    /* Room for the pinned button, on the panels that are a screen of their own. */
+    .podx.nmb-page .podx-panel.nmb-side.nmb-side:has(.nmb-actionbar) {
+        padding-bottom: calc(80px + env(safe-area-inset-bottom));
+    }
+
+    /* As tall as a thumb wants, and no further from the lines round it. */
+    .podx.nmb-page .podx-panel-head a.podx-link {
+        margin-bottom: -10px;
+        padding: 10px 0;
+    }
+
+    .podx.nmb-page .podx-drop {
+        min-height: 112px;
+    }
+
+    .podx-stepper {
+        flex: 1 0 auto;
+        background: var(--podx-surface);
+    }
+
+    .podx .podx-stepper.podx-stepper > :is(button, input) {
+        flex: 1;
+        height: 48px;
+    }
+
+    .podx.nmb-page .podx-filecard {
+        background: var(--podx-surface);
+    }
+
+    .podx.nmb-page .nmb-side .podx-choice {
+        background: var(--podx-track);
+    }
+
+    .podx.nmb-page .nmb-side .podx-page:not(iframe) {
+        background: var(--podx-surface);
+    }
+
+    .podx.nmb-page .nmb-side .podx-gap {
+        background: var(--podx-surface);
+    }
+
+    .podx.nmb-page .podx-doc-foot > .podx-btn {
+        flex: 1;
+    }
+
+    .podx.nmb-page .podx-doc-foot > div {
+        flex-basis: 100%;
+    }
+
+    .podx.nmb-page .podx-sure > .podx-btn {
         flex: 1;
     }
 

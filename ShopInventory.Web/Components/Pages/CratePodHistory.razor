@@ -1,10 +1,10 @@
 @page "/crates/pods/history"
 @using Microsoft.AspNetCore.Authorization
 @attribute [Authorize(Roles = "Admin,Manager,Merchandiser,PodOperator,Operator,Driver,SalesRep")]
-@inherits CratePodsPageBase
+@inherits CratePodHistoryPageBase
 @rendermode InteractiveServer
 
-<PageTitle>Crate POD History - Shop Inventory</PageTitle>
+<PageTitle>Uploaded crate PODs - Shop Inventory</PageTitle>
 
 @* Nocturne, carried by wwwroot/css/pods.css (linked from App.razor), shared with
    /pods and /crates/pods so the three tabs of this surface are one design.
@@ -12,464 +12,303 @@
    the glyph is their whole label, so a font that fails to load would leave them
    reading as dead controls.
 
-   On a phone (nocturne-mobile.css) a row is three lines, opens from anywhere on
-   it, and what it leaves out is under the open document with Delete. *@
+   A row is one POD, and the panel beside the list shows its document next to what
+   was counted, with the other side of the same delivery one press away. On a phone
+   (nocturne-mobile.css) the panel is a screen of its own over the list. *@
 
 @{
-    var filteredRows = FilteredPodAttachmentRows.ToList();
-    var attachmentCount = pods.Sum(pod => pod.Attachments.Count);
-    var totalPages = Math.Max(1, (int)Math.Ceiling(filteredRows.Count / (double)PodHistoryPageSize));
-    var currentPage = ResolvePodHistoryPage(totalPages);
-    var firstRowNumber = filteredRows.Count == 0 ? 0 : ((currentPage - 1) * PodHistoryPageSize) + 1;
-    var lastRowNumber = Math.Min(currentPage * PodHistoryPageSize, filteredRows.Count);
-    var pagedRows = filteredRows
-        .Skip((currentPage - 1) * PodHistoryPageSize)
-        .Take(PodHistoryPageSize)
-        .ToList();
+    var filtered = FilteredPodHistory.ToList();
+    podHistoryPage = PodPager.Nearest(podHistoryPage, filtered.Count);
+    var paged = filtered.Skip((podHistoryPage - 1) * PodPager.PageSize).Take(PodPager.PageSize).ToList();
 }
 
 <div class="podx nmb-page">
 
-    <header class="podx-head nmb-head">
-        <div class="podx-shell">
-            <div class="podx-head-row">
-                <div class="podx-titles">
-                    <div class="podx-titles-row">
-                        <i class="ph ph-clock-counter-clockwise nmb-wide" aria-hidden="true"></i>
-                        <h1 class="podx-title">Crate POD History</h1>
-                    </div>
-                    <p class="podx-sub nmb-wide">Review submitted crate PODs and manage their supporting files.</p>
-                </div>
-                <div class="podx-head-actions">
-                    <span class="podx-count nmb-only">@filteredRows.Count.ToString("N0") @(filteredRows.Count == 1 ? "record" : "records")</span>
-                    <button type="button" class="podx-btn podx-btn-secondary nmb-wide" @onclick="RefreshAllAsync"
-                            disabled="@isLoading">
-                        @if (isLoading)
-                        {
-                            <span class="podx-spin" aria-hidden="true"></span>
-                            <span>Refreshing…</span>
-                        }
-                        else
-                        {
-                            <span>Refresh</span>
-                        }
-                    </button>
-                </div>
-            </div>
-
-            <div class="podx-counts nmb-wide">
-                <div class="podx-counts-item">
-                    <span class="podx-counts-value">@pods.Count</span>
-                    <span class="podx-counts-label">Submissions</span>
-                </div>
-                <div class="podx-counts-item">
-                    <span class="podx-counts-value">@attachmentCount</span>
-                    <span class="podx-counts-label">Attachments</span>
-                </div>
-                <div class="podx-counts-item">
-                    <span class="podx-counts-value">@PodEligibleTransactions.Count()</span>
-                    <span class="podx-counts-label">Invoice transactions</span>
-                </div>
-            </div>
-
-            <PodNavTabs Active="PodNavTabs.PodNavTab.CrateHistory" />
-        </div>
-    </header>
+    <PodPageHead Active="PodNavTabs.PodNavTab.CrateHistory" Refreshing="isLoading" OnRefresh="RefreshAllAsync">
+        <span class="podx-count nmb-only">@filtered.Count.ToString("N0") @(filtered.Count == 1 ? "POD" : "PODs")</span>
+        @if (canSubmitPods)
+        {
+            <a class="podx-btn podx-btn-secondary nmb-wide" href="/crates/pods">Upload a POD</a>
+        }
+    </PodPageHead>
 
     <div class="podx-body nmb-body">
 
         @if (!string.IsNullOrWhiteSpace(statusMessage))
         {
             <div class="podx-note @(statusIsSuccess ? "is-ok" : "is-bad")" role="status">
-                <i class="ph @(statusIsSuccess ? "ph-check-circle" : "ph-warning-octagon")" aria-hidden="true"></i>
                 <div class="podx-note-body">@statusMessage</div>
             </div>
         }
-
-        @if (!canSubmitPods)
+        @* A desktop says this in the panel, which a phone has just closed. *@
+        @if (deletedSays is not null)
         {
-            <div class="podx-note is-accent">
-                <i class="ph ph-eye" aria-hidden="true"></i>
-                <div class="podx-note-body">
-                    <strong>Read-only access.</strong> You can preview and download crate POD documents.
-                    Upload and delete are limited to the crate field roles.
-                </div>
-            </div>
+            <div class="podx-note is-ok nmb-only" role="status"><div class="podx-note-body">@deletedSays</div></div>
         }
 
-        <section class="podx-card podx-list">
-            <div class="podx-card-head nmb-wide">
-                <h2 class="podx-card-title">
-                    <i class="ph ph-list-checks" aria-hidden="true"></i>Crate POD uploads
-                </h2>
-                <span class="podx-count">@filteredRows.Count.ToString("N0") records</span>
-            </div>
+        <div class="podx-duo is-even">
+            <section class="podx-side-list" aria-label="Uploads">
+                <div class="podx-bar">
+                    <label class="podx-find nmb-wide">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg>
+                        <input type="search" placeholder="Invoice, shop, file or person" aria-label="Find an invoice, shop, file or person"
+                               autocomplete="off" @bind="PodHistorySearch" @bind:event="oninput" />
+                    </label>
+                    <div class="podx-filters nmb-chips" role="group" aria-label="Show PODs from">
+                        @foreach (var (key, label) in PodHistoryRoles)
+                        {
+                            <button type="button" aria-pressed="@(PodHistoryRole == key ? "true" : "false")"
+                                    @onclick="() => PodHistoryRole = key">@label</button>
+                        }
+                    </div>
+                    <NocturneFilterSheet Title="Filter uploads" ApplyText="Show uploads" @bind-Open="filtersOpen"
+                                         ActiveCount="@(PodHistorySpan == PodDateSpan.Any ? 0 : 1)" OnClear="ClearPodHistoryDates">
+                        <Lead>
+                            <div class="nfs-search">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg>
+                                <input class="nfs-search-input" type="search" placeholder="Invoice, shop or file"
+                                       aria-label="Invoice, shop or file" autocomplete="off" enterkeyhint="search"
+                                       @bind="PodHistorySearch" @bind:event="oninput" />
+                            </div>
+                        </Lead>
+                        <ChildContent>
+                            <div class="podx-days">
+                                <PodDateFilter Id="crh-date" Label="Upload date" @bind-Span="PodHistorySpan"
+                                               @bind-From="PodHistoryFromDate" @bind-To="PodHistoryToDate" />
+                            </div>
+                        </ChildContent>
+                    </NocturneFilterSheet>
+                </div>
 
-            <div class="podx-card-body">
-                <NocturneFilterSheet Title="Filter crate PODs" ApplyText="Show PODs" @bind-Open="filtersOpen"
-                                     ActiveCount="PodHistoryFilterCount" OnClear="ClearPodHistoryFilters">
-                    <Lead>
-                        <div class="nfs-search">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg>
-                            <input class="nfs-search-input" type="search" placeholder="Invoice, shop or file"
-                                   aria-label="Invoice, shop or file" autocomplete="off" enterkeyhint="search"
-                                   @bind="PodHistorySearch" @bind:event="oninput" />
-                        </div>
-                    </Lead>
-                    <ChildContent>
-                <div class="podx-fields">
-                    <div class="podx-field nmb-wide">
-                        <label for="crh-f-search">Search</label>
-                        <input id="crh-f-search" class="podx-input" type="text" @bind="PodHistorySearch"
-                               @bind:event="oninput" placeholder="Invoice #, shop, file, or uploader" />
-                    </div>
-                    <div class="podx-field">
-                        <label for="crh-f-shop">Shop code</label>
-                        <input id="crh-f-shop" class="podx-input" type="text" @bind="PodHistoryShopCode"
-                               @bind:event="oninput" placeholder="e.g. SPA055" />
-                    </div>
-                    <div class="podx-field">
-                        <label for="crh-f-by">Uploaded by</label>
-                        <input id="crh-f-by" class="podx-input" type="text" @bind="PodHistoryUploadedBy"
-                               @bind:event="oninput" placeholder="username" />
-                    </div>
-                    <div class="podx-field">
-                        <label for="crh-f-role">Role</label>
-                        <NocturneSelect Id="crh-f-role" Class="nsel-block"
-                                        Options="PodHistoryRoleFilterOptions"
-                                        @bind-Value="PodHistoryRoleFilter"
-                                        Caption="Filter by role" AriaLabel="Filter by role" />
-                    </div>
-                    <div class="podx-field nmb-half">
-                        <label for="crh-f-from">From date</label>
-                        <NocturneDateField Id="crh-f-from" @bind-Date="PodHistoryFromDate" />
-                    </div>
-                    <div class="podx-field nmb-half">
-                        <label for="crh-f-to">To date</label>
-                        <NocturneDateField Id="crh-f-to" @bind-Date="PodHistoryToDate" />
-                    </div>
-                    @if (HasPodHistoryFilters)
+                <div class="podx-sheet">
+                    @if (paged.Count > 0)
                     {
-                        <div class="podx-field nmb-wide">
-                            <label>&nbsp;</label>
-                            <button type="button" class="podx-btn podx-btn-ghost" @onclick="ClearPodHistoryFilters">
-                                Clear
-                            </button>
-                        </div>
-                    }
-                </div>
-                    </ChildContent>
-                </NocturneFilterSheet>
-            </div>
-
-            @if (!filteredRows.Any())
-            {
-                <div class="podx-empty">
-                    <i class="ph ph-funnel-simple" aria-hidden="true"></i>
-                    <span>No crate POD submissions match the current filters.</span>
-                </div>
-            }
-            else
-            {
-                <div class="podx-tablewrap">
-                    <table class="podx-table nmb-list">
-                        <thead>
-                            <tr>
-                                <th>Invoice #</th>
-                                <th>Shop</th>
-                                <th>File</th>
-                                <th>Notes</th>
-                                <th class="podx-num">Quantity</th>
-                                <th class="podx-num">Size</th>
-                                <th>Uploaded</th>
-                                <th>By</th>
-                                <th>Fleet #</th>
-                                <th></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var row in pagedRows)
-                            {
-                                var pod = row.Pod;
-                                var attachment = row.Attachment;
-                                var uploadedAt = IAuditService.ToCAT(attachment?.UploadedAt ?? pod.SubmittedAt);
-
+                        <table class="podx-rows podx-uploads nmb-list">
+                            <thead>
                                 <tr>
-                                    <td class="nmb-ref">
-                                        @if (pod.InvoiceDocNum.HasValue)
-                                        {
-                                            <span class="nmb-only">Invoice </span>
-                                        }
-                                        <span class="podx-badge">@(pod.InvoiceDocNum?.ToString() ?? $"TX {pod.CrateTransactionId}")</span>
-                                        <span class="nmb-only"> · @PodRowText.Crates(pod.Quantity)</span>
-                                    </td>
-                                    <td class="nmb-title">
-                                        <span class="podx-stack">
-                                            <span class="podx-strong">
-                                                @(string.IsNullOrWhiteSpace(pod.ShopName) ? pod.ShopCardCode : pod.ShopName)
-                                            </span>
-                                            <span class="podx-weak">@pod.ShopCardCode</span>
-                                        </span>
-                                    </td>
-                                    <td class="podx-tile-cell">
-                                        <button type="button" class="podx-tile nmb-only nmb-opens"
-                                                aria-label="Open the @pod.SubmissionRole crate POD for @(pod.ShopName ?? pod.ShopCardCode), invoice @pod.InvoiceDocNum"
-                                                @onclick="() => OpenPodRowAsync(row)">@(attachment is null ? "None" : PodRowText.FileKind(attachment.FileName, attachment.MimeType))</button>
-                                        @if (attachment is null)
-                                        {
-                                            <span class="podx-weak nmb-wide">No documents</span>
-                                        }
-                                        else
-                                        {
-                                            <span class="podx-stack">
-                                                <span class="podx-strong">@attachment.FileName</span>
-                                                <span class="podx-weak">@(attachment.MimeType ?? "unknown type")</span>
-                                            </span>
-                                        }
-                                    </td>
-                                    <td>
-                                        <span class="podx-clip" title="@pod.Notes">
-                                            @(string.IsNullOrWhiteSpace(pod.Notes) ? "—" : pod.Notes)
-                                        </span>
-                                    </td>
-                                    <td class="podx-num">@pod.Quantity.ToString("N2")</td>
-                                    <td class="podx-num">@(attachment?.FileSizeFormatted ?? "—")</td>
-                                    <td class="nmb-when">
-                                        <span class="nmb-only">@PodRowText.ShortWhen(attachment?.UploadedAt ?? pod.SubmittedAt)</span>
-                                        <span class="podx-stack nmb-wide">
-                                            <span>@uploadedAt.ToString("dd MMM yyyy")</span>
-                                            <span class="podx-weak">@uploadedAt.ToString("HH:mm")</span>
-                                        </span>
-                                    </td>
-                                    <td class="nmb-state">
-                                        <span class="podx-stack">
-                                            <span>@(pod.SubmittedByUserName ?? "Unknown user")</span>
-                                            <span><span class="nmb-only"> · </span><span class="podx-badge">@pod.SubmissionRole</span></span>
-                                        </span>
-                                        @if (!string.IsNullOrWhiteSpace(attachment?.FleetNumber))
-                                        {
-                                            <span class="nmb-only"> · Fleet @attachment.FleetNumber</span>
-                                        }
-                                    </td>
-                                    <td>@(attachment?.FleetNumber ?? "—")</td>
-                                    <td>
-                                        <span class="podx-actions">
-                                            @if (attachment is not null && CanPreviewAttachment(attachment.MimeType))
-                                            {
-                                                <button type="button" class="podx-btn podx-btn-ghost podx-btn-icon-sm"
-                                                        title="View" aria-label="View @attachment.FileName"
-                                                        @onclick="() => ViewAttachmentAsync(attachment)">
-                                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6z"></path><circle cx="12" cy="12" r="2.6"></circle></svg>
-                                                </button>
-                                            }
-                                            @if (attachment is not null)
-                                            {
-                                                <button type="button" class="podx-btn podx-btn-ghost podx-btn-icon-sm"
-                                                        title="Download" aria-label="Download @attachment.FileName"
-                                                        @onclick="() => DownloadAttachmentAsync(attachment)">
-                                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"></path><path d="M7 11l5 5 5-5"></path><path d="M4 20h16"></path></svg>
-                                                </button>
-                                            }
-                                            @if (canDeleteCratePods)
-                                            {
-                                                <button type="button" class="podx-btn podx-btn-ghost podx-btn-icon-sm"
-                                                        title="Delete" aria-label="Delete crate POD record"
-                                                        @onclick="() => BeginDeleteAttachment(pod, attachment)">
-                                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"></path><path d="M9 7V5h6v2"></path><path d="M6 7l1 13h10l1-13"></path></svg>
-                                                </button>
-                                            }
-                                        </span>
-                                    </td>
+                                    <th scope="col">Shop</th>
+                                    <th scope="col">POD from</th>
+                                    <th scope="col">Uploaded</th>
                                 </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
+                            </thead>
+                            <tbody>
+                                @foreach (var pod in paged)
+                                {
+                                    var isShort = pod.Quantity != pod.ExpectedQuantity || pod.Attachments.Count == 0;
 
-                <div class="podx-foot nmb-foot">
-                    <span class="podx-foot-range">
-                        @firstRowNumber.ToString("N0")–@lastRowNumber.ToString("N0") of @filteredRows.Count.ToString("N0")
-                    </span>
-                    <span class="podx-pagesize nmb-wide">
-                        <span>Rows</span>
-                        <NocturneSelect Class="nsel-sm nsel-end nsel-up" Options="CratePageSizeSelectOptions"
-                                        @bind-Value="PodHistoryPageSize" AriaLabel="Rows per page" />
-                    </span>
-                    <div class="podx-pager">
-                        <button type="button" class="podx-btn podx-btn-secondary podx-btn-icon nmb-wide" title="First page"
-                                aria-label="First page" disabled="@(currentPage <= 1)"
-                                @onclick="() => GoToPodHistoryPage(1)">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6l-6 6 6 6"></path><path d="M7 6v12"></path></svg>
-                        </button>
-                        <button type="button" class="podx-btn podx-btn-secondary podx-btn-icon" title="Previous page"
-                                aria-label="Previous page" disabled="@(currentPage <= 1)"
-                                @onclick="() => GoToPodHistoryPage(currentPage - 1)">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
-                        </button>
-                        <span class="podx-page-label nmb-wide">Page @currentPage / @totalPages</span>
-                        <button type="button" class="podx-btn podx-btn-secondary podx-btn-icon" title="Next page"
-                                aria-label="Next page" disabled="@(currentPage >= totalPages)"
-                                @onclick="() => GoToPodHistoryPage(currentPage + 1)">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
-                        </button>
-                        <button type="button" class="podx-btn podx-btn-secondary podx-btn-icon nmb-wide" title="Last page"
-                                aria-label="Last page" disabled="@(currentPage >= totalPages)"
-                                @onclick="() => GoToPodHistoryPage(totalPages)">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l6 6-6 6"></path><path d="M17 6v12"></path></svg>
-                        </button>
-                    </div>
-                </div>
-            }
-        </section>
-    </div>
-</div>
-
-@if (showAttachmentViewer)
-{
-    <div class="podx-overlay nmb-overlay">
-        <div class="podx-dialog-wrap" @onclick="CloseAttachmentViewerAsync">
-            <div class="podx-viewer" role="dialog" aria-modal="true" aria-label="Crate POD viewer"
-                 @onclick:stopPropagation="true">
-                <div class="podx-viewer-head">
-                    <h2 class="podx-viewer-name">@attachmentViewerFileName</h2>
-                    @if (attachmentViewer is not null)
-                    {
-                        <button type="button" class="podx-btn podx-btn-secondary"
-                                @onclick='() => DownloadAttachmentAsync(attachmentViewer!)'>Download</button>
-                    }
-                    <button type="button" class="podx-btn podx-btn-ghost podx-btn-icon" title="Close"
-                            aria-label="Close viewer" @onclick="CloseAttachmentViewerAsync">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
-                    </button>
-                </div>
-                <div class="podx-viewer-body">
-                    @if (isLoadingAttachmentViewer)
-                    {
-                        <span class="podx-spin podx-spin-lg" aria-hidden="true"></span>
-                    }
-                    else if (!string.IsNullOrWhiteSpace(attachmentViewerUrl)
-                             && string.Equals(attachmentViewerMimeType, "application/pdf", StringComparison.OrdinalIgnoreCase))
-                    {
-                        <iframe class="podx-viewer-pdf" src="@attachmentViewerUrl" title="@attachmentViewerFileName"></iframe>
-                    }
-                    else if (!string.IsNullOrWhiteSpace(attachmentViewerUrl)
-                             && attachmentViewerMimeType?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) == true)
-                    {
-                        <img class="podx-viewer-image" src="@attachmentViewerUrl" alt="@attachmentViewerFileName" />
+                                    <tr @key="pod.Id" class="@(IsViewed(pod) ? "is-picked" : null)">
+                                        <td class="nmb-title">
+                                            <button type="button" class="podx-rowbtn" aria-pressed="@(IsViewed(pod) ? "true" : "false")"
+                                                    aria-label="@ShopOf(pod), invoice @InvoiceOf(pod), @RoleOf(pod).ToLowerInvariant() POD"
+                                                    @onclick="() => OpenPodAsync(pod)">@ShopOf(pod)</button>
+                                            <div class="podx-under nmb-wide">Invoice @InvoiceOf(pod)</div>
+                                        </td>
+                                        <td class="nmb-ref">
+                                            <span class="nmb-only">Invoice @InvoiceOf(pod) · </span>@RoleOf(pod)<span class="nmb-only"> · </span>
+                                            <span class="podx-under podx-line @(isShort ? "is-warn" : null)">@DescribeCount(pod)@(pod.Attachments.Count == 0 ? ", no file" : null)</span>
+                                        </td>
+                                        <td class="nmb-when">
+                                            <span class="nmb-only">@PodRowText.ShortWhen(pod.SubmittedAt)</span>
+                                            <span class="nmb-wide">@PodRowText.When(pod.SubmittedAt)</span>
+                                            <div class="podx-under nmb-wide">@(pod.SubmittedByUserName ?? "Unknown user")</div>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
                     }
                     else
                     {
-                        <div class="podx-loading">
-                            @(attachmentViewer is null
-                                ? "This submission came without a document."
-                                : "This attachment cannot be previewed inline. Use download instead.")
-                        </div>
-                    }
-                </div>
-                @if (attachmentViewerPod is { } shown)
-                {
-                    @* What the row leaves out on a phone, and the one action of the row's that is not in the head. *@
-                    <div class="podx-viewer-info nmb-only">
-                        @if (!statusIsSuccess && !string.IsNullOrWhiteSpace(statusMessage))
-                        {
-                            <div class="podx-note is-bad" role="alert"><div class="podx-note-body">@statusMessage</div></div>
-                        }
-                        @if (string.Equals(attachmentViewerMimeType, "application/pdf", StringComparison.OrdinalIgnoreCase))
-                        {
-                            <p>If the PDF stays blank or stops at its first page, download it.</p>
-                        }
-                        <div class="podx-grid nmb-facts">
-                            <div>
-                                <div class="podx-dt">Shop</div>
-                                <div class="podx-dd">@(shown.ShopName ?? "—")</div>
-                                <div class="podx-dd-sub">@shown.ShopCardCode</div>
-                            </div>
-                            <div>
-                                <div class="podx-dt">Invoice</div>
-                                <div class="podx-dd">@(shown.InvoiceDocNum?.ToString() ?? $"TX {shown.CrateTransactionId}")</div>
-                            </div>
-                            <div>
-                                <div class="podx-dt">Crates</div>
-                                <div class="podx-dd">@shown.Quantity.ToString("#,0.##")</div>
-                                <div class="podx-dd-sub">@shown.ExpectedQuantity.ToString("#,0.##") expected</div>
-                            </div>
-                            <div>
-                                <div class="podx-dt">By</div>
-                                <div class="podx-dd">@(shown.SubmittedByUserName ?? "Unknown user")</div>
-                                <div class="podx-dd-sub">@shown.SubmissionRole</div>
-                            </div>
-                            <div>
-                                <div class="podx-dt">Uploaded</div>
-                                <div class="podx-dd">@IAuditService.ToCAT(attachmentViewer?.UploadedAt ?? shown.SubmittedAt).ToString("dd MMM yyyy, HH:mm")</div>
-                            </div>
-                            <div>
-                                <div class="podx-dt">Fleet number</div>
-                                <div class="podx-dd">@(attachmentViewer?.FleetNumber ?? "—")</div>
-                            </div>
-                            @if (!string.IsNullOrWhiteSpace(shown.Notes))
+                        <div class="podx-none">
+                            @if (isLoading && pods.Count == 0)
                             {
-                                <div class="is-wide">
-                                    <div class="podx-dt">Notes</div>
-                                    <div class="podx-dd">@shown.Notes</div>
-                                </div>
+                                <p><span class="podx-spin" aria-hidden="true"></span> Loading uploads…</p>
+                            }
+                            else if (pods.Count == 0)
+                            {
+                                <p>No crate PODs have been uploaded yet.</p>
+                            }
+                            else
+                            {
+                                <p>No uploads match.</p>
+                                <button type="button" class="podx-btn podx-btn-ghost" @onclick="ClearPodHistoryFilters">Clear the search and filters</button>
                             }
                         </div>
-                        @if (canDeleteCratePods)
-                        {
-                            <button type="button" class="podx-btn podx-btn-bad"
-                                    @onclick="() => BeginDeleteAttachment(shown, attachmentViewer)">
-                                Delete this crate POD
-                            </button>
-                        }
-                    </div>
-                }
-            </div>
-        </div>
-    </div>
-}
+                    }
+                    <PodPager Page="podHistoryPage" Total="filtered.Count" Noun="uploads" OnGo="page => podHistoryPage = page" />
+                </div>
+            </section>
 
-@if (showDeleteAttachmentConfirm)
-{
-    <div class="podx-overlay nmb-overlay">
-        <div class="podx-dialog-wrap" @onclick="CancelDeleteAttachment">
-            <div class="podx-dialog nmb-dialog" role="dialog" aria-modal="true" aria-labelledby="crh-del-title"
-                 @onclick:stopPropagation="true">
-                <h2 class="podx-dialog-title is-bad" id="crh-del-title">
-                    <i class="ph ph-trash" aria-hidden="true"></i>Delete crate POD
-                </h2>
-                <div class="podx-dialog-body">
-                    <div>
-                        This permanently removes the selected crate POD submission and its supporting documents.
-                    </div>
-                    <div>
-                        @if (attachmentToDelete is not null)
+            <section class="podx-panel nmb-side @(viewerOpen ? "is-open" : null)" id="crh-panel" aria-label="Uploaded document">
+                <div class="nmb-side-head nmb-only">
+                    <button type="button" aria-label="Back to the uploads" @onclick="CloseViewerAsync">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+                    </button>
+                    <span>Uploaded crate POD</span>
+                </div>
+
+                @if (AnyViewedPod is { } either)
+                {
+                    var side = viewedRole.ToLowerInvariant();
+                    var attachment = ViewedAttachment;
+
+                    <div class="podx-panel-body">
+                        <div class="podx-panel-head podx-doc-head">
+                            <div>
+                                <h2>@ShopOf(either)</h2>
+                                <p>Invoice @InvoiceOf(either), @PodRowText.Crates(either.ExpectedQuantity)</p>
+                            </div>
+                            <div class="podx-choice" role="group" aria-label="POD from">
+                                @foreach (var role in new[] { Driver, Merchandiser })
+                                {
+                                    <button type="button" aria-pressed="@(viewedRole == role ? "true" : "false")" disabled="@isDeleting"
+                                            @onclick="() => ShowSideAsync(role)"><span>@role</span><small>@DescribeSide(role)</small></button>
+                                }
+                            </div>
+                        </div>
+
+                        @if (!statusIsSuccess && !string.IsNullOrWhiteSpace(statusMessage))
                         {
-                            <text>Remove the @attachmentDeleteContext record and delete <span class="podx-strong">@attachmentToDelete.FileName</span>?</text>
+                            <div class="podx-note is-bad nmb-only" role="alert"><div class="podx-note-body">@statusMessage</div></div>
+                        }
+
+                        @if (attachment is not null)
+                        {
+                            <div class="podx-doc">
+                                @if (previewUrl is not null && IsPdf(attachment.MimeType))
+                                {
+                                    <iframe class="podx-page" src="@previewUrl" title="@attachment.FileName"></iframe>
+                                }
+                                else
+                                {
+                                    <div class="podx-page @(isZoomed ? "is-zoomed" : null)" role="region" aria-label="Document preview" tabindex="0">
+                                        @if (isLoadingPreview)
+                                        {
+                                            <span class="podx-spin podx-spin-lg" role="status" aria-label="Loading the document"></span>
+                                        }
+                                        else if (previewUrl is not null)
+                                        {
+                                            <img src="@previewUrl" alt="@attachment.FileName" />
+                                        }
+                                        else
+                                        {
+                                            <p>@(previewProblem ?? "This kind of file cannot be shown here. Download it to see it.")</p>
+                                        }
+                                    </div>
+                                }
+                                <div class="podx-doc-foot">
+                                    <div>
+                                        <div class="podx-filename" title="@attachment.FileName">@attachment.FileName</div>
+                                        <div class="podx-under">@attachment.FileSizeFormatted</div>
+                                    </div>
+                                    @if (ViewedPod!.Attachments.Count is > 1 and var files)
+                                    {
+                                        <button type="button" class="podx-btn podx-btn-ghost" @onclick="ShowNextFileAsync">
+                                            File @ViewedFileNumber of @files, see the @(files == 2 ? "other" : "next")
+                                        </button>
+                                    }
+                                    @if (previewUrl is not null && IsImage(attachment.MimeType))
+                                    {
+                                        <button type="button" class="podx-btn podx-btn-secondary" aria-pressed="@(isZoomed ? "true" : "false")"
+                                                @onclick="() => isZoomed = !isZoomed">@(isZoomed ? "Zoom out" : "Zoom in")</button>
+                                    }
+                                    <button type="button" class="podx-btn podx-btn-fill" @onclick="() => DownloadAttachmentAsync(attachment)">Download</button>
+                                </div>
+                                @if (IsPdf(attachment.MimeType))
+                                {
+                                    <p class="podx-under nmb-only">If the PDF stays blank or stops at its first page, download it.</p>
+                                }
+                            </div>
                         }
                         else
                         {
-                            <text>Remove the @attachmentDeleteContext record?</text>
+                            <div class="podx-gap">
+                                @if (ViewedPod is not null)
+                                {
+                                    <h3>No document with this POD</h3>
+                                    <p>The crates were counted but no file was attached.</p>
+                                }
+                                else if (CountOutOfReach(viewedRole) is { } counted)
+                                {
+                                    <h3>The @side counted @PodRowText.Crates(counted)</h3>
+                                    <p>Your account cannot open that POD.</p>
+                                }
+                                else
+                                {
+                                    <h3>No @side POD yet</h3>
+                                    <p>Nothing has been uploaded for this invoice.</p>
+                                }
+                                @if (CanUploadFrom(viewedRole) && (ViewedPod is not null || CountOutOfReach(viewedRole) is null))
+                                {
+                                    <a class="podx-btn podx-btn-fill" href="/crates/pods?delivery=@either.CrateTransactionId&from=@viewedRole">Upload the @side POD</a>
+                                }
+                            </div>
+                        }
+
+                        @if (ViewedPod is { } pod)
+                        {
+                            <dl class="podx-facts">
+                                <div>
+                                    <dt>Crates counted</dt>
+                                    <dd class="@(pod.Quantity == pod.ExpectedQuantity ? "is-good" : "is-warn")">
+                                        @PodRowText.Number(pod.Quantity), @(pod.Quantity == pod.ExpectedQuantity
+                                            ? "as invoiced"
+                                            : $"{PodRowText.Number(Math.Abs(pod.Quantity - pod.ExpectedQuantity))} {(pod.Quantity < pod.ExpectedQuantity ? "fewer" : "more")}")
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt>Uploaded</dt>
+                                    <dd>@PodRowText.When(attachment?.UploadedAt ?? pod.SubmittedAt)</dd>
+                                </div>
+                                <div>
+                                    <dt>By</dt>
+                                    <dd>@(attachment?.UploadedByUserName ?? pod.SubmittedByUserName ?? "Unknown user")</dd>
+                                </div>
+                                <div>
+                                    <dt>Fleet number</dt>
+                                    <dd>@(string.IsNullOrWhiteSpace(attachment?.FleetNumber) ? "None given" : attachment.FleetNumber)</dd>
+                                </div>
+                            </dl>
+                            @if (!string.IsNullOrWhiteSpace(pod.Notes))
+                            {
+                                <p class="podx-remark">@pod.Notes</p>
+                            }
+                            @if (canDeleteCratePods)
+                            {
+                                @if (isAskingToDelete)
+                                {
+                                    <div class="podx-sure" role="alert">
+                                        <span>@DeleteQuestion</span>
+                                        <button type="button" class="podx-btn podx-btn-secondary" disabled="@isDeleting"
+                                                @onclick="() => isAskingToDelete = false">Keep it</button>
+                                        <button type="button" class="podx-btn podx-btn-badfill" disabled="@isDeleting" @onclick="DeleteViewedPodAsync">
+                                            @if (isDeleting)
+                                            {
+                                                <span class="podx-spin" aria-hidden="true"></span>
+                                            }
+                                            <span>Delete</span>
+                                        </button>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div>
+                                        <button type="button" class="podx-btn podx-btn-ghost podx-btn-quietbad"
+                                                @onclick="() => isAskingToDelete = true">Delete this POD</button>
+                                    </div>
+                                }
+                            }
                         }
                     </div>
-                    @* The page's own message is behind the open document on a phone. *@
-                    @if (!statusIsSuccess && !string.IsNullOrWhiteSpace(statusMessage))
-                    {
-                        <div class="podx-note is-bad nmb-only" role="alert"><div class="podx-note-body">@statusMessage</div></div>
-                    }
-                </div>
-                <div class="podx-dialog-actions nmb-dialog-foot">
-                    <button type="button" class="podx-btn podx-btn-secondary" @onclick="CancelDeleteAttachment"
-                            disabled="@isDeletingAttachment">Cancel</button>
-                    <button type="button" class="podx-btn podx-btn-bad" @onclick="DeletePodAsync"
-                            disabled="@isDeletingAttachment">
-                        @if (isDeletingAttachment)
-                        {
-                            <span class="podx-spin" aria-hidden="true"></span>
-                        }
-                        <span>Delete record</span>
-                    </button>
-                </div>
-            </div>
+                }
+                else
+                {
+                    <div class="podx-panel-body podx-idle" role="status">
+                        <h2>@(deletedSays ?? "Pick an upload")</h2>
+                        <p>Choose an upload from the list to see its document.</p>
+                    </div>
+                }
+            </section>
         </div>
     </div>
-}
+</div>

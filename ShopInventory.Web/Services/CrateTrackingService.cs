@@ -26,7 +26,7 @@ public class CrateTrackingService(
     ILocalStorageService localStorage,
     CustomAuthStateProvider authStateProvider) : ICrateTrackingService
 {
-    private const long MaxUploadSize = 20 * 1024 * 1024;
+    public const long MaxUploadSize = 20 * 1024 * 1024;
 
     private Task<HttpResponseMessage> SendAuthenticatedAsync(Func<Task<HttpResponseMessage>> sendAsync)
         => ApiTokenAuthentication.SendAsync(httpClient, authStateProvider, localStorage, sendAsync, logger);
