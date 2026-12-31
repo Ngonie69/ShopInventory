@@ -618,16 +618,22 @@ public abstract class CrateTrackingPageBase : ComponentBase
         ClearStatus();
     }
 
+    /// <summary>
+    /// Where the browser gets a crate file. Not the attachment's own <c>DownloadUrl</c>: that is the API's
+    /// address, which wants a token the browser does not have.
+    /// </summary>
+    protected static string AttachmentAddress(DocumentAttachmentDto attachment) => $"/download/crate-attachment/{attachment.Id}";
+
     protected async Task DownloadAttachmentAsync(DocumentAttachmentDto attachment)
     {
         try
         {
-            await JS.InvokeVoidAsync("downloadAuthenticatedFile", attachment.DownloadUrl, attachment.FileName);
+            await JS.InvokeVoidAsync("downloadAuthenticatedFile", AttachmentAddress(attachment), attachment.FileName);
         }
         catch (Exception ex)
         {
             Logger.LogError(ex, "Failed to download crate attachment {AttachmentId}", attachment.Id);
-            SetStatus(false, "The document could not be downloaded.");
+            SetStatus(false, JsInteropErrors.DescribeOrDefault(ex, "The document could not be downloaded."));
         }
     }
 
