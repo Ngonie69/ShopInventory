@@ -57,6 +57,49 @@ public sealed class PodReportEmailScheduleTests
             PodReportEmailService.ParseFrequency(nameof(PodReportEmailFrequency.YearToDateDaily)));
     }
 
+    [Theory]
+    [InlineData("2027-01-04T06:00:00", "2026-01-01", "2026-12-31")]
+    [InlineData("2027-12-31T23:59:00", "2026-01-01", "2026-12-31")]
+    [InlineData("2029-01-01T00:00:00", "2028-01-01", "2028-12-31")]
+    public void FullYearCoversThePreviousCalendarYear(string nowLocal, string expectedFrom, string expectedTo)
+    {
+        var (fromDate, toDate) = PodReportEmailService.GetPeriod(
+            PodReportEmailFrequency.Yearly,
+            intervalDays: null,
+            DateTime.Parse(nowLocal));
+
+        Assert.Equal(DateTime.Parse(expectedFrom), fromDate);
+        Assert.Equal(DateTime.Parse(expectedTo), toDate);
+    }
+
+    [Fact]
+    public void FullYearIsSentOnItsDayOfJanuary()
+    {
+        var schedule = new PodReportEmailSchedule
+        {
+            Frequency = nameof(PodReportEmailFrequency.Yearly),
+            DayOfMonth = 4,
+            SendMinuteOfDay = 6 * 60
+        };
+
+        // Set up on New Year's Eve: nothing is due for the year before, and Monday 4 January is next.
+        var newYearsEve = new DateTime(2026, 12, 31, 10, 0, 0);
+        Assert.Equal(
+            new DateTime(2026, 1, 4, 6, 0, 0),
+            PodReportEmailJob.ComputeMostRecentDueLocal(schedule, PodReportEmailFrequency.Yearly, newYearsEve));
+        Assert.Equal(
+            new DateTime(2027, 1, 4, 6, 0, 0),
+            PodReportEmailJob.ComputeNextDueLocal(schedule, PodReportEmailFrequency.Yearly, newYearsEve));
+
+        var afterSending = new DateTime(2027, 1, 4, 6, 1, 0);
+        Assert.Equal(
+            new DateTime(2027, 1, 4, 6, 0, 0),
+            PodReportEmailJob.ComputeMostRecentDueLocal(schedule, PodReportEmailFrequency.Yearly, afterSending));
+        Assert.Equal(
+            new DateTime(2028, 1, 4, 6, 0, 0),
+            PodReportEmailJob.ComputeNextDueLocal(schedule, PodReportEmailFrequency.Yearly, afterSending));
+    }
+
     /// <summary>
     /// The label switches fall back to "Weekly", so a frequency missing from one is mislabelled
     /// in every email it sends rather than failing.

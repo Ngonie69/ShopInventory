@@ -19,6 +19,9 @@ public class PodStatusInfo
     public string? UploadedBy { get; set; }
     public int Count { get; set; }
     public List<PodUploadUserSummaryInfo> UploadedByUsers { get; set; } = [];
+
+    /// <summary>The fleet numbers given on the PODs, latest upload first. Empty when none carries one.</summary>
+    public List<string> FleetNumbers { get; set; } = [];
 }
 
 public class PodUploadUserSummaryInfo
@@ -2042,6 +2045,7 @@ public class DocumentService : IDocumentService
         public string? UploadedBy { get; init; }
         public string? UploadedByRole { get; init; }
         public string? UploadedFromLocation { get; init; }
+        public string? FleetNumber { get; init; }
     }
 
     public async Task<Dictionary<int, PodStatusInfo>> GetPodStatusByDocEntriesAsync(List<int> docEntries, CancellationToken cancellationToken = default)
@@ -2075,7 +2079,8 @@ public class DocumentService : IDocumentService
                     UploadedAt = attachment.UploadedAt,
                     UploadedBy = attachment.UploadedByUser != null ? attachment.UploadedByUser.Username : null,
                     UploadedByRole = attachment.UploadedByUser != null ? attachment.UploadedByUser.Role : null,
-                    UploadedFromLocation = attachment.UploadedByUser != null ? attachment.UploadedByUser.AssignedSection : null
+                    UploadedFromLocation = attachment.UploadedByUser != null ? attachment.UploadedByUser.AssignedSection : null,
+                    FleetNumber = attachment.FleetNumber
                 })
                 .ToListAsync(cancellationToken);
 
@@ -2131,7 +2136,12 @@ public class DocumentService : IDocumentService
                         ? null
                         : latestAttachment.UploadedBy.Trim(),
                     Count = group.Count(),
-                    UploadedByUsers = uploadedByUsers
+                    UploadedByUsers = uploadedByUsers,
+                    FleetNumbers = group
+                        .OrderByDescending(a => a.UploadedAt)
+                        .Select(a => a.FleetNumber)
+                        .OfType<string>()
+                        .ToList()
                 };
             })
             .ToList();
@@ -2143,7 +2153,8 @@ public class DocumentService : IDocumentService
                 UploadedAt = p.LatestUploadedAt,
                 UploadedBy = p.UploadedBy,
                 Count = p.Count,
-                UploadedByUsers = p.UploadedByUsers
+                UploadedByUsers = p.UploadedByUsers,
+                FleetNumbers = p.FleetNumbers
             });
     }
 

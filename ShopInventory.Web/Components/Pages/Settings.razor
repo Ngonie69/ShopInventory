@@ -2225,7 +2225,7 @@
                         else if (IsCalendarPeriodFrequency(selectedFrequency))
                         {
                             <div class="stg-field">
-                                <label>Send on day</label>
+                                <label>@(selectedFrequency == PodReportEmailFrequency.Yearly ? "Send on day of January" : "Send on day")</label>
                                 <input type="number" min="1" max="31" class="stg-input"
                                        value="@(editingSchedule.DayOfMonth ?? 1)"
                                        @onchange="e => editingSchedule.DayOfMonth = ParseIntOrNull(e.Value?.ToString())" />
@@ -3461,6 +3461,7 @@
             case PodReportEmailFrequency.Monthly:
             case PodReportEmailFrequency.Quarterly:
             case PodReportEmailFrequency.HalfYearly:
+            case PodReportEmailFrequency.Yearly:
                 editingSchedule.DayOfMonth ??= 1;
                 break;
             case PodReportEmailFrequency.EveryNDays:
@@ -3672,6 +3673,7 @@
             PodReportEmailFrequency.Monthly => "Monthly",
             PodReportEmailFrequency.Quarterly => "Quarterly",
             PodReportEmailFrequency.HalfYearly => "Half-yearly",
+            PodReportEmailFrequency.Yearly => "Full year",
             PodReportEmailFrequency.EveryNDays => $"Every {PodReportEmailService.NormalizeIntervalDays(schedule.IntervalDays)} days",
             _ => "Weekly"
         };
@@ -3688,6 +3690,7 @@
             PodReportEmailFrequency.Monthly => $"Day {Math.Clamp(schedule.DayOfMonth ?? 1, 1, 31)} of each month at {time}",
             PodReportEmailFrequency.Quarterly => $"Day {Math.Clamp(schedule.DayOfMonth ?? 1, 1, 31)} of each quarter at {time}",
             PodReportEmailFrequency.HalfYearly => $"Day {Math.Clamp(schedule.DayOfMonth ?? 1, 1, 31)} of each half-year at {time}",
+            PodReportEmailFrequency.Yearly => $"{Math.Clamp(schedule.DayOfMonth ?? 1, 1, 31)} January each year at {time}",
             PodReportEmailFrequency.EveryNDays => $"Every {PodReportEmailService.NormalizeIntervalDays(schedule.IntervalDays)} days at {time}",
             _ => $"Weekly at {time}"
         };
@@ -3744,6 +3747,7 @@
         PodReportEmailFrequency.Monthly => "Monthly",
         PodReportEmailFrequency.Quarterly => "Quarterly",
         PodReportEmailFrequency.HalfYearly => "Half-yearly",
+        PodReportEmailFrequency.Yearly => "Full year, by month (sent in January)",
         PodReportEmailFrequency.EveryNDays => "Every N days",
         _ => frequency.ToString()
     };
@@ -3752,13 +3756,15 @@
     {
         PodReportEmailFrequency.MonthToDateDaily => "Each send covers the 1st of the current month up to and including the send date.",
         PodReportEmailFrequency.YearToDateDaily => "Each send covers 1 January of the current year up to and including the send date.",
+        PodReportEmailFrequency.Yearly => "Each send covers the whole of the previous year, broken down by month with the missing PODs listed.",
         _ => "Reports cover the most recently completed period for the chosen frequency."
     };
 
     private static bool IsCalendarPeriodFrequency(PodReportEmailFrequency frequency) =>
         frequency is PodReportEmailFrequency.Monthly
             or PodReportEmailFrequency.Quarterly
-            or PodReportEmailFrequency.HalfYearly;
+            or PodReportEmailFrequency.HalfYearly
+            or PodReportEmailFrequency.Yearly;
 
     private static int? ParseIntOrNull(string? value) =>
         int.TryParse(value, out var parsed) ? parsed : null;

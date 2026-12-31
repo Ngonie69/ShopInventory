@@ -194,6 +194,46 @@ public sealed class PodFullyCreditedExclusionTests
     }
 
     /// <summary>
+    /// Every sheet that lists invoices states the truck, or a dash where no POD gave one, and the money
+    /// still sits under the last header.
+    /// </summary>
+    [Fact]
+    public void Every_invoice_sheet_carries_the_fleet_number()
+    {
+        var report = BuildReport();
+        report.Items[0].FleetNumber = "CH 12";
+        report.FullyCreditedItems[0].FleetNumber = "CH 14";
+        report.Items.Add(WebItem(docNum: 5003, hasPod: true));
+        report.Items[2].IsCrateInvoice = true;
+        report.Items[2].FleetNumber = "CH 9";
+
+        var service = new ReportExportService();
+        var routeMap = DeliveryRouteDirectory.Build([]);
+        using var pods = new XLWorkbook(new MemoryStream(service.ExportPodUploadStatusToExcel(report, routeMap)));
+        using var credited = new XLWorkbook(
+            new MemoryStream(service.ExportPodFullyCreditedInvoicesToExcel(report, routeMap)));
+
+        AssertFleetNumber(pods.Worksheet("Product Invoices"), "5001", "CH 12", 100);
+        AssertFleetNumber(pods.Worksheet("Product Invoices"), "5002", "-", 100);
+        AssertFleetNumber(pods.Worksheet("Crate Invoices"), "5003", "CH 9", 100);
+        AssertFleetNumber(pods.Worksheet("Uploaded PODs"), "5001", "CH 12", 100);
+        AssertFleetNumber(pods.Worksheet("Pending PODs"), "5002", "-", 100);
+        AssertFleetNumber(credited.Worksheet("Fully Credited"), "6001", "CH 14", 200);
+        AssertFleetNumber(credited.Worksheet("Fully Credited"), "6002", "-", 90);
+    }
+
+    private static void AssertFleetNumber(IXLWorksheet sheet, string invoice, string expected, double total)
+    {
+        var headerRow = FindHeaderRow(sheet, "Invoice #");
+        var headers = sheet.Row(headerRow).CellsUsed().ToDictionary(cell => cell.GetString(), cell => cell.Address.ColumnNumber);
+        var row = FindRowByFirstCell(sheet, invoice);
+
+        Assert.Equal(expected, sheet.Cell(row, headers["Fleet Number"]).GetString());
+        Assert.Equal(total, sheet.Cell(row, headers["TOTAL"]).GetDouble());
+        Assert.Equal(headers.Values.Max(), headers["TOTAL"]);
+    }
+
+    /// <summary>
     /// A clean period still produces the workbook. An empty grid between a header and a totals
     /// row reads as a report that failed to run rather than as a period with nothing reversed.
     /// </summary>

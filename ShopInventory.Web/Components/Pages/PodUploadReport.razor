@@ -577,6 +577,10 @@
                                             {
                                                 <span class="podr-weak">@uploadLocation</span>
                                             }
+                                            @if (!string.IsNullOrWhiteSpace(item.FleetNumber))
+                                            {
+                                                <span class="podr-weak">Fleet @item.FleetNumber</span>
+                                            }
                                         }
                                         else
                                         {
@@ -1439,8 +1443,11 @@
         StateHasChanged();
         try
         {
+            var exportReport = BuildExportReport();
             var bytes = ExportService.ExportPodUploadStatusToExcel(
-                BuildExportReport(), routeMap ?? await RouteDirectory.GetMapAsync());
+                exportReport,
+                routeMap ?? await RouteDirectory.GetMapAsync(),
+                breakDownByMonth: PodReportMonths.CoversYear(exportReport));
             var base64 = Convert.ToBase64String(bytes);
             await JS.InvokeVoidAsync("downloadFile", $"POD_Upload_Report_{DateTime.UtcNow:yyyyMMdd_HHmm}.xlsx", base64);
         }

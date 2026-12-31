@@ -307,6 +307,7 @@ public sealed class GetPodUploadStatusHandler(
                             LatestUploadedAt = uploader.LatestUploadedAt
                         })
                         .ToList() ?? new(),
+                    FleetNumber = PodFleetNumber.Describe(combinedPodInfo?.FleetNumbers ?? []),
                     PodCount = combinedPodInfo?.Count ?? 0,
                     ProductPodCount = podTypeInfo.ProductPodCount,
                     CratePodCount = podTypeInfo.CratePodCount
@@ -460,6 +461,7 @@ public sealed class GetPodUploadStatusHandler(
                     LatestUploadedAt = uploader.LatestUploadedAt
                 })
                 .ToList() ?? [];
+            item.FleetNumber = PodFleetNumber.Describe(combinedPodInfo?.FleetNumbers ?? []);
             item.PodCount = combinedPodInfo?.Count ?? 0;
             item.ProductPodCount = podTypeInfo.ProductPodCount;
             item.CratePodCount = podTypeInfo.CratePodCount;
@@ -1452,7 +1454,8 @@ ORDER BY T0.""DocEntry""";
             .Select(attachment => new
             {
                 SubmissionId = attachment.EntityId,
-                attachment.UploadedAt
+                attachment.UploadedAt,
+                attachment.FleetNumber
             })
             .ToListAsync(cancellationToken);
 
@@ -1540,7 +1543,13 @@ ORDER BY T0.""DocEntry""";
                                 ? null
                                 : latestUploader.Username,
                         Count = group.Sum(submission => submission.Attachments.Count),
-                        UploadedByUsers = uploadedByUsers
+                        UploadedByUsers = uploadedByUsers,
+                        FleetNumbers = group
+                            .SelectMany(submission => submission.Attachments)
+                            .OrderByDescending(attachment => attachment.UploadedAt)
+                            .Select(attachment => attachment.FleetNumber)
+                            .OfType<string>()
+                            .ToList()
                     };
                 });
 
@@ -1601,7 +1610,8 @@ ORDER BY T0.""DocEntry""";
                     ? latestInvoicePod.UploadedBy
                     : latestUploader.Username,
             Count = invoicePodInfo.Count + cratePodInfo.Count,
-            UploadedByUsers = uploadedByUsers
+            UploadedByUsers = uploadedByUsers,
+            FleetNumbers = [.. invoicePodInfo.FleetNumbers, .. cratePodInfo.FleetNumbers]
         };
     }
 

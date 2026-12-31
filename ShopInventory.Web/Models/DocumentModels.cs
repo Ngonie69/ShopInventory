@@ -71,6 +71,12 @@ public class PodUploadStatusItem
     public DateTime? PodUploadedAt { get; set; }
     public string? PodUploadedBy { get; set; }
     public List<PodUploadUserSummary> PodUploadedByUsers { get; set; } = new();
+
+    /// <summary>
+    /// The truck the delivery was made with, as given on its PODs. Null when none of them carries a number.
+    /// </summary>
+    public string? FleetNumber { get; set; }
+
     public int PodCount { get; set; }
     public int ProductPodCount { get; set; }
     public int CratePodCount { get; set; }
