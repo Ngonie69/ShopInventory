@@ -66,10 +66,10 @@
 <NavigationLock ConfirmExternalNavigation="@(staged.Count > 0)"
                 OnBeforeInternalNavigation="ConfirmLeave" />
 
-<div class="ras">
+<div class="ras nmb-page">
 
     <div class="ras-bar">
-        <nav class="ras-crumbs" aria-label="Breadcrumb">
+        <nav class="ras-crumbs nmb-wide" aria-label="Breadcrumb">
             <span>Settings</span>
             <span aria-hidden="true">/</span>
             <span aria-current="page">Delivery routes</span>
@@ -78,23 +78,26 @@
             <a class="ras-btn" href="/pod-report">
                 <i class="ph ph-file-text" aria-hidden="true"></i>Open POD report
             </a>
-            <button type="button" class="ras-btn ras-btn-primary" disabled="@(staged.Count == 0 || isSaving)"
-                    @onclick="SaveAsync">
-                <i class="ph ph-check-circle" aria-hidden="true"></i>@SaveLabel
-            </button>
+            <div class="nmb-actionbar">
+                <button type="button" class="ras-btn ras-btn-primary nmb-cta" disabled="@(staged.Count == 0 || isSaving)"
+                        @onclick="SaveAsync">
+                    <i class="ph ph-check-circle" aria-hidden="true"></i>@SaveLabel
+                </button>
+            </div>
         </div>
     </div>
 
     <div class="ras-hero">
         <div class="ras-hero-text">
-            <div class="ras-kicker">Delivery routes</div>
+            <div class="ras-kicker nmb-wide">Delivery routes</div>
             <h1>Which shops are on which route</h1>
             <p>
                 Routes come from the 2026 workbook. Moving a shop here overrides it for the
                 POD report only — the workbook is never written to.
             </p>
         </div>
-        <div class="ras-figures">
+        @* A phone has these counts on the buttons below. *@
+        <div class="ras-figures nmb-wide">
             <div class="ras-figure">
                 <div class="ras-figure-n">@(map?.AllRoutes.Count ?? 0)</div>
                 <div class="ras-figure-label">Routes</div>
@@ -121,10 +124,31 @@
         </div>
     }
 
+    @* A phone shows one pane at a time, and picking a route opens its shops. A wider
+       screen has the three side by side and the changes under them. *@
+    <div class="nmb-tabs ras-tabs" role="group" aria-label="Show">
+        <button type="button" aria-pressed="@(phonePane == PhonePane.Routes ? "true" : "false")"
+                @onclick="() => phonePane = PhonePane.Routes">
+            <span class="ras-tab-n">@(map?.AllRoutes.Count ?? 0)</span> Routes
+        </button>
+        <button type="button" aria-pressed="@(phonePane == PhonePane.Shops ? "true" : "false")"
+                @onclick="() => phonePane = PhonePane.Shops">
+            <span class="ras-tab-n">@(selectedRoute is null ? 0 : StopsOn(selectedRoute).Count)</span> Shops
+        </button>
+        <button type="button" aria-pressed="@(phonePane == PhonePane.Unassigned ? "true" : "false")"
+                @onclick="() => phonePane = PhonePane.Unassigned">
+            <span class="ras-tab-n">@unplaced.Total</span> Unassigned
+        </button>
+        <button type="button" aria-pressed="@(phonePane == PhonePane.Changes ? "true" : "false")"
+                @onclick="() => phonePane = PhonePane.Changes">
+            <span class="ras-tab-n">@changeRows.Count</span> Changes
+        </button>
+    </div>
+
     <div class="ras-panes">
 
         @* ---------------- pane 1 — the routes ---------------- *@
-        <section class="ras-pane">
+        <section class="ras-pane @OnPhone(PhonePane.Routes)">
             <header class="ras-pane-head">
                 <div class="ras-pane-title">
                     <h2>Routes</h2>
@@ -133,7 +157,7 @@
                 <input class="ras-input ras-input-sm" type="search" autocomplete="off"
                        placeholder="Filter routes" aria-label="Filter routes"
                        @bind="routeQuery" @bind:event="oninput" />
-                <div class="ras-chips" role="group" aria-label="Filter routes by day">
+                <div class="ras-chips nmb-chips" role="group" aria-label="Filter routes by day">
                     @foreach (var chip in DayChips)
                     {
                         <button type="button" class="ras-chip @(dayFilter == chip.Value ? "is-on" : null)"
@@ -216,7 +240,7 @@
         </section>
 
         @* ---------------- pane 2 — the shops on the selected route ---------------- *@
-        <section class="ras-pane">
+        <section class="ras-pane @OnPhone(PhonePane.Shops)">
             <header class="ras-pane-head">
                 <div class="ras-pane-title">
                     <h2>@(selectedRoute ?? "No route")</h2>
@@ -272,7 +296,7 @@
                     <div class="ras-empty">
                         <i class="ph ph-path" aria-hidden="true"></i>
                         <h3>Pick a route</h3>
-                        <p>Choose a route on the left to see the shops it calls on.</p>
+                        <p>Choose a route<span class="nmb-wide"> on the left</span> to see the shops it calls on.</p>
                     </div>
                 }
                 else if (StopsOn(selectedRoute).Count == 0)
@@ -280,7 +304,10 @@
                     <div class="ras-empty">
                         <i class="ph ph-path" aria-hidden="true"></i>
                         <h3>No shops on @selectedRoute yet</h3>
-                        <p>Nothing is placed on this route. Drag one in from the right, or place one there.</p>
+                        <p>
+                            Nothing is placed on this route.
+                            <span class="nmb-wide">Drag one in from the right, or place one there.</span>
+                        </p>
                         <button type="button" class="ras-btn ras-btn-primary" @onclick="FocusUnplacedAsync">
                             <i class="ph ph-arrow-right" aria-hidden="true"></i>Take shops from unassigned
                         </button>
@@ -306,28 +333,30 @@
                                 <span class="ras-shop-name">@stop.CardName</span>
                                 <span class="ras-shop-code">@cardCode</span>
                             </span>
-                            @if (currency is not null)
-                            {
-                                <span class="ras-tag is-quiet">@currency</span>
-                            }
-                            @if (IsRetired(cardCode))
-                            {
-                                <span class="ras-tag is-bad"
-                                      title="A Zimbabwe dollar account — retired when ZiG replaced ZWL in April 2024">retired</span>
-                            }
-                            @if (IsFrozen(cardCode))
-                            {
-                                <span class="ras-tag is-warn"
-                                      title="Frozen in SAP — usually a credit hold rather than a closed shop, so it is marked, not hidden">frozen</span>
-                            }
-                            @if (!stop.FromWorkbook)
-                            {
-                                <span class="ras-tag is-outline" title="Put here, not in the workbook">moved here</span>
-                            }
-                            @if (IsStaged(cardCode, selectedRoute))
-                            {
-                                <span class="ras-tag is-pending" title="Not saved yet">unsaved</span>
-                            }
+                            <span class="ras-tags">
+                                @if (currency is not null)
+                                {
+                                    <span class="ras-tag is-quiet">@currency</span>
+                                }
+                                @if (IsRetired(cardCode))
+                                {
+                                    <span class="ras-tag is-bad"
+                                          title="A Zimbabwe dollar account — retired when ZiG replaced ZWL in April 2024">retired</span>
+                                }
+                                @if (IsFrozen(cardCode))
+                                {
+                                    <span class="ras-tag is-warn"
+                                          title="Frozen in SAP — usually a credit hold rather than a closed shop, so it is marked, not hidden">frozen</span>
+                                }
+                                @if (!stop.FromWorkbook)
+                                {
+                                    <span class="ras-tag is-outline" title="Put here, not in the workbook">moved here</span>
+                                }
+                                @if (IsStaged(cardCode, selectedRoute))
+                                {
+                                    <span class="ras-tag is-pending" title="Not saved yet">unsaved</span>
+                                }
+                            </span>
                             <button type="button" class="ras-btn ras-btn-ghost ras-btn-sm"
                                     @onclick="() => Unassign(cardCode, stop.CardName)"
                                     @onclick:stopPropagation>Unassign</button>
@@ -360,7 +389,7 @@
         </section>
 
         @* ---------------- pane 3 — the shops on no route ---------------- *@
-        <section class="ras-pane @(dropUnplaced ? "is-drop" : null)"
+        <section class="ras-pane @OnPhone(PhonePane.Unassigned) @(dropUnplaced ? "is-drop" : null)"
                  @ondragover:preventDefault
                  @ondragenter="() => dropUnplaced = true"
                  @ondragleave="() => dropUnplaced = false"
@@ -373,6 +402,21 @@
                 </div>
                 <p class="ras-note">
                     Shops on no route at all. They stay off the POD report until placed.
+                </p>
+                @* The three panes are not on screen together on a phone, so the one a shop
+                   would go to is named here. *@
+                <p class="ras-note ras-placing nmb-only">
+                    @if (selectedRoute is null)
+                    {
+                        <span>Pick a route first, then place shops on it.</span>
+                    }
+                    else
+                    {
+                        <span>Placing on <strong>@selectedRoute</strong></span>
+                    }
+                    <button type="button" class="ras-link" @onclick="() => phonePane = PhonePane.Routes">
+                        @(selectedRoute is null ? "Pick a route" : "Change route")
+                    </button>
                 </p>
                 <input class="ras-input ras-input-sm" type="search" autocomplete="off"
                        placeholder="Filter unassigned shops" aria-label="Filter unassigned shops"
@@ -425,9 +469,15 @@
                             <i class="ph ph-check-circle" aria-hidden="true"></i>
                             <h3>@(unplacedQuery.Length > 0 ? "No shop matches" : "Every shop has a route")</h3>
                             <p>
-                                @(unplacedQuery.Length > 0
-                                    ? "No unassigned shop matches that."
-                                    : "Drag a shop here to pull it off the POD report.")
+                                @if (unplacedQuery.Length > 0)
+                                {
+                                    <text>No unassigned shop matches that.</text>
+                                }
+                                else
+                                {
+                                    <span class="nmb-wide">Drag a shop here to pull it off the POD report.</span>
+                                    <span class="nmb-only">A shop taken off its last route is listed here.</span>
+                                }
                             </p>
                         </div>
                     }
@@ -462,7 +512,7 @@
     </div>
 
     @* ---------------- what differs from the workbook ---------------- *@
-    <section class="ras-panel">
+    <section class="ras-panel @OnPhone(PhonePane.Changes)">
         <header class="ras-panel-head">
             <h2>Changes from the workbook</h2>
             <span class="ras-count">@ChangeCountLabel</span>
@@ -595,6 +645,22 @@
     private string? dragFromRoute;
     private string? dropRoute;
     private bool dropUnplaced;
+
+    // ---- which pane a phone is showing ----
+
+    /// <summary>The panes, of which a phone shows one at a time.</summary>
+    private enum PhonePane
+    {
+        Routes,
+        Shops,
+        Unassigned,
+        Changes
+    }
+
+    private PhonePane phonePane = PhonePane.Routes;
+
+    /// <summary>Leaves a pane to wider screens while a phone is showing another one.</summary>
+    private string? OnPhone(PhonePane pane) => phonePane == pane ? null : "nmb-wide";
 
     // ---- adding a route ----
     private bool showNewRoute;
@@ -1009,6 +1075,7 @@
     private void SelectRoute(string name)
     {
         selectedRoute = name;
+        phonePane = PhonePane.Shops;
         selection.Clear();
         stopQuery = string.Empty;
         message = null;
@@ -1174,6 +1241,10 @@
 
     private async Task FocusUnplacedAsync()
     {
+        // The box is hidden on a phone until its pane is the one showing.
+        phonePane = PhonePane.Unassigned;
+        StateHasChanged();
+
         try
         {
             await unplacedBox.FocusAsync();
@@ -1419,6 +1490,7 @@
             selectedRoute = map?.AllRoutes
                 .FirstOrDefault(route => string.Equals(route.Name, name, StringComparison.OrdinalIgnoreCase))
                 ?.Name ?? selectedRoute;
+            phonePane = PhonePane.Shops;
             Reproject();
         }
     }
@@ -1439,6 +1511,7 @@
         if (!messageIsError)
         {
             selectedRoute = map?.AllRoutes.FirstOrDefault()?.Name;
+            phonePane = PhonePane.Routes;
             selection.Clear();
             Reproject();
         }

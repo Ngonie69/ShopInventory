@@ -22,11 +22,11 @@
    another, so each takes a family hue: the type tints the row's mark, the
    category tints the badge beside the title. *@
 
-<div class="ntf">
+<div class="ntf nmb-page nmb-titled">
 
-    <header class="ntf-head">
+    <header class="ntf-head nmb-head">
         <div class="ntf-head-inner">
-            <nav class="ntf-crumbs" aria-label="Breadcrumb">
+            <nav class="ntf-crumbs nmb-wide" aria-label="Breadcrumb">
                 <span>Administration</span>
                 <span class="ntf-crumb-sep" aria-hidden="true">/</span>
                 <span class="ntf-crumb-now" aria-current="page">Notifications</span>
@@ -67,13 +67,13 @@
         </div>
     </header>
 
-    <div class="ntf-body">
+    <div class="ntf-body nmb-body">
 
-        <section class="ntf-hero">
+        <section class="ntf-hero nmb-name">
             <div>
-                <div class="ntf-kicker">System alerts</div>
+                <div class="ntf-kicker nmb-wide">System alerts</div>
                 <h1>Notifications</h1>
-                <p>
+                <p class="nmb-wide">
                     What the system noticed while you were elsewhere — stock that ran low, a payment that
                     landed, a sync that failed. Opening one marks it read and takes you to what it is about;
                     Details reads it out in full without leaving the page.
@@ -81,13 +81,14 @@
             </div>
         </section>
 
-        <section class="ntf-stats">
+        <section class="ntf-stats nmb-stats">
             <div class="ntf-stat @(unreadCount > 0 ? "ntf-stat-lead" : "")">
                 <div class="ntf-stat-head"><span class="ntf-stat-rule"></span>Unread</div>
                 <div class="ntf-stat-num">@unreadCount</div>
                 <div class="ntf-stat-sub">waiting on you</div>
             </div>
-            <div class="ntf-stat">
+            @* A phone has the total on the All button below, and leaves the read ones out. *@
+            <div class="ntf-stat nmb-wide">
                 <div class="ntf-stat-head"><span class="ntf-stat-rule"></span>Total</div>
                 <div class="ntf-stat-num">@totalCount</div>
                 <div class="ntf-stat-sub">in this view</div>
@@ -97,7 +98,7 @@
                 <div class="ntf-stat-num">@alertCount</div>
                 <div class="ntf-stat-sub">warnings and errors on this page</div>
             </div>
-            <div class="ntf-stat">
+            <div class="ntf-stat nmb-wide">
                 <div class="ntf-stat-head"><span class="ntf-stat-rule"></span>Read</div>
                 <div class="ntf-stat-num">@(totalCount - unreadCount)</div>
                 <div class="ntf-stat-sub">dealt with</div>
@@ -242,7 +243,7 @@
 
                 @if (totalPages > 1)
                 {
-                    <div class="ntf-foot">
+                    <div class="ntf-foot nmb-foot">
                         <span class="ntf-foot-info">
                             @(((currentPage - 1) * pageSize) + 1)&#8211;@(Math.Min(currentPage * pageSize, totalCount)) of @totalCount
                         </span>

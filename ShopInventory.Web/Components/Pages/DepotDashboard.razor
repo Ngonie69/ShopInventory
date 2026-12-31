@@ -14,7 +14,7 @@
    the movement queue follow the range control, because a stock snapshot and an
    approval queue are states rather than windows. Refresh re-reads all four. *@
 
-<div class="dpd">
+<div class="dpd nmb-page">
 
     <header>
         <div class="dpd-shell">
@@ -42,7 +42,7 @@
                         </button>
                     }
                 </div>
-                <button type="button" class="dpd-btn dpd-btn-quiet" disabled="@IsLoading" @onclick="RefreshAsync">
+                <button type="button" class="dpd-btn dpd-btn-quiet dpd-refresh" disabled="@IsLoading" @onclick="RefreshAsync">
                     @if (IsLoading)
                     {
                         <span class="dpd-spin" aria-hidden="true"></span>
@@ -54,12 +54,14 @@
                         <span>Refresh</span>
                     }
                 </button>
-                <a class="dpd-btn dpd-btn-quiet" href="/transfer-request/create">
-                    <i class="ph ph-file-plus" aria-hidden="true"></i>New request
-                </a>
-                <a class="dpd-btn dpd-btn-primary" href="/inventory-transfer/create">
-                    <i class="ph ph-plus" aria-hidden="true"></i>New transfer
-                </a>
+                <div class="nmb-actionbar">
+                    <a class="dpd-btn dpd-btn-quiet" href="/transfer-request/create">
+                        <i class="ph ph-file-plus" aria-hidden="true"></i>New request
+                    </a>
+                    <a class="dpd-btn dpd-btn-primary nmb-cta" href="/inventory-transfer/create">
+                        <i class="ph ph-plus" aria-hidden="true"></i>New transfer
+                    </a>
+                </div>
             </div>
         </div>
         <div class="dpd-rule"></div>
@@ -120,7 +122,7 @@
         {
             @* Figures read "—" until their numbers are in, rather than showing
                zeroes that are about to jump. *@
-            <section class="dpd-kpis" aria-label="Depot figures">
+            <section class="dpd-kpis nmb-stats" aria-label="Depot figures">
                 <div class="dpd-kpi">
                     <div class="dpd-kpi-top">
                         <span class="dpd-kpi-label">Movements today</span>

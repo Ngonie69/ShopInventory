@@ -826,3 +826,156 @@
         font-size: 16px;
     }
 }
+
+/* ── On a phone ────────────────────────────────────────────────────────────
+   The cards one under another with full-width buttons, and a place to sign that
+   is all on the screen: signature-pad.js draws it as wide as its box here. The
+   shared pieces are in nocturne-mobile.css. */
+@media (max-width: 699.98px) {
+    .dmg.nmb-page {
+        min-height: 0;
+        padding-bottom: 16px !important;
+    }
+
+    .dmg .dmg-head-actions {
+        margin: 0;
+    }
+
+    .dmg .dmg-kicker {
+        margin: 0;
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .dmg :is(.dmg-cols, .dmg-col) {
+        gap: 12px;
+    }
+
+    .dmg .dmg-card {
+        border-radius: var(--dmg-r-md);
+    }
+
+    .dmg .dmg-card-head {
+        padding: 12px 14px 8px;
+    }
+
+    .dmg .dmg-card-head h2 {
+        font-size: 16px;
+    }
+
+    .dmg .dmg-card-count {
+        font-size: 13px;
+    }
+
+    .dmg .dmg-card-body {
+        gap: 12px;
+        padding: 0 14px 14px;
+    }
+
+    .dmg .dmg-row {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+    }
+
+    .dmg .dmg-label {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .dmg .dmg-hint {
+        font-size: 13px;
+    }
+
+    .dmg :is(.dmg-input, .dmg-textarea, .dmg-file) {
+        min-height: 44px;
+        font-size: 16px;
+    }
+
+    .dmg .dmg-file::file-selector-button {
+        min-height: 32px;
+        font-size: 14px;
+    }
+
+    .dmg .dmg-check {
+        min-height: 44px;
+        gap: 12px;
+        font-size: 15px;
+    }
+
+    .dmg .dmg-check input[type="checkbox"] {
+        width: 22px;
+        height: 22px;
+    }
+
+    .dmg .dmg-actions {
+        flex-wrap: nowrap;
+        gap: 10px;
+    }
+
+    .dmg .dmg-actions > .dmg-btn {
+        flex: 1;
+        min-height: 48px;
+    }
+
+    .dmg .dmg-actions > .dmg-btn-primary {
+        flex: 2;
+    }
+
+    .dmg .dmg-notice,
+    .dmg .dmg-empty,
+    .dmg .dmg-loading {
+        font-size: 14px;
+    }
+
+    .dmg .dmg-list {
+        gap: 0;
+        margin: 0 -14px -14px;
+    }
+
+    .dmg .dmg-list-row {
+        align-items: center;
+        min-height: 60px;
+        padding: 6px 6px 6px 14px;
+        border: 0;
+        border-top: 1px solid var(--noct-rule);
+        border-radius: 0;
+        background: none;
+    }
+
+    .dmg .dmg-list-name,
+    .dmg .dmg-event-action,
+    .dmg .dmg-sig-name {
+        font-size: 15px;
+    }
+
+    .dmg .dmg-list-meta,
+    .dmg .dmg-event-meta,
+    .dmg .dmg-sig-meta {
+        font-size: 13px;
+    }
+
+    .dmg .dmg-list-actions {
+        gap: 0;
+    }
+
+    .dmg .dmg-icon-btn {
+        height: 44px;
+    }
+
+    .dmg .dmg-icon-btn svg {
+        width: 18px;
+        height: 18px;
+    }
+
+    .dmg .dmg-event::before {
+        top: 9px;
+    }
+
+    .dmg .dmg-badge {
+        font-size: 12px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+}

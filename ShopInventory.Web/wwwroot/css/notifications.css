@@ -1050,3 +1050,212 @@
         justify-content: flex-start;
     }
 }
+
+/* ── On a phone ────────────────────────────────────────────────────────────
+   How many are unread, then the inbox: what happened and when on the first line,
+   what it says under it. The shared pieces are in nocturne-mobile.css. */
+@media (max-width: 699.98px) {
+    .ntf.nmb-page {
+        min-height: 0;
+        padding-bottom: 16px !important;
+    }
+
+    .ntf .ntf-head-actions {
+        width: 100%;
+        margin: 0;
+    }
+
+    .ntf .ntf-head-actions > .ntf-btn {
+        flex: 1;
+    }
+
+    .ntf .ntf-stat {
+        border-radius: var(--ntf-r-md);
+    }
+
+    .ntf .ntf-stat-head {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .ntf .ntf-stat-rule {
+        display: none;
+    }
+
+    .ntf .ntf-stat-num {
+        margin-top: 2px;
+        font-size: 24px;
+    }
+
+    .ntf .ntf-stat-sub,
+    .ntf .ntf-count,
+    .ntf .ntf-foot-info {
+        font-size: 13px;
+    }
+
+    .ntf .ntf-panel {
+        border-radius: var(--ntf-r-md);
+    }
+
+    .ntf .ntf-panel-head {
+        gap: 8px;
+        padding: 12px 14px;
+    }
+
+    .ntf .ntf-panel-head h2 {
+        font-size: 16px;
+    }
+
+    .ntf .ntf-panel-tools {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+        width: 100%;
+        margin: 0;
+    }
+
+    .ntf .ntf-seg {
+        display: flex;
+        border-radius: var(--ntf-r-md);
+    }
+
+    .ntf .ntf-seg .ntf-seg-btn {
+        flex: 1;
+        justify-content: center;
+        border-radius: calc(var(--ntf-r-md) - 2px);
+        font-size: 14px;
+    }
+
+    .ntf .ntf-seg-count {
+        font-size: 13px;
+    }
+
+    /* The mark, what happened beside when, and the way to delete it in the corner. */
+    .ntf .ntf-item {
+        display: grid;
+        grid-template-columns: 9px minmax(0, 1fr) auto;
+        gap: 0 10px;
+        padding: 12px 6px 4px 14px;
+    }
+
+    .ntf .ntf-item > .ntf-content {
+        display: contents;
+    }
+
+    .ntf .ntf-item > .ntf-mark {
+        grid-area: 1 / 1;
+    }
+
+    .ntf .ntf-title-row {
+        grid-area: 1 / 2;
+        gap: 4px 8px;
+    }
+
+    .ntf .ntf-title {
+        flex: 1 1 100%;
+        font-size: 15px;
+        line-height: 1.35;
+    }
+
+    .ntf .ntf-badge {
+        font-size: 12px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .ntf .ntf-content > .ntf-msg {
+        grid-area: 2 / 2 / 3 / 4;
+        margin-top: 4px;
+        padding-right: 8px;
+        font-size: 14px;
+    }
+
+    .ntf .ntf-content > .ntf-entity {
+        grid-area: 3 / 2;
+        justify-self: start;
+        margin-top: 6px;
+        font-size: 12px;
+    }
+
+    .ntf .ntf-content > .ntf-more {
+        grid-area: 4 / 2;
+        align-self: center;
+        justify-self: start;
+        min-height: 44px;
+        margin: 0 0 0 -8px;
+        padding: 0 8px;
+        font-size: 14px;
+    }
+
+    .ntf .ntf-content > .ntf-detail {
+        grid-area: 5 / 1 / 6 / 4;
+        margin: 0 8px 10px 0;
+    }
+
+    .ntf .ntf-item > .ntf-meta {
+        display: contents;
+    }
+
+    .ntf .ntf-meta > .ntf-time {
+        grid-area: 1 / 3;
+        padding: 2px 8px 0 0;
+        font-size: 13px;
+    }
+
+    .ntf .ntf-meta > .ntf-icon-btn {
+        grid-area: 4 / 3;
+        justify-self: end;
+        height: 44px;
+    }
+
+    .ntf .ntf-icon-btn svg {
+        width: 18px;
+        height: 18px;
+    }
+
+    .ntf .ntf-facts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px 14px;
+    }
+
+    .ntf .ntf-fact dt {
+        font-size: 12px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .ntf .ntf-fact dd {
+        font-size: 14px;
+    }
+
+    .ntf .ntf-open {
+        justify-content: center;
+        width: 100%;
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+    .ntf .ntf-foot {
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 12px 14px;
+    }
+
+    .ntf .ntf-pages {
+        gap: 4px;
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .ntf .ntf-pages > :is(.ntf-step, .ntf-page) {
+        justify-content: center;
+        min-width: 40px;
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+    .ntf :is(.ntf-empty p, .ntf-loading, .ntf-notice) {
+        font-size: 14px;
+    }
+}

@@ -36,6 +36,9 @@ public partial class DriverBusinessPartners : ComponentBase
     private bool isLoading = true;
     private bool isSaving;
 
+    // Which of the two lists a phone is showing; a wider screen shows both.
+    private bool phoneShowsScope;
+
     // Code order only. Sorting the selected to the top would move a row out
     // from under the pointer the moment it was ticked.
     private List<BusinessPartnerDto> FilteredCustomers =>
