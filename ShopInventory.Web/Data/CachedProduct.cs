@@ -331,6 +331,12 @@ public class CachedIncomingPayment
 
     public decimal DocTotal { get; set; }
 
+    /// <summary>
+    /// The total in <see cref="DocCurrency"/>, as the API sent it for a payment not in US dollars. Null on a
+    /// dollar payment, and on one last cached before this column existed.
+    /// </summary>
+    public decimal? DocTotalInDocumentCurrency { get; set; }
+
     [MaxLength(500)]
     public string? Remarks { get; set; }
 

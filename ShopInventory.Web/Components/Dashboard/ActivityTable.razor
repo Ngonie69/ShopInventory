@@ -1,3 +1,4 @@
+@using ShopInventory.Web.Common
 @using ShopInventory.Web.Models
 
 @* Recent invoices or recent payments — the two halves of the dashboard's
@@ -52,7 +53,7 @@
                             @* Long trading names are ellipsised, so keep the full value reachable. *@
                             <td class="dsh-name nmb-title" title="@invoice.CardName">@invoice.CardName</td>
                             <td class="dsh-when nmb-when">@FormatDate(invoice.DocDate)</td>
-                            <td class="dsh-money nmb-figure">@invoice.DocCurrency @invoice.DocTotal.ToString("N2")</td>
+                            <td class="dsh-money nmb-figure">@InvoiceTotal(invoice)</td>
                             <td class="nmb-state">
                                 <span class="dsh-tag @(IsPaid(invoice) ? "dsh-tag-ok" : null)">@InvoiceStatus(invoice)</span>
                             </td>
@@ -82,7 +83,7 @@
                             <td class="dsh-doc nmb-ref">PAY-@payment.DocNum</td>
                             <td class="dsh-name nmb-title" title="@payment.CardName">@payment.CardName</td>
                             <td class="dsh-when nmb-when">@FormatDate(payment.DocDate)</td>
-                            <td class="dsh-money nmb-figure">@payment.DocCurrency @payment.DocTotal.ToString("N2")</td>
+                            <td class="dsh-money nmb-figure">@PaymentMoney.TotalText(payment)</td>
                             <td class="nmb-state"><span class="dsh-tag">@PaymentMethod(payment)</span></td>
                         </tr>
                     }
@@ -112,6 +113,13 @@
 
     private static string FormatDate(string? value) =>
         DateTime.TryParse(value, out var date) ? date.ToString("dd MMM yyyy") : value ?? "—";
+
+    /// <summary>
+    /// In the currency the amounts are in, not the invoice's own: a list read states a ZiG invoice in the US
+    /// dollars SAP keeps it in.
+    /// </summary>
+    private static string InvoiceTotal(InvoiceDto invoice) =>
+        SaleCurrency.Money(invoice.DocTotal, PortalMoney.Key(invoice.AmountsCurrency));
 
     private static bool IsPaid(InvoiceDto invoice) =>
         invoice.DocTotal > 0 && invoice.PaidToDate >= invoice.DocTotal;
