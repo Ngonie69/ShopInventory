@@ -5,6 +5,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Blazored.LocalStorage;
+using ShopInventory.Web.Common;
 using ShopInventory.Web.Data;
 using ShopInventory.Web.Models;
 
@@ -187,11 +188,13 @@ public sealed class PodReportEmailService(
             // The routes as they currently stand, so a scheduled workbook carries the
             // same route on a shop as the page does rather than the workbook's original.
             var routeMap = await routeDirectory.GetMapAsync(cancellationToken);
-            var excel = reportExportService.ExportPodUploadStatusToExcel(report, routeMap);
+            var breakDownByMonth = BreaksDownByMonth(ParseFrequency(schedule.Frequency), report);
+            var excel = reportExportService.ExportPodUploadStatusToExcel(report, routeMap, breakDownByMonth);
             var periodLabel = FormatPeriod(fromDate, toDate);
             var subject = $"{frequencyLabel} POD Report - {periodLabel}";
             var fileName = $"pod-report-{fileSlug}-{fromDate:yyyyMMdd}-{toDate:yyyyMMdd}.xlsx";
-            var htmlBody = BuildEmailBody(report, frequencyLabel, fromDate, toDate, triggeredBy);
+            var htmlBody = BuildEmailBody(
+                report, frequencyLabel, fromDate, toDate, triggeredBy, breakDownByMonth);
 
             // A second workbook rather than a sheet on the first: the credited invoices are
             // what the POD report no longer counts, and a reader reviewing reversals wants
@@ -397,10 +400,19 @@ public sealed class PodReportEmailService(
             PodReportEmailFrequency.Monthly => GetPreviousCalendarMonthPeriod(nowLocal),
             PodReportEmailFrequency.Quarterly => GetPreviousCalendarPeriod(nowLocal, 3),
             PodReportEmailFrequency.HalfYearly => GetPreviousCalendarPeriod(nowLocal, 6),
+            PodReportEmailFrequency.Yearly => GetPreviousCalendarPeriod(nowLocal, 12),
             PodReportEmailFrequency.EveryNDays => (toDate.AddDays(-(NormalizeIntervalDays(intervalDays) - 1)), toDate),
             _ => (toDate.AddDays(-6), toDate)
         };
     }
+
+    /// <summary>
+    /// Whether a send is broken down by month: the full year, and the year to date once it has reached a
+    /// second month.
+    /// </summary>
+    internal static bool BreaksDownByMonth(PodReportEmailFrequency frequency, PodUploadStatusReport report) =>
+        frequency is PodReportEmailFrequency.Yearly or PodReportEmailFrequency.YearToDateDaily
+        && PodReportMonths.CoversYear(report);
 
     public static PodReportEmailFrequency ParseFrequency(string? value) =>
         Enum.TryParse<PodReportEmailFrequency>(value, ignoreCase: true, out var parsed)
@@ -417,6 +429,7 @@ public sealed class PodReportEmailService(
             PodReportEmailFrequency.Monthly => "Full Month",
             PodReportEmailFrequency.Quarterly => "Quarterly",
             PodReportEmailFrequency.HalfYearly => "Half-yearly",
+            PodReportEmailFrequency.Yearly => "Full Year",
             PodReportEmailFrequency.EveryNDays => $"Every {NormalizeIntervalDays(intervalDays)} days",
             _ => "Weekly"
         };
@@ -433,6 +446,7 @@ public sealed class PodReportEmailService(
             PodReportEmailFrequency.Monthly => "monthly",
             PodReportEmailFrequency.Quarterly => "quarterly",
             PodReportEmailFrequency.HalfYearly => "half-yearly",
+            PodReportEmailFrequency.Yearly => "full-year",
             PodReportEmailFrequency.EveryNDays => $"every-{NormalizeIntervalDays(intervalDays)}-days",
             _ => "weekly"
         };
@@ -609,12 +623,13 @@ public sealed class PodReportEmailService(
         return null;
     }
 
-    private static string BuildEmailBody(
+    internal static string BuildEmailBody(
         PodUploadStatusReport report,
         string frequencyLabel,
         DateTime fromDate,
         DateTime toDate,
-        string triggeredBy)
+        string triggeredBy,
+        bool breakDownByMonth)
     {
         var period = FormatPeriod(fromDate, toDate);
         var completion = report.TotalInvoices == 0
@@ -624,71 +639,30 @@ public sealed class PodReportEmailService(
             .GroupBy(
                 item => item.CreatedLocation!.Trim(),
                 StringComparer.OrdinalIgnoreCase)
-            .Select(group => new
-            {
-                Name = group.Key,
-                TotalInvoices = group.Count(),
-                UploadedCount = group.Count(item => item.HasPod),
-                PendingCount = group.Count(item => !item.HasPod)
-            })
+            .Select(group => new BreakdownRow(
+                group.Key,
+                group.Count(item => item.HasPod),
+                group.Count(item => !item.HasPod)))
             .OrderByDescending(point => point.PendingCount)
             .ThenByDescending(point => point.TotalInvoices)
             .ThenBy(point => point.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
-
-        var invoicingPointRows = new StringBuilder();
-        foreach (var point in invoicingPoints)
-        {
-            var pointCompletion = point.TotalInvoices == 0
-                ? 0m
-                : point.UploadedCount * 100m / point.TotalInvoices;
-            var completionColor = pointCompletion >= 85m
-                ? "#2e7d32"
-                : pointCompletion >= 60m
-                    ? "#e65100"
-                    : "#c62828";
-
-            invoicingPointRows.Append($@"
-                <tr>
-                    <td style='padding: 9px; border: 1px solid #ddd;'>{WebUtility.HtmlEncode(point.Name)}</td>
-                    <td style='padding: 9px; border: 1px solid #ddd; text-align: right;'>{point.TotalInvoices:N0}</td>
-                    <td style='padding: 9px; border: 1px solid #ddd; text-align: right; color: #2e7d32;'>{point.UploadedCount:N0}</td>
-                    <td style='padding: 9px; border: 1px solid #ddd; text-align: right; color: #c62828;'>{point.PendingCount:N0}</td>
-                    <td style='padding: 9px; border: 1px solid #ddd; text-align: right; color: {completionColor}; font-weight: 600;'>{pointCompletion:N1}%</td>
-                </tr>");
-        }
-
-        var breakdownTotal = invoicingPoints.Sum(point => point.TotalInvoices);
-        var breakdownUploaded = invoicingPoints.Sum(point => point.UploadedCount);
-        var breakdownPending = invoicingPoints.Sum(point => point.PendingCount);
-        var breakdownCompletion = breakdownTotal == 0
-            ? 0m
-            : breakdownUploaded * 100m / breakdownTotal;
         var invoicingPointBreakdown = invoicingPoints.Count == 0
             ? "<p style='color: #666;'>No invoicing point data is available for this period.</p>"
-            : $@"
-                <table style='border-collapse: collapse; width: 100%; max-width: 760px;'>
-                    <thead>
-                        <tr style='background: #263b56; color: #fff;'>
-                            <th style='padding: 9px; border: 1px solid #ddd; text-align: left;'>Invoicing Point</th>
-                            <th style='padding: 9px; border: 1px solid #ddd; text-align: right;'>Total</th>
-                            <th style='padding: 9px; border: 1px solid #ddd; text-align: right;'>POD Uploaded</th>
-                            <th style='padding: 9px; border: 1px solid #ddd; text-align: right;'>Pending POD</th>
-                            <th style='padding: 9px; border: 1px solid #ddd; text-align: right;'>Completion</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {invoicingPointRows}
-                        <tr style='background: #e8eef5; font-weight: 700;'>
-                            <td style='padding: 9px; border: 1px solid #ddd;'>All invoicing points</td>
-                            <td style='padding: 9px; border: 1px solid #ddd; text-align: right;'>{breakdownTotal:N0}</td>
-                            <td style='padding: 9px; border: 1px solid #ddd; text-align: right;'>{breakdownUploaded:N0}</td>
-                            <td style='padding: 9px; border: 1px solid #ddd; text-align: right;'>{breakdownPending:N0}</td>
-                            <td style='padding: 9px; border: 1px solid #ddd; text-align: right;'>{breakdownCompletion:N1}%</td>
-                        </tr>
-                    </tbody>
-                </table>
-                <p style='color: #666; font-size: 12px; margin-top: 8px;'>Rows are ordered by highest pending POD count.</p>";
+            : BuildBreakdownTable("Invoicing Point", "All invoicing points", invoicingPoints)
+                + "<p style='color: #666; font-size: 12px; margin-top: 8px;'>Rows are ordered by highest pending POD count.</p>";
+
+        var monthBreakdown = breakDownByMonth
+            ? "<h3 style='margin-top: 24px; margin-bottom: 10px;'>Breakdown by Month</h3>"
+                + BuildBreakdownTable(
+                    "Month",
+                    "All months",
+                    PodReportMonths.Split(report)
+                        .Select(month => new BreakdownRow(month.Label, month.UploadedCount, month.MissingCount))
+                        .ToList())
+                + "<p style='color: #666; font-size: 12px; margin-top: 8px;'>The workbook lists the invoices "
+                + "missing a POD on a sheet for each month.</p>"
+            : string.Empty;
 
         // Said in the body, not just carried by the attachment. The completion figure below
         // is over the invoices that can still be documented, so a period with reversals has a
@@ -736,10 +710,68 @@ public sealed class PodReportEmailService(
                 </tr>
             </table>
             {creditedNote}
+            {monthBreakdown}
             <h3 style='margin-top: 24px; margin-bottom: 10px;'>Breakdown by Invoicing Point</h3>
             {invoicingPointBreakdown}
             <p style='color: #666; font-size: 13px; margin-top: 16px;'>Triggered by {WebUtility.HtmlEncode(triggeredBy)}.</p>";
     }
+
+    private sealed record BreakdownRow(string Name, int UploadedCount, int PendingCount)
+    {
+        public int TotalInvoices => UploadedCount + PendingCount;
+
+        public decimal Completion => TotalInvoices == 0 ? 0m : UploadedCount * 100m / TotalInvoices;
+    }
+
+    private static string BuildBreakdownTable(string nameHeader, string totalLabel, IReadOnlyList<BreakdownRow> rows)
+    {
+        var rowHtml = new StringBuilder();
+        foreach (var row in rows)
+        {
+            var completionColor = row.Completion >= 85m
+                ? "#2e7d32"
+                : row.Completion >= 60m
+                    ? "#e65100"
+                    : "#c62828";
+
+            rowHtml.Append($@"
+                <tr>
+                    <td style='padding: 9px; border: 1px solid #ddd;'>{WebUtility.HtmlEncode(row.Name)}</td>
+                    <td style='padding: 9px; border: 1px solid #ddd; text-align: right;'>{row.TotalInvoices:N0}</td>
+                    <td style='padding: 9px; border: 1px solid #ddd; text-align: right; color: #2e7d32;'>{row.UploadedCount:N0}</td>
+                    <td style='padding: 9px; border: 1px solid #ddd; text-align: right; color: #c62828;'>{row.PendingCount:N0}</td>
+                    <td style='padding: 9px; border: 1px solid #ddd; text-align: right; color: {(row.TotalInvoices == 0 ? "#666" : completionColor)}; font-weight: 600;'>{FormatCompletion(row)}</td>
+                </tr>");
+        }
+
+        var total = new BreakdownRow(totalLabel, rows.Sum(row => row.UploadedCount), rows.Sum(row => row.PendingCount));
+
+        return $@"
+                <table style='border-collapse: collapse; width: 100%; max-width: 760px;'>
+                    <thead>
+                        <tr style='background: #263b56; color: #fff;'>
+                            <th style='padding: 9px; border: 1px solid #ddd; text-align: left;'>{WebUtility.HtmlEncode(nameHeader)}</th>
+                            <th style='padding: 9px; border: 1px solid #ddd; text-align: right;'>Total</th>
+                            <th style='padding: 9px; border: 1px solid #ddd; text-align: right;'>POD Uploaded</th>
+                            <th style='padding: 9px; border: 1px solid #ddd; text-align: right;'>Pending POD</th>
+                            <th style='padding: 9px; border: 1px solid #ddd; text-align: right;'>Completion</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {rowHtml}
+                        <tr style='background: #e8eef5; font-weight: 700;'>
+                            <td style='padding: 9px; border: 1px solid #ddd;'>{WebUtility.HtmlEncode(total.Name)}</td>
+                            <td style='padding: 9px; border: 1px solid #ddd; text-align: right;'>{total.TotalInvoices:N0}</td>
+                            <td style='padding: 9px; border: 1px solid #ddd; text-align: right;'>{total.UploadedCount:N0}</td>
+                            <td style='padding: 9px; border: 1px solid #ddd; text-align: right;'>{total.PendingCount:N0}</td>
+                            <td style='padding: 9px; border: 1px solid #ddd; text-align: right;'>{FormatCompletion(total)}</td>
+                        </tr>
+                    </tbody>
+                </table>";
+    }
+
+    private static string FormatCompletion(BreakdownRow row) =>
+        row.TotalInvoices == 0 ? "-" : $"{row.Completion:N1}%";
 
     private static string FormatPeriod(DateTime fromDate, DateTime toDate) =>
         $"{fromDate:dd MMM yyyy} - {toDate:dd MMM yyyy}";

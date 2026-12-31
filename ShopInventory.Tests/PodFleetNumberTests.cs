@@ -154,6 +154,32 @@ public sealed class PodFleetNumberTests : IDisposable
         Assert.Equal("CH 12", uploaded.FleetNumber);
     }
 
+    /// <summary>
+    /// What the POD reports read. An invoice delivered over two loads names both trucks, the latest
+    /// first; a POD without a number adds nothing.
+    /// </summary>
+    [Fact]
+    public async Task The_pod_status_names_the_trucks_the_pods_were_uploaded_from()
+    {
+        DocumentAttachmentEntity Pod(int docEntry, int hour, string? fleetNumber) => new()
+        {
+            EntityType = "Invoice",
+            EntityId = docEntry,
+            FileName = $"POD_{docEntry}_{hour}.pdf",
+            StoredFileName = $"{docEntry}-{hour}.pdf",
+            MimeType = "application/pdf",
+            UploadedAt = new DateTime(2026, 12, 1, hour, 0, 0, DateTimeKind.Utc),
+            FleetNumber = fleetNumber
+        };
+        _context.AddRange(Pod(1, 8, "CH 12"), Pod(1, 9, null), Pod(1, 10, "CH 14"), Pod(1, 11, "CH 12"), Pod(2, 8, null));
+        await _context.SaveChangesAsync();
+
+        var status = await CreateService().GetPodStatusByDocEntriesAsync([1, 2]);
+
+        Assert.Equal("CH 12, CH 14", PodFleetNumber.Describe(status[1].FleetNumbers));
+        Assert.Null(PodFleetNumber.Describe(status[2].FleetNumbers));
+    }
+
     private DocumentService CreateService() =>
         new(
             _context,

@@ -44,6 +44,16 @@ public static class PodFleetNumber
             .ToUpperInvariant();
     }
 
+    /// <summary>
+    /// The trucks behind one delivery's PODs, each named once in the order given; null when no POD
+    /// carries a number.
+    /// </summary>
+    public static string? Describe(IEnumerable<string> fleetNumbers)
+    {
+        var described = string.Join(", ", fleetNumbers.Distinct(StringComparer.OrdinalIgnoreCase));
+        return described.Length == 0 ? null : described;
+    }
+
     public static bool IsTooLong(string? normalizedFleetNumber) =>
         normalizedFleetNumber is not null && normalizedFleetNumber.Length > MaxLength;
 }

@@ -16,7 +16,12 @@ public enum PodReportEmailFrequency
     /// <summary>
     /// Sent every day, covering 1 January of the current year through the send date.
     /// </summary>
-    YearToDateDaily
+    YearToDateDaily,
+
+    /// <summary>
+    /// Sent once a year in January, covering the whole of the previous calendar year.
+    /// </summary>
+    Yearly
 }
 
 /// <summary>
@@ -48,7 +53,8 @@ public class PodReportEmailSchedule
     public int? DayOfWeek { get; set; }
 
     /// <summary>
-    /// Day of month (1-31) for monthly, quarterly and half-yearly schedules.
+    /// Day of month (1-31) for monthly, quarterly, half-yearly and yearly schedules. A yearly schedule
+    /// sends on this day of January.
     /// </summary>
     public int? DayOfMonth { get; set; }
 
