@@ -80,7 +80,7 @@ public partial class AdminDashboard
     private int? todayInvoiceCount;
     private int? todayPaymentCount;
     private decimal invoiceTotal;
-    private decimal paymentTotal;
+    private IReadOnlyList<(string Currency, decimal Total)> paymentTotals = [];
     private (string? Text, int Direction) invoiceTrend;
     private (string? Text, int Direction) paymentTrend;
 
@@ -453,11 +453,11 @@ public partial class AdminDashboard
             var yesterdayTask = DashboardFigures.GetPaymentDayTotalsAsync(PaymentService, today.AddDays(-1));
             await Task.WhenAll(todayTask, yesterdayTask);
 
-            var (count, total) = await todayTask;
+            var (count, totals) = await todayTask;
             var (yesterdayCount, _) = await yesterdayTask;
 
             todayPaymentCount = count;
-            paymentTotal = total;
+            paymentTotals = totals;
             paymentTrend = DashboardFigures.BuildTrend(count, yesterdayCount);
         }
         catch (Exception ex)
