@@ -82,12 +82,26 @@ public partial class SalesRepDashboard
     private bool hasOrders;
     private bool ordersTruncated;
     private int rangeOrderCount;
-    private decimal rangeValue;
-    private decimal? valueChangePercent;
+
+    /// <summary>
+    /// The window's order value, a line per currency with dollars first. A ZiG is worth a few US
+    /// cents, so one figure added across the two would be neither, and nothing here converts.
+    /// </summary>
+    private IReadOnlyList<CurrencyTotal> rangeTotals = [];
+
+    /// <summary>Whether both windows were read in full, so that one can be set against the other.</summary>
+    private bool comparable;
+
+    /// <summary>The one currency the bars and the axis are drawn in; see <see cref="BuildBars"/>.</summary>
+    private string chartCurrency = SaleCurrency.Usd;
+
+    /// <summary>Currencies with orders in the window that the bars leave out.</summary>
+    private IReadOnlyList<string> undrawnCurrencies = [];
+
     private decimal axisMax;
     private IReadOnlyList<ChartBar> bars = [];
     private IReadOnlyList<SalesOrderDto> recentOrders = [];
-    private IReadOnlyList<TopCustomer> topCustomers = [];
+    private IReadOnlyList<CustomerRanking> customerRankings = [];
 
     private int? mobilePending;
     private DateTime? oldestMobile;
@@ -161,6 +175,27 @@ public partial class SalesRepDashboard
         0 => $"Week ending {WeekEnd:dd MMM}",
         _ => $"Since {WeekStart:dd MMM}, still open"
     };
+
+    /// <summary>What the changes beside the order value are measured against, and where there is none.</summary>
+    private string ComparisonNote
+    {
+        get
+        {
+            if (!comparable) return $"Not compared with the previous {rangeDays} days";
+
+            var unmatched = rangeTotals
+                .Where(total => total.ChangePercent is null)
+                .Select(total => SaleCurrency.Label(total.Currency))
+                .ToList();
+
+            return unmatched.Count == 0 ? $"vs previous {rangeDays}d"
+                : unmatched.Count == rangeTotals.Count ? $"No orders in the previous {rangeDays} days"
+                : $"vs previous {rangeDays}d, which had no {string.Join(" or ", unmatched)}";
+        }
+    }
+
+    /// <summary>The chart's own total, for the figure in its heading.</summary>
+    private CurrencyTotal? ChartTotal => rangeTotals.FirstOrDefault(total => total.Currency == chartCurrency);
 
     /// <summary>Monday of the current week, the boundary Timesheets reports on.</summary>
     private static DateTime WeekStart => Today.AddDays(-(((int)Today.DayOfWeek + 6) % 7));
@@ -269,8 +304,7 @@ public partial class SalesRepDashboard
                 return;
             }
 
-            ApplyOrders(current, from);
-            ApplyComparison(previous);
+            ApplyOrders(current, previous, from);
         }
         catch (Exception ex)
         {
@@ -285,7 +319,7 @@ public partial class SalesRepDashboard
         }
     }
 
-    private void ApplyOrders(SalesOrderListResponse response, DateTime from)
+    private void ApplyOrders(SalesOrderListResponse response, SalesOrderListResponse? previous, DateTime from)
     {
         // Unsynced local orders are returned ahead of the SAP page rather than
         // merged into its date order, so the recent queue has to sort before it
@@ -311,51 +345,82 @@ public partial class SalesRepDashboard
         ordersToday = orders.Count(order => order.OrderDate.Date == Today);
         ordersYesterday = orders.Count(order => order.OrderDate.Date == Today.AddDays(-1));
 
-        // DocTotal is summed as it stands, the same reading Home gives the
-        // cashier dashboard's invoice and payment totals.
-        var daily = new decimal[rangeDays];
+        // The API sends DocTotal in the order's own currency, so a day is kept
+        // as one figure per currency from here on.
+        var daily = new Dictionary<string, decimal[]>(StringComparer.Ordinal);
         var dailyCount = new int[rangeDays];
         foreach (var order in orders)
         {
             var day = (order.OrderDate.Date - from).Days;
             if (day < 0 || day >= rangeDays) continue;
 
-            daily[day] += order.DocTotal;
+            var currency = CurrencyOf(order);
+            if (!daily.TryGetValue(currency, out var values))
+            {
+                daily[currency] = values = new decimal[rangeDays];
+            }
+
+            values[day] += order.DocTotal;
             dailyCount[day]++;
         }
 
-        rangeValue = daily.Sum();
+        BuildTotals(daily.ToDictionary(entry => entry.Key, entry => entry.Value.Sum()), previous);
         BuildBars(daily, dailyCount, from);
-        BuildTopCustomers(orders);
+        BuildCustomerRankings(orders);
     }
 
-    private void ApplyComparison(SalesOrderListResponse? previous)
+    /// <summary>
+    /// Each currency against its own previous window. One that traded then and not now stays on the
+    /// list at nothing, since a line that vanished would hide the fall.
+    /// </summary>
+    private void BuildTotals(Dictionary<string, decimal> current, SalesOrderListResponse? previous)
     {
         // A window the fetch could not cover in full would be compared against a
         // window it did, so the change is withheld rather than understated.
-        if (previous is null || previous.Orders.Count < previous.TotalCount || ordersTruncated)
-        {
-            valueChangePercent = null;
-            return;
-        }
+        comparable = previous is not null && previous.Orders.Count >= previous.TotalCount && !ordersTruncated;
 
-        var previousValue = previous.Orders.Where(IsRepBusiness).Sum(order => order.DocTotal);
-        valueChangePercent = previousValue == 0
-            ? null
-            : Math.Round((rangeValue - previousValue) / previousValue * 100m, 1);
+        var before = comparable
+            ? previous!.Orders
+                .Where(IsRepBusiness)
+                .GroupBy(CurrencyOf)
+                .ToDictionary(group => group.Key, group => group.Sum(order => order.DocTotal))
+            : [];
+
+        rangeTotals = SaleCurrency
+            .InReadingOrder(current.Keys.Union(before.Keys).DefaultIfEmpty(SaleCurrency.Usd), currency => currency)
+            .Select(currency =>
+            {
+                var value = current.GetValueOrDefault(currency);
+                var previousValue = before.GetValueOrDefault(currency);
+                return new CurrencyTotal(
+                    currency,
+                    value,
+                    previousValue == 0 ? null : Math.Round((value - previousValue) / previousValue * 100m, 1));
+            })
+            .ToList();
     }
 
-    private void BuildBars(decimal[] daily, int[] dailyCount, DateTime from)
+    /// <summary>
+    /// One axis can only carry one currency, so the bars are the window's dollars, or whatever the
+    /// rep did sell in when there are none. The days' other currencies are read in the tooltips, and
+    /// the card says which are left out.
+    /// </summary>
+    private void BuildBars(Dictionary<string, decimal[]> daily, int[] dailyCount, DateTime from)
     {
-        var peak = daily.Length == 0 ? 0m : daily.Max();
+        var currencies = SaleCurrency.InReadingOrder(daily.Keys, currency => currency).ToList();
+        chartCurrency = currencies.FirstOrDefault(currency => daily[currency].Any(value => value > 0)) ?? SaleCurrency.Usd;
+        undrawnCurrencies = currencies.Where(currency => currency != chartCurrency).ToList();
+
+        var drawn = daily.GetValueOrDefault(chartCurrency) ?? new decimal[rangeDays];
+        var peak = drawn.Max();
         axisMax = NiceCeiling(peak);
 
-        var built = new List<ChartBar>(daily.Length);
-        var last = daily.Length - 1;
+        var built = new List<ChartBar>(drawn.Length);
+        var last = drawn.Length - 1;
 
-        for (var i = 0; i < daily.Length; i++)
+        for (var i = 0; i < drawn.Length; i++)
         {
-            var value = daily[i];
+            var value = drawn[i];
             var height = axisMax == 0 ? 0m : Math.Round(value / axisMax * 100m, 1);
 
             // A day that traded but barely would otherwise round away to nothing.
@@ -387,20 +452,42 @@ public partial class SalesRepDashboard
             if (i <= 1) tip = $"{tip} is-start".Trim();
             else if (i >= last - 1) tip = $"{tip} is-end".Trim();
 
+            List<string> amounts = [Money(value, chartCurrency)];
+            foreach (var currency in undrawnCurrencies)
+            {
+                if (daily[currency][i] != 0) amounts.Add(Money(daily[currency][i], currency));
+            }
+
             built.Add(new ChartBar(
                 height.ToString("0.#", CultureInfo.InvariantCulture) + "%",
                 band,
                 tip,
                 date.ToString("ddd dd MMM", CultureInfo.CurrentCulture),
-                Money(value),
+                amounts,
                 note,
-                $"{date:ddd dd MMM}: {Money(value)}, {note}"));
+                $"{date:ddd dd MMM}: {string.Join(" and ", amounts)}, {note}"));
         }
 
         bars = built;
     }
 
-    private void BuildTopCustomers(IEnumerable<SalesOrderDto> orders)
+    /// <summary>
+    /// The leading customers of each currency, ranked apart: side by side, any ZiG account would
+    /// outrank every dollar one on the size of the number alone.
+    /// </summary>
+    private void BuildCustomerRankings(IEnumerable<SalesOrderDto> orders)
+    {
+        var byCurrency = SaleCurrency
+            .InReadingOrder(orders.GroupBy(CurrencyOf), group => group.Key)
+            .ToList();
+
+        customerRankings = byCurrency
+            .Select(group => new CustomerRanking(group.Key, RankCustomers(group, group.Key, byCurrency.Count > 1)))
+            .Where(ranking => ranking.Customers.Count > 0)
+            .ToList();
+    }
+
+    private List<TopCustomer> RankCustomers(IEnumerable<SalesOrderDto> orders, string currency, bool oneOfSeveral)
     {
         var ranked = orders
             .GroupBy(order => CustomerLabel(order), StringComparer.OrdinalIgnoreCase)
@@ -413,28 +500,31 @@ public partial class SalesRepDashboard
         // Bars are read against the leader rather than the window's total, so
         // the ranking stays legible when one account dominates it.
         var leader = ranked.Count == 0 ? 0m : ranked[0].Value;
+        var windowValue = rangeTotals.FirstOrDefault(total => total.Currency == currency)?.Value ?? 0m;
+        var window = oneOfSeveral ? $"the window's {SaleCurrency.Label(currency)}" : "the window";
 
-        topCustomers = ranked
+        return ranked
             .Select((entry, index) =>
             {
                 // The row shows an abbreviated total against an ellipsised name,
                 // so the tooltip is where the exact figure, the full name and
                 // the account's share of the window are read.
                 var orderNote = entry.Count == 1 ? "1 order" : $"{entry.Count} orders";
-                var note = rangeValue <= 0
+                var note = windowValue <= 0
                     ? orderNote
-                    : $"{orderNote} · {Math.Round(entry.Value / rangeValue * 100m, 1).ToString("0.#", CultureInfo.InvariantCulture)}% of the window";
+                    : $"{orderNote} · {Math.Round(entry.Value / windowValue * 100m, 1).ToString("0.#", CultureInfo.InvariantCulture)}% of {window}";
+                var exact = Money(entry.Value, currency);
 
                 return new TopCustomer(
                     entry.Name,
-                    entry.Value,
+                    Compact(entry.Value, currency),
                     leader == 0 ? "0%" : Math.Round(entry.Value / leader * 100m, 1).ToString("0.#", CultureInfo.InvariantCulture) + "%",
                     // The leader's tooltip would sit over the card's own heading,
                     // so the top row alone drops its card below the bar.
                     index == 0 ? "is-row is-below" : "is-row",
-                    Money(entry.Value),
+                    exact,
                     note,
-                    $"{entry.Name}: {Money(entry.Value)}, {note}");
+                    $"{entry.Name}: {exact}, {note}");
             })
             .ToList();
     }
@@ -600,24 +690,43 @@ public partial class SalesRepDashboard
     private static string Figure(int? value) => value?.ToString("N0") ?? "—";
 
     /// <summary>
-    /// Money at figure size: thousands and millions are abbreviated so a KPI
-    /// keeps its one line. Totals are read in the document currency as it
-    /// stands, matching the rest of the app's dashboards.
+    /// Money at figure size, "USD 12.4k": thousands and millions are abbreviated
+    /// so a KPI keeps its one line. The code is written out, as the
+    /// administrator's dashboard writes it.
     /// </summary>
-    private static string Compact(decimal value)
+    private static string Compact(decimal value, string currency)
     {
         var sign = value < 0 ? "-" : string.Empty;
         var magnitude = Math.Abs(value);
-
-        return magnitude switch
+        var figure = magnitude switch
         {
-            >= 1_000_000m => $"{sign}${magnitude / 1_000_000m:0.#}M",
-            >= 1_000m => $"{sign}${magnitude / 1_000m:0.#}k",
-            _ => $"{sign}${magnitude:0}"
+            >= 1_000_000m => (magnitude / 1_000_000m).ToString("0.#", CultureInfo.InvariantCulture) + "M",
+            >= 1_000m => (magnitude / 1_000m).ToString("0.#", CultureInfo.InvariantCulture) + "k",
+            _ => magnitude.ToString("0", CultureInfo.InvariantCulture)
         };
+
+        return $"{SaleCurrency.Label(currency)} {sign}{figure}";
     }
 
-    private static string Money(decimal value) => $"${value:N0}";
+    /// <summary>
+    /// An axis label, at most three digits long: "ZiG 267k" rather than "ZiG 266.7k", which is
+    /// wider than the gutter it stands in.
+    /// </summary>
+    private string Tick(decimal value)
+    {
+        var step = (decimal)Math.Pow(10, Math.Floor(Math.Log10((double)value)) - 2);
+        return Compact(Math.Round(value / step) * step, chartCurrency);
+    }
+
+    /// <summary>The figure in full, to the whole unit: "USD 12,413".</summary>
+    private static string Money(decimal value, string currency) =>
+        $"{SaleCurrency.Label(currency)} {value.ToString("N0", CultureInfo.InvariantCulture)}";
+
+    /// <summary>
+    /// The currency an order's value is counted under: both spellings of ZiG as one, and an order
+    /// that names none as dollars, which is what SAP states an amount in when nothing says otherwise.
+    /// </summary>
+    private static string CurrencyOf(SalesOrderDto order) => PortalMoney.Key(order.Currency);
 
     private static string Percent(int part, int whole) =>
         whole <= 0 ? "0%" : $"{Math.Round(part / (decimal)whole * 100m, 2).ToString("0.##", CultureInfo.InvariantCulture)}%";
@@ -730,13 +839,18 @@ public partial class SalesRepDashboard
         string BandClass,
         string TipClass,
         string Day,
-        string Value,
+        IReadOnlyList<string> Amounts,
         string Note,
         string Label);
 
+    /// <summary>One currency's order value over the window; no change when it had none in the window before.</summary>
+    private sealed record CurrencyTotal(string Currency, decimal Value, decimal? ChangePercent);
+
+    private sealed record CustomerRanking(string Currency, IReadOnlyList<TopCustomer> Customers);
+
     private sealed record TopCustomer(
         string Name,
-        decimal Value,
+        string Value,
         string Width,
         string TipClass,
         string Exact,
