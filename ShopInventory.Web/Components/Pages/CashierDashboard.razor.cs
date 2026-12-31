@@ -38,7 +38,7 @@ public partial class CashierDashboard
     private int? todayPaymentCount;
     private int? todayCreditNoteCount;
     private decimal invoiceTotal;
-    private decimal paymentTotal;
+    private IReadOnlyList<(string Currency, decimal Total)> paymentTotals = [];
     private (string? Text, int Direction) invoiceTrend;
     private (string? Text, int Direction) paymentTrend;
     private (string? Text, int Direction) creditNoteTrend;
@@ -120,11 +120,11 @@ public partial class CashierDashboard
             var yesterdayTask = DashboardFigures.GetPaymentDayTotalsAsync(PaymentService, today.AddDays(-1));
             await Task.WhenAll(todayTask, yesterdayTask);
 
-            var (count, total) = await todayTask;
+            var (count, totals) = await todayTask;
             var (yesterdayCount, _) = await yesterdayTask;
 
             todayPaymentCount = count;
-            paymentTotal = total;
+            paymentTotals = totals;
             paymentTrend = DashboardFigures.BuildTrend(count, yesterdayCount);
         }
         catch (Exception ex)

@@ -88,8 +88,16 @@ public static class DashboardFigures
         return new DayFigures(count, total);
     }
 
-    /// <summary>Payments received on one day. The endpoint is unpaged, so one call covers it.</summary>
-    public static async Task<(int Count, decimal Total)> GetPaymentDayTotalsAsync(
+    /// <summary>
+    /// Payments received on one day, and what they came to in each currency, dollars first. The endpoint is
+    /// unpaged, so one call covers it.
+    /// </summary>
+    /// <remarks>
+    /// Customers pay in US dollars and in ZiG, and a ZiG is worth a few US cents, so one figure added across
+    /// the two would be neither. Nothing here converts. An invoice's <c>DocTotal</c> is different: SAP states
+    /// that in US dollars whatever currency the invoice is in.
+    /// </remarks>
+    public static async Task<(int Count, IReadOnlyList<(string Currency, decimal Total)> Totals)> GetPaymentDayTotalsAsync(
         IPaymentService paymentService,
         DateTime date)
     {
@@ -103,13 +111,29 @@ public static class DashboardFigures
                 var response = await paymentService.GetPaymentsByDateAsync(date);
                 return response?.Payments == null
                     ? null
-                    : new DayFigures(response.Payments.Count, response.Payments.Sum(payment => payment.DocTotal));
+                    : new PaymentDayFigures(
+                        response.Payments.Count,
+                        SaleCurrency.Totals(
+                            response.Payments,
+                            payment => PortalMoney.Key(payment.DocCurrency),
+                            payment => payment.DocTotalInDocumentCurrency ?? payment.DocTotal));
             });
 
-        return figures is null ? (0, 0m) : (figures.Count, figures.Total);
+        return figures is null ? (0, []) : (figures.Count, figures.Totals);
     }
 
     private sealed record DayFigures(int Count, decimal Total);
+
+    private sealed record PaymentDayFigures(int Count, IReadOnlyList<(string Currency, decimal Total)> Totals);
+
+    /// <summary>
+    /// A line for each currency, "USD 1,200.00" then "ZiG 30,500.00", and "USD 0.00" when there is nothing to
+    /// total.
+    /// </summary>
+    public static IReadOnlyList<string> MoneyLines(IReadOnlyList<(string Currency, decimal Total)> totals) =>
+        totals.Count == 0
+            ? [SaleCurrency.Money(0m, SaleCurrency.Usd)]
+            : [.. totals.Select(total => SaleCurrency.Money(total.Total, total.Currency))];
 
     /// <summary>
     /// Day-over-day change in document count. Returns no text when neither day

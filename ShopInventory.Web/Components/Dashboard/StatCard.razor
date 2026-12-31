@@ -46,10 +46,13 @@
                 </span>
             }
 
-            @if (!string.IsNullOrWhiteSpace(Amount))
+            @if (AmountLines.Count > 0)
             {
                 <div class="dsh-stat-money">
-                    <strong>@Amount</strong>
+                    @foreach (var amount in AmountLines)
+                    {
+                        <strong>@amount</strong>
+                    }
                     <span>@AmountLabel</span>
                 </div>
             }
@@ -74,6 +77,9 @@
     /// </summary>
     [Parameter] public string? Amount { get; set; }
 
+    /// <summary>The money reading where it can be in more than one currency: a line for each, in place of <see cref="Amount"/>.</summary>
+    [Parameter] public IReadOnlyList<string>? Amounts { get; set; }
+
     [Parameter] public string AmountLabel { get; set; } = "Total value";
 
     /// <summary>
@@ -94,10 +100,13 @@
     /// <summary>The one card that carries the accent.</summary>
     [Parameter] public bool IsLead { get; set; }
 
+    private IReadOnlyList<string> AmountLines =>
+        Amounts ?? (string.IsNullOrWhiteSpace(Amount) ? [] : [Amount]);
+
     private bool HasFoot =>
         !string.IsNullOrWhiteSpace(Trend)
         || !string.IsNullOrWhiteSpace(ToneNote)
-        || !string.IsNullOrWhiteSpace(Amount);
+        || AmountLines.Count > 0;
 
     private string? ToneClass => Tone switch
     {

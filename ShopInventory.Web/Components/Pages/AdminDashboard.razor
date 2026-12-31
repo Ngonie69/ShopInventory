@@ -324,7 +324,20 @@
                     </div>
                     <div class="opd-fig-line">
                         <span class="opd-fig-value">@Figure(todayPaymentCount)</span>
-                        <span class="opd-fig-amount">@FormatMoney(paymentTotal) received</span>
+                        @* The heading says they were received, so several currencies are only a line each. *@
+                        @if (DashboardFigures.MoneyLines(paymentTotals) is var paymentAmounts && paymentAmounts.Count == 1)
+                        {
+                            <span class="opd-fig-amount">@paymentAmounts[0] received</span>
+                        }
+                        else
+                        {
+                            <span class="opd-fig-amount">
+                                @foreach (var amount in paymentAmounts)
+                                {
+                                    <span class="opd-fig-money">@amount</span>
+                                }
+                            </span>
+                        }
                     </div>
                     @if (paymentTrend.Text is { Length: > 0 } paymentTrendText)
                     {
