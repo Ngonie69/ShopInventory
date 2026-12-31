@@ -83,18 +83,31 @@
                     <span class="srd-kpi-label">Order value @($"{rangeDays}d")</span>
                     <i class="ph ph-currency-circle-dollar" aria-hidden="true"></i>
                 </div>
-                <div class="srd-kpi-fig">
-                    <span class="srd-kpi-value">@(hasOrders ? Compact(rangeValue) : "—")</span>
-                </div>
+                @* A line per currency, dollars first. With one currency its
+                   change sits in the foot like the other figures' do; with more
+                   each change has to stay beside the amount it belongs to. *@
+                @if (!hasOrders)
+                {
+                    <div class="srd-kpi-fig"><span class="srd-kpi-value">—</span></div>
+                }
+                @foreach (var total in rangeTotals)
+                {
+                    <div class="srd-kpi-fig @(rangeTotals.Count > 1 ? "is-currency" : null)">
+                        <span class="srd-kpi-value">@Compact(total.Value, total.Currency)</span>
+                        @if (rangeTotals.Count > 1 && total.ChangePercent is { } lineChange)
+                        {
+                            @TrendChip(lineChange, PercentFormat)
+                        }
+                    </div>
+                }
                 <div class="srd-kpi-foot">
-                    @if (hasOrders && valueChangePercent is { } change)
+                    @if (hasOrders)
                     {
-                        @TrendChip(change, PercentFormat)
-                        <span>vs previous @($"{rangeDays}d")</span>
-                    }
-                    else if (hasOrders)
-                    {
-                        <span>No orders in the previous @($"{rangeDays} days")</span>
+                        @if (rangeTotals is [{ ChangePercent: { } change }])
+                        {
+                            @TrendChip(change, PercentFormat)
+                        }
+                        <span>@ComparisonNote</span>
                     }
                 </div>
             </div>
@@ -139,12 +152,19 @@
                         <div>
                             <span class="srd-card-title">Order value</span>
                             <span class="srd-card-sub">
-                                Daily total, last @rangeDays days · excludes van sales@(ordersTruncated ? $" · newest {OrderFetchSize:N0}" : null)
+                                Daily total in @SaleCurrency.Label(chartCurrency), last @rangeDays days · excludes van sales@(ordersTruncated ? $" · newest {OrderFetchSize:N0}" : null)
                             </span>
+                            @if (undrawnCurrencies.Count > 0)
+                            {
+                                var undrawn = string.Join(" and ", undrawnCurrencies.Select(SaleCurrency.Label));
+                                <span class="srd-card-sub">
+                                    The bars leave out @undrawn. Pick a day to see its @undrawn orders too.
+                                </span>
+                            }
                         </div>
                         <div class="srd-chart-total">
-                            <span class="srd-chart-total-value">@(hasOrders ? Compact(rangeValue) : "—")</span>
-                            @if (hasOrders && valueChangePercent is { } chartChange)
+                            <span class="srd-chart-total-value">@(hasOrders ? Compact(ChartTotal?.Value ?? 0m, chartCurrency) : "—")</span>
+                            @if (hasOrders && ChartTotal?.ChangePercent is { } chartChange)
                             {
                                 @TrendChip(chartChange, PercentFormat, showIcon: false)
                             }
@@ -158,9 +178,9 @@
                         <div class="srd-baseline"></div>
                         @if (axisMax > 0)
                         {
-                            <span class="srd-ytick is-top">@Compact(axisMax)</span>
-                            <span class="srd-ytick is-mid">@Compact(axisMax * 2m / 3m)</span>
-                            <span class="srd-ytick is-low">@Compact(axisMax / 3m)</span>
+                            <span class="srd-ytick is-top">@Tick(axisMax)</span>
+                            <span class="srd-ytick is-mid">@Tick(axisMax * 2m / 3m)</span>
+                            <span class="srd-ytick is-low">@Tick(axisMax / 3m)</span>
                         }
                         @foreach (var bar in bars)
                         {
@@ -171,7 +191,10 @@
                                 <div class="srd-bar @bar.BandClass" style="height:@bar.Height">
                                     <div class="srd-tip @bar.TipClass" role="tooltip" aria-hidden="true">
                                         <span class="srd-tip-head">@bar.Day</span>
-                                        <span class="srd-tip-value">@bar.Value</span>
+                                        @foreach (var amount in bar.Amounts)
+                                        {
+                                            <span class="srd-tip-value">@amount</span>
+                                        }
                                         <span class="srd-tip-note">@bar.Note</span>
                                     </div>
                                 </div>
@@ -215,7 +238,7 @@
                                 <span class="srd-order-id">@OrderLabel(order)</span>
                                 <span class="srd-order-name">@CustomerLabel(order)</span>
                                 <span class="srd-order-channel">@ChannelLabel(order)</span>
-                                <span class="srd-order-value">@Money(order.DocTotal)</span>
+                                <span class="srd-order-value">@Money(order.DocTotal, CurrencyOf(order))</span>
                                 <span class="srd-order-status">
                                     <span class="srd-tag @StatusTone(order.Status)">@StatusLabel(order.Status)</span>
                                 </span>
@@ -314,14 +337,18 @@
                         <span class="srd-card-note">Last @rangeDays days</span>
                     </div>
 
-                    @if (topCustomers.Count == 0)
+                    @if (customerRankings.Count == 0)
                     {
                         <div class="srd-empty">@(isLoading ? "Loading customers…" : "No orders to rank yet.")</div>
                     }
-                    else
+                    @foreach (var ranking in customerRankings)
                     {
+                        @if (customerRankings.Count > 1)
+                        {
+                            <h3 class="srd-tops-currency">In @SaleCurrency.Label(ranking.Currency)</h3>
+                        }
                         <div class="srd-tops">
-                            @foreach (var customer in topCustomers)
+                            @foreach (var customer in ranking.Customers)
                             {
                                 @* The whole row is the hit area: the name is
                                    ellipsised and the total abbreviated, so the
@@ -329,7 +356,7 @@
                                 <div class="srd-top" tabindex="0" aria-label="@customer.Label">
                                     <div class="srd-top-row">
                                         <span class="srd-top-name">@customer.Name</span>
-                                        <span class="srd-top-value">@Compact(customer.Value)</span>
+                                        <span class="srd-top-value">@customer.Value</span>
                                     </div>
                                     <div class="srd-top-track">
                                         <div class="srd-top-fill" style="width:@customer.Width"></div>

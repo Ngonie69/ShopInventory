@@ -463,6 +463,22 @@
     font-variant-numeric: tabular-nums;
 }
 
+/* Orders in more than one currency: a line each, a step down so that a ZiG
+   figure in the hundred thousands keeps its change beside it. */
+.srd-kpi-fig.is-currency {
+    flex-wrap: wrap;
+    gap: 2px var(--srd-s3);
+}
+
+.srd-kpi-fig.is-currency .srd-kpi-value {
+    font-size: 21px;
+    white-space: nowrap;
+}
+
+.srd-kpi-fig.is-currency .srd-trend {
+    font-size: 11.5px;
+}
+
 .srd-kpi-unit {
     font-size: 12px;
     color: var(--srd-mute-2);
@@ -536,16 +552,16 @@
     font-variant-numeric: tabular-nums;
 }
 
-/* The plot: gridlines drawn behind, bars laid on the baseline. The 40px gutter
-   is the y-axis, and the lines stop 40px short of the right edge so they read
-   as a scale rather than a border. */
+/* The plot: gridlines drawn behind, bars laid on the baseline. The 64px gutter
+   is the y-axis, wide enough for "USD 66.7k", and the lines stop 40px short of
+   the right edge so they read as a scale rather than a border. */
 .srd-plot {
     position: relative;
     height: 168px;
     display: flex;
     align-items: flex-end;
     gap: 7px;
-    padding-left: 40px;
+    padding-left: 64px;
 }
 
 .srd-gridline {
@@ -765,7 +781,7 @@
 .srd-xaxis {
     display: flex;
     margin-top: 7px;
-    padding-left: 40px;
+    padding-left: 64px;
     font-size: 10.5px;
     color: var(--srd-mute-2);
 }
@@ -1031,6 +1047,19 @@
 
 /* ── Top customers ─────────────────────────────────────────────────────── */
 
+/* Which currency the ranking under it is in, when there is more than one. Named
+   under .srd to outrank the app's own rules for an h3. */
+.srd .srd-tops-currency {
+    margin: 14px 0 0;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--srd-mute-2);
+}
+
+.srd .srd-tops + .srd-tops-currency {
+    margin-top: 18px;
+}
+
 /* The ranked row is a hover target in its own right, lit the same way the
    value chart's columns are. */
 .srd-top {
@@ -1080,6 +1109,7 @@
 
 .srd-top-value {
     font-size: 12px;
+    white-space: nowrap;
     color: var(--srd-ink-2);
     font-variant-numeric: tabular-nums;
 }
@@ -1257,6 +1287,11 @@
 @media (max-width: 560px) {
     .srd-kpis {
         grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* Thirty bars at the wider gap run past the card's edge on a phone. */
+    .srd-plot {
+        gap: 4px;
     }
 
     .srd-chart-head {
