@@ -14,7 +14,7 @@
    (sales-review.css), on the same tokens. Every word and number comes from the API's review, which is
    also what the scheduled email sends. *@
 
-<div class="ops ops-ds ops-dsa ops-sbd ops-dsr">
+<div class="ops ops-ds ops-dsa ops-sbd ops-dsr nmb-page">
 
     <div class="ops-sbd-head">
         <div class="ops-sbd-head-row">
@@ -24,74 +24,93 @@
             </div>
 
             <div class="ops-sbd-controls">
-                <div class="ops-field ops-sbd-shop">
-                    <label class="ops-label" for="dsr-warehouse">Shop</label>
-                    <NocturneSelect Id="dsr-warehouse" Class="nsel-block" Options="WarehouseOptions"
-                                    @bind-Value="warehouse" OnChanged="ReloadScopeAsync"
-                                    Caption="Filter by shop" AriaLabel="Filter by shop" Placeholder="All shops" />
-                </div>
+                @* On a phone the fields are a sheet and the period in force is the button that opens it;
+                   the wrappers are not there on a desktop. *@
+                <NocturneFilterSheet Title="Period and filters" ApplyText="Show review" @bind-Open="filterSheetOpen"
+                                     ActiveCount="@(warehouse == "" ? 0 : 1)" Busy="isLoading" OnClear="ResetFieldsAsync">
+                    <Lead>
+                        <button type="button" class="vrb-open" aria-haspopup="dialog" @onclick="() => filterSheetOpen = true">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14v14H5zM5 10h14M9 3.5V7M15 3.5V7"></path></svg>
+                            <span class="visually-hidden">Period: </span>@PeriodShown
+                        </button>
+                    </Lead>
+                    <ChildContent>
+                        <div class="ops-dsr-fields">
+                            <div class="ops-field ops-sbd-shop">
+                                <label class="ops-label" for="dsr-warehouse">Shop</label>
+                                <NocturneSelect Id="dsr-warehouse" Class="nsel-block" Options="WarehouseOptions"
+                                                @bind-Value="warehouse" OnChanged="ReloadScopeAsync"
+                                                Caption="Filter by shop" AriaLabel="Filter by shop" Placeholder="All shops" />
+                            </div>
 
-                <div class="ops-field">
-                    <span class="ops-label" id="dsr-period-label">Period</span>
-                    <div class="ops-ds-seg" role="group" aria-labelledby="dsr-period-label">
-                        @foreach (var option in PeriodOptions)
-                        {
-                            <button type="button" class="ops-ds-seg-opt @(period == option.Key ? "is-on" : "")"
-                                    aria-pressed="@(period == option.Key)"
-                                    @onclick="() => SetPeriodAsync(option.Key)">@option.Label</button>
-                        }
-                    </div>
-                </div>
+                            <div class="ops-field">
+                                <span class="ops-label" id="dsr-period-label">Period</span>
+                                <div class="ops-ds-seg" role="group" aria-labelledby="dsr-period-label">
+                                    @foreach (var option in PeriodOptions)
+                                    {
+                                        <button type="button" class="ops-ds-seg-opt @(period == option.Key ? "is-on" : "")"
+                                                aria-pressed="@(period == option.Key)"
+                                                @onclick="() => SetPeriodAsync(option.Key)">@option.Label</button>
+                                    }
+                                </div>
+                            </div>
 
-                @if (period == PeriodCustom)
-                {
-                    <div class="ops-sbd-dates">
-                        <div class="ops-field">
-                            <span class="ops-label">From</span>
-                            <NocturneDateField Id="dsr-from" Date="fromDate" DateChanged="OnFromDateChanged" AriaLabel="From date" />
-                        </div>
-                        <div class="ops-field">
-                            <span class="ops-label">To</span>
-                            <NocturneDateField Id="dsr-to" Date="toDate" DateChanged="OnToDateChanged" AriaLabel="To date" />
-                        </div>
-                    </div>
-                }
-
-                @if (Business is { Currencies.Count: > 1 } shown)
-                {
-                    <div class="ops-field">
-                        <span class="ops-label" id="dsr-currency-label">Currency</span>
-                        <div class="ops-ds-seg" role="group" aria-labelledby="dsr-currency-label">
-                            @foreach (var option in shown.Currencies)
+                            @if (period == PeriodCustom)
                             {
-                                <button type="button" class="ops-ds-seg-opt @(Currency == option.Currency ? "is-on" : "")"
-                                        aria-pressed="@(Currency == option.Currency)"
-                                        @onclick="() => currency = option.Currency">@option.Currency</button>
+                                <div class="ops-sbd-dates">
+                                    <div class="ops-field">
+                                        <span class="ops-label">From</span>
+                                        <NocturneDateField Id="dsr-from" Date="fromDate" DateChanged="OnFromDateChanged" AriaLabel="From date" />
+                                    </div>
+                                    <div class="ops-field">
+                                        <span class="ops-label">To</span>
+                                        <NocturneDateField Id="dsr-to" Date="toDate" DateChanged="OnToDateChanged" AriaLabel="To date" />
+                                    </div>
+                                </div>
+                            }
+
+                            @if (Business is { Currencies.Count: > 1 } shown)
+                            {
+                                <div class="ops-field">
+                                    <span class="ops-label" id="dsr-currency-label">Currency</span>
+                                    <div class="ops-ds-seg" role="group" aria-labelledby="dsr-currency-label">
+                                        @foreach (var option in shown.Currencies)
+                                        {
+                                            <button type="button" class="ops-ds-seg-opt @(Currency == option.Currency ? "is-on" : "")"
+                                                    aria-pressed="@(Currency == option.Currency)"
+                                                    @onclick="() => currency = option.Currency">@option.Currency</button>
+                                        }
+                                    </div>
+                                </div>
                             }
                         </div>
-                    </div>
-                }
+                    </ChildContent>
+                </NocturneFilterSheet>
 
                 <span class="ops-sbd-vrule" aria-hidden="true"></span>
 
                 <div class="ops-sbd-actions">
-                    <a class="ops-btn ops-btn-ghost" href="/reports/desktop-sales">
-                        <i class="ph ph-chart-bar" aria-hidden="true"></i>
-                        <span>Analysis</span>
-                    </a>
-                    <button type="button" class="ops-btn ops-btn-primary" @onclick="DownloadPdfAsync"
-                            disabled="@(isDownloading || review is null)">
-                        @if (isDownloading)
-                        {
-                            <span class="ops-spin"></span>
-                            <span>Building&hellip;</span>
-                        }
-                        else
-                        {
-                            <i class="ph ph-file-pdf" aria-hidden="true"></i>
-                            <span>PDF</span>
-                        }
-                    </button>
+                    <NocturneMoreMenu Label="More sales pages">
+                        <a class="ops-btn ops-btn-ghost" href="/reports/desktop-sales">
+                            <i class="ph ph-chart-bar" aria-hidden="true"></i>
+                            <span>Analysis</span>
+                        </a>
+                    </NocturneMoreMenu>
+                    <div class="nmb-actionbar">
+                        <button type="button" class="ops-btn ops-btn-primary nmb-cta" @onclick="DownloadPdfAsync"
+                                disabled="@(isDownloading || review is null)">
+                            @if (isDownloading)
+                            {
+                                <span class="ops-spin"></span>
+                                <span>Building&hellip;</span>
+                            }
+                            else
+                            {
+                                <i class="ph ph-file-pdf" aria-hidden="true"></i>
+                                <span>PDF</span>
+                            }
+                        </button>
+                    </div>
                     <button type="button" class="ops-icon-btn" title="Refresh" aria-label="Refresh"
                             @onclick="RefreshAsync" disabled="@isLoading">
                         @if (isLoading)
@@ -280,16 +299,16 @@
                         </div>
                         @{ var bestDay = sales.ByDay.Count == 0 ? 0m : sales.ByDay.Max(d => d.TotalAmount); }
                         <div class="ops-scroll">
-                            <table class="ops-table ops-sbd-table">
+                            <table class="ops-table ops-sbd-table nmb-list nmb-figures">
                                 <thead><tr><th>Day</th><th class="ops-num">Sales</th><th class="ops-num">Takings</th><th class="ops-sbd-split-head">Split</th></tr></thead>
                                 <tbody>
                                     @foreach (var day in sales.ByDay)
                                     {
                                         <tr>
-                                            <td class="ops-dsr-nowrap">@DayLabel(day.Date)</td>
-                                            <td class="ops-num">@day.SalesCount.ToString("N0")</td>
-                                            <td class="ops-num">@Num(day.TotalAmount)</td>
-                                            <td>
+                                            <td class="ops-dsr-nowrap nmb-title">@DayLabel(day.Date)</td>
+                                            <td class="ops-num nmb-kv" data-label="Sales">@day.SalesCount.ToString("N0")</td>
+                                            <td class="ops-num nmb-figure">@Num(day.TotalAmount)</td>
+                                            <td class="nmb-state">
                                                 <span class="ops-sbd-track">
                                                     <span class="ops-sbd-track-fill" style="width:@Percent(day.TotalAmount, bestDay)">
                                                         @foreach (var part in day.ByPaymentMethod.Where(p => p.TotalAmount > 0))
@@ -347,7 +366,7 @@
                     </div>
                     @{ var bestShop = sales.ByShop.Count == 0 ? 0m : sales.ByShop.Max(s => s.PerTradingDay); }
                     <div class="ops-scroll">
-                        <table class="ops-table ops-sbd-table">
+                        <table class="ops-table ops-sbd-table nmb-list nmb-figures">
                             <thead>
                                 <tr>
                                     <th>Shop</th>
@@ -364,7 +383,7 @@
                                 @foreach (var shop in sales.ByShop)
                                 {
                                     <tr>
-                                        <td>
+                                        <td class="nmb-title">
                                             <div class="ops-sbd-row-name">@shop.Label</div>
                                             <div class="ops-sub">
                                                 @shop.Channel · @Plural(shop.OperatorCount, "login")
@@ -374,24 +393,24 @@
                                                 }
                                             </div>
                                         </td>
-                                        <td class="ops-num">@shop.DaysTraded</td>
-                                        <td class="ops-num">@shop.SalesCount.ToString("N0")</td>
-                                        <td class="ops-num">
+                                        <td class="ops-num nmb-kv" data-label="Days">@shop.DaysTraded</td>
+                                        <td class="ops-num nmb-kv" data-label="Sales">@shop.SalesCount.ToString("N0")</td>
+                                        <td class="ops-num nmb-figure">
                                             @Num(shop.TotalAmount)<div class="ops-sub">@Pct(shop.ShareOfValuePercent)</div>
                                             @if (shop.CreditedAmount > 0)
                                             {
                                                 <div class="ops-sub ops-sbd-credited">&minus; @Num(shop.CreditedAmount) credited</div>
                                             }
                                         </td>
-                                        <td>
+                                        <td class="nmb-kv" data-label="Per trading day">
                                             <div class="ops-sbd-split">
                                                 <span class="ops-sbd-track"><span class="ops-sbd-track-fill is-accent" style="width:@Percent(shop.PerTradingDay, bestShop)"></span></span>
                                                 <span class="ops-sbd-share">@Num(shop.PerTradingDay)</span>
                                             </div>
                                         </td>
-                                        <td class="ops-num">@Num(shop.AverageSale)</td>
-                                        <td class="ops-num">@Pct(shop.NonCashPercent)</td>
-                                        <td class="ops-num">@(shop.MarginPercent is { } shopMargin ? Pct(shopMargin) : "—")</td>
+                                        <td class="ops-num nmb-kv" data-label="Avg sale">@Num(shop.AverageSale)</td>
+                                        <td class="ops-num nmb-kv" data-label="Card">@Pct(shop.NonCashPercent)</td>
+                                        <td class="ops-num nmb-kv" data-label="Margin">@(shop.MarginPercent is { } shopMargin ? Pct(shopMargin) : "—")</td>
                                     </tr>
                                 }
                             </tbody>
@@ -402,7 +421,7 @@
                     {
                         var gridHours = Hours(sales);
                         <div class="ops-dsr-grid-wrap ops-scroll">
-                            <div class="ops-dsr-grid" style="grid-template-columns: minmax(9rem, 1.4fr) repeat(@gridHours.Count, minmax(2.1rem, 1fr));"
+                            <div class="ops-dsr-grid" style="grid-template-columns: minmax(9rem, 1.4fr) repeat(@gridHours.Count, minmax(2.1rem, 1fr)); --dsr-hours: @gridHours.Count;"
                                  role="table" aria-label="Sales per hour at each shop">
                                 <div class="ops-dsr-grid-corner" role="columnheader">Sales per hour</div>
                                 @foreach (var hour in gridHours)
@@ -449,7 +468,7 @@
                     {
                         var topNet = sales.TopItems.Max(i => i.NetAmount);
                         <div class="ops-scroll">
-                            <table class="ops-table ops-sbd-table">
+                            <table class="ops-table ops-sbd-table nmb-list nmb-figures">
                                 <thead>
                                     <tr>
                                         <th class="ops-sbd-item-head">Item</th>
@@ -468,39 +487,39 @@
                                     @foreach (var item in sales.TopItems)
                                     {
                                         <tr>
-                                            <td>
+                                            <td class="nmb-title">
                                                 <div class="ops-code">@item.ItemCode</div>
                                                 @if (!string.IsNullOrWhiteSpace(item.ItemDescription) && item.ItemDescription != item.ItemCode)
                                                 {
                                                     <div class="ops-sub">@item.ItemDescription</div>
                                                 }
                                             </td>
-                                            <td class="ops-num">
+                                            <td class="ops-num nmb-kv" data-label="Qty">
                                                 @item.Quantity.ToString("#,##0.##")
                                                 @if (item.CreditedQuantity > 0)
                                                 {
                                                     <div class="ops-sub ops-sbd-credited">&minus; @item.CreditedQuantity.ToString("#,##0.##") credited</div>
                                                 }
                                             </td>
-                                            <td class="ops-num">@item.SalesCount.ToString("N0")</td>
-                                            <td class="ops-num">@item.UnitsPerSale.ToString("0.#")</td>
-                                            <td class="ops-num">@Num(item.AverageUnitPrice)</td>
-                                            <td class="ops-num">
+                                            <td class="ops-num nmb-kv" data-label="Sales">@item.SalesCount.ToString("N0")</td>
+                                            <td class="ops-num nmb-kv" data-label="Per sale">@item.UnitsPerSale.ToString("0.#")</td>
+                                            <td class="ops-num nmb-kv" data-label="Unit price">@Num(item.AverageUnitPrice)</td>
+                                            <td class="ops-num nmb-figure">
                                                 @Num(item.NetAmount)
                                                 @if (item.CreditedNetAmount > 0)
                                                 {
                                                     <div class="ops-sub ops-sbd-credited">&minus; @Num(item.CreditedNetAmount) · net @Num(item.NetAmountAfterCredits)</div>
                                                 }
                                             </td>
-                                            <td>
+                                            <td class="nmb-kv" data-label="Share">
                                                 <div class="ops-sbd-split">
                                                     <span class="ops-sbd-track"><span class="ops-sbd-track-fill is-accent" style="width:@Percent(item.NetAmount, topNet)"></span></span>
                                                     <span class="ops-sbd-share">@Pct(item.ShareOfNetPercent)</span>
                                                 </div>
                                             </td>
-                                            <td class="ops-num">@Pct(item.CumulativeSharePercent)</td>
-                                            <td><span class="ops-dsr-class is-@item.AbcClass.ToLowerInvariant()">@item.AbcClass</span></td>
-                                            <td class="ops-num">@(item.MarginPercent is { } itemMargin ? Pct(itemMargin) : "—")</td>
+                                            <td class="ops-num nmb-kv" data-label="Cumulative">@Pct(item.CumulativeSharePercent)</td>
+                                            <td class="nmb-kv" data-label="Class"><span class="ops-dsr-class is-@item.AbcClass.ToLowerInvariant()">@item.AbcClass</span></td>
+                                            <td class="ops-num nmb-kv" data-label="Margin">@(item.MarginPercent is { } itemMargin ? Pct(itemMargin) : "—")</td>
                                         </tr>
                                     }
                                 </tbody>
@@ -521,17 +540,17 @@
                                     <span class="ops-sbd-hint">before VAT, same channel</span>
                                 </div>
                                 <div class="ops-scroll">
-                                    <table class="ops-table ops-sbd-table">
+                                    <table class="ops-table ops-sbd-table ops-dsr-prices nmb-list nmb-figures">
                                         <thead><tr><th>Item</th><th>Lowest</th><th>Highest</th><th class="ops-num">Spread</th><th class="ops-num">At the higher price</th></tr></thead>
                                         <tbody>
                                             @foreach (var spread in sales.PriceSpreads)
                                             {
                                                 <tr>
-                                                    <td><div class="ops-code">@spread.ItemCode</div><div class="ops-sub">@spread.ItemDescription</div></td>
-                                                    <td>@Num(spread.LowUnitPrice)<div class="ops-sub">@ShopLabel(spread.LowWarehouseCode)</div></td>
-                                                    <td>@Num(spread.HighUnitPrice)<div class="ops-sub">@ShopLabel(spread.HighWarehouseCode)</div></td>
-                                                    <td class="ops-num">@Pct(spread.SpreadPercent)</td>
-                                                    <td class="ops-num">+@Num(spread.UpliftAtHighPrice)</td>
+                                                    <td class="nmb-title"><div class="ops-code">@spread.ItemCode</div><div class="ops-sub">@spread.ItemDescription</div></td>
+                                                    <td class="nmb-kv" data-label="Lowest">@Num(spread.LowUnitPrice)<div class="ops-sub">@ShopLabel(spread.LowWarehouseCode)</div></td>
+                                                    <td class="nmb-kv" data-label="Highest">@Num(spread.HighUnitPrice)<div class="ops-sub">@ShopLabel(spread.HighWarehouseCode)</div></td>
+                                                    <td class="ops-num nmb-kv" data-label="Spread">@Pct(spread.SpreadPercent)</td>
+                                                    <td class="ops-num nmb-kv" data-label="At the higher price">+@Num(spread.UpliftAtHighPrice)</td>
                                                 </tr>
                                             }
                                         </tbody>
@@ -549,17 +568,17 @@
                                     <span class="ops-sbd-hint">five or more times the shop's average</span>
                                 </div>
                                 <div class="ops-scroll">
-                                    <table class="ops-table ops-sbd-table">
+                                    <table class="ops-table ops-sbd-table nmb-list nmb-figures">
                                         <thead><tr><th>Day</th><th>Shop</th><th>Customer</th><th class="ops-num">Units</th><th class="ops-num">Total</th><th class="ops-num">× avg</th></tr></thead>
                                         <tbody>
                                             @foreach (var sale in sales.LargeSales)
                                             {
                                                 <tr>
-                                                    <td>@DayLabel(sale.DocDate)</td>
-                                                    <td>@ShopLabel(sale.WarehouseCode)<div class="ops-sub">@TenderLabel(sale.PaymentMethod)</div></td>
-                                                    <td>@(sale.CustomerCode ?? "walk-in")</td>
-                                                    <td class="ops-num">@sale.Quantity.ToString("#,##0.##")</td>
-                                                    <td class="ops-num">
+                                                    <td class="nmb-kv" data-label="Day">@DayLabel(sale.DocDate)</td>
+                                                    <td class="nmb-title">@ShopLabel(sale.WarehouseCode)<div class="ops-sub">@TenderLabel(sale.PaymentMethod)</div></td>
+                                                    <td class="nmb-kv" data-label="Customer">@(sale.CustomerCode ?? "walk-in")</td>
+                                                    <td class="ops-num nmb-kv" data-label="Units">@sale.Quantity.ToString("#,##0.##")</td>
+                                                    <td class="ops-num nmb-figure">
                                                         @Num(sale.TotalAmount)
                                                         @if (sale.CreditedAmount > 0)
                                                         {
@@ -568,7 +587,7 @@
                                                             </div>
                                                         }
                                                     </td>
-                                                    <td class="ops-num">@sale.TimesShopAverage.ToString("0.#")</td>
+                                                    <td class="ops-num nmb-kv" data-label="× avg">@sale.TimesShopAverage.ToString("0.#")</td>
                                                 </tr>
                                             }
                                         </tbody>

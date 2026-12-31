@@ -17,13 +17,13 @@
 
    Carried by the `str-` block in wwwroot/css/van-sales.css on the shared `vs-` chrome. *@
 
-<div class="vs str">
+<div class="vs str nmb-page">
 
     <div class="vs-head vsk-head str-head">
         <div>
-            <div class="vsk-crumb">Reports / Sales tracker</div>
+            <div class="vsk-crumb nmb-wide">Reports / Sales tracker</div>
             <h2 class="vs-title">Sales tracker</h2>
-            <p class="vs-subtitle">
+            <p class="vs-subtitle nmb-wide">
                 Every shop and vending centre against its month's target, day by day and to date, with each
                 vending centre's vendors and the Shamiso new flavours. The same tracker is emailed every day at
                 17:30, and as a final report when the month ends.
@@ -79,15 +79,17 @@
                 }
             </div>
             <div class="vs-actions">
-                <button type="button" class="vs-btn @(emailOpen ? "str-btn-on" : null)" id="str-email" aria-pressed="@emailOpen"
-                        @onclick="ToggleEmailAsync" disabled="@(Busy || (report is null && !emailOpen))">
-                    <i class="ph @(emailOpen ? "ph-chart-bar" : "ph-envelope-simple")" aria-hidden="true"></i>
-                    @(emailOpen ? "Back to the figures" : "Preview email")
-                </button>
-                <button type="button" class="vs-btn vs-btn-accent" id="str-download" @onclick="DownloadAsync" disabled="@(downloading || Busy)">
-                    <i class="ph ph-microsoft-excel-logo" aria-hidden="true"></i>
-                    @(downloading ? "Building…" : "Download Excel")
-                </button>
+                <div class="nmb-actionbar">
+                    <button type="button" class="vs-btn @(emailOpen ? "str-btn-on" : null)" id="str-email" aria-pressed="@emailOpen"
+                            @onclick="ToggleEmailAsync" disabled="@(Busy || (report is null && !emailOpen))">
+                        <i class="ph @(emailOpen ? "ph-chart-bar" : "ph-envelope-simple")" aria-hidden="true"></i>
+                        @(emailOpen ? "Back to the figures" : "Preview email")
+                    </button>
+                    <button type="button" class="vs-btn vs-btn-accent nmb-cta" id="str-download" @onclick="DownloadAsync" disabled="@(downloading || Busy)">
+                        <i class="ph ph-microsoft-excel-logo" aria-hidden="true"></i>
+                        @(downloading ? "Building…" : "Download Excel")
+                    </button>
+                </div>
             </div>
         </div>
 
@@ -393,7 +395,7 @@
                     else
                     {
                         <div class="vs-table-wrap str-table-wrap">
-                            <table class="vs-table str-table" id="@id">
+                            <table class="vs-table str-table nmb-list nmb-figures" id="@id">
                                 <thead>
                                     @if (tracker.IsFinal)
                                     {
@@ -448,7 +450,7 @@
                                 </p>
                             </div>
                             <div class="str-scroll">
-                                <table class="vs-table str-table str-vendor-table" id="str-vendors">
+                                <table class="vs-table str-table str-vendor-table nmb-list nmb-figures" id="str-vendors">
                                     <thead>
                                         <tr>
                                             <th>Centre</th>
@@ -469,22 +471,22 @@
                                         {
                                             var isTotal = row.Code.Length == 0;
                                             <tr class="@(isTotal ? "str-total" : null)">
-                                                <td>
+                                                <td class="nmb-title">
                                                     <div class="vs-primary">@row.Label</div>
                                                     @if (!isTotal)
                                                     {
                                                         <div class="str-sub">@row.Code</div>
                                                     }
                                                 </td>
-                                                <td class="str-r">@row.VendorsOnDay.ToString("N0", Invariant)</td>
-                                                <td class="str-r"><span class="str-pct @SalesTrackerView.ToneAgainst(row.AveragePerVendorOnDay, row.RequiredPerVendorOnDay)">@Money(row.AveragePerVendorOnDay)</span></td>
-                                                <td class="str-r str-quiet">@Money(row.RequiredPerVendorOnDay)</td>
-                                                <td class="str-r">@(row.AverageVendorsPerDay is { } perDay ? perDay.ToString("0.#", Invariant) : "—")</td>
-                                                <td class="str-r"><span class="str-pct @SalesTrackerView.ToneAgainst(row.AveragePerVendorDay, row.TargetPerVendorDay)">@Money(row.AveragePerVendorDay)</span></td>
-                                                <td class="str-r str-quiet">@Money(row.TargetPerVendorDay)</td>
+                                                <td class="str-r nmb-kv" data-label="Vendors @tracker.AsOf.ToString("d MMM", Invariant)">@row.VendorsOnDay.ToString("N0", Invariant)</td>
+                                                <td class="str-r nmb-kv" data-label="Each, that day"><span class="str-pct @SalesTrackerView.ToneAgainst(row.AveragePerVendorOnDay, row.RequiredPerVendorOnDay)">@Money(row.AveragePerVendorOnDay)</span></td>
+                                                <td class="str-r str-quiet nmb-kv" data-label="Needed each">@Money(row.RequiredPerVendorOnDay)</td>
+                                                <td class="str-r nmb-kv" data-label="Vendors a day">@(row.AverageVendorsPerDay is { } perDay ? perDay.ToString("0.#", Invariant) : "—")</td>
+                                                <td class="str-r nmb-kv" data-label="Each, a vendor-day"><span class="str-pct @SalesTrackerView.ToneAgainst(row.AveragePerVendorDay, row.TargetPerVendorDay)">@Money(row.AveragePerVendorDay)</span></td>
+                                                <td class="str-r str-quiet nmb-kv" data-label="Target a vendor-day">@Money(row.TargetPerVendorDay)</td>
                                                 @if (!tracker.IsFinal)
                                                 {
-                                                    <td class="str-r">@Money(row.RequiredPerVendorDay)</td>
+                                                    <td class="str-r nmb-kv" data-label="Needed from here">@Money(row.RequiredPerVendorDay)</td>
                                                 }
                                             </tr>
                                         }
@@ -499,7 +501,7 @@
                                     <span class="str-group-note">Vendors who sold on three days or more</span>
                                 </div>
                                 <div class="str-scroll">
-                                    <table class="vs-table str-table str-best-table" id="str-best">
+                                    <table class="vs-table str-table str-best-table nmb-list nmb-figures" id="str-best">
                                         <thead>
                                             <tr>
                                                 <th>Vendor</th>
@@ -513,11 +515,11 @@
                                             @foreach (var (centre, vendor) in best)
                                             {
                                                 <tr>
-                                                    <td><span class="vs-primary">@vendor.Name</span> <span class="str-sub">· @vendor.Code</span></td>
-                                                    <td class="str-quiet">@centre</td>
-                                                    <td class="str-r">@vendor.DaysTraded.ToString("N0", Invariant)</td>
-                                                    <td class="str-r">@Money(vendor.MonthToDate)</td>
-                                                    <td class="str-r">@Money(vendor.AveragePerDay)</td>
+                                                    <td class="nmb-title"><span class="vs-primary">@vendor.Name</span> <span class="str-sub">· @vendor.Code</span></td>
+                                                    <td class="str-quiet nmb-kv" data-label="Centre">@centre</td>
+                                                    <td class="str-r nmb-kv" data-label="Days">@vendor.DaysTraded.ToString("N0", Invariant)</td>
+                                                    <td class="str-r nmb-kv" data-label="Month">@Money(vendor.MonthToDate)</td>
+                                                    <td class="str-r nmb-figure">@Money(vendor.AveragePerDay)<span class="str-sub nmb-only"> a day</span></td>
                                                 </tr>
                                             }
                                         </tbody>
@@ -628,7 +630,7 @@
             var shops = RowsOf("shops").ToList();
             var vending = RowsOf("vending").ToList();
 
-            <div class="vs-summary" id="str-kpis">
+            <div class="vs-summary nmb-stats str-sums" id="str-kpis">
                 <div class="vs-summary-cell">
                     <div class="vs-summary-value">@Whole(SumIncl(targetRows))</div>
                     <div class="vs-summary-label">Month target with VAT · @Whole(SumExcl(targetRows)) before VAT</div>
@@ -644,7 +646,7 @@
             </div>
 
             <div class="vs-table-wrap">
-                <table class="vs-table vtg-table str-targets" id="str-targets">
+                <table class="vs-table vtg-table str-targets nmb-list nmb-figures" id="str-targets">
                     <thead>
                         <tr>
                             <th>Outlet</th>
@@ -673,33 +675,33 @@
                             {
                                 var current = row;
                                 <tr class="@(current.IsChanged ? "vtg-changed" : null)" data-outlet="@current.Code">
-                                    <td>
+                                    <td class="nmb-title">
                                         <div class="vs-primary">@current.Label</div>
                                         <div class="vtg-meta">@current.Code@(string.IsNullOrWhiteSpace(current.Hint) ? null : $" · {current.Hint}")</div>
                                     </td>
-                                    <td class="vs-num">@Percent(Share(current))</td>
-                                    <td class="vs-num">
+                                    <td class="vs-num nmb-kv str-share" data-label="Share">@Percent(Share(current))</td>
+                                    <td class="vs-num nmb-kv" data-label="Target with VAT">
                                         <input class="vs-field vtg-input" type="number" min="0" step="0.01" inputmode="decimal"
                                                aria-label="@current.Label month target with VAT" placeholder="No target"
                                                value="@(current.Incl?.ToString("0.##", Invariant))"
                                                @oninput="e => current.ReadIncl(e.Value?.ToString())" disabled="@targetsSaving" />
                                     </td>
-                                    <td class="vs-num">
+                                    <td class="vs-num nmb-kv" data-label="Before VAT">
                                         <input class="vs-field vtg-input" type="number" min="0" step="0.01" inputmode="decimal"
                                                aria-label="@current.Label month target before VAT"
                                                placeholder="@(ExclOf(current) is { } derived ? derived.ToString("0.00", Invariant) : null)"
                                                value="@(current.Excl?.ToString("0.##", Invariant))"
                                                @oninput="e => current.ReadExcl(e.Value?.ToString())" disabled="@(targetsSaving || current.Incl is not > 0)" />
                                     </td>
-                                    <td class="vs-num">
+                                    <td class="vs-num nmb-kv" data-label="Days">
                                         <input class="vs-field vtg-input str-days" type="number" min="1" max="@targets.DaysInMonth" step="1" inputmode="numeric"
                                                aria-label="@current.Label days the target is spread over"
                                                placeholder="@targets.DaysInMonth"
                                                value="@current.Days"
                                                @oninput="e => current.ReadDays(e.Value?.ToString())" disabled="@(targetsSaving || current.Incl is not > 0)" />
                                     </td>
-                                    <td class="vs-num">@Money(PerDay(current))</td>
-                                    <td class="vs-num">
+                                    <td class="vs-num nmb-kv" data-label="Daily target">@Money(PerDay(current))</td>
+                                    <td class="vs-num @(current.Business == "vending" ? "nmb-kv" : null)" data-label="Vendors">
                                         @if (current.Business == "vending")
                                         {
                                             <input class="vs-field vtg-input str-days" type="number" min="1" step="1" inputmode="numeric"
@@ -712,38 +714,38 @@
                                             }
                                         }
                                     </td>
-                                    <td class="vtg-meta">
+                                    <td class="vtg-meta nmb-state">
                                         @if (current.IsChanged)
                                         {
                                             <span class="vs-chip vs-chip-warn">Not saved</span>
                                         }
                                         else if (current.UpdatedByName is not null)
                                         {
-                                            @current.UpdatedByName<br />@Stamp(current.UpdatedAtUtc)
+                                            @current.UpdatedByName<br /><span class="nmb-only"> · </span>@Stamp(current.UpdatedAtUtc)
                                         }
                                     </td>
                                 </tr>
                             }
                             <tr class="vtg-total">
-                                <td>Total @title.ToLowerInvariant()</td>
-                                <td class="vs-num">@Percent(SumIncl(rows) is > 0 && SumIncl(targetRows) is > 0 and var all ? SumIncl(rows) / all * 100m : null)</td>
-                                <td class="vs-num">@Money(SumIncl(rows))</td>
-                                <td class="vs-num">@Money(SumExcl(rows))</td>
+                                <td class="nmb-title">Total @title.ToLowerInvariant()</td>
+                                <td class="vs-num nmb-kv str-share" data-label="Share">@Percent(SumIncl(rows) is > 0 && SumIncl(targetRows) is > 0 and var all ? SumIncl(rows) / all * 100m : null)</td>
+                                <td class="vs-num nmb-figure">@Money(SumIncl(rows))</td>
+                                <td class="vs-num nmb-kv" data-label="Before VAT">@Money(SumExcl(rows))</td>
                                 <td></td>
-                                <td class="vs-num">@Money(PerDayOf(rows))</td>
-                                <td class="vs-num">@(title == "Vending" && rows.Sum(row => row.Incl is > 0 ? row.Vendors ?? 0 : 0) is > 0 and var vendorTotal ? vendorTotal.ToString("N0", Invariant) : null)</td>
+                                <td class="vs-num nmb-kv" data-label="Daily target">@Money(PerDayOf(rows))</td>
+                                <td class="vs-num @(title == "Vending" ? "nmb-kv" : null)" data-label="Vendors">@(title == "Vending" && rows.Sum(row => row.Incl is > 0 ? row.Vendors ?? 0 : 0) is > 0 and var vendorTotal ? vendorTotal.ToString("N0", Invariant) : null)</td>
                                 <td></td>
                             </tr>
                         </tbody>
                     }
                     <tfoot>
                         <tr class="vtg-total">
-                            <td>Grand total</td>
+                            <td class="nmb-title">Grand total</td>
                             <td></td>
-                            <td class="vs-num">@Money(SumIncl(targetRows))</td>
-                            <td class="vs-num">@Money(SumExcl(targetRows))</td>
+                            <td class="vs-num nmb-figure">@Money(SumIncl(targetRows))</td>
+                            <td class="vs-num nmb-kv" data-label="Before VAT">@Money(SumExcl(targetRows))</td>
                             <td></td>
-                            <td class="vs-num">@Money(PerDayOf(targetRows))</td>
+                            <td class="vs-num nmb-kv" data-label="Daily target">@Money(PerDayOf(targetRows))</td>
                             <td></td>
                             <td></td>
                         </tr>
@@ -755,7 +757,9 @@
             var unitShops = shops.Where(row => row.Incl is > 0 || unitTargets.Keys.Any(key => key.Shop == row.Code)).ToList();
 
             <div class="vs-table-wrap">
-                <table class="vs-table vtg-table str-targets" id="str-units-targets">
+                @* The table's first heading, which goes with the headings on a phone. *@
+                <h3 class="str-group-title str-units-title nmb-only">@targets.ProductLine.Name · units</h3>
+                <table class="vs-table vtg-table str-targets str-units nmb-list nmb-figures" id="str-units-targets">
                     <thead>
                         <tr>
                             <th>@targets.ProductLine.Name · units</th>
@@ -777,7 +781,7 @@
                         {
                             var shopCode = shop.Code;
                             <tr data-outlet="@shopCode">
-                                <td>
+                                <td class="nmb-title">
                                     <div class="vs-primary">@shop.Label</div>
                                     <div class="vtg-meta">@shopCode</div>
                                 </td>
@@ -785,18 +789,18 @@
                                 {
                                     var itemCode = flavour.ItemCode;
                                     var changed = UnitsAt(shopCode, itemCode) != (savedUnits.TryGetValue((shopCode, itemCode), out var was) ? was : null);
-                                    <td class="vs-num @(changed ? "vtg-changed" : null)">
+                                    <td class="vs-num nmb-kv @(changed ? "vtg-changed" : null)" data-label="@flavour.Name">
                                         <input class="vs-field vtg-input str-days" type="number" min="0" step="1" inputmode="decimal"
                                                aria-label="@shop.Label @flavour.Name units for the month" placeholder="—"
                                                value="@(UnitsAt(shopCode, itemCode)?.ToString("0.##", Invariant))"
                                                @oninput="e => ReadUnits(shopCode, itemCode, e.Value?.ToString())" disabled="@targetsSaving" />
                                     </td>
                                 }
-                                <td class="vs-num">@(UnitsOfShop(shopCode)?.ToString("N0", Invariant) ?? "—")</td>
+                                <td class="vs-num nmb-figure">@(UnitsOfShop(shopCode)?.ToString("N0", Invariant) ?? "—")</td>
                             </tr>
                         }
                         <tr class="vtg-total">
-                            <td>
+                            <td class="nmb-title">
                                 Total shops
                                 @if (UnitsChanged)
                                 {
@@ -809,9 +813,9 @@
                             </td>
                             @foreach (var flavour in flavours)
                             {
-                                <td class="vs-num">@(UnitsOfItem(flavour.ItemCode)?.ToString("N0", Invariant) ?? "—")</td>
+                                <td class="vs-num nmb-kv" data-label="@flavour.Name">@(UnitsOfItem(flavour.ItemCode)?.ToString("N0", Invariant) ?? "—")</td>
                             }
-                            <td class="vs-num">@(Total(unitTargets.Values)?.ToString("N0", Invariant) ?? "—")</td>
+                            <td class="vs-num nmb-figure">@(Total(unitTargets.Values)?.ToString("N0", Invariant) ?? "—")</td>
                         </tr>
                     </tbody>
                 </table>
@@ -829,10 +833,12 @@
             </p>
 
             <div class="vs-actions vtg-actions">
-                <button type="button" class="vs-btn vs-btn-accent" id="str-save" @onclick="SaveTargetsAsync" disabled="@(targetsSaving || !TargetsDirty)">
-                    <i class="ph ph-floppy-disk" aria-hidden="true"></i>
-                    @(targetsSaving ? "Saving…" : $"Save {targetMonth.ToString("MMMM", Invariant)}")
-                </button>
+                <div class="nmb-actionbar">
+                    <button type="button" class="vs-btn vs-btn-accent nmb-cta" id="str-save"  @onclick="SaveTargetsAsync" disabled="@(targetsSaving || !TargetsDirty)">
+                        <i class="ph ph-floppy-disk" aria-hidden="true"></i>
+                        @(targetsSaving ? "Saving…" : $"Save {targetMonth.ToString("MMMM", Invariant)}")
+                    </button>
+                </div>
                 <button type="button" class="vs-btn" id="str-share-vendors" @onclick="ShareVendingByVendors" disabled="@(targetsSaving || targetsLoading)">
                     <i class="ph ph-users-three" aria-hidden="true"></i>
                     Share vending by vendors
@@ -933,10 +939,12 @@
                     </div>
 
                     <div class="vs-actions str-card-actions">
-                        <button type="button" class="vs-btn vs-btn-accent" id="str-save-emails" @onclick="SaveScheduleAsync" disabled="@(scheduleSaving || !ScheduleDirty)">
-                            <i class="ph ph-floppy-disk" aria-hidden="true"></i>
-                            @(scheduleSaving ? "Saving…" : "Save")
-                        </button>
+                        <div class="nmb-actionbar">
+                            <button type="button" class="vs-btn vs-btn-accent nmb-cta" id="str-save-emails" @onclick="SaveScheduleAsync" disabled="@(scheduleSaving || !ScheduleDirty)">
+                                <i class="ph ph-floppy-disk" aria-hidden="true"></i>
+                                @(scheduleSaving ? "Saving…" : "Save")
+                            </button>
+                        </div>
                     </div>
                 </section>
 
@@ -975,28 +983,28 @@
     /// <summary>One outlet on a day of a running month, or its business's total when <paramref name="total"/> names it.</summary>
     private RenderFragment DailyRow(SalesTrackerOutlet outlet, string? total) =>
         @<tr class="@(total is null ? null : "str-total")" data-outlet="@(total is null ? outlet.Code : null)">
-            <td>
+            <td class="nmb-title">
                 <div class="vs-primary">@(total ?? outlet.Label)</div>
                 <div class="str-sub">@OutletNote(outlet, total)</div>
             </td>
-            <td class="str-r">
+            <td class="str-r nmb-kv" data-label="@DayHeading(report!)">
                 <div>@Money(outlet.Day.Actual)</div>
                 @if (outlet.Day.Target is > 0)
                 {
                     <div class="str-sub">of @Money(outlet.Day.Target)</div>
                 }
             </td>
-            <td class="str-r">@Percentage(outlet.Day.AchievedPercent, DayPercent(outlet))</td>
-            <td class="str-r">
+            <td class="str-r nmb-kv" data-label="Of day target">@Percentage(outlet.Day.AchievedPercent, DayPercent(outlet))</td>
+            <td class="str-r nmb-figure">
                 <div>@Money(outlet.MonthToDate.Actual)</div>
                 @if (outlet.MonthToDate.Target is { } due)
                 {
                     <div class="str-sub">of @Money(due)</div>
                 }
             </td>
-            <td class="str-r str-quiet">@Signed(outlet.MonthToDate.Variance)</td>
-            <td class="str-r">@Percentage(outlet.MonthToDate.AchievedPercent)</td>
-            <td class="str-r">
+            <td class="str-r str-quiet nmb-kv" data-label="Variance">@Signed(outlet.MonthToDate.Variance)</td>
+            <td class="str-r nmb-kv" data-label="Of target to date">@Percentage(outlet.MonthToDate.AchievedPercent)</td>
+            <td class="str-r nmb-kv" data-label="Of month">
                 @if (outlet.MonthAchievedPercent is { } ofMonth)
                 {
                     <div>@Pct(ofMonth)</div>
@@ -1013,7 +1021,7 @@
                     <span class="str-none">—</span>
                 }
             </td>
-            <td class="str-r">
+            <td class="str-r nmb-kv" data-label="Needed / day">
                 @if (outlet.RequiredPerTradingDay is { } needed)
                 {
                     @Money(needed)
@@ -1032,17 +1040,17 @@
     /// <summary>One outlet over a month that has ended, or its business's total when <paramref name="total"/> names it.</summary>
     private RenderFragment FinalRow(SalesTrackerOutlet outlet, string? total) =>
         @<tr class="@(total is null ? null : "str-total")" data-outlet="@(total is null ? outlet.Code : null)">
-            <td>
+            <td class="nmb-title">
                 <div class="vs-primary">@(total ?? outlet.Label)</div>
                 <div class="str-sub">@OutletNote(outlet, total)</div>
             </td>
-            <td class="str-r str-quiet">@(outlet.ContributionPercent is { } share ? share.ToString("0.#", Invariant) + "%" : "—")</td>
-            <td class="str-r str-quiet">@Money(outlet.TargetInclVat)</td>
-            <td class="str-r">@Money(outlet.MonthToDate.Actual)</td>
-            <td class="str-r str-quiet">@Signed(outlet.MonthToDate.Variance)</td>
-            <td class="str-r">@Percentage(outlet.MonthAchievedPercent)</td>
-            <td class="str-r str-quiet">@Money(outlet.DailyTarget)</td>
-            <td class="str-r">@Money(PerTradingDay(outlet))</td>
+            <td class="str-r str-quiet nmb-kv" data-label="Share">@(outlet.ContributionPercent is { } share ? share.ToString("0.#", Invariant) + "%" : "—")</td>
+            <td class="str-r str-quiet nmb-kv" data-label="Target">@Money(outlet.TargetInclVat)</td>
+            <td class="str-r nmb-figure">@Money(outlet.MonthToDate.Actual)</td>
+            <td class="str-r str-quiet nmb-kv" data-label="Variance">@Signed(outlet.MonthToDate.Variance)</td>
+            <td class="str-r nmb-kv" data-label="Achieved">@Percentage(outlet.MonthAchievedPercent)</td>
+            <td class="str-r str-quiet nmb-kv" data-label="Daily target">@Money(outlet.DailyTarget)</td>
+            <td class="str-r nmb-kv" data-label="Per trading day">@Money(PerTradingDay(outlet))</td>
         </tr>;
 
     /// <summary>A percentage in its band's colour over a short bar, or <paramref name="none"/> without one.</summary>

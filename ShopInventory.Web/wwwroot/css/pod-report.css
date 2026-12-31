@@ -1245,3 +1245,250 @@
         flex: 1;
     }
 }
+
+/* A phone. The nmb- classes in nocturne-mobile.css lay the page out; this is what only
+   this report needs. */
+
+@media (max-width: 699.98px) {
+    .podr.nmb-page {
+        min-height: 0;
+        background: none;
+    }
+
+    .podr.nmb-page :is(.podr-kicker) {
+        display: none;
+    }
+
+    .podr.nmb-page .podr-hero h1 {
+        margin: 0;
+        font-size: 22px;
+    }
+
+    .podr.nmb-page .podr-head-meta {
+        flex: 1 1 100%;
+        justify-content: space-between;
+        width: auto;
+        margin: 0;
+    }
+
+    .podr.nmb-page .podr-stamp {
+        font-size: 13px;
+    }
+
+    .podr.nmb-page .podr-head-meta > .nmt {
+        margin-left: auto;
+    }
+
+    .podr.nmb-page .podr-head-meta .nmt-menu svg {
+        width: 18px;
+        height: 18px;
+    }
+
+    /* The search on a line of its own, under the dates and the filters. */
+    .podr.nmb-page .nfs-bar {
+        flex-wrap: wrap;
+    }
+
+    .podr.nmb-page .nfs-bar > .nfs-search {
+        order: 1;
+        flex: 1 1 100%;
+    }
+
+    .podr.nmb-page .nfs-body > .podr-panel {
+        overflow: visible;
+    }
+
+    .podr.nmb-page .podr-controls {
+        display: grid;
+        gap: 16px;
+        padding: 0;
+    }
+
+    .podr.nmb-page .podr-seg {
+        width: 100%;
+    }
+
+    .podr.nmb-page .podr-seg > .podr-seg-opt {
+        flex: 1;
+        height: 44px;
+        padding: 0 4px;
+        font-size: 14px;
+    }
+
+    .podr.nmb-page .podr-dates {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    }
+
+    .podr.nmb-page .podr-dates .ndf {
+        width: auto;
+        min-width: 0;
+    }
+
+    .podr.nmb-page .podr-dates > .ndf-open {
+        grid-column: 1 / -1;
+    }
+
+    .podr.nmb-page .podr-more {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+        padding: 0;
+        border: 0;
+    }
+
+    .podr.nmb-page .podr-label {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .podr.nmb-page .podr-unloaded {
+        padding: 28px 16px;
+    }
+
+    .podr.nmb-page .podr-unloaded p {
+        font-size: 14px;
+    }
+
+    /* ── The figures ── */
+
+    .podr.nmb-page .podr-figs > .podr-fig {
+        gap: 2px;
+    }
+
+    .podr.nmb-page .podr-figs > .podr-fig-lead {
+        grid-column: 1 / -1;
+        gap: 6px;
+    }
+
+    .podr.nmb-page .podr-fig-num {
+        font-size: 20px;
+    }
+
+    .podr.nmb-page .podr-fig-lead .podr-fig-num {
+        font-size: 28px;
+    }
+
+    .podr.nmb-page .podr-fig-of {
+        font-size: 13px;
+    }
+
+    .podr.nmb-page .podr-fig-label {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    /* ── The invoices ── */
+
+    .podr.nmb-page .podr-tabs {
+        padding: 10px 12px;
+    }
+
+    .podr.nmb-page .podr-tabs > .podr-tab {
+        padding: 0 12px;
+    }
+
+    .podr.nmb-page .podr-tab-n {
+        font-size: 12px;
+    }
+
+    .podr.nmb-page .podr-note {
+        padding: 12px 14px;
+        font-size: 13px;
+    }
+
+    .podr.nmb-page .podr-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 6px 12px;
+        padding: 12px 14px;
+    }
+
+    .podr.nmb-page .podr-row > .podr-cell:not(.podr-cell-invoice, .podr-amount) {
+        grid-column: 1;
+        justify-self: start;
+        max-width: 100%;
+    }
+
+    /* An invoice has one kind of proof or the other, and the kind it cannot have says nothing here. */
+    .podr.nmb-page .podr-row > .podr-cell:has(> .podr-state.is-na) {
+        display: none;
+    }
+
+    .podr.nmb-page .podr-row :is(.podr-strong, .podr-weak) {
+        overflow: visible;
+        white-space: normal;
+    }
+
+    .podr.nmb-page .podr-row .podr-strong {
+        font-size: 14px;
+    }
+
+    .podr.nmb-page .podr-row :is(.podr-docnum, .podr-amount > .podr-strong) {
+        font-size: 15px;
+        font-weight: 600;
+    }
+
+    .podr.nmb-page .podr-row .podr-amount > .podr-strong {
+        white-space: nowrap;
+    }
+
+    .podr.nmb-page .podr-row :is(.podr-weak, .podr-files) {
+        font-size: 13px;
+    }
+
+    .podr.nmb-page .podr-row :is(.podr-route, .podr-tag) {
+        font-size: 12px;
+    }
+
+    .podr.nmb-page .podr-row .podr-state {
+        font-size: 14px;
+    }
+
+    .podr.nmb-page .podr-row .podr-rl {
+        font-size: 12px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .podr.nmb-page .podr-row > .podr-actions {
+        grid-area: 2 / 2 / span 4 / auto;
+        align-self: end;
+    }
+
+    .podr.nmb-page .podr-row > .podr-actions > .podr-btn {
+        height: 44px;
+        padding: 0 14px;
+        border: 1px solid var(--noct-field-edge);
+    }
+
+    .podr.nmb-page .podr-foot {
+        padding: 12px 14px;
+        font-size: 13px;
+    }
+
+    .podr.nmb-page .podr-pages > :is(.podr-step, .podr-page) {
+        min-width: 40px;
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+    .podr.nmb-page .podr-figs > .podr-fig:last-child:nth-child(even) {
+        grid-column: 1 / -1;
+    }
+
+    .podr.nmb-page .podr-row > :is(.podr-cell-delivered, .podr-cell-product, .podr-cell-crate) {
+        flex-flow: row wrap;
+        align-items: baseline;
+        gap: 0 8px;
+    }
+
+    .podr.nmb-page .podr-cell-invoice > .podr-weak:nth-child(2) {
+        color: var(--noct-ink-2);
+        font-size: 14px;
+    }
+
+    .podr.nmb-page .podr-row > .podr-actions {
+        justify-self: end;
+    }
+}

@@ -140,6 +140,10 @@ public partial class ManagementSalesReport : IDisposable
     private string period = PeriodThirtyDays;
     private DateTime? fromDate = DateTime.Today.AddDays(-29);
     private DateTime? toDate = DateTime.Today;
+
+    /// <summary>Whether the filter sheet is up on a phone.</summary>
+    private bool filterSheetOpen;
+
     private string breakdown = ByPartner;
     private string itemOrder = ItemsTop;
     private string itemQuery = "";
@@ -475,6 +479,23 @@ public partial class ManagementSalesReport : IDisposable
 
     private string ComparedText =>
         result is null ? "" : $"vs {result.PreviousFromDate:dd MMM} – {result.PreviousToDate:dd MMM}";
+
+    /// <summary>The period on the button that opens the filters on a phone.</summary>
+    private string PeriodShown =>
+        fromDate is { } from && toDate is { } to ? VanReportPeriod.Describe(from, to) : "Choose a period";
+
+    /// <summary>What the sheet's button counts. The period is said on the button beside it.</summary>
+    private int FiltersSet => (string.IsNullOrEmpty(cardCode) ? 0 : 1) + (channel == "" ? 0 : 1);
+
+    /// <summary>The sheet's Clear: the thirty days the page opens on, every partner and every channel.</summary>
+    private Task ResetFiltersAsync()
+    {
+        cardCode = null;
+        channel = "";
+        period = PeriodThirtyDays;
+        (fromDate, toDate) = (DateTime.Today.AddDays(-29), DateTime.Today);
+        return LoadAsync();
+    }
 
     private string Money(decimal value) =>
         $"{Current?.Currency} {value.ToString("N2", CultureInfo.InvariantCulture)}".Trim();

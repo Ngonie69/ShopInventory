@@ -1485,3 +1485,159 @@
         grid-template-columns: 1fr;
     }
 }
+
+/* The conversion factors on a phone. The nmb- classes in nocturne-mobile.css lay the
+   page out; this is what only it needs. */
+
+@media (max-width: 699.98px) {
+    .vcx.nmb-page {
+        min-height: 0;
+        background: none;
+    }
+
+    .vcx.nmb-page :is(.vcx-kicker, .vcx-rule, .vcx-titles-row > i) {
+        display: none;
+    }
+
+    .vcx.nmb-page .vcx-title {
+        font-size: 22px;
+        letter-spacing: 0;
+    }
+
+    .vcx.nmb-page .vcx-tabs > .vcx-tab {
+        flex: none;
+        height: 44px;
+        font-size: 14px;
+        white-space: nowrap;
+    }
+
+    .vcx.nmb-page .vcx-filters {
+        display: grid;
+        gap: 12px;
+    }
+
+    .vcx.nmb-page .vcx-filters > .vcx-field {
+        width: auto !important;
+    }
+
+    .vcx.nmb-page .vcx-toolbar {
+        min-height: 0;
+        padding: 12px 14px;
+    }
+
+    .vcx.nmb-page .vcx-toolbar-title {
+        font-size: 16px;
+    }
+
+    .vcx.nmb-page :is(.vcx-toolbar-sub, .vcx-flag, .vcx-field-hint) {
+        font-size: 12px;
+    }
+
+    .vcx.nmb-page .vcx-table .vcx-item {
+        min-width: 0;
+    }
+
+    .vcx.nmb-page .vcx-table .vcx-item-code {
+        font-size: 13px;
+        font-weight: 400;
+    }
+
+    .vcx.nmb-page .vcx-table .nmb-kv .vcx-item-name {
+        font: inherit;
+    }
+
+    .vcx.nmb-page .vcx-table .nmb-kv .vcx-item-code {
+        font-size: 12px;
+    }
+
+    .vcx.nmb-page .vcx-table.nmb-figures {
+        --nmb-cols: 2;
+    }
+
+    .vcx.nmb-page .vcx-table .vcx-row-note {
+        order: 1;
+    }
+
+    .vcx.nmb-page .vcx-table .vcx-row-note:has(> .vcx-none) {
+        display: none;
+    }
+
+    .vcx.nmb-page .vcx-table .vcx-row-acts {
+        order: 2;
+        display: flex;
+        gap: 8px;
+        margin-top: 4px;
+    }
+
+    .vcx.nmb-page .vcx-row-acts > .vcx-btn {
+        flex: 1;
+        height: 44px;
+    }
+
+    .vcx .vcx-scrim.nmb-overlay {
+        align-items: flex-end;
+        padding: calc(var(--kf-topbar-h, 54px) + 12px) 0 0;
+    }
+
+    .vcx .nmb-overlay > .vcx-modal.nmb-dialog {
+        max-width: none !important;
+        max-height: 100%;
+        padding: 0;
+        border-radius: var(--vcx-r-lg) var(--vcx-r-lg) 0 0;
+    }
+
+    .vcx .nmb-overlay .vcx-modal-head {
+        padding: 6px 6px 6px 16px;
+        min-height: 56px;
+    }
+
+    .vcx .nmb-overlay .vcx-modal-title {
+        font-size: 18px;
+    }
+
+    .vcx .nmb-overlay .vcx-modal-body {
+        gap: 16px;
+        padding: 16px;
+        font-size: 15px;
+    }
+
+    .vcx .nmb-overlay .vcx-field > label {
+        font-size: 13px;
+    }
+
+    .vcx .nmb-overlay :is(.vcx-field-hint, .vcx-validation) {
+        font-size: 12px;
+    }
+
+    .vcx .nmb-overlay .vcx-modal-foot {
+        padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    }
+
+    .vcx .nmb-overlay .vcx-btn-ghost {
+        width: 44px;
+    }
+
+    .vcx.nmb-page .vcx-tabs.nmb-chips {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .vcx.nmb-page .vcx-tabs > .vcx-tab {
+        justify-content: center;
+        padding: 0 6px;
+        border: 1px solid var(--noct-field-edge);
+        white-space: nowrap;
+    }
+
+    .vcx.nmb-page table.vcx-table.nmb-list > tbody > tr > td.vcx-row-note:has(> .vcx-none) {
+        display: none;
+    }
+
+    .vcx .nmb-overlay .vcx-modal-body > .vcx-field {
+        flex: none;
+    }
+
+    .vcx.nmb-page .vcx-tabs > .vcx-tab > i {
+        display: none;
+    }
+}

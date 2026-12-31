@@ -52,6 +52,9 @@ public partial class DesktopSalesBusinessReview : IDisposable
     private string? currency;
     private bool isLoading;
     private bool isDownloading;
+
+    /// <summary>Whether the filter sheet is up on a phone.</summary>
+    private bool filterSheetOpen;
     private bool isDisposed;
     private string? error;
     private CancellationTokenSource loadCts = new();
@@ -217,6 +220,17 @@ public partial class DesktopSalesBusinessReview : IDisposable
     }
 
     private Task ReloadScopeAsync() => LoadAsync();
+
+    /// <summary>The period on the button that opens the fields on a phone.</summary>
+    private string PeriodShown =>
+        fromDate is { } from && toDate is { } to ? VanReportPeriod.Describe(from, to) : "Choose a period";
+
+    /// <summary>The sheet's Clear: last week, every shop, as the page opens.</summary>
+    private Task ResetFieldsAsync()
+    {
+        warehouse = "";
+        return SetPeriodAsync(PeriodLastWeek);
+    }
 
     private Task RefreshAsync() => LoadAsync();
 

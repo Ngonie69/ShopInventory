@@ -40,11 +40,11 @@
    sibling pages give — a font that failed to load leaves a control reading as
    nothing, and here the status marks are what make a chase list scannable. *@
 
-<div class="podr">
+<div class="podr nmb-page nmb-titled">
 
-    <header class="podr-head">
+    <header class="podr-head nmb-head">
         <div class="podr-head-inner">
-            <div class="podr-crumbs">
+            <div class="podr-crumbs nmb-wide">
                 <span>Reports</span>
                 <span aria-hidden="true">/</span>
                 <span aria-current="page">Proof of delivery</span>
@@ -54,76 +54,80 @@
                 {
                     <span class="podr-stamp">Run @runStamp?.ToString("dd MMM yyyy, HH:mm")</span>
                 }
-                <button type="button" class="podr-btn podr-btn-quiet"
-                        disabled="@(isExporting || report == null || BaseFilteredCount == 0)" @onclick="ExportToExcel">
-                    @if (isExporting)
-                    {
-                        <span class="podr-spin" aria-hidden="true"></span>
-                        <span>Exporting&#8230;</span>
-                    }
-                    else
-                    {
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                             stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M12 3v12"></path>
-                            <path d="M7.5 10.5L12 15l4.5-4.5"></path>
-                            <path d="M4 19h16"></path>
-                        </svg>
-                        <span>Export Excel</span>
-                    }
-                </button>
-                @* Its own download rather than a sheet on the workbook above: the
-                   credited invoices answer a different question, for a reader who is
-                   reviewing reversals rather than chasing uploads. *@
-                <button type="button" class="podr-btn podr-btn-quiet"
-                        disabled="@(isExportingCredited || report == null || FullyCreditedCount == 0)"
-                        title="@(report != null && FullyCreditedCount == 0 ? "Nothing in this window was fully credited" : null)"
-                        @onclick="ExportFullyCreditedToExcel">
-                    @if (isExportingCredited)
-                    {
-                        <span class="podr-spin" aria-hidden="true"></span>
-                        <span>Exporting&#8230;</span>
-                    }
-                    else
-                    {
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                             stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M12 3v12"></path>
-                            <path d="M7.5 10.5L12 15l4.5-4.5"></path>
-                            <path d="M4 19h16"></path>
-                        </svg>
-                        <span>Credited (@FullyCreditedCount)</span>
-                    }
-                </button>
-                <button type="button" class="podr-btn podr-btn-primary" disabled="@isLoading" @onclick="LoadReport">
-                    @if (isLoading)
-                    {
-                        <span class="podr-spin" aria-hidden="true"></span>
-                        <span>Running&#8230;</span>
-                    }
-                    else
-                    {
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                             stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M20 11a8 8 0 0 0-13.7-5.3L4 8"></path>
-                            <path d="M4 4v4h4"></path>
-                            <path d="M4 13a8 8 0 0 0 13.7 5.3L20 16"></path>
-                            <path d="M20 20v-4h-4"></path>
-                        </svg>
-                        <span>Run report</span>
-                    }
-                </button>
+                <NocturneMoreMenu Label="Downloads">
+                    <button type="button" class="podr-btn podr-btn-quiet"
+                            disabled="@(isExporting || report == null || BaseFilteredCount == 0)" @onclick="ExportToExcel">
+                        @if (isExporting)
+                        {
+                            <span class="podr-spin" aria-hidden="true"></span>
+                            <span>Exporting&#8230;</span>
+                        }
+                        else
+                        {
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                 stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M12 3v12"></path>
+                                <path d="M7.5 10.5L12 15l4.5-4.5"></path>
+                                <path d="M4 19h16"></path>
+                            </svg>
+                            <span>Export Excel</span>
+                        }
+                    </button>
+                    @* Its own download rather than a sheet on the workbook above: the
+                       credited invoices answer a different question, for a reader who is
+                       reviewing reversals rather than chasing uploads. *@
+                    <button type="button" class="podr-btn podr-btn-quiet"
+                            disabled="@(isExportingCredited || report == null || FullyCreditedCount == 0)"
+                            title="@(report != null && FullyCreditedCount == 0 ? "Nothing in this window was fully credited" : null)"
+                            @onclick="ExportFullyCreditedToExcel">
+                        @if (isExportingCredited)
+                        {
+                            <span class="podr-spin" aria-hidden="true"></span>
+                            <span>Exporting&#8230;</span>
+                        }
+                        else
+                        {
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                 stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M12 3v12"></path>
+                                <path d="M7.5 10.5L12 15l4.5-4.5"></path>
+                                <path d="M4 19h16"></path>
+                            </svg>
+                            <span>Credited (@FullyCreditedCount)</span>
+                        }
+                    </button>
+                </NocturneMoreMenu>
+                <div class="nmb-actionbar">
+                    <button type="button" class="podr-btn podr-btn-primary nmb-cta" disabled="@isLoading" @onclick="LoadReport">
+                        @if (isLoading)
+                        {
+                            <span class="podr-spin" aria-hidden="true"></span>
+                            <span>Running&#8230;</span>
+                        }
+                        else
+                        {
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                 stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M20 11a8 8 0 0 0-13.7-5.3L4 8"></path>
+                                <path d="M4 4v4h4"></path>
+                                <path d="M4 13a8 8 0 0 0 13.7 5.3L20 16"></path>
+                                <path d="M20 20v-4h-4"></path>
+                            </svg>
+                            <span>Run report</span>
+                        }
+                    </button>
+                </div>
             </div>
         </div>
     </header>
 
-    <div class="podr-body">
+    <div class="podr-body nmb-body">
 
-        <section class="podr-hero">
+        <section class="podr-hero nmb-name">
             <div>
                 <div class="podr-kicker">Proof of delivery</div>
                 <h1>Product and crate POD upload</h1>
-                <p>Which invoices have proof of delivery attached &#8212; and which are still open.</p>
+                <p class="nmb-wide">Which invoices have proof of delivery attached &#8212; and which are still open.</p>
             </div>
         </section>
 
@@ -139,103 +143,121 @@
             </div>
         }
 
-        <section class="podr-panel">
-            <div class="podr-controls">
-                <div class="podr-seg" role="group" aria-label="Reporting window">
-                    @foreach (var option in QuickRanges)
-                    {
-                        var value = option.Value;
-                        <button type="button" class="podr-seg-opt @(selectedQuickRange == value ? "is-on" : null)"
-                                aria-pressed="@(selectedQuickRange == value)" @onclick="() => SelectQuickRange(value)">
-                            @option.Label
-                        </button>
-                    }
-                    <button type="button" class="podr-seg-opt @(selectedQuickRange == "custom" ? "is-on" : null)"
-                            aria-pressed="@(selectedQuickRange == "custom")" @onclick="SelectCustomRange">
-                        Custom
-                    </button>
-                </div>
-
-                @* Not a <label>: NocturneDateField carries a button and a popup,
-                   which a label would swallow the clicks of. *@
-                <div class="podr-dates">
-                    <NocturneDateField Id="podr-from" @bind-Date="fromDate" @bind-Date:after="OnDateRangeChanged"
-                                       AriaLabel="From date" />
-                    <span class="podr-dates-arrow" aria-hidden="true">&#8594;</span>
-                    <NocturneDateField Id="podr-to" @bind-Date="toDate" @bind-Date:after="OnDateRangeChanged"
-                                       AriaLabel="To date" />
-                </div>
-
-                <label class="podr-search">
-                    <span class="visually-hidden">Search this report</span>
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
-                         stroke-linecap="round" aria-hidden="true">
-                        <circle cx="11" cy="11" r="7"></circle>
-                        <path d="M20 20l-3.5-3.5"></path>
-                    </svg>
-                    <input class="podr-input podr-input-search" type="search" autocomplete="off"
-                           placeholder="Invoice #, customer or card code" @bind="searchTerm" @bind:event="oninput"
-                           @bind:after="OnAdvancedFiltersChanged" />
-                </label>
-
-                <button type="button" class="podr-btn podr-btn-quiet" aria-expanded="@showMoreFilters"
-                        @onclick="() => showMoreFilters = !showMoreFilters">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
-                         stroke-linecap="round" aria-hidden="true">
-                        <path d="M4 7h16M7 12h10M10 17h4"></path>
-                    </svg>
-                    <span>@(showMoreFilters ? "Fewer filters" : "More filters")</span>
+        <NocturneFilterSheet Title="Period and filters" ApplyText="@(NeedsRun ? "Run report" : "Show invoices")" @bind-Open="filterSheetOpen"
+                             ActiveCount="FiltersSet" Busy="isLoading" OnApply="ApplyFiltersAsync" OnClear="ResetAdvancedFilters">
+            <Lead>
+                <button type="button" class="vrb-open" aria-haspopup="dialog" @onclick="() => filterSheetOpen = true">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14v14H5zM5 10h14M9 3.5V7M15 3.5V7"></path></svg>
+                    <span class="visually-hidden">Period: </span>@PeriodShown
                 </button>
-            </div>
-
-            @if (showMoreFilters)
-            {
-                <div class="podr-more">
-                    <label class="podr-field">
-                        <span class="podr-label">Delivery route</span>
-                        <NocturneSelect Class="nsel-block" Options="RouteFilterOptions"
-                                        @bind-Value="routeFilter" OnChanged="OnAdvancedFiltersChanged"
-                                        Caption="Filter by delivery route" AriaLabel="Filter by delivery route" />
-                    </label>
-                    <label class="podr-field">
-                        <span class="podr-label">Currency</span>
-                        <NocturneSelect Class="nsel-block" Options="CurrencyFilterOptions"
-                                        @bind-Value="currencyFilter" OnChanged="OnAdvancedFiltersChanged"
-                                        Caption="Filter by currency" AriaLabel="Filter by currency" />
-                    </label>
-                    <label class="podr-field">
-                        <span class="podr-label">Uploaded by</span>
-                        <NocturneSelect Class="nsel-block" Options="UploaderFilterOptions"
-                                        @bind-Value="uploadedByFilter" OnChanged="OnAdvancedFiltersChanged"
-                                        Caption="Filter by uploader" AriaLabel="Filter by uploader" />
-                    </label>
-                    <label class="podr-field">
-                        <span class="podr-label">Uploader role</span>
-                        <NocturneSelect Class="nsel-block" Options="UploaderRoleFilterOptions"
-                                        @bind-Value="uploaderRoleFilter" OnChanged="OnAdvancedFiltersChanged"
-                                        Caption="Filter by uploader role" AriaLabel="Filter by uploader role" />
-                    </label>
-                    <label class="podr-field">
-                        <span class="podr-label">Generated location</span>
-                        <NocturneSelect Class="nsel-block" Options="GeneratedLocationFilterOptions"
-                                        @bind-Value="generatedLocationFilter" OnChanged="OnAdvancedFiltersChanged"
-                                        Caption="Filter by generated location"
-                                        AriaLabel="Filter by generated location" />
-                    </label>
-                    <div class="podr-field">
-                        <span class="podr-label">Amount range</span>
-                        <div class="podr-pair">
-                            <input class="podr-input" type="number" min="0" step="0.01" placeholder="Min"
-                                   inputmode="decimal" aria-label="Minimum amount" @bind="minAmount"
-                                   @bind:after="OnAdvancedFiltersChanged" />
-                            <input class="podr-input" type="number" min="0" step="0.01" placeholder="Max"
-                                   inputmode="decimal" aria-label="Maximum amount" @bind="maxAmount"
-                                   @bind:after="OnAdvancedFiltersChanged" />
+                <label class="nfs-search">
+                    <span class="visually-hidden">Search this report</span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+                    <input class="nfs-search-input" type="search" autocomplete="off" placeholder="Invoice, customer or code"
+                           @bind="searchTerm" @bind:event="oninput" @bind:after="OnAdvancedFiltersChanged" />
+                </label>
+            </Lead>
+            <ChildContent>
+                <section class="podr-panel">
+                    <div class="podr-controls">
+                        <div class="podr-seg" role="group" aria-label="Reporting window">
+                            @foreach (var option in QuickRanges)
+                            {
+                                var value = option.Value;
+                                <button type="button" class="podr-seg-opt @(selectedQuickRange == value ? "is-on" : null)"
+                                        aria-pressed="@(selectedQuickRange == value)" @onclick="() => SelectQuickRange(value)">
+                                    @option.Label
+                                </button>
+                            }
+                            <button type="button" class="podr-seg-opt @(selectedQuickRange == "custom" ? "is-on" : null)"
+                                    aria-pressed="@(selectedQuickRange == "custom")" @onclick="SelectCustomRange">
+                                Custom
+                            </button>
                         </div>
+
+                        @* Not a <label>: NocturneDateField carries a button and a popup,
+                           which a label would swallow the clicks of. *@
+                        <div class="podr-dates">
+                            <NocturneDateField Id="podr-from" @bind-Date="fromDate" @bind-Date:after="OnDateRangeChanged"
+                                               AriaLabel="From date" />
+                            <span class="podr-dates-arrow" aria-hidden="true">&#8594;</span>
+                            <NocturneDateField Id="podr-to" @bind-Date="toDate" @bind-Date:after="OnDateRangeChanged"
+                                               AriaLabel="To date" />
+                        </div>
+
+                        <label class="podr-search nmb-wide">
+                            <span class="visually-hidden">Search this report</span>
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                                 stroke-linecap="round" aria-hidden="true">
+                                <circle cx="11" cy="11" r="7"></circle>
+                                <path d="M20 20l-3.5-3.5"></path>
+                            </svg>
+                            <input class="podr-input podr-input-search" type="search" autocomplete="off"
+                                   placeholder="Invoice #, customer or card code" @bind="searchTerm" @bind:event="oninput"
+                                   @bind:after="OnAdvancedFiltersChanged" />
+                        </label>
+
+                        <button type="button" class="podr-btn podr-btn-quiet nmb-wide" aria-expanded="@showMoreFilters"
+                                @onclick="() => showMoreFilters = !showMoreFilters">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                                 stroke-linecap="round" aria-hidden="true">
+                                <path d="M4 7h16M7 12h10M10 17h4"></path>
+                            </svg>
+                            <span>@(showMoreFilters ? "Fewer filters" : "More filters")</span>
+                        </button>
                     </div>
-                </div>
-            }
-        </section>
+
+                    @* Everything at once in the phone's sheet, which has no button to ask for more. *@
+                    @if (showMoreFilters || filterSheetOpen)
+                    {
+                        <div class="podr-more">
+                            <label class="podr-field">
+                                <span class="podr-label">Delivery route</span>
+                                <NocturneSelect Class="nsel-block" Options="RouteFilterOptions"
+                                                @bind-Value="routeFilter" OnChanged="OnAdvancedFiltersChanged"
+                                                Caption="Filter by delivery route" AriaLabel="Filter by delivery route" />
+                            </label>
+                            <label class="podr-field">
+                                <span class="podr-label">Currency</span>
+                                <NocturneSelect Class="nsel-block" Options="CurrencyFilterOptions"
+                                                @bind-Value="currencyFilter" OnChanged="OnAdvancedFiltersChanged"
+                                                Caption="Filter by currency" AriaLabel="Filter by currency" />
+                            </label>
+                            <label class="podr-field">
+                                <span class="podr-label">Uploaded by</span>
+                                <NocturneSelect Class="nsel-block" Options="UploaderFilterOptions"
+                                                @bind-Value="uploadedByFilter" OnChanged="OnAdvancedFiltersChanged"
+                                                Caption="Filter by uploader" AriaLabel="Filter by uploader" />
+                            </label>
+                            <label class="podr-field">
+                                <span class="podr-label">Uploader role</span>
+                                <NocturneSelect Class="nsel-block" Options="UploaderRoleFilterOptions"
+                                                @bind-Value="uploaderRoleFilter" OnChanged="OnAdvancedFiltersChanged"
+                                                Caption="Filter by uploader role" AriaLabel="Filter by uploader role" />
+                            </label>
+                            <label class="podr-field">
+                                <span class="podr-label">Generated location</span>
+                                <NocturneSelect Class="nsel-block" Options="GeneratedLocationFilterOptions"
+                                                @bind-Value="generatedLocationFilter" OnChanged="OnAdvancedFiltersChanged"
+                                                Caption="Filter by generated location"
+                                                AriaLabel="Filter by generated location" />
+                            </label>
+                            <div class="podr-field">
+                                <span class="podr-label">Amount range</span>
+                                <div class="podr-pair">
+                                    <input class="podr-input" type="number" min="0" step="0.01" placeholder="Min"
+                                           inputmode="decimal" aria-label="Minimum amount" @bind="minAmount"
+                                           @bind:after="OnAdvancedFiltersChanged" />
+                                    <input class="podr-input" type="number" min="0" step="0.01" placeholder="Max"
+                                           inputmode="decimal" aria-label="Maximum amount" @bind="maxAmount"
+                                           @bind:after="OnAdvancedFiltersChanged" />
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </section>
+            </ChildContent>
+        </NocturneFilterSheet>
 
         @if (isLoading)
         {
@@ -262,7 +284,7 @@
                     Pick a date range above and run the report to see which invoices are missing product or crate proof
                     of delivery.
                 </p>
-                <button type="button" class="podr-btn podr-btn-primary" @onclick="LoadReport">
+                <button type="button" class="podr-btn podr-btn-primary nmb-wide" @onclick="LoadReport">
                     Run report for @PresetLabel
                 </button>
             </section>
@@ -284,7 +306,7 @@
             var firstLink = Math.Max(1, pageNo - 2);
             var lastLink = Math.Min(totalPages, firstLink + 4);
 
-            <section class="podr-figs">
+            <section class="podr-figs nmb-stats">
                 <div class="podr-fig podr-fig-lead">
                     <div class="podr-fig-top">
                         <span class="podr-fig-num">@CompletePercentLabel</span>
@@ -336,7 +358,7 @@
             <section class="podr-panel">
                 @* A group of toggles rather than a tablist: they filter one list
                    in place, they do not switch between panels. *@
-                <div class="podr-tabs" role="group" aria-label="Filter by POD status">
+                <div class="podr-tabs nmb-chips" role="group" aria-label="Filter by POD status">
                     @foreach (var tab in Tabs)
                     {
                         var key = tab.Key;
@@ -346,7 +368,7 @@
                             <span class="podr-tab-n">@tab.Count</span>
                         </button>
                     }
-                    <div class="podr-tabs-meta">
+                    <div class="podr-tabs-meta nmb-wide">
                         <span class="podr-count">Showing @rows.Count of @BaseFilteredCount invoices</span>
                         <button type="button" class="podr-btn podr-btn-ghost" @onclick="ResetAdvancedFilters">
                             Clear filters
@@ -638,6 +660,33 @@
     private DateTime? fromDate = InclusiveRangeStart(DateTime.Today, DefaultQuickRangeDays);
     private DateTime? toDate = DateTime.Today;
     private string selectedQuickRange = DefaultQuickRangeDays.ToString();
+
+    /// <summary>The filters' sheet on a phone.</summary>
+    private bool filterSheetOpen;
+
+    /// <summary>The dates have moved since the report last ran, so its rows are for others.</summary>
+    private bool periodChanged;
+
+    /// <summary>
+    /// Whether the sheet's button has SAP to read. Every filter but the dates narrows what is
+    /// already here.
+    /// </summary>
+    private bool NeedsRun => report is null || periodChanged;
+
+    /// <summary>What the phone's Filters button counts: the filters in the sheet, not the dates or the search beside it.</summary>
+    private int FiltersSet =>
+        (routeFilter != "all" ? 1 : 0)
+        + (currencyFilter != "all" ? 1 : 0)
+        + (uploadedByFilter != "all" ? 1 : 0)
+        + (uploaderRoleFilter != "all" ? 1 : 0)
+        + (generatedLocationFilter != "all" ? 1 : 0)
+        + (minAmount.HasValue || maxAmount.HasValue ? 1 : 0);
+
+    private string PeriodShown => fromDate is { } from && toDate is { } to
+        ? VanReportPeriod.Describe(from, to)
+        : "Choose the dates";
+
+    private Task ApplyFiltersAsync() => NeedsRun ? LoadReport() : Task.CompletedTask;
     private DateTime? runStamp;
     private string activeTab = "all";
     private string sortKey = "date";
@@ -1070,6 +1119,7 @@
         isLoading = true;
         errorMessage = null;
         report = null;
+        periodChanged = false;
         currentPage = 1;
 
         // Re-read on every run rather than once per circuit, so a reassignment
@@ -1196,6 +1246,7 @@
             var today = DateTime.Today;
             fromDate = InclusiveRangeStart(today, days);
             toDate = today;
+            periodChanged = true;
             currentPage = 1;
         }
     }
@@ -1206,6 +1257,7 @@
     private void OnDateRangeChanged()
     {
         selectedQuickRange = "custom";
+        periodChanged = true;
         currentPage = 1;
     }
 

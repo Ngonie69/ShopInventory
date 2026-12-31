@@ -2,7 +2,7 @@
 @using static ShopInventory.Web.Features.Reports.Queries.GetReportsOverview.ReportsHubFormat
 
 @* The hub's styles are wwwroot/css/reports-hub.css, under `rhb-`. *@
-<div class="rhb">
+<div class="rhb nmb-page">
 <div class="rhb-wrap">
 
     <header class="rhb-head">
@@ -15,9 +15,11 @@
             <a class="rhb-btn" href="#rhb-all">
                 <i class="ph ph-list-bullets" aria-hidden="true"></i>All reports
             </a>
-            <button type="button" class="rhb-btn rhb-btn-primary" @onclick="ExportAsync" disabled="@(!CanExport)">
-                <i class="ph @(exporting ? "ph-spinner rhb-spin" : "ph-download-simple")" aria-hidden="true"></i>Export to Excel
-            </button>
+            <div class="nmb-actionbar">
+                <button type="button" class="rhb-btn rhb-btn-primary nmb-cta" @onclick="ExportAsync" disabled="@(!CanExport)">
+                    <i class="ph @(exporting ? "ph-spinner rhb-spin" : "ph-download-simple")" aria-hidden="true"></i>Export to Excel
+                </button>
+            </div>
         </div>
     </header>
 
@@ -27,7 +29,7 @@
     }
 
     <section class="rhb-period" aria-label="Period">
-        <div class="rhb-presets">
+        <div class="rhb-presets nmb-chips">
             @foreach (var (preset, label) in Presets)
             {
                 var on = IsPresetOn(preset);
@@ -64,7 +66,7 @@
     }
 
     @* ── Headline figures ───────────────────────────────────────── *@
-    <section class="rhb-kpis" aria-label="Headline figures" aria-busy="@(headlineLoading ? "true" : "false")">
+    <section class="rhb-kpis nmb-stats" aria-label="Headline figures" aria-busy="@(headlineLoading ? "true" : "false")">
         @if (headline is null && headlineLoading)
         {
             @for (var i = 0; i < 4; i++)
@@ -226,7 +228,7 @@
                 else
                 {
                     <div class="rhb-table-wrap">
-                        <table class="rhb-table">
+                        <table class="rhb-table nmb-list nmb-figures">
                             <thead>
                                 <tr><th scope="col">Customer</th><th scope="col" class="num">Sales</th><th scope="col" class="num">Margin</th><th scope="col" class="num">Balance</th></tr>
                             </thead>
@@ -234,10 +236,10 @@
                                 @foreach (var c in customers.TopCustomers.OrderBy(c => c.Rank).Take(5))
                                 {
                                     <tr>
-                                        <td><span class="rhb-cell-main">@c.CardName</span><span class="rhb-cell-sub">@c.CardCode · @Count(c.InvoiceCount) @Plural(c.InvoiceCount, "invoice", "invoices")</span></td>
-                                        <td class="num rhb-strong">@Usd(c.TotalPurchasesUSD)</td>
-                                        <td class="num">@Margin(c.GrossMarginPercent)</td>
-                                        <td class="num @(c.OutstandingBalanceUSD > 0 ? null : "rhb-muted")">@(c.OutstandingBalanceUSD > 0 ? Usd(c.OutstandingBalanceUSD) : "Nothing")</td>
+                                        <td class="nmb-title"><span class="rhb-cell-main">@c.CardName</span><span class="rhb-cell-sub">@c.CardCode · @Count(c.InvoiceCount) @Plural(c.InvoiceCount, "invoice", "invoices")</span></td>
+                                        <td class="num rhb-strong nmb-figure">@Usd(c.TotalPurchasesUSD)</td>
+                                        <td class="num nmb-kv" data-label="Margin">@Margin(c.GrossMarginPercent)</td>
+                                        <td class="num @(c.OutstandingBalanceUSD > 0 ? null : "rhb-muted") nmb-kv" data-label="Balance">@(c.OutstandingBalanceUSD > 0 ? Usd(c.OutstandingBalanceUSD) : "Nothing")</td>
                                     </tr>
                                 }
                             </tbody>
@@ -267,7 +269,7 @@
                 {
                     var topMargin = products.TopProducts.Max(p => p.GrossMarginPercent ?? 0m);
                     <div class="rhb-table-wrap">
-                        <table class="rhb-table">
+                        <table class="rhb-table nmb-list nmb-figures">
                             <thead>
                                 <tr><th scope="col">Product</th><th scope="col" class="num">Units</th><th scope="col" class="num">Sales</th><th scope="col" class="num rhb-col-margin">Margin</th></tr>
                             </thead>
@@ -275,10 +277,10 @@
                                 @foreach (var p in products.TopProducts.OrderBy(p => p.Rank).Take(5))
                                 {
                                     <tr>
-                                        <td><span class="rhb-cell-main">@p.ItemName</span><span class="rhb-cell-sub">@p.ItemCode</span></td>
-                                        <td class="num">@Count(p.TotalQuantitySold)</td>
-                                        <td class="num rhb-strong">@Usd(p.TotalRevenueUSD)</td>
-                                        <td class="num">
+                                        <td class="nmb-title"><span class="rhb-cell-main">@p.ItemName</span><span class="rhb-cell-sub">@p.ItemCode</span></td>
+                                        <td class="num nmb-kv" data-label="Units">@Count(p.TotalQuantitySold)</td>
+                                        <td class="num rhb-strong nmb-figure">@Usd(p.TotalRevenueUSD)</td>
+                                        <td class="num nmb-kv" data-label="Margin">
                                             <span class="rhb-margin">
                                                 @if (p.GrossMarginPercent is { } m && topMargin > 0)
                                                 {

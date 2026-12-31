@@ -283,3 +283,224 @@
 .ops-msr .ops-msr-bar[style*="width:0%"] {
     min-width: 0;
 }
+
+/* ── On a phone ─────────────────────────────────────────────────────────
+   The tables are nmb-list, the filters a NocturneFilterSheet and Export the
+   pinned action, all from nocturne-mobile.css. What is left is this page's own:
+   the figures two abreast, the health tiles, and the item drawer full screen. */
+@media (max-width: 699.98px) {
+    .ops-msr .ops-msr-compared.nmb-only {
+        display: block;
+        margin: -4px 0 0;
+        color: var(--ops-mute-2);
+        font-size: 13px;
+    }
+
+    .ops-msr.nmb-page .ops-label {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .ops-msr.nmb-page .ops-ds-filters {
+        padding: 0;
+        border: 0;
+        background: none;
+    }
+
+    .ops-msr.nmb-page .ops-ds-dates {
+        display: grid;
+        gap: 12px;
+        width: 100%;
+    }
+
+    /* The takings across the top, then two to a row. */
+    .ops-msr.nmb-page .ops-msr-figures.ops-msr-figures {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .ops-msr.nmb-page .ops-msr-figures > .ops-figure {
+        padding: 12px 14px;
+    }
+
+    .ops-msr.nmb-page .ops-msr-figures > .ops-figure:first-child {
+        grid-column: 1 / -1;
+    }
+
+    .ops-msr.nmb-page .ops-msr-figures .ops-figure-head {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .ops-msr.nmb-page .ops-msr-figures .ops-figure-rule {
+        display: none;
+    }
+
+    .ops-msr.nmb-page .ops-msr-figures .ops-figure-num {
+        margin-top: 2px;
+        font-size: 18px;
+        font-weight: 600;
+        letter-spacing: 0;
+        white-space: nowrap;
+    }
+
+    .ops-msr.nmb-page .ops-msr-figures > .ops-figure:first-child .ops-figure-num {
+        font-size: 28px;
+    }
+
+    .ops-msr.nmb-page .ops-msr-figures .ops-figure-sub {
+        margin-top: 4px;
+        font-size: 12px;
+        line-height: 1.5;
+    }
+
+    .ops-msr.nmb-page .ops-msr-change {
+        font-size: 12px;
+    }
+
+    .ops-msr.nmb-page .ops-sub {
+        font-size: 12px;
+    }
+
+    .ops-msr.nmb-page .ops-code {
+        font-size: 13px;
+    }
+
+    .ops-msr.nmb-page .ops-ds-card-head {
+        flex-wrap: wrap;
+        row-gap: 8px;
+    }
+
+    .ops-msr.nmb-page .ops-ds-card-label {
+        font-size: 16px;
+        font-weight: 600;
+        color: var(--ops-ink);
+    }
+
+    .ops-msr.nmb-page .ops-ds-aside {
+        display: flex;
+        flex-wrap: wrap;
+    }
+
+    /* Seven ways to break a period down do not fit abreast: the row scrolls. */
+    .ops-msr.nmb-page .ops-ds-seg.nmb-chips {
+        flex: 1 1 100%;
+        gap: 0;
+        margin: 0;
+    }
+
+    .ops-msr.nmb-page .ops-ds-seg.nmb-chips > .ops-ds-seg-opt.ops-ds-seg-opt {
+        flex: 1 0 auto;
+        padding: 0 14px;
+        white-space: nowrap;
+    }
+
+    .ops-msr.nmb-page .ops-msr-search {
+        flex: 1 1 100%;
+        height: 44px;
+        font-size: 16px;
+    }
+
+    .ops-msr.nmb-page .ops-msr-health {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+    }
+
+    .ops-msr.nmb-page .ops-msr-health-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .ops-msr.nmb-page .ops-msr-stat {
+        align-content: start;
+    }
+
+    .ops-msr.nmb-page .ops-msr-stat small {
+        font-size: 12px;
+    }
+
+    .ops-msr.nmb-page .ops-dsa-table.nmb-list.nmb-list > tbody > tr {
+        padding-right: 0;
+        padding-left: 0;
+    }
+
+    /* The bar beside a share says what the figures over it already do. */
+    .ops-msr.nmb-page .nmb-list .ops-dsa-share {
+        display: none;
+    }
+
+    .ops-msr.nmb-page .nmb-list .ops-msr-cell {
+        background: none;
+    }
+
+    .ops-msr.nmb-page .ops-msr-matrix.nmb-figures {
+        --nmb-cols: 2;
+    }
+
+    .ops-msr.nmb-page .nmb-title > .ops-sub {
+        color: var(--ops-ink-2);
+        font-size: 14px;
+        font-weight: 500;
+    }
+
+    /* Under the app bar, which nothing on the page can cover. */
+    .ops-msr-overlay {
+        inset: var(--kf-topbar-h, 54px) 0 0;
+    }
+
+    .ops-msr-overlay > .ops-msr-drawer.ops.nmb-page {
+        width: 100%;
+        gap: 12px;
+        padding: 0 16px 24px;
+    }
+
+    .ops-msr-overlay .ops-msr-drawer-head {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        align-items: center;
+        margin: 0 -16px;
+        padding: 8px 6px 8px 16px;
+        border-bottom: 1px solid var(--ops-divider);
+        background: var(--ops-bg);
+    }
+
+    .ops-msr-overlay .ops-msr-drawer-head .ops-kicker {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .ops-msr-overlay .ops-msr-drawer-head h2 {
+        font-size: 17px;
+        line-height: 1.35;
+    }
+
+    .ops-msr-overlay .ops-msr-drawer .ops-ds-card {
+        flex: none;
+    }
+
+    .ops-msr.nmb-page .ops-kicker {
+        display: none;
+    }
+
+    .ops-msr.nmb-page .ops-dsa-key {
+        font-size: 12px;
+    }
+
+    /* Five periods, three to a row. */
+    .ops-msr.nmb-page .nfs-body .ops-ds-seg:has(> :nth-child(5)) {
+        display: grid;
+        height: auto;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .ops-msr.nmb-page .nfs-body .ops-ds-seg:has(> :nth-child(5)) > .ops-ds-seg-opt.ops-ds-seg-opt {
+        min-height: 44px;
+    }
+
+    .ops-msr.nmb-page .nfs-body .ops-ds-seg > :nth-child(n + 4) {
+        border-top: 1px solid var(--noct-divider);
+    }
+}

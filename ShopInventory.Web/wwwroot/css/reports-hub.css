@@ -1158,3 +1158,539 @@
 .rpt-back-link:hover {
     text-decoration: underline;
 }
+
+/* ── The hub on a phone ─────────────────────────────────────────────────
+   The presets are a row that scrolls, Export the pinned action and the two
+   tables nmb-list, all from nocturne-mobile.css. */
+@media (max-width: 699.98px) {
+    html body .kf-container > .rhb.nmb-page.nmb-page {
+        padding-bottom: 84px !important;
+    }
+
+    .rhb.nmb-page .rhb-wrap {
+        gap: 12px;
+    }
+
+    .rhb.nmb-page .rhb-head {
+        align-items: center;
+        flex-wrap: nowrap;
+        gap: 10px;
+    }
+
+    .rhb.nmb-page .rhb-kicker {
+        display: none;
+    }
+
+    .rhb.nmb-page .rhb-title {
+        font-size: 22px;
+        line-height: 1.25;
+    }
+
+    .rhb.nmb-page .rhb-sub {
+        font-size: 13px;
+    }
+
+    .rhb.nmb-page .rhb-head-actions {
+        flex: none;
+    }
+
+    .rhb.nmb-page .rhb-head-actions > .rhb-btn {
+        padding: 0 12px;
+        white-space: nowrap;
+    }
+
+    .rhb.nmb-page .rhb-period {
+        gap: 6px;
+        padding: 0;
+        border: 0;
+        background: none;
+    }
+
+    .rhb.nmb-page .rhb-presets > .rhb-chip:not(.is-on) {
+        border-color: var(--noct-field-edge);
+        background: var(--rhb-surface);
+    }
+
+    .rhb.nmb-page .rhb-period-range {
+        flex-flow: row wrap;
+        gap: 0 8px;
+        padding: 0;
+        font-size: 13px;
+    }
+
+    .rhb.nmb-page .rhb-custom {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 10px 0 0;
+    }
+
+    .rhb.nmb-page .rhb-custom-field {
+        width: 100%;
+    }
+
+    .rhb.nmb-page .rhb-kpi {
+        gap: 4px;
+    }
+
+    .rhb.nmb-page .rhb-kpi-label {
+        align-items: flex-start;
+        font-size: 13px;
+    }
+
+    .rhb.nmb-page .rhb-kpi-label i {
+        margin-top: 3px;
+    }
+
+    .rhb.nmb-page .rhb-kpi-value {
+        font-family: inherit;
+        font-size: 19px;
+        letter-spacing: 0;
+        line-height: 1.3;
+        overflow-wrap: normal;
+    }
+
+    .rhb.nmb-page :is(.rhb-kpi-secondary, .rhb-kpi-foot) {
+        margin-top: 0;
+        font-size: 12px;
+    }
+
+    .rhb.nmb-page .rhb-kpi-foot {
+        margin-top: auto;
+        padding-top: 6px;
+    }
+
+    .rhb.nmb-page .rhb-kpi-change {
+        gap: 2px 6px;
+    }
+
+    .rhb.nmb-page .rhb-kpi-skel {
+        min-height: 120px;
+    }
+
+    .rhb.nmb-page .rhb-kpis > .rhb-kpi-missing {
+        grid-column: 1 / -1;
+    }
+
+    .rhb.nmb-page .rhb-card:not(.rhb-kpi) {
+        padding: 14px;
+    }
+
+    .rhb.nmb-page .rhb-card-link {
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+    .rhb.nmb-page :is(.rhb-row, .rhb-grid) {
+        gap: 12px;
+    }
+
+    .rhb.nmb-page :is(.rhb-trend, .rhb-attn) {
+        flex: 1 1 100%;
+    }
+
+    .rhb.nmb-page :is(.rhb-axis, .rhb-ticks, .rhb-attn-sev, .rhb-dir-group-title) {
+        font-size: 12px;
+        letter-spacing: 0;
+    }
+
+    .rhb.nmb-page :is(.rhb-attn-sev, .rhb-dir-group-title) {
+        text-transform: none;
+    }
+
+    .rhb.nmb-page .rhb-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .rhb.nmb-page .rhb-table-wrap {
+        margin: 0 -14px -14px;
+    }
+
+    .rhb.nmb-page .rhb-cell-sub {
+        font-size: 12px;
+        font-weight: 400;
+    }
+
+    .rhb.nmb-page .rhb-margin {
+        justify-content: flex-start;
+    }
+
+    .rhb.nmb-page .rhb-dir-title {
+        font-size: 16px;
+    }
+
+    .rhb.nmb-page .rhb-dir-desc {
+        font-size: 13px;
+    }
+}
+
+/* ── One full report on a phone ─────────────────────────────────────────
+   A dropdown names the report, the period is a sheet, the tiles stand two
+   abreast and every table is nmb-list. The inline colours in the markup are
+   for a white desktop card, so the figures take the theme's ink here and only
+   a profit or a loss keeps a tone. */
+@media (max-width: 699.98px) {
+    html body .kf-container > .rpt.nmb-page.nmb-page {
+        padding-bottom: 84px !important;
+        color: var(--noct-ink);
+    }
+
+    .rpt.nmb-page > .d-flex:first-child {
+        margin-bottom: 10px !important;
+    }
+
+    .rpt.nmb-page .rpt-back-link {
+        min-height: 32px;
+        margin: 0;
+        font-size: 14px;
+    }
+
+    .rpt.nmb-page .rpt-name {
+        margin: 0 !important;
+        color: var(--noct-ink) !important;
+        font-size: 22px;
+        font-weight: 600 !important;
+        line-height: 1.3;
+    }
+
+    .rpt.nmb-page .rpt-name > i {
+        display: none;
+    }
+
+    .rpt.nmb-page .rpt-pick {
+        width: 100%;
+        margin-bottom: 8px;
+    }
+
+    .rpt.nmb-page .rpt-pick .nsel-btn {
+        width: 100%;
+        font-weight: 600;
+    }
+
+    .rpt.nmb-page .nfs {
+        margin-bottom: 14px;
+    }
+
+    .rpt.nmb-page .nfs-body > .rpt-period {
+        display: block;
+        margin: 0 !important;
+        border-radius: 0 !important;
+    }
+
+    .rpt.nmb-page .rpt-period > .card-body {
+        padding: 0 !important;
+    }
+
+    .rpt.nmb-page .rpt-period .row {
+        display: grid;
+        gap: 16px;
+        margin: 0;
+    }
+
+    .rpt.nmb-page .rpt-period .row > * {
+        width: auto;
+        margin: 0;
+        padding: 0;
+    }
+
+    .rpt.nmb-page .rpt-period .form-label {
+        color: var(--noct-ink-2) !important;
+        font-size: 13px;
+        font-weight: 500 !important;
+        letter-spacing: 0;
+        text-transform: none !important;
+    }
+
+    /* The report itself: no card round the cards. */
+    .rpt.nmb-page .rpt-report {
+        margin: 0 !important;
+        overflow: visible !important;
+        border-radius: 0 !important;
+        background: none;
+        box-shadow: none !important;
+    }
+
+    .rpt.nmb-page .rpt-report > .card-body {
+        padding: 0 !important;
+    }
+
+    .rpt.nmb-page :is(.rpt-tiles, .rpt-minis) {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        margin: 0 0 14px !important;
+    }
+
+    .rpt.nmb-page :is(.rpt-tiles, .rpt-minis, .rpt-moneys) > * {
+        width: auto;
+        margin: 0;
+        padding: 0;
+    }
+
+    .rpt.nmb-page .rpt-moneys {
+        display: grid;
+        gap: 8px;
+        margin: 0 0 14px !important;
+    }
+
+    /* The first of an odd number takes the line to itself. */
+    .rpt.nmb-page .rpt-tiles > :first-child:nth-last-child(odd) {
+        grid-column: 1 / -1;
+    }
+
+    .rpt.nmb-page .rpt-tiles > * > *,
+    .rpt.nmb-page .rpt-moneys .card {
+        height: 100%;
+        padding: 10px 14px !important;
+        border: 1px solid var(--noct-divider) !important;
+        border-radius: var(--noct-r-md) !important;
+        background: var(--noct-surface) !important;
+    }
+
+    .rpt.nmb-page .rpt-moneys .card-body {
+        padding: 0;
+    }
+
+    .rpt.nmb-page .rpt-tiles p {
+        margin: 0 !important;
+        color: var(--noct-mute-2) !important;
+        font-size: 12px;
+        font-weight: 500 !important;
+        line-height: 1.4;
+    }
+
+    .rpt.nmb-page .rpt-tiles h3 {
+        font-size: 18px;
+        font-weight: 600 !important;
+        line-height: 1.35;
+    }
+
+    .rpt.nmb-page .rpt-tiles h3:not(.gpx-value),
+    .rpt.nmb-page .rpt-minis .fw-bold {
+        color: var(--noct-ink) !important;
+    }
+
+    .rpt.nmb-page .rpt-tiles small {
+        display: block;
+        margin-top: 2px;
+        font-size: 12px;
+        line-height: 1.4;
+    }
+
+    .rpt.nmb-page .rpt-minis {
+        gap: 0 14px;
+    }
+
+    .rpt.nmb-page .rpt-minis > * > * {
+        height: 100%;
+        padding: 7px 0 !important;
+        border-bottom: 1px solid var(--noct-rule);
+        border-radius: 0 !important;
+        background: none !important;
+        text-align: left !important;
+    }
+
+    .rpt.nmb-page .rpt-minis .fw-bold {
+        font-size: 15px;
+        font-weight: 600 !important;
+    }
+
+    .rpt.nmb-page .rpt-minis small {
+        font-size: 12px;
+    }
+
+    .rpt.nmb-page :is(p, span, small, label).text-muted {
+        color: var(--noct-mute-2) !important;
+    }
+
+    .rpt.nmb-page h6 {
+        margin-bottom: 8px !important;
+        color: var(--noct-ink) !important;
+        font-size: 16px;
+        font-weight: 600 !important;
+        letter-spacing: 0;
+        text-transform: none !important;
+    }
+
+    .rpt.nmb-page h6 > i {
+        display: none;
+    }
+
+    /* Boxes that scroll inside the page on a desktop run to their full length. */
+    .rpt.nmb-page :is(.table-responsive, .rpt-scroll) {
+        max-height: none !important;
+        margin-bottom: 18px;
+        overflow: hidden !important;
+        border: 1px solid var(--noct-divider);
+        border-radius: var(--noct-r-md);
+        background: var(--noct-surface);
+    }
+
+    .rpt.nmb-page .row.g-4 {
+        margin: 0;
+    }
+
+    .rpt.nmb-page .row.g-4 > * {
+        margin: 0 0 14px;
+        padding: 0;
+    }
+
+    .rpt.nmb-page table.nmb-list.nmb-list > :is(tbody, tfoot) {
+        padding: 0;
+    }
+
+    .rpt.nmb-page table.nmb-list.nmb-list > :is(tbody, tfoot) > tr {
+        margin: 0;
+        padding: 12px 14px;
+        overflow: visible;
+        border: 0;
+        border-bottom: 1px solid var(--noct-rule);
+        border-radius: 0;
+        background: none !important;
+        box-shadow: none;
+    }
+
+    .rpt.nmb-page table.nmb-list.nmb-list > tbody:last-child > tr:last-child,
+    .rpt.nmb-page table.nmb-list.nmb-list > tfoot > tr:last-child {
+        border-bottom: 0;
+    }
+
+    .rpt.nmb-page table.nmb-list.nmb-list > tfoot {
+        border-top: 1px solid var(--noct-divider);
+        background: var(--noct-hover);
+    }
+
+    /* `!important` answers the card layout these tables fall back to between a
+       phone and a desktop, and the colours written into the cells. */
+    .rpt.nmb-page table.nmb-list.nmb-list > :is(tbody, tfoot) > tr > td {
+        padding: 0 !important;
+        border: 0 !important;
+        background: none !important;
+        box-shadow: none !important;
+        color: var(--noct-ink-2) !important;
+    }
+
+    .rpt.nmb-page table.nmb-list.nmb-list > :is(tbody, tfoot) > tr > :is(.nmb-title, .nmb-figure) {
+        color: var(--noct-ink) !important;
+        font-size: 15px !important;
+    }
+
+    .rpt.nmb-page table.nmb-list.nmb-list > :is(tbody, tfoot) > tr > .nmb-kv {
+        text-align: left !important;
+        font-size: 14px !important;
+        font-weight: 400 !important;
+    }
+
+    .rpt.nmb-page .rpt-days.nmb-figures {
+        --nmb-cols: 2;
+    }
+
+    .rpt.nmb-page table.nmb-list.nmb-list > :is(tbody, tfoot) > tr > .nmb-figure {
+        text-align: right !important;
+    }
+
+    .rpt.nmb-page table.nmb-list.nmb-list > :is(tbody, tfoot) > tr > :not(.nmb-kv)::before {
+        content: none;
+    }
+
+    .rpt.nmb-page table.nmb-list.nmb-list > :is(tbody, tfoot) > tr > .nmb-kv::before {
+        margin: 0;
+        color: var(--noct-mute-3);
+        font-weight: 400;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .rpt.nmb-page .nmb-list .nmb-title .fw-semibold {
+        font-weight: 600;
+    }
+
+    .rpt.nmb-page .nmb-list .nmb-title small {
+        font-family: inherit !important;
+        font-size: 12px;
+        font-weight: 400;
+    }
+
+    /* A count in a pill is a tap that does nothing; a state in one is a state. */
+    .rpt.nmb-page .nmb-list .nmb-kv > .badge {
+        padding: 0;
+        border-radius: 0;
+        background: none !important;
+        color: inherit !important;
+        font: inherit;
+    }
+
+    .rpt.nmb-page .nmb-list .nmb-state > .badge {
+        font-size: 12px;
+    }
+
+    .rpt.nmb-page .nmb-list .nmb-kv .progress {
+        display: none;
+    }
+
+    .rpt.nmb-page .nmb-list .nmb-kv > .d-flex {
+        justify-content: flex-start !important;
+    }
+
+    .rpt.nmb-page .nmb-list .nmb-kv > .d-flex > span {
+        color: inherit !important;
+        font: inherit;
+    }
+
+    .rpt.nmb-page .nmb-list :is(.gpx-value, .gpx-none) {
+        font-size: 14px;
+    }
+
+    .rpt.nmb-page .nmb-list .gpx-sub {
+        display: none;
+    }
+
+    .rpt.nmb-page .gpx-note {
+        font-size: 13px;
+    }
+
+    /* Excel opens a menu of what is loaded; PDF is the report on screen. */
+    .rpt.nmb-page .nmb-actionbar .mud-menu {
+        display: block;
+    }
+
+    .rpt.nmb-page .nmb-actionbar button {
+        width: 100%;
+        height: 48px;
+        font-size: 15px;
+        text-transform: none;
+    }
+
+    .rpt.nmb-page .nmb-actionbar .mud-menu button {
+        border-color: var(--noct-field-edge);
+        color: var(--noct-ink-2);
+    }
+
+    /* The periods, all six in sight. */
+    .rhb.nmb-page .rhb-presets.nmb-chips {
+        display: grid;
+        flex: 1 1 100%;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .rhb.nmb-page .rhb-presets > .rhb-chip {
+        padding: 0 4px;
+    }
+
+    .rpt.nmb-page .rpt-back-link {
+        min-height: 44px;
+        margin: 0;
+    }
+
+    .rpt.nmb-page .nsel .nsel-btn {
+        min-height: 44px;
+    }
+
+    .rpt.nmb-page .gpx-tag {
+        font-size: 12px;
+    }
+
+    /* White on a light blue, which cannot be read. */
+    .rpt.nmb-page .badge.bg-info {
+        color: var(--noct-ink) !important;
+    }
+}

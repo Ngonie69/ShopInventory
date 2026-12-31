@@ -9,7 +9,7 @@
 
 <PageTitle>Timesheet Report</PageTitle>
 
-<div class="tsr-container">
+<div class="tsr-container nmb-page">
     <!-- Header -->
     <div class="tsr-header">
         <div>
@@ -17,66 +17,88 @@
                 <MudIcon Icon="@Icons.Material.Filled.Assessment" Class="tsr-title-icon" />
                 Timesheet Report
             </h2>
-            <p class="tsr-subtitle">Detailed analysis of sales rep visit activity</p>
+            <p class="tsr-subtitle nmb-wide">Detailed analysis of sales rep visit activity</p>
         </div>
     </div>
 
     <!-- Filters -->
-    <div class="tsr-filters">
-        <div class="row g-3 align-items-end">
-            <div class="col-md-3">
-                <label class="tsr-filter-label" for="tsr-f-from">From Date</label>
-                <NocturneDateField Id="tsr-f-from" Class="ndf-bs" @bind-Date="fromDate" />
-            </div>
-            <div class="col-md-3">
-                <label class="tsr-filter-label" for="tsr-f-to">To Date</label>
-                <NocturneDateField Id="tsr-f-to" Class="ndf-bs" @bind-Date="toDate" />
-            </div>
-            @if (isAdmin)
-            {
-                <div class="col-md-3">
-                    <label class="tsr-filter-label">Username</label>
-                    <MudTextField @bind-Value="filterUsername" Variant="Variant.Outlined" Margin="Margin.Dense"
-                                  Placeholder="Filter by user..." />
+    <NocturneFilterSheet Title="Period and filters" ApplyText="Generate" @bind-Open="filterSheetOpen"
+                         ActiveCount="@(string.IsNullOrWhiteSpace(filterUsername) ? 0 : 1)" Busy="isLoading" OnApply="LoadReport" OnClear="ClearFilters">
+        <Lead>
+            <button type="button" class="vrb-open @(isAdmin ? null : "is-only")" aria-haspopup="dialog" @onclick="() => filterSheetOpen = true">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14v14H5zM5 10h14M9 3.5V7M15 3.5V7"></path></svg>
+                <span class="visually-hidden">Period: </span>@PeriodShown
+            </button>
+        </Lead>
+        <ChildContent>
+            <div class="tsr-filters">
+                <div class="row g-3 align-items-end">
+                    <div class="col-md-3 nmb-half">
+                        <label class="tsr-filter-label" for="tsr-f-from">From Date</label>
+                        <NocturneDateField Id="tsr-f-from" Class="ndf-bs" @bind-Date="fromDate" />
+                    </div>
+                    <div class="col-md-3 nmb-half">
+                        <label class="tsr-filter-label" for="tsr-f-to">To Date</label>
+                        <NocturneDateField Id="tsr-f-to" Class="ndf-bs" @bind-Date="toDate" />
+                    </div>
+                    @if (isAdmin)
+                    {
+                        <div class="col-md-3">
+                            <label class="tsr-filter-label">Username</label>
+                            <MudTextField @bind-Value="filterUsername" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                          Placeholder="Filter by user..." />
+                        </div>
+                    }
+                    <div class="col-md-3 d-flex gap-2 nmb-wide">
+                        <MudButton Variant="Variant.Filled" Color="Color.Dark" OnClick="LoadReport"
+                                   StartIcon="@Icons.Material.Filled.Assessment" Disabled="isLoading">
+                            @if (isLoading) { <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="me-2" /> }
+                            Generate
+                        </MudButton>
+                        <MudButton Variant="Variant.Outlined" Color="Color.Default" OnClick="ClearFilters"
+                                   StartIcon="@Icons.Material.Filled.Clear">
+                            Clear
+                        </MudButton>
+                    </div>
+                    @if (reportData is not null)
+                    {
+                        <div class="col-md-12 d-flex gap-2 nmb-wide">
+                            <MudButton Variant="Variant.Outlined" Color="Color.Success" OnClick="ExportToExcel"
+                                       StartIcon="@Icons.Custom.FileFormats.FileExcel" Disabled="isExporting" Size="Size.Small">
+                                @if (isExporting) { <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="me-2" /> }
+                                Export Excel
+                            </MudButton>
+                            <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="ExportToPdf"
+                                       StartIcon="@Icons.Custom.FileFormats.FilePdf" Disabled="isExporting" Size="Size.Small">
+                                Export PDF
+                            </MudButton>
+                        </div>
+                    }
+                    <div class="col-md-12 d-flex gap-2 tsr-ranges">
+                        <MudButton Variant="Variant.Outlined" Color="Color.Default" OnClick="() => SetDateRange(7)"
+                                   Size="Size.Small">Last 7 days</MudButton>
+                        <MudButton Variant="Variant.Outlined" Color="Color.Default" OnClick="() => SetDateRange(14)"
+                                   Size="Size.Small">Last 14 days</MudButton>
+                        <MudButton Variant="Variant.Outlined" Color="Color.Default" OnClick="() => SetDateRange(30)"
+                                   Size="Size.Small">Last 30 days</MudButton>
+                        <MudButton Variant="Variant.Outlined" Color="Color.Default" OnClick="SetThisMonth"
+                                   Size="Size.Small">This Month</MudButton>
+                    </div>
                 </div>
-            }
-            <div class="col-md-3 d-flex gap-2">
-                <MudButton Variant="Variant.Filled" Color="Color.Dark" OnClick="LoadReport"
-                           StartIcon="@Icons.Material.Filled.Assessment" Disabled="isLoading">
-                    @if (isLoading) { <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="me-2" /> }
-                    Generate
-                </MudButton>
-                <MudButton Variant="Variant.Outlined" Color="Color.Default" OnClick="ClearFilters"
-                           StartIcon="@Icons.Material.Filled.Clear">
-                    Clear
-                </MudButton>
             </div>
-            @if (reportData is not null)
-            {
-                <div class="col-md-12 d-flex gap-2">
-                    <MudButton Variant="Variant.Outlined" Color="Color.Success" OnClick="ExportToExcel"
-                               StartIcon="@Icons.Custom.FileFormats.FileExcel" Disabled="isExporting" Size="Size.Small">
-                        @if (isExporting) { <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="me-2" /> }
-                        Export Excel
-                    </MudButton>
-                    <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="ExportToPdf"
-                               StartIcon="@Icons.Custom.FileFormats.FilePdf" Disabled="isExporting" Size="Size.Small">
-                        Export PDF
-                    </MudButton>
-                </div>
-            }
-            <div class="col-md-12 d-flex gap-2">
-                <MudButton Variant="Variant.Outlined" Color="Color.Default" OnClick="() => SetDateRange(7)"
-                           Size="Size.Small">Last 7 days</MudButton>
-                <MudButton Variant="Variant.Outlined" Color="Color.Default" OnClick="() => SetDateRange(14)"
-                           Size="Size.Small">Last 14 days</MudButton>
-                <MudButton Variant="Variant.Outlined" Color="Color.Default" OnClick="() => SetDateRange(30)"
-                           Size="Size.Small">Last 30 days</MudButton>
-                <MudButton Variant="Variant.Outlined" Color="Color.Default" OnClick="SetThisMonth"
-                           Size="Size.Small">This Month</MudButton>
+        </ChildContent>
+    </NocturneFilterSheet>
+
+    @if (reportData is not null)
+    {
+        @* The exports are in the filters on a desktop, and the filters are in a sheet on a phone. *@
+        <div class="nmb-only">
+            <div class="nmb-actionbar">
+                <button type="button" class="tsr-export-btn" @onclick="ExportToPdf" disabled="@isExporting">Export PDF</button>
+                <button type="button" class="tsr-export-btn nmb-cta" @onclick="ExportToExcel" disabled="@isExporting">@(isExporting ? "Exporting…" : "Export Excel")</button>
             </div>
         </div>
-    </div>
+    }
 
     @if (isLoading)
     {
@@ -170,7 +192,7 @@
                             Daily Breakdown
                         </h6>
                         <div class="tsr-table-wrapper">
-                            <table class="table table-hover tsr-table">
+                            <table class="table table-hover tsr-table nmb-list nmb-figures">
                                 <thead>
                                     <tr>
                                         <th>Date</th>
@@ -184,18 +206,18 @@
                                     @foreach (var day in userSummary.DailySummaries)
                                     {
                                         <tr>
-                                            <td class="tsr-cell-date">@day.Date.ToString("ddd dd MMM yyyy")</td>
-                                            <td>
+                                            <td class="tsr-cell-date nmb-title">@day.Date.ToString("ddd dd MMM yyyy")</td>
+                                            <td class="nmb-kv" data-label="Visits">
                                                 <span class="tsr-visit-count">@day.VisitCount</span>
                                             </td>
-                                            <td class="tsr-cell-duration">@FormatHours(day.TotalMinutes)</td>
-                                            <td class="tsr-cell-time">
+                                            <td class="tsr-cell-duration nmb-figure">@FormatHours(day.TotalMinutes)</td>
+                                            <td class="tsr-cell-time nmb-kv" data-label="First in">
                                                 @if (day.FirstCheckIn.HasValue)
                                                 {
                                                     @ToCat(day.FirstCheckIn.Value).ToString("HH:mm")
                                                 }
                                             </td>
-                                            <td class="tsr-cell-time">
+                                            <td class="tsr-cell-time nmb-kv" data-label="Last out">
                                                 @if (day.LastCheckOut.HasValue)
                                                 {
                                                     @ToCat(day.LastCheckOut.Value).ToString("HH:mm")
@@ -217,7 +239,7 @@
                             Customer Breakdown
                         </h6>
                         <div class="tsr-table-wrapper">
-                            <table class="table table-hover tsr-table">
+                            <table class="table table-hover tsr-table nmb-list nmb-figures">
                                 <thead>
                                     <tr>
                                         <th>Customer</th>
@@ -231,13 +253,13 @@
                                     @foreach (var cust in userSummary.CustomerSummaries)
                                     {
                                         <tr>
-                                            <td class="tsr-cell-customer">@cust.CustomerName</td>
+                                            <td class="tsr-cell-customer nmb-title">@cust.CustomerName</td>
                                             <td class="tsr-cell-code">@cust.CustomerCode</td>
-                                            <td>
+                                            <td class="nmb-kv" data-label="Visits">
                                                 <span class="tsr-visit-count">@cust.VisitCount</span>
                                             </td>
-                                            <td class="tsr-cell-duration">@FormatHours(cust.TotalMinutes)</td>
-                                            <td class="tsr-cell-duration">
+                                            <td class="tsr-cell-duration nmb-figure">@FormatHours(cust.TotalMinutes)</td>
+                                            <td class="tsr-cell-duration nmb-kv" data-label="Avg per Visit">
                                                 @if (cust.VisitCount > 0)
                                                 {
                                                     @FormatHours(cust.TotalMinutes / cust.VisitCount)
@@ -268,6 +290,13 @@
 
     private HashSet<Guid> expandedUsers = new();
 
+    /// <summary>The filters' sheet on a phone.</summary>
+    private bool filterSheetOpen;
+
+    private string PeriodShown => fromDate is { } from && toDate is { } to
+        ? VanReportPeriod.Describe(from, to)
+        : "Any date";
+
     protected override async Task OnInitializedAsync()
     {
         var authState = await AuthStateProvider.GetAuthenticationStateAsync();
@@ -284,6 +313,8 @@
     {
         isLoading = true;
         loadError = null;
+        // The quick ranges load from inside the sheet.
+        filterSheetOpen = false;
         StateHasChanged();
 
         try
@@ -602,5 +633,65 @@
     @@media (max-width: 768px) {
         .tsr-user-kpi-row { grid-template-columns: repeat(2, 1fr); }
         .tsr-kpi-row { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    /* A phone: the nmb- classes in nocturne-mobile.css lay the page out, and this is what
+       only it needs. The page is drawn from the app's own colours here: MudBlazor's palette
+       stays dark in the light theme, which leaves dark words on dark cards. */
+    @@media (max-width: 699.98px) {
+        .tsr-container.nmb-page {
+            --mud-palette-surface: var(--noct-surface);
+            --mud-palette-background: var(--noct-bg);
+            --mud-palette-lines-default: var(--noct-divider);
+            --mud-palette-text-primary: var(--noct-ink);
+            --mud-palette-text-secondary: var(--noct-mute-2);
+            padding: 0;
+            color: var(--noct-ink);
+        }
+        html body .kf-container > .tsr-container.nmb-page { padding-bottom: 84px !important; }
+        .tsr-container.nmb-page .tsr-header { margin-bottom: 12px; }
+        /* d-flex is display: flex !important. */
+        .tsr-container.nmb-page .d-flex.nmb-wide { display: none !important; }
+        .tsr-container.nmb-page .tsr-title { font-size: 22px; font-weight: 600; }
+        .tsr-container.nmb-page .tsr-title-icon { display: none; }
+        .tsr-container.nmb-page .tsr-filters { background: none; border: 0; }
+        .tsr-container.nmb-page .tsr-filters > .row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 10px; margin: 0; }
+        .tsr-container.nmb-page .tsr-filters > .row > * { grid-column: 1 / -1; width: auto; margin: 0; padding: 0; }
+        .tsr-container.nmb-page .tsr-filters > .row > .nmb-half:not(:has(.ndf-open)) { grid-column: auto; }
+        .tsr-container.nmb-page .tsr-filter-label { font-size: 13px; font-weight: 500; }
+        .tsr-container.nmb-page .tsr-filters .mud-input-control { margin: 0; }
+        .tsr-container.nmb-page .tsr-filters .mud-input-slot { height: 44px; padding: 0 12px; box-sizing: border-box; color: var(--noct-ink); font-size: 16px; }
+                .tsr-container.nmb-page .tsr-filters .mud-input-outlined-border { border-color: var(--noct-field-edge) !important; border-radius: 8px; }
+        .tsr-container.nmb-page .tsr-ranges { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .tsr-container.nmb-page .tsr-ranges .mud-button-root { min-height: 44px !important; border-color: var(--noct-field-edge); color: var(--noct-ink-2); font-size: 14px; }
+        .tsr-container.nmb-page .tsr-export-btn { border: 1px solid var(--noct-field-edge); border-radius: 8px; background: var(--noct-surface); color: var(--noct-ink-2); font-weight: 500; }
+        .tsr-container.nmb-page .tsr-export-btn:disabled { opacity: .5; }
+
+        .tsr-container.nmb-page .tsr-kpi-row { gap: 8px; margin-bottom: 12px; }
+        .tsr-container.nmb-page .tsr-kpi-card { padding: 12px 14px; border-radius: 10px; text-align: left; }
+        .tsr-container.nmb-page .tsr-kpi-icon { display: none; }
+        .tsr-container.nmb-page .tsr-kpi-value { font-size: 20px; font-weight: 600; }
+        .tsr-container.nmb-page .tsr-kpi-label { margin: 0; font-size: 13px; }
+        .tsr-container.nmb-page .tsr-user-section { margin-bottom: 12px; border-radius: 10px; }
+        .tsr-container.nmb-page .tsr-user-header { gap: 12px; padding: 12px 14px; }
+        .tsr-container.nmb-page .tsr-user-info { min-width: 0; }
+        .tsr-container.nmb-page .tsr-user-avatar { flex: none; width: 36px; height: 36px; font-size: 15px; }
+        .tsr-container.nmb-page .tsr-user-name { font-weight: 600; }
+        .tsr-container.nmb-page .tsr-user-stats { font-size: 13px; }
+        .tsr-container.nmb-page .tsr-user-body { padding: 0 14px 14px; }
+        .tsr-container.nmb-page .tsr-user-kpi-row { gap: 12px; padding: 14px 0; }
+        .tsr-container.nmb-page .tsr-user-kpi { text-align: left; }
+        .tsr-container.nmb-page .tsr-user-kpi-value { font-size: 17px; font-weight: 600; }
+        .tsr-container.nmb-page .tsr-user-kpi-label { font-size: 12px; }
+        .tsr-container.nmb-page .tsr-section-title { margin: 12px 0 8px; font-size: 15px; font-weight: 600; }
+        .tsr-container.nmb-page .tsr-table-wrapper { overflow: visible; border: 0; }
+        .tsr-container.nmb-page .tsr-table.nmb-list > tbody > tr { padding: 10px 0; background: none !important; }
+        /* app.css shrinks and pads every table cell with !important below 768px. */
+        .tsr-container.nmb-page .tsr-table.nmb-list > tbody > tr > td { padding: 0 !important; border: 0; background: none; box-shadow: none; font-size: 14px !important; }
+        .tsr-container.nmb-page .tsr-table.nmb-list > tbody > tr > :is(.nmb-title, .nmb-figure) { color: var(--noct-ink); font-size: 15px !important; font-weight: 600; }
+        .tsr-container.nmb-page .tsr-table .nmb-title { white-space: normal; }
+        .tsr-container.nmb-page .tsr-table .tsr-visit-count { min-width: 0; height: auto; background: none; color: inherit; font: inherit; }
+        .tsr-container.nmb-page .tsr-table .nmb-kv { font-weight: 400; }
+        .tsr-container.nmb-page .tsr-badge-active { font-size: 12px; }
     }
 </style>
