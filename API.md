@@ -1206,7 +1206,8 @@ before the credit note is built, with the allowed values named in the message. `
 
 The response carries the credit note it raised and `notifiedWarehouses`. Cancelling also pushes an
 `InvoiceCancelled` event over the [notifications hub](#realtime) to `warehouse:{CODE}` — the till that issued
-the receipt — and raises the stored notification everyone who works invoices sees. An empty
+the receipt — and raises the stored notification everyone who works invoices sees. Both give the invoice's
+total in the currency they name: ZiG for a ZiG invoice, or `USD` when SAP gave no ZiG total. An empty
 `notifiedWarehouses` means the invoice could not be traced to a till and nobody was pushed.
 
 A partial credit is not a cancellation: use `POST /api/CreditNote/from-invoice/{invoiceId}`.

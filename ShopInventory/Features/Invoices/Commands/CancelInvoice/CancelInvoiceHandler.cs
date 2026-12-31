@@ -3,6 +3,7 @@ using MediatR;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using ShopInventory.Common.Errors;
+using ShopInventory.Common.Sales;
 using ShopInventory.Controllers;
 using ShopInventory.Data;
 using ShopInventory.DTOs;
@@ -232,14 +233,17 @@ public sealed class CancelInvoiceHandler(
             .Distinct(StringComparer.Ordinal)
             .ToList();
 
+        // The till holds no rate and prints the two side by side, so the figure is in the currency beside it.
+        var (currency, docTotal) = SapDocumentAmounts.TotalToShow(invoice.DocCurrency, invoice);
+
         var payload = new
         {
             InvoiceDocEntry = invoice.DocEntry,
             InvoiceDocNum = invoice.DocNum,
             invoice.CardCode,
             invoice.CardName,
-            Currency = invoice.DocCurrency,
-            invoice.DocTotal,
+            Currency = currency,
+            DocTotal = docTotal,
             CreditNoteId = creditNote.Id,
             creditNote.CreditNoteNumber,
             CreditNoteDocEntry = creditNote.SAPDocEntry,

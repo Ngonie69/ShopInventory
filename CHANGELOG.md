@@ -33,6 +33,14 @@ otherwise be surprised.
   `other credits at ZIMRA`, which is not a document number, and `platformNote` may be set beside a
   `platformOrigin`.
 
+- **An invoice raised in ZiG can be cancelled, and credited up to its full ZiG value.**
+  `POST /api/Invoice/{docEntry}/cancel` and `POST /api/CreditNote/from-invoice/{invoiceId}` compared the credit,
+  in ZiG, with SAP's US dollar total, and refused anything past about a thirtieth of the invoice. A credit is
+  still refused when SAP gives no ZiG total for the invoice, or holds a credited line's price in dollars. The
+  `InvoiceCancelled` push to the tills and the `invoice.cancelled` webhook now give `docTotal` in the `currency`
+  beside it: ZiG 2,772.00 where they said ZiG 92.40, or USD when SAP gave no ZiG total. Dollar invoices are as
+  before.
+
 - **The daily incoming payment is now one SAP document for each method of payment.** A partner whose day was
   paid in cash, Ecocash and by swipe gets three payments, not one carrying them all. A sale paid two ways is on
   two of them. The accounts are unchanged: cash to the partner's cash account, everything else to its

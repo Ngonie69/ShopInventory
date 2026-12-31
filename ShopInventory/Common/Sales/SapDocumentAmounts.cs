@@ -29,6 +29,50 @@ public static class SapDocumentAmounts
     public static decimal? DocTotal(ISapDocumentAmounts document) =>
         IsForeignCurrency(document) ? document.DocTotalFc : document.DocTotal;
 
+    /// <summary>
+    /// The document total in <paramref name="documentCurrency"/>, the currency the document names. Null when that
+    /// is a foreign one and SAP sent no total in it.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="DocTotal"/> gives the US dollar figure for such a document, which a caller comparing it with the
+    /// document's own prices, or printing it beside the document's currency, cannot tell from the right one.
+    /// </remarks>
+    public static decimal? DocTotalIn(string? documentCurrency, ISapDocumentAmounts document)
+    {
+        if (CurrencyTaxCodes.IsUsd(documentCurrency))
+            return document.DocTotal;
+
+        if (IsForeignCurrency(document))
+            return document.DocTotalFc;
+
+        // SAP's foreign total is zero on a document that came to nothing, too, and nothing is the same in both.
+        return document.DocTotal == 0m ? 0m : null;
+    }
+
+    /// <summary>
+    /// The document total to show a person, with the currency it is really in: the document's own, or US dollars
+    /// when SAP sent no other total.
+    /// </summary>
+    public static (string? Currency, decimal Total) TotalToShow(string? documentCurrency, ISapDocumentAmounts document) =>
+        DocTotalIn(documentCurrency, document) is { } total
+            ? (documentCurrency, total)
+            : ("USD", document.DocTotal.GetValueOrDefault());
+
+    /// <summary>
+    /// Whether a unit price on a foreign-currency document is in the document's currency, rather than in dollars.
+    /// </summary>
+    /// <remarks>
+    /// Unlike its totals, SAP has one figure per price and keeps it in the currency the line was priced in, which
+    /// is the document's unless somebody priced the line otherwise. The line's own totals say which: times the
+    /// quantity, a price comes near the foreign total or near the dollar one. ZiG order 86228 is the first kind —
+    /// 30 at 133.80, a <c>RowTotalFC</c> of 4,014.00 against a <c>LineTotal</c> of 133.80.
+    /// </remarks>
+    /// <param name="extendedPrice">The price times the line's quantity, less any discount the totals are after.</param>
+    /// <param name="foreignTotal">The line's total in the document's currency.</param>
+    /// <param name="localTotal">The same total in US dollars.</param>
+    public static bool IsPriceInDocumentCurrency(decimal extendedPrice, decimal foreignTotal, decimal localTotal) =>
+        Math.Abs(extendedPrice - foreignTotal) <= Math.Abs(extendedPrice - localTotal);
+
     /// <summary>The document's tax in its own currency. Null when SAP sent none.</summary>
     public static decimal? VatSum(ISapDocumentAmounts document) =>
         IsForeignCurrency(document)

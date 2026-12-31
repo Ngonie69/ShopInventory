@@ -849,6 +849,61 @@ public class CreditNoteService : ICreditNoteService
     }
 
     /// <summary>
+    /// Refuses a credit worth more than the whole invoice, both in the invoice's own currency. A ceiling on value
+    /// alone: what has already been credited is counted per line, by <see cref="EnsureInvoiceLinesStillCreditable"/>.
+    /// </summary>
+    /// <remarks>
+    /// The credit is priced in the invoice's currency, and SAP's <c>DocTotal</c> is US dollars whatever that is.
+    /// Comparing the two refused every full cancellation of a ZiG invoice, and any credit past a thirtieth of one.
+    ///
+    /// <para>Fails closed where the two cannot be put in one currency, because what passes here is posted to SAP
+    /// and filed with ZIMRA and neither can be undone:</para>
+    /// <list type="bullet">
+    /// <item>SAP sent no total in the invoice's currency. The dollar total is no ceiling on a ZiG credit, and a rate
+    /// from anywhere else would be a guess.</item>
+    /// <item>SAP holds a credited line's price in dollars on a ZiG invoice. The credit memo's payload names no
+    /// currency for a line's price, so whether SAP would read it as dollars or ZiG is not known.</item>
+    /// </list>
+    /// </remarks>
+    private static void EnsureWithinInvoiceTotal(Invoice sapInvoice, IReadOnlyCollection<CreateCreditNoteLineRequest> lines)
+    {
+        var currency = string.IsNullOrWhiteSpace(sapInvoice.DocCurrency) ? "USD" : sapInvoice.DocCurrency;
+
+        if (SapDocumentAmounts.DocTotalIn(currency, sapInvoice) is not { } invoiceTotal)
+        {
+            throw new InvalidOperationException(
+                $"SAP gave no {currency} total for invoice #{sapInvoice.DocNum}, so the credit could not be checked "
+                + "against it and no credit note was raised. Try again shortly, or raise the credit note in SAP.");
+        }
+
+        if (!CurrencyTaxCodes.IsUsd(currency))
+        {
+            var credited = lines.Select(line => line.OriginalInvoiceLineId).ToHashSet();
+            var pricedOtherwise = sapInvoice.DocumentLines?.FirstOrDefault(line =>
+                credited.Contains(line.LineNum) && !IsPricedInInvoiceCurrency(sapInvoice, line));
+
+            if (pricedOtherwise is not null)
+            {
+                throw new InvalidOperationException(
+                    $"{pricedOtherwise.ItemCode} on invoice #{sapInvoice.DocNum} is not priced in {currency}, so it could "
+                    + "be credited at the wrong amount. No credit note was raised. Raise it in SAP instead.");
+            }
+        }
+
+        var requestedCreditAmount = CalculateCreditNoteRequestTotal(lines);
+        if (requestedCreditAmount > invoiceTotal + CreditAmountTolerance)
+        {
+            throw new InvalidOperationException(
+                $"Requested credit amount {requestedCreditAmount:N2} {currency} exceeds the {invoiceTotal:N2} {currency} total of invoice #{sapInvoice.DocNum}.");
+        }
+    }
+
+    private static bool IsPricedInInvoiceCurrency(Invoice invoice, InvoiceLine line) =>
+        SapDocumentAmounts.LineTotal(invoice, line) is { } foreignTotal
+        && SapDocumentAmounts.IsPriceInDocumentCurrency(
+            line.UnitPrice * line.Quantity * (1 - line.DiscountPercent / 100), foreignTotal, line.LineTotal);
+
+    /// <summary>
     /// The local row for a credit note SAP already holds, if an earlier attempt got that far.
     /// </summary>
     /// <remarks>
@@ -1078,15 +1133,7 @@ public class CreditNoteService : ICreditNoteService
         // After the matching above, which settles the invoice line each credit line is based on.
         EnsureInvoiceLinesStillCreditable(sapInvoice, enrichedLines);
 
-        var requestedCreditAmount = CalculateCreditNoteRequestTotal(enrichedLines);
-        var currency = string.IsNullOrWhiteSpace(sapInvoice.DocCurrency) ? "USD" : sapInvoice.DocCurrency;
-
-        // A ceiling on value alone. What has already been credited is counted per line, just above.
-        if (requestedCreditAmount > sapInvoice.DocTotal + CreditAmountTolerance)
-        {
-            throw new InvalidOperationException(
-                $"Requested credit amount {requestedCreditAmount:N2} {currency} exceeds the {sapInvoice.DocTotal:N2} {currency} total of invoice #{sapInvoice.DocNum}.");
-        }
+        EnsureWithinInvoiceTotal(sapInvoice, enrichedLines);
 
         var request = new CreateCreditNoteRequest
         {

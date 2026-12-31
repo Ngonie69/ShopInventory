@@ -121,21 +121,13 @@ public static class TillInvoices
             : SapDocumentAmounts.ToDocumentCurrency(invoice, line.GrossTotal);
 
     /// <summary>
-    /// A unit price in the invoice's currency. Unlike its totals, SAP has one figure per price and keeps it in
-    /// the currency the line was priced in, which is the invoice's unless somebody priced the line otherwise.
+    /// A unit price in the invoice's currency. One SAP holds in dollars
+    /// (<see cref="SapDocumentAmounts.IsPriceInDocumentCurrency"/>) is converted, so that the promise on the
+    /// invoice holds whatever the line was priced in.
     /// </summary>
-    /// <remarks>
-    /// The line's own totals say which: times the quantity, a price comes near the foreign total or near the
-    /// dollar one. ZiG order 86228 is the first kind — 30 at 133.80, a <c>RowTotalFC</c> of 4,014.00 against a
-    /// <c>LineTotal</c> of 133.80. One that comes nearer the dollar total is in dollars and is converted, so
-    /// that the promise on the invoice holds whatever the line was priced in.
-    /// </remarks>
     private static decimal? Price(
-        Invoice invoice, decimal price, decimal quantity, decimal foreignTotal, decimal dollarTotal)
-    {
-        var extended = price * quantity;
-        return Math.Abs(extended - foreignTotal) <= Math.Abs(extended - dollarTotal)
+        Invoice invoice, decimal price, decimal quantity, decimal foreignTotal, decimal dollarTotal) =>
+        SapDocumentAmounts.IsPriceInDocumentCurrency(price * quantity, foreignTotal, dollarTotal)
             ? price
             : SapDocumentAmounts.ToDocumentCurrency(invoice, price);
-    }
 }
