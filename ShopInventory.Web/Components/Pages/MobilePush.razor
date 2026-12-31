@@ -18,9 +18,9 @@
    is the only thing distinguishing a send that worked from one that did not,
    so a font that failed to load would leave it reading as nothing. *@
 
-<div class="mpu">
+<div class="mpu nmb-page nmb-titled nmb-plain">
 
-    <header class="mpu-head">
+    <header class="mpu-head nmb-head">
         <div class="mpu-head-inner">
             <nav class="mpu-crumbs" aria-label="Breadcrumb">
                 <span>Administration</span>
@@ -49,9 +49,9 @@
         </div>
     </header>
 
-    <div class="mpu-body">
+    <div class="mpu-body nmb-body">
 
-        <section class="mpu-hero">
+        <section class="mpu-hero nmb-name">
             <div>
                 <div class="mpu-kicker">Direct to device</div>
                 <h1>Mobile push</h1>
@@ -61,7 +61,8 @@
                     the operator would see on their own.
                 </p>
             </div>
-            <div class="mpu-stat">
+            @* The card below says it again, and a phone has them one under the other. *@
+            <div class="mpu-stat nmb-wide">
                 <div class="mpu-stat-line">
                     <span class="mpu-stat-num">@lastSentCount</span>
                     <span class="mpu-stat-of">device@(lastSentCount == 1 ? "" : "s") reached last send</span>

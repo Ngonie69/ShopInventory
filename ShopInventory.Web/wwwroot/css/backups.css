@@ -1238,3 +1238,135 @@
         font-size: 16px;
     }
 }
+
+/* ── On a phone ────────────────────────────────────────────────────────────
+   A run is when it started and what it weighs, its file under that, and what can be
+   done with it at the end. The shared pieces are in nocturne-mobile.css. */
+@media (max-width: 699.98px) {
+    .bak .bak-strip {
+        display: grid;
+        gap: 6px;
+        padding: 12px 14px;
+        border-radius: var(--noct-r-md);
+    }
+
+    .bak .bak-strip-item {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+    }
+
+    .bak .bak-strip-label {
+        font-size: 14px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .bak .bak-strip-value {
+        font-size: 14px;
+    }
+
+    .bak .bak-stat-num-text {
+        font-size: 22px;
+    }
+
+    .bak .bak-grid.nmb-list > .bak-row.nmb-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 8px;
+        padding: 12px 6px 6px 14px;
+        border-top: 0;
+    }
+
+    .bak .bak-grid.nmb-list > .bak-row > .nmb-title {
+        order: 1;
+        flex: 1 1 0;
+    }
+
+    .bak .bak-grid.nmb-list > .bak-row > .nmb-figure {
+        order: 2;
+        padding-right: 8px;
+    }
+
+    .bak .bak-grid.nmb-list > .bak-row > .nmb-ref {
+        order: 3;
+        flex: 1 1 100%;
+        padding-right: 8px;
+    }
+
+    .bak .bak-grid.nmb-list > .bak-row > .nmb-ref > * {
+        max-width: none;
+        overflow: visible;
+        font-size: 13px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .bak .bak-grid.nmb-list > .bak-row > .nmb-ref > .bak-file-name {
+        color: var(--noct-ink-2);
+        font-weight: 400;
+    }
+
+    .bak .bak-grid.nmb-list > .bak-row > .nmb-state {
+        order: 4;
+    }
+
+    .bak .bak-grid.nmb-list > .bak-row > .bak-kind {
+        order: 5;
+        display: block;
+    }
+
+    .bak .bak-grid.nmb-list > .bak-row > .bak-by {
+        order: 7;
+        display: block;
+        flex: 1 1 0;
+        color: var(--noct-mute-2);
+    }
+
+    .bak .bak-grid.nmb-list > .bak-row > .bak-by::before {
+        content: "by ";
+    }
+
+    .bak .bak-grid.nmb-list > .bak-row > .bak-took {
+        order: 6;
+        display: block;
+        margin-left: auto;
+        padding-right: 8px;
+        color: var(--noct-mute-2);
+    }
+
+    .bak .bak-grid.nmb-list > .bak-row > .bak-do {
+        order: 8;
+        display: block;
+    }
+
+    .bak .bak-actions {
+        gap: 0;
+    }
+
+    .bak .bak-icon-btn.bak-icon-btn {
+        height: 44px;
+    }
+
+    .bak .bak-icon-btn svg {
+        width: 18px;
+        height: 18px;
+    }
+
+    .bak .bak-select > .bak-input,
+    .bak .bak-textarea {
+        font-size: 16px;
+    }
+
+    /* Its own width, on the next line where the badges have taken this one. */
+    .bak .bak-grid.nmb-list > .bak-row > .bak-by.bak-by {
+        flex: none;
+        max-width: 100%;
+    }
+
+    /* The page's faintest ink is too pale for small words in daylight. */
+    .bak {
+        --bak-faint: var(--noct-mute-3);
+    }
+}

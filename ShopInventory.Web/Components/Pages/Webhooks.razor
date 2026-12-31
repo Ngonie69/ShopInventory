@@ -19,9 +19,9 @@
    contents render verbatim, so the Razor indentation is the code's
    indentation. *@
 
-<div class="whk">
+<div class="whk nmb-page nmb-titled nmb-plain">
 
-    <header class="whk-head">
+    <header class="whk-head nmb-head">
         <div class="whk-head-inner">
             <nav class="whk-crumbs" aria-label="Breadcrumb">
                 <span>Administration</span>
@@ -33,21 +33,23 @@
                         @onclick="() => showGuideSection = !showGuideSection">
                     @(showGuideSection ? "Hide guide" : "Integration guide")
                 </button>
-                <button type="button" class="whk-btn whk-btn-primary" @onclick="() => ShowCreateModal()">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                         stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M12 5v14"></path>
-                        <path d="M5 12h14"></path>
-                    </svg>
-                    <span>Add webhook</span>
-                </button>
+                <div class="nmb-actionbar">
+                    <button type="button" class="whk-btn whk-btn-primary nmb-cta" @onclick="() => ShowCreateModal()">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                             stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 5v14"></path>
+                            <path d="M5 12h14"></path>
+                        </svg>
+                        <span>Add webhook</span>
+                    </button>
+                </div>
             </div>
         </div>
     </header>
 
-    <div class="whk-body">
+    <div class="whk-body nmb-body">
 
-        <section class="whk-hero">
+        <section class="whk-hero nmb-name">
             <div>
                 <div class="whk-kicker">Outbound events</div>
                 <h1>Webhooks</h1>
@@ -394,7 +396,7 @@ app.post('/webhook', express.raw({ type: 'application/json' }), (req, res) =&gt;
 @* ── Create / edit ─────────────────────────────────────────────────────── *@
 @if (showCreateModal)
 {
-    <div class="whk whk-scrim" @onclick="CloseCreateModal">
+    <div class="whk whk-scrim nmb-overlay nmb-plain" @onclick="CloseCreateModal">
         <div class="whk-modal" role="dialog" aria-modal="true"
              aria-label="@(editingWebhook != null ? "Edit webhook" : "Add webhook")" @onclick:stopPropagation="true">
             <div class="whk-modal-head">
@@ -503,7 +505,7 @@ app.post('/webhook', express.raw({ type: 'application/json' }), (req, res) =&gt;
 @* ── Delivery logs ─────────────────────────────────────────────────────── *@
 @if (showDeliveriesModal && selectedWebhook != null)
 {
-    <div class="whk whk-scrim" @onclick="() => showDeliveriesModal = false">
+    <div class="whk whk-scrim nmb-overlay nmb-plain" @onclick="() => showDeliveriesModal = false">
         <div class="whk-modal whk-modal-lg" role="dialog" aria-modal="true" aria-label="Delivery logs"
              @onclick:stopPropagation="true">
             <div class="whk-modal-head">
@@ -520,7 +522,7 @@ app.post('/webhook', express.raw({ type: 'application/json' }), (req, res) =&gt;
                 @if (deliveries?.Any() == true)
                 {
                     <div class="whk-scroll">
-                        <div class="whk-log" role="table" aria-label="Delivery attempts">
+                        <div class="whk-log nmb-list" role="table" aria-label="Delivery attempts">
                             <div class="whk-log-head" role="row">
                                 <span role="columnheader">Time</span>
                                 <span role="columnheader">Event</span>
@@ -532,9 +534,9 @@ app.post('/webhook', express.raw({ type: 'application/json' }), (req, res) =&gt;
                             </div>
                             @foreach (var delivery in deliveries)
                             {
-                                <div class="whk-log-row @(delivery.IsSuccess ? "" : "whk-log-row-failed")" role="row">
-                                    <span class="whk-log-cell" role="cell">@delivery.CreatedAt.ToString("d MMM HH:mm:ss")</span>
-                                    <span class="whk-log-cell" role="cell">
+                                <div class="whk-log-row nmb-row @(delivery.IsSuccess ? "" : "whk-log-row-failed")" role="row">
+                                    <span class="whk-log-cell nmb-ref" role="cell">@delivery.CreatedAt.ToString("d MMM HH:mm:ss")</span>
+                                    <span class="whk-log-cell nmb-title" role="cell">
                                         <span class="whk-code">@delivery.EventType</span>
                                     </span>
                                     <span class="whk-log-cell" role="cell">
@@ -542,7 +544,7 @@ app.post('/webhook', express.raw({ type: 'application/json' }), (req, res) =&gt;
                                             @(delivery.IsSuccess ? "OK" : "Failed")
                                         </span>
                                     </span>
-                                    <span class="whk-log-cell" role="cell">
+                                    <span class="whk-log-cell nmb-figure" role="cell">
                                         @if (delivery.ResponseStatusCode.HasValue)
                                         {
                                             <span class="whk-badge @(delivery.ResponseStatusCode < 300 ? "whk-fam-good" : "whk-fam-bad")">
@@ -554,9 +556,9 @@ app.post('/webhook', express.raw({ type: 'application/json' }), (req, res) =&gt;
                                             <span class="whk-none">&#8212;</span>
                                         }
                                     </span>
-                                    <span class="whk-log-cell" role="cell">@delivery.DurationMs ms</span>
-                                    <span class="whk-log-cell" role="cell">@delivery.RetryAttempt</span>
-                                    <span class="whk-log-cell whk-log-err" role="cell" title="@delivery.ErrorMessage">
+                                    <span class="whk-log-cell nmb-when" role="cell">@delivery.DurationMs ms</span>
+                                    <span class="whk-log-cell nmb-note nmb-kv" data-label="Attempt" role="cell">@delivery.RetryAttempt</span>
+                                    <span class="whk-log-cell whk-log-err nmb-state" role="cell" title="@delivery.ErrorMessage">
                                         @if (!string.IsNullOrEmpty(delivery.ErrorMessage))
                                         {
                                             @TruncateUrl(delivery.ErrorMessage, 40)
@@ -582,7 +584,7 @@ app.post('/webhook', express.raw({ type: 'application/json' }), (req, res) =&gt;
 @* ── Delete ────────────────────────────────────────────────────────────── *@
 @if (showDeleteModal && webhookToDelete != null)
 {
-    <div class="whk whk-scrim" @onclick="() => showDeleteModal = false">
+    <div class="whk whk-scrim nmb-overlay nmb-plain" @onclick="() => showDeleteModal = false">
         <div class="whk-modal whk-modal-sm" role="dialog" aria-modal="true" aria-label="Delete webhook"
              @onclick:stopPropagation="true">
             <div class="whk-modal-head">

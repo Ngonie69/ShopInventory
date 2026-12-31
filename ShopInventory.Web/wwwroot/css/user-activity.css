@@ -1324,3 +1324,111 @@
         font-size: 16px;
     }
 }
+
+/* ── On a phone ────────────────────────────────────────────────────────────
+   The log or one of the three summaries at a time, an entry to three lines. The shared pieces are in nocturne-mobile.css. */
+@media (max-width: 699.98px) {
+    .uac .uac-seg {
+        display: flex;
+        width: 100%;
+        border-radius: var(--noct-r-md);
+    }
+
+    .uac .uac-seg .uac-seg-btn {
+        flex: 1;
+        justify-content: center;
+        min-height: 40px;
+        border-radius: calc(var(--noct-r-md) - 2px);
+        font-size: 14px;
+    }
+
+    .uac .uac-card-head {
+        padding: 12px 14px 4px;
+    }
+
+    .uac .uac-card-body {
+        padding: 0 14px 14px;
+    }
+
+    .uac .uac-rank-row {
+        min-height: 48px;
+    }
+
+    .uac .uac-rank {
+        font-size: 13px;
+    }
+
+    .uac .uac-rank-row .uac-avatar {
+        font-size: 12px;
+    }
+
+    .uac .uac-rank-text {
+        display: grid;
+        gap: 0;
+    }
+
+    .uac :is(.uac-rank-name, .uac-rank-count) {
+        font-size: 15px;
+    }
+
+    .uac .uac-rank-when {
+        font-size: 13px;
+    }
+
+    .uac .uac-break {
+        padding: 6px 0;
+    }
+
+    .uac :is(.uac-break-name, .uac-break-num) {
+        font-size: 14px;
+    }
+
+    .uac .uac-hour-lbl {
+        font-size: 12px;
+    }
+
+    .uac .uac-panel > .nfs {
+        padding: 0 14px 14px;
+        border-bottom: 1px solid var(--noct-divider);
+    }
+
+    /* Who did it and when on the second line, what it says under them. */
+    .uac .uac-grid.nmb-list > .nmb-row {
+        grid-template-areas:
+            "title figure"
+            "ref when"
+            "state state";
+        border-top: 0;
+        cursor: pointer;
+    }
+
+    .uac .uac-grid.nmb-list > .nmb-row > .nmb-title .uac-badge {
+        padding: 0;
+        border: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+    }
+
+    .uac .uac-grid.nmb-list > .nmb-row .uac-avatar {
+        display: none;
+    }
+
+    .uac .uac-grid.nmb-list > .nmb-row > .nmb-ref > * {
+        font-size: 13px;
+        color: var(--noct-ink-2);
+    }
+
+    .uac .uac-row-failed.nmb-row {
+        box-shadow: inset 3px 0 0 var(--noct-fam-bad);
+    }
+
+    .uac .uac-grid.nmb-list > .uac-row > .uac-details-none {
+        display: none;
+    }
+
+    /* The page's faintest ink is too pale for small words in daylight. */
+    .uac {
+        --uac-faint: var(--noct-mute-3);
+    }
+}

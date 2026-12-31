@@ -20,9 +20,9 @@
    grid could not do. The grid also carried eight hard-coded hexes in inline
    `style=` attributes, none of which changed in dark mode. *@
 
-<div class="uac">
+<div class="uac nmb-page nmb-titled nmb-plain">
 
-    <header class="uac-head">
+    <header class="uac-head nmb-head">
         <div class="uac-head-inner">
             <nav class="uac-crumbs" aria-label="Breadcrumb">
                 <span>Administration</span>
@@ -32,19 +32,19 @@
             <div class="uac-head-actions">
                 <div class="uac-seg" role="group" aria-label="Time range">
                     <button type="button" class="uac-seg-btn @(timeRange == "today" ? "uac-seg-on" : "")"
-                            aria-pressed="@(timeRange == "today")" @onclick='() => SetTimeRange("today")'>Today</button>
+                            aria-pressed="@(timeRange == "today" ? "true" : "false")" @onclick='() => SetTimeRange("today")'>Today</button>
                     <button type="button" class="uac-seg-btn @(timeRange == "week" ? "uac-seg-on" : "")"
-                            aria-pressed="@(timeRange == "week")" @onclick='() => SetTimeRange("week")'>Week</button>
+                            aria-pressed="@(timeRange == "week" ? "true" : "false")" @onclick='() => SetTimeRange("week")'>Week</button>
                     <button type="button" class="uac-seg-btn @(timeRange == "month" ? "uac-seg-on" : "")"
-                            aria-pressed="@(timeRange == "month")" @onclick='() => SetTimeRange("month")'>Month</button>
+                            aria-pressed="@(timeRange == "month" ? "true" : "false")" @onclick='() => SetTimeRange("month")'>Month</button>
                 </div>
             </div>
         </div>
     </header>
 
-    <div class="uac-body">
+    <div class="uac-body nmb-body">
 
-        <section class="uac-hero">
+        <section class="uac-hero nmb-name">
             <div>
                 <div class="uac-kicker">Who did what</div>
                 <h1>User activity</h1>
@@ -55,7 +55,7 @@
             </div>
         </section>
 
-        <section class="uac-stats">
+        <section class="uac-stats nmb-stats">
             <div class="uac-stat uac-stat-lead">
                 <div class="uac-stat-head"><span class="uac-stat-rule"></span>Active users</div>
                 <div class="uac-stat-num">@activeUsersCount</div>
@@ -78,9 +78,17 @@
             </div>
         </section>
 
-        <section class="uac-summaries">
+        @* A phone shows the log or one of the three summaries; a wider screen has room for all four. *@
+        <div class="nmb-tabs" role="group" aria-label="Show">
+            @foreach (var (key, name) in PhoneViews)
+            {
+                <button type="button" aria-pressed="@(phoneView == key ? "true" : "false")" @onclick="() => phoneView = key">@name</button>
+            }
+        </div>
 
-            <div class="uac-card">
+        <section class="uac-summaries @(phoneView == "log" ? "nmb-wide" : null)">
+
+            <div class="uac-card @(phoneView == "people" ? null : "nmb-wide")">
                 <div class="uac-card-head"><h2>Most active</h2></div>
                 <div class="uac-card-body">
                     @if (isLoading)
@@ -116,7 +124,7 @@
                 </div>
             </div>
 
-            <div class="uac-card">
+            <div class="uac-card @(phoneView == "actions" ? null : "nmb-wide")">
                 <div class="uac-card-head"><h2>By action</h2></div>
                 <div class="uac-card-body">
                     @if (isLoading)
@@ -150,7 +158,7 @@
                 </div>
             </div>
 
-            <div class="uac-card">
+            <div class="uac-card @(phoneView == "hours" ? null : "nmb-wide")">
                 <div class="uac-card-head"><h2>By hour</h2></div>
                 <div class="uac-card-body">
                     @if (isLoading)
@@ -189,11 +197,11 @@
             </div>
         </section>
 
-        <section class="uac-panel">
+        <section class="uac-panel @(phoneView == "log" ? null : "nmb-wide")">
             <div class="uac-panel-head">
                 <h2>Activity log</h2>
                 <span class="uac-count">@totalActionsCount total</span>
-                <div class="uac-panel-tools">
+                <div class="uac-panel-tools nmb-wide">
                     <label class="uac-search">
                         <span class="visually-hidden">Search activity</span>
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -207,29 +215,42 @@
                 </div>
             </div>
 
-            <div class="uac-filters">
-                <div class="uac-field">
-                    <label class="uac-label" for="uacUser">User</label>
-                    <NocturneSelect Id="uacUser" Class="nsel-block" Options="UserFilterOptions"
-                                    @bind-Value="userFilter" Caption="Filter by user"
-                                    AriaLabel="Filter by user" Placeholder="All users" />
-                </div>
-                <div class="uac-field">
-                    <label class="uac-label" for="uacAction">Action</label>
-                    <NocturneSelect Id="uacAction" Class="nsel-block" Options="ActionFilterOptions"
-                                    @bind-Value="actionFilter" Caption="Filter by action"
-                                    AriaLabel="Filter by action" Placeholder="All actions" />
-                </div>
-                <div class="uac-field">
-                    <label class="uac-label" for="uacPageSize">Per page</label>
-                    <NocturneSelect Id="uacPageSize" Class="nsel-block" Options="PageSizeSelectOptions"
-                                    @bind-Value="pageSize" AriaLabel="Rows per page" />
-                </div>
-                <div class="uac-filter-actions">
-                    <button type="button" class="uac-btn uac-btn-primary" @onclick="ApplyFilters">Search</button>
-                    <button type="button" class="uac-btn uac-btn-quiet" @onclick="ClearFilters">Clear</button>
-                </div>
-            </div>
+            <NocturneFilterSheet Title="Filter the log" ActiveCount="ActiveFilterCount" Busy="isLoading"
+                                 OnApply="ApplyFilters" OnClear="ClearFilters">
+                <Lead>
+                    <label class="nfs-search">
+                        <span class="visually-hidden">Search activity</span>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+                        <input type="search" class="nfs-search-input" autocomplete="off" placeholder="Search this page"
+                               @bind="_searchString" @bind:event="oninput" />
+                    </label>
+                </Lead>
+                <ChildContent>
+                    <div class="uac-filters">
+                        <div class="uac-field">
+                            <label class="uac-label" for="uacUser">User</label>
+                            <NocturneSelect Id="uacUser" Class="nsel-block" Options="UserFilterOptions"
+                                            @bind-Value="userFilter" Caption="Filter by user"
+                                            AriaLabel="Filter by user" Placeholder="All users" />
+                        </div>
+                        <div class="uac-field">
+                            <label class="uac-label" for="uacAction">Action</label>
+                            <NocturneSelect Id="uacAction" Class="nsel-block" Options="ActionFilterOptions"
+                                            @bind-Value="actionFilter" Caption="Filter by action"
+                                            AriaLabel="Filter by action" Placeholder="All actions" />
+                        </div>
+                        <div class="uac-field">
+                            <label class="uac-label" for="uacPageSize">Per page</label>
+                            <NocturneSelect Id="uacPageSize" Class="nsel-block" Options="PageSizeSelectOptions"
+                                            @bind-Value="pageSize" AriaLabel="Rows per page" />
+                        </div>
+                        <div class="uac-filter-actions nmb-wide">
+                            <button type="button" class="uac-btn uac-btn-primary" @onclick="ApplyFilters">Search</button>
+                            <button type="button" class="uac-btn uac-btn-quiet" @onclick="ClearFilters">Clear</button>
+                        </div>
+                    </div>
+                </ChildContent>
+            </NocturneFilterSheet>
 
             @if (isLoading)
             {
@@ -257,7 +278,7 @@
                 else
                 {
                     <div class="uac-scroll">
-                        <div class="uac-grid" role="table" aria-label="Activity log">
+                        <div class="uac-grid nmb-list" role="table" aria-label="Activity log">
                             <div class="uac-thead" role="row">
                                 <span role="columnheader">
                                     <button type="button" class="uac-th @(sortBy == "time" ? "uac-th-on" : "")"
@@ -285,17 +306,19 @@
                             @foreach (var activity in rows)
                             {
                                 var log = activity;
-                                <div class="uac-row @(log.IsSuccess ? "" : "uac-row-failed")" role="row"
+                                <div class="uac-row nmb-row @(log.IsSuccess ? "" : "uac-row-failed")" role="row"
                                      tabindex="0" @onclick="() => ShowDetail(log)">
-                                    <span class="uac-when" role="cell" title="@log.Timestamp.ToString("d MMM yyyy HH:mm:ss")">
+                                    <span class="uac-when nmb-when" role="cell" title="@log.Timestamp.ToString("d MMM yyyy HH:mm:ss")">
                                         <span class="uac-rl">Time</span>@GetRelativeTime(log.Timestamp)
                                     </span>
-                                    <span class="uac-user" role="cell">
+                                    <span class="uac-user nmb-ref" role="cell">
                                         <span class="uac-rl">User</span>
                                         <span class="uac-avatar" aria-hidden="true">@log.Username[0].ToString().ToUpper()</span>
                                         <span class="uac-user-name">@log.Username</span>
                                     </span>
-                                    <span role="cell">
+                                    <span class="nmb-title" role="cell">
+                                        @* The whole row on a phone; the click is the row's own. *@
+                                        <button type="button" class="nmb-only nmb-cover" aria-label="Open @FormatAction(log.Action) by @log.Username"></button>
                                         <span class="uac-rl">Action</span>
                                         <span class="uac-badge @ActionFamily(log.Action)">@FormatAction(log.Action)</span>
                                     </span>
@@ -314,7 +337,7 @@
                                             <span class="uac-none">&#8212;</span>
                                         }
                                     </span>
-                                    <span class="uac-details" role="cell" title="@log.Details">
+                                    <span class="uac-details nmb-state @(string.IsNullOrEmpty(log.Details) ? "uac-details-none" : null)" role="cell" title="@log.Details">
                                         <span class="uac-rl">Details</span>
                                         @if (!string.IsNullOrEmpty(log.Details))
                                         {
@@ -325,7 +348,7 @@
                                             <span class="uac-none">&#8212;</span>
                                         }
                                     </span>
-                                    <span role="cell">
+                                    <span class="nmb-figure" role="cell">
                                         <span class="uac-rl">Outcome</span>
                                         <span class="uac-badge @(log.IsSuccess ? "uac-fam-good" : "uac-fam-bad")">
                                             @(log.IsSuccess ? "Success" : "Failed")
@@ -338,7 +361,7 @@
 
                     @if (totalPages > 1)
                     {
-                        <div class="uac-foot">
+                        <div class="uac-foot nmb-foot">
                             <span class="uac-foot-info">Page @currentPage of @totalPages &middot; @totalActionsCount records</span>
                             <div class="uac-pages">
                                 <button type="button" class="uac-step" disabled="@(currentPage == 1)"
@@ -346,7 +369,7 @@
                                 @foreach (var pg in GetPageNumbers())
                                 {
                                     var p = pg;
-                                    <button type="button" class="uac-page @(currentPage == p ? "uac-page-on" : "")"
+                                    <button type="button" class="uac-page nmb-wide @(currentPage == p ? "uac-page-on" : "")"
                                             @onclick="() => OnPageChanged(p)">@p</button>
                                 }
                                 <button type="button" class="uac-step" disabled="@(currentPage == totalPages)"
@@ -363,9 +386,9 @@
 @* ── Detail drawer ─────────────────────────────────────────────────────── *@
 @if (selectedActivity != null)
 {
-    <div class="uac uac-scrim" @onclick="CloseDetail"></div>
-    <aside class="uac uac-drawer" role="dialog" aria-modal="true" aria-label="Activity detail">
-        <div class="uac-drawer-head">
+    <div class="uac uac-scrim nmb-plain" @onclick="CloseDetail"></div>
+    <aside class="uac uac-drawer nmb-overlay nmb-drawer nmb-plain" role="dialog" aria-modal="true" aria-label="Activity detail">
+        <div class="uac-drawer-head nmb-drawer-head">
             <div>
                 <h2>@FormatAction(selectedActivity.Action)</h2>
                 <div class="uac-drawer-sub">
@@ -379,8 +402,8 @@
                 </svg>
             </button>
         </div>
-        <div class="uac-drawer-body">
-            <div class="uac-dl">
+        <div class="uac-drawer-body nmb-drawer-body">
+            <div class="uac-dl nmb-facts">
                 <div>
                     <div class="uac-dt">User</div>
                     <div class="uac-dd">@selectedActivity.Username</div>
@@ -432,6 +455,12 @@
 @code {
     private bool isLoading = true;
     private string timeRange = "today";
+
+    /// <summary>What a phone shows below the figures.</summary>
+    private static readonly (string Key, string Name)[] PhoneViews =
+        [("log", "Log"), ("people", "People"), ("actions", "Actions"), ("hours", "Hours")];
+    private string phoneView = "log";
+
     private DateTime startDate;
     private DateTime endDate;
     private string _searchString = string.Empty;
@@ -804,6 +833,9 @@
         await LoadActivities();
         StateHasChanged();
     }
+
+    private int ActiveFilterCount =>
+        (string.IsNullOrEmpty(userFilter) ? 0 : 1) + (string.IsNullOrEmpty(actionFilter) ? 0 : 1);
 
     private async Task ClearFilters()
     {

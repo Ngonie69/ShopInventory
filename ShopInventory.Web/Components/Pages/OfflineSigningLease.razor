@@ -10,7 +10,7 @@
 @* Borrows the settings stylesheet (wwwroot/css/settings.css, linked from App.razor) so this reads as
    part of the same admin surface rather than a page of its own invention. *@
 
-<div class="stg">
+<div class="stg nmb-page">
 
     <header class="stg-header">
         <div class="stg-header-inner">
@@ -19,7 +19,7 @@
                     <i class="ph ph-signature"></i>
                     <h1>Offline signing</h1>
                 </div>
-                <p>Which van may complete sales without signal</p>
+                <p class="nmb-wide">Which van may complete sales without signal</p>
             </div>
             <div class="stg-header-actions">
                 <button type="button" class="stg-btn" disabled="@isLoading" @onclick="LoadAsync">

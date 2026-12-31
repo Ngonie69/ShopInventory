@@ -1773,3 +1773,178 @@
         font-size: 16px;
     }
 }
+
+/* ── On a phone ────────────────────────────────────────────────────────────
+   The page's own name in place of the crumbs, a sign-in method to its button on
+   its own line, and the two dialogs up from the bottom edge. The shared pieces
+   are in nocturne-mobile.css. */
+@media (max-width: 699.98px) {
+    .sec.nmb-page {
+        border: 0;
+        border-radius: 0;
+        background: none;
+    }
+
+    .sec .sec-body {
+        gap: 20px;
+        padding: 0;
+    }
+
+    .sec .sec-hero {
+        gap: 14px;
+    }
+
+    .sec .sec-hero-text {
+        gap: 6px;
+    }
+
+    .sec :is(.sec-hero, .sec-enrol-head) .sec-kicker,
+    .sec .sec-hero-text > p,
+    .sec .sec-layers {
+        display: none;
+    }
+
+    .sec .sec-hero h1,
+    .sec .sec-enrol-head h1 {
+        margin: 0;
+        font-size: 22px;
+        font-weight: 600;
+        letter-spacing: -.01em;
+    }
+
+    .sec .sec-enrol-head p {
+        font-size: 14px;
+    }
+
+    .sec :is(.sec-badge, .sec-rule, .sec-kicker, .sec-next-kicker, .sec-habits-kicker, .sec-check-tag, .sec-codes li > span:first-child) {
+        font-size: 12px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .sec :is(.sec-label, .sec-hint, .sec-notice, .sec-next-sub, .sec-posture-note, .sec-codes-label span, .sec-key-meta, .sec-login-state, .sec-activity-meta, .sec-activity-time, .sec-check-sub, .sec-habits p, .sec-checklist-head span, .sec-empty, .sec-loading) {
+        font-size: 13px;
+    }
+
+    .sec :is(.sec-posture, .sec-login, .sec-checklist, .sec-step) {
+        gap: 14px;
+        padding: 14px;
+    }
+
+    .sec .sec-score-num {
+        font-size: 36px;
+    }
+
+    .sec .sec-next {
+        flex-wrap: wrap;
+        padding: 12px;
+    }
+
+    .sec .sec-next-text {
+        flex: 1 1 100%;
+    }
+
+    .sec .sec-section-head h2 {
+        font-size: 17px;
+    }
+
+    .sec .sec-method {
+        gap: 12px;
+        padding: 14px;
+    }
+
+    .sec .sec-method-actions {
+        width: 100%;
+        margin-left: 0;
+    }
+
+    .sec :is(.sec-method-actions, .sec-codes-strip, .sec-next, .sec-drawer-foot, .sec-inline-form, .sec-login-foot, .sec-step) > .sec-btn {
+        width: 100%;
+    }
+
+    .sec .sec-drawer-foot {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .sec .sec-btn,
+    .sec .sec-more {
+        min-height: 44px;
+        font-size: 15px;
+    }
+
+    .sec .sec-btn {
+        justify-content: center;
+    }
+
+    .sec .sec-more {
+        display: inline-flex;
+        align-items: center;
+        font-size: 14px;
+    }
+
+    .sec .sec-icon-btn {
+        width: 44px;
+        height: 44px;
+    }
+
+    .sec .sec-input {
+        min-height: 44px;
+        font-size: 16px;
+    }
+
+    .sec .sec-activity-row {
+        padding: 12px 14px;
+    }
+
+    .sec .sec-links {
+        padding: 4px 14px;
+    }
+
+    .sec .sec-link {
+        min-height: 48px;
+        font-size: 15px;
+    }
+
+    .sec .sec-ack {
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+    .sec.sec-scrim {
+        inset: var(--kf-topbar-h, 54px) 0 0;
+        align-items: flex-end;
+        padding: 0;
+    }
+
+    .sec .sec-modal {
+        width: 100%;
+        max-width: none;
+        max-height: 100%;
+        overflow-y: auto;
+        border-radius: var(--noct-r-lg) var(--noct-r-lg) 0 0;
+    }
+
+    .sec .sec-modal-head,
+    .sec .sec-modal-body {
+        padding: 14px 16px;
+    }
+
+    .sec .sec-modal-foot {
+        padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+    }
+
+    .sec .sec-modal-foot > .sec-btn {
+        flex: 1;
+        min-height: 48px;
+    }
+
+    .sec .sec-modal-foot > .sec-btn:last-child {
+        flex: 2;
+    }
+
+    /* The page's faintest ink is too pale for small words in daylight. */
+    .sec {
+        --sec-faint: var(--noct-mute-3);
+    }
+}

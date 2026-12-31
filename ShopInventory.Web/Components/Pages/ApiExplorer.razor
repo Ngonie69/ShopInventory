@@ -9,13 +9,13 @@
 
 <PageTitle>API Explorer - Shop Inventory</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-4">
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="py-4 apx nmb-page">
     <MudText Typo="Typo.h4" Class="mb-4">
         <MudIcon Icon="@Icons.Material.Filled.Api" Class="mr-2" />
         API Explorer
     </MudText>
 
-    <MudText Typo="Typo.body1" Class="mb-4">
+    <MudText Typo="Typo.body1" Class="mb-4 nmb-wide">
         Explore and test the Shop Inventory API endpoints. This interface allows you to interact with all available API
         modules directly from the web application.
     </MudText>
@@ -177,7 +177,7 @@
 </MudContainer>
 
 <!-- Module Details Dialog -->
-<MudDialog @bind-Visible="_showModuleDialog"
+<MudDialog Class="apx-dialog" @bind-Visible="_showModuleDialog"
     Options="new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true }">
     <TitleContent>
         <MudText Typo="Typo.h6">
@@ -221,6 +221,95 @@
     .api-module-card:hover {
         transform: translateY(-2px);
         box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+    }
+
+    /* On a phone: the page's name the size of every other page's, one inset rather than
+       three, and the sections' tabs in ordinary type. */
+    @@media (max-width: 699.98px) {
+        html body .kf-container > .apx.nmb-page.nmb-page {
+            padding: 0 0 16px !important;
+        }
+
+        .apx > .mud-typography-h4 {
+            margin-bottom: 12px !important;
+            font-size: 22px;
+            font-weight: 600;
+            line-height: 1.5;
+        }
+
+        .apx > .mud-typography-h4 > .mud-icon-root {
+            display: none;
+        }
+
+        .apx .mud-card {
+            margin-bottom: 0 !important;
+        }
+
+        .apx .mud-tabs-panels {
+            padding: 12px 0 0 !important;
+            background: none;
+            box-shadow: none;
+        }
+
+        .apx .mud-tab {
+            min-width: 0;
+            padding: 0 14px;
+            font-size: 14px;
+            letter-spacing: 0;
+            text-transform: none;
+        }
+
+        .apx .mud-card-header .mud-card-header-content {
+            min-width: 0;
+        }
+
+        /* app.css gives every header's actions the whole width; there is one icon here. */
+        .apx .mud-card-header .mud-card-header-actions {
+            width: auto;
+            margin: -6px -10px -6px 0;
+        }
+
+        .apx .mud-chip-content,
+        .apx-dialog .mud-chip-content {
+            font-size: 12px;
+        }
+
+        .apx .mud-typography-h6 {
+            font-size: 17px;
+        }
+
+        .apx .mud-card-actions .mud-button-root {
+            flex: 1;
+            min-height: 44px !important;
+            letter-spacing: 0;
+            text-transform: none;
+        }
+
+        .apx .mud-icon-button {
+            width: 44px;
+            height: 44px;
+        }
+
+        .apx-dialog .mud-list-item .mud-typography-body2 {
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
+
+        .apx-dialog .mud-list-item .mud-typography-caption {
+            display: block;
+            margin-left: 0 !important;
+            font-size: 13px;
+        }
+
+        .apx-dialog .mud-dialog-actions .mud-button-root {
+            min-height: 44px !important;
+            letter-spacing: 0;
+            text-transform: none;
+        }
+
+        .apx pre {
+            overflow-wrap: anywhere;
+        }
     }
 </style>
 

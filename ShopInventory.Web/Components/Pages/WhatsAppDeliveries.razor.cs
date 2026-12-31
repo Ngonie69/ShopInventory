@@ -60,6 +60,11 @@ public partial class WhatsAppDeliveries : ComponentBase, IDisposable
     private readonly CancellationTokenSource disposal = new();
 
     private CustomerDocumentDeliveryStatusModel? status;
+    /// <summary>The parts of the page a phone shows one at a time. A wider screen always shows them all.</summary>
+    private static readonly (string Key, string Name)[] PhoneViews =
+        [("log", "Log"), ("settings", "Settings and limits")];
+    private string phoneView = "log";
+
     private string? statusError;
     private bool isLoadingStatus = true;
     private DateTime? loadedAtUtc;
@@ -213,6 +218,7 @@ public partial class WhatsAppDeliveries : ComponentBase, IDisposable
         searchText = null;
         fromDate = null;
         toDate = null;
+        phoneView = "log";
         await ApplyFiltersAsync();
     }
 
@@ -228,6 +234,10 @@ public partial class WhatsAppDeliveries : ComponentBase, IDisposable
 
     private bool HasFilters => !string.IsNullOrEmpty(statusFilter) || !string.IsNullOrEmpty(triggerFilter)
         || !string.IsNullOrWhiteSpace(searchText) || fromDate.HasValue || toDate.HasValue;
+
+    /// <summary>The filters a phone keeps in its sheet: the search stands beside the button.</summary>
+    private int ActiveSheetFilters => (string.IsNullOrEmpty(statusFilter) ? 0 : 1) + (string.IsNullOrEmpty(triggerFilter) ? 0 : 1)
+        + (fromDate.HasValue ? 1 : 0) + (toDate.HasValue ? 1 : 0);
 
     private async Task GoToPageAsync(int target)
     {

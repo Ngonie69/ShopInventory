@@ -19,7 +19,7 @@
    the field, which on a Nocturne wash renders the list near-white on near-white
    in dark theme. *@
 
-<div class="um-page">
+<div class="um-page um-sap nmb-page">
 
     <div class="um-header">
         <div class="um-header-left">
@@ -28,7 +28,7 @@
             </div>
             <div>
                 <h1 class="um-title">SAP User Accounts</h1>
-                <p class="um-subtitle">Unlock accounts SAP is keeping out, and set passwords</p>
+                <p class="um-subtitle nmb-wide">Unlock accounts SAP is keeping out, and set passwords</p>
             </div>
         </div>
         <div class="um-header-actions">
@@ -58,7 +58,7 @@
         </div>
     </div>
 
-    <div class="um-stats-grid">
+    <div class="um-stats-grid nmb-stats">
         <div class="um-stat-card">
             <div class="um-stat-value">@accounts.TotalCount</div>
             <div class="um-stat-label">Accounts@(accounts.Truncated ? " (first page)" : "")</div>
@@ -114,9 +114,11 @@
                         </div>
                         <div class="um-user-info">
                             <div class="um-user-name">@account.DisplayName</div>
-                            <div class="um-user-email">@(account.Email ?? account.UserCode)</div>
+                            <div class="um-user-email nmb-wide">@(account.Email ?? account.UserCode)</div>
+                                <div class="nmb-only um-user-role">@account.UserCode@(account.IsSuperuser ? " · superuser" : null)</div>
                         </div>
-                        <div class="um-user-meta">
+                        <span class="nmb-only um-user-state @(account.IsLocked ? "um-badge-locked" : "um-badge-active")">@(account.IsLocked ? "Locked" : "Active")</span>
+                            <div class="um-user-meta nmb-wide">
                             <span class="um-badge um-badge-user">@account.UserCode</span>
                             @if (account.IsSuperuser)
                             {
@@ -131,7 +133,7 @@
                                 <span class="um-badge um-badge-active">Active</span>
                             }
                         </div>
-                        <div class="um-user-login">
+                        <div class="um-user-login nmb-wide">
                             <span class="um-login-label">Password set by</span>
                             <span class="um-login-time @(string.IsNullOrWhiteSpace(account.LastPasswordChangedBy) ? "um-login-never" : "")">
                                 @(string.IsNullOrWhiteSpace(account.LastPasswordChangedBy) ? "Not recorded" : account.LastPasswordChangedBy)
@@ -141,12 +143,12 @@
                     <div class="um-user-actions">
                         @if (account.IsLocked)
                         {
-                            <button class="um-action-btn" title="Unlock this SAP account"
+                            <button class="um-action-btn" title="Unlock this SAP account" aria-label="@($"Unlock {account.UserCode}")"
                                     @onclick="@(() => ShowUnlockModal(account))" disabled="@isSaving">
                                 <i class="bi bi-unlock-fill"></i>
                             </button>
                         }
-                        <button class="um-action-btn" title="Set a new password for this SAP account"
+                        <button class="um-action-btn" title="Set a new password for this SAP account" aria-label="@($"Set a password for {account.UserCode}")"
                                 @onclick="@(() => ShowPasswordModal(account))" disabled="@isSaving">
                             <i class="bi bi-key-fill"></i>
                         </button>
@@ -183,7 +185,7 @@
    code. *@
 @if (showUnlockModal && actionTarget is not null)
 {
-    <div class="um-overlay" @onclick="CloseUnlockModal">
+    <div class="um-overlay nmb-overlay" @onclick="CloseUnlockModal">
         <div class="um-modal" style="max-width: 480px;" @onclick:stopPropagation="true">
             <div class="um-modal-header">
                 <h2>Unlock @actionTarget.UserCode</h2>
@@ -201,9 +203,9 @@
                     </div>
                 }
             </div>
-            <div class="um-modal-footer">
+            <div class="um-modal-footer nmb-dialog-foot">
                 <button type="button" class="um-btn um-btn-ghost" @onclick="CloseUnlockModal">Cancel</button>
-                <button type="button" class="um-btn um-btn-primary" @onclick="UnlockAsync" disabled="@isSaving">
+                <button type="button" class="um-btn um-btn-primary nmb-cta" @onclick="UnlockAsync" disabled="@isSaving">
                     @if (isSaving)
                     {
                         <span class="um-spinner-sm"></span>
@@ -223,7 +225,7 @@
    SAP is broken. The confirm field stays, because a typo here locks somebody out of SAP. *@
 @if (showPasswordModal && actionTarget is not null)
 {
-    <div class="um-overlay" @onclick="ClosePasswordModal">
+    <div class="um-overlay nmb-overlay" @onclick="ClosePasswordModal">
         <div class="um-modal" style="max-width: 480px;" @onclick:stopPropagation="true">
             <div class="um-modal-header">
                 <h2>New password for @actionTarget.UserCode</h2>
@@ -255,9 +257,9 @@
                         </div>
                     }
                 </div>
-                <div class="um-modal-footer">
+                <div class="um-modal-footer nmb-dialog-foot">
                     <button type="button" class="um-btn um-btn-ghost" @onclick="ClosePasswordModal">Cancel</button>
-                    <button type="submit" class="um-btn um-btn-primary" disabled="@isSaving">
+                    <button type="submit" class="um-btn um-btn-primary nmb-cta" disabled="@isSaving">
                         @if (isSaving)
                         {
                             <span class="um-spinner-sm"></span>

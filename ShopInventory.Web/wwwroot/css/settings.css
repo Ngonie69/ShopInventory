@@ -2004,3 +2004,372 @@
 .stg .vmr-failed i {
     margin-top: 2px;
 }
+
+/* ── On a phone ────────────────────────────────────────────────────────────
+   The sections in a row that scrolls, a setting to its name over its control, and
+   Save changes pinned to the bottom edge while something waits for it. The offline
+   signing page wears this sheet too. The shared pieces are in nocturne-mobile.css. */
+@media (max-width: 699.98px) {
+    .stg.nmb-page {
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+        background: none;
+    }
+
+    html body .kf-container > .stg.nmb-page {
+        padding-bottom: 16px !important;
+    }
+
+    html body .kf-container > .stg.nmb-page:has(.nmb-actionbar:not(.nmb-wide)) {
+        padding-bottom: 84px !important;
+    }
+
+    .stg .stg-header {
+        position: static;
+        background: none;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+    }
+
+    .stg .stg-header-inner {
+        flex-direction: row;
+        align-items: center;
+        gap: 12px;
+        min-height: 44px;
+        padding: 0 0 10px;
+    }
+
+    .stg .stg-header-title h1 {
+        margin: 0;
+        font-size: 22px;
+        font-weight: 600;
+    }
+
+    .stg .stg-header-title-row i,
+    .stg .stg-rule,
+    .stg .stg-section-icon,
+    .stg .stg-row-control > .stg-switch .stg-switch-text {
+        display: none;
+    }
+
+    .stg :is(.stg-saved-flag, .stg-dirty-flag) {
+        font-size: 13px;
+    }
+
+    .stg .stg-body {
+        display: block;
+        padding: 0;
+    }
+
+    .stg .stg-nav {
+        display: flex;
+        flex-direction: row;
+        gap: 6px;
+        margin: 0 -16px 12px;
+        padding: 0 16px;
+        overflow-x: auto;
+        scroll-padding-inline: 16px;
+        scrollbar-width: none;
+    }
+
+    .stg .stg-nav-item {
+        flex: none;
+        width: auto;
+        min-height: 44px;
+        padding: 0 14px;
+        border: 1px solid var(--noct-field-edge);
+        border-radius: 999px;
+        background: var(--noct-surface);
+        font-size: 14px;
+        white-space: nowrap;
+    }
+
+    .stg .stg-nav-item.active {
+        border-color: var(--noct-accent);
+        background: rgba(var(--noct-accent-rgb), .13);
+        color: var(--noct-accent-text);
+    }
+
+    .stg .stg-nav-item :is(i, .stg-nav-dot),
+    .stg .stg-nav-item::before {
+        display: none;
+    }
+
+    .stg .stg-card {
+        padding: 14px;
+        border-radius: var(--noct-r-md);
+    }
+
+    .stg .stg-card + .stg-card {
+        margin-top: 12px;
+    }
+
+    .stg .stg-section-head {
+        flex-wrap: wrap;
+        gap: 10px 12px;
+        padding-bottom: 12px;
+    }
+
+    .stg .stg-section-text {
+        flex: 1 1 200px;
+    }
+
+    .stg .stg-section-text h2 {
+        margin: 0;
+        font-size: 17px;
+    }
+
+    .stg :is(.stg-section-text p, .stg-row-desc, .stg-footnote, .stg-field-hint, .stg-panel-head p, .stg-sched-meta, .stg-check-block em, .stg-sync-body span, .stg-danger-list, .stg-panel-head-aside) {
+        font-size: 13px;
+    }
+
+    .stg .stg-row-meta {
+        font-size: 12px;
+        opacity: .6;
+    }
+
+    .stg .stg-row {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
+    }
+
+    /* A switch or a one-word answer stands beside its name. */
+    .stg .stg-row:has(> .stg-row-control > :is(.stg-switch, .stg-tag):only-child) {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 14px;
+    }
+
+    .stg .stg-row-control {
+        justify-content: flex-start;
+        flex-wrap: wrap;
+        gap: 8px;
+        min-width: 0;
+    }
+
+    .stg .stg-row-control > .stg-input {
+        flex: 1;
+        width: auto;
+        min-width: 0;
+    }
+
+    .stg .stg-row-label {
+        font-size: 15px;
+    }
+
+    .stg .stg-tag {
+        max-width: 45vw;
+        font-size: 12px;
+        letter-spacing: 0;
+        text-transform: none;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .stg :is(.stg-input, .stg-select) {
+        min-height: 44px;
+        font-size: 16px;
+    }
+
+    .stg select.stg-select {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .stg .stg-row-control > .nsel-block {
+        width: 100%;
+    }
+
+    .stg .stg-switch {
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+    .stg .stg-check {
+        align-items: center;
+        gap: 12px;
+        min-height: 44px;
+        margin: 0;
+        font-size: 15px;
+    }
+
+    .stg .stg-check input {
+        width: 22px;
+        height: 22px;
+        margin: 0;
+    }
+
+    .stg .stg-check-block {
+        align-items: flex-start;
+    }
+
+    .stg .stg-maint-apps {
+        gap: 0;
+    }
+
+    .stg .stg-field > label {
+        font-size: 13px;
+    }
+
+    .stg .stg-alert {
+        font-size: 14px;
+    }
+
+    .stg .stg-alert .stg-btn {
+        margin: 0 4px 8px 0;
+    }
+
+    .stg .stg-alert-close {
+        width: 44px;
+        height: 44px;
+        margin: -12px -12px -12px 0;
+    }
+
+    .stg :is(.stg-loading, .stg-pane-loading, .stg-empty, .stg-sched-confirm) {
+        font-size: 14px;
+    }
+
+    .stg .stg-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .stg .stg-stat span {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .stg :is(.stg-sync-grid, .stg-sched-grid) {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+    }
+
+    .stg .stg-sync-body h3,
+    .stg .stg-sched-top-text h3,
+    .stg .stg-panel-head h3 {
+        font-size: 15px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .stg .stg-sched-actions {
+        flex-wrap: wrap;
+    }
+
+    .stg .stg-sched-actions > .stg-btn:not(.stg-btn-icon) {
+        flex: 1 1 auto;
+    }
+
+    .stg .stg-card .stg-dialog-actions {
+        flex-wrap: wrap;
+        margin-top: 4px;
+        padding-top: 12px;
+    }
+
+    .stg .stg-card .stg-dialog-actions > .stg-btn {
+        flex: 1 1 auto;
+        min-height: 48px;
+    }
+
+    .stg .stg-combo-item {
+        min-height: 44px;
+        font-size: 15px;
+    }
+
+    /* ── A dialog comes up from the bottom edge ──────────────────────── */
+
+    .stg .stg-backdrop {
+        inset: var(--kf-topbar-h, 54px) 0 0;
+        place-items: end stretch;
+        padding: 0;
+    }
+
+    .stg .stg-dialog {
+        width: 100%;
+        max-height: 100%;
+        gap: 14px;
+        padding: 16px 16px calc(12px + env(safe-area-inset-bottom));
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        border-radius: var(--noct-r-lg) var(--noct-r-lg) 0 0;
+    }
+
+    .stg .stg-dialog-title {
+        font-size: 18px;
+    }
+
+    .stg .stg-dialog-close {
+        width: 44px;
+        height: 44px;
+        margin: -8px -10px -8px auto;
+    }
+
+    .stg .stg-dialog .stg-dialog-actions {
+        position: sticky;
+        bottom: calc(-12px - env(safe-area-inset-bottom));
+        margin: 0 -16px calc(-12px - env(safe-area-inset-bottom));
+        padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+        border-top: 1px solid var(--noct-divider);
+        background: inherit;
+    }
+
+    .stg .stg-dialog .stg-dialog-actions > .stg-btn {
+        flex: 1;
+        min-height: 48px;
+    }
+
+    .stg .stg-dialog .stg-dialog-actions > .stg-btn:last-child {
+        flex: 2;
+    }
+
+    .stg .stg-form-grid {
+        gap: 14px;
+    }
+
+    /* ── The trading cut-off and the daily sales message ─────────────── */
+
+    .stg :is(.tco-time, .tco-sub, .tco-error, .tco-empty, .tco-count, .dsw-empty, .dsw-preview pre) {
+        font-size: 14px;
+    }
+
+    .stg .tco-time {
+        width: 92px;
+        font-size: 16px;
+    }
+
+    .stg :is(.stg-chip, .tco-chip) {
+        min-height: 44px;
+        padding: 0 14px;
+        font-size: 14px;
+    }
+
+    .stg .stg-chips {
+        flex-wrap: nowrap;
+        margin: 0 -14px;
+        padding: 0 14px;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .stg .stg-chips > * {
+        flex: none;
+    }
+
+    .stg .stg-header-title {
+        flex: 1;
+    }
+
+    .stg .stg-header-actions {
+        flex: none;
+        width: auto;
+    }
+
+    .stg select.stg-select:not(.stg-input) {
+        padding: 0 12px;
+        border: 1px solid var(--noct-field-edge);
+        border-radius: var(--noct-r-md);
+        background-color: var(--noct-field-bg);
+        color: var(--noct-ink);
+    }
+}

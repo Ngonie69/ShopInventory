@@ -688,3 +688,50 @@
         margin-left: 0;
     }
 }
+
+/* ── On a phone ────────────────────────────────────────────────────────────
+   The message to write, its Send button the width of the screen, then what the last
+   one reached. The shared pieces are in nocturne-mobile.css. */
+@media (max-width: 699.98px) {
+    .mpu .mpu-grid {
+        gap: 12px;
+    }
+
+    .mpu .mpu-panel-title {
+        justify-content: space-between;
+        width: 100%;
+    }
+
+    .mpu .mpu-form,
+    .mpu .mpu-row {
+        gap: 14px;
+    }
+
+    .mpu .mpu-textarea {
+        min-height: 120px;
+    }
+
+    .mpu .mpu-panel-foot {
+        display: grid;
+        gap: 10px;
+        padding: 12px 14px 14px;
+    }
+
+    .mpu .mpu-panel-foot .mpu-btn {
+        width: 100%;
+        min-height: 48px;
+    }
+
+    .mpu .mpu-meta-row {
+        min-height: 44px;
+        padding: 6px 0;
+    }
+
+    .mpu .mpu-meta-value {
+        font-size: 15px;
+    }
+
+    .mpu :is(.mpu-notice, .mpu-validation) {
+        font-size: 14px;
+    }
+}

@@ -15,9 +15,9 @@
    colour. Numbers are added on a customer's page (/customers), where the shop's other currency
    cards can be offered; this page finds, explains and changes what is already saved. *@
 
-<div class="wdl">
+<div class="wdl nmb-page nmb-plain">
 
-    <header class="wdl-head">
+    <header class="wdl-head wdl-head-top">
         <div class="wdl-head-main">
             <nav class="wdl-crumb" aria-label="Breadcrumb">
                 <span>Customers</span>
@@ -71,31 +71,42 @@
     }
 
     <section aria-label="WhatsApp contacts">
-        <div class="wdl-filters">
-            <div class="wdl-filter wdl-filter-search wdl-filter-search-wide">
-                <label class="wdl-filter-label" for="wcn-search">Number, customer or who added it</label>
-                <input id="wcn-search" class="wdl-input" type="search" maxlength="100"
-                       placeholder="Last digits, shop name or card code…" @bind="searchText" @bind:after="ApplyFiltersAsync" />
-            </div>
-            <div class="wdl-filter wdl-filter-status">
-                <span class="wdl-filter-label">State</span>
-                <NocturneSelect Class="nsel-block" TValue="string" Options="StateOptions" @bind-Value="stateFilter"
-                                OnChanged="ApplyFiltersAsync" Caption="Filter by state" AriaLabel="Filter by state"
-                                Placeholder="Linked" />
-            </div>
-            <div class="wdl-filter wdl-filter-trigger">
-                <span class="wdl-filter-label">Added on</span>
-                <NocturneSelect Class="nsel-block" TValue="string" Options="SourceOptions" @bind-Value="sourceFilter"
-                                OnChanged="ApplyFiltersAsync" Caption="Filter by where it was added" AriaLabel="Filter by where it was added"
-                                Placeholder="Anywhere" />
-            </div>
-            @if (HasFilters)
-            {
-                <div class="wdl-filter-actions">
-                    <button type="button" class="wdl-btn wdl-btn-quiet" @onclick="ClearFiltersAsync">Clear</button>
+        <NocturneFilterSheet Title="Filter the numbers" ApplyText="Show numbers" ActiveCount="ActiveSheetFilters" OnClear="ClearFiltersAsync">
+            <Lead>
+                <label class="nfs-search">
+                    <span class="visually-hidden">Find a number, a customer or who added it</span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+                    <input type="search" class="nfs-search-input" autocomplete="off" placeholder="Last digits or shop name" maxlength="100" @bind="searchText" @bind:after="ApplyFiltersAsync" />
+                </label>
+            </Lead>
+            <ChildContent>
+                <div class="wdl-filters">
+                    <div class="wdl-filter wdl-filter-search wdl-filter-search-wide nmb-wide">
+                        <label class="wdl-filter-label" for="wcn-search">Number, customer or who added it</label>
+                        <input id="wcn-search" class="wdl-input" type="search" maxlength="100"
+                               placeholder="Last digits, shop name or card code…" @bind="searchText" @bind:after="ApplyFiltersAsync" />
+                    </div>
+                    <div class="wdl-filter wdl-filter-status">
+                        <span class="wdl-filter-label">State</span>
+                        <NocturneSelect Class="nsel-block" TValue="string" Options="StateOptions" @bind-Value="stateFilter"
+                                        OnChanged="ApplyFiltersAsync" Caption="Filter by state" AriaLabel="Filter by state"
+                                        Placeholder="Linked" />
+                    </div>
+                    <div class="wdl-filter wdl-filter-trigger">
+                        <span class="wdl-filter-label">Added on</span>
+                        <NocturneSelect Class="nsel-block" TValue="string" Options="SourceOptions" @bind-Value="sourceFilter"
+                                        OnChanged="ApplyFiltersAsync" Caption="Filter by where it was added" AriaLabel="Filter by where it was added"
+                                        Placeholder="Anywhere" />
+                    </div>
+                    @if (HasFilters)
+                    {
+                        <div class="wdl-filter-actions nmb-wide">
+                            <button type="button" class="wdl-btn wdl-btn-quiet" @onclick="ClearFiltersAsync">Clear</button>
+                        </div>
+                    }
                 </div>
-            }
-        </div>
+            </ChildContent>
+        </NocturneFilterSheet>
 
         @if (loadError is not null)
         {
@@ -215,7 +226,7 @@
 
             @if (TotalPages > 1)
             {
-                <div class="wdl-pager">
+                <div class="wdl-pager nmb-foot">
                     <span class="wdl-pager-info">Page @pageNumber of @TotalPages</span>
                     <div class="wdl-pager-end">
                         <button type="button" class="wdl-btn wdl-btn-sm" disabled="@(pageNumber <= 1 || isLoading)"
@@ -236,7 +247,7 @@
 @if (openContactId is not null)
 {
     <div class="wcn-scrim" @onclick="CloseDrawer"></div>
-    <aside class="wdl wcn-drawer" role="dialog" aria-modal="true" aria-labelledby="wcn-drawer-title" @onkeydown="OnDrawerKey">
+    <aside class="wdl wcn-drawer nmb-overlay nmb-drawer nmb-plain" role="dialog" aria-modal="true" aria-labelledby="wcn-drawer-title" @onkeydown="OnDrawerKey">
         @if (detail is null)
         {
             <div class="wcn-drawer-head">

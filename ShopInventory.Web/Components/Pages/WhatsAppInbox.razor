@@ -37,7 +37,7 @@
 
 <PageTitle>WhatsApp Operator Console - Shop Inventory</PageTitle>
 
-<div class="wac">
+<div class="wac nmb-page @(phonePane switch { PhonePane.Gateway => "is-gateway", PhonePane.Conversation => "is-conversation", PhonePane.NewChat => "is-conversation is-new", _ => "is-chats" })">
 
     @if (isLoading)
     {
@@ -60,6 +60,22 @@
     else
     {
         @* ── Column 1 · gateway and sessions ───────────────────────────── *@
+        @* A phone has room for one of the three panels at a time: these choose it. *@
+        <div class="wac-top nmb-only">
+            <h1>WhatsApp inbox</h1>
+            <button class="wac-btn wac-btn-accent" type="button" @onclick="StartNewChatOnPhone">
+                <i class="ph ph-plus" aria-hidden="true"></i>New chat
+            </button>
+        </div>
+        <div class="nmb-tabs" role="group" aria-label="Show">
+            <button type="button" aria-pressed="@(phonePane == PhonePane.Gateway ? "false" : "true")" @onclick="() => phonePane = PhonePane.Chats">
+                Chats@(UnreadThreadCount > 0 ? $" ({UnreadThreadCount})" : null)
+            </button>
+            <button type="button" aria-pressed="@(phonePane == PhonePane.Gateway ? "true" : "false")" @onclick="() => phonePane = PhonePane.Gateway">
+                <span class="wac-dot @GatewayStatusClass" aria-hidden="true"></span>Gateway
+            </button>
+        </div>
+
         <aside class="wac-rail" aria-label="Gateway and sessions">
             <div class="wac-rail-body wac-scroll">
 
@@ -454,13 +470,17 @@
         @* ── Column 3 · conversation ───────────────────────────────────── *@
         <section class="wac-conv" aria-label="Conversation">
             <header class="wac-conv-head">
+                <button class="wac-icon-btn wac-back nmb-only" type="button" aria-label="Back to the chats" @onclick="BackToChatsOnPhone">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+                </button>
+                <span class="wac-conv-name wac-new-title nmb-only">New chat</span>
                 <div class="wac-conv-id">
                     <span class="wac-conv-name">@ConversationTitle</span>
                     <span class="wac-conv-sub">@ConversationSubtitle</span>
                 </div>
                 <span class="wac-pill @SelectedSessionStatusClass">@SelectedSessionStatusLabel</span>
                 <button class="wac-icon-btn @(showDetails ? "is-on" : null)" type="button"
-                        title="Capture details" aria-pressed="@showDetails" @onclick="ToggleDetails">
+                        title="Capture details" aria-pressed="@(showDetails ? "true" : "false")" @onclick="ToggleDetails">
                     <i class="ph ph-info" aria-hidden="true"></i>
                 </button>
             </header>
@@ -542,6 +562,15 @@
             }
 
             <div class="wac-composer">
+                @* What became of a message is said beside the sessions, which a phone is not showing now. *@
+                @if ((actionErrorMessage ?? actionInfoMessage) is { Length: > 0 } outcome)
+                {
+                    <div class="wac-note wac-outcome nmb-only @(actionErrorMessage is null ? "is-info" : "is-bad")" role="@(actionErrorMessage is null ? "status" : "alert")">
+                        <span>@outcome</span>
+                        <button class="wac-icon-btn" type="button" aria-label="Dismiss" @onclick="DismissActionMessages"><i class="ph ph-x" aria-hidden="true"></i></button>
+                    </div>
+                }
+
                 @if (IsReplying)
                 {
                     <div class="wac-reply-banner">
@@ -565,7 +594,7 @@
 
                 @if (!IsReplying)
                 {
-                    <div class="wac-quick">
+                    <div class="wac-quick nmb-chips">
                         @foreach (var quickReply in QuickReplies)
                         {
                             <button class="wac-chip" type="button" @onclick="() => ApplyQuickReply(quickReply)"
@@ -578,7 +607,7 @@
 
                 <div class="wac-compose-row">
                     <button class="wac-icon-btn @(showNewChat ? "is-on" : null)" type="button" title="New chat"
-                            aria-label="New chat" aria-pressed="@showNewChat" @onclick="ToggleNewChat"
+                            aria-label="New chat" aria-pressed="@(showNewChat ? "true" : "false")" @onclick="ToggleNewChat"
                             disabled="@(isSending || IsReplying)">
                         <i class="ph ph-user-plus" aria-hidden="true"></i>
                     </button>
@@ -629,6 +658,15 @@
 
     private bool showCreateForm;
     private bool showNewChat;
+
+    /// <summary>The one panel a phone shows. A desktop shows all three and ignores it.</summary>
+    private enum PhonePane { Chats, Conversation, NewChat, Gateway }
+
+    private PhonePane phonePane = PhonePane.Chats;
+
+    // Only the phone's back button sets this. While it is set nobody is looking at the
+    // selected thread, so a message that arrives in it stays unread.
+    private bool leftConversation;
     private bool showDetails;
     private readonly Dictionary<int, RawPayloadView> rawPayloadViews = [];
     private bool qrEnlarged;
@@ -762,6 +800,8 @@
         ? "Choose an OpenWA session before sending."
         : IsReplying
             ? "Write a reply — Enter to send"
+            : phonePane == PhonePane.NewChat && showNewChat
+            ? "First message"
             : showNewChat && !string.IsNullOrWhiteSpace(composeRecipient)
                 ? "First message for this recipient — Enter to send"
                 : SelectedThreadMessages.Count == 0
@@ -968,6 +1008,27 @@
         public static readonly RawPayloadView Loading = new("Loading…", Failed: false);
     }
 
+    private void BackToChatsOnPhone()
+    {
+        phonePane = PhonePane.Chats;
+        leftConversation = true;
+        if (showNewChat)
+        {
+            ToggleNewChat();
+        }
+    }
+
+    /// <summary>A phone's way to a number with no thread yet: the composer, with its number field already out.</summary>
+    private void StartNewChatOnPhone()
+    {
+        phonePane = PhonePane.NewChat;
+        ClearReplyContext();
+        if (!showNewChat)
+        {
+            ToggleNewChat();
+        }
+    }
+
     private void ToggleNewChat()
     {
         showNewChat = !showNewChat;
@@ -1156,6 +1217,8 @@
     private async Task SelectThreadAsync(string threadKey)
     {
         selectedThreadKey = threadKey;
+        phonePane = PhonePane.Conversation;
+        leftConversation = false;
         DismissActionMessages();
         ClearReplyContext();
         TrySelectSessionForThread(threadKey);
@@ -1264,6 +1327,13 @@
         if (!string.IsNullOrWhiteSpace(composeRecipient))
         {
             return NormalizeComposeRecipient(composeRecipient, out validationMessage);
+        }
+
+        // A phone's new chat does not show the open thread, so a message with no number must not go to it.
+        if (phonePane == PhonePane.NewChat && showNewChat)
+        {
+            validationMessage = "Enter the number this message is for.";
+            return null;
         }
 
         var threadChatId = GetSelectedThreadChatId();
@@ -1628,7 +1698,7 @@
 
     private void MarkSelectedThreadAsRead()
     {
-        if (string.IsNullOrWhiteSpace(selectedThreadKey) || !threadMap.TryGetValue(selectedThreadKey, out var messages))
+        if (leftConversation || string.IsNullOrWhiteSpace(selectedThreadKey) || !threadMap.TryGetValue(selectedThreadKey, out var messages))
         {
             return;
         }

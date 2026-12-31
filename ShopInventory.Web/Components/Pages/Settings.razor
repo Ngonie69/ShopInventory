@@ -36,7 +36,7 @@
    dark theme and carries a light one built from the shell's palette, so the page follows
    the app's light/dark toggle. *@
 
-<div class="stg">
+<div class="stg nmb-page">
 
     <!-- ── Header ─────────────────────────────────────────────────────── -->
     <header class="stg-header">
@@ -46,7 +46,7 @@
                     <i class="ph ph-gear-six"></i>
                     <h1>Settings</h1>
                 </div>
-                <p>Application configuration, data sync and user accounts</p>
+                <p class="nmb-wide">Application configuration, data sync and user accounts</p>
             </div>
             <div class="stg-header-actions">
                 @if (justSaved && DirtyCount == 0)
@@ -60,14 +60,17 @@
                         <span>@DirtyCount unsaved</span>
                     </span>
                 }
-                <button type="button" class="stg-btn stg-btn-primary" style="letter-spacing:.02em"
-                        disabled="@(DirtyCount == 0 || isSaving)" @onclick="RequestSave">
-                    @if (isSaving)
-                    {
-                        <span class="stg-spin"></span>
-                    }
-                    Save changes
-                </button>
+                @* Pinned on a phone, and only there once something waits to be saved. *@
+                <div class="nmb-actionbar @(DirtyCount == 0 && !isSaving ? "nmb-wide" : null)">
+                    <button type="button" class="stg-btn stg-btn-primary nmb-cta" style="letter-spacing:.02em"
+                            disabled="@(DirtyCount == 0 || isSaving)" @onclick="RequestSave">
+                        @if (isSaving)
+                        {
+                            <span class="stg-spin"></span>
+                        }
+                        Save changes
+                    </button>
+                </div>
             </div>
         </div>
         <div class="stg-rule"></div>
@@ -87,55 +90,55 @@
             <!-- ── Sidebar ────────────────────────────────────────────── -->
             <aside class="stg-nav">
                 <div class="stg-nav-label">Configuration</div>
-                <button type="button" class="stg-nav-item @Active(SettingCategories.Display)"
+                <button type="button" class="stg-nav-item @Active(SettingCategories.Display)" aria-current="@(selectedCategory == SettingCategories.Display ? "true" : null)"
                         @onclick="() => SelectCategory(SettingCategories.Display)">
                     <i class="ph ph-palette"></i><span>Display</span>
                 </button>
-                <button type="button" class="stg-nav-item @Active(SettingCategories.General)"
+                <button type="button" class="stg-nav-item @Active(SettingCategories.General)" aria-current="@(selectedCategory == SettingCategories.General ? "true" : null)"
                         @onclick="() => SelectCategory(SettingCategories.General)">
                     <i class="ph ph-sliders-horizontal"></i><span>General</span>
                 </button>
-                <button type="button" class="stg-nav-item @Active(SettingCategories.Printing)"
+                <button type="button" class="stg-nav-item @Active(SettingCategories.Printing)" aria-current="@(selectedCategory == SettingCategories.Printing ? "true" : null)"
                         @onclick="() => SelectCategory(SettingCategories.Printing)">
                     <i class="ph ph-printer"></i><span>Printing</span>
                 </button>
-                <button type="button" class="stg-nav-item @Active(TradingCutoffCategory)"
+                <button type="button" class="stg-nav-item @Active(TradingCutoffCategory)" aria-current="@(selectedCategory == TradingCutoffCategory ? "true" : null)"
                         @onclick="() => SelectCategory(TradingCutoffCategory)">
                     <i class="ph ph-clock-countdown"></i><span>Trading Cut-off</span>
                 </button>
 
                 <div class="stg-nav-label">Integration</div>
-                <button type="button" class="stg-nav-item @Active(PaymentsCategory)"
+                <button type="button" class="stg-nav-item @Active(PaymentsCategory)" aria-current="@(selectedCategory == PaymentsCategory ? "true" : null)"
                         @onclick="() => SelectCategory(PaymentsCategory)">
                     <i class="ph ph-credit-card"></i><span>Payments</span>
                 </button>
-                <button type="button" class="stg-nav-item @Active(SAPCategory)"
+                <button type="button" class="stg-nav-item @Active(SAPCategory)" aria-current="@(selectedCategory == SAPCategory ? "true" : null)"
                         @onclick="() => SelectCategory(SAPCategory)">
                     <i class="ph ph-cloud-arrow-up"></i><span>SAP Connection</span>
                 </button>
-                <button type="button" class="stg-nav-item @Active(FiscalisationCategory)"
+                <button type="button" class="stg-nav-item @Active(FiscalisationCategory)" aria-current="@(selectedCategory == FiscalisationCategory ? "true" : null)"
                         @onclick="() => SelectCategory(FiscalisationCategory)">
                     <i class="ph ph-receipt"></i><span>Fiscalisation</span>
                 </button>
-                <button type="button" class="stg-nav-item @Active(MobileAppCategory)"
+                <button type="button" class="stg-nav-item @Active(MobileAppCategory)" aria-current="@(selectedCategory == MobileAppCategory ? "true" : null)"
                         @onclick="() => SelectCategory(MobileAppCategory)">
                     <i class="ph ph-device-mobile"></i><span>Mobile App</span>
                 </button>
-                <button type="button" class="stg-nav-item @Active(SettingCategories.API)"
+                <button type="button" class="stg-nav-item @Active(SettingCategories.API)" aria-current="@(selectedCategory == SettingCategories.API ? "true" : null)"
                         @onclick="() => SelectCategory(SettingCategories.API)">
                     <i class="ph ph-plugs"></i><span>API</span>
                 </button>
-                <button type="button" class="stg-nav-item @Active(SettingCategories.EmailReports)"
+                <button type="button" class="stg-nav-item @Active(SettingCategories.EmailReports)" aria-current="@(selectedCategory == SettingCategories.EmailReports ? "true" : null)"
                         @onclick="() => SelectCategory(SettingCategories.EmailReports)">
                     <i class="ph ph-envelope-simple"></i><span>Email Reports</span>
                 </button>
 
                 <div class="stg-nav-label">System</div>
-                <button type="button" class="stg-nav-item @Active(DataManagementCategory)"
+                <button type="button" class="stg-nav-item @Active(DataManagementCategory)" aria-current="@(selectedCategory == DataManagementCategory ? "true" : null)"
                         @onclick="() => SelectCategory(DataManagementCategory)">
                     <i class="ph ph-arrows-clockwise"></i><span>Data Sync</span>
                 </button>
-                <button type="button" class="stg-nav-item stg-nav-item-danger @Active(DangerZoneCategory)"
+                <button type="button" class="stg-nav-item stg-nav-item-danger @Active(DangerZoneCategory)" aria-current="@(selectedCategory == DangerZoneCategory ? "true" : null)"
                         @onclick="() => SelectCategory(DangerZoneCategory)">
                     <i class="ph ph-warning"></i><span>Danger Zone</span>
                 </button>
@@ -2100,7 +2103,7 @@
     <!-- ── Save confirmation ──────────────────────────────────────────── -->
     @if (confirmingSave)
     {
-        <div class="stg-backdrop" @onclick="() => confirmingSave = false">
+        <div class="stg-backdrop nmb-overlay" @onclick="() => confirmingSave = false">
             <div class="stg-dialog" style="max-width:380px" @onclick:stopPropagation="true">
                 <h3 class="stg-dialog-title">Apply @DirtyCount change@(DirtyCount == 1 ? "" : "s")?</h3>
                 <p class="stg-dialog-body">
@@ -2117,7 +2120,7 @@
     <!-- ── Reset database confirmation ────────────────────────────────── -->
     @if (showResetConfirmation)
     {
-        <div class="stg-backdrop">
+        <div class="stg-backdrop nmb-overlay">
             <div class="stg-dialog">
                 <div class="stg-dialog-head">
                     <span class="stg-section-icon stg-section-icon-danger"><i class="ph ph-warning"></i></span>
@@ -2162,7 +2165,7 @@
     <!-- ── POD schedule editor ────────────────────────────────────────── -->
     @if (showScheduleModal && editingSchedule is not null)
     {
-        <div class="stg-backdrop" @onclick="CloseScheduleModal">
+        <div class="stg-backdrop nmb-overlay" @onclick="CloseScheduleModal">
             <div class="stg-dialog stg-dialog-wide" @onclick:stopPropagation="true">
                 <div class="stg-dialog-head">
                     <div class="stg-section-text">

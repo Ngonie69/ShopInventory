@@ -21,9 +21,9 @@
    The modals carry `.sec` themselves. They sit outside the page element, and
    that class is what puts the page's tokens in reach. *@
 
-<div class="sec">
+<div class="sec nmb-page">
 
-    <header class="sec-head">
+    <header class="sec-head nmb-wide">
         <div class="sec-head-inner">
             <nav class="sec-crumbs" aria-label="Breadcrumb">
                 <span>Account</span>
@@ -700,7 +700,7 @@
 @* ── Disable 2FA ───────────────────────────────────────────────────────── *@
 @if (showDisableModal)
 {
-    <div class="sec sec-scrim" @onclick="() => showDisableModal = false">
+    <div class="sec sec-scrim nmb-overlay" @onclick="() => showDisableModal = false">
         <div class="sec-modal sec-modal-danger" role="dialog" aria-modal="true"
              aria-label="Turn off two-factor authentication" @onclick:stopPropagation="true">
             <div class="sec-modal-head">
@@ -760,7 +760,7 @@
 @* ── Regenerate backup codes ───────────────────────────────────────────── *@
 @if (showRegenerateModal)
 {
-    <div class="sec sec-scrim" @onclick="CloseRegenerateModal">
+    <div class="sec sec-scrim nmb-overlay" @onclick="CloseRegenerateModal">
         <div class="sec-modal" role="dialog" aria-modal="true" aria-label="Regenerate backup codes"
              @onclick:stopPropagation="true">
             <div class="sec-modal-head">
@@ -816,7 +816,7 @@
    for the tick that says they are stored. *@
 @if (showBackupCodesModal)
 {
-    <div class="sec sec-scrim">
+    <div class="sec sec-scrim nmb-overlay">
         <div class="sec-modal" role="dialog" aria-modal="true" aria-labelledby="secCodesTitle">
             <div class="sec-modal-head">
                 <h2 id="secCodesTitle">@backupCodesModalTitle</h2>

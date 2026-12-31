@@ -11,9 +11,9 @@
    themes. The status chips and their wording come from CustomerDocumentDisplay, shared with the
    invoice drawer, so one send never reads two ways. A status is always a word as well as a colour. *@
 
-<div class="wdl">
+<div class="wdl nmb-page nmb-plain">
 
-    <header class="wdl-head">
+    <header class="wdl-head wdl-head-top">
         <div class="wdl-head-main">
             <nav class="wdl-crumb" aria-label="Breadcrumb">
                 <span>Administration</span>
@@ -66,7 +66,7 @@
 
     @if (status is not null)
     {
-        <section class="wdl-figures" aria-label="Today">
+        <section class="wdl-figures nmb-stats" aria-label="Today">
             <div class="wdl-figure">
                 <span class="wdl-figure-label">Sent today</span>
                 <span class="wdl-figure-value">@status.SentToday.ToString("N0")</span>
@@ -109,9 +109,17 @@
         </section>
     }
 
+    @* A phone shows the log or the settings; a wider screen has room for both. *@
+    <div class="nmb-tabs" role="group" aria-label="Show">
+        @foreach (var (key, name) in PhoneViews)
+        {
+            <button type="button" aria-pressed="@(phoneView == key ? "true" : "false")" @onclick="() => phoneView = key">@name</button>
+        }
+    </div>
+
     <div class="wdl-columns">
 
-        <section class="wdl-log" aria-label="Delivery log">
+        <section class="wdl-log @(phoneView == "log" ? null : "nmb-wide")" aria-label="Delivery log">
             <div class="wdl-section-head">
                 <h2 class="wdl-section-title">Delivery log</h2>
                 @if (log is not null)
@@ -120,39 +128,50 @@
                 }
             </div>
 
-            <div class="wdl-filters">
-                <div class="wdl-filter wdl-filter-status">
-                    <span class="wdl-filter-label">Status</span>
-                    <NocturneSelect Class="nsel-block" TValue="string" Options="StatusOptions" @bind-Value="statusFilter"
-                                    OnChanged="ApplyFiltersAsync" Caption="Filter by status" AriaLabel="Filter by status"
-                                    Placeholder="Every status" />
-                </div>
-                <div class="wdl-filter wdl-filter-trigger">
-                    <span class="wdl-filter-label">How</span>
-                    <NocturneSelect Class="nsel-block" TValue="string" Options="TriggerOptions" @bind-Value="triggerFilter"
-                                    OnChanged="ApplyFiltersAsync" Caption="Filter by how it was sent" AriaLabel="Filter by how it was sent"
-                                    Placeholder="Every way" />
-                </div>
-                <div class="wdl-filter wdl-filter-search">
-                    <label class="wdl-filter-label" for="wdl-search">Document or customer</label>
-                    <input id="wdl-search" class="wdl-input" type="search" maxlength="100" placeholder="Number, card code or name"
-                           @bind="searchText" @bind:after="ApplyFiltersAsync" />
-                </div>
-                <div class="wdl-filter wdl-filter-date">
-                    <span class="wdl-filter-label">From</span>
-                    <NocturneDateField Id="wdl-from" @bind-Date="fromDate" @bind-Date:after="ApplyFiltersAsync" AriaLabel="From date" />
-                </div>
-                <div class="wdl-filter wdl-filter-date">
-                    <span class="wdl-filter-label">To</span>
-                    <NocturneDateField Id="wdl-to" @bind-Date="toDate" @bind-Date:after="ApplyFiltersAsync" AriaLabel="To date" />
-                </div>
-                @if (HasFilters)
-                {
-                    <div class="wdl-filter-actions">
-                        <button type="button" class="wdl-btn wdl-btn-quiet" @onclick="ClearFiltersAsync">Clear</button>
+            <NocturneFilterSheet Title="Filter the log" ApplyText="Show sends" ActiveCount="ActiveSheetFilters" OnClear="ClearFiltersAsync">
+                <Lead>
+                    <label class="nfs-search">
+                        <span class="visually-hidden">Find a document or customer</span>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+                        <input type="search" class="nfs-search-input" autocomplete="off" placeholder="Document or customer" maxlength="100" @bind="searchText" @bind:after="ApplyFiltersAsync" />
+                    </label>
+                </Lead>
+                <ChildContent>
+                    <div class="wdl-filters">
+                        <div class="wdl-filter wdl-filter-status">
+                            <span class="wdl-filter-label">Status</span>
+                            <NocturneSelect Class="nsel-block" TValue="string" Options="StatusOptions" @bind-Value="statusFilter"
+                                            OnChanged="ApplyFiltersAsync" Caption="Filter by status" AriaLabel="Filter by status"
+                                            Placeholder="Every status" />
+                        </div>
+                        <div class="wdl-filter wdl-filter-trigger">
+                            <span class="wdl-filter-label">How</span>
+                            <NocturneSelect Class="nsel-block" TValue="string" Options="TriggerOptions" @bind-Value="triggerFilter"
+                                            OnChanged="ApplyFiltersAsync" Caption="Filter by how it was sent" AriaLabel="Filter by how it was sent"
+                                            Placeholder="Every way" />
+                        </div>
+                        <div class="wdl-filter wdl-filter-search nmb-wide">
+                            <label class="wdl-filter-label" for="wdl-search">Document or customer</label>
+                            <input id="wdl-search" class="wdl-input" type="search" maxlength="100" placeholder="Number, card code or name"
+                                   @bind="searchText" @bind:after="ApplyFiltersAsync" />
+                        </div>
+                        <div class="wdl-filter wdl-filter-date nmb-half">
+                            <span class="wdl-filter-label">From</span>
+                            <NocturneDateField Id="wdl-from" @bind-Date="fromDate" @bind-Date:after="ApplyFiltersAsync" AriaLabel="From date" />
+                        </div>
+                        <div class="wdl-filter wdl-filter-date nmb-half">
+                            <span class="wdl-filter-label">To</span>
+                            <NocturneDateField Id="wdl-to" @bind-Date="toDate" @bind-Date:after="ApplyFiltersAsync" AriaLabel="To date" />
+                        </div>
+                        @if (HasFilters)
+                        {
+                            <div class="wdl-filter-actions nmb-wide">
+                                <button type="button" class="wdl-btn wdl-btn-quiet" @onclick="ClearFiltersAsync">Clear</button>
+                            </div>
+                        }
                     </div>
-                }
-            </div>
+                </ChildContent>
+            </NocturneFilterSheet>
 
             @if (notice is not null)
             {
@@ -191,7 +210,7 @@
             else if (log is not null)
             {
                 <div class="wdl-table-wrap">
-                    <table class="wdl-table">
+                    <table class="wdl-table nmb-list">
                         <thead>
                             <tr>
                                 <th scope="col">Document</th>
@@ -207,21 +226,21 @@
                             @foreach (var delivery in log.Items)
                             {
                                 <tr>
-                                    <td>
+                                    <td class="nmb-title">
                                         <span class="wdl-cell-strong wdl-num">@delivery.DocumentNumber</span>
                                         <span class="wdl-cell-sub wdl-num">
                                             @(delivery.DocumentDate?.ToString("dd MMM yyyy") ?? "—") ·
                                             @CustomerDocumentDisplay.Money(delivery.DocumentTotal, delivery.Currency)
                                         </span>
                                     </td>
-                                    <td>
+                                    <td class="nmb-ref">
                                         <span class="wdl-cell-strong">@(delivery.CardName ?? delivery.RouteCustomerName ?? "—")</span>
                                         @if (!string.IsNullOrWhiteSpace(delivery.CardCode))
                                         {
                                             <span class="wdl-cell-sub wdl-num">@delivery.CardCode</span>
                                         }
                                     </td>
-                                    <td>
+                                    <td class="wdl-cell-to">
                                         @if (delivery.ContactId is { } contactId)
                                         {
                                             <a class="wdl-num wdl-recipient-link" href="@($"/whatsapp-contacts?contact={contactId}")"
@@ -236,11 +255,11 @@
                                             <span class="wdl-cell-sub">@delivery.RecipientName</span>
                                         }
                                     </td>
-                                    <td>
+                                    <td class="wdl-cell-how">
                                         <span>@CustomerDocumentDisplay.TriggerLabel(delivery.Trigger)</span>
                                         <span class="wdl-cell-sub">@(delivery.RequestedBy ?? "—")</span>
                                     </td>
-                                    <td class="wdl-cell-status">
+                                    <td class="wdl-cell-status nmb-state">
                                         <span class="wdl-chip wdl-chip-@CustomerDocumentDisplay.StatusTone(delivery.Status)">
                                             @CustomerDocumentDisplay.StatusLabel(delivery.Status)
                                         </span>
@@ -257,13 +276,13 @@
                                             <span class="wdl-cell-sub">Resend of #@supersedes</span>
                                         }
                                     </td>
-                                    <td class="wdl-nowrap">
+                                    <td class="wdl-nowrap nmb-when">
                                         <span class="wdl-num">@CustomerDocumentDisplay.Stamp(delivery.SentAtUtc ?? delivery.CreatedAtUtc)</span>
                                         <span class="wdl-cell-sub">
                                             @(delivery.SentAtUtc.HasValue ? "sent" : "queued")@(delivery.DispatchAttempts > 1 ? $" · {delivery.DispatchAttempts} attempts" : string.Empty)
                                         </span>
                                     </td>
-                                    <td class="wdl-cell-actions">
+                                    <td class="@(delivery.CanCancel || delivery.CanRetry ? "wdl-cell-actions wdl-cell-do" : "wdl-cell-actions")">
                                         @if (delivery.CanCancel)
                                         {
                                             <button type="button" class="wdl-btn wdl-btn-sm" disabled="@(busyDeliveryId == delivery.Id)"
@@ -287,7 +306,7 @@
 
                 @if (TotalPages > 1)
                 {
-                    <div class="wdl-pager">
+                    <div class="wdl-pager nmb-foot">
                         <span class="wdl-pager-info">Page @pageNumber of @TotalPages</span>
                         <div class="wdl-pager-end">
                             <button type="button" class="wdl-btn wdl-btn-sm" disabled="@(pageNumber <= 1 || isLoadingLog)"
@@ -304,7 +323,7 @@
             }
         </section>
 
-        <aside class="wdl-aside" aria-label="Settings">
+        <aside class="wdl-aside @(phoneView == "settings" ? null : "nmb-wide")" aria-label="Settings">
             <section class="wdl-card">
                 <h2 class="wdl-section-title">Settings</h2>
 
@@ -406,7 +425,7 @@
 
 @if (retrying is not null)
 {
-    <div class="wdl-dialog-wrap" @onclick="CloseRetry">
+    <div class="wdl-dialog-wrap nmb-overlay nmb-plain" @onclick="CloseRetry">
         <div class="wdl wdl-dialog" role="dialog" aria-modal="true" aria-labelledby="wdl-retry-title" @onclick:stopPropagation="true">
             <h2 id="wdl-retry-title" class="wdl-dialog-title">Send @retrying.DocumentNumber again?</h2>
             <div class="wdl-dialog-copy">

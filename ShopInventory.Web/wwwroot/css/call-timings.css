@@ -833,3 +833,194 @@
     font-size: 11px;
     color: var(--ctm-mute-2);
 }
+
+/* ── On a phone ────────────────────────────────────────────────────────────
+   What is happening now, SAP's calls or the API's own, a call to its name over its
+   figures. The shared pieces are in nocturne-mobile.css. */
+@media (max-width: 699.98px) {
+    .ctm .ctm-hero {
+        gap: 4px;
+    }
+
+    .ctm .ctm-since {
+        padding: 0;
+        border: 0;
+        background: none;
+        font-size: 13px;
+    }
+
+    /* The window on a line of its own over what it changes. */
+    .ctm.nmb-plain.nmb-plain .nmb-head .ctm-head-actions:has(> .ctm-asof) {
+        flex-wrap: wrap;
+    }
+
+    .ctm .ctm-head-actions > .ctm-window {
+        order: 1;
+        width: 100%;
+    }
+
+    .ctm .ctm-window :is(.nsel, .nsel-btn) {
+        width: 100%;
+    }
+
+    .ctm .ctm-tile {
+        gap: 2px;
+        padding: 10px 12px;
+    }
+
+    .ctm .ctm-tile:last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+    }
+
+    .ctm .ctm-tile-label {
+        font-size: 13px;
+        line-height: 1.3;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .ctm .ctm-tile-value {
+        font-size: 24px;
+    }
+
+    .ctm .ctm-tile-note {
+        align-items: baseline;
+        font-size: 13px;
+    }
+
+    .ctm .ctm-tile-note .ctm-dot {
+        flex: none;
+    }
+
+    .ctm .ctm-families-now {
+        display: grid;
+        gap: 0;
+        border: 1px solid var(--noct-divider);
+        border-radius: var(--noct-r-md);
+        background: var(--noct-surface);
+    }
+
+    .ctm .ctm-famslot {
+        flex-wrap: wrap;
+        gap: 2px 10px;
+        padding: 10px 14px;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        font-size: 13px;
+    }
+
+    .ctm .ctm-famslot + .ctm-famslot {
+        border-top: 1px solid var(--noct-rule);
+    }
+
+    .ctm .ctm-famslot-name {
+        flex: 1;
+        font-size: 13px;
+    }
+
+    .ctm .ctm-famslot-text {
+        flex: 1 1 100%;
+    }
+
+    .ctm .ctm-columns,
+    .ctm .ctm-aside {
+        gap: 20px;
+    }
+
+    .ctm .ctm-section-title {
+        font-size: 16px;
+    }
+
+    .ctm .ctm-section-note {
+        font-size: 13px;
+    }
+
+    .ctm .ctm-section-tools {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .ctm .ctm-table-wrap,
+    .ctm .ctm-card {
+        overflow: hidden;
+        border-radius: var(--noct-r-md);
+    }
+
+    .ctm .ctm-table.nmb-list > tbody > tr > .nmb-title {
+        font-size: 14px;
+        overflow-wrap: anywhere;
+    }
+
+    .ctm .ctm-table.nmb-list > tbody > tr > .nmb-title .ctm-mono {
+        font-size: 14px;
+    }
+
+    .ctm .ctm-table.nmb-list > tbody > tr > .nmb-title.ctm-cell-wrap {
+        min-width: 0;
+    }
+
+    .ctm .ctm-table.nmb-list > tbody > tr > .nmb-kv.ctm-mono {
+        font-size: 13px;
+        overflow-wrap: anywhere;
+    }
+
+    .ctm .ctm-table.nmb-list.nmb-list > tbody > tr > .ctm-cell-line.ctm-cell-line.ctm-cell-line {
+        grid-column: 1 / -1;
+        min-width: 0;
+        font-size: 13px;
+        overflow-wrap: anywhere;
+    }
+
+    .ctm .ctm-table .nmb-kv::before {
+        font-family: 'Inter', system-ui, sans-serif;
+    }
+
+    /* What went wrong after the figures, and nothing where nothing did. */
+    .ctm .ctm-table.nmb-list > tbody > :is(.ctm-row-family, .ctm-row-slow) > .nmb-state {
+        order: 1;
+    }
+
+    .ctm .ctm-table.nmb-list.nmb-list > tbody > tr > .ctm-cell-none.ctm-cell-none.ctm-cell-none {
+        display: none;
+    }
+
+    .ctm .ctm-sub {
+        font-size: 13px;
+        font-weight: 400;
+    }
+
+    .ctm .ctm-sub .ctm-mono.ctm-mono {
+        font-size: 12px;
+    }
+
+    .ctm :is(.ctm-tag, .ctm-chip, .ctm-method) {
+        font-size: 12px;
+    }
+
+    .ctm .ctm-state {
+        font-size: 13px;
+    }
+
+    .ctm .ctm-more {
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+    .ctm .ctm-kv,
+    .ctm .ctm-kv-sub {
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 0 12px;
+        font-size: 14px;
+    }
+
+    .ctm :is(.ctm-empty, .ctm-alert) {
+        font-size: 14px;
+    }
+
+    .ctm .nsel-sm {
+        --nsel-h: 44px;
+        --nsel-fs: 16px;
+    }
+}

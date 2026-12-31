@@ -44,6 +44,10 @@
      nmb-dock       a decision at the end of its body, held in reach at the bottom
      nmb-dialog     a dialog, with -foot for its buttons
 
+     nmb-plain      on a page, a drawer or a dialog whose sheet names its parts in the usual
+                    way behind a prefix of its own (-stat-num, -panel-head, -label, -dt,
+                    -modal and the rest): sizes them all, so that sheet need not
+
    and NocturneFilterSheet.razor, under `nfs-`, which folds a filter bar away, and
    NocturneMoreMenu.razor, under `nmt-`, which folds a header's lesser actions away.
 
@@ -1410,6 +1414,234 @@
 
     .nmb-dialog.nmb-dialog.nmb-dialog {
         padding: 16px;
+    }
+
+    /* ── A plain page ──────────────────────────────────────────────────── */
+    /* The admin pages were built from one another: the same parts, each behind its
+       own prefix. What a phone does to those parts is here once. */
+
+    .nmb-plain.nmb-plain {
+        min-height: 0;
+    }
+
+    html body .kf-container > .nmb-page.nmb-plain:not(:has(.nmb-actionbar)) {
+        padding-bottom: 16px !important;
+    }
+
+    html body .kf-container > .nmb-page.nmb-plain:has(.nmb-actionbar) {
+        padding-bottom: 84px !important;
+    }
+
+    .nmb-plain .nmb-head [class*="-crumbs"],
+    .nmb-plain .nmb-name :is(p, [class*="-kicker"]) {
+        display: none;
+    }
+
+    .nmb-plain.nmb-plain .nmb-head [class*="-head-actions"] {
+        width: 100%;
+        margin: 0;
+        gap: 8px;
+    }
+
+    .nmb-plain.nmb-plain .nmb-head [class*="-head-actions"] > :is(button, a) {
+        flex: 1;
+        justify-content: center;
+    }
+
+    /* One quiet button on its own stands at the end of the title's line. */
+    .nmb-plain.nmb-plain > .nmb-head:has([class*="-head-actions"] > [class*="-btn-ghost"]:only-child) {
+        align-self: flex-end;
+        margin-top: -49px;
+    }
+
+    .nmb-plain.nmb-plain .nmb-head [class*="-head-actions"] > [class*="-btn-ghost"]:only-child {
+        padding-inline: 0;
+    }
+
+    /* All it held is pinned or left out. */
+    .nmb-plain.nmb-plain > .nmb-head:not(:has(:is(button, a, input):not(.nmb-actionbar *))) {
+        height: 0;
+        margin-bottom: -12px;
+    }
+
+    .nmb-plain.nmb-plain .nmb-stats > * {
+        border-radius: var(--noct-r-md);
+    }
+
+    .nmb-plain.nmb-plain [class*="-stat-head"] {
+        margin: 0;
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .nmb-plain.nmb-plain [class*="-stat-rule"] {
+        display: none;
+    }
+
+    .nmb-plain.nmb-plain [class*="-stat-num"] {
+        margin-top: 2px;
+        font-size: 24px;
+    }
+
+    .nmb-plain.nmb-plain [class*="-stat-sub"] {
+        margin-top: 2px;
+        font-size: 13px;
+    }
+
+    .nmb-plain.nmb-plain :is([class$="-panel"], [class*="-panel "], [class$="-card"], [class*="-card "]) {
+        border-radius: var(--noct-r-md);
+    }
+
+    .nmb-plain.nmb-plain [class*="-panel-head"] {
+        gap: 8px;
+        padding: 12px 14px;
+    }
+
+    .nmb-plain.nmb-plain :is([class*="-panel-head"], [class*="-card-head"]) h2 {
+        font-size: 16px;
+    }
+
+    .nmb-plain.nmb-plain [class*="-panel-body"] {
+        padding: 4px 14px 14px;
+    }
+
+    .nmb-plain.nmb-plain [class*="-panel-tools"] {
+        width: auto;
+        margin-left: auto;
+    }
+
+    .nmb-plain.nmb-plain :is([class$="-label"], [class*="-label "], [class$="-dt"], [class$="-hint"], [class$="-count"], [class$="-foot-info"], [class$="-drawer-sub"], [class$="-foot-note"]) {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .nmb-plain.nmb-plain [class$="-dd"] {
+        font-size: 15px;
+        overflow-wrap: anywhere;
+    }
+
+    .nmb-plain.nmb-plain [class*="-badge"] {
+        font-size: 12px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .nmb-plain.nmb-plain :is([class$="-loading"], [class$="-empty"], [class$="-empty"] p, [class$="-notice-text"], [class$="-modal-text"]) {
+        font-size: 14px;
+    }
+
+    .nmb-plain.nmb-plain :is([class$="-loading"], [class$="-empty"]) {
+        padding-block: 36px;
+    }
+
+    .nmb-plain.nmb-plain [class$="-notice-x"] {
+        width: 44px;
+        height: 44px;
+        margin: -10px -10px -10px auto;
+    }
+
+    .nmb-plain.nmb-plain [class*="-textarea"] {
+        font-size: 16px;
+    }
+
+    .nmb-plain.nmb-plain :is([class$="-pre"], [class*="-pre "]) {
+        font-size: 13px;
+    }
+
+    .nmb-plain.nmb-plain [class*="-switch"]:has(> input) {
+        min-height: 44px;
+    }
+
+    /* The headings a row carries for itself between a phone and a desktop: here the
+       list says what goes where. */
+    .nmb-plain.nmb-plain .nmb-list [class$="-rl"] {
+        display: none;
+    }
+
+    .nmb-plain.nmb-plain .nmb-foot [class*="-pages"] {
+        flex: none;
+        width: auto;
+        gap: 6px;
+    }
+
+    .nmb-plain.nmb-plain .nmb-foot [class*="-step"] {
+        min-width: 44px;
+        min-height: 44px;
+        padding: 0 12px;
+        font-size: 14px;
+    }
+
+    /* A dialog comes up from the bottom edge, where its buttons are in reach. */
+    .nmb-plain.nmb-overlay[class*="-scrim"]:has(> [class*="-modal"]) {
+        align-items: flex-end;
+        padding: 0;
+    }
+
+    .nmb-plain.nmb-overlay > [class*="-modal"][role] {
+        width: 100%;
+        max-width: none;
+        max-height: 100%;
+        border-width: 1px 0 0;
+        border-radius: var(--noct-r-lg) var(--noct-r-lg) 0 0;
+    }
+
+    .nmb-plain.nmb-overlay [class*="-modal-head"] {
+        gap: 8px;
+        padding: 6px 6px 6px 16px;
+    }
+
+    .nmb-plain.nmb-overlay :is([class*="-modal-head"], [class*="-drawer-head"]) h2 {
+        margin: 0;
+        font-size: 17px;
+        overflow-wrap: anywhere;
+    }
+
+    .nmb-plain.nmb-overlay [class*="-modal-body"] {
+        gap: 16px;
+        padding: 16px;
+        overscroll-behavior: contain;
+    }
+
+    .nmb-plain.nmb-overlay [class*="-modal-foot"] {
+        gap: 10px;
+        padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    }
+
+    .nmb-plain.nmb-overlay [class*="-modal-foot"] > button {
+        flex: 1;
+        min-height: 48px;
+        justify-content: center;
+    }
+
+    .nmb-plain.nmb-overlay [class*="-modal-foot"] > button:last-child:not(:first-child) {
+        flex: 2;
+    }
+
+    .nmb-plain.nmb-overlay [class*="-drawer-head"] {
+        justify-content: space-between;
+    }
+
+    .nmb-plain.nmb-overlay [class*="-drawer-head"] > div {
+        min-width: 0;
+        padding: 6px 0;
+    }
+
+    /* A page that says when it was read: that at the left, its Live switch and Refresh at
+       the right. */
+    .nmb-plain.nmb-plain .nmb-head [class*="-head-actions"]:has(> [class*="-asof"]) {
+        flex-wrap: nowrap;
+        justify-content: flex-end;
+    }
+
+    .nmb-plain.nmb-plain .nmb-head [class*="-head-actions"] > [class*="-asof"] {
+        margin-right: auto;
+        font-size: 13px;
+    }
+
+    .nmb-plain.nmb-plain .nmb-head [class*="-head-actions"]:has(> [class*="-asof"]) > button {
+        flex: none;
     }
 
     /* ── The page's main action ────────────────────────────────────────── */

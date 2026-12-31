@@ -1605,3 +1605,385 @@
         transition: none;
     }
 }
+
+/* ── On a phone ────────────────────────────────────────────────────────────
+   A send to who it went to, when, and what became of it. The contacts' cards and
+   chips are above. The shared pieces are in nocturne-mobile.css. */
+@media (max-width: 699.98px) {
+    .wdl.nmb-page {
+        gap: 0;
+    }
+
+    .wdl .wdl-crumb,
+    .wdl .wdl-lede {
+        display: none;
+    }
+
+    .wdl-head.wdl-head-top {
+        align-items: center;
+        gap: 4px 12px;
+        margin-bottom: 12px;
+        padding: 0;
+        border: 0;
+    }
+
+    .wdl .wdl-head-top .wdl-title {
+        margin: 0;
+        font-size: 22px;
+        font-weight: 600;
+    }
+
+    .wdl-head-top .wdl-head-main {
+        flex: 1 1 100%;
+    }
+
+    .wdl-head-top .wdl-head-actions {
+        width: 100%;
+        gap: 8px;
+    }
+
+    .wdl-head-top .wdl-stamp {
+        margin-right: auto;
+        font-size: 13px;
+    }
+
+    /* With the delivery log beside Refresh there is no room for it on their line. */
+    .wdl-head-top .wdl-head-actions:has(> a) > .wdl-stamp {
+        width: 100%;
+    }
+
+    .wdl-head-top .wdl-head-actions:has(> a) > .wdl-btn {
+        flex: 1;
+        justify-content: center;
+        border: 1px solid var(--noct-field-edge);
+    }
+
+    .wdl.nmb-page > .nmb-tabs {
+        margin-bottom: 12px;
+    }
+
+    .wdl .wdl-verdict {
+        padding: 12px 14px;
+        margin-bottom: 12px;
+    }
+
+    .wdl .wdl-verdict-detail {
+        font-size: 14px;
+    }
+
+    .wdl .wdl-figures:not(.wcn-figures) {
+        margin-bottom: 12px;
+    }
+
+    .wdl .wdl-figures:not(.wcn-figures) > .wdl-figure {
+        gap: 0;
+        padding: 10px 12px;
+    }
+
+    .wdl .wdl-figures:not(.wcn-figures) .wdl-figure-label,
+    .wdl .wdl-figure-note {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .wdl .wdl-figure .wdl-btn-link {
+        margin-bottom: -8px;
+        padding: 0;
+    }
+
+    .wdl .wcn-figures {
+        scrollbar-width: none;
+    }
+
+    .wdl .wcn-figure :is(.wdl-figure-label, .wdl-figure-value) {
+        font-size: 14px;
+    }
+
+    .wdl .wdl-section-title {
+        color: var(--noct-ink);
+        font-size: 16px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .wdl .wdl-section-note {
+        font-size: 13px;
+    }
+
+    .wdl .nfs {
+        margin-bottom: 12px;
+    }
+
+    .wdl .wdl-filters {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px 10px;
+        margin: 0;
+        padding: 0;
+        box-shadow: none;
+        background: none;
+    }
+
+    .wdl .wdl-filter:not(.nmb-half) {
+        grid-column: 1 / -1;
+    }
+
+    .wdl .wdl-filter-label {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .wdl .wdl-alert {
+        font-size: 14px;
+    }
+
+    .wdl .wdl-alert-close {
+        width: 44px;
+        height: 44px;
+        margin: -10px -10px -10px 0;
+    }
+
+    .wdl .wdl-table-wrap:not(.wcn-table-wrap) {
+        overflow: hidden;
+        background: var(--noct-surface);
+    }
+
+    .wdl .wdl-table.nmb-list {
+        min-width: 0;
+    }
+
+    .wdl .wdl-table.nmb-list.nmb-list > tbody > tr {
+        grid-template-areas:
+            "title when"
+            "ref ref"
+            "to how"
+            "state state"
+            "do do";
+        gap: 6px 12px;
+        align-items: start;
+    }
+
+    .wdl .wdl-table.nmb-list.nmb-list > tbody > tr > .nmb-title {
+        overflow: visible;
+        white-space: normal;
+    }
+
+    .wdl .wdl-table.nmb-list .wdl-cell-sub {
+        margin-top: 0;
+        font-size: 13px;
+        font-weight: 400;
+    }
+
+    .wdl .wdl-table.nmb-list > tbody > tr > .nmb-ref .wdl-cell-strong {
+        font-size: 14px;
+    }
+
+    .wdl .wdl-table.nmb-list > tbody > tr > .nmb-ref .wdl-cell-sub {
+        display: inline;
+        margin-left: 6px;
+    }
+
+    .wdl .wdl-table.nmb-list.nmb-list > tbody > tr > .wdl-cell-to.wdl-cell-to {
+        display: block;
+        grid-area: to;
+    }
+
+    .wdl .wdl-table.nmb-list.nmb-list > tbody > tr > .wdl-cell-how.wdl-cell-how {
+        display: block;
+        grid-area: how;
+        text-align: right;
+    }
+
+    .wdl .wdl-recipient-link {
+        display: inline-block;
+        padding: 4px 0;
+        font-size: 14px;
+    }
+
+    .wdl .wdl-chip {
+        height: 24px;
+        font-size: 12px;
+    }
+
+    .wdl :is(.wdl-cell-reason, .wdl-cell-error) {
+        max-width: none;
+        font-size: 13px;
+    }
+
+    .wdl .wdl-table.nmb-list.nmb-list > tbody > tr > .wdl-cell-do.wdl-cell-do {
+        display: flex;
+        grid-area: do;
+        gap: 8px;
+    }
+
+    .wdl .wdl-cell-do > .wdl-btn {
+        flex: 1;
+        justify-content: center;
+        margin: 0;
+    }
+
+    .wdl .wdl-pager.nmb-foot {
+        padding: 10px 0 0;
+    }
+
+    .wdl .wdl-pager-info {
+        font-size: 14px;
+    }
+
+    .wdl .wdl-card {
+        padding: 14px;
+        background: var(--noct-surface);
+    }
+
+    .wdl .wdl-setting-label,
+    .wdl .wdl-switch-text {
+        font-size: 15px;
+    }
+
+    .wdl :is(.wdl-setting-help, .wdl-card-note) {
+        font-size: 13px;
+    }
+
+    .wdl .wdl-switch {
+        min-height: 44px;
+    }
+
+    .wdl .wdl-row {
+        font-size: 14px;
+    }
+
+    .wdl .wdl-card-foot > .wdl-btn {
+        flex: 1;
+        justify-content: center;
+        min-height: 48px;
+    }
+
+    .wdl .wdl-card-foot > .wdl-btn:last-child {
+        flex: 2;
+    }
+
+    /* ── Sending one again ───────────────────────────────────────────── */
+
+    .wdl-dialog-wrap.nmb-overlay {
+        place-items: end stretch;
+        padding: 0;
+    }
+
+    .wdl-dialog-wrap .wdl.wdl-dialog {
+        width: 100%;
+        max-height: 100%;
+        overflow-y: auto;
+        padding: 16px 16px calc(12px + env(safe-area-inset-bottom));
+        border-radius: var(--noct-r-lg) var(--noct-r-lg) 0 0;
+    }
+
+    .wdl .wdl-check {
+        gap: 12px;
+        font-size: 15px;
+    }
+
+    .wdl .wdl-checkbox {
+        width: 22px;
+        height: 22px;
+    }
+
+    .wdl .wdl-dialog-foot > .wdl-btn {
+        flex: 1;
+        justify-content: center;
+        min-height: 48px;
+    }
+
+    .wdl .wdl-dialog-foot > .wdl-btn:last-child {
+        flex: 2;
+    }
+
+    /* ── Contacts ────────────────────────────────────────────────────── */
+
+    .wdl :is(.wcn-by, .wcn-plain, .wcn-added-note, .wcn-event-what, .wcn-switch-text) {
+        font-size: 14px;
+    }
+
+    .wdl .wcn-cards .wdl-cell-sub,
+    .wdl .wcn-card-foot,
+    .wdl .wcn-cards .wcn-card-by .wdl-cell-sub {
+        font-size: 13px;
+    }
+
+    .wdl .wcn-card {
+        background: var(--noct-surface);
+    }
+
+    .wdl :is(.wcn-plain-sub, .wcn-added-meta, .wcn-event-meta, .wcn-send-when, .wcn-drawer-sub) {
+        font-size: 13px;
+    }
+
+    .wdl .wcn-eyebrow {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .wdl.wcn-drawer {
+        width: 100%;
+        border: 0;
+    }
+
+    .wdl .wcn-drawer-head {
+        padding: 12px 6px 12px 16px;
+    }
+
+    .wdl .wcn-drawer-heading {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .wdl .wcn-close {
+        width: 44px;
+        height: 44px;
+        margin-top: -6px;
+    }
+
+    .wdl .wcn-drawer-body {
+        padding: 16px;
+        overscroll-behavior: contain;
+    }
+
+    .wdl .wcn-link {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        margin-block: -12px;
+        font-size: 14px;
+    }
+
+    .wdl .wcn-drawer-foot {
+        padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    }
+
+    .wdl .wcn-drawer-foot > .wdl-btn,
+    .wdl .wcn-confirm-buttons > .wdl-btn {
+        flex: 1 1 auto;
+        justify-content: center;
+        min-height: 48px;
+        height: auto;
+        white-space: normal;
+    }
+
+    .wdl .wcn-confirm {
+        width: 100%;
+        font-size: 14px;
+    }
+
+    /* Room for a finger, without a taller row. */
+    .wdl .wdl-recipient-link.wdl-recipient-link {
+        margin: -8px 0;
+        padding: 12px 0;
+    }
+
+    /* The page's faintest ink is too pale for small words in daylight. */
+    .wdl {
+        --noct-faint: var(--noct-mute-3);
+    }
+}
