@@ -5,6 +5,7 @@
 @inject AuthenticationStateProvider AuthStateProvider
 @inject IAppSettingsProvider AppSettings
 @inject Microsoft.JSInterop.IJSRuntime JS
+@inject ILogger<AuditTrail> Logger
 @attribute [Authorize(Roles = "Admin")]
 @rendermode InteractiveServer
 @implements IDisposable
@@ -98,6 +99,18 @@
                         <path d="M6 6l12 12M18 6L6 18"></path>
                     </svg>
                 </button>
+            </div>
+        }
+
+        @if (!isLoading && MissingRowsNotice is { } notice)
+        {
+            <div class="aud-msg" role="alert">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                     stroke-linecap="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <path d="M12 7.5v5.5M12 16.2v.1"></path>
+                </svg>
+                <span>@notice</span>
             </div>
         }
 
@@ -600,6 +613,32 @@
     private AuditLog? selectedLog;
     private int failedCount;
     private bool isTotalCountLoading;
+
+    // What the page is missing. The log is kept in two places, the API's and this
+    // site's own, and when the API does not answer the page still has the second,
+    // which looks like a quiet week unless the page says otherwise.
+    private bool _rowsIncomplete;
+    private bool _totalMissing;
+    private bool _filtersIncomplete;
+
+    private string? MissingRowsNotice
+    {
+        get
+        {
+            var missing = new List<string>();
+            if (_rowsIncomplete)
+                missing.Add("The events below are only the ones this website recorded itself, so the list is incomplete.");
+            if (_totalMissing)
+                missing.Add("The total could not be counted.");
+            if (_filtersIncomplete)
+                missing.Add("Some users and action types may be missing from the figures and the filters.");
+
+            return missing.Count == 0
+                ? null
+                : $"The API’s audit log could not be read in full. {string.Join(" ", missing)} Press Refresh to try again.";
+        }
+    }
+
     private bool hasMorePages;
     private int _pageLoadVersion;
     private int _countLoadVersion;
@@ -688,13 +727,15 @@
     private static string TruncateText(string text, int maxLen) =>
         text.Length <= maxLen ? text : text[..maxLen] + "...";
 
-    private string GetTotalCountText() => totalCount?.ToString("N0") ?? "…";
+    private string GetTotalCountText() => totalCount?.ToString("N0") ?? (_totalMissing ? "—" : "…");
 
     private string GetRecordCountText() => totalCount is int count
         ? $"{count:N0} records"
         : isTotalCountLoading
             ? "Calculating total..."
-            : $"{logs.Count:N0} records";
+            : _totalMissing
+                ? "Total not known"
+                : $"{logs.Count:N0} records";
 
     private string BuildCountKey() => string.Join("|",
         fromDate?.Date.Ticks.ToString() ?? "null",
@@ -754,12 +795,16 @@
     {
         try
         {
-            distinctUsers = await AuditService.GetDistinctUsersAsync();
-            distinctActions = await AuditService.GetDistinctActionsAsync();
+            var options = await AuditService.GetFilterOptionsAsync();
+            distinctUsers = options.Users;
+            distinctActions = options.Actions;
+            _filtersIncomplete = options.ApiUnavailable;
         }
         catch (Exception ex)
         {
-            errorMessage = $"Failed to load filter options: {ex.Message}";
+            // Kept apart from errorMessage, which loading the rows clears.
+            Logger.LogError(ex, "The audit trail could not load its filters.");
+            _filtersIncomplete = true;
         }
     }
 
@@ -779,6 +824,7 @@
             if (shouldRefreshTotalCount)
             {
                 totalCount = null;
+                _totalMissing = false;
                 isTotalCountLoading = true;
                 _activeCountKey = countKey;
                 _ = LoadTotalCountAsync(
@@ -799,6 +845,7 @@ pageSize);
 
             logs = pageResult.Items;
             hasMorePages = pageResult.HasMore;
+            _rowsIncomplete = pageResult.ApiUnavailable;
             failedCount = logs.Count(l => !l.IsSuccess);
         }
         catch (Exception ex)
@@ -810,6 +857,7 @@ pageSize);
 
             logs.Clear();
             hasMorePages = false;
+            _rowsIncomplete = false;
             errorMessage = $"Failed to load audit logs: {ex.Message}";
         }
         finally
@@ -838,10 +886,13 @@ StringComparison.Ordinal))
                 return;
             }
 
-            totalCount = count;
+            // This site's own rows alone are not the total, and paging would stop where they end.
+            totalCount = count.ApiUnavailable ? null : count.Total;
+            _totalMissing = count.ApiUnavailable;
         }
-        catch
+        catch (Exception ex)
         {
+            Logger.LogError(ex, "The audit trail could not count its events.");
             if (_isDisposed || countLoadVersion != _countLoadVersion || !string.Equals(_activeCountKey, countKey,
 StringComparison.Ordinal))
             {
@@ -849,6 +900,7 @@ StringComparison.Ordinal))
             }
 
             totalCount = null;
+            _totalMissing = true;
         }
         finally
         {
@@ -931,14 +983,7 @@ StringComparison.Ordinal))
 
         try
         {
-            var exportCount = totalCount ?? await AuditService.GetLogCountAsync(fromDate, toDate, selectedUser, selectedAction);
-            var exportLogs = await AuditService.GetLogsAsync(
-                fromDate,
-                toDate,
-                selectedUser,
-                selectedAction,
-                page: 1,
-                pageSize: Math.Max(exportCount, 1));
+            var exportLogs = await AuditService.GetAllLogsAsync(fromDate, toDate, selectedUser, selectedAction);
 
             var rows = string.IsNullOrWhiteSpace(_searchString)
                 ? exportLogs

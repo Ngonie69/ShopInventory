@@ -39,13 +39,18 @@ public interface IAuditService
     // Simplified version with success/failure info (auto-resolves current user)
     Task LogAsync(string action, string? entityType, string? entityId, string? details, bool isSuccess, string? errorMessage = null);
 
-    Task<List<AuditLog>> GetLogsAsync(DateTime? fromDate = null, DateTime? toDate = null,
-        string? username = null, string? action = null, int page = 1, int pageSize = 50);
-
+    /// <summary>One page of the log, the API's rows and this app's merged, newest first.</summary>
     Task<AuditLogPageResult> GetLogPageAsync(DateTime? fromDate = null, DateTime? toDate = null,
         string? username = null, string? action = null, int page = 1, int pageSize = 50);
 
-    Task<int> GetLogCountAsync(DateTime? fromDate = null, DateTime? toDate = null,
+    Task<AuditLogCount> GetLogCountAsync(DateTime? fromDate = null, DateTime? toDate = null,
+        string? username = null, string? action = null);
+
+    /// <summary>
+    /// Every matching row, for an export. It downloads all of them, so no page may draw itself from it.
+    /// Throws when the API's rows cannot all be read: a file that is missing some does not look it.
+    /// </summary>
+    Task<List<AuditLog>> GetAllLogsAsync(DateTime? fromDate = null, DateTime? toDate = null,
         string? username = null, string? action = null);
 
     /// <summary>
@@ -54,18 +59,18 @@ public interface IAuditService
     /// </summary>
     Task<MyAuditActivity> GetMyRecentActivityAsync(string username, int count = 10);
 
-    Task<List<string>> GetDistinctActionsAsync();
-    Task<List<string>> GetDistinctUsersAsync();
+    /// <summary>Every username and action on record, for the filters.</summary>
+    Task<AuditFilterOptions> GetFilterOptionsAsync();
     Task CleanupOldLogsAsync(int retentionDays);
 
     // Activity Dashboard methods
     Task<ActivityStats> GetActivityStatsAsync(DateTime startDate, DateTime endDate);
-    Task<List<UserActivitySummary>> GetMostActiveUsersAsync(DateTime startDate, DateTime endDate, int count = 10);
-    Task<List<ActionCount>> GetActionBreakdownAsync(DateTime startDate, DateTime endDate);
-    Task<List<HourlyCount>> GetHourlyActivityAsync(DateTime startDate, DateTime endDate);
-    Task<ActivityLogResult> GetActivityLogsAsync(DateTime startDate, DateTime endDate, string? username = null, string? action = null, int page = 1, int pageSize = 50);
-    Task<List<string>> GetUniqueUsersAsync(DateTime startDate, DateTime endDate);
-    Task<List<string>> GetUniqueActionsAsync(DateTime startDate, DateTime endDate);
+
+    /// <param name="knownTotal">
+    /// The total this filter gave before, when only the page changes. Without it the rows are counted again.
+    /// </param>
+    Task<ActivityLogResult> GetActivityLogsAsync(DateTime startDate, DateTime endDate, string? username = null,
+        string? action = null, int page = 1, int pageSize = 50, int? knownTotal = null);
     Task<ActivityDashboardResult> GetActivityDashboardAsync(
         DateTime startDate,
         DateTime endDate,
@@ -81,6 +86,9 @@ public class ActivityStats
     public int TotalActions { get; set; }
     public int LoginCount { get; set; }
     public int FailedActions { get; set; }
+
+    /// <summary>The API could not be read, so this counts only the rows this app recorded.</summary>
+    public bool ApiUnavailable { get; set; }
 }
 
 public class ActivityLogResult
@@ -88,6 +96,9 @@ public class ActivityLogResult
     public List<ActivityLog> Items { get; set; } = new();
     public int TotalCount { get; set; }
     public int TotalPages { get; set; }
+
+    /// <summary>The API could not be read, so the rows or their total are only what this app recorded.</summary>
+    public bool ApiUnavailable { get; set; }
 }
 
 public sealed class ActivityDashboardResult
@@ -105,7 +116,20 @@ public class AuditLogPageResult
 {
     public List<AuditLog> Items { get; set; } = new();
     public bool HasMore { get; set; }
+
+    /// <summary>The API could not be read, so these are only the rows this app recorded.</summary>
+    public bool ApiUnavailable { get; set; }
 }
+
+/// <summary>
+/// How many rows match. When <paramref name="ApiUnavailable"/>, only the ones this app recorded are counted.
+/// </summary>
+public sealed record AuditLogCount(int Total, bool ApiUnavailable);
+
+/// <summary>
+/// The names to filter by. When <paramref name="ApiUnavailable"/>, only the ones this app recorded are listed.
+/// </summary>
+public sealed record AuditFilterOptions(List<string> Users, List<string> Actions, bool ApiUnavailable);
 
 internal sealed class ApiPagedResult<T>
 {
@@ -141,6 +165,29 @@ internal sealed class ApiAuditFilterOptions
     public List<string> Actions { get; set; } = new();
 }
 
+/// <summary>The API's UserActivityFiguresDto, from api/useractivity/figures.</summary>
+internal sealed class ApiActivityFigures
+{
+    public int TotalActions { get; set; }
+    public int FailedActions { get; set; }
+    public List<ApiNameCount> Users { get; set; } = [];
+    public List<ApiNameCount> Actions { get; set; } = [];
+    public int[] Hours { get; set; } = [];
+    public List<AuditKeyRow> Shared { get; set; } = [];
+}
+
+internal sealed record ApiNameCount(string Name, int Count, DateTime LastActivityAt);
+
+/// <summary>The API's UserActivityPageDto, from api/useractivity/page.</summary>
+internal sealed class ApiActivityPage
+{
+    public List<ApiActivityPageRow> Rows { get; set; } = [];
+    public bool HasMore { get; set; }
+}
+
+/// <summary>One row of the page: the API's, or the id of one of this app's.</summary>
+internal sealed record ApiActivityPageRow(ApiAuditLogItem? Activity, int? CallerRowId);
+
 /// <summary>
 /// The fields of the API's UserActivitySummary this app reads, from api/useractivity/me.
 /// </summary>
@@ -165,9 +212,16 @@ public class AuditService : IAuditService
     private readonly AuthenticationStateProvider _authStateProvider;
     private readonly WebClientAuditContext _clientAuditContext;
 
-    private const int ApiActivityPageSize = 500;
-    private const int LocalAuditPageSize = 500;
-    private static readonly TimeSpan AuditDeduplicationWindow = TimeSpan.FromSeconds(5);
+    /// <summary>
+    /// Rows a request, for an export. At 500 an export of more than 50,000 rows made more requests in a
+    /// minute than the API allows.
+    /// </summary>
+    private const int ApiExportPageSize = 5000;
+
+    private const int LocalAuditBatchSize = 5000;
+
+    /// <summary>Read beyond the page at first, so a few repeats do not cost a second query.</summary>
+    private const int RowsToSpare = 200;
 
     public AuditService(
         IDbContextFactory<WebAppDbContext> dbContextFactory,
@@ -229,80 +283,66 @@ public class AuditService : IAuditService
         return trimmed.Length <= maxLength ? trimmed : trimmed[..maxLength];
     }
 
-    public async Task<List<AuditLog>> GetLogsAsync(DateTime? fromDate = null, DateTime? toDate = null,
-        string? username = null, string? action = null, int page = 1, int pageSize = 50)
-    {
-        var pageResult = await GetLogPageAsync(fromDate, toDate, username, action, page, pageSize);
-        return pageResult.Items;
-    }
-
     public async Task<AuditLogPageResult> GetLogPageAsync(DateTime? fromDate = null, DateTime? toDate = null,
         string? username = null, string? action = null, int page = 1, int pageSize = 50)
     {
-        var safePage = Math.Max(1, page);
-        var safePageSize = Math.Max(1, pageSize);
-        var skipCount = checked((safePage - 1) * safePageSize);
         var (startDateUtc, endDateUtc) = NormalizeAuditDateRange(fromDate, toDate);
-
-        var (items, hasMore, _) = await QueryMergedAuditLogsAsync(
-            startDateUtc,
-            endDateUtc,
-            username,
-            action,
-            skipCount,
-            safePageSize,
-            includeTotalCount: false);
-
-        return new AuditLogPageResult
-        {
-            Items = items,
-            HasMore = hasMore
-        };
+        return await ReadPageAsync(new AuditLogFilter(startDateUtc, endDateUtc, username, action), page, pageSize);
     }
 
-    public async Task<int> GetLogCountAsync(DateTime? fromDate = null, DateTime? toDate = null,
+    public async Task<AuditLogCount> GetLogCountAsync(DateTime? fromDate = null, DateTime? toDate = null,
         string? username = null, string? action = null)
     {
         var (startDateUtc, endDateUtc) = NormalizeAuditDateRange(fromDate, toDate);
-        var (_, _, totalCount) = await QueryMergedAuditLogsAsync(
-            startDateUtc,
-            endDateUtc,
-            username,
-            action,
-            skipCount: 0,
-            takeCount: 0,
-            includeTotalCount: true);
-
-        return totalCount;
+        var figures = await ReadFiguresAsync(new AuditLogFilter(startDateUtc, endDateUtc, username, action));
+        return new AuditLogCount(figures.Total, figures.ApiUnavailable);
     }
 
-    public async Task<List<string>> GetDistinctActionsAsync()
+    public async Task<List<AuditLog>> GetAllLogsAsync(DateTime? fromDate = null, DateTime? toDate = null,
+        string? username = null, string? action = null)
     {
-        var localActionsTask = GetLocalDistinctActionsAsync();
-        var apiOptionsTask = GetApiAuditFilterOptionsAsync();
+        var (startDateUtc, endDateUtc) = NormalizeAuditDateRange(fromDate, toDate);
 
-        await Task.WhenAll(localActionsTask, apiOptionsTask);
+        var apiLogs = new List<AuditLog>();
+        for (var page = 1; ; page++)
+        {
+            var response = await _httpClient.GetFromJsonAsync<ApiPagedResult<ApiAuditLogItem>>(
+                BuildApiActivityUrl(page, ApiExportPageSize, startDateUtc, endDateUtc, username, action));
 
-        return localActionsTask.Result
-            .Concat(apiOptionsTask.Result.Actions)
-            .Where(action => !string.IsNullOrWhiteSpace(action))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(action => action, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+            if (response?.Items is not { Count: > 0 } items)
+                break;
+
+            apiLogs.AddRange(items.Select(MapToAuditLog));
+
+            if (items.Count < ApiExportPageSize || page >= response.TotalPages)
+                break;
+        }
+
+        await using var db = await _dbContextFactory.CreateDbContextAsync();
+        var localLogs = await BuildLocalAuditQuery(db, startDateUtc, endDateUtc, username, action).ToListAsync();
+
+        return DeduplicateLogs(localLogs.Concat(apiLogs));
     }
 
-    public async Task<List<string>> GetDistinctUsersAsync()
+    public async Task<AuditFilterOptions> GetFilterOptionsAsync()
     {
-        var localUsersTask = GetLocalDistinctUsersAsync();
-        var apiOptionsTask = GetApiAuditFilterOptionsAsync();
+        var localTask = GetLocalNamesAsync();
+        var apiTask = GetApiAuditFilterOptionsAsync();
 
-        await Task.WhenAll(localUsersTask, apiOptionsTask);
+        await Task.WhenAll(localTask, apiTask);
 
-        return localUsersTask.Result
-            .Concat(apiOptionsTask.Result.Users)
-            .Where(username => !string.IsNullOrWhiteSpace(username))
+        var (localUsers, localActions) = localTask.Result;
+        var api = apiTask.Result;
+        return new AuditFilterOptions(
+            Merge(localUsers, api?.Users),
+            Merge(localActions, api?.Actions),
+            ApiUnavailable: api is null);
+
+        static List<string> Merge(List<string> local, List<string>? fromApi) => local
+            .Concat(fromApi ?? [])
+            .Where(name => !string.IsNullOrWhiteSpace(name))
             .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(username => username, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
 
@@ -362,118 +402,36 @@ public class AuditService : IAuditService
 
     public async Task<ActivityStats> GetActivityStatsAsync(DateTime startDate, DateTime endDate)
     {
-        // The admin and manager dashboards read today's figures on every view, and counting them means
-        // pulling the whole day's audit log from the API 500 rows at a time. Shared by every open
-        // dashboard for a minute instead.
-        return await SharedFigures.GetAsync(
-                   $"activity:{startDate:o}:{endDate:o}",
-                   SharedFigures.LifetimeFor(startDate),
-                   async () =>
-                   {
-                       var logs = await GetMergedAuditLogsAsync(startDate, endDate);
+        var period = new AuditLogFilter(ToUtcInstant(startDate), ToUtcInstant(endDate));
 
-                       return new ActivityStats
-                       {
-                           ActiveUsers = logs.Select(l => l.Username).Where(u => !string.IsNullOrWhiteSpace(u)).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
-                           TotalActions = logs.Count,
-                           LoginCount = logs.Count(l => l.Action.Contains("Login", StringComparison.OrdinalIgnoreCase)),
-                           FailedActions = logs.Count(l => !l.IsSuccess)
-                       };
-                   })
-               ?? new ActivityStats();
-    }
-
-    public async Task<List<UserActivitySummary>> GetMostActiveUsersAsync(DateTime startDate, DateTime endDate, int count = 10)
-    {
-        return (await GetMergedAuditLogsAsync(startDate, endDate))
-            .Where(l => !string.IsNullOrWhiteSpace(l.Username))
-            .GroupBy(l => l.Username, StringComparer.OrdinalIgnoreCase)
-            .Select(g => new UserActivitySummary
+        // The admin dashboard reads today's figures on every view, and counting them reads the whole
+        // day's log. Shared by every open dashboard for a minute instead.
+        var stats = await SharedFigures.GetAsync(
+            $"activity:{startDate:o}:{endDate:o}",
+            SharedFigures.LifetimeFor(startDate),
+            async () =>
             {
-                Username = g.Key,
-                ActionCount = g.Count(),
-                LastActivityAt = g.Max(l => l.Timestamp)
-            })
-            .OrderByDescending(x => x.ActionCount)
-            .Take(count)
-            .ToList();
+                var figures = await ReadFiguresAsync(period);
+
+                // Null is a load that failed, which is not kept: the next view asks the API again.
+                return figures.ApiUnavailable ? null : figures.ToStats();
+            });
+
+        return stats ?? (await CountOwnRowsAsync(period)).ToStats();
     }
 
-    public async Task<List<ActionCount>> GetActionBreakdownAsync(DateTime startDate, DateTime endDate)
+    public async Task<ActivityLogResult> GetActivityLogsAsync(DateTime startDate, DateTime endDate, string? username = null,
+        string? action = null, int page = 1, int pageSize = 50, int? knownTotal = null)
     {
-        return (await GetMergedAuditLogsAsync(startDate, endDate))
-            .GroupBy(l => l.Action)
-            .Select(g => new ActionCount
-            {
-                Action = g.Key,
-                Count = g.Count()
-            })
-            .OrderByDescending(x => x.Count)
-            .ToList();
-    }
+        var filter = new AuditLogFilter(ToUtcInstant(startDate), ToUtcInstant(endDate), username, action, IgnoreCase: true);
+        var pageTask = ReadPageAsync(filter, page, pageSize);
+        var figuresTask = knownTotal is null ? ReadFiguresAsync(filter) : null;
 
-    public async Task<List<HourlyCount>> GetHourlyActivityAsync(DateTime startDate, DateTime endDate)
-    {
-        var hourlyData = (await GetMergedAuditLogsAsync(startDate, endDate))
-            .GroupBy(l => l.Timestamp.Hour)
-            .Select(g => new HourlyCount
-            {
-                Hour = g.Key,
-                Count = g.Count()
-            })
-            .ToList();
+        await Task.WhenAll(pageTask, figuresTask ?? Task.CompletedTask);
 
-        // Fill in missing hours with 0
-        return Enumerable.Range(0, 24)
-            .Select(h => new HourlyCount
-            {
-                Hour = h,
-                Count = hourlyData.FirstOrDefault(x => x.Hour == h)?.Count ?? 0
-            })
-            .ToList();
-    }
-
-    public async Task<ActivityLogResult> GetActivityLogsAsync(DateTime startDate, DateTime endDate, string? username = null, string? action = null, int page = 1, int pageSize = 50)
-    {
-        var filteredLogs = (await GetMergedAuditLogsAsync(startDate, endDate))
-            .Where(l => string.IsNullOrWhiteSpace(username) || string.Equals(l.Username, username, StringComparison.OrdinalIgnoreCase))
-            .Where(l => string.IsNullOrWhiteSpace(action) || string.Equals(l.Action, action, StringComparison.OrdinalIgnoreCase))
-            .ToList();
-
-        var totalCount = filteredLogs.Count;
-
-        var items = filteredLogs
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .Select(MapToActivityLog)
-            .ToList();
-
-        return new ActivityLogResult
-        {
-            Items = items,
-            TotalCount = totalCount,
-            TotalPages = (int)Math.Ceiling(totalCount / (double)pageSize)
-        };
-    }
-
-    public async Task<List<string>> GetUniqueUsersAsync(DateTime startDate, DateTime endDate)
-    {
-        return (await GetMergedAuditLogsAsync(startDate, endDate))
-            .Select(l => l.Username)
-            .Where(u => !string.IsNullOrWhiteSpace(u))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(u => u)
-            .ToList();
-    }
-
-    public async Task<List<string>> GetUniqueActionsAsync(DateTime startDate, DateTime endDate)
-    {
-        return (await GetMergedAuditLogsAsync(startDate, endDate))
-            .Select(l => l.Action)
-            .Where(a => !string.IsNullOrWhiteSpace(a))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(a => a)
-            .ToList();
+        var figures = figuresTask?.Result;
+        return ToActivityLogResult(
+            pageTask.Result, pageSize, knownTotal ?? figures!.Total, figures?.ApiUnavailable == true);
     }
 
     public async Task<ActivityDashboardResult> GetActivityDashboardAsync(
@@ -484,113 +442,225 @@ public class AuditService : IAuditService
         int page = 1,
         int pageSize = 50)
     {
-        var logs = await GetMergedAuditLogsAsync(startDate, endDate);
-        var safePage = Math.Max(1, page);
-        var safePageSize = Math.Max(1, pageSize);
+        // The figures are for everyone in the period; the filters narrow the list under them.
+        var period = new AuditLogFilter(ToUtcInstant(startDate), ToUtcInstant(endDate));
+        var listed = period with { Username = username, Action = action, IgnoreCase = true };
+        var isNarrowed = !string.IsNullOrWhiteSpace(username) || !string.IsNullOrWhiteSpace(action);
 
-        var stats = new ActivityStats
-        {
-            ActiveUsers = logs
-                .Select(log => log.Username)
-                .Where(value => !string.IsNullOrWhiteSpace(value))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .Count(),
-            TotalActions = logs.Count,
-            LoginCount = logs.Count(log => log.Action.Contains("Login", StringComparison.OrdinalIgnoreCase)),
-            FailedActions = logs.Count(log => !log.IsSuccess)
-        };
+        var figuresTask = ReadFiguresAsync(period);
+        var listedFiguresTask = isNarrowed ? ReadFiguresAsync(listed) : figuresTask;
+        var pageTask = ReadPageAsync(listed, page, pageSize);
 
-        var mostActiveUsers = logs
-            .Where(log => !string.IsNullOrWhiteSpace(log.Username))
-            .GroupBy(log => log.Username, StringComparer.OrdinalIgnoreCase)
-            .Select(group => new UserActivitySummary
-            {
-                Username = group.Key,
-                ActionCount = group.Count(),
-                LastActivityAt = group.Max(log => log.Timestamp)
-            })
-            .OrderByDescending(summary => summary.ActionCount)
-            .Take(10)
-            .ToList();
+        await Task.WhenAll(figuresTask, listedFiguresTask, pageTask);
 
-        var actionBreakdown = logs
-            .Where(log => !string.IsNullOrWhiteSpace(log.Action))
-            .GroupBy(log => log.Action)
-            .Select(group => new ActionCount
-            {
-                Action = group.Key,
-                Count = group.Count()
-            })
-            .OrderByDescending(summary => summary.Count)
-            .ToList();
-
-        var hourlyCounts = logs
-            .GroupBy(log => log.Timestamp.Hour)
-            .ToDictionary(group => group.Key, group => group.Count());
-        var hourlyActivity = Enumerable.Range(0, 24)
-            .Select(hour => new HourlyCount
-            {
-                Hour = hour,
-                Count = hourlyCounts.GetValueOrDefault(hour)
-            })
-            .ToList();
-
-        var users = logs
-            .Select(log => log.Username)
-            .Where(value => !string.IsNullOrWhiteSpace(value))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(value => value)
-            .ToList();
-        var actions = logs
-            .Select(log => log.Action)
-            .Where(value => !string.IsNullOrWhiteSpace(value))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(value => value)
-            .ToList();
-
-        var filteredLogs = logs
-            .Where(log => string.IsNullOrWhiteSpace(username) ||
-                          string.Equals(log.Username, username, StringComparison.OrdinalIgnoreCase))
-            .Where(log => string.IsNullOrWhiteSpace(action) ||
-                          string.Equals(log.Action, action, StringComparison.OrdinalIgnoreCase))
-            .ToList();
-        var totalCount = filteredLogs.Count;
-        var activities = new ActivityLogResult
-        {
-            Items = filteredLogs
-                .Skip((safePage - 1) * safePageSize)
-                .Take(safePageSize)
-                .Select(MapToActivityLog)
-                .ToList(),
-            TotalCount = totalCount,
-            TotalPages = (int)Math.Ceiling(totalCount / (double)safePageSize)
-        };
-
+        var figures = figuresTask.Result;
+        var listedFigures = listedFiguresTask.Result;
         return new ActivityDashboardResult
         {
-            Stats = stats,
-            MostActiveUsers = mostActiveUsers,
-            ActionBreakdown = actionBreakdown,
-            HourlyActivity = hourlyActivity,
-            Activities = activities,
-            Users = users,
-            Actions = actions
+            Stats = figures.ToStats(),
+            MostActiveUsers = figures.MostActiveUsers(10),
+            ActionBreakdown = figures.ActionBreakdown(),
+            HourlyActivity = figures.HourlyActivity(),
+            Activities = ToActivityLogResult(
+                pageTask.Result, pageSize, listedFigures.Total, listedFigures.ApiUnavailable),
+            Users = figures.Users(),
+            Actions = figures.Actions()
         };
     }
 
-    private async Task<List<AuditLog>> GetMergedAuditLogsAsync(DateTime? startDate = null, DateTime? endDate = null)
+    private static ActivityLogResult ToActivityLogResult(
+        AuditLogPageResult page, int pageSize, int totalCount, bool totalLacksApi) => new()
     {
-        // Normalised here, once, because this is the single point both readers pass through and every
-        // caller above reaches it. See ToUtcInstant for what was actually broken.
-        var from = ToUtcInstant(startDate);
-        var to = ToUtcInstant(endDate);
+        Items = page.Items.Select(MapToActivityLog).ToList(),
+        TotalCount = totalCount,
+        TotalPages = (int)Math.Ceiling(totalCount / (double)Math.Max(1, pageSize)),
+        ApiUnavailable = page.ApiUnavailable || totalLacksApi
+    };
 
-        var localTask = GetLocalAuditLogsAsync(from, to);
-        var apiTask = GetApiAuditLogsAsync(from, to);
+    /// <summary>
+    /// Counts the merged log of a period with one request, whatever the size of the log.
+    /// </summary>
+    /// <remarks>
+    /// Whether two rows are one action depends only on rows with the same key, so each key is counted
+    /// in one place. The API counts the keys this app has no row for. For the others it sends its rows
+    /// back, and they are counted here together with this app's.
+    /// </remarks>
+    private async Task<AuditFigures> ReadFiguresAsync(AuditLogFilter filter)
+    {
+        var ownRows = await ReadOwnRowsAsync(filter);
+        var api = await PostToApiAsync<ApiActivityFigures>("api/useractivity/figures", new
+        {
+            StartDate = filter.From,
+            EndDate = filter.To,
+            filter.Username,
+            filter.Action,
+            filter.IgnoreCase,
+            CallerKeys = ownRows.Select(row => row.Key).Distinct().ToList()
+        });
 
-        await Task.WhenAll(localTask, apiTask);
+        return Count(new AuditFigures(api), ownRows.Concat(api?.Shared ?? []));
+    }
 
-        return DeduplicateLogs(localTask.Result.Concat(apiTask.Result));
+    /// <summary>The figures without the API's rows, for when it cannot be read.</summary>
+    private async Task<AuditFigures> CountOwnRowsAsync(AuditLogFilter filter) =>
+        Count(new AuditFigures(api: null), await ReadOwnRowsAsync(filter));
+
+    private static AuditFigures Count(AuditFigures figures, IEnumerable<AuditKeyRow> rows)
+    {
+        var repeats = new AuditDuplicateFilter();
+        foreach (var row in rows.OrderByDescending(row => row.Timestamp).ThenByDescending(row => row.Id))
+        {
+            if (repeats.Keep(row.Key, row.Timestamp))
+                figures.Add(row);
+        }
+
+        return figures;
+    }
+
+    /// <summary>
+    /// Reads one page of the merged log with one request, whatever the size of the log.
+    /// </summary>
+    /// <remarks>
+    /// The API does the merge. It is sent the time and key of each of this app's rows down to the end
+    /// of the page, and answers with its own rows whole and this app's by id.
+    /// </remarks>
+    private async Task<AuditLogPageResult> ReadPageAsync(AuditLogFilter filter, int page, int pageSize)
+    {
+        var take = Math.Max(1, pageSize);
+        var skip = checked((Math.Max(1, page) - 1) * take);
+
+        await using var db = await _dbContextFactory.CreateDbContextAsync();
+
+        // The API's rows can only push these further down, so one more than the page needs is enough.
+        var ownRows = new List<AuditKeyRow>();
+        var ownKept = new List<int>();
+        var repeats = new AuditDuplicateFilter();
+        await foreach (var row in ReadNewestFirstAsync(db, filter, firstBatchSize: skip + take + RowsToSpare))
+        {
+            ownRows.Add(row);
+            if (!repeats.Keep(row.Key, row.Timestamp))
+                continue;
+
+            ownKept.Add(row.Id);
+            if (ownKept.Count > skip + take)
+                break;
+        }
+
+        var merged = await PostToApiAsync<ApiActivityPage>("api/useractivity/page", new
+        {
+            StartDate = filter.From,
+            EndDate = filter.To,
+            filter.Username,
+            filter.Action,
+            filter.IgnoreCase,
+            Skip = skip,
+            Take = take,
+            CallerRows = ownRows.Select(row => new { row.Id, row.Timestamp, row.Key })
+        });
+
+        var rows = merged?.Rows
+            ?? ownKept.Skip(skip).Take(take).Select(id => new ApiActivityPageRow(null, id)).ToList();
+        var ownIds = rows.Where(row => row.CallerRowId is not null).Select(row => row.CallerRowId!.Value).ToList();
+        var ownLogs = ownIds.Count == 0
+            ? []
+            : await db.AuditLogs.AsNoTracking().Where(log => ownIds.Contains(log.Id)).ToDictionaryAsync(log => log.Id);
+
+        return new AuditLogPageResult
+        {
+            Items = rows
+                .Select(row => row.Activity is { } activity
+                    ? MapToAuditLog(activity)
+                    : ownLogs.GetValueOrDefault(row.CallerRowId ?? 0))
+                .OfType<AuditLog>()
+                .ToList(),
+            HasMore = merged?.HasMore ?? ownKept.Count > skip + take,
+            ApiUnavailable = merged is null
+        };
+    }
+
+    private async Task<List<AuditKeyRow>> ReadOwnRowsAsync(AuditLogFilter filter)
+    {
+        await using var db = await _dbContextFactory.CreateDbContextAsync();
+
+        var rows = new List<AuditKeyRow>();
+        await foreach (var row in ReadNewestFirstAsync(db, filter, LocalAuditBatchSize))
+            rows.Add(row);
+
+        return rows;
+    }
+
+    /// <summary>
+    /// This app's rows, newest first, in batches: only the columns that counting and de-duplicating need.
+    /// </summary>
+    private static async IAsyncEnumerable<AuditKeyRow> ReadNewestFirstAsync(
+        WebAppDbContext db, AuditLogFilter filter, int firstBatchSize)
+    {
+        var matching = BuildLocalAuditQuery(
+            db, filter.From, filter.To, filter.Username, filter.Action, filter.IgnoreCase);
+        var remaining = matching;
+        var batchSize = Math.Clamp(firstBatchSize, 1, LocalAuditBatchSize);
+
+        while (true)
+        {
+            var batch = await remaining
+                .OrderByDescending(log => log.Timestamp)
+                .ThenByDescending(log => log.Id)
+                .Take(batchSize)
+                .Select(log => new
+                {
+                    log.Id,
+                    log.Timestamp,
+                    log.Username,
+                    log.UserRole,
+                    log.Action,
+                    log.EntityType,
+                    log.EntityId,
+                    log.IsSuccess,
+                    // The two long columns, only where the key uses them.
+                    Details = log.EntityType == null || log.EntityType == string.Empty ? log.Details : null,
+                    ErrorMessage = log.IsSuccess ? null : log.ErrorMessage
+                })
+                .ToListAsync();
+
+            foreach (var row in batch)
+            {
+                yield return new AuditKeyRow(
+                    row.Id,
+                    row.Timestamp,
+                    row.Username,
+                    row.Action,
+                    row.IsSuccess,
+                    AuditDuplicateRule.KeyOf(
+                        row.Username, row.UserRole, row.Action, row.EntityType, row.EntityId,
+                        row.Details, row.ErrorMessage, row.IsSuccess));
+            }
+
+            if (batch.Count < batchSize)
+                yield break;
+
+            // The first condition repeats what the second implies, because it is the one the index on
+            // Timestamp can start from.
+            var (lastId, lastTimestamp) = (batch[^1].Id, batch[^1].Timestamp);
+            remaining = matching.Where(log =>
+                log.Timestamp <= lastTimestamp && (log.Timestamp < lastTimestamp || log.Id < lastId));
+            batchSize = LocalAuditBatchSize;
+        }
+    }
+
+    /// <summary>The API's answer, or null when it could not give one. The caller has to say so on the page.</summary>
+    private async Task<T?> PostToApiAsync<T>(string url, object request) where T : class
+    {
+        try
+        {
+            using var response = await _httpClient.PostAsJsonAsync(url, request);
+            response.EnsureSuccessStatusCode();
+            return await response.Content.ReadFromJsonAsync<T>();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to read {Url}; only this app's own audit rows are available", url);
+            return null;
+        }
     }
 
     /// <summary>
@@ -619,94 +689,49 @@ public class AuditService : IAuditService
         _ => DateTime.SpecifyKind(value.Value, DateTimeKind.Local).ToUniversalTime()
     };
 
-    private async Task<List<AuditLog>> GetLocalAuditLogsAsync(DateTime? startDate, DateTime? endDate)
+    /// <summary>
+    /// This app's usernames and actions, read from their indexes. SELECT DISTINCT reads every row to
+    /// find them; this looks up the smallest name, then the smallest after that one, and so on.
+    /// </summary>
+    private async Task<(List<string> Users, List<string> Actions)> GetLocalNamesAsync()
     {
+        const string usernames =
+            """
+            WITH RECURSIVE names AS (
+                SELECT MIN("Username") AS "Value" FROM "AuditLogs" WHERE "Username" > ''
+                UNION ALL
+                SELECT (SELECT MIN("Username") FROM "AuditLogs" WHERE "Username" > names."Value")
+                FROM names WHERE names."Value" IS NOT NULL
+            )
+            SELECT "Value" FROM names WHERE "Value" IS NOT NULL ORDER BY "Value"
+            """;
+        const string actions =
+            """
+            WITH RECURSIVE names AS (
+                SELECT MIN("Action") AS "Value" FROM "AuditLogs" WHERE "Action" > ''
+                UNION ALL
+                SELECT (SELECT MIN("Action") FROM "AuditLogs" WHERE "Action" > names."Value")
+                FROM names WHERE names."Value" IS NOT NULL
+            )
+            SELECT "Value" FROM names WHERE "Value" IS NOT NULL ORDER BY "Value"
+            """;
+
         await using var db = await _dbContextFactory.CreateDbContextAsync();
-
-        var query = db.AuditLogs.AsNoTracking().AsQueryable();
-
-        if (startDate.HasValue)
-            query = query.Where(l => l.Timestamp >= startDate.Value);
-
-        if (endDate.HasValue)
-            query = query.Where(l => l.Timestamp <= endDate.Value);
-
-        return await query
-            .OrderByDescending(l => l.Timestamp)
-            .ThenByDescending(l => l.Id)
-            .ToListAsync();
+        return (
+            await db.Database.SqlQueryRaw<string>(usernames).ToListAsync(),
+            await db.Database.SqlQueryRaw<string>(actions).ToListAsync());
     }
 
-    private async Task<List<AuditLog>> GetApiAuditLogsAsync(DateTime? startDate, DateTime? endDate)
-    {
-        var logs = new List<AuditLog>();
-        var page = 1;
-
-        try
-        {
-            while (true)
-            {
-                var response = await _httpClient.GetFromJsonAsync<ApiPagedResult<ApiAuditLogItem>>(
-                    BuildApiActivityUrl(page, ApiActivityPageSize, startDate, endDate));
-
-                if (response?.Items == null || response.Items.Count == 0)
-                    break;
-
-                logs.AddRange(response.Items.Select(MapToAuditLog));
-
-                if (response.Items.Count < ApiActivityPageSize || page >= response.TotalPages)
-                    break;
-
-                page++;
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to load API audit logs; falling back to legacy web audit logs only");
-        }
-
-        return logs;
-    }
-
-    private async Task<List<string>> GetLocalDistinctActionsAsync()
-    {
-        await using var db = await _dbContextFactory.CreateDbContextAsync();
-
-        return await db.AuditLogs
-            .AsNoTracking()
-            .Where(log => log.Action != null && log.Action != string.Empty)
-            .Select(log => log.Action)
-            .Distinct()
-            .OrderBy(action => action)
-            .ToListAsync();
-    }
-
-    private async Task<List<string>> GetLocalDistinctUsersAsync()
-    {
-        await using var db = await _dbContextFactory.CreateDbContextAsync();
-
-        return await db.AuditLogs
-            .AsNoTracking()
-            .Where(log => log.Username != null && log.Username != string.Empty)
-            .Select(log => log.Username)
-            .Distinct()
-            .OrderBy(username => username)
-            .ToListAsync();
-    }
-
-    private async Task<ApiAuditFilterOptions> GetApiAuditFilterOptionsAsync(DateTime? startDate = null, DateTime? endDate = null)
+    private async Task<ApiAuditFilterOptions?> GetApiAuditFilterOptionsAsync()
     {
         try
         {
-            var response = await _httpClient.GetFromJsonAsync<ApiAuditFilterOptions>(
-                BuildApiFilterOptionsUrl(startDate, endDate));
-
-            return response ?? new ApiAuditFilterOptions();
+            return await _httpClient.GetFromJsonAsync<ApiAuditFilterOptions>("api/useractivity/filter-options");
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Failed to load API audit filter options; falling back to legacy web audit logs only");
-            return new ApiAuditFilterOptions();
+            return null;
         }
     }
 
@@ -754,7 +779,8 @@ public class AuditService : IAuditService
         DateTime? startDate,
         DateTime? endDate,
         string? username,
-        string? action)
+        string? action,
+        bool ignoreCase = false)
     {
         var query = db.AuditLogs.AsNoTracking().AsQueryable();
 
@@ -765,155 +791,22 @@ public class AuditService : IAuditService
             query = query.Where(log => log.Timestamp <= endDate.Value);
 
         if (!string.IsNullOrWhiteSpace(username))
-            query = query.Where(log => log.Username == username);
+        {
+            var upper = username.ToUpperInvariant();
+            query = ignoreCase
+                ? query.Where(log => log.Username.ToUpper() == upper)
+                : query.Where(log => log.Username == username);
+        }
 
         if (!string.IsNullOrWhiteSpace(action))
-            query = query.Where(log => log.Action == action);
+        {
+            var upper = action.ToUpperInvariant();
+            query = ignoreCase
+                ? query.Where(log => log.Action.ToUpper() == upper)
+                : query.Where(log => log.Action == action);
+        }
 
         return query;
-    }
-
-    private async Task<(List<AuditLog> Items, bool HasMore, int TotalCount)> QueryMergedAuditLogsAsync(
-        DateTime? startDate,
-        DateTime? endDate,
-        string? username,
-        string? action,
-        int skipCount,
-        int takeCount,
-        bool includeTotalCount)
-    {
-        var pageItems = takeCount > 0 ? new List<AuditLog>(takeCount) : new List<AuditLog>();
-        var latestAcceptedTimestamps = new Dictionary<string, DateTime>(StringComparer.Ordinal);
-        var acceptedCount = 0;
-
-        await using var db = await _dbContextFactory.CreateDbContextAsync();
-
-        var localBuffer = new List<AuditLog>();
-        var localIndex = 0;
-        var localOffset = 0;
-        var localExhausted = false;
-        AuditLog? localCurrent = null;
-
-        var apiBuffer = new List<AuditLog>();
-        var apiIndex = 0;
-        var apiPage = 1;
-        var apiExhausted = false;
-        AuditLog? apiCurrent = null;
-
-        async Task<bool> MoveLocalAsync()
-        {
-            while (true)
-            {
-                if (localIndex < localBuffer.Count)
-                {
-                    localCurrent = localBuffer[localIndex++];
-                    return true;
-                }
-
-                if (localExhausted)
-                {
-                    localCurrent = null;
-                    return false;
-                }
-
-                localBuffer = await BuildLocalAuditQuery(db, startDate, endDate, username, action)
-                    .OrderByDescending(log => log.Timestamp)
-                    .ThenByDescending(log => log.Id)
-                    .Skip(localOffset)
-                    .Take(LocalAuditPageSize)
-                    .ToListAsync();
-
-                localOffset += localBuffer.Count;
-                localIndex = 0;
-
-                if (localBuffer.Count == 0)
-                {
-                    localExhausted = true;
-                }
-            }
-        }
-
-        async Task<bool> MoveApiAsync()
-        {
-            while (true)
-            {
-                if (apiIndex < apiBuffer.Count)
-                {
-                    apiCurrent = apiBuffer[apiIndex++];
-                    return true;
-                }
-
-                if (apiExhausted)
-                {
-                    apiCurrent = null;
-                    return false;
-                }
-
-                try
-                {
-                    var response = await _httpClient.GetFromJsonAsync<ApiPagedResult<ApiAuditLogItem>>(
-                        BuildApiActivityUrl(apiPage, ApiActivityPageSize, startDate, endDate, username, action));
-
-                    if (response?.Items == null || response.Items.Count == 0)
-                    {
-                        apiExhausted = true;
-                        continue;
-                    }
-
-                    apiBuffer = response.Items
-                        .Select(MapToAuditLog)
-                        .ToList();
-                    apiIndex = 0;
-                    apiPage++;
-
-                    if (response.Items.Count < ApiActivityPageSize || response.Page >= response.TotalPages)
-                    {
-                        apiExhausted = true;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex, "Failed to stream API audit logs; falling back to legacy web audit logs only");
-                    apiExhausted = true;
-                }
-            }
-        }
-
-        var hasLocal = await MoveLocalAsync();
-        var hasApi = await MoveApiAsync();
-
-        while (hasLocal || hasApi)
-        {
-            var takeLocal = ShouldTakeLocal(localCurrent, apiCurrent);
-            var current = takeLocal ? localCurrent! : apiCurrent!;
-
-            if (TryKeepDeduplicatedLog(current, latestAcceptedTimestamps))
-            {
-                acceptedCount++;
-
-                if (takeCount > 0 && acceptedCount > skipCount && pageItems.Count < takeCount)
-                {
-                    pageItems.Add(current);
-                }
-
-                if (!includeTotalCount && takeCount > 0 && acceptedCount > skipCount + takeCount)
-                {
-                    return (pageItems, true, 0);
-                }
-            }
-
-            if (takeLocal)
-            {
-                hasLocal = await MoveLocalAsync();
-            }
-            else
-            {
-                hasApi = await MoveApiAsync();
-            }
-        }
-
-        var hasMore = takeCount > 0 && acceptedCount > skipCount + takeCount;
-        return (pageItems, hasMore, acceptedCount);
     }
 
     private static (DateTime? StartDateUtc, DateTime? EndDateUtc) NormalizeAuditDateRange(DateTime? fromDate, DateTime? toDate)
@@ -921,28 +814,6 @@ public class AuditService : IAuditService
         DateTime? startDateUtc = fromDate.HasValue ? IAuditService.ToUTC(fromDate.Value.Date) : null;
         DateTime? endDateUtc = toDate.HasValue ? IAuditService.ToUTC(toDate.Value.Date.AddDays(1)).AddTicks(-1) : null;
         return (startDateUtc, endDateUtc);
-    }
-
-    private static bool ShouldTakeLocal(AuditLog? localLog, AuditLog? apiLog)
-    {
-        if (localLog is null)
-        {
-            return false;
-        }
-
-        if (apiLog is null)
-        {
-            return true;
-        }
-
-        var timestampCompare = localLog.Timestamp.CompareTo(apiLog.Timestamp);
-        if (timestampCompare != 0)
-        {
-            return timestampCompare > 0;
-        }
-
-        var idCompare = localLog.Id.CompareTo(apiLog.Id);
-        return idCompare >= 0;
     }
 
     private static string BuildApiActivityUrl(
@@ -972,21 +843,6 @@ public class AuditService : IAuditService
             query.Add($"action={Uri.EscapeDataString(action)}");
 
         return $"api/useractivity?{string.Join("&", query)}";
-    }
-
-    private static string BuildApiFilterOptionsUrl(DateTime? startDate, DateTime? endDate)
-    {
-        var query = new List<string>();
-
-        if (startDate.HasValue)
-            query.Add($"startDate={Uri.EscapeDataString(startDate.Value.ToString("O"))}");
-
-        if (endDate.HasValue)
-            query.Add($"endDate={Uri.EscapeDataString(endDate.Value.ToString("O"))}");
-
-        return query.Count == 0
-            ? "api/useractivity/filter-options"
-            : $"api/useractivity/filter-options?{string.Join("&", query)}";
     }
 
     private static AuditLog MapToAuditLog(ApiAuditLogItem item) => new()
@@ -1021,73 +877,25 @@ public class AuditService : IAuditService
 
     private static List<AuditLog> DeduplicateLogs(IEnumerable<AuditLog> logs)
     {
-        var deduped = new List<AuditLog>();
+        var repeats = new AuditDuplicateFilter();
 
-        var latestAcceptedTimestamps = new Dictionary<string, DateTime>(StringComparer.Ordinal);
-
-        foreach (var log in logs
-            .OrderByDescending(l => l.Timestamp)
-            .ThenByDescending(l => l.Id))
-        {
-            if (!TryKeepDeduplicatedLog(log, latestAcceptedTimestamps))
-            {
-                continue;
-            }
-
-            deduped.Add(log);
-        }
-
-        return deduped
-            .OrderByDescending(l => l.Timestamp)
-            .ThenByDescending(l => l.Id)
+        return logs
+            .OrderByDescending(log => log.Timestamp)
+            .ThenByDescending(log => log.Id)
+            .Where(log => repeats.Keep(
+                AuditDuplicateRule.KeyOf(
+                    log.Username, log.UserRole, log.Action, log.EntityType, log.EntityId,
+                    log.Details, log.ErrorMessage, log.IsSuccess),
+                log.Timestamp))
             .ToList();
     }
 
-    private static bool TryKeepDeduplicatedLog(AuditLog log, IDictionary<string, DateTime> latestAcceptedTimestamps)
-    {
-        var dedupKey = BuildDedupKey(log);
-        if (latestAcceptedTimestamps.TryGetValue(dedupKey, out var latestAcceptedTimestamp) &&
-            latestAcceptedTimestamp - log.Timestamp <= AuditDeduplicationWindow)
-        {
-            return false;
-        }
-
-        latestAcceptedTimestamps[dedupKey] = log.Timestamp;
-        return true;
-    }
-
-    private static string BuildDedupKey(AuditLog log)
-    {
-        var entityType = NormalizeDedupToken(log.EntityType);
-        var entityId = NormalizeDedupToken(log.EntityId);
-        var detailsFingerprint = string.IsNullOrWhiteSpace(entityType) && string.IsNullOrWhiteSpace(entityId)
-            ? NormalizeDedupToken(log.Details)
-            : string.Empty;
-        var errorFingerprint = log.IsSuccess
-            ? string.Empty
-            : NormalizeDedupToken(log.ErrorMessage);
-
-        return string.Join('\u001F',
-            NormalizeDedupToken(log.Username),
-            NormalizeDedupToken(log.UserRole),
-            NormalizeDedupToken(log.Action),
-            entityType,
-            entityId,
-            detailsFingerprint,
-            errorFingerprint,
-            log.IsSuccess);
-    }
-
-    private static string NormalizeDedupToken(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return string.Empty;
-        }
-
-        return new string(value
-            .Where(char.IsLetterOrDigit)
-            .Select(char.ToUpperInvariant)
-            .ToArray());
-    }
+    /// <summary>Which rows to read. The dates are UTC instants, both included.</summary>
+    /// <param name="IgnoreCase">Whether the username and action match whatever their case.</param>
+    private sealed record AuditLogFilter(
+        DateTime? From,
+        DateTime? To,
+        string? Username = null,
+        string? Action = null,
+        bool IgnoreCase = false);
 }

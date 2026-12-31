@@ -82,6 +82,10 @@
     --uac-fam-bad: var(--noct-fam-bad);
     --uac-fam-bad-rgb: var(--noct-fam-bad-rgb);
 
+    --uac-warn-bg: var(--noct-warn-bg);
+    --uac-warn-edge: var(--noct-warn-edge);
+    --uac-warn-ink: var(--noct-warn-ink);
+
     --uac-s1: var(--noct-s1);
     --uac-s2: var(--noct-s2);
     --uac-s3: var(--noct-s3);
@@ -1146,6 +1150,34 @@
 .uac-empty svg {
     color: var(--uac-accent);
     opacity: .7;
+}
+
+/* What the page could not read, above the figures it affects. */
+.uac-msg {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--uac-s4);
+    padding: var(--uac-s4) var(--uac-s6);
+    border: 1px solid var(--uac-warn-edge);
+    border-radius: var(--uac-r-md);
+    background: var(--uac-warn-bg);
+    color: var(--uac-warn-ink);
+    font-size: 13px;
+    text-wrap: pretty;
+}
+
+.uac-msg svg {
+    flex: none;
+}
+
+.uac-msg span {
+    flex: 1 1 240px;
+}
+
+.uac .uac-msg .uac-btn {
+    color: inherit;
+    border-color: currentColor;
 }
 
 .uac-loading {

@@ -916,6 +916,8 @@ can always ask what they are allowed to do.
 | GET | `/api/UserActivity/user/{userId}` | `audit.view` | Specific user's activity summary |
 | GET | `/api/UserActivity/me` | ApiAccess | Current user's own activity |
 | GET | `/api/UserActivity/filter-options` | `audit.view` | The usernames and actions present in the log |
+| POST | `/api/UserActivity/figures` | `audit.view` | A period of the log, counted. Writes nothing |
+| POST | `/api/UserActivity/page` | `audit.view` | One page of the log merged with rows the caller holds itself. Writes nothing |
 | GET | `/api/UserActivity/entity/{entityType}/{entityId}` | `audit.view` | Everything recorded against one record |
 
 `me` is the only one of these that is not gated on `audit.view`: reading your own trail is not
@@ -949,6 +951,22 @@ Both lists are distinct and sorted, and they are read from the log rather than f
 or an enum — so they name who and what is really there, including accounts since deleted and actions
 no longer raised. That is what makes them safe to render as a filter: every option returns rows.
 Narrow the dates and the lists narrow with them.
+
+##### POST `/api/UserActivity/figures` and `/api/UserActivity/page`
+
+For a caller that keeps an audit log of its own, as the Web does, and has to show the two as one.
+Both take `startDate`, `endDate`, `username`, `action` and `ignoreCase`, and both count an action
+once when it was recorded again within five seconds. A row's `key` is what `AuditDuplicateRule`
+makes of it, and the two projects have to make the same one.
+
+`figures` also takes `callerKeys`, the keys of the caller's own rows in the period, each once. It
+answers with `totalActions`, `failedActions`, the count and last time of every username and action,
+and the actions per hour in UTC. The rows it holds under one of the caller's keys are in none of
+those: they come back in `shared`, for the caller to count together with its own.
+
+`page` also takes `skip`, `take` (at most 1000) and `callerRows`, the `id`, `timestamp` and `key` of
+the caller's rows down to the end of the page. Each row of the answer is either a whole `activity`
+from this log or the `callerRowId` of one the caller sent. `hasMore` says whether another page follows.
 
 ##### GET `/api/UserActivity/entity/{entityType}/{entityId}`
 

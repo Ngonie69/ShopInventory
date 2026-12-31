@@ -70,7 +70,9 @@ public static class MaintenanceGate
         "/api/vansales/order/history",
         "/api/stock/warehouse/{warehouseCode}/sales",
         "/api/crates/pods/validate-bulk",
-        "/api/invoice/pods/validate-bulk"
+        "/api/invoice/pods/validate-bulk",
+        "/api/useractivity/figures",
+        "/api/useractivity/page"
     ];
 
     /// <summary>How long a phone is told to wait when no end time was set.</summary>
