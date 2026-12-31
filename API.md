@@ -202,11 +202,15 @@ customers' app sign-ins, document templates, sync and the transfer listener are 
 
 | Scope | Limit | Window |
 |-------|-------|--------|
-| Global | 100 requests | 60 seconds |
+| Global, per caller | 100 requests | 60 seconds |
 | Auth endpoints | 10 requests | 60 seconds |
 | Queue limit | 10 (none on auth endpoints) | — |
 
 When rate-limited, the API returns **HTTP 429 Too Many Requests** with a `Retry-After` header.
+
+The global limit is counted per signed-in user. A request with an API key and no valid user token is
+counted against the key, and one with neither against the client IP address. A key sent beside a user's
+token does not change whose allowance is spent.
 
 The auth limit (sign-in, two-factor, passkey sign-in, refresh, biometric sign-in, and the van sales
 and customer sign-in, code and refresh routes) is counted per client IP address, not per API key, so

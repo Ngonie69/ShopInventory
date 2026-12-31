@@ -65,8 +65,16 @@ public class ApiKeyAuthenticationHandler : AuthenticationHandler<ApiKeyAuthentic
         if (!security.KeyMayCall(keyConfig.Name, Request.Method, Request.Path.Value))
         {
             // The Web sends its key beside the signed-in user's token on every call, so with a user there
-            // this is the normal case. A key calling alone where it may not is what an operator must see.
-            _logger.Log(bearer?.Succeeded == true ? LogLevel.Debug : LogLevel.Warning,
+            // this is the normal case, and the key simply has nothing to add. No result rather than a
+            // failure: the base class writes every failure at Information, which was 2,412 lines, a
+            // quarter of the log, in three and a half hours of 2026-12-31.
+            if (bearer?.Succeeded == true)
+            {
+                return AuthenticateResult.NoResult();
+            }
+
+            // A key calling alone where it may not is what an operator must see.
+            _logger.LogWarning(
                 "API key {KeyName} refused on {Method} {Path}: not one of its routes",
                 keyConfig.Name,
                 SensitiveDataSanitizer.SanitizeIdentifierForLog(Request.Method),

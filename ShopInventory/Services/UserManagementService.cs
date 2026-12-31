@@ -72,11 +72,17 @@ public class UserManagementService : IUserManagementService
     private readonly ApplicationDbContext _context;
     private readonly IMemoryCache _memoryCache;
     private readonly ILogger<UserManagementService> _logger;
+    private readonly SignInThrottle _signInThrottle;
     private static readonly TimeSpan EffectivePermissionsCacheDuration = TimeSpan.FromMinutes(5);
     private const string EffectivePermissionsCacheKeyPrefix = "user-permissions:";
 
-    public UserManagementService(ApplicationDbContext context, IMemoryCache memoryCache, ILogger<UserManagementService> logger)
+    public UserManagementService(
+        ApplicationDbContext context,
+        IMemoryCache memoryCache,
+        ILogger<UserManagementService> logger,
+        SignInThrottle signInThrottle)
     {
+        _signInThrottle = signInThrottle;
         _context = context;
         _memoryCache = memoryCache;
         _logger = logger;
@@ -338,6 +344,7 @@ public class UserManagementService : IUserManagementService
         user.UpdatedAt = DateTime.UtcNow;
 
         await _context.SaveChangesAsync();
+        _signInThrottle.ClearAccount(user.Username, user.Email);
         InvalidateEffectivePermissionsCache(userId);
 
         _logger.LogInformation("User {UserId} unlocked", userId);

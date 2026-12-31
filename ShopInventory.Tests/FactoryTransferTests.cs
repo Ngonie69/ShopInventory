@@ -763,7 +763,7 @@ public sealed class FactoryTransferTests : IDisposable
     }
 
     private IUserManagementService Users()
-        => new UserManagementService(_context, new MemoryCache(new MemoryCacheOptions()), NullLogger<UserManagementService>.Instance);
+        => new UserManagementService(_context, new MemoryCache(new MemoryCacheOptions()), NullLogger<UserManagementService>.Instance, new SignInThrottle());
 
     private IFactoryTransferLegPoster Poster()
         => new FactoryTransferLegPoster(

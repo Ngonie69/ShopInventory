@@ -208,7 +208,7 @@ public sealed class AccountEditLimitsTests : IDisposable
     private CallerAccountReader Accounts => new(_context);
 
     private UserManagementService Service =>
-        new(_context, new MemoryCache(new MemoryCacheOptions()), NullLogger<UserManagementService>.Instance);
+        new(_context, new MemoryCache(new MemoryCacheOptions()), NullLogger<UserManagementService>.Instance, new SignInThrottle());
 
     private static IAuditService Audit => StubProxy.For<IAuditService>((_, _) => Task.CompletedTask);
 

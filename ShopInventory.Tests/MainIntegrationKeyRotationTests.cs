@@ -78,7 +78,8 @@ public sealed class MainIntegrationKeyRotationTests
         new CapturingLogger<AuthService>(),
         StubProxy.Unused<ITwoFactorPendingStore>(),
         StubProxy.Unused<ITwoFactorService>(),
-        null!);
+        null!,
+        new SignInThrottle());
 
     [Fact]
     public void The_deploy_stamps_index_0_and_index_0_is_MainIntegration()

@@ -348,7 +348,7 @@ public sealed class SapTransferRequestDraftTests : IDisposable
     private UserManagementService UserManagement() => new(
         _context,
         new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()),
-        NullLogger<UserManagementService>.Instance);
+        NullLogger<UserManagementService>.Instance, new SignInThrottle());
 
     private GetSapTransferApprovalsHandler List(FakeTransferSap sap) => new(
         sap.AsClient(),
