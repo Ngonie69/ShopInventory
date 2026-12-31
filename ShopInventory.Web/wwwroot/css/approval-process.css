@@ -1206,6 +1206,17 @@
 /* ── On a phone ────────────────────────────────────────────────────────────
    The list, then the one that was opened over it with Save held at the bottom. The shared pieces are in nocturne-mobile.css. */
 @media (max-width: 699.98px) {
+    .apr .apr-msg {
+        padding: 12px 14px;
+        font-size: 14px;
+    }
+
+    .apr .apr-msg-x {
+        width: 44px;
+        height: 44px;
+        margin: -12px -14px -12px auto;
+    }
+
     .apr .apr-tabs {
         gap: 0;
     }

@@ -1471,6 +1471,12 @@
 /* ── On a phone ────────────────────────────────────────────────────────────
    The verdict in four tiles, then the link, the caches, the queue or the log. The shared pieces are in nocturne-mobile.css. */
 @media (max-width: 699.98px) {
+    .syn .syn-notice-close {
+        width: 44px;
+        height: 44px;
+        margin: -10px -10px -10px auto;
+    }
+
     .syn .syn-hero h1 {
         margin: 0;
     }

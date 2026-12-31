@@ -1381,6 +1381,17 @@
 /* ── On a phone ────────────────────────────────────────────────────────────
    The log an event to three lines, and its filters behind one button. The shared pieces are in nocturne-mobile.css. */
 @media (max-width: 699.98px) {
+    .aud .aud-msg {
+        padding: 12px 14px;
+        font-size: 14px;
+    }
+
+    .aud .aud-msg-x {
+        width: 44px;
+        height: 44px;
+        margin: -12px -14px -12px auto;
+    }
+
     .aud .aud-head-meta {
         justify-content: space-between;
         width: 100%;

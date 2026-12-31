@@ -1360,6 +1360,17 @@
 /* ── On a phone ────────────────────────────────────────────────────────────
    The log or one of the three summaries at a time, an entry to three lines. The shared pieces are in nocturne-mobile.css. */
 @media (max-width: 699.98px) {
+    .uac .uac-msg {
+        padding: 12px 14px;
+        font-size: 14px;
+    }
+
+    .uac .uac-msg .uac-btn {
+        flex: 1 1 100%;
+        min-height: 44px;
+        font-size: 14px;
+    }
+
     .uac .uac-seg {
         display: flex;
         width: 100%;
