@@ -9962,3 +9962,382 @@
         display: none;
     }
 }
+
+/* ── The sales tracker and the rep budgets on a phone ────────────────────────
+   One copy of the markup: the nmb- classes in nocturne-mobile.css lay the pages out,
+   and this is what only these two need. */
+
+@media (max-width: 699.98px) {
+    .vs.str.nmb-page .str-tabs {
+        display: flex;
+        flex: 1 1 100%;
+    }
+
+    .vs.str.nmb-page .vsa-seg > .vsa-seg-btn {
+        flex: 1 1 auto;
+        justify-content: center;
+        height: 44px;
+        padding: 0 8px;
+        font-size: 14px;
+    }
+
+    .vs.str.nmb-page .vs-filters.str-bar {
+        gap: 10px;
+        margin-bottom: 12px;
+        padding: 12px;
+    }
+
+    .vs.str.nmb-page .str-bar > .vsa-seg {
+        display: flex;
+        flex: 1 1 100%;
+    }
+
+    .vs.str.nmb-page .str-bar .vtg-month > .ndf {
+        flex: 1;
+        width: auto;
+        min-width: 0;
+    }
+
+    .vs.str.nmb-page .str-shown {
+        flex: 1 1 100%;
+        font-size: 14px;
+    }
+
+    .vs.str.nmb-page :is(.str-shown-detail, .str-note, .str-check-note, .str-group-note, .str-card-note, .str-legend, .str-foot, .str-kpi-note, .str-flavour-total) {
+        font-size: 13px;
+    }
+
+    .vs.str.nmb-page .str-link {
+        min-height: 44px;
+    }
+
+    .vs.str.nmb-page .str-preview {
+        height: 70vh;
+        min-height: 420px;
+    }
+
+    /* ── Where the month stands ── */
+
+    .vs.str.nmb-page .str-kpis {
+        gap: 8px;
+        margin-bottom: 12px;
+    }
+
+    .vs.str.nmb-page .str-kpi {
+        flex: 1 1 calc(50% - 4px);
+        gap: 3px;
+        padding: 12px 14px;
+        border-radius: 10px;
+    }
+
+    .vs.str.nmb-page .str-kpi-main {
+        flex: 1 1 100%;
+        gap: 6px;
+    }
+
+    .vs.str.nmb-page .str-kpi-label {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .vs.str.nmb-page .str-figure {
+        font-size: 19px;
+        letter-spacing: 0;
+    }
+
+    .vs.str.nmb-page .str-figure-lg {
+        font-size: 28px;
+    }
+
+    .vs.str.nmb-page .str-chip {
+        font-size: 13px;
+    }
+
+    .vs.str.nmb-page .str-progress-legend {
+        font-size: 13px;
+    }
+
+    /* ── The month's days, all of them across the card ── */
+
+    .vs.str.nmb-page .str-card {
+        padding: 14px;
+        border-radius: 10px;
+    }
+
+    .vs.str.nmb-page .str-card-flush {
+        padding: 14px 0 4px;
+    }
+
+    .vs.str.nmb-page .str-card-pad {
+        padding: 0 14px;
+    }
+
+    .vs.str.nmb-page .str-chart {
+        gap: 12px;
+        margin-bottom: 16px;
+    }
+
+    .vs.str.nmb-page .str-story {
+        font-size: 14px;
+    }
+
+    .vs.str.nmb-page .str-plot {
+        overflow: visible;
+    }
+
+    .vs.str.nmb-page .str-plot-inner {
+        min-width: 0;
+        gap: 6px;
+    }
+
+    .vs.str.nmb-page .str-axis {
+        width: 34px;
+        font-size: 12px;
+    }
+
+    .vs.str.nmb-page .str-cols {
+        gap: 2px;
+    }
+
+    .vs.str.nmb-page .str-col-day {
+        font-size: 12px;
+    }
+
+    .vs.str.nmb-page .str-col:not(:first-of-type, :nth-of-type(5n)) > .str-col-day {
+        visibility: hidden;
+    }
+
+    .vs.str.nmb-page .str-col-dow {
+        display: none;
+    }
+
+    /* ── The tables ── */
+
+    .vs.str.nmb-page .str-table.nmb-list {
+        min-width: 0;
+    }
+
+    .vs.str.nmb-page .str-scroll {
+        overflow: visible;
+    }
+
+    .vs.str.nmb-page .str-table.nmb-list > tbody > tr > td {
+        padding: 0;
+        white-space: normal;
+        text-align: left;
+    }
+
+    .vs.str.nmb-page .str-table.nmb-list > tbody > tr > td.nmb-figure {
+        text-align: right;
+        white-space: nowrap;
+    }
+
+    .vs.str.nmb-page .str-table.nmb-list > tbody > tr.str-total {
+        background: var(--vs-hover);
+    }
+
+    .vs.str.nmb-page .str-table.nmb-list > tbody > tr.str-total > td {
+        background: none;
+    }
+
+    .vs.str.nmb-page .nmb-list .vs-primary {
+        font-size: 15px;
+        font-weight: 600;
+    }
+
+    .vs.str.nmb-page .nmb-list .str-sub {
+        font-size: 12px;
+        font-weight: 400;
+    }
+
+    .vs.str.nmb-page .nmb-list .nmb-title .str-sub {
+        font-size: 13px;
+    }
+
+    .vs.str.nmb-page .str-meter {
+        max-width: 84px;
+    }
+
+    .vs.str.nmb-page .str-vendor-table.nmb-figures {
+        --nmb-cols: 2;
+    }
+
+    .vs.str.nmb-page .str-flavour-row {
+        flex-wrap: wrap;
+        gap: 0 12px;
+        font-size: 14px;
+    }
+
+    .vs.str.nmb-page .str-flavour-row .str-sub {
+        font-size: 13px;
+    }
+
+    .vs.str.nmb-page .str-flavour-units {
+        margin-left: auto;
+    }
+
+    /* ── The targets ── */
+
+    .vs.str.nmb-page .str-sums > :first-child {
+        grid-column: 1 / -1;
+    }
+
+    .vs.str.nmb-page .str-targets.nmb-list > tbody > tr.str-group {
+        padding: 14px 14px 4px;
+        border: 0;
+    }
+
+    .vs.str.nmb-page .str-targets.nmb-list > tbody > tr.str-group > td {
+        padding: 0;
+        color: var(--vs-ink);
+        font-size: 16px;
+        font-weight: 600;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .vs.str.nmb-page .str-targets.nmb-list > tbody > tr:not(.str-group) > td {
+        padding: 0;
+    }
+
+    .vs.str.nmb-page .str-targets .vtg-input,
+    .vs.str.nmb-page .str-targets .vtg-input.str-days,
+    .vs.str.nmb-page .rbg-grid .vtg-input {
+        width: 100%;
+        margin-top: 2px;
+        text-align: left;
+    }
+
+    .vs.str.nmb-page .str-targets .str-share {
+        order: 1;
+    }
+
+    .vs.str.nmb-page .str-targets .nmb-state {
+        order: 2;
+    }
+
+    .vs.str.nmb-page .str-units.nmb-list > tbody > tr {
+        align-items: end;
+    }
+
+    .vs.str.nmb-page .str-units-title.nmb-only {
+        display: block;
+        padding: 14px 14px 0;
+        font-size: 16px;
+    }
+
+    .vs.str.nmb-page .vtg-note {
+        font-size: 13px;
+    }
+
+    /* ── The emails ── */
+
+    .vs.str.nmb-page .str-check {
+        font-size: 15px;
+    }
+
+    .vs.str.nmb-page .str-check input[type="checkbox"] {
+        width: 22px;
+        height: 22px;
+        margin-top: 0;
+    }
+
+    .vs.str.nmb-page .str-card-actions > .vs-btn {
+        flex: 1 1 100%;
+        justify-content: center;
+    }
+
+    .vs.str.nmb-page .vs-field.str-recipients {
+        height: auto;
+        font-size: 16px;
+    }
+
+    /* ── The rep budgets ── */
+
+    .vs.rbg.nmb-page :is(.rbg-rep, .rbg-chain-pick) {
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+
+    .vs.rbg.nmb-page .rbg-month {
+        flex: 1 1 100%;
+    }
+
+    .vs.rbg.nmb-page .rbg-rep-title {
+        margin: 16px 0 8px;
+    }
+
+    .vs.rbg.nmb-page .rbg-chain-name.nmb-only {
+        display: block;
+        padding: 14px 14px 0;
+        font-size: 16px;
+    }
+
+    .vs.rbg.nmb-page .rbg-table.nmb-list > tbody > tr > td {
+        min-width: 0;
+        font-size: 14px;
+    }
+
+    .vs.rbg.nmb-page .rbg-table .vtg-meta {
+        font-weight: 400;
+    }
+
+    .vs.rbg.nmb-page .rbg-chain-field {
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+
+    .vs.rbg.nmb-page .rbg-chain-actions > .vs-btn {
+        flex: 1 1 100%;
+        justify-content: center;
+    }
+
+    .vs.rbg.nmb-page .rbg-grid.nmb-list > :is(tbody, tfoot) > tr {
+        padding-right: 0;
+        padding-left: 0;
+    }
+
+    .vs.rbg.nmb-page .rbg-grid.nmb-list > tbody > tr > td {
+        min-width: 0;
+        padding: 0;
+    }
+
+    .vs.rbg.nmb-page .rbg-grid .rbg-label {
+        min-width: 0;
+    }
+
+    .vs.rbg.nmb-page .rbg-grid .rbg-customer.nmb-kv.nmb-kv {
+        grid-column: 1 / -1 !important;
+        min-width: 0 !important;
+    }
+
+    .vs.rbg.nmb-page .rbg-grid .rbg-customer .npick {
+        margin-top: 2px;
+    }
+
+    .vs.rbg.nmb-page .rbg-grid.nmb-list > tfoot > tr {
+        background: none;
+    }
+
+    .vs.rbg.nmb-page .rbg-table td.vtg-meta {
+        margin: 0;
+    }
+
+    .vs.rbg.nmb-page .rbg-month > .ndf {
+        flex: 1;
+        width: auto;
+        min-width: 150px;
+    }
+
+    .vs.rbg.nmb-page .vs-table-wrap:has(> .rbg-grid) {
+        border: 0;
+        border-radius: 0;
+        background: none;
+        box-shadow: none;
+    }
+
+    .vs.rbg.nmb-page .rbg-chain-actions > * {
+        min-height: 44px;
+    }
+}

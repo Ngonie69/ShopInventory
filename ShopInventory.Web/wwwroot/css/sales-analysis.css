@@ -2312,3 +2312,548 @@
         display: none;
     }
 }
+
+/* ── A phone ─────────────────────────────────────────────────────────────────
+   One copy of the markup: the nmb- classes in nocturne-mobile.css lay the page
+   out, and this is what only these reports need. */
+
+@media (max-width: 699.98px) {
+    .sla.nmb-page {
+        min-height: 0;
+        padding: 0;
+    }
+
+    .sla.nmb-page .sla-page {
+        gap: 12px;
+        padding: 0 0 72px;
+    }
+
+    .sla.nmb-page :is(.sla-glow, .sla-mark) {
+        display: none;
+    }
+
+    .sla.nmb-page .sla-title {
+        margin: 0;
+        font-size: 22px;
+        letter-spacing: 0;
+    }
+
+    .sla.nmb-page .sla-lenses {
+        margin: 0;
+    }
+
+    .sla.nmb-page .sla-lenses > .sla-lens {
+        flex: none;
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+    .sla.nmb-page :is(.sla-field-label, .sla-pick-label, .sla-recents-label, .sla-stat-label, .sla-pick-bounds-label) {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .sla.nmb-page :is(.sla-field-hint, .sla-pick-hint, .sla-pick-count, .sla-query-ran, .sla-query-note, .sla-code, .sla-panel-sub, .sla-legend-item, .sla-recent-meta, .sla-flag, .sla-footnote, .sla-pick-opt-flag) {
+        font-size: 12px;
+    }
+
+    /* An action goes under what it is about, not beside it. */
+    .sla.nmb-page .sla-alert {
+        flex-wrap: wrap;
+    }
+
+    .sla.nmb-page .sla-alert > .sla-alert-body {
+        flex: 1 1 calc(100% - 30px);
+    }
+
+    .sla.nmb-page .sla-alert > .sla-btn {
+        flex: 1 1 100%;
+    }
+
+    /* ── The query ── */
+
+    .sla.nmb-page .sla-query-bar {
+        padding: 12px 14px;
+    }
+
+    .sla.nmb-page .sla-query-line {
+        flex: 1 1 calc(100% - 30px);
+        font-size: 14px;
+    }
+
+    .sla.nmb-page .sla-query-actions {
+        flex: 1 1 100%;
+        margin: 0;
+    }
+
+    .sla.nmb-page .sla-query-actions > .sla-btn {
+        flex: 1;
+    }
+
+    .sla.nmb-page .sla-query-body {
+        padding: 14px;
+    }
+
+    .sla.nmb-page .sla-filter-row {
+        flex-flow: column;
+        align-items: stretch;
+        gap: 16px;
+    }
+
+    .sla.nmb-page .sla-field {
+        align-items: stretch;
+    }
+
+    .sla.nmb-page .sla-seg {
+        display: flex;
+    }
+
+    .sla.nmb-page .sla-seg > .sla-seg-opt {
+        flex: 1 1 auto;
+        min-height: 44px;
+        padding: 0 8px;
+    }
+
+    .sla.nmb-page .sla-alert.sla-channels > .sla-seg {
+        flex: 1 1 100%;
+    }
+
+    .sla.nmb-page .sla-alert.sla-channels .sla-seg-opt {
+        flex: none;
+        padding: 0 14px;
+    }
+
+    /* Side by side where both dates fit whole, or one over the other. */
+    .sla.nmb-page .sla-dates {
+        --ndf-pad-x: 9px;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 8px;
+        width: 100%;
+    }
+
+    .sla.nmb-page .sla-dates-dash {
+        display: none;
+    }
+
+    .sla.nmb-page .sla-dates .ndf {
+        width: auto;
+        min-width: 0;
+    }
+
+    .sla.nmb-page .sla-pickers {
+        gap: 16px;
+    }
+
+    .sla.nmb-page .sla-pick-control {
+        min-height: 44px;
+    }
+
+    .sla.nmb-page .sla-pick-placeholder {
+        font-size: 16px;
+    }
+
+    .sla.nmb-page .sla-pick-chip {
+        min-height: 32px;
+        padding-left: 10px;
+        font-size: 14px;
+    }
+
+    .sla.nmb-page .sla-pick-chip-x {
+        padding: 9px;
+    }
+
+    .sla.nmb-page .sla-pick-chip-x i {
+        font-size: 14px;
+    }
+
+    .sla.nmb-page .sla-pick-menu .sla-pick-opt {
+        min-height: 44px;
+        font-size: 15px;
+    }
+
+    .sla.nmb-page .sla-pick-menu .sla-pick-opt input[type="checkbox"] {
+        width: 20px;
+        height: 20px;
+    }
+
+    .sla.nmb-page .sla-pick-range {
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+    .sla.nmb-page .sla-pick-bounds-x {
+        width: 44px;
+        height: 44px;
+    }
+
+    .sla.nmb-page .sla-pick-list {
+        max-height: 264px;
+    }
+
+    .sla.nmb-page .sla-query-foot > .sla-btn {
+        flex: 1;
+        min-height: 48px;
+    }
+
+    .sla.nmb-page .sla-query-foot > .sla-btn-primary {
+        flex: 2;
+    }
+
+    .sla.nmb-page .sla-recents-label {
+        flex: 1 1 100%;
+    }
+
+    .sla.nmb-page .sla-recent {
+        flex: 1 1 100%;
+        flex-flow: row wrap;
+        align-content: center;
+        gap: 0 8px;
+        min-height: 44px;
+        padding: 6px 12px;
+    }
+
+    .sla.nmb-page .sla-recent-title {
+        font-size: 14px;
+    }
+
+    .sla.nmb-page .sla-idle {
+        padding: 18px 16px;
+    }
+
+    /* ── The figures ── */
+
+    .sla.nmb-page .sla-result {
+        gap: 12px;
+    }
+
+    .sla.nmb-page .sla-stats.sla-stats.sla-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        padding: 0;
+    }
+
+    .sla.nmb-page .sla-stats > .sla-stat.sla-stat {
+        gap: 3px;
+        padding: 12px 14px;
+        border-radius: var(--sla-r-md);
+        background: var(--sla-surface);
+        box-shadow: 0 0 0 1px var(--sla-divider);
+    }
+
+    .sla.nmb-page .sla-stats:not(.slp-stats) > .sla-stat:first-child,
+    .sla.nmb-page .slp-stats > .sla-stat:nth-child(-n + 2) {
+        grid-column: 1 / -1;
+    }
+
+    .sla.nmb-page .sla-stat-value {
+        font-size: 18px;
+        letter-spacing: 0;
+    }
+
+    .sla.nmb-page :is(.sla-stats:not(.slp-stats) > .sla-stat:first-child, .slp-stats > .sla-stat:nth-child(-n + 2)) .sla-stat-value {
+        font-size: 26px;
+    }
+
+    .sla.nmb-page .sla-stat-unit {
+        font-size: 14px;
+    }
+
+    .sla.nmb-page :is(.sla-chart, .sla-tablecard) {
+        padding: 14px 14px 4px;
+    }
+
+    .sla.nmb-page .sla-chart {
+        padding-bottom: 14px;
+    }
+
+    .sla.nmb-page .sla-panel-head {
+        gap: 4px 12px;
+    }
+
+    .sla.nmb-page .sla-panel-title {
+        font-size: 16px;
+    }
+
+    .sla.nmb-page .sla-legend {
+        margin: 4px 0 0;
+    }
+
+    .sla.nmb-page .sla-table-tools {
+        margin-top: 6px;
+    }
+
+    .sla.nmb-page .sla-table-tools > .sla-seg {
+        flex: 1 1 100%;
+    }
+
+    .sla.nmb-page .sla-check {
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+    .sla.nmb-page .sla-check input[type="checkbox"] {
+        width: 20px;
+        height: 20px;
+    }
+
+    .sla.nmb-page .sla-table-tools > .sla-search {
+        flex: 1 1 100%;
+    }
+
+    /* A long window scrolls under its own scale; what each column came to is in the
+       table's total, where it has room to be read. */
+    .sla.nmb-page .sla-plot {
+        overflow-x: auto;
+        padding-top: 8px;
+    }
+
+    .sla.nmb-page .sla-plot > :is(.sla-plot-area, .sla-plot-labels) {
+        min-width: calc(var(--sla-cols, 4) * 56px);
+    }
+
+    .sla.nmb-page .sla-plot-axis {
+        position: sticky;
+        left: 0;
+        z-index: 1;
+        background: var(--sla-surface);
+    }
+
+    .sla.nmb-page .sla-tick {
+        font-size: 12px;
+    }
+
+    .sla.nmb-page .sla-plot-label-name {
+        font-size: 12px;
+    }
+
+    .sla.nmb-page .sla-plot-label-value {
+        display: none;
+    }
+
+    /* ── The tables, a card to a row ── */
+
+    .sla.nmb-page .sla-tablewrap {
+        max-height: none;
+        overflow: visible;
+    }
+
+    .sla.nmb-page .sla-table.nmb-list.nmb-list > tbody > tr {
+        padding-right: 0;
+        padding-left: 0;
+    }
+
+    .sla.nmb-page .sla-table .nmb-title .sla-entity {
+        display: block;
+    }
+
+    .sla.nmb-page .sla-table .sla-entity-code {
+        margin-left: 4px;
+        font-size: 13px;
+        font-weight: 400;
+    }
+
+    .sla.nmb-page .sla-table .sla-share {
+        display: block;
+    }
+
+    .sla.nmb-page .sla-table .sla-share-track {
+        display: none;
+    }
+
+    .sla.nmb-page .sla-table .sla-share-pct {
+        color: inherit;
+        font-size: 14px;
+    }
+
+    .sla.nmb-page .sla-table.nmb-list > tbody > tr > td.is-credit {
+        color: var(--sla-fam-bad);
+    }
+
+    .sla.nmb-page .sla-table .sla-total-row {
+        margin: 0 -14px;
+        padding: 12px 14px !important;
+        background: linear-gradient(rgba(var(--sla-accent-rgb), .07), rgba(var(--sla-accent-rgb), .07)), var(--sla-surface);
+    }
+
+    .sla.nmb-page .sla-table .sla-total-row > td {
+        position: static;
+        background: none;
+        box-shadow: none;
+    }
+
+    .sla.nmb-page .sla-toast {
+        right: 16px;
+        bottom: 84px;
+        left: 16px;
+        font-size: 14px;
+    }
+
+    /* ── Partner performance ── */
+
+    .sla.nmb-page .slp-partner-name h2 {
+        font-size: 18px;
+    }
+
+    .sla.nmb-page .slp-partner-tools {
+        width: 100%;
+    }
+
+    .sla.nmb-page .slp-partner-tools > .sla-btn {
+        flex: 1 1 100%;
+    }
+
+    .sla.nmb-page .slp-basis {
+        flex: 1 1 100%;
+    }
+
+    .sla.nmb-page .slp-basis > .sla-seg {
+        flex: 1;
+    }
+
+    .sla.nmb-page .slp-cards.has-gp {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+    }
+
+    .sla.nmb-page .slp-card {
+        padding: 14px;
+    }
+
+    .sla.nmb-page .slp-card-value {
+        font-size: 24px;
+        letter-spacing: 0;
+    }
+
+    .sla.nmb-page .slp-push {
+        flex: 1 1 100%;
+        margin-top: 8px;
+    }
+
+    /* The picture is drawn a thousand units wide, so its words are set for the size it is shown at. */
+    .sla.nmb-page .slp-plot {
+        min-width: 720px;
+    }
+
+    .sla.nmb-page :is(.slp-tick, .slp-end) {
+        font-size: 17px;
+    }
+
+    .sla.nmb-page .slp-table .slp-first {
+        grid-column-start: 1 !important;
+    }
+
+    .sla.nmb-page .slp-table .slp-nochange {
+        display: none !important;
+    }
+
+    .sla.nmb-page .slp-table .slp-delta {
+        margin-left: -2px;
+    }
+
+    .sla.nmb-page .slp-table tr:has(> .slp-open-cell) > .nmb-title {
+        padding-right: 28px;
+    }
+
+    .sla.nmb-page .slp-table tr > td.slp-open-cell {
+        position: absolute;
+        inset: 0;
+        display: block;
+    }
+
+    .sla.nmb-page .slp-table .slp-open.nmb-cover {
+        color: var(--sla-mute-2);
+    }
+
+    .sla.nmb-page .slp-table .slp-open.nmb-cover > i {
+        position: absolute;
+        top: 15px;
+        right: 2px;
+        font-size: 16px;
+    }
+
+    /* Every report in sight, two to a row: the one that is open can be the last of them. */
+    .sla.nmb-page .sla-lenses.nmb-chips {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .sla.nmb-page .sla-lenses > .sla-lens {
+        justify-content: center;
+        padding: 0 6px;
+        white-space: nowrap;
+    }
+
+    .sla.nmb-page .sla-lenses > .sla-lens:not(.is-on) {
+        border-color: var(--noct-field-edge);
+        background: var(--sla-surface);
+    }
+
+    .sla.nmb-page .sla-lenses > .sla-lens:last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+    }
+
+    .sla.nmb-page .sla-stats:not(.slp-stats) > .sla-stat:last-child:nth-child(even) {
+        grid-column: 1 / -1;
+    }
+
+    .sla.nmb-page .sla-stat-value:has(> .sla-stat-unit) {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 0 5px;
+    }
+
+    /* The scale is as wide as its longest figure. */
+    .sla.nmb-page .sla-plot {
+        grid-template-columns: max-content minmax(0, 1fr);
+    }
+
+    .sla.nmb-page .sla-tick {
+        position: static;
+        display: block;
+        height: 0;
+        line-height: 0;
+        text-align: right;
+        transform: none;
+    }
+
+    .sla.nmb-page .sla-plot-axis {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+    }
+
+    .sla.nmb-page {
+        --sla-faint: var(--noct-mute-3);
+    }
+
+    /* app.css pads this one by its name, with !important. */
+    html body .sla.nmb-page > .sla-page {
+        padding: 0 0 84px !important;
+    }
+
+    .sla.nmb-page .nsel .nsel-btn {
+        min-height: 44px;
+    }
+
+    .sla.nmb-page :is(.gpx-tag, .gpx-sub, .gpx-none) {
+        font-size: 12px;
+    }
+
+    .sla.nmb-page .sla-query .sla-seg {
+        max-width: 100%;
+    }
+
+    .sla.nmb-page .sla-query .sla-seg > button {
+        padding-right: 4px;
+        padding-left: 4px;
+        font-size: 13px;
+        white-space: normal;
+    }
+
+    .sla.nmb-page .sla-lenses > .sla-lens > i {
+        display: none;
+    }
+}

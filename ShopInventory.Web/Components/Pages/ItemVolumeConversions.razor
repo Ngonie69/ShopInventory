@@ -19,9 +19,9 @@
    as unconverted; deleting is for a code that was entered wrongly and should
    never have had a factor at all. *@
 
-<div class="vcx">
+<div class="vcx nmb-page">
 
-    <header class="vcx-head">
+    <header class="vcx-head nmb-head">
         <div class="vcx-shell">
             <div class="vcx-titles">
                 <span class="vcx-kicker">Reference data</span>
@@ -29,24 +29,26 @@
                     <i class="ph ph-sliders-horizontal" aria-hidden="true"></i>
                     <h1 class="vcx-title">Volume conversion factors</h1>
                 </div>
-                <p class="vcx-sub">
+                <p class="vcx-sub nmb-wide">
                     The volume one sold unit of an item represents. The item volume report multiplies net quantity by
                     this factor; an item with no active factor is reported as unconverted rather than as zero.
                 </p>
             </div>
             <div class="vcx-head-actions">
                 <span class="vcx-count">@activeCount active of @totalCount</span>
-                <button type="button" class="vcx-btn vcx-btn-primary" @onclick="OpenNew" disabled="@isLoading">
-                    <i class="ph ph-plus" aria-hidden="true"></i>New factor
-                </button>
+                <div class="nmb-actionbar">
+                    <button type="button" class="vcx-btn vcx-btn-primary nmb-cta" @onclick="OpenNew" disabled="@isLoading">
+                        <i class="ph ph-plus" aria-hidden="true"></i>New factor
+                    </button>
+                </div>
             </div>
         </div>
         <div class="vcx-rule"></div>
     </header>
 
-    <div class="vcx-body">
+    <div class="vcx-body nmb-body">
 
-        <nav class="vcx-tabs" aria-label="Report views">
+        <nav class="vcx-tabs nmb-chips" aria-label="Report views">
             <a class="vcx-tab" href="/reports/item-volume">
                 <i class="ph ph-drop" aria-hidden="true"></i>Item volume
             </a>
@@ -94,7 +96,7 @@
                     <span class="vcx-caret" aria-hidden="true"></span>
                 </div>
             </div>
-            <div class="vcx-filter-actions">
+            <div class="vcx-filter-actions nmb-wide">
                 <button type="button" class="vcx-btn vcx-btn-secondary" @onclick="LoadAsync" disabled="@isLoading">
                     <i class="ph ph-arrow-clockwise" aria-hidden="true"></i>@(isLoading ? "Loading…" : "Refresh")
                 </button>
@@ -131,7 +133,7 @@
             else
             {
                 <div class="vcx-tablewrap">
-                    <table class="vcx-table is-padded">
+                    <table class="vcx-table is-padded nmb-list nmb-figures nmb-pairs">
                         <thead>
                             <tr>
                                 <th>Item</th>
@@ -147,7 +149,7 @@
                             {
                                 var row = conversion;
                                 <tr>
-                                    <td>
+                                    <td class="nmb-title">
                                         @{
                                             var description = DescriptionFor(row);
                                         }
@@ -163,8 +165,8 @@
                                             }
                                         </div>
                                     </td>
-                                    <td class="vcx-num vcx-volume">@row.VolumeFactor.ToString("0.######")</td>
-                                    <td>
+                                    <td class="vcx-num vcx-volume nmb-figure">@row.VolumeFactor.ToString("0.######")</td>
+                                    <td class="nmb-kv" data-label="Status">
                                         @if (row.IsActive)
                                         {
                                             <span class="vcx-flag is-ok">Active</span>
@@ -174,7 +176,7 @@
                                             <span class="vcx-flag is-off">Retired</span>
                                         }
                                     </td>
-                                    <td>
+                                    <td class="nmb-state vcx-row-note">
                                         @if (string.IsNullOrWhiteSpace(row.Notes))
                                         {
                                             <span class="vcx-none">—</span>
@@ -184,7 +186,7 @@
                                             @row.Notes
                                         }
                                     </td>
-                                    <td>
+                                    <td class="nmb-kv" data-label="Last updated">
                                         @if (row.UpdatedAt.HasValue)
                                         {
                                             <div class="vcx-item">
@@ -197,7 +199,7 @@
                                             <span class="vcx-none">—</span>
                                         }
                                     </td>
-                                    <td class="vcx-num">
+                                    <td class="vcx-num nmb-state vcx-row-acts">
                                         <button type="button" class="vcx-btn vcx-btn-secondary vcx-btn-sm"
                                                 @onclick="@(() => OpenEdit(row))">
                                             Edit
@@ -227,8 +229,8 @@
 
     @if (isEditorOpen)
     {
-        <div class="vcx-scrim" role="dialog" aria-modal="true" aria-label="Volume conversion factor">
-            <div class="vcx-modal">
+        <div class="vcx-scrim nmb-overlay" role="dialog" aria-modal="true" aria-label="Volume conversion factor">
+            <div class="vcx-modal nmb-dialog">
                 <EditForm Model="editor" OnValidSubmit="SaveAsync" class="vcx-modal-form">
                     <DataAnnotationsValidator />
                     <div class="vcx-modal-head">
@@ -281,7 +283,9 @@
                         <div class="vcx-field">
                             <label for="vcx-ed-status">Status</label>
                             <div class="vcx-select">
-                                <select id="vcx-ed-status" class="vcx-input" @bind="editor.IsActive">
+                                @* As words: a bool bound here is written as a bare attribute, and the box stood empty. *@
+                                <select id="vcx-ed-status" class="vcx-input" value="@(editor.IsActive ? "true" : "false")"
+                                        @onchange="@(args => editor.IsActive = args.Value?.ToString() == "true")">
                                     <option value="true">Active — used by the report</option>
                                     <option value="false">Retired — item reported as unconverted</option>
                                 </select>
@@ -295,12 +299,12 @@
                         }
                     </div>
 
-                    <div class="vcx-modal-foot">
+                    <div class="vcx-modal-foot nmb-dialog-foot">
                         <button type="button" class="vcx-btn vcx-btn-secondary" @onclick="CloseEditor"
                                 disabled="@isSaving">
                             Cancel
                         </button>
-                        <button type="submit" class="vcx-btn vcx-btn-primary" disabled="@isSaving">
+                        <button type="submit" class="vcx-btn vcx-btn-primary nmb-cta" disabled="@isSaving">
                             @(isSaving ? "Saving…" : "Save factor")
                         </button>
                     </div>
@@ -311,8 +315,8 @@
 
     @if (pendingDelete is not null)
     {
-        <div class="vcx-scrim" role="dialog" aria-modal="true" aria-label="Remove conversion factor">
-            <div class="vcx-modal" style="max-width:400px">
+        <div class="vcx-scrim nmb-overlay" role="dialog" aria-modal="true" aria-label="Remove conversion factor">
+            <div class="vcx-modal nmb-dialog" style="max-width:400px">
                 <div class="vcx-modal-head">
                     <h2 class="vcx-modal-title">Remove @pendingDelete.ItemCode?</h2>
                 </div>
@@ -322,7 +326,7 @@
                         unconverted. To keep the row and its history, retire it instead.
                     </p>
                 </div>
-                <div class="vcx-modal-foot">
+                <div class="vcx-modal-foot nmb-dialog-foot">
                     <button type="button" class="vcx-btn vcx-btn-secondary" @onclick="CancelDelete"
                             disabled="@isSaving">
                         Cancel

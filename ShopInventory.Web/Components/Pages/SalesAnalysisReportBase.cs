@@ -1254,6 +1254,9 @@ public abstract class SalesAnalysisReportBase : ComponentBase, IDisposable
         }
     }
 
+    /// <summary>A period column's heading as one cell says it on a phone, where the table is a list.</summary>
+    protected static string PhoneLabel(PeriodColumn column) => column.IsPartial ? $"{column.Label}*" : column.Label;
+
     protected bool HasPartialColumn => Columns.Any(column => column.IsPartial);
 
     // ── Words and numbers ────────────────────────────────────────────────────

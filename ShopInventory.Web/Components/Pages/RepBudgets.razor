@@ -18,13 +18,13 @@
 
    Carried by the `rbg-` block in wwwroot/css/van-sales.css on the shared `vs-` chrome and the tracker's `str-` cards. *@
 
-<div class="vs str rbg">
+<div class="vs str rbg nmb-page">
 
     <div class="vs-head vsk-head str-head">
         <div>
-            <div class="vsk-crumb">Reports / Rep budgets</div>
+            <div class="vsk-crumb nmb-wide">Reports / Rep budgets</div>
             <h2 class="vs-title">Rep budgets</h2>
-            <p class="vs-subtitle">
+            <p class="vs-subtitle nmb-wide">
                 @if (SeesAll)
                 {
                     <span>Every key-account store against its month's budget, chain by chain and rep by rep, from SAP's invoices less credit notes before VAT.</span>
@@ -84,18 +84,20 @@
             }
 
             <div class="vs-actions">
-                @if (IsAdmin)
-                {
-                    <button type="button" class="vs-btn @(emailOpen ? "str-btn-on" : null)" id="rbg-email" aria-pressed="@emailOpen"
-                            @onclick="ToggleEmailAsync" disabled="@reportLoading">
-                        <i class="ph @(emailOpen ? "ph-chart-bar" : "ph-envelope-simple")" aria-hidden="true"></i>
-                        @(emailOpen ? "Back to the figures" : "Preview email")
+                <div class="nmb-actionbar">
+                    @if (IsAdmin)
+                    {
+                        <button type="button" class="vs-btn @(emailOpen ? "str-btn-on" : null)" id="rbg-email" aria-pressed="@emailOpen"
+                                @onclick="ToggleEmailAsync" disabled="@reportLoading">
+                            <i class="ph @(emailOpen ? "ph-chart-bar" : "ph-envelope-simple")" aria-hidden="true"></i>
+                            @(emailOpen ? "Back to the figures" : "Preview email")
+                        </button>
+                    }
+                    <button type="button" class="vs-btn vs-btn-accent nmb-cta" id="rbg-download" @onclick="DownloadAsync" disabled="@(downloading || reportLoading || report is null)">
+                        <i class="ph ph-microsoft-excel-logo" aria-hidden="true"></i>
+                        @(downloading ? "Building…" : "Download Excel")
                     </button>
-                }
-                <button type="button" class="vs-btn vs-btn-accent" id="rbg-download" @onclick="DownloadAsync" disabled="@(downloading || reportLoading || report is null)">
-                    <i class="ph ph-microsoft-excel-logo" aria-hidden="true"></i>
-                    @(downloading ? "Building…" : "Download Excel")
-                </button>
+                </div>
             </div>
         </div>
 
@@ -230,7 +232,9 @@
                         @foreach (var chain in rep.Chains)
                         {
                             <div class="vs-table-wrap str-table-wrap">
-                                <table class="vs-table str-table rbg-table" id="rbg-chain-@chain.Id">
+                                @* The chain is the table's first heading, which goes with the headings on a phone. *@
+                                <h4 class="str-group-title rbg-chain-name nmb-only">@chain.Name</h4>
+                                <table class="vs-table str-table rbg-table nmb-list nmb-figures" id="rbg-chain-@chain.Id">
                                     <thead>
                                         <tr>
                                             <th>@chain.Name</th>
@@ -326,9 +330,11 @@
                     <button type="button" class="vs-btn" id="rbg-add" @onclick="AddStore" disabled="@Busy">
                         <i class="ph ph-plus" aria-hidden="true"></i> Add store
                     </button>
-                    <button type="button" class="vs-btn vs-btn-accent" id="rbg-save" @onclick="SaveChainAsync" disabled="@(Busy || !editing.Changed)">
-                        <i class="ph ph-floppy-disk" aria-hidden="true"></i> @(saving ? "Saving…" : "Save")
-                    </button>
+                    <div class="nmb-actionbar">
+                        <button type="button" class="vs-btn vs-btn-accent nmb-cta" id="rbg-save"  @onclick="SaveChainAsync" disabled="@(Busy || !editing.Changed)">
+                            <i class="ph ph-floppy-disk" aria-hidden="true"></i> @(saving ? "Saving…" : "Save")
+                        </button>
+                    </div>
                 </div>
 
                 @if (importSummary is not null)
@@ -351,7 +357,7 @@
                 }
 
                 <div class="vs-table-wrap">
-                    <table class="vs-table vtg-table rbg-grid" id="rbg-grid">
+                    <table class="vs-table vtg-table rbg-grid nmb-list nmb-figures nmb-pairs" id="rbg-grid">
                         <thead>
                             <tr>
                                 <th>Store</th>
@@ -370,7 +376,7 @@
                             {
                                 var current = store;
                                 <tr class="@(current.Changed ? "vtg-changed" : null)" @key="current">
-                                    <td>
+                                    <td class="nmb-title">
                                         <input class="vs-field rbg-label" value="@current.Label" aria-label="Store name" placeholder="Store name" disabled="@Busy"
                                                @oninput="e => Change(current, () => current.Label = e.Value?.ToString() ?? string.Empty)" />
                                         @if (current.Note is not null)
@@ -378,19 +384,19 @@
                                             <div class="vtg-meta rbg-note-@current.NoteTone">@current.Note</div>
                                         }
                                     </td>
-                                    <td class="rbg-customer">
+                                    <td class="rbg-customer nmb-kv" data-label="SAP customer">
                                         <NocturnePicker Class="npick-block" Fixed="true" Options="CustomerOptions" Value="@current.CardCode"
                                                         ValueChanged="@(code => Change(current, () => { current.CardCode = code; current.Note = null; }))"
                                                         Loading="customersLoading" AllowClear="true" Placeholder="Choose the customer"
                                                         AriaLabel="@($"{current.Label} SAP customer")" Disabled="Busy" />
                                     </td>
-                                    <td class="vs-num vtg-meta">@(current.PreviousBudget is { } previous ? Money(previous) : "—")</td>
-                                    <td class="vs-num">
+                                    <td class="vs-num vtg-meta nmb-kv" data-label="@budgetMonth.AddMonths(-1).ToString("MMM", Invariant) budget">@(current.PreviousBudget is { } previous ? Money(previous) : "—")</td>
+                                    <td class="vs-num nmb-kv" data-label="@budgetMonth.ToString("MMM", Invariant) budget">
                                         <input class="vs-field vtg-input" type="number" min="0" step="0.01" inputmode="decimal" placeholder="No budget"
                                                aria-label="@($"{current.Label} budget before VAT")" value="@(current.Budget?.ToString("0.##", Invariant))" disabled="@Busy"
                                                @oninput="e => Change(current, () => current.Budget = ReadMoney(e.Value?.ToString()))" />
                                     </td>
-                                    <td>
+                                    <td class="nmb-figure">
                                         <button type="button" class="vs-btn vtg-step" aria-label="@($"Remove {current.Label}")" @onclick="() => RemoveStore(current)" disabled="@Busy">
                                             <i class="ph ph-x" aria-hidden="true"></i>
                                         </button>
@@ -400,10 +406,10 @@
                         </tbody>
                         <tfoot>
                             <tr class="str-total">
-                                <td>@editing.Stores.Count stores · @editing.Stores.Count(store => store.CardCode is null) without a customer</td>
+                                <td class="nmb-title">@editing.Stores.Count stores · @editing.Stores.Count(store => store.CardCode is null) without a customer</td>
                                 <td></td>
-                                <td class="vs-num">@Money(editing.Stores.Sum(store => store.PreviousBudget ?? 0m))</td>
-                                <td class="vs-num">@Money(editing.Stores.Sum(store => store.Budget ?? 0m))</td>
+                                <td class="vs-num nmb-kv" data-label="@budgetMonth.AddMonths(-1).ToString("MMM", Invariant) budget">@Money(editing.Stores.Sum(store => store.PreviousBudget ?? 0m))</td>
+                                <td class="vs-num nmb-kv" data-label="@budgetMonth.ToString("MMM", Invariant) budget">@Money(editing.Stores.Sum(store => store.Budget ?? 0m))</td>
                                 <td></td>
                             </tr>
                         </tfoot>
@@ -478,9 +484,11 @@
                     }
 
                     <div class="vs-actions str-card-actions">
-                        <button type="button" class="vs-btn vs-btn-accent" id="rbg-save-emails" @onclick="SaveScheduleAsync" disabled="@(scheduleSaving || !ScheduleDirty)">
-                            <i class="ph ph-floppy-disk" aria-hidden="true"></i> @(scheduleSaving ? "Saving…" : "Save")
-                        </button>
+                        <div class="nmb-actionbar">
+                            <button type="button" class="vs-btn vs-btn-accent nmb-cta" id="rbg-save-emails" @onclick="SaveScheduleAsync" disabled="@(scheduleSaving || !ScheduleDirty)">
+                                <i class="ph ph-floppy-disk" aria-hidden="true"></i> @(scheduleSaving ? "Saving…" : "Save")
+                            </button>
+                        </div>
                     </div>
                 </section>
 
@@ -507,21 +515,21 @@
     /// <summary>One store, chain total or rep line of the report.</summary>
     private RenderFragment FiguresRow(string label, string? meta, RepBudgetFigures figures, bool total, bool unmatched) =>
         @<tr class="@(total ? "str-total" : null) @(unmatched ? "rbg-unmatched" : null)">
-            <td>
+            <td class="nmb-title">
                 <div class="vs-primary">@label</div>
                 @if (meta is not null)
                 {
                     <div class="vtg-meta">@meta</div>
                 }
             </td>
-            <td class="vs-num vtg-meta">@Money(figures.LastMonthActual)</td>
-            <td class="vs-num">@(figures.Budget is { } budget ? Money(budget) : "—")</td>
-            <td class="vs-num">@(figures.BudgetToDate is { } due ? Money(due) : "—")</td>
-            <td class="vs-num"><b>@Money(figures.ActualToDate)</b></td>
-            <td class="vs-num rbg-var @(figures.VarianceToDate is { } v ? (v < 0 ? "str-bad" : "str-good") : null)">@(figures.VarianceToDate is { } variance ? Signed(variance) : "—")</td>
-            <td class="vs-num"><span class="str-pct @SalesTrackerView.Tone(figures.PercentToDate)">@Pct(figures.PercentToDate)</span></td>
-            <td class="vs-num">@Pct(figures.PercentOfBudget)</td>
-            <td class="vs-num">@(figures.RequiredPerDay is { } needed ? Money(needed) : "—")</td>
-            <td class="vs-num vtg-meta">@Money(figures.ActualOnDay)</td>
+            <td class="vs-num vtg-meta nmb-kv" data-label="@report!.PreviousMonth.ToString("MMM", Invariant) actual">@Money(figures.LastMonthActual)</td>
+            <td class="vs-num nmb-kv" data-label="@report!.Month.ToString("MMM", Invariant) budget">@(figures.Budget is { } budget ? Money(budget) : "—")</td>
+            <td class="vs-num nmb-kv" data-label="Budget to date">@(figures.BudgetToDate is { } due ? Money(due) : "—")</td>
+            <td class="vs-num nmb-figure"><b>@Money(figures.ActualToDate)</b></td>
+            <td data-label="Var to date" class="vs-num rbg-var nmb-kv @(figures.VarianceToDate is { } v ? (v < 0 ? "str-bad" : "str-good") : null)">@(figures.VarianceToDate is { } variance ? Signed(variance) : "—")</td>
+            <td class="vs-num nmb-kv" data-label="% to date"><span class="str-pct @SalesTrackerView.Tone(figures.PercentToDate)">@Pct(figures.PercentToDate)</span></td>
+            <td class="vs-num nmb-kv" data-label="% of month">@Pct(figures.PercentOfBudget)</td>
+            <td class="vs-num nmb-kv" data-label="Needed / day">@(figures.RequiredPerDay is { } needed ? Money(needed) : "—")</td>
+            <td class="vs-num vtg-meta nmb-kv" data-label="@report!.AsOf.ToString("d MMM", Invariant)">@Money(figures.ActualOnDay)</td>
         </tr>;
 }

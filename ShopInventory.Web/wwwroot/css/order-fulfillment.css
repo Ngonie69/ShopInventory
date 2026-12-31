@@ -1437,3 +1437,209 @@
         gap: var(--ofx-s4);
     }
 }
+
+/* Sales order vs invoice on a phone. The nmb- classes in nocturne-mobile.css lay the
+   page out; this is what only it needs. */
+
+@media (max-width: 699.98px) {
+    .ofx.nmb-page {
+        min-height: 0;
+        background: none;
+    }
+
+    .ofx.nmb-page :is(.ofx-kicker, .ofx-rule, .ofx-titles-row > i, .ofx-figure-mark) {
+        display: none;
+    }
+
+    .ofx.nmb-page .ofx-title {
+        font-size: 22px;
+        letter-spacing: 0;
+    }
+
+    .ofx.nmb-page .ofx-head-actions {
+        justify-content: flex-start;
+    }
+
+    .ofx.nmb-page .ofx-field > .ofx-field-label {
+        font-size: 13px;
+    }
+
+    .ofx.nmb-page .ofx-field-hint {
+        font-size: 12px;
+    }
+
+    /* The partners' list opens in the sheet's own flow, so the sheet scrolls to it. */
+    .ofx.nmb-page .ofx-pick-control {
+        min-height: 44px;
+        font-size: 16px;
+    }
+
+    .ofx.nmb-page .ofx-pick-chip {
+        min-height: 32px;
+        padding-left: 10px;
+        font-size: 14px;
+    }
+
+    .ofx.nmb-page .ofx-pick-chip-x {
+        padding: 9px;
+        font-size: 14px;
+    }
+
+    .ofx.nmb-page .ofx-pick-menu {
+        position: relative;
+        inset: auto;
+        min-width: 0;
+        margin-top: 6px;
+    }
+
+    .ofx.nmb-page .ofx-pick-menu .ofx-pick-opt,
+    .ofx.nmb-page .ofx-pick-menu .ofx-pick-range {
+        min-height: 44px;
+        font-size: 15px;
+    }
+
+    .ofx.nmb-page .ofx-pick-opt input[type="checkbox"] {
+        width: 20px;
+        height: 20px;
+    }
+
+    .ofx.nmb-page :is(.ofx-pick-bounds-label, .ofx-pick-count, .ofx-pick-opt-code, .ofx-pick-opt-note, .ofx-pick-range-count) {
+        font-size: 12px;
+    }
+
+    .ofx.nmb-page .ofx-pick-bounds-x {
+        width: 44px;
+        height: 44px;
+    }
+
+    /* ── The figures ── */
+
+    .ofx.nmb-page .ofx-figure {
+        align-items: flex-start;
+    }
+
+    .ofx.nmb-page .ofx-figure:has(.is-money) {
+        grid-column: 1 / -1;
+    }
+
+    .ofx.nmb-page .ofx-figure-value,
+    .ofx.nmb-page .ofx-figure-value.is-money {
+        font-size: 18px;
+        overflow-wrap: anywhere;
+    }
+
+    .ofx.nmb-page .ofx-figure-label {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .ofx.nmb-page .ofx-figure-note {
+        font-size: 12px;
+    }
+
+    /* ── The orders ── */
+
+    .ofx.nmb-page .ofx-toolbar {
+        gap: 10px;
+        min-height: 0;
+        padding: 14px;
+    }
+
+    .ofx.nmb-page .ofx-toolbar-title {
+        font-size: 16px;
+    }
+
+    .ofx.nmb-page .ofx-toolbar-actions {
+        flex: 1 1 100%;
+        display: flex;
+    }
+
+    .ofx.nmb-page .ofx-toolbar-actions > .ofx-btn {
+        flex: 1;
+        height: 44px;
+    }
+
+    .ofx.nmb-page .ofx-totals {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(auto, 1fr));
+        gap: 10px 12px;
+        padding: 0 14px 14px;
+    }
+
+    .ofx.nmb-page .ofx-total:nth-child(n + 4) {
+        grid-column: 1 / -1;
+    }
+
+    .ofx.nmb-page :is(.ofx-total-label, .ofx-kv-label) {
+        font-size: 12px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .ofx.nmb-page :is(.ofx-total-value, .ofx-kv-value) {
+        font-size: 14px;
+    }
+
+    .ofx.nmb-page .ofx-grouphead.ofx-grouphead {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 6px 12px;
+        padding: 12px 14px;
+        text-align: left;
+    }
+
+    .ofx.nmb-page .ofx-grouphead > .ofx-twist {
+        grid-area: 1 / 2;
+        place-self: start end;
+    }
+
+    .ofx.nmb-page .ofx-grouphead > .ofx-group-cust {
+        grid-area: 1 / 1;
+    }
+
+    .ofx.nmb-page .ofx-group-name {
+        font-size: 15px;
+        font-weight: 600;
+        white-space: normal;
+    }
+
+    .ofx.nmb-page :is(.ofx-group-code, .ofx-group-date, .ofx-group-doc) {
+        font-size: 13px;
+    }
+
+    .ofx.nmb-page .ofx-grouphead > .ofx-group-id {
+        grid-area: 2 / 1;
+        flex-flow: row wrap;
+        gap: 0 8px;
+        align-items: baseline;
+    }
+
+    .ofx.nmb-page .ofx-grouphead > .ofx-status {
+        grid-area: 2 / 2;
+    }
+
+    .ofx.nmb-page .ofx-grouphead > .ofx-group-figs {
+        grid-area: 3 / 1 / auto / -1;
+        grid-template-columns: repeat(3, minmax(auto, 1fr));
+        gap: 6px 12px;
+        margin: 0;
+    }
+
+    .ofx.nmb-page .ofx-group-body {
+        padding: 0;
+        background: var(--ofx-hover);
+    }
+
+    .ofx.nmb-page .ofx-table .ofx-item {
+        min-width: 0;
+    }
+
+    .ofx.nmb-page .ofx-table .ofx-item-code {
+        font-size: 13px;
+        font-weight: 400;
+    }
+
+    .ofx.nmb-page .ofx-table .nmb-kv .ofx-status-text {
+        font-size: 14px;
+    }
+}

@@ -16,6 +16,8 @@
      nmb-stats      on a row of figures: two small tiles (nmb-wide drops the rest)
      nmb-list       on a table: each row becomes a tappable three-line entry
        nmb-figures  with it, for rows that are mostly numbers: three labelled to a line
+       nmb-pairs    with nmb-figures, two labelled to a line: for names and figures that are
+                    too long for three
        nmb-entry    with it, for lines being counted: the box at the right of each
        nmb-kv       on a cell that needs its heading beside it, read from data-label
        nmb-cover    on a phone-only button over a whole row, where the row has no button of
@@ -264,6 +266,11 @@
         height: auto;
         min-height: 44px;
         font-size: 14px;
+    }
+
+    /* The chosen one is on screen from the start, in the browsers that know this. */
+    .nmb-chips.nmb-chips.nmb-chips > :is(.is-on, .is-active, [aria-pressed="true"], [aria-current], [aria-selected="true"]) {
+        scroll-initial-target: nearest;
     }
 
     /* Beside the list on a desktop; here it would be below the last row of it. */
@@ -1065,6 +1072,16 @@
         font-size: 14px;
         line-height: 1.35;
         font-variant-numeric: tabular-nums;
+    }
+
+    /* With values too long to stand three to a row: two, and a name that still has the
+       width beside its figure. */
+    table.nmb-pairs.nmb-figures.nmb-list > :is(tbody, tfoot) > tr {
+        --nmb-cols: 4;
+    }
+
+    table.nmb-pairs.nmb-figures.nmb-list > :is(tbody, tfoot) > tr > .nmb-kv.nmb-kv {
+        grid-column: span 2;
     }
 
     .nmb-figures.nmb-list .nmb-kv::before {

@@ -27,126 +27,143 @@ else
 {
 <PageTitle>@GetTabLabel(activeTab) - Reports - Shop Inventory</PageTitle>
 
-<div class="container-fluid fade-in">
+<div class="container-fluid fade-in rpt nmb-page">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
             <a href="@ReportsHubLinks.Hub(hubPeriod)" class="rpt-back-link">
                 <i class="bi bi-arrow-left" aria-hidden="true"></i>Reports hub
             </a>
-            <h2 class="mb-1 fw-bold" style="color: #1a237e;">
+            <h2 class="mb-1 fw-bold rpt-name" style="color: #1a237e;">
                 <i class="bi bi-bar-chart-line me-2"></i>Reports &amp; Analytics
             </h2>
-            <p class="text-muted mb-0">Real-time business insights from SAP Business One</p>
+            <p class="text-muted mb-0 nmb-wide">Real-time business insights from SAP Business One</p>
         </div>
         <div class="d-flex gap-2">
             @if (HasActiveData())
             {
-                <MudMenu Label="Excel" Variant="Variant.Outlined" Color="Color.Success" EndIcon="@MudBlazor.Icons.Material.Filled.ArrowDropDown"
-                         Disabled="@isExporting" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
-                    <MudMenuItem OnClick="() => ExportToExcel(activeTab)">
-                        <i class="bi bi-download me-2"></i>Export Current Tab
-                    </MudMenuItem>
-                    <MudDivider />
-                    @if (salesReport != null)
-                    {
-                        <MudMenuItem OnClick='() => ExportToExcel("sales")'><i class="bi bi-graph-up me-2"></i>Sales Summary</MudMenuItem>
-                    }
-                    @if (topProductsReport != null)
-                    {
-                        <MudMenuItem OnClick='() => ExportToExcel("products")'><i class="bi bi-box-seam me-2"></i>Top Products</MudMenuItem>
-                    }
-                    @if (stockReport != null)
-                    {
-                        <MudMenuItem OnClick='() => ExportToExcel("stock")'><i class="bi bi-boxes me-2"></i>Stock Summary</MudMenuItem>
-                    }
-                    @if (paymentReport != null)
-                    {
-                        <MudMenuItem OnClick='() => ExportToExcel("payments")'><i class="bi bi-cash-stack me-2"></i>Payments</MudMenuItem>
-                    }
-                    @if (topCustomersReport != null)
-                    {
-                        <MudMenuItem OnClick='() => ExportToExcel("customers")'><i class="bi bi-people me-2"></i>Top Customers</MudMenuItem>
-                    }
-                    @if (lowStockReport != null)
-                    {
-                        <MudMenuItem OnClick='() => ExportToExcel("alerts")'><i class="bi bi-exclamation-triangle me-2"></i>Low Stock Alerts</MudMenuItem>
-                    }
-                    @if (fulfillmentReport != null)
-                    {
-                        <MudMenuItem OnClick='() => ExportToExcel("fulfillment")'><i class="bi bi-truck me-2"></i>Order Fulfillment</MudMenuItem>
-                    }
-                    @if (creditNotesReport != null)
-                    {
-                        <MudMenuItem OnClick='() => ExportToExcel("creditnotes")'><i class="bi bi-receipt me-2"></i>Credit Notes</MudMenuItem>
-                    }
-                    @if (purchaseOrderReport != null)
-                    {
-                        <MudMenuItem OnClick='() => ExportToExcel("purchasing")'><i class="bi bi-cart me-2"></i>Purchase Orders</MudMenuItem>
-                    }
-                    @if (agingReport != null)
-                    {
-                        <MudMenuItem OnClick='() => ExportToExcel("aging")'><i class="bi bi-clock-history me-2"></i>Receivables Aging</MudMenuItem>
-                    }
-                    @if (profitReport != null)
-                    {
-                        <MudMenuItem OnClick='() => ExportToExcel("profit")'><i class="bi bi-currency-dollar me-2"></i>Profit Overview</MudMenuItem>
-                    }
-                    @if (slowMovingReport != null)
-                    {
-                        <MudMenuItem OnClick='() => ExportToExcel("slowmoving")'><i class="bi bi-hourglass-split me-2"></i>Slow Moving Products</MudMenuItem>
-                    }
-                </MudMenu>
-                <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="() => ExportToPdf(activeTab)" Disabled="@isExporting">
-                    @if (isExporting)
-                    {
-                        <span class="spinner-border spinner-border-sm me-1"></span>
-                    }
-                    else
-                    {
-                        <i class="bi bi-file-earmark-pdf me-1"></i>
-                    }
-                    PDF
-                </MudButton>
+                <div class="nmb-actionbar">
+                    <MudMenu Label="Excel" Variant="Variant.Outlined" Color="Color.Success" EndIcon="@MudBlazor.Icons.Material.Filled.ArrowDropDown"
+                             Disabled="@isExporting" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+                        <MudMenuItem OnClick="() => ExportToExcel(activeTab)">
+                            <i class="bi bi-download me-2"></i>Export Current Tab
+                        </MudMenuItem>
+                        <MudDivider />
+                        @if (salesReport != null)
+                        {
+                            <MudMenuItem OnClick='() => ExportToExcel("sales")'><i class="bi bi-graph-up me-2"></i>Sales Summary</MudMenuItem>
+                        }
+                        @if (topProductsReport != null)
+                        {
+                            <MudMenuItem OnClick='() => ExportToExcel("products")'><i class="bi bi-box-seam me-2"></i>Top Products</MudMenuItem>
+                        }
+                        @if (stockReport != null)
+                        {
+                            <MudMenuItem OnClick='() => ExportToExcel("stock")'><i class="bi bi-boxes me-2"></i>Stock Summary</MudMenuItem>
+                        }
+                        @if (paymentReport != null)
+                        {
+                            <MudMenuItem OnClick='() => ExportToExcel("payments")'><i class="bi bi-cash-stack me-2"></i>Payments</MudMenuItem>
+                        }
+                        @if (topCustomersReport != null)
+                        {
+                            <MudMenuItem OnClick='() => ExportToExcel("customers")'><i class="bi bi-people me-2"></i>Top Customers</MudMenuItem>
+                        }
+                        @if (lowStockReport != null)
+                        {
+                            <MudMenuItem OnClick='() => ExportToExcel("alerts")'><i class="bi bi-exclamation-triangle me-2"></i>Low Stock Alerts</MudMenuItem>
+                        }
+                        @if (fulfillmentReport != null)
+                        {
+                            <MudMenuItem OnClick='() => ExportToExcel("fulfillment")'><i class="bi bi-truck me-2"></i>Order Fulfillment</MudMenuItem>
+                        }
+                        @if (creditNotesReport != null)
+                        {
+                            <MudMenuItem OnClick='() => ExportToExcel("creditnotes")'><i class="bi bi-receipt me-2"></i>Credit Notes</MudMenuItem>
+                        }
+                        @if (purchaseOrderReport != null)
+                        {
+                            <MudMenuItem OnClick='() => ExportToExcel("purchasing")'><i class="bi bi-cart me-2"></i>Purchase Orders</MudMenuItem>
+                        }
+                        @if (agingReport != null)
+                        {
+                            <MudMenuItem OnClick='() => ExportToExcel("aging")'><i class="bi bi-clock-history me-2"></i>Receivables Aging</MudMenuItem>
+                        }
+                        @if (profitReport != null)
+                        {
+                            <MudMenuItem OnClick='() => ExportToExcel("profit")'><i class="bi bi-currency-dollar me-2"></i>Profit Overview</MudMenuItem>
+                        }
+                        @if (slowMovingReport != null)
+                        {
+                            <MudMenuItem OnClick='() => ExportToExcel("slowmoving")'><i class="bi bi-hourglass-split me-2"></i>Slow Moving Products</MudMenuItem>
+                        }
+                    </MudMenu>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Error" Class="rpt-pdf nmb-cta" OnClick="() => ExportToPdf(activeTab)" Disabled="@isExporting">
+                        @if (isExporting)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1"></span>
+                        }
+                        else
+                        {
+                            <i class="bi bi-file-earmark-pdf me-1"></i>
+                        }
+                        PDF
+                    </MudButton>
+                </div>
             }
         </div>
     </div>
 
-                                <div class="card border-0 shadow-sm mb-4" style="border-radius: 12px;">
-                                    <div class="card-body py-3">
-                                        <div class="row g-3 align-items-end">
-                                            <div class="col-md-3">
-                                                <label class="form-label small fw-semibold text-uppercase text-muted" for="rpt-f-from">From Date</label>
-                                                <NocturneDateField Id="rpt-f-from" Class="ndf-bs" @bind-Date="fromDatePicker" />
-                                            </div>
-                                            <div class="col-md-3">
-                                                <label class="form-label small fw-semibold text-uppercase text-muted" for="rpt-f-to">To Date</label>
-                                                <NocturneDateField Id="rpt-f-to" Class="ndf-bs" @bind-Date="toDatePicker" />
-                                            </div>
-                                            <div class="col-md-3">
-                                                <label class="form-label small fw-semibold text-uppercase text-muted">Quick Select</label>
-                                                <NocturneSelect TValue="int" Class="nsel-bs" Options="QuickSelectOptions"
-                                                                Value="quickSelectDays"
-                                                                ValueChanged="@(days => OnQuickSelectChanged(days))"
-                                                                Caption="Quick select" AriaLabel="Quick select range" />
-                                            </div>
-                                            <div class="col-md-3">
-                                                <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="w-100 fw-semibold" OnClick="() => LoadTab(activeTab, forceReload: true)" Disabled="@IsTabLoading(activeTab)"
-                                                        Style="border-radius: 8px; background: linear-gradient(135deg, #1a237e, #3949ab); border: none; padding: 0.5rem;">
-                                                    @if (IsTabLoading(activeTab))
-                                                    {
-                                                        <span class="spinner-border spinner-border-sm me-2"></span>
-                                                        <span>Loading...</span>
-                                                    }
-                                                    else
-                                                    {
-                                                        <i class="bi bi-lightning-charge me-2"></i>
-                                                        <span>Load @GetTabLabel(activeTab)</span>
-                                                    }
-                                                </MudButton>
+                                @* On a phone the twelve reports are one dropdown, and the dates a sheet opened by the
+                                   button that says the period. Neither is there on a desktop. *@
+                                <NocturneSelect TValue="string" Class="nmb-only rpt-pick" Options="TabOptions" Value="activeTab" ValueChanged="SetActiveTab"
+                                                Caption="Choose a report" AriaLabel="Report" />
+                                <NocturneFilterSheet Title="Period" ApplyText="@($"Load {GetTabLabel(activeTab)}")" @bind-Open="filterSheetOpen"
+                                                     Busy="IsTabLoading(activeTab)" OnApply="() => LoadTab(activeTab, forceReload: true)" OnClear="ResetPeriodAsync">
+                                    <Lead>
+                                        <button type="button" class="vrb-open is-only" aria-haspopup="dialog" @onclick="() => filterSheetOpen = true">
+                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14v14H5zM5 10h14M9 3.5V7M15 3.5V7"></path></svg>
+                                            <span class="visually-hidden">Period: </span>@VanReportPeriod.Describe(fromDate, toDate)
+                                        </button>
+                                    </Lead>
+                                    <ChildContent>
+                                        <div class="card border-0 shadow-sm mb-4 rpt-period" style="border-radius: 12px;">
+                                            <div class="card-body py-3">
+                                                <div class="row g-3 align-items-end">
+                                                    <div class="col-md-3">
+                                                        <label class="form-label small fw-semibold text-uppercase text-muted" for="rpt-f-from">From Date</label>
+                                                        <NocturneDateField Id="rpt-f-from" Class="ndf-bs" @bind-Date="fromDatePicker" />
+                                                    </div>
+                                                    <div class="col-md-3">
+                                                        <label class="form-label small fw-semibold text-uppercase text-muted" for="rpt-f-to">To Date</label>
+                                                        <NocturneDateField Id="rpt-f-to" Class="ndf-bs" @bind-Date="toDatePicker" />
+                                                    </div>
+                                                    <div class="col-md-3">
+                                                        <label class="form-label small fw-semibold text-uppercase text-muted">Quick Select</label>
+                                                        <NocturneSelect TValue="int" Class="nsel-bs" Options="QuickSelectOptions"
+                                                                        Value="quickSelectDays"
+                                                                        ValueChanged="@(days => OnQuickSelectChanged(days))"
+                                                                        Caption="Quick select" AriaLabel="Quick select range" />
+                                                    </div>
+                                                    <div class="col-md-3 nmb-wide">
+                                                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="w-100 fw-semibold" OnClick="() => LoadTab(activeTab, forceReload: true)" Disabled="@IsTabLoading(activeTab)"
+                                                                Style="border-radius: 8px; background: linear-gradient(135deg, #1a237e, #3949ab); border: none; padding: 0.5rem;">
+                                                            @if (IsTabLoading(activeTab))
+                                                            {
+                                                                <span class="spinner-border spinner-border-sm me-2"></span>
+                                                                <span>Loading...</span>
+                                                            }
+                                                            else
+                                                            {
+                                                                <i class="bi bi-lightning-charge me-2"></i>
+                                                                <span>Load @GetTabLabel(activeTab)</span>
+                                                            }
+                                                        </MudButton>
+                                                    </div>
+                                                </div>
                                             </div>
                                         </div>
-                                    </div>
-                                </div>
+                                    </ChildContent>
+                                </NocturneFilterSheet>
 
                                 @if (!string.IsNullOrEmpty(errorMessage))
                                 {
@@ -156,8 +173,8 @@ else
                                     </div>
                                 }
 
-                                <div class="card border-0 shadow-sm mb-4" style="border-radius: 12px; overflow: hidden;">
-                                    <div class="card-header bg-white border-bottom-0 pt-3 pb-0 px-3">
+                                <div class="card border-0 shadow-sm mb-4 rpt-report" style="border-radius: 12px; overflow: hidden;">
+                                    <div class="card-header nmb-wide bg-white border-bottom-0 pt-3 pb-0 px-3">
                                         <div style="overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; scrollbar-width: thin;">
                                             <ul class="nav nav-pills flex-nowrap gap-1" role="tablist" style="min-width: max-content; padding-bottom: 4px;">
                                                 @foreach (var tab in tabs)
@@ -226,7 +243,7 @@ else
                                         {
                                             @if (salesReport != null)
                                             {
-                                                <div class="row g-3 mb-4">
+                                                <div class="row g-3 mb-4 rpt-tiles">
                                                     <div class="col-md-3">
                                                         <div class="p-3 rounded-3"
                                                              style="background: linear-gradient(135deg, #e3f2fd, #bbdefb); border-left: 4px solid #1565c0;">
@@ -257,7 +274,7 @@ else
                                                         </div>
                                                     </div>
                                                 </div>
-                                                <div class="row g-3 mb-4">
+                                                <div class="row g-3 mb-4 rpt-moneys">
                                                     @foreach (var currency in salesReport.SalesByCurrency.Where(c => c.InvoiceCount > 0))
                                                     {
                                                         <div class="col-md-6">
@@ -297,7 +314,7 @@ else
                                                 }
                                                 <h6 class="fw-bold text-uppercase text-muted mb-3"><i class="bi bi-calendar3 me-2"></i>Daily Breakdown</h6>
                                                 <div class="table-responsive">
-                                                    <table class="table table-hover align-middle mb-0 mobile-card-table">
+                                                    <table class="table table-hover align-middle mb-0 mobile-card-table rpt-days nmb-list nmb-figures">
                                                         <thead>
                                                             <tr style="background: #f8f9fa;">
                                                                 <th class="border-0 fw-semibold">Date</th>
@@ -315,30 +332,30 @@ else
                                                             @foreach (var day in salesReport.DailySales.OrderByDescending(d => d.Date))
                                                             {
                                                                 <tr>
-                                                                    <td data-label="Date" class="fw-medium">@day.Date.ToString("ddd, dd MMM yyyy")</td>
-                                                                    <td data-label="Invoices" class="text-end"><span class="badge bg-secondary rounded-pill">@day.InvoiceCount</span>
+                                                                    <td data-label="Date" class="fw-medium nmb-title">@day.Date.ToString("ddd, dd MMM yyyy")</td>
+                                                                    <td data-label="Invoices" class="text-end nmb-kv"><span class="badge bg-secondary rounded-pill">@day.InvoiceCount</span>
                                                                     </td>
-                                                                    <td data-label="USD Sales" class="text-end fw-semibold" style="color: #2e7d32;">$@day.TotalSalesUSD.ToString("N2")
+                                                                    <td data-label="USD Sales" class="text-end fw-semibold nmb-figure" style="color: #2e7d32;">$@day.TotalSalesUSD.ToString("N2")
                                                                     </td>
-                                                                    <td data-label="ZIG Sales" class="text-end fw-semibold" style="color: #00838f;">ZIG
+                                                                    <td data-label="ZIG Sales" class="text-end fw-semibold nmb-kv" style="color: #00838f;">ZIG
                                                                         @day.TotalSalesZIG.ToString("N2")</td>
                                                                     @if (salesReport.GrossProfitUSD is not null)
                                                                     {
-                                                                        <GrossProfitCells GrossProfit="day.GrossProfitUSD" MarginPercent="day.GrossMarginPercent" MeasuredOn="day.RevenueBeforeVatUSD" NumClass="text-end" />
+                                                                        <GrossProfitCells GrossProfit="day.GrossProfitUSD" MarginPercent="day.GrossMarginPercent" MeasuredOn="day.RevenueBeforeVatUSD" NumClass="text-end" PhoneLabels="true" />
                                                                     }
                                                                     </tr>
                                                                 }
                                                             </tbody>
                                                             <tfoot>
                                                                 <tr style="background: #e8eaf6; font-weight: 700;">
-                                                                    <td data-label="Summary">Total</td>
-                                                                    <td data-label="Invoices" class="text-end">@salesReport.TotalInvoices</td>
-                                                                    <td data-label="USD Sales" class="text-end" style="color: #2e7d32;">$@salesReport.TotalSalesUSD.ToString("N2")</td>
-                                                                    <td data-label="ZIG Sales" class="text-end" style="color: #00838f;">ZIG @salesReport.TotalSalesZIG.ToString("N2")
+                                                                    <td class="nmb-title" data-label="Summary">Total</td>
+                                                                    <td data-label="Invoices" class="text-end nmb-kv">@salesReport.TotalInvoices</td>
+                                                                    <td data-label="USD Sales" class="text-end nmb-figure" style="color: #2e7d32;">$@salesReport.TotalSalesUSD.ToString("N2")</td>
+                                                                    <td data-label="ZIG Sales" class="text-end nmb-kv" style="color: #00838f;">ZIG @salesReport.TotalSalesZIG.ToString("N2")
                                                                     </td>
                                                                     @if (salesReport.GrossProfitUSD is not null)
                                                                     {
-                                                                        <GrossProfitCells GrossProfit="salesReport.GrossProfitUSD" MarginPercent="salesReport.GrossMarginPercent" MeasuredOn="salesReport.RevenueBeforeVatUSD" NumClass="text-end" />
+                                                                        <GrossProfitCells GrossProfit="salesReport.GrossProfitUSD" MarginPercent="salesReport.GrossMarginPercent" MeasuredOn="salesReport.RevenueBeforeVatUSD" NumClass="text-end" PhoneLabels="true" />
                                                                     }
                                                                 </tr>
                                                             </tfoot>
@@ -369,7 +386,7 @@ else
                                                         </div>
                                                     </div>
                                                     <div class="table-responsive">
-                                                        <table class="table table-hover align-middle mb-0 mobile-card-table">
+                                                        <table class="table table-hover align-middle mb-0 mobile-card-table nmb-list nmb-figures">
                                                             <thead>
                                                                 <tr style="background: #f8f9fa;">
                                                                     <th class="border-0 fw-semibold" style="width: 60px;">Rank</th>
@@ -401,19 +418,19 @@ else
                                                                                 <span class="text-muted fw-medium ms-2">@p.Rank</span>
                                                                             }
                                                                         </td>
-                                                                        <td data-label="Product">
+                                                                        <td class="nmb-title" data-label="Product">
                                                                             <div class="fw-semibold">@p.ItemName</div>
                                                                             <small class="text-muted font-monospace">@p.ItemCode</small>
                                                                         </td>
-                                                                        <td data-label="Qty Sold" class="text-end fw-bold">@p.TotalQuantitySold.ToString("N0")</td>
-                                                                        <td data-label="Orders" class="text-end">@p.TimesOrdered</td>
-                                                                        <td data-label="Revenue (USD)" class="text-end fw-semibold" style="color: #2e7d32;">$@p.TotalRevenueUSD.ToString("N2")
+                                                                        <td data-label="Qty Sold" class="text-end fw-bold nmb-kv">@p.TotalQuantitySold.ToString("N0")</td>
+                                                                        <td data-label="Orders" class="text-end nmb-kv">@p.TimesOrdered</td>
+                                                                        <td data-label="Revenue (USD)" class="text-end fw-semibold nmb-figure" style="color: #2e7d32;">$@p.TotalRevenueUSD.ToString("N2")
                                                                         </td>
-                                                                        <td data-label="Revenue (ZIG)" class="text-end fw-semibold" style="color: #00838f;">ZIG
+                                                                        <td data-label="Revenue (ZIG)" class="text-end fw-semibold nmb-kv" style="color: #00838f;">ZIG
                                                                             @p.TotalRevenueZIG.ToString("N2")</td>
                                                                         @if (topProductsReport.TopProducts.Any(product => product.GrossProfitUSD is not null))
                                                                         {
-                                                                            <GrossProfitCells GrossProfit="p.GrossProfitUSD" MarginPercent="p.GrossMarginPercent" NumClass="text-end" />
+                                                                            <GrossProfitCells GrossProfit="p.GrossProfitUSD" MarginPercent="p.GrossMarginPercent" NumClass="text-end" PhoneLabels="true" />
                                                                         }
                                                                         </tr>
                                                                     }
@@ -433,7 +450,7 @@ else
                                                 {
                                                     @if (stockReport != null)
                                                     {
-                                                        <div class="row g-3 mb-4">
+                                                        <div class="row g-3 mb-4 rpt-tiles">
                                                             <div class="col-md-3">
                                                                 <div class="p-3 rounded-3"
                                                                      style="background: linear-gradient(135deg, #e3f2fd, #bbdefb); border-left: 4px solid #1565c0;">
@@ -469,7 +486,7 @@ else
                                                             <h6 class="fw-bold text-uppercase text-muted mb-3"><i class="bi bi-building me-2"></i>Stock by Warehouse
                                                             </h6>
                                                             <div class="table-responsive">
-                                                                <table class="table table-hover align-middle mb-0 mobile-card-table">
+                                                                <table class="table table-hover align-middle mb-0 mobile-card-table nmb-list nmb-figures">
                                                                     <thead>
                                                                         <tr style="background: #f8f9fa;">
                                                                             <th class="border-0 fw-semibold">Warehouse</th>
@@ -481,20 +498,20 @@ else
                                                                         @foreach (var wh in stockReport.StockByWarehouse.OrderByDescending(w => w.TotalQuantity))
                                                                         {
                                                                             <tr>
-                                                                                <td data-label="Warehouse">
+                                                                                <td class="nmb-title" data-label="Warehouse">
                                                                                     <div class="fw-semibold">@wh.WarehouseCode</div>
                                                                                     <small class="text-muted">@wh.WarehouseName</small>
                                                                                 </td>
-                                                                                <td data-label="Products" class="text-end">@wh.ProductCount</td>
-                                                                                <td data-label="Total Quantity" class="text-end fw-bold">@wh.TotalQuantity.ToString("N0")</td>
+                                                                                <td data-label="Products" class="text-end nmb-kv">@wh.ProductCount</td>
+                                                                                <td data-label="Total Quantity" class="text-end fw-bold nmb-figure">@wh.TotalQuantity.ToString("N0")</td>
                                                                             </tr>
                                                                         }
                                                                     </tbody>
                                                                     <tfoot>
                                                                         <tr style="background: #e8eaf6; font-weight: 700;">
-                                                                            <td data-label="Summary">Total</td>
-                                                                            <td data-label="Products" class="text-end">@stockReport.TotalProducts</td>
-                                                                            <td data-label="Total Quantity" class="text-end">@stockReport.StockByWarehouse.Sum(w => w.TotalQuantity).ToString("N0")
+                                                                            <td class="nmb-title" data-label="Summary">Total</td>
+                                                                            <td data-label="Products" class="text-end nmb-kv">@stockReport.TotalProducts</td>
+                                                                            <td data-label="Total Quantity" class="text-end nmb-figure">@stockReport.StockByWarehouse.Sum(w => w.TotalQuantity).ToString("N0")
                                                                             </td>
                                                                         </tr>
                                                                     </tfoot>
@@ -513,7 +530,7 @@ else
                                                     {
                                                         @if (paymentReport != null)
                                                         {
-                                                            <div class="row g-3 mb-4">
+                                                            <div class="row g-3 mb-4 rpt-tiles">
                                                                 <div class="col-md-4">
                                                                     <div class="p-3 rounded-3"
                                                                          style="background: linear-gradient(135deg, #e3f2fd, #bbdefb); border-left: 4px solid #1565c0;">
@@ -580,8 +597,8 @@ else
                                                                         <div class="col-md-7">
                                                                             <h6 class="fw-bold text-uppercase text-muted mb-3"><i class="bi bi-calendar3 me-2"></i>Daily
                                                                                 Payments</h6>
-                                                                                <div style="max-height: 400px; overflow-y: auto;">
-                                                                                    <table class="table table-sm table-hover align-middle mb-0">
+                                                                                <div class="rpt-scroll" style="max-height: 400px; overflow-y: auto;">
+                                                                                    <table class="table table-sm table-hover align-middle mb-0 nmb-list nmb-figures">
                                                                                         <thead style="position: sticky; top: 0; background: white; z-index: 1;">
                                                                                             <tr>
                                                                                                 <th class="border-0 fw-semibold">Date</th>
@@ -594,12 +611,12 @@ else
                                                                                             @foreach (var day in paymentReport.DailyPayments.OrderByDescending(d => d.Date))
                                                                                             {
                                                                                                 <tr>
-                                                                                                    <td class="fw-medium">@day.Date.ToString("dd MMM yyyy")</td>
-                                                                                                    <td class="text-end"><span
+                                                                                                    <td class="fw-medium nmb-title">@day.Date.ToString("dd MMM yyyy")</td>
+                                                                                                    <td class="text-end nmb-kv" data-label="Payments"><span
                                                                                                         class="badge bg-secondary rounded-pill">@day.PaymentCount</span></td>
-                                                                                                        <td class="text-end fw-semibold" style="color: #2e7d32;">
+                                                                                                        <td class="text-end fw-semibold nmb-figure" style="color: #2e7d32;">
                                                                                                             $@day.TotalAmountUSD.ToString("N2")</td>
-                                                                                                            <td class="text-end" style="color: #00838f;">@(day.TotalAmountZIG > 0 ? $"ZIG  {day.TotalAmountZIG:N2}" : "-")</td>
+                                                                                                            <td class="text-end nmb-kv" data-label="ZIG" style="color: #00838f;">@(day.TotalAmountZIG > 0 ? $"ZIG  {day.TotalAmountZIG:N2}" : "-")</td>
                                                                                                         </tr>
                                                                                                     }
                                                                                                 </tbody>
@@ -626,7 +643,7 @@ else
                                                                                         <span class="text-muted small">@topCustomersReport.TotalCustomers total customers · excludes van sales</span>
                                                                                     </div>
                                                                                     <div class="table-responsive">
-                                                                                        <table class="table table-hover align-middle mb-0 mobile-card-table">
+                                                                                        <table class="table table-hover align-middle mb-0 mobile-card-table nmb-list nmb-figures">
                                                                                             <thead>
                                                                                                 <tr style="background: #f8f9fa;">
                                                                                                     <th class="border-0 fw-semibold" style="width: 60px;">Rank</th>
@@ -659,22 +676,22 @@ else
                                                                                                                 <span class="text-muted fw-medium ms-2">@c.Rank</span>
                                                                                                             }
                                                                                                         </td>
-                                                                                                        <td data-label="Customer">
+                                                                                                        <td class="nmb-title" data-label="Customer">
                                                                                                             <div class="fw-semibold">@c.CardName</div>
                                                                                                             <small class="text-muted font-monospace">@c.CardCode</small>
                                                                                                         </td>
-                                                                                                        <td data-label="Invoices" class="text-end"><span class="badge bg-secondary rounded-pill">@c.InvoiceCount</span>
+                                                                                                        <td data-label="Invoices" class="text-end nmb-kv"><span class="badge bg-secondary rounded-pill">@c.InvoiceCount</span>
                                                                                                         </td>
-                                                                                                        <td data-label="Purchases (USD)" class="text-end fw-semibold" style="color: #2e7d32;">
+                                                                                                        <td data-label="Purchases (USD)" class="text-end fw-semibold nmb-figure" style="color: #2e7d32;">
                                                                                                             $@c.TotalPurchasesUSD.ToString("N2")</td>
-                                                                                                            <td data-label="Purchases (ZIG)" class="text-end" style="color: #00838f;">@(c.TotalPurchasesZIG > 0 ? $"ZIG {c.TotalPurchasesZIG:N2}" : "-")</td>
-                                                                                                            <td data-label="Payments (USD)" class="text-end">$@c.TotalPaymentsUSD.ToString("N2")</td>
-                                                                                                            <td data-label="Balance (USD)" class="text-end fw-bold"
+                                                                                                            <td data-label="Purchases (ZIG)" class="text-end nmb-kv" style="color: #00838f;">@(c.TotalPurchasesZIG > 0 ? $"ZIG {c.TotalPurchasesZIG:N2}" : "-")</td>
+                                                                                                            <td data-label="Payments (USD)" class="text-end nmb-kv">$@c.TotalPaymentsUSD.ToString("N2")</td>
+                                                                                                            <td data-label="Balance (USD)" class="text-end fw-bold nmb-kv"
                                                                                                                 style="color: @(c.OutstandingBalanceUSD > 0 ? "#c62828" : "#2e7d32");">
                                                                                                                 $@c.OutstandingBalanceUSD.ToString("N2")</td>
                                                                                                             @if (topCustomersReport.TopCustomers.Any(customer => customer.GrossProfitUSD is not null))
                                                                                                             {
-                                                                                                                <GrossProfitCells GrossProfit="c.GrossProfitUSD" MarginPercent="c.GrossMarginPercent" MeasuredOn="c.RevenueBeforeVatUSD" NumClass="text-end" />
+                                                                                                                <GrossProfitCells GrossProfit="c.GrossProfitUSD" MarginPercent="c.GrossMarginPercent" MeasuredOn="c.RevenueBeforeVatUSD" NumClass="text-end" PhoneLabels="true" />
                                                                                                             }
                                                                                                             </tr>
                                                                                                         }
@@ -694,7 +711,7 @@ else
                                                                                     {
                                                                                         @if (lowStockReport != null)
                                                                                         {
-                                                                                            <div class="row g-3 mb-4">
+                                                                                            <div class="row g-3 mb-4 rpt-tiles">
                                                                                                 <div class="col-md-4">
                                                                                                     <div class="p-3 rounded-3"
                                                                                                          style="background: linear-gradient(135deg, #fbe9e7, #ffccbc); border-left: 4px solid #c62828;">
@@ -722,7 +739,7 @@ else
                                                                                                 <h6 class="fw-bold text-uppercase text-muted mb-3"><i class="bi bi-exclamation-octagon me-2"></i>Items Below
                                                                                                     Reorder Level</h6>
                                                                                                     <div class="table-responsive" style="max-height: 500px; overflow-y: auto;">
-                                                                                                        <table class="table table-hover align-middle mb-0">
+                                                                                                        <table class="table table-hover align-middle mb-0 nmb-list nmb-figures">
                                                                                                             <thead style="position: sticky; top: 0; background: white; z-index: 1;">
                                                                                                                 <tr style="background: #f8f9fa;">
                                                                                                                     <th class="border-0 fw-semibold" style="width: 80px;">Status</th>
@@ -738,7 +755,7 @@ else
                                                                                                                                         1).ThenBy(i => i.CurrentStock))
                                                                                                                 {
                                                                                                                     <tr>
-                                                                                                                        <td>
+                                                                                                                        <td class="nmb-state">
                                                                                                                             @if (item.AlertLevel == "Critical")
                                                                                                                             {
                                                                                                                                 <span class="badge bg-danger rounded-pill px-2"><i
@@ -750,16 +767,16 @@ else
                                                                                                                                         class="bi bi-exclamation-triangle me-1"></i>Warning</span>
                                                                                                                                     }
                                                                                                                                 </td>
-                                                                                                                                <td>
+                                                                                                                                <td class="nmb-title">
                                                                                                                                     <div class="fw-semibold">@item.ItemName</div>
                                                                                                                                     <small class="text-muted font-monospace">@item.ItemCode</small>
                                                                                                                                 </td>
-                                                                                                                                <td>@item.WarehouseCode</td>
-                                                                                                                                <td class="text-end fw-bold"
+                                                                                                                                <td class="nmb-kv" data-label="Warehouse">@item.WarehouseCode</td>
+                                                                                                                                <td class="text-end fw-bold nmb-figure"
                                                                                                                                     style="color: @(item.CurrentStock <= 0 ? "#c62828" : "#e65100");">
                                                                                                                                     @item.CurrentStock.ToString("N0")</td>
-                                                                                                                                    <td class="text-end">@item.ReorderLevel.ToString("N0")</td>
-                                                                                                                                    <td class="text-end fw-semibold" style="color: #1565c0;">
+                                                                                                                                    <td class="text-end nmb-kv" data-label="Reorder At">@item.ReorderLevel.ToString("N0")</td>
+                                                                                                                                    <td class="text-end fw-semibold nmb-kv" data-label="Suggested Order" style="color: #1565c0;">
                                                                                                                                         @item.SuggestedReorderQty.ToString("N0")</td>
                                                                                                                                     </tr>
                                                                                                                                 }
@@ -787,7 +804,7 @@ else
                                                                                                         {
                                                                                                             @if (fulfillmentReport != null)
                                                                                                             {
-                                                                                                                <div class="row g-3 mb-4">
+                                                                                                                <div class="row g-3 mb-4 rpt-tiles">
                                                                                                                     <div class="col-md-3">
                                                                                                                         <div class="p-3 rounded-3"
                                                                                                                              style="background: linear-gradient(135deg, #e3f2fd, #bbdefb); border-left: 4px solid #1565c0;">
@@ -819,7 +836,7 @@ else
                                                                                                                                 </div>
                                                                                                                             </div>
                                                                                                                         </div>
-                                                                                                                        <div class="row g-3 mb-4">
+                                                                                                                        <div class="row g-3 mb-4 rpt-minis">
                                                                                                                             <div class="col-md-2">
                                                                                                                                 <div class="text-center p-2 bg-light rounded-3">
                                                                                                                                     <div class="fw-bold" style="color: #2e7d32;">@fulfillmentReport.ClosedOrders</div>
@@ -862,7 +879,7 @@ else
                                                                                                                             <h6 class="fw-bold text-uppercase text-muted mb-3"><i class="bi bi-people me-2"></i>Fulfillment by Customer
                                                                                                                             </h6>
                                                                                                                             <div class="table-responsive mb-4" style="max-height: 300px; overflow-y: auto;">
-                                                                                                                                <table class="table table-sm table-hover align-middle mb-0">
+                                                                                                                                <table class="table table-sm table-hover align-middle mb-0 nmb-list nmb-figures">
                                                                                                                                     <thead style="position: sticky; top: 0; background: white; z-index: 1;">
                                                                                                                                         <tr style="background: #f8f9fa;">
                                                                                                                                             <th class="border-0 fw-semibold">Customer</th>
@@ -878,16 +895,16 @@ else
                                                                                                                                         @foreach (var c in fulfillmentReport.FulfillmentByCustomer.Take(20))
                                                                                                                                         {
                                                                                                                                             <tr>
-                                                                                                                                                <td>
+                                                                                                                                                <td class="nmb-title">
                                                                                                                                                     <div class="fw-semibold">@c.CardName</div>
                                                                                                                                                     <small class="text-muted font-monospace">@c.CardCode</small>
                                                                                                                                                 </td>
-                                                                                                                                                <td class="text-end"><span class="badge bg-secondary rounded-pill">@c.TotalOrders</span>
+                                                                                                                                                <td class="text-end nmb-kv" data-label="Orders"><span class="badge bg-secondary rounded-pill">@c.TotalOrders</span>
                                                                                                                                                 </td>
-                                                                                                                                                <td class="text-end">@c.OpenOrders</td>
-                                                                                                                                                <td class="text-end">@c.ClosedOrders</td>
-                                                                                                                                                <td class="text-end fw-semibold">$@c.TotalOrderValue.ToString("N2")</td>
-                                                                                                                                                <td class="text-end">
+                                                                                                                                                <td class="text-end nmb-kv" data-label="Open">@c.OpenOrders</td>
+                                                                                                                                                <td class="text-end nmb-kv" data-label="Closed">@c.ClosedOrders</td>
+                                                                                                                                                <td class="text-end fw-semibold nmb-figure">$@c.TotalOrderValue.ToString("N2")</td>
+                                                                                                                                                <td class="text-end nmb-kv" data-label="Fulfillment">
                                                                                                                                                     <div class="d-flex align-items-center justify-content-end gap-2">
                                                                                                                                                         <div class="progress" style="width: 60px; height: 6px; border-radius: 3px;">
                                                                                                                                                             <div class="progress-bar"
@@ -897,7 +914,7 @@ else
                                                                                                                                                         <span class="small fw-medium">@c.FulfillmentRatePercent.ToString("N1")%</span>
                                                                                                                                                     </div>
                                                                                                                                                 </td>
-                                                                                                                                                <td class="text-end" style="color: #c62828;">$@c.TotalPendingValue.ToString("N2")</td>
+                                                                                                                                                <td class="text-end nmb-kv" data-label="Pending Value" style="color: #c62828;">$@c.TotalPendingValue.ToString("N2")</td>
                                                                                                                                             </tr>
                                                                                                                                         }
                                                                                                                                     </tbody>
@@ -906,7 +923,7 @@ else
                                                                                                                         }
                                                                                                                         <h6 class="fw-bold text-uppercase text-muted mb-3"><i class="bi bi-list-check me-2"></i>Order Details</h6>
                                                                                                                         <div class="table-responsive" style="max-height: 500px; overflow-y: auto;">
-                                                                                                                            <table class="table table-hover align-middle mb-0">
+                                                                                                                            <table class="table table-hover align-middle mb-0 nmb-list nmb-figures">
                                                                                                                                 <thead style="position: sticky; top: 0; background: white; z-index: 1;">
                                                                                                                                     <tr style="background: #f8f9fa;">
                                                                                                                                         <th class="border-0 fw-semibold">Order#</th>
@@ -932,17 +949,17 @@ else
                                                                                                                                         var fulfillColor = o.FulfillmentPercent >= 100 ? "#2e7d32" : o.FulfillmentPercent >= 50 ?
                                                                                                                                         "#e65100" : "#c62828";
                                                                                                                                         <tr>
-                                                                                                                                            <td class="fw-medium">@o.DocNum</td>
-                                                                                                                                            <td>@o.OrderDate.ToString("dd MMM yyyy")</td>
-                                                                                                                                            <td>
+                                                                                                                                            <td class="fw-medium nmb-kv" data-label="Order#">@o.DocNum</td>
+                                                                                                                                            <td class="nmb-kv" data-label="Date">@o.OrderDate.ToString("dd MMM yyyy")</td>
+                                                                                                                                            <td class="nmb-title">
                                                                                                                                                 <div class="fw-semibold">@o.CardName</div>
                                                                                                                                                 <small class="text-muted font-monospace">@o.CardCode</small>
                                                                                                                                             </td>
-                                                                                                                                            <td class="text-end fw-semibold">@(o.DocCurrency == "ZIG" || o.DocCurrency == "ZiG" ? "ZIG " : "$")@o.OrderTotal.ToString("N2")</td>
-                                                                                                                                            <td class="text-center"><span class="badge rounded-pill @statusBadge">@o.Status</span></td>
-                                                                                                                                            <td class="text-end">@o.TotalQuantityOrdered.ToString("N0")</td>
-                                                                                                                                            <td class="text-end">@o.TotalQuantityDelivered.ToString("N0")</td>
-                                                                                                                                            <td class="text-end">
+                                                                                                                                            <td class="text-end fw-semibold nmb-figure">@(o.DocCurrency == "ZIG" || o.DocCurrency == "ZiG" ? "ZIG " : "$")@o.OrderTotal.ToString("N2")</td>
+                                                                                                                                            <td class="text-center nmb-kv" data-label="Status"><span class="badge rounded-pill @statusBadge">@o.Status</span></td>
+                                                                                                                                            <td class="text-end nmb-kv" data-label="Ordered">@o.TotalQuantityOrdered.ToString("N0")</td>
+                                                                                                                                            <td class="text-end nmb-kv" data-label="Delivered">@o.TotalQuantityDelivered.ToString("N0")</td>
+                                                                                                                                            <td class="text-end nmb-kv" data-label="Fulfillment">
                                                                                                                                                 <div class="d-flex align-items-center justify-content-end gap-2">
                                                                                                                                                     <div class="progress" style="width: 50px; height: 6px; border-radius: 3px;">
                                                                                                                                                         <div class="progress-bar"
@@ -952,7 +969,7 @@ else
                                                                                                                                                           style="color: @fulfillColor;">@o.FulfillmentPercent.ToString("N0")%</span>
                                                                                                                                                 </div>
                                                                                                                                             </td>
-                                                                                                                                            <td class="text-center">
+                                                                                                                                            <td class="text-center nmb-kv" data-label="Overdue">
                                                                                                                                                 @if (o.IsOverdue)
                                                                                                                                                 {
                                                                                                                                                     <span class="badge bg-danger rounded-pill"><i
@@ -982,7 +999,7 @@ else if (activeTab == "profit")
 {
     @if (profitReport != null)
     {
-        <div class="row g-3 mb-4">
+        <div class="row g-3 mb-4 rpt-tiles">
             <div class="col-md-3">
                 <div class="p-3 rounded-3" style="background: linear-gradient(135deg, #e8f5e9, #c8e6c9); border-left: 4px solid #2e7d32;">
                     <p class="text-muted small mb-1 fw-semibold">NET REVENUE (USD)</p>
@@ -1010,7 +1027,7 @@ else if (activeTab == "profit")
                 </div>
             </div>
         </div>
-        <div class="row g-3 mb-4">
+        <div class="row g-3 mb-4 rpt-minis">
             <div class="col-md-2">
                 <div class="text-center p-2 bg-light rounded-3">
                     <div class="fw-bold" style="color: #2e7d32;">$@profitReport.TotalRevenueUSD.ToString("N2")</div>
@@ -1052,7 +1069,7 @@ else if (activeTab == "profit")
         {
             <h6 class="fw-bold text-uppercase text-muted mb-3"><i class="bi bi-calendar3 me-2"></i>Monthly Breakdown</h6>
             <div class="table-responsive mb-4">
-                <table class="table table-sm table-hover align-middle mb-0 mobile-card-table">
+                <table class="table table-sm table-hover align-middle mb-0 mobile-card-table nmb-list nmb-figures">
                     <thead>
                         <tr style="background: #f8f9fa;">
                             <th class="border-0 fw-semibold">Month</th>
@@ -1074,14 +1091,14 @@ else if (activeTab == "profit")
                             var costOfSales = m.NetSalesBeforeVatUSD - m.GrossProfitUSD;
                             var margin = m.GrossMarginPercent ?? 0m;
                             <tr>
-                                <td data-label="Month" class="fw-medium">@(m.Month)</td>
-                                <td data-label="Sales (USD)" class="text-end">$@m.RevenueUSD.ToString("N2")</td>
-                                <td data-label="Credit Notes" class="text-end" style="color: #c62828;">$@m.CreditNotesUSD.ToString("N2")</td>
-                                <td data-label="Net Revenue (incl. VAT)" class="text-end fw-semibold">$@netRev.ToString("N2")</td>
-                                <td data-label="Sales excl. VAT" class="text-end">$@m.NetSalesBeforeVatUSD.ToString("N2")</td>
-                                <td data-label="Cost of Sales" class="text-end">$@costOfSales.ToString("N2")</td>
-                                <td data-label="Gross Profit" class="text-end fw-bold" style="color: @(gp >= 0 ? "#2e7d32" : "#c62828");">$@gp.ToString("N2")</td>
-                                <td data-label="Margin %" class="text-end"><span class="badge rounded-pill @(margin >= 20 ? "bg-success" : margin >= 10 ? "bg-warning text-dark" : "bg-danger")">@margin.ToString("N1")%</span></td>
+                                <td data-label="Month" class="fw-medium nmb-title">@(m.Month)</td>
+                                <td data-label="Sales (USD)" class="text-end nmb-figure">$@m.RevenueUSD.ToString("N2")</td>
+                                <td data-label="Credit Notes" class="text-end nmb-kv" style="color: #c62828;">$@m.CreditNotesUSD.ToString("N2")</td>
+                                <td data-label="Net Revenue (incl. VAT)" class="text-end fw-semibold nmb-kv">$@netRev.ToString("N2")</td>
+                                <td data-label="Sales excl. VAT" class="text-end nmb-kv">$@m.NetSalesBeforeVatUSD.ToString("N2")</td>
+                                <td data-label="Cost of Sales" class="text-end nmb-kv">$@costOfSales.ToString("N2")</td>
+                                <td data-label="Gross Profit" class="text-end fw-bold nmb-kv" style="color: @(gp >= 0 ? "#2e7d32" : "#c62828");">$@gp.ToString("N2")</td>
+                                <td data-label="Margin %" class="text-end nmb-kv"><span class="badge rounded-pill @(margin >= 20 ? "bg-success" : margin >= 10 ? "bg-warning text-dark" : "bg-danger")">@margin.ToString("N1")%</span></td>
                             </tr>
                         }
                     </tbody>
@@ -1103,7 +1120,7 @@ else if (activeTab == "creditnotes")
 {
     @if (creditNotesReport != null)
     {
-        <div class="row g-3 mb-4">
+        <div class="row g-3 mb-4 rpt-tiles">
             <div class="col-md-3">
                 <div class="p-3 rounded-3" style="background: linear-gradient(135deg, #fbe9e7, #ffccbc); border-left: 4px solid #c62828;">
                     <p class="text-muted small mb-1 fw-semibold">TOTAL CREDIT NOTES</p>
@@ -1133,7 +1150,7 @@ else if (activeTab == "creditnotes")
         {
             <h6 class="fw-bold text-uppercase text-muted mb-3"><i class="bi bi-people me-2"></i>By Customer</h6>
             <div class="table-responsive mb-4" style="max-height: 300px; overflow-y: auto;">
-                <table class="table table-sm table-hover align-middle mb-0">
+                <table class="table table-sm table-hover align-middle mb-0 nmb-list nmb-figures">
                     <thead style="position: sticky; top: 0; background: white; z-index: 1;">
                         <tr style="background: #f8f9fa;">
                             <th class="border-0 fw-semibold">Customer</th>
@@ -1146,13 +1163,13 @@ else if (activeTab == "creditnotes")
                         @foreach (var c in creditNotesReport.ByCustomer.OrderByDescending(x => x.TotalAmountUSD).Take(20))
                         {
                             <tr>
-                                <td>
+                                <td class="nmb-title">
                                     <div class="fw-semibold">@c.CardName</div>
                                     <small class="text-muted font-monospace">@c.CardCode</small>
                                 </td>
-                                <td class="text-end"><span class="badge bg-danger rounded-pill">@c.CreditNoteCount</span></td>
-                                <td class="text-end fw-semibold" style="color: #c62828;">$@c.TotalAmountUSD.ToString("N2")</td>
-                                <td class="text-end">ZIG @c.TotalAmountZIG.ToString("N2")</td>
+                                <td class="text-end nmb-kv" data-label="Count"><span class="badge bg-danger rounded-pill">@c.CreditNoteCount</span></td>
+                                <td class="text-end fw-semibold nmb-figure" style="color: #c62828;">$@c.TotalAmountUSD.ToString("N2")</td>
+                                <td class="text-end nmb-kv" data-label="ZIG Amount">ZIG @c.TotalAmountZIG.ToString("N2")</td>
                             </tr>
                         }
                     </tbody>
@@ -1163,7 +1180,7 @@ else if (activeTab == "creditnotes")
         {
             <h6 class="fw-bold text-uppercase text-muted mb-3"><i class="bi bi-box-seam me-2"></i>Top Products Returned</h6>
             <div class="table-responsive mb-4" style="max-height: 300px; overflow-y: auto;">
-                <table class="table table-sm table-hover align-middle mb-0">
+                <table class="table table-sm table-hover align-middle mb-0 nmb-list nmb-figures">
                     <thead style="position: sticky; top: 0; background: white; z-index: 1;">
                         <tr style="background: #f8f9fa;">
                             <th class="border-0 fw-semibold">Product</th>
@@ -1175,12 +1192,12 @@ else if (activeTab == "creditnotes")
                         @foreach (var p in creditNotesReport.TopProductsReturned.Take(15))
                         {
                             <tr>
-                                <td>
+                                <td class="nmb-title">
                                     <div class="fw-semibold">@p.ItemName</div>
                                     <small class="text-muted font-monospace">@p.ItemCode</small>
                                 </td>
-                                <td class="text-end">@p.TotalQuantityReturned.ToString("N0")</td>
-                                <td class="text-end" style="color: #c62828;">$@p.TotalCreditAmountUSD.ToString("N2")</td>
+                                <td class="text-end nmb-kv" data-label="Quantity Returned">@p.TotalQuantityReturned.ToString("N0")</td>
+                                <td class="text-end nmb-figure" style="color: #c62828;">$@p.TotalCreditAmountUSD.ToString("N2")</td>
                             </tr>
                         }
                     </tbody>
@@ -1191,7 +1208,7 @@ else if (activeTab == "creditnotes")
         {
             <h6 class="fw-bold text-uppercase text-muted mb-3"><i class="bi bi-calendar-day me-2"></i>Daily Breakdown</h6>
             <div class="table-responsive" style="max-height: 300px; overflow-y: auto;">
-                <table class="table table-sm table-hover align-middle mb-0">
+                <table class="table table-sm table-hover align-middle mb-0 nmb-list nmb-figures">
                     <thead style="position: sticky; top: 0; background: white; z-index: 1;">
                         <tr style="background: #f8f9fa;">
                             <th class="border-0 fw-semibold">Date</th>
@@ -1204,10 +1221,10 @@ else if (activeTab == "creditnotes")
                         @foreach (var d in creditNotesReport.DailyBreakdown.OrderByDescending(x => x.Date))
                         {
                             <tr>
-                                <td>@d.Date.ToString("ddd, dd MMM yyyy")</td>
-                                <td class="text-end">@d.Count</td>
-                                <td class="text-end">$@d.TotalAmountUSD.ToString("N2")</td>
-                                <td class="text-end">ZIG @d.TotalAmountZIG.ToString("N2")</td>
+                                <td class="nmb-title">@d.Date.ToString("ddd, dd MMM yyyy")</td>
+                                <td class="text-end nmb-kv" data-label="Count">@d.Count</td>
+                                <td class="text-end nmb-figure">$@d.TotalAmountUSD.ToString("N2")</td>
+                                <td class="text-end nmb-kv" data-label="ZIG">ZIG @d.TotalAmountZIG.ToString("N2")</td>
                             </tr>
                         }
                     </tbody>
@@ -1229,7 +1246,7 @@ else if (activeTab == "purchasing")
 {
     @if (purchaseOrderReport != null)
     {
-        <div class="row g-3 mb-4">
+        <div class="row g-3 mb-4 rpt-tiles">
             <div class="col-md-3">
                 <div class="p-3 rounded-3" style="background: linear-gradient(135deg, #e3f2fd, #bbdefb); border-left: 4px solid #1565c0;">
                     <p class="text-muted small mb-1 fw-semibold">TOTAL POs</p>
@@ -1255,7 +1272,7 @@ else if (activeTab == "purchasing")
                 </div>
             </div>
         </div>
-        <div class="row g-3 mb-4">
+        <div class="row g-3 mb-4 rpt-minis">
             <div class="col-md-3">
                 <div class="text-center p-2 bg-light rounded-3">
                     <div class="fw-bold" style="color: #2e7d32;">@purchaseOrderReport.ClosedOrders</div>
@@ -1285,7 +1302,7 @@ else if (activeTab == "purchasing")
         {
             <h6 class="fw-bold text-uppercase text-muted mb-3"><i class="bi bi-building me-2"></i>By Supplier</h6>
             <div class="table-responsive mb-4" style="max-height: 300px; overflow-y: auto;">
-                <table class="table table-sm table-hover align-middle mb-0">
+                <table class="table table-sm table-hover align-middle mb-0 nmb-list nmb-figures">
                     <thead style="position: sticky; top: 0; background: white; z-index: 1;">
                         <tr style="background: #f8f9fa;">
                             <th class="border-0 fw-semibold">Supplier</th>
@@ -1299,14 +1316,14 @@ else if (activeTab == "purchasing")
                         @foreach (var s in purchaseOrderReport.BySupplier.OrderByDescending(x => x.TotalValueUSD).Take(20))
                         {
                             <tr>
-                                <td>
+                                <td class="nmb-title">
                                     <div class="fw-semibold">@s.CardName</div>
                                     <small class="text-muted font-monospace">@s.CardCode</small>
                                 </td>
-                                <td class="text-end"><span class="badge bg-primary rounded-pill">@s.OrderCount</span></td>
-                                <td class="text-end fw-semibold">$@s.TotalValueUSD.ToString("N2")</td>
-                                <td class="text-end">ZIG @s.TotalValueZIG.ToString("N2")</td>
-                                <td class="text-end"><span class="badge bg-warning text-dark rounded-pill">@s.OpenOrders</span></td>
+                                <td class="text-end nmb-kv" data-label="POs"><span class="badge bg-primary rounded-pill">@s.OrderCount</span></td>
+                                <td class="text-end fw-semibold nmb-figure">$@s.TotalValueUSD.ToString("N2")</td>
+                                <td class="text-end nmb-kv" data-label="ZIG Amount">ZIG @s.TotalValueZIG.ToString("N2")</td>
+                                <td class="text-end nmb-kv" data-label="Open POs"><span class="badge bg-warning text-dark rounded-pill">@s.OpenOrders</span></td>
                             </tr>
                         }
                     </tbody>
@@ -1317,7 +1334,7 @@ else if (activeTab == "purchasing")
         {
             <h6 class="fw-bold text-uppercase text-muted mb-3"><i class="bi bi-box-seam me-2"></i>Top Purchased Products</h6>
             <div class="table-responsive mb-4" style="max-height: 300px; overflow-y: auto;">
-                <table class="table table-sm table-hover align-middle mb-0">
+                <table class="table table-sm table-hover align-middle mb-0 nmb-list nmb-figures">
                     <thead style="position: sticky; top: 0; background: white; z-index: 1;">
                         <tr style="background: #f8f9fa;">
                             <th class="border-0 fw-semibold">Product</th>
@@ -1329,12 +1346,12 @@ else if (activeTab == "purchasing")
                         @foreach (var p in purchaseOrderReport.TopProducts.Take(15))
                         {
                             <tr>
-                                <td>
+                                <td class="nmb-title">
                                     <div class="fw-semibold">@p.ItemName</div>
                                     <small class="text-muted font-monospace">@p.ItemCode</small>
                                 </td>
-                                <td class="text-end">@p.TotalQuantityOrdered.ToString("N0")</td>
-                                <td class="text-end fw-semibold">$@p.TotalCostUSD.ToString("N2")</td>
+                                <td class="text-end nmb-kv" data-label="Quantity Ordered">@p.TotalQuantityOrdered.ToString("N0")</td>
+                                <td class="text-end fw-semibold nmb-figure">$@p.TotalCostUSD.ToString("N2")</td>
                             </tr>
                         }
                     </tbody>
@@ -1345,7 +1362,7 @@ else if (activeTab == "purchasing")
         {
             <h6 class="fw-bold text-uppercase text-muted mb-3"><i class="bi bi-calendar-day me-2"></i>Daily Breakdown</h6>
             <div class="table-responsive" style="max-height: 300px; overflow-y: auto;">
-                <table class="table table-sm table-hover align-middle mb-0">
+                <table class="table table-sm table-hover align-middle mb-0 nmb-list nmb-figures">
                     <thead style="position: sticky; top: 0; background: white; z-index: 1;">
                         <tr style="background: #f8f9fa;">
                             <th class="border-0 fw-semibold">Date</th>
@@ -1358,10 +1375,10 @@ else if (activeTab == "purchasing")
                         @foreach (var d in purchaseOrderReport.DailyBreakdown.OrderByDescending(x => x.Date))
                         {
                             <tr>
-                                <td>@d.Date.ToString("ddd, dd MMM yyyy")</td>
-                                <td class="text-end">@d.Count</td>
-                                <td class="text-end">$@d.TotalValueUSD.ToString("N2")</td>
-                                <td class="text-end">ZIG @d.TotalValueZIG.ToString("N2")</td>
+                                <td class="nmb-title">@d.Date.ToString("ddd, dd MMM yyyy")</td>
+                                <td class="text-end nmb-kv" data-label="Count">@d.Count</td>
+                                <td class="text-end nmb-figure">$@d.TotalValueUSD.ToString("N2")</td>
+                                <td class="text-end nmb-kv" data-label="ZIG">ZIG @d.TotalValueZIG.ToString("N2")</td>
                             </tr>
                         }
                     </tbody>
@@ -1383,7 +1400,7 @@ else if (activeTab == "aging")
 {
     @if (agingReport != null)
     {
-        <div class="row g-3 mb-4">
+        <div class="row g-3 mb-4 rpt-tiles">
             <div class="col-md-3">
                 <div class="p-3 rounded-3" style="background: linear-gradient(135deg, #fbe9e7, #ffccbc); border-left: 4px solid #c62828;">
                     <p class="text-muted small mb-1 fw-semibold">TOTAL OUTSTANDING</p>
@@ -1409,7 +1426,7 @@ else if (activeTab == "aging")
                 </div>
             </div>
         </div>
-        <div class="row g-3 mb-4">
+        <div class="row g-3 mb-4 rpt-minis">
             <div class="col-md-3">
                 <div class="text-center p-2 bg-light rounded-3">
                     <div class="fw-bold" style="color: #2e7d32;">@agingReport.Current.InvoiceCount invoices</div>
@@ -1466,7 +1483,7 @@ else if (activeTab == "aging")
         {
             <h6 class="fw-bold text-uppercase text-muted mb-3"><i class="bi bi-people me-2"></i>Customer Aging Detail</h6>
             <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
-                <table class="table table-sm table-hover align-middle mb-0">
+                <table class="table table-sm table-hover align-middle mb-0 nmb-list nmb-figures">
                     <thead style="position: sticky; top: 0; background: white; z-index: 1;">
                         <tr style="background: #f8f9fa;">
                             <th class="border-0 fw-semibold">Customer</th>
@@ -1482,16 +1499,16 @@ else if (activeTab == "aging")
                         @foreach (var c in agingReport.CustomerAging.OrderByDescending(x => x.TotalOutstandingUSD).Take(30))
                         {
                             <tr>
-                                <td>
+                                <td class="nmb-title">
                                     <div class="fw-semibold">@c.CardName</div>
                                     <small class="text-muted font-monospace">@c.CardCode</small>
                                 </td>
-                                <td class="text-end fw-bold" style="color: #c62828;">$@c.TotalOutstandingUSD.ToString("N2")</td>
-                                <td class="text-end" style="color: #2e7d32;">$@c.CurrentUSD.ToString("N2")</td>
-                                <td class="text-end" style="color: #e65100;">$@c.Days31To60USD.ToString("N2")</td>
-                                <td class="text-end" style="color: #c62828;">$@c.Days61To90USD.ToString("N2")</td>
-                                <td class="text-end" style="color: #ad1457;">$@c.Over90DaysUSD.ToString("N2")</td>
-                                <td class="text-end"><span class="badge bg-secondary rounded-pill">@c.TotalInvoices</span></td>
+                                <td class="text-end fw-bold nmb-figure" style="color: #c62828;">$@c.TotalOutstandingUSD.ToString("N2")</td>
+                                <td class="text-end nmb-kv" data-label="Current" style="color: #2e7d32;">$@c.CurrentUSD.ToString("N2")</td>
+                                <td class="text-end nmb-kv" data-label="31-60" style="color: #e65100;">$@c.Days31To60USD.ToString("N2")</td>
+                                <td class="text-end nmb-kv" data-label="61-90" style="color: #c62828;">$@c.Days61To90USD.ToString("N2")</td>
+                                <td class="text-end nmb-kv" data-label="90+" style="color: #ad1457;">$@c.Over90DaysUSD.ToString("N2")</td>
+                                <td class="text-end nmb-kv" data-label="Invoices"><span class="badge bg-secondary rounded-pill">@c.TotalInvoices</span></td>
                             </tr>
                         }
                     </tbody>
@@ -1513,7 +1530,7 @@ else if (activeTab == "slowmoving")
 {
     @if (slowMovingReport != null)
     {
-        <div class="row g-3 mb-4">
+        <div class="row g-3 mb-4 rpt-tiles">
             <div class="col-md-3">
                 <div class="p-3 rounded-3" style="background: linear-gradient(135deg, #fff3e0, #ffe0b2); border-left: 4px solid #e65100;">
                     <p class="text-muted small mb-1 fw-semibold">TOTAL SLOW ITEMS</p>
@@ -1549,7 +1566,7 @@ else if (activeTab == "slowmoving")
         @if (slowMovingReport.Products.Any())
         {
             <div class="table-responsive" style="max-height: 500px; overflow-y: auto;">
-                <table class="table table-sm table-hover align-middle mb-0">
+                <table class="table table-sm table-hover align-middle mb-0 nmb-list nmb-figures">
                     <thead style="position: sticky; top: 0; background: white; z-index: 1;">
                         <tr style="background: #f8f9fa;">
                             <th class="border-0 fw-semibold">Product</th>
@@ -1564,14 +1581,14 @@ else if (activeTab == "slowmoving")
                         {
                             var severity = p.DaysSinceLastSale > 90 ? "#c62828" : p.DaysSinceLastSale > 60 ? "#e65100" : "#ff9800";
                             <tr>
-                                <td>
+                                <td class="nmb-title">
                                     <div class="fw-semibold">@p.ItemName</div>
                                     <small class="text-muted font-monospace">@p.ItemCode</small>
                                 </td>
-                                <td class="text-end">@p.CurrentStock.ToString("N0")</td>
-                                <td class="text-end">@(p.LastSoldDate.HasValue ? p.LastSoldDate.Value.ToString("dd MMM yyyy") : "Never")</td>
-                                <td class="text-end"><span class="badge rounded-pill" style="background: @severity;">@p.DaysSinceLastSale d</span></td>
-                                <td class="text-end fw-semibold" style="color: #c62828;">$@p.StockValue.ToString("N2")</td>
+                                <td class="text-end nmb-kv" data-label="Current Stock">@p.CurrentStock.ToString("N0")</td>
+                                <td class="text-end nmb-kv" data-label="Last Sale">@(p.LastSoldDate.HasValue ? p.LastSoldDate.Value.ToString("dd MMM yyyy") : "Never")</td>
+                                <td class="text-end nmb-kv" data-label="Days Since Sale"><span class="badge rounded-pill" style="background: @severity;">@p.DaysSinceLastSale d</span></td>
+                                <td class="text-end fw-semibold nmb-figure" style="color: #c62828;">$@p.StockValue.ToString("N2")</td>
                             </tr>
                         }
                     </tbody>
@@ -1665,11 +1682,18 @@ new("slowmoving", "Slow Moving", "bi-clock-history"),
 new("fulfillment", "Fulfillment", "bi-truck")
     ];
 
+    /// <summary>The same reports as the tabs, for the dropdown that stands in for them on a phone.</summary>
+    private IEnumerable<NocturneSelectOption<string>> TabOptions =>
+        tabs.Select(tab => new NocturneSelectOption<string>(tab.Key, tab.Label));
+
     private string activeTab = "profit";
 #pragma warning disable CS0169
     private bool isLoading;
 #pragma warning restore CS0169
     private bool isExporting;
+
+    /// <summary>Whether the period sheet is up on a phone.</summary>
+    private bool filterSheetOpen;
     private string errorMessage = "";
     private DateTime fromDate = DateTime.UtcNow.AddDays(-30);
     private DateTime toDate = DateTime.UtcNow;
@@ -1868,6 +1892,13 @@ new("fulfillment", "Fulfillment", "bi-truck")
         quickSelectDays = days;
         fromDate = DateTime.UtcNow.AddDays(-days);
         toDate = DateTime.UtcNow;
+    }
+
+    /// <summary>The sheet's Clear: the last 30 days, and the report on screen over them.</summary>
+    private Task ResetPeriodAsync()
+    {
+        OnQuickSelectChanged(30);
+        return LoadTab(activeTab, forceReload: true);
     }
 
     private async Task RetryTab(string tab)

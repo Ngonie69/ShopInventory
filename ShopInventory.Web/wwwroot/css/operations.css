@@ -7573,3 +7573,233 @@
         text-align: right;
     }
 }
+
+/* ── The route sales report on a phone ───────────────────────────────────
+   The period and filters are VanReportPeriodSheet, Export the pinned action and
+   the tables nmb-list. */
+@media (max-width: 699.98px) {
+    /* The export menu rises from the button that opens it. */
+    .ops-rsr.nmb-page .nmb-actionbar .ops-rsr-export {
+        flex: 1 1 100%;
+    }
+
+    .ops-rsr.nmb-page .nmb-actionbar .ops-rsr-menu {
+        top: auto;
+        right: 0;
+        bottom: calc(100% + 8px);
+        left: 0;
+        width: auto;
+    }
+
+    .ops-rsr.nmb-page .ops-rsr-menu-item {
+        min-height: 52px;
+    }
+
+    .ops-rsr.nmb-page :is(.ops-rsr-card-head, .ops-panel-head, .ops-rsr-head) {
+        gap: 10px;
+        padding: 14px 14px 10px;
+    }
+
+    .ops-rsr.nmb-page .ops-rsr-card-title h2 {
+        font-size: 16px;
+    }
+
+    .ops-rsr.nmb-page .ops-rsr-seg {
+        width: 100%;
+    }
+
+    .ops-rsr.nmb-page .ops-rsr-seg-btn {
+        flex: 1 1 0;
+        min-height: 40px;
+        font-size: 14px;
+    }
+
+    .ops-rsr.nmb-page .ops-rsr-rank-name .ops-link {
+        font-size: 15px;
+    }
+
+    .ops-rsr.nmb-page :is(.ops-rsr-rank-meta, .ops-rsr-rank-unit, .ops-rsr-rank-sub, .ops-rsr-rank-no, .ops-rsr-key, .ops-rsr-total-cur) {
+        font-size: 12px;
+        letter-spacing: 0;
+    }
+
+    .ops-rsr.nmb-page .ops-rsr-rank-value {
+        font-size: 15px;
+    }
+
+    .ops-rsr.nmb-page .ops-rsr-more {
+        min-height: 44px;
+        font-size: 14px;
+        text-align: left;
+    }
+
+    /* A route: its code and name against its takings, and the bar under both
+       would only repeat them. */
+    .ops-rsr.nmb-page .nmb-list .ops-rsr-valuebar {
+        display: block;
+        width: auto;
+    }
+
+    .ops-rsr.nmb-page .nmb-list .ops-rsr-valuebar > .ops-rsr-bar {
+        display: none;
+    }
+
+    .ops-rsr.nmb-page .nmb-list .ops-rsr-value {
+        min-width: 0;
+        white-space: nowrap;
+    }
+
+    .ops-rsr.nmb-page .nmb-list .ops-rsr-total-cur.nmb-only {
+        display: inline;
+    }
+
+    .ops-rsr.nmb-page .ops-rsr-route-btn {
+        justify-content: flex-start;
+        width: 100%;
+        min-height: 44px;
+        margin: -10px 0;
+    }
+
+    .ops-rsr.nmb-page .nmb-list .nmb-title :is(.ops-link, .ops-name) {
+        font-size: 15px;
+        font-weight: 600;
+        white-space: normal;
+    }
+
+    .ops-rsr.nmb-page .nmb-list .ops-code {
+        font-size: 13px;
+    }
+
+    .ops-rsr.nmb-page .nmb-list .nmb-kv > .ops-sub {
+        margin-left: 3px;
+        font-size: 12px;
+    }
+
+    .ops-rsr.nmb-page .nmb-list .nmb-kv > div.ops-sub {
+        margin-left: 0;
+    }
+
+    /* One line to a currency, and the profit's own line under the rest. */
+    .ops-rsr.nmb-page .nmb-list > tbody > tr > .gpx-list.nmb-kv {
+        grid-column: 1 / -1;
+        order: 1;
+    }
+
+    .ops-rsr.nmb-page .nmb-list .gpx-list .gpx-line {
+        display: flex;
+        flex-flow: row wrap;
+        align-items: baseline;
+        justify-content: flex-start;
+        gap: 2px 8px;
+        margin: 0;
+        text-align: left;
+    }
+
+    .ops-rsr.nmb-page .nmb-list .gpx-list .gpx-sub {
+        margin: 0;
+    }
+
+    /* Four views across, without the icons that made them five. */
+    .ops-rsr.nmb-page .ops-tabs {
+        gap: 0;
+    }
+
+    .ops-rsr.nmb-page .ops-tabs > .ops-tab {
+        flex: 1 0 auto;
+        justify-content: center;
+        gap: 5px;
+        padding: 0 7px;
+    }
+
+    .ops-rsr.nmb-page .ops-tabs > .ops-tab > i {
+        display: none;
+    }
+
+    .ops-rsr.nmb-page .ops-rsr-rank-row.is-product .ops-rsr-rank-fig {
+        max-width: 128px;
+        white-space: normal;
+    }
+
+    .ops-rsr.nmb-page .ops-rsr-route-pad {
+        padding-left: 0;
+    }
+
+    .ops-rsr.nmb-page .ops-rsr-board-table > tfoot {
+        background: var(--ops-hover);
+    }
+
+    .ops-rsr.nmb-page .ops-rsr-board-table > tfoot > tr > td.nmb-kv,
+    .ops-rsr.nmb-page .ops-rsr-board-table > tfoot > tr > td {
+        padding: 0;
+        border: 0;
+        background: none;
+    }
+
+    .ops-rsr.nmb-page .ops-rsr-board-table > tfoot > tr > .nmb-kv {
+        font-weight: 400;
+    }
+
+    .ops-rsr.nmb-page .ops-rsr-route.is-open {
+        background: rgba(var(--ops-accent-rgb), .05);
+    }
+
+    .ops-rsr.nmb-page .ops-rsr-route.is-open td {
+        background: none;
+    }
+
+    .ops-rsr.nmb-page .ops-rsr-route-detail > td {
+        padding: 0;
+    }
+
+    .ops-rsr.nmb-page .ops-rsr-route-inner {
+        padding: 0 0 6px;
+    }
+
+    .ops-rsr.nmb-page .ops-rsr-mini {
+        border: 1px solid var(--ops-rule);
+    }
+
+    .ops-rsr.nmb-page .ops-rsr-route-links {
+        flex-direction: column;
+        gap: 0;
+    }
+
+    .ops-rsr.nmb-page .ops-rsr-totals {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .ops-rsr.nmb-page .ops-rsr-total {
+        font-size: 14px;
+    }
+
+    .ops-rsr.nmb-page .ops-kicker {
+        display: none;
+    }
+
+    .ops-rsr.nmb-page .nmb-list .ops-unit {
+        margin-left: 4px;
+    }
+
+    html body .kf-container > .ops-rsr.nmb-page:has(.nmb-actionbar) {
+        padding-bottom: 84px !important;
+    }
+
+    .ops-rsr.nmb-page :is(.ops-tab-count, .ops-badge, .ops-sub, .ops-unit),
+    .ops-rsr.nmb-page .gpx-tag.gpx-tag,
+    .ops-rsr.nmb-page :is(.gpx-sub, .gpx-none),
+    .ops-rsr.nmb-page .gpx-sub .gpx-value {
+        font-size: 12px;
+    }
+
+    /* A line of the top five opens its customer, wherever it is touched. */
+    .ops-rsr.nmb-page .ops-rsr-rank-row {
+        position: relative;
+    }
+
+    .ops-rsr.nmb-page .ops-rsr-rank-row .nmb-opens::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+    }
+}

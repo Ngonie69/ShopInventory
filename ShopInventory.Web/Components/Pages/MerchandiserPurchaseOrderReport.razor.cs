@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using ShopInventory.Web.Data;
 using ShopInventory.Web.Features.Reports.Queries.GetMerchandiserPurchaseOrderReport;
+using ShopInventory.Web.Models;
 using ShopInventory.Web.Services;
 
 namespace ShopInventory.Web.Components.Pages;
@@ -51,6 +52,19 @@ public partial class MerchandiserPurchaseOrderReport : IAsyncDisposable
     ];
     private DateTime? fromDate = DateTime.Today.AddDays(-30);
     private DateTime? toDate = DateTime.Today;
+
+    /// <summary>The filters' sheet on a phone.</summary>
+    private bool filterSheetOpen;
+
+    /// <summary>What the phone's Filters button counts: everything set but the period, which has a button of its own.</summary>
+    private int FiltersSet =>
+        (searchTerm.Trim().Length > 0 ? 1 : 0)
+        + (selectedMerchandiserValue.Length > 0 ? 1 : 0)
+        + (attachmentFilter != "all" ? 1 : 0);
+
+    private string PeriodShown => fromDate is { } from && toDate is { } to
+        ? VanReportPeriod.Describe(from, to)
+        : "Any date";
     private int currentPage = 1;
 
     private int TotalPages => Math.Max(1, (reportResult.Orders.Count + OrdersPerPage - 1) / OrdersPerPage);

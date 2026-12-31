@@ -19,13 +19,13 @@
    A change is an arrow, a signed number and a family together, never colour alone. Margin is SAP's
    booked gross profit and is only stated where SAP holds the cost, so a blank is "not costed", never 0. *@
 
-<div class="ops ops-ds ops-dsa ops-msr">
+<div class="ops ops-ds ops-dsa ops-msr nmb-page">
 
     <div class="ops-hero">
         <div class="ops-hero-text">
             <span class="ops-kicker">Insights · Management</span>
             <h1>Management sales report</h1>
-            <p>
+            <p class="nmb-wide">
                 What the tills and vending depots sold, set against the same number of days just before —
                 by business partner, warehouse, vendor, channel, cost centre, operator and product — with the gross margin SAP
                 booked, and what has not yet reached ZIMRA or SAP.
@@ -33,19 +33,21 @@
         </div>
 
         <div class="ops-hero-actions">
-            <button type="button" class="ops-btn ops-btn-ghost" @onclick="ExportAsync"
-                    disabled="@(isExporting || isLoading || !HasSales)">
-                @if (isExporting)
-                {
-                    <span class="ops-spin"></span>
-                    <span>Exporting&hellip;</span>
-                }
-                else
-                {
-                    <i class="ph ph-file-xls" aria-hidden="true"></i>
-                    <span>Export</span>
-                }
-            </button>
+            <div class="nmb-actionbar">
+                <button type="button" class="ops-btn ops-btn-ghost nmb-cta" @onclick="ExportAsync"
+                        disabled="@(isExporting || isLoading || !HasSales)">
+                    @if (isExporting)
+                    {
+                        <span class="ops-spin"></span>
+                        <span>Exporting&hellip;</span>
+                    }
+                    else
+                    {
+                        <i class="ph ph-file-xls" aria-hidden="true"></i>
+                        <span>Export</span>
+                    }
+                </button>
+            </div>
             <button type="button" class="ops-icon-btn" title="Refresh" aria-label="Refresh"
                     @onclick="LoadAsync" disabled="@isLoading">
                 @if (isLoading)
@@ -62,71 +64,89 @@
 
     <div class="ops-rule-fade"></div>
 
-    <div class="ops-ds-filters">
-        <div class="ops-field ops-msr-partner-field">
-            <label class="ops-label" for="msr-partner">Business partner</label>
-            @* Searchable, and over the partners that traded rather than the warehouses: one warehouse can
-               serve several partners, so a warehouse filter mixed them together. *@
-            <NocturnePicker Id="msr-partner" Class="npick-block" Options="partnerOptions"
-                            @bind-Value="cardCode" OnChanged="LoadAsync" Loading="@(result is null && isLoading)"
-                            Caption="Filter by business partner" AriaLabel="Filter by business partner"
-                            Placeholder="All business partners" SearchPlaceholder="Search partner, code or warehouse…"
-                            EmptyText="No partner sold in this period" />
-        </div>
+    @* On a phone the fields are a sheet and the period in force is the button that opens it;
+       the wrappers are not there on a desktop. *@
+    <NocturneFilterSheet Title="Period and filters" ApplyText="Show sales" @bind-Open="filterSheetOpen"
+                         ActiveCount="FiltersSet" Busy="isLoading" OnClear="ResetFiltersAsync">
+        <Lead>
+            <button type="button" class="vrb-open" aria-haspopup="dialog" @onclick="() => filterSheetOpen = true">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14v14H5zM5 10h14M9 3.5V7M15 3.5V7"></path></svg>
+                <span class="visually-hidden">Period: </span>@PeriodShown
+            </button>
+        </Lead>
+        <ChildContent>
+            <div class="ops-ds-filters">
+                <div class="ops-field ops-msr-partner-field">
+                    <label class="ops-label" for="msr-partner">Business partner</label>
+                    @* Searchable, and over the partners that traded rather than the warehouses: one warehouse can
+                       serve several partners, so a warehouse filter mixed them together. *@
+                    <NocturnePicker Id="msr-partner" Class="npick-block" Options="partnerOptions"
+                                    @bind-Value="cardCode" OnChanged="LoadAsync" Loading="@(result is null && isLoading)"
+                                    Caption="Filter by business partner" AriaLabel="Filter by business partner"
+                                    Placeholder="All business partners" SearchPlaceholder="Search partner, code or warehouse…"
+                                    EmptyText="No partner sold in this period" />
+                </div>
 
-        <div class="ops-field">
-            <label class="ops-label" for="msr-channel">Channel</label>
-            <NocturneSelect Id="msr-channel" Class="nsel-block" TValue="string" Options="ChannelOptions"
-                            @bind-Value="channel" OnChanged="LoadAsync"
-                            Caption="Filter by channel" AriaLabel="Filter by channel" Placeholder="All channels" />
-        </div>
+                <div class="ops-field">
+                    <label class="ops-label" for="msr-channel">Channel</label>
+                    <NocturneSelect Id="msr-channel" Class="nsel-block" TValue="string" Options="ChannelOptions"
+                                    @bind-Value="channel" OnChanged="LoadAsync"
+                                    Caption="Filter by channel" AriaLabel="Filter by channel" Placeholder="All channels" />
+                </div>
 
-        <div class="ops-field ops-ds-seg-field">
-            <span class="ops-label" id="msr-period-label">Period</span>
-            <div class="ops-ds-seg" role="group" aria-labelledby="msr-period-label">
-                @foreach (var option in PeriodOptions)
+                <div class="ops-field ops-ds-seg-field">
+                    <span class="ops-label" id="msr-period-label">Period</span>
+                    <div class="ops-ds-seg" role="group" aria-labelledby="msr-period-label">
+                        @foreach (var option in PeriodOptions)
+                        {
+                            <button type="button" class="ops-ds-seg-opt @(period == option.Key ? "is-on" : "")"
+                                    aria-pressed="@(period == option.Key)"
+                                    @onclick="() => SetPeriodAsync(option.Key)">@option.Label</button>
+                        }
+                    </div>
+                </div>
+
+                @if (period == PeriodCustom)
                 {
-                    <button type="button" class="ops-ds-seg-opt @(period == option.Key ? "is-on" : "")"
-                            aria-pressed="@(period == option.Key)"
-                            @onclick="() => SetPeriodAsync(option.Key)">@option.Label</button>
+                    <div class="ops-ds-dates">
+                        <div class="ops-field">
+                            <span class="ops-label">From</span>
+                            <NocturneDateField Id="msr-from" Date="fromDate" DateChanged="OnFromDateChanged" AriaLabel="From date" />
+                        </div>
+                        <div class="ops-field">
+                            <span class="ops-label">To</span>
+                            <NocturneDateField Id="msr-to" Date="toDate" DateChanged="OnToDateChanged" AriaLabel="To date" />
+                        </div>
+                    </div>
                 }
-            </div>
-        </div>
 
-        @if (period == PeriodCustom)
-        {
-            <div class="ops-ds-dates">
-                <div class="ops-field">
-                    <span class="ops-label">From</span>
-                    <NocturneDateField Id="msr-from" Date="fromDate" DateChanged="OnFromDateChanged" AriaLabel="From date" />
-                </div>
-                <div class="ops-field">
-                    <span class="ops-label">To</span>
-                    <NocturneDateField Id="msr-to" Date="toDate" DateChanged="OnToDateChanged" AriaLabel="To date" />
-                </div>
-            </div>
-        }
+                @if (result is { Currencies.Count: > 1 })
+                {
+                    <div class="ops-field ops-ds-seg-field">
+                        <span class="ops-label" id="msr-currency-label">Currency</span>
+                        <div class="ops-ds-seg" role="group" aria-labelledby="msr-currency-label">
+                            @foreach (var option in result.Currencies)
+                            {
+                                <button type="button" class="ops-ds-seg-opt @(Current?.Currency == option.Currency ? "is-on" : "")"
+                                        aria-pressed="@(Current?.Currency == option.Currency)"
+                                        @onclick="() => currency = option.Currency">@option.Currency</button>
+                            }
+                        </div>
+                    </div>
+                }
 
-        @if (result is { Currencies.Count: > 1 })
-        {
-            <div class="ops-field ops-ds-seg-field">
-                <span class="ops-label" id="msr-currency-label">Currency</span>
-                <div class="ops-ds-seg" role="group" aria-labelledby="msr-currency-label">
-                    @foreach (var option in result.Currencies)
-                    {
-                        <button type="button" class="ops-ds-seg-opt @(Current?.Currency == option.Currency ? "is-on" : "")"
-                                aria-pressed="@(Current?.Currency == option.Currency)"
-                                @onclick="() => currency = option.Currency">@option.Currency</button>
-                    }
+                <div class="ops-ds-filter-tail nmb-wide">
+                    <span class="ops-ds-shown">@PeriodText</span>
+                    <span class="ops-ds-shown">@ComparedText</span>
                 </div>
             </div>
-        }
+        </ChildContent>
+    </NocturneFilterSheet>
 
-        <div class="ops-ds-filter-tail">
-            <span class="ops-ds-shown">@PeriodText</span>
-            <span class="ops-ds-shown">@ComparedText</span>
-        </div>
-    </div>
+    @if (result is not null)
+    {
+        <p class="ops-msr-compared nmb-only">@ComparedText</p>
+    }
 
     @if (error != null)
     {
@@ -332,7 +352,7 @@
                 var busiestDay = sales.ByDay.Count == 0 ? 0m : sales.ByDay.Max(d => Math.Max(d.TotalAmount, d.ComparedTotalAmount));
             }
             <div class="ops-scroll">
-                <table class="ops-table ops-dsa-table">
+                <table class="ops-table ops-dsa-table nmb-list nmb-figures">
                     <thead>
                         <tr>
                             <th>Day</th>
@@ -349,9 +369,9 @@
                         {
                             var dayChange = Change(day.ComparedTotalAmount == 0 ? null : Math.Round((day.TotalAmount - day.ComparedTotalAmount) / day.ComparedTotalAmount * 100m, 1));
                             <tr class="@(day.SalesCount == 0 && day.ComparedSalesCount == 0 ? "ops-dsa-idle" : "")">
-                                <td class="ops-dsa-when">@day.Date.ToString("ddd dd MMM")</td>
-                                <td class="ops-num">@(day.SalesCount == 0 ? "—" : day.SalesCount.ToString("N0"))</td>
-                                <td class="ops-num ops-dsa-strong">
+                                <td class="ops-dsa-when nmb-title">@day.Date.ToString("ddd dd MMM")</td>
+                                <td class="ops-num nmb-kv" data-label="Sales">@(day.SalesCount == 0 ? "—" : day.SalesCount.ToString("N0"))</td>
+                                <td class="ops-num ops-dsa-strong nmb-figure">
                                     @Amount(day.TotalAmount)
                                     @if (day.CreditedAmount > 0)
                                     {
@@ -359,14 +379,14 @@
                                     }
                                 </td>
                                 <td class="ops-dsa-when">@day.ComparedDate.ToString("ddd dd MMM")</td>
-                                <td class="ops-num">@Amount(day.ComparedTotalAmount)</td>
-                                <td class="ops-num">
+                                <td class="ops-num nmb-kv" data-label="@day.ComparedDate.ToString("ddd dd MMM")">@Amount(day.ComparedTotalAmount)</td>
+                                <td class="ops-num nmb-kv" data-label="Change">
                                     @if (day.TotalAmount != 0 || day.ComparedTotalAmount != 0)
                                     {
                                         <span class="ops-msr-change @dayChange.Family"><i class="ph @dayChange.Icon" aria-hidden="true"></i>@dayChange.Text</span>
                                     }
                                 </td>
-                                <td class="ops-dsa-barcell">
+                                <td class="ops-dsa-barcell nmb-state">
                                     <span class="ops-msr-pair" title="@($"{day.Date:dd MMM} {Money(day.TotalAmount)} · {day.ComparedDate:dd MMM} {Money(day.ComparedTotalAmount)}")">
                                         <span class="ops-msr-bar ops-dsa-t1" style="width:@Percent(day.TotalAmount, busiestDay)"></span>
                                         <span class="ops-msr-bar ops-dsa-t2" style="width:@Percent(day.ComparedTotalAmount, busiestDay)"></span>
@@ -384,7 +404,7 @@
             <div class="ops-ds-card-head ops-msr-wrap">
                 <i class="ph ph-storefront" aria-hidden="true"></i>
                 <span class="ops-ds-card-label" id="msr-breakdown-title">Where it came from</span>
-                <div class="ops-ds-seg ops-dsa-seg-end" role="group" aria-label="Break the sales down by">
+                <div class="ops-ds-seg ops-dsa-seg-end nmb-chips" role="group" aria-label="Break the sales down by">
                     @foreach (var option in BreakdownOptions)
                     {
                         <button type="button" class="ops-ds-seg-opt @(breakdown == option.Key ? "is-on" : "")"
@@ -407,7 +427,7 @@
             else
             {
                 <div class="ops-scroll">
-                    <table class="ops-table ops-dsa-table">
+                    <table class="ops-table ops-dsa-table nmb-list nmb-figures">
                         <thead>
                             <tr>
                                 <th>@BreakdownHeading</th>
@@ -429,15 +449,15 @@
                                 var (label, hint) = RowName(row);
                                 var rowChange = Change(row.ChangePercent);
                                 <tr class="@(row.SalesCount == 0 ? "ops-dsa-idle" : "")">
-                                    <td class="ops-name">
+                                    <td class="ops-name nmb-title">
                                         @label
                                         @if (!string.IsNullOrWhiteSpace(hint))
                                         {
                                             <div class="ops-sub">@hint</div>
                                         }
                                     </td>
-                                    <td class="ops-num">@row.SalesCount.ToString("N0")</td>
-                                    <td class="ops-num ops-dsa-strong">
+                                    <td class="ops-num nmb-kv" data-label="Sales">@row.SalesCount.ToString("N0")</td>
+                                    <td class="ops-num ops-dsa-strong nmb-figure">
                                         @Amount(row.TotalAmount)
                                         @if (BreakdownCarriesMargin)
                                         {
@@ -450,7 +470,7 @@
                                             <div class="ops-sub">net @Amount(row.NetOfCredits)</div>
                                         }
                                     </td>
-                                    <td class="ops-num">
+                                    <td class="ops-num nmb-kv" data-label="Share">
                                         @Pct(row.ShareOfValuePercent)
                                         <span class="ops-dsa-share">
                                             <span class="ops-ds-break-track">
@@ -458,14 +478,14 @@
                                             </span>
                                         </span>
                                     </td>
-                                    <td class="ops-num">@Amount(row.PreviousTotalAmount)</td>
-                                    <td class="ops-num">
+                                    <td class="ops-num nmb-kv" data-label="Previous">@Amount(row.PreviousTotalAmount)</td>
+                                    <td class="ops-num nmb-kv" data-label="Change">
                                         <span class="ops-msr-change @rowChange.Family"><i class="ph @rowChange.Icon" aria-hidden="true"></i>@rowChange.Text</span>
                                     </td>
                                     @if (BreakdownCarriesMargin)
                                     {
-                                        <td class="ops-num">@OptionalAmount(row.GrossProfit)</td>
-                                        <td class="ops-num"><span class="ops-msr-margin @MarginFamily(row.MarginPercent)">@Pct(row.MarginPercent)</span></td>
+                                        <td class="ops-num nmb-kv" data-label="Gross profit">@OptionalAmount(row.GrossProfit)</td>
+                                        <td class="ops-num nmb-kv" data-label="Margin"><span class="ops-msr-margin @MarginFamily(row.MarginPercent)">@Pct(row.MarginPercent)</span></td>
                                     }
                                 </tr>
                             }
@@ -491,7 +511,7 @@
                     </span>
                 </div>
                 <div class="ops-scroll">
-                    <table class="ops-table ops-dsa-table">
+                    <table class="ops-table ops-dsa-table nmb-list nmb-figures">
                         <thead>
                             <tr>
                                 <th>Vendor</th>
@@ -504,16 +524,16 @@
                             @foreach (var vendor in sales.LapsedVendors)
                             {
                                 <tr>
-                                    <td class="ops-name">
+                                    <td class="ops-name nmb-title">
                                         @vendor.Label
                                         @if (!string.IsNullOrWhiteSpace(vendor.Hint))
                                         {
                                             <div class="ops-sub">@vendor.Hint</div>
                                         }
                                     </td>
-                                    <td class="ops-num">@vendor.PreviousSalesCount.ToString("N0")</td>
-                                    <td class="ops-num ops-dsa-strong">@Amount(vendor.PreviousTotalAmount)</td>
-                                    <td class="ops-num">@vendor.LastSaleDate.ToString("ddd dd MMM")</td>
+                                    <td class="ops-num nmb-kv" data-label="Sales last period">@vendor.PreviousSalesCount.ToString("N0")</td>
+                                    <td class="ops-num ops-dsa-strong nmb-figure">@Amount(vendor.PreviousTotalAmount)</td>
+                                    <td class="ops-num nmb-kv" data-label="Last sale">@vendor.LastSaleDate.ToString("ddd dd MMM")</td>
                                 </tr>
                             }
                         </tbody>
@@ -558,7 +578,7 @@
                 }
                 @if (itemView == ItemViewItems)
                 {
-                    <div class="ops-ds-seg ops-dsa-seg-end" role="group" aria-label="Order products by">
+                    <div class="ops-ds-seg ops-dsa-seg-end nmb-chips" role="group" aria-label="Order products by">
                         @foreach (var option in ItemOrderOptions)
                         {
                             <button type="button" class="ops-ds-seg-opt @(itemOrder == option.Key ? "is-on" : "")"
@@ -597,7 +617,7 @@
                 else
                 {
                     <div class="ops-scroll">
-                        <table class="ops-table ops-dsa-table">
+                        <table class="ops-table ops-dsa-table nmb-list nmb-figures">
                             <thead>
                                 <tr>
                                     <th>Item group</th>
@@ -618,22 +638,22 @@
                                         tabindex="0" title="Show the items in @GroupName(group.ItemsGroupCode)"
                                         @onclick="() => ShowGroupItems(group.ItemsGroupCode)"
                                         @onkeydown="@(e => { if (IsActivate(e)) ShowGroupItems(group.ItemsGroupCode); })">
-                                        <td class="ops-name">
+                                        <td class="ops-name nmb-title">
                                             @GroupName(group.ItemsGroupCode)
                                             @if (group.ItemsGroupCode is { } groupCode)
                                             {
                                                 <div class="ops-sub">Group @groupCode</div>
                                             }
                                         </td>
-                                        <td class="ops-num">@group.ItemCount.ToString("N0")</td>
-                                        <td class="ops-num">
+                                        <td class="ops-num nmb-kv" data-label="Items">@group.ItemCount.ToString("N0")</td>
+                                        <td class="ops-num nmb-kv" data-label="Qty">
                                             @Qty(group.Quantity)
                                             @if (group.CreditedQuantity > 0)
                                             {
                                                 <div class="ops-sub ops-msr-credited">&minus; @Qty(group.CreditedQuantity) credited</div>
                                             }
                                         </td>
-                                        <td class="ops-num">
+                                        <td class="ops-num nmb-figure">
                                             @Amount(group.NetAmount)
                                             @if (group.CreditedNetAmount > 0)
                                             {
@@ -645,10 +665,10 @@
                                                 </span>
                                             </span>
                                         </td>
-                                        <td class="ops-num">@Amount(group.PreviousNetAmount)</td>
-                                        <td class="ops-num"><span class="ops-msr-change @groupChange.Family"><i class="ph @groupChange.Icon" aria-hidden="true"></i>@groupChange.Text</span></td>
-                                        <td class="ops-num">@OptionalAmount(group.GrossProfit)</td>
-                                        <td class="ops-num"><span class="ops-msr-margin @MarginFamily(group.MarginPercent)">@Pct(group.MarginPercent)</span></td>
+                                        <td class="ops-num nmb-kv" data-label="Previous">@Amount(group.PreviousNetAmount)</td>
+                                        <td class="ops-num nmb-kv" data-label="Change"><span class="ops-msr-change @groupChange.Family"><i class="ph @groupChange.Icon" aria-hidden="true"></i>@groupChange.Text</span></td>
+                                        <td class="ops-num nmb-kv" data-label="Gross profit">@OptionalAmount(group.GrossProfit)</td>
+                                        <td class="ops-num nmb-kv" data-label="Margin"><span class="ops-msr-margin @MarginFamily(group.MarginPercent)">@Pct(group.MarginPercent)</span></td>
                                     </tr>
                                 }
                             </tbody>
@@ -670,7 +690,7 @@
                 else
                 {
                     <div class="ops-scroll">
-                        <table class="ops-table ops-dsa-table ops-msr-matrix">
+                        <table class="ops-table ops-dsa-table ops-msr-matrix nmb-list nmb-figures">
                             <thead>
                                 <tr>
                                     <th>Item</th>
@@ -689,8 +709,8 @@
                                     <tr class="ops-msr-clickable" tabindex="0" title="Take @item.ItemCode apart"
                                         @onclick="() => OpenItemAsync(item.ItemCode)"
                                         @onkeydown="@(async e => { if (IsActivate(e)) await OpenItemAsync(item.ItemCode); })">
-                                        <td>
-                                            <span class="ops-code">@item.ItemCode</span>
+                                        <td class="nmb-title">
+                                                <span class="ops-code">@item.ItemCode</span>
                                             @if (!string.IsNullOrWhiteSpace(item.ItemDescription) && item.ItemDescription != item.ItemCode)
                                             {
                                                 <div class="ops-sub">@item.ItemDescription</div>
@@ -698,9 +718,9 @@
                                         </td>
                                         @for (var i = 0; i < columns.Count; i++)
                                         {
-                                            <td class="ops-num ops-msr-cell" style="@CellWash(values[i], rowMax)">@Measure(values[i])</td>
+                                            <td class="ops-num ops-msr-cell nmb-kv" data-label="@columns[i].Label" style="@CellWash(values[i], rowMax)">@Measure(values[i])</td>
                                         }
-                                        <td class="ops-num ops-dsa-strong">@Measure(values.Sum())</td>
+                                        <td class="ops-num ops-dsa-strong nmb-figure">@Measure(values.Sum())</td>
                                     </tr>
                                 }
                             </tbody>
@@ -729,7 +749,7 @@
                 else
                 {
                     <div class="ops-scroll">
-                        <table class="ops-table ops-dsa-table">
+                        <table class="ops-table ops-dsa-table nmb-list nmb-figures">
                             <thead>
                                 <tr>
                                     <th>Item</th>
@@ -754,14 +774,14 @@
                                         title="Take @item.ItemCode apart"
                                         @onclick="() => OpenItemAsync(item.ItemCode)"
                                         @onkeydown="@(async e => { if (IsActivate(e)) await OpenItemAsync(item.ItemCode); })">
-                                        <td>
+                                        <td class="nmb-title">
                                             <span class="ops-code">@item.ItemCode</span>
                                             @if (!string.IsNullOrWhiteSpace(item.ItemDescription) && item.ItemDescription != item.ItemCode)
                                             {
                                                 <div class="ops-sub">@item.ItemDescription</div>
                                             }
                                         </td>
-                                        <td class="ops-num">
+                                        <td class="ops-num nmb-kv" data-label="Qty">
                                             @Qty(item.Quantity)
                                             @if (item.Quantity != 0 || item.PreviousQuantity != 0)
                                             {
@@ -772,16 +792,16 @@
                                                 <div class="ops-sub ops-msr-credited" title="@($"{Qty(item.QuantityAfterCredits)} after credits")">&minus; @Qty(item.CreditedQuantity) credited</div>
                                             }
                                         </td>
-                                        <td class="ops-num">
+                                        <td class="ops-num nmb-kv" data-label="Avg price">
                                             @UnitPrice(item.AverageUnitPrice)
                                             @if (item.PriceChangePercent is not null && item.PriceChangePercent != 0)
                                             {
                                                 <div class="ops-sub" title="@($"was {UnitPrice(item.PreviousAverageUnitPrice)}")"><span class="ops-msr-change @priceChange.Family"><i class="ph @priceChange.Icon" aria-hidden="true"></i>@priceChange.Text</span></div>
                                             }
                                         </td>
-                                        <td class="ops-num">@(item.UnitsPerSale == 0 ? "—" : item.UnitsPerSale.ToString("#,##0.##"))</td>
-                                        <td class="ops-num">@Amount(item.DiscountAmount)</td>
-                                        <td class="ops-num">
+                                        <td class="ops-num nmb-kv" data-label="Per sale">@(item.UnitsPerSale == 0 ? "—" : item.UnitsPerSale.ToString("#,##0.##"))</td>
+                                        <td class="ops-num nmb-kv" data-label="Discount">@Amount(item.DiscountAmount)</td>
+                                        <td class="ops-num nmb-figure">
                                             @Amount(item.NetAmount)
                                             @if (item.CreditedNetAmount > 0)
                                             {
@@ -793,12 +813,12 @@
                                                 </span>
                                             </span>
                                         </td>
-                                        <td class="ops-num">@Amount(item.PreviousNetAmount)</td>
-                                        <td class="ops-num">
+                                        <td class="ops-num nmb-kv" data-label="Previous">@Amount(item.PreviousNetAmount)</td>
+                                        <td class="ops-num nmb-kv" data-label="Change">
                                             <span class="ops-msr-change @itemChange.Family"><i class="ph @itemChange.Icon" aria-hidden="true"></i>@itemChange.Text</span>
                                         </td>
-                                        <td class="ops-num">@OptionalAmount(item.GrossProfit)</td>
-                                        <td class="ops-num"><span class="ops-msr-margin @MarginFamily(item.MarginPercent)">@Pct(item.MarginPercent)</span></td>
+                                        <td class="ops-num nmb-kv" data-label="Gross profit">@OptionalAmount(item.GrossProfit)</td>
+                                        <td class="ops-num nmb-kv" data-label="Margin"><span class="ops-msr-margin @MarginFamily(item.MarginPercent)">@Pct(item.MarginPercent)</span></td>
                                     </tr>
                                 }
                             </tbody>
@@ -830,7 +850,7 @@
 @if (drillItemCode is not null)
 {
     <div class="ops-msr-overlay" @onclick="CloseItem">
-        <aside class="ops ops-ds ops-dsa ops-msr ops-msr-drawer" role="dialog" aria-modal="true" aria-labelledby="msr-drill-title" @onclick:stopPropagation="true">
+        <aside class="ops ops-ds ops-dsa ops-msr ops-msr-drawer nmb-page" role="dialog" aria-modal="true" aria-labelledby="msr-drill-title" @onclick:stopPropagation="true">
             <div class="ops-msr-drawer-head">
                 <div>
                     <span class="ops-kicker">Item analysis · @(result is null ? "" : $"{result.FromDate:dd MMM} – {result.ToDate:dd MMM yyyy}")</span>
@@ -919,7 +939,7 @@
                     <div class="ops-ds-card-head ops-msr-wrap">
                         <i class="ph ph-storefront" aria-hidden="true"></i>
                         <span class="ops-ds-card-label" id="msr-drill-where">Where it sold</span>
-                        <div class="ops-ds-seg ops-dsa-seg-end" role="group" aria-label="Break the item down by">
+                        <div class="ops-ds-seg ops-dsa-seg-end nmb-chips" role="group" aria-label="Break the item down by">
                             @foreach (var option in DrillOptions)
                             {
                                 <button type="button" class="ops-ds-seg-opt @(drillBreakdown == option.Key ? "is-on" : "")"
@@ -939,7 +959,7 @@
                     else
                     {
                         <div class="ops-scroll">
-                            <table class="ops-table ops-dsa-table">
+                            <table class="ops-table ops-dsa-table nmb-list nmb-figures">
                                 <thead>
                                     <tr>
                                         <th>@DrillOptions.First(o => o.Key == drillBreakdown).Label</th>
@@ -957,22 +977,22 @@
                                         var (label, hint) = DrillRowName(row);
                                         var rowChange = Change(row.ChangePercent);
                                         <tr class="@(row.NetAmount == 0 ? "ops-dsa-idle" : "")">
-                                            <td class="ops-name">
+                                            <td class="ops-name nmb-title">
                                                 @label
                                                 @if (!string.IsNullOrWhiteSpace(hint))
                                                 {
                                                     <div class="ops-sub">@hint</div>
                                                 }
                                             </td>
-                                            <td class="ops-num">
+                                            <td class="ops-num nmb-kv" data-label="Qty">
                                                 @Qty(row.Quantity)
                                                 @if (row.CreditedQuantity > 0)
                                                 {
                                                     <div class="ops-sub ops-msr-credited">&minus; @Qty(row.CreditedQuantity) credited</div>
                                                 }
                                             </td>
-                                            <td class="ops-num">@UnitPrice(row.AverageUnitPrice)</td>
-                                            <td class="ops-num">
+                                            <td class="ops-num nmb-kv" data-label="Avg price">@UnitPrice(row.AverageUnitPrice)</td>
+                                            <td class="ops-num nmb-figure">
                                                 @Amount(row.NetAmount)
                                                 @if (row.CreditedNetAmount > 0)
                                                 {
@@ -984,9 +1004,9 @@
                                                     </span>
                                                 </span>
                                             </td>
-                                            <td class="ops-num">@Amount(row.PreviousNetAmount)</td>
-                                            <td class="ops-num"><span class="ops-msr-change @rowChange.Family"><i class="ph @rowChange.Icon" aria-hidden="true"></i>@rowChange.Text</span></td>
-                                            <td class="ops-num"><span class="ops-msr-margin @MarginFamily(row.MarginPercent)">@Pct(row.MarginPercent)</span></td>
+                                            <td class="ops-num nmb-kv" data-label="Previous">@Amount(row.PreviousNetAmount)</td>
+                                            <td class="ops-num nmb-kv" data-label="Change"><span class="ops-msr-change @rowChange.Family"><i class="ph @rowChange.Icon" aria-hidden="true"></i>@rowChange.Text</span></td>
+                                            <td class="ops-num nmb-kv" data-label="Margin"><span class="ops-msr-margin @MarginFamily(row.MarginPercent)">@Pct(row.MarginPercent)</span></td>
                                         </tr>
                                     }
                                 </tbody>
@@ -1008,7 +1028,7 @@
                         var busiest = item.ByDay.Count == 0 ? 0m : item.ByDay.Max(d => Math.Max(d.Quantity, d.ComparedQuantity));
                     }
                     <div class="ops-scroll">
-                        <table class="ops-table ops-dsa-table">
+                        <table class="ops-table ops-dsa-table nmb-list nmb-figures">
                             <thead>
                                 <tr>
                                     <th>Day</th>
@@ -1022,11 +1042,11 @@
                                 @foreach (var day in item.ByDay)
                                 {
                                     <tr class="@(day.Quantity == 0 && day.ComparedQuantity == 0 ? "ops-dsa-idle" : "")">
-                                        <td class="ops-dsa-when">@day.Date.ToString("ddd dd MMM")</td>
-                                        <td class="ops-num ops-dsa-strong">@Qty(day.Quantity)</td>
+                                        <td class="ops-dsa-when nmb-title">@day.Date.ToString("ddd dd MMM")</td>
+                                        <td class="ops-num ops-dsa-strong nmb-figure">@Qty(day.Quantity)</td>
                                         <td class="ops-dsa-when">@day.ComparedDate.ToString("ddd dd MMM")</td>
-                                        <td class="ops-num">@Qty(day.ComparedQuantity)</td>
-                                        <td class="ops-dsa-barcell">
+                                        <td class="ops-num nmb-kv" data-label="@day.ComparedDate.ToString("ddd dd MMM")">@Qty(day.ComparedQuantity)</td>
+                                        <td class="ops-dsa-barcell nmb-state">
                                             <span class="ops-msr-pair" title="@($"{day.Date:dd MMM} {Qty(day.Quantity)} · {day.ComparedDate:dd MMM} {Qty(day.ComparedQuantity)}")">
                                                 <span class="ops-msr-bar ops-dsa-t1" style="width:@Percent(day.Quantity, busiest)"></span>
                                                 <span class="ops-msr-bar ops-dsa-t2" style="width:@Percent(day.ComparedQuantity, busiest)"></span>

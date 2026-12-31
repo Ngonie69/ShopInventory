@@ -142,7 +142,7 @@ else if (FocusedPartner is { } partner)
             <span class="sla-panel-sub">revenue in @Currency, volume in litres, each net of credit notes · change against @BasisLabel</span>
         </div>
         <div class="sla-tablewrap">
-            <table class="sla-table slp-table">
+            <table class="sla-table slp-table nmb-list nmb-figures" style="--nmb-cols: @(Performance.Windows.Count == 2 ? 3 : 2)">
                 <thead>
                     <tr>
                         <th rowspan="2" class="slp-th-period">Period</th>
@@ -158,13 +158,13 @@ else if (FocusedPartner is { } partner)
                     @foreach (var period in periods)
                     {
                         <tr>
-                            <td class="slp-period">@period.Label</td>
+                            <td class="slp-period nmb-title">@period.Label</td>
                             @YearCells((period.Revenue, true, period.InWindow))
                             @YearCells((period.Volume, false, period.InWindow))
                         </tr>
                     }
                     <tr class="sla-total-row">
-                        <td>Window total</td>
+                        <td class="nmb-title">Window total</td>
                         @YearCells((figures.Select(year => year.Revenue).ToList(), true, null))
                         @YearCells((figures.Select(year => year.Volume).ToList(), false, null))
                     </tr>
@@ -203,7 +203,7 @@ else
         <div class="slp-partner-tools">@BasisPicker</div>
     </section>
 
-    <div class="sla-stats slp-stats">
+    <div class="sla-stats slp-stats nmb-stats">
         <article class="sla-stat">
             <span class="sla-stat-label">Net revenue · @Performance.Windows[0].Label</span>
             <span class="sla-stat-value"><span class="sla-stat-unit">@Currency</span> @Money(totals[0].Revenue)</span>
@@ -248,7 +248,7 @@ else
             </div>
         </div>
         <div class="sla-tablewrap">
-            <table class="sla-table slp-table">
+            <table class="sla-table slp-table nmb-list nmb-figures" style="--nmb-cols: @(Performance.Windows.Count == 2 ? 3 : 2)">
                 <thead>
                     <tr>
                         <th rowspan="2" class="sla-th-entity">Business partner</th>
@@ -272,7 +272,7 @@ else
                     {
                         var p = row;
                         <tr>
-                            <td>
+                            <td class="nmb-title">
                                 <span class="sla-entity">
                                     <span class="sla-entity-name">@p.Name</span>
                                     <span class="sla-entity-code">@p.Code</span>
@@ -288,20 +288,20 @@ else
                                 </span>
                             </td>
                             @YearCells((p.Years.Select(year => year.Volume).ToList(), false, null))
-                            <GrossProfitCells GrossProfit="@(p.Years[0].Traded ? p.Years[0].GrossProfit : null)" MarginPercent="p.Years[0].MarginPercent" NumClass="sla-num" />
-                            <td class="sla-num">
-                                <button type="button" class="slp-open" aria-label="Open @p.Name @p.Code" @onclick="@(() => Open(p.Code))">
+                            <GrossProfitCells GrossProfit="@(p.Years[0].Traded ? p.Years[0].GrossProfit : null)" MarginPercent="p.Years[0].MarginPercent" NumClass="sla-num" PhoneLabels="true" />
+                            <td class="sla-num slp-open-cell">
+                                <button type="button" class="slp-open nmb-cover" aria-label="Open @p.Name @p.Code" @onclick="@(() => Open(p.Code))">
                                     <i class="ph ph-caret-right" aria-hidden="true"></i>
                                 </button>
                             </td>
                         </tr>
                     }
                     <tr class="sla-total-row">
-                        <td>All @Performance.Partners.Count partners</td>
+                        <td class="nmb-title">All @Performance.Partners.Count partners</td>
                         @YearCells((totals.Select(year => year.Revenue).ToList(), true, null))
                         <td></td>
                         @YearCells((totals.Select(year => year.Volume).ToList(), false, null))
-                        <GrossProfitCells GrossProfit="totals[0].GrossProfit" MarginPercent="totals[0].MarginPercent" NumClass="sla-num" />
+                        <GrossProfitCells GrossProfit="totals[0].GrossProfit" MarginPercent="totals[0].MarginPercent" NumClass="sla-num" PhoneLabels="true" />
                         <td></td>
                     </tr>
                 </tbody>
@@ -492,19 +492,24 @@ else
         for (var year = values.Count - 1; year >= 0; year--)
         {
             var value = values[year];
-            <td class="sla-num @(year == 0 ? "is-strong" : "") @(value < 0 ? "is-credit" : "") @(value == 0 ? "slp-zero" : "")">
+            // The block's own heading goes with the table's on a phone, so its first year says it.
+            var heading = year == values.Count - 1
+                ? $"{(args.IsMoney ? "Revenue" : "Litres")} {Performance.Windows[year].Label}"
+                : Performance.Windows[year].Label;
+            <td class="sla-num nmb-kv @(year == values.Count - 1 ? "slp-first" : "") @(year == 0 ? "is-strong" : "") @(value < 0 ? "is-credit" : "") @(value == 0 ? "slp-zero" : "")"
+                data-label="@heading">
                 @(value == 0 ? "—" : Money(value))
             </td>
         }
 
         if (values.Count > 1 && args.InWindow is { } inWindow && !(inWindow[0] && inWindow[basis]))
         {
-            <td class="sla-num"></td>
+            <td class="sla-num nmb-kv slp-nochange"></td>
         }
         else if (values.Count > 1)
         {
             var delta = DeltaOf(values[0], values[basis]);
-            <td class="sla-num"><span class="slp-delta @delta.Css">@delta.Text</span></td>
+            <td class="sla-num nmb-kv" data-label="vs @Performance.Windows[basis].Label"><span class="slp-delta @delta.Css">@delta.Text</span></td>
         }
     };
 

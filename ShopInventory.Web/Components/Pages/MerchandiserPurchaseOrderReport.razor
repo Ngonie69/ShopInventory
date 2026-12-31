@@ -234,24 +234,97 @@
     @@keyframes mporSlideInRight { from { transform: translateX(100%); } to { transform: translateX(0); } }
     @@media (max-width: 1180px) { .mpor-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @@media (max-width: 720px) { .mpor-page { padding: 1rem; } .mpor-filters { grid-template-columns: 1fr; } .mpor-detail-grid { grid-template-columns: 1fr; } .mpor-attachment-top { flex-direction: column; align-items: stretch; } .mpor-attachment-actions { justify-content: stretch; } .mpor-attachment-actions .btn { width: 100%; } .mpor-detail-drawer { width: 100%; } .mpor-drawer-body { padding: 1rem; } .mpor-drawer-footer { padding: 1rem; } .mpor-viewer-overlay { padding: .75rem; } .mpor-viewer-header { padding: .85rem 1rem; align-items: flex-start; } .mpor-viewer-container { width: 100%; max-height: calc(94vh - var(--kf-topbar-h, 74px)); } }
+
+    /* What app.css gives a page wrapper here, which it leaves nmb-page out of. */
+    @@media (min-width: 700px) and (max-width: 991.98px) { .mpor-page.nmb-page { padding: 1rem !important; } }
+    @@media (min-width: 700px) and (max-width: 767.98px) { .mpor-page.nmb-page { padding: 0.75rem !important; } }
+
+    /* A phone: the nmb- classes in nocturne-mobile.css lay the page out, and this is what
+       only it needs. */
+    @@media (max-width: 699.98px) {
+        .mpor-page.nmb-page { padding: 0; }
+        .mpor-page.nmb-page .mpor-header { margin: 0; }
+        .mpor-page.nmb-page .mpor-title h1 { font-size: 22px; font-weight: 600; }
+        .mpor-page.nmb-page .mpor-meta { margin: 6px 0 12px; }
+        .mpor-page.nmb-page .mpor-pill { padding: 0; background: none; color: var(--noct-mute-2); font-size: 13px; font-weight: 400; }
+        .mpor-page.nmb-page .mpor-stats { margin-bottom: 12px; }
+        .mpor-page.nmb-page .mpor-stat { border-radius: 10px; box-shadow: none; }
+        .mpor-page.nmb-page .mpor-stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
+        .mpor-page.nmb-page .mpor-stat-label { font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+        .mpor-page.nmb-page .mpor-stat-value { margin-top: 2px; font-size: 20px; font-weight: 600; }
+        .mpor-page.nmb-page .mpor-filters { border-radius: 0; }
+        .mpor-page.nmb-page .mpor-field label { font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+        .mpor-page.nmb-page .mpor-field input:not(.ndf-input) { height: 44px; padding: 0 12px; border-radius: 8px; font-size: 16px; }
+        .mpor-page.nmb-page .mpor-field small { display: none; }
+        .mpor-page.nmb-page :is(.mpor-summary-panel, .mpor-panel) { margin-bottom: 12px; border-radius: 10px; box-shadow: none; }
+        .mpor-page.nmb-page .mpor-panel-header { flex-wrap: wrap; gap: 0 12px; padding: 12px 14px; }
+        .mpor-page.nmb-page .mpor-panel-header h2 { font-size: 16px; font-weight: 600; }
+        .mpor-page.nmb-page .mpor-panel-header span { font-size: 13px; }
+        .mpor-page.nmb-page :is(.mpor-summary-wrap, .mpor-table-wrap) { overflow: visible; }
+        .mpor-page.nmb-page .nmb-list .mpor-doc { font-weight: inherit; }
+        .mpor-page.nmb-page .nmb-list .mpor-subtext { margin: 0; font-size: 12px; font-weight: 400; }
+        .mpor-page.nmb-page .nmb-title .mpor-subtext { font-size: 13px; }
+        /* The customer by name first, and its code under it. */
+        .mpor-page.nmb-page .mpor-table .nmb-title { display: flex !important; flex-direction: column-reverse; }
+        .mpor-page.nmb-page .mpor-table .nmb-title .mpor-subtext { color: inherit; font-size: 15px; font-weight: 600; }
+        .mpor-page.nmb-page .mpor-table .nmb-title .mpor-doc { color: var(--noct-mute-2); font-size: 13px; font-weight: 400; }
+        .mpor-page.nmb-page .mpor-order > * { display: inline; margin-right: 8px !important; font-size: 13px !important; }
+        .mpor-page.nmb-page .mpor-table.nmb-list > tbody > tr > td.mpor-action-cell { position: absolute; inset: 0; display: block; }
+        .mpor-page.nmb-page .mpor-badge { font-size: 12px; }
+        .mpor-page.nmb-page .mpor-action-cell > .nmb-cover { color: transparent; }
+        .mpor-page.nmb-page .mpor-pagination { flex-direction: column-reverse; padding: 12px 14px; background: none; }
+        .mpor-page.nmb-page .mpor-page-meta { font-size: 13px; }
+        /* The two that step. The page's number is said over them. */
+        .mpor-page.nmb-page .mud-pagination > li:not(:nth-child(2)):not(:nth-last-child(2)) { display: none; }
+        .mpor-page.nmb-page .mud-pagination { gap: 12px; }
+        .mpor-page.nmb-page .mud-pagination .mud-button-root { width: 72px; height: 44px; min-width: 72px; border: 1px solid var(--noct-field-edge); color: var(--noct-ink-2); }
+        .mpor-page.nmb-page .mud-pagination .mud-button-root:disabled { opacity: .45; }
+        html body .kf-container > .mpor-page.nmb-page { padding-bottom: 84px !important; }
+
+        .mpor-detail-drawer.nmb-overlay { width: 100%; box-shadow: none; animation: none; }
+        .mpor-detail-drawer .mpor-drawer-header { padding: 6px 6px 6px 16px; border-bottom: 1px solid var(--noct-divider); background: var(--noct-surface); color: var(--noct-ink); }
+        .mpor-detail-drawer .mpor-drawer-header h5 { color: inherit; font-size: 17px; }
+        .mpor-detail-drawer .mpor-drawer-header h5 > i { display: none; }
+        .mpor-detail-drawer .mpor-close-drawer { width: 44px; height: 44px; background: none; color: inherit; }
+        .mpor-detail-drawer .mpor-drawer-body { padding: 16px 16px 32px; }
+        .mpor-detail-drawer .mpor-detail { padding: 0; }
+        .mpor-detail-drawer .mpor-detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+        .mpor-detail-drawer .mpor-detail-card { min-width: 0; padding: 10px 12px; overflow-wrap: anywhere; }
+        .mpor-detail-drawer .mpor-detail-card label { font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+        .mpor-detail-drawer .mpor-section h3 { font-size: 16px; }
+        .mpor-detail-drawer .mpor-attachment-top { flex-direction: column; align-items: stretch; }
+        .mpor-detail-drawer .mpor-attachment-name { overflow-wrap: anywhere; }
+        .mpor-detail-drawer .mpor-attachment-actions .btn { flex: 1; min-height: 44px; font-size: 15px; }
+        .mpor-detail-drawer .mpor-doc { white-space: nowrap; }
+
+        .mpor-viewer-overlay { padding: 0; }
+        .mpor-viewer-overlay .mpor-viewer-container { width: 100%; height: 100%; max-height: none; border-radius: 0; }
+        .mpor-viewer-overlay .mpor-viewer-header { gap: 8px; padding: 8px 8px 8px 16px; }
+        .mpor-viewer-overlay .mpor-viewer-header > div { flex: none; flex-wrap: nowrap !important; }
+        .mpor-viewer-overlay .mpor-viewer-header .mud-button-root { min-width: 44px; height: 44px; }
+        .mpor-viewer-overlay .mpor-viewer-body { max-height: none; }
+        .mpor-viewer-overlay .mpor-viewer-pdf { height: 100%; }
+    }
 </style>
 
-<div class="mpor-page">
+<div class="mpor-page nmb-page">
     <div class="mpor-header">
         <div class="mpor-title">
             <h1>Merchandiser PO Report</h1>
-            <p>Track mobile sales orders created by merchandisers, see their SAP document linkage, and confirm exactly which orders carry uploaded external purchase orders.</p>
+            <p class="nmb-wide">Track mobile sales orders created by merchandisers, see their SAP document linkage, and confirm exactly which orders carry uploaded external purchase orders.</p>
         </div>
         <div class="mpor-actions">
-            <button class="btn btn-outline-secondary" @onclick="ExportToExcelAsync" disabled="@(isLoading || isExporting || reportResult.Orders.Count == 0)">Export Excel</button>
-            <button class="btn btn-dark" @onclick="ExportToPdfAsync" disabled="@(isLoading || isExporting || reportResult.Orders.Count == 0)">Export PDF</button>
-            <button class="btn btn-outline-secondary" @onclick="ReloadAsync" disabled="@(isLoading || isExporting)">Refresh</button>
+            <div class="nmb-actionbar">
+                <button class="btn btn-outline-secondary" @onclick="ExportToExcelAsync" disabled="@(isLoading || isExporting || reportResult.Orders.Count == 0)">Export Excel</button>
+                <button class="btn btn-dark nmb-cta" @onclick="ExportToPdfAsync" disabled="@(isLoading || isExporting || reportResult.Orders.Count == 0)">Export PDF</button>
+            </div>
+            <button class="btn btn-outline-secondary nmb-wide" @onclick="ReloadAsync" disabled="@(isLoading || isExporting)">Refresh</button>
         </div>
     </div>
 
     <div class="mpor-meta">
         <span class="mpor-pill">Generated @FormatCatDateTime(reportResult.GeneratedAtUtc)</span>
-        <span>Showing CAT timestamps for uploaded and created activity.</span>
+        <span class="nmb-wide">Showing CAT timestamps for uploaded and created activity.</span>
     </div>
 
     @if (!string.IsNullOrWhiteSpace(errorMessage))
@@ -259,7 +332,7 @@
         <div class="mpor-alert error">@errorMessage</div>
     }
 
-    <div class="mpor-stats">
+    <div class="mpor-stats nmb-stats">
         <div class="mpor-stat"><div class="mpor-stat-label">Merchandisers</div><div class="mpor-stat-value">@reportResult.TotalMerchandisers</div></div>
         <div class="mpor-stat"><div class="mpor-stat-label">Orders</div><div class="mpor-stat-value">@reportResult.TotalOrders</div></div>
         <div class="mpor-stat"><div class="mpor-stat-label">With PO</div><div class="mpor-stat-value">@reportResult.OrdersWithAttachments</div></div>
@@ -267,38 +340,49 @@
         <div class="mpor-stat"><div class="mpor-stat-label">Synced to SAP</div><div class="mpor-stat-value">@reportResult.SyncedOrders</div></div>
     </div>
 
-    <div class="mpor-filters">
-        <div class="mpor-field">
-            <label>Search</label>
-            <input type="text" @bind="searchTerm" @bind:event="oninput" placeholder="Order, customer, merchandiser, or SAP doc" />
-            <small>Matches order number, customer reference, customer, merchandiser, and SAP document numbers.</small>
-        </div>
-        <div class="mpor-field">
-            <label>Merchandiser</label>
-            <NocturneSelect Class="nsel-block" Options="MerchandiserFilterOptions"
-                            @bind-Value="selectedMerchandiserValue" Caption="Filter by merchandiser"
-                            AriaLabel="Filter by merchandiser" Placeholder="All merchandisers" />
-            <small>Use the report summary to narrow down to one merchandiser.</small>
-        </div>
-        <div class="mpor-field">
-            <label>Attachment Status</label>
-            <NocturneSelect TValue="string" Class="nsel-block" Options="AttachmentFilterOptions"
-                            @bind-Value="attachmentFilter" Caption="Filter by attachment status"
-                            AriaLabel="Filter by attachment status" />
-        </div>
-        <div class="mpor-field">
-            <label for="mpor-f-from">From Date</label>
-            <NocturneDateField Id="mpor-f-from" @bind-Date="fromDate" />
-        </div>
-        <div class="mpor-field">
-            <label for="mpor-f-to">To Date</label>
-            <NocturneDateField Id="mpor-f-to" @bind-Date="toDate" />
-        </div>
-        <div class="mpor-filter-actions">
-            <button class="btn btn-dark" @onclick="ApplyFiltersAsync" disabled="@(isLoading || isExporting)">Apply Filters</button>
-            <button class="btn btn-outline-secondary" @onclick="ClearFiltersAsync" disabled="@(isLoading || isExporting)">Clear</button>
-        </div>
-    </div>
+    <NocturneFilterSheet Title="Period and filters" ApplyText="Show orders" @bind-Open="filterSheetOpen"
+                         ActiveCount="FiltersSet" Busy="isLoading" OnApply="ApplyFiltersAsync" OnClear="ClearFiltersAsync">
+        <Lead>
+            <button type="button" class="vrb-open" aria-haspopup="dialog" @onclick="() => filterSheetOpen = true">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14v14H5zM5 10h14M9 3.5V7M15 3.5V7"></path></svg>
+                <span class="visually-hidden">Period: </span>@PeriodShown
+            </button>
+        </Lead>
+        <ChildContent>
+            <div class="mpor-filters">
+                <div class="mpor-field">
+                    <label>Search</label>
+                    <input type="text" @bind="searchTerm" @bind:event="oninput" placeholder="Order, customer, merchandiser, or SAP doc" />
+                    <small>Matches order number, customer reference, customer, merchandiser, and SAP document numbers.</small>
+                </div>
+                <div class="mpor-field">
+                    <label>Merchandiser</label>
+                    <NocturneSelect Class="nsel-block" Options="MerchandiserFilterOptions"
+                                    @bind-Value="selectedMerchandiserValue" Caption="Filter by merchandiser"
+                                    AriaLabel="Filter by merchandiser" Placeholder="All merchandisers" />
+                    <small>Use the report summary to narrow down to one merchandiser.</small>
+                </div>
+                <div class="mpor-field">
+                    <label>Attachment Status</label>
+                    <NocturneSelect TValue="string" Class="nsel-block" Options="AttachmentFilterOptions"
+                                    @bind-Value="attachmentFilter" Caption="Filter by attachment status"
+                                    AriaLabel="Filter by attachment status" />
+                </div>
+                <div class="mpor-field nmb-half">
+                    <label for="mpor-f-from">From Date</label>
+                    <NocturneDateField Id="mpor-f-from" @bind-Date="fromDate" />
+                </div>
+                <div class="mpor-field nmb-half">
+                    <label for="mpor-f-to">To Date</label>
+                    <NocturneDateField Id="mpor-f-to" @bind-Date="toDate" />
+                </div>
+                <div class="mpor-filter-actions nmb-wide">
+                    <button class="btn btn-dark" @onclick="ApplyFiltersAsync" disabled="@(isLoading || isExporting)">Apply Filters</button>
+                    <button class="btn btn-outline-secondary" @onclick="ClearFiltersAsync" disabled="@(isLoading || isExporting)">Clear</button>
+                </div>
+            </div>
+        </ChildContent>
+    </NocturneFilterSheet>
 
     <section class="mpor-summary-panel">
         <div class="mpor-panel-header">
@@ -312,7 +396,7 @@
         else
         {
             <div class="mpor-summary-wrap">
-                <table class="mpor-summary-table">
+                <table class="mpor-summary-table nmb-list nmb-figures">
                     <thead>
                         <tr>
                             <th>Merchandiser</th>
@@ -328,13 +412,13 @@
                         @foreach (var merchandiser in reportResult.Merchandisers)
                         {
                             <tr>
-                                <td><span class="mpor-doc">@merchandiser.FullName</span><span class="mpor-subtext">@merchandiser.Username</span></td>
-                                <td>@merchandiser.OrderCount</td>
-                                <td>@merchandiser.OrdersWithAttachments</td>
-                                <td>@merchandiser.AttachmentCount</td>
-                                <td>@merchandiser.SyncedOrders</td>
-                                <td>@merchandiser.TotalOrderValue.ToString("N2")</td>
-                                <td>@FormatCatDateTime(merchandiser.LatestOrderCreatedAtUtc)</td>
+                                <td class="nmb-title"><span class="mpor-doc">@merchandiser.FullName</span><span class="mpor-subtext">@merchandiser.Username</span></td>
+                                <td class="nmb-kv" data-label="Orders">@merchandiser.OrderCount</td>
+                                <td class="nmb-kv" data-label="With PO">@merchandiser.OrdersWithAttachments</td>
+                                <td class="nmb-kv" data-label="Attachments">@merchandiser.AttachmentCount</td>
+                                <td class="nmb-kv" data-label="Synced">@merchandiser.SyncedOrders</td>
+                                <td class="nmb-figure">@merchandiser.TotalOrderValue.ToString("N2")</td>
+                                <td class="nmb-kv" data-label="Latest Activity">@FormatCatDateTime(merchandiser.LatestOrderCreatedAtUtc)</td>
                             </tr>
                         }
                     </tbody>
@@ -361,7 +445,7 @@
             else
             {
                 <div class="mpor-table-wrap">
-                    <table class="mpor-table">
+                    <table class="mpor-table nmb-list nmb-figures nmb-pairs">
                         <thead>
                             <tr>
                                 <th>Order</th>
@@ -378,37 +462,37 @@
                             @foreach (var order in PagedOrders)
                             {
                                 <tr class="mpor-row">
-                                    <td>
+                                    <td class="nmb-ref mpor-order">
                                         <span class="mpor-doc">@order.OrderNumber</span>
                                         <span class="mpor-subtext">Ref @order.AttachmentReference</span>
                                         <span class="mpor-subtext">@order.StatusLabel</span>
                                     </td>
-                                    <td>
+                                    <td class="nmb-kv" data-label="Merchandiser">
                                         <span class="mpor-doc">@order.MerchandiserFullName</span>
                                         <span class="mpor-subtext">@order.MerchandiserUsername</span>
                                     </td>
-                                    <td>
+                                    <td class="nmb-title">
                                         <span class="mpor-doc">@order.CardCode</span>
                                         <span class="mpor-subtext">@order.CardName</span>
                                     </td>
-                                    <td>
+                                    <td class="nmb-kv" data-label="SAP">
                                         <span class="mpor-doc">@(order.SapDocNum?.ToString() ?? "Pending")</span>
                                         <span class="mpor-subtext">DocEntry @(order.SapDocEntry?.ToString() ?? "Not synced")</span>
                                     </td>
-                                    <td>
+                                    <td class="nmb-kv" data-label="Created">
                                         <span>@FormatCatDateTime(order.CreatedAtUtc)</span>
                                         <span class="mpor-subtext">Order @FormatCatDate(order.OrderDateUtc)</span>
                                     </td>
-                                    <td>
+                                    <td class="nmb-figure">
                                         <span class="mpor-doc">@FormatMoney(order.Currency, order.DocTotal)</span>
                                         <span class="mpor-subtext">@order.ItemCount item lines</span>
                                     </td>
-                                    <td>
+                                    <td class="nmb-kv" data-label="PO">
                                         <span class="mpor-badge @(order.HasAttachments ? "with-po" : "no-po")">@(order.HasAttachments ? $"{order.AttachmentCount} file(s)" : "No PO")</span>
                                     </td>
                                     <td class="mpor-action-cell">
-                                        <button type="button" class="btn btn-sm btn-outline-primary" @onclick="() => OpenOrderDetails(order)">
-                                            View
+                                        <button type="button" class="btn btn-sm btn-outline-primary nmb-cover" @onclick="() => OpenOrderDetails(order)">
+                                            View<span class="visually-hidden"> order @order.OrderNumber</span>
                                         </button>
                                     </td>
                                 </tr>
@@ -439,7 +523,7 @@
 @if (selectedOrder is not null)
 {
     <div class="mpor-modal-backdrop" @onclick="CloseSelectedOrderAsync"></div>
-    <div class="mpor-detail-drawer">
+    <div class="mpor-detail-drawer nmb-overlay">
         <div class="mpor-drawer-header">
             <h5><i class="bi bi-receipt-cutoff me-2"></i>Order: @selectedOrder.OrderNumber</h5>
             <MudIconButton Icon="@Icons.Material.Filled.Close" Class="mpor-close-drawer" OnClick="CloseSelectedOrderAsync" />
@@ -522,7 +606,7 @@
                 </div>
             </div>
         </div>
-        <div class="mpor-drawer-footer">
+        <div class="mpor-drawer-footer nmb-wide">
             <button type="button" class="btn btn-outline-secondary" @onclick="CloseSelectedOrderAsync">Close</button>
         </div>
     </div>

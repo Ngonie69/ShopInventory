@@ -42,9 +42,9 @@
    across customers, so their one partner binds as :cardCode and SAP never
    returns anybody else's orders to this circuit in the first place. *@
 
-<div class="ofx">
+<div class="ofx nmb-page">
 
-    <header class="ofx-head">
+    <header class="ofx-head nmb-head">
         <div class="ofx-shell">
             <div class="ofx-titles">
                 <span class="ofx-kicker">Sales operations</span>
@@ -52,7 +52,7 @@
                     <i class="ph ph-scales" aria-hidden="true"></i>
                     <h1 class="ofx-title">Sales order vs invoice</h1>
                 </div>
-                <p class="ofx-sub">@Standfirst</p>
+                <p class="ofx-sub nmb-wide">@Standfirst</p>
             </div>
             <div class="ofx-head-actions">
                 @if (scoped is not null)
@@ -66,16 +66,22 @@
                         @scoped.TotalOrders.ToString("N0") orders
                     </span>
                 }
-                <button type="button" class="ofx-btn ofx-btn-secondary" @onclick="ExportToExcelAsync"
-                        disabled="@(isLoading || isExporting || scoped is null)">
-                    <i class="ph ph-file-xls" aria-hidden="true"></i>@(isExporting ? "Exporting…" : "Export Excel")
-                </button>
+                <div class="nmb-actionbar">
+                    @* The filters are in a sheet on a phone, and so is their own button to load. *@
+                    <button type="button" class="ofx-btn ofx-btn-secondary @(hasLoaded ? null : "nmb-cta") nmb-only" @onclick="LoadFromBarAsync" disabled="@isLoading">
+                        @(isLoading ? "Loading…" : hasLoaded ? "Refresh" : CanLoad ? PrimaryActionLabel : "Choose the dates")
+                    </button>
+                    <button type="button" class="ofx-btn ofx-btn-secondary nmb-cta @(scoped is null ? "nmb-wide" : null)" @onclick="ExportToExcelAsync"
+                            disabled="@(isLoading || isExporting || scoped is null)">
+                        <i class="ph ph-file-xls" aria-hidden="true"></i>@(isExporting ? "Exporting…" : "Export Excel")
+                    </button>
+                </div>
             </div>
         </div>
         <div class="ofx-rule"></div>
     </header>
 
-    <div class="ofx-body">
+    <div class="ofx-body nmb-body">
 
         @if (!string.IsNullOrWhiteSpace(errorMessage))
         {
@@ -85,83 +91,94 @@
             </div>
         }
 
-        <section class="ofx-filters">
-            @* The group is a criterion in its own right, not only a way of finding one partner:
-               chosen alone it means the whole group, which is the reading SAP's selection has. *@
-            <div class="ofx-field ofx-field-group">
-                <label for="ofx-f-group">Partner group</label>
-                <NocturneSelect TValue="string" Id="ofx-f-group" Class="nsel-block" Options="groupSelectOptions"
-                                Value="selectedGroup" ValueChanged="@(code => OnGroupChanged(code))"
-                                Disabled="@(isLoading || isLoadingCustomers)"
-                                Caption="Narrow to one SAP business partner group"
-                                AriaLabel="Business partner group" />
-            </div>
-            @* Not a <label>: the picker carries a menu with its own search and range inputs, and a
-               label would forward stray clicks on any of them back to the control. *@
-            <div class="ofx-field ofx-field-partners">
-                <span class="ofx-field-label">
-                    @(requiresCustomer ? "Customer" : "Business partners")
-                    @if (requiresCustomer)
-                    {
-                        <span class="ofx-req" aria-hidden="true">*</span>
-                    }
-                    else
-                    {
-                        <span class="ofx-field-hint">optional</span>
-                    }
-                </span>
-                <OrderFulfillmentPartnerPicker Options="availablePartners"
-                                               Selected="selectedPartners"
-                                               SelectedChanged="OnPartnersChanged"
-                                               SingleSelect="requiresCustomer"
-                                               HasGroup="@(selectedGroup.Length > 0)"
-                                               Placeholder="@PartnerPlaceholder"
-                                               EmptyText="@(isLoadingCustomers ? "Loading customers…" : "No customers cached")"
-                                               AriaLabel="@(requiresCustomer ? "Customer" : "Business partners")"
-                                               Invalid="customerError"
-                                               Disabled="@(isLoading || isLoadingCustomers)" />
-            </div>
-            @* The labels stay siblings rather than wrappers: NocturneDateField carries a calendar
-               button and a popup, and a label around them would swallow their clicks. The Id lands
-               on the field's text input, so `for` still focuses it. *@
-            <div class="ofx-field" style="width:150px">
+        <NocturneFilterSheet Title="Period and filters" ApplyText="@(hasLoaded ? "Show orders" : "Load report")" @bind-Open="filterSheetOpen"
+                             ActiveCount="FiltersSet" Busy="isLoading" OnApply="ApplyFiltersAsync" OnClear="ResetFiltersAsync">
+            <Lead>
+                <button type="button" class="vrb-open" aria-haspopup="dialog" @onclick="() => filterSheetOpen = true">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14v14H5zM5 10h14M9 3.5V7M15 3.5V7"></path></svg>
+                    <span class="visually-hidden">Period: </span>@PeriodShown
+                </button>
+            </Lead>
+            <ChildContent>
+                <section class="ofx-filters">
+                    @* The group is a criterion in its own right, not only a way of finding one partner:
+                       chosen alone it means the whole group, which is the reading SAP's selection has. *@
+                    <div class="ofx-field ofx-field-group">
+                        <label for="ofx-f-group">Partner group</label>
+                        <NocturneSelect TValue="string" Id="ofx-f-group" Class="nsel-block" Options="groupSelectOptions"
+                                        Value="selectedGroup" ValueChanged="@(code => OnGroupChanged(code))"
+                                        Disabled="@(isLoading || isLoadingCustomers)"
+                                        Caption="Narrow to one SAP business partner group"
+                                        AriaLabel="Business partner group" />
+                    </div>
+                    @* Not a <label>: the picker carries a menu with its own search and range inputs, and a
+                       label would forward stray clicks on any of them back to the control. *@
+                    <div class="ofx-field ofx-field-partners">
+                        <span class="ofx-field-label">
+                            @(requiresCustomer ? "Customer" : "Business partners")
+                            @if (requiresCustomer)
+                            {
+                                <span class="ofx-req" aria-hidden="true">*</span>
+                            }
+                            else
+                            {
+                                <span class="ofx-field-hint">optional</span>
+                            }
+                        </span>
+                        <OrderFulfillmentPartnerPicker Options="availablePartners"
+                                                       Selected="selectedPartners"
+                                                       SelectedChanged="OnPartnersChanged"
+                                                       SingleSelect="requiresCustomer"
+                                                       HasGroup="@(selectedGroup.Length > 0)"
+                                                       Placeholder="@PartnerPlaceholder"
+                                                       EmptyText="@(isLoadingCustomers ? "Loading customers…" : "No customers cached")"
+                                                       AriaLabel="@(requiresCustomer ? "Customer" : "Business partners")"
+                                                       Invalid="customerError"
+                                                       Disabled="@(isLoading || isLoadingCustomers)" />
+                    </div>
+                    @* The labels stay siblings rather than wrappers: NocturneDateField carries a calendar
+                       button and a popup, and a label around them would swallow their clicks. The Id lands
+                       on the field's text input, so `for` still focuses it. *@
+                    <div class="ofx-field nmb-half" style="width:150px">
                 <label for="ofx-f-from">From</label>
-                <NocturneDateField Id="ofx-f-from" @bind-Date="fromDate" @bind-Date:after="OnDateRangeChanged"
-                                   AriaLabel="From date" Disabled="isLoading" />
-            </div>
-            <div class="ofx-field" style="width:150px">
+                        <NocturneDateField Id="ofx-f-from" @bind-Date="fromDate" @bind-Date:after="OnDateRangeChanged"
+                                           AriaLabel="From date" Disabled="isLoading" />
+                    </div>
+                    <div class="ofx-field nmb-half" style="width:150px">
                 <label for="ofx-f-to">To</label>
-                <NocturneDateField Id="ofx-f-to" @bind-Date="toDate" @bind-Date:after="OnDateRangeChanged"
-                                   AriaLabel="To date" Disabled="isLoading" />
-            </div>
-            <div class="ofx-field" style="width:170px">
-                <label for="ofx-f-range">Quick range</label>
-                <NocturneSelect TValue="int" Id="ofx-f-range" Class="nsel-block" Options="QuickRangeOptions"
-                                Value="quickRangeDays" ValueChanged="@(days => OnQuickRangeChanged(days))"
-                                Disabled="isLoading" Caption="Quick range" AriaLabel="Quick range" />
-            </div>
-            <div class="ofx-field" style="width:260px">
-                <label for="ofx-f-search">Search</label>
-                <input id="ofx-f-search" class="ofx-input" type="search" placeholder="Order, customer, item, warehouse"
-                       @bind="searchText" @bind:event="oninput" disabled="@isLoading" />
-            </div>
-            <div class="ofx-field" style="width:150px">
-                <label for="ofx-f-status">Line status</label>
-                <NocturneSelect Id="ofx-f-status" Class="nsel-block" TValue="string"
-                                Options="LineStatusFilterOptions" @bind-Value="lineStatusFilter"
-                                Disabled="isLoading" Caption="Filter by line status"
-                                AriaLabel="Filter by line status" />
-            </div>
-            <div class="ofx-filter-actions">
-                <button type="button" class="ofx-btn ofx-btn-ghost" @onclick="ResetFiltersAsync" disabled="@isLoading">
-                    Reset
-                </button>
-                <button type="button" class="ofx-btn ofx-btn-primary" @onclick="LoadReportAsync"
-                        disabled="@(isLoading || !CanLoad)">
-                    <i class="ph ph-arrow-clockwise" aria-hidden="true"></i>@(isLoading ? "Loading…" : PrimaryActionLabel)
-                </button>
-            </div>
-        </section>
+                        <NocturneDateField Id="ofx-f-to" @bind-Date="toDate" @bind-Date:after="OnDateRangeChanged"
+                                           AriaLabel="To date" Disabled="isLoading" />
+                    </div>
+                    <div class="ofx-field" style="width:170px">
+                        <label for="ofx-f-range">Quick range</label>
+                        <NocturneSelect TValue="int" Id="ofx-f-range" Class="nsel-block" Options="QuickRangeOptions"
+                                        Value="quickRangeDays" ValueChanged="@(days => OnQuickRangeChanged(days))"
+                                        Disabled="isLoading" Caption="Quick range" AriaLabel="Quick range" />
+                    </div>
+                    <div class="ofx-field" style="width:260px">
+                        <label for="ofx-f-search">Search</label>
+                        <input id="ofx-f-search" class="ofx-input" type="search" placeholder="Order, customer, item, warehouse"
+                               @bind="searchText" @bind:event="oninput" disabled="@isLoading" />
+                    </div>
+                    <div class="ofx-field" style="width:150px">
+                        <label for="ofx-f-status">Line status</label>
+                        <NocturneSelect Id="ofx-f-status" Class="nsel-block" TValue="string"
+                                        Options="LineStatusFilterOptions" @bind-Value="lineStatusFilter"
+                                        Disabled="isLoading" Caption="Filter by line status"
+                                        AriaLabel="Filter by line status" />
+                    </div>
+                    <div class="ofx-filter-actions nmb-wide">
+                        <button type="button" class="ofx-btn ofx-btn-ghost" @onclick="ResetFiltersAsync" disabled="@isLoading">
+                            Reset
+                        </button>
+                        <button type="button" class="ofx-btn ofx-btn-primary" @onclick="LoadReportAsync"
+                                disabled="@(isLoading || !CanLoad)">
+                            <i class="ph ph-arrow-clockwise" aria-hidden="true"></i>@(isLoading ? "Loading…" : PrimaryActionLabel)
+                        </button>
+                    </div>
+                </section>
+            </ChildContent>
+        </NocturneFilterSheet>
 
         @if (isLoading)
         {
@@ -208,7 +225,7 @@
         }
         else
         {
-            <section class="ofx-figures" aria-label="Report totals">
+            <section class="ofx-figures nmb-stats" aria-label="Report totals">
                 <div class="ofx-figure">
                     <span class="ofx-figure-mark" aria-hidden="true"><i class="ph ph-receipt"></i></span>
                     <div class="ofx-figure-text">
@@ -263,7 +280,7 @@
                 <div class="ofx-toolbar">
                     <div class="ofx-toolbar-titles">
                         <h2 class="ofx-toolbar-title">Orders &amp; item lines</h2>
-                        <p class="ofx-toolbar-sub">@filteredOrders.Count.ToString("N0") matching orders. Open one for its item lines, unit prices and pending values.</p>
+                        <p class="ofx-toolbar-sub">@filteredOrders.Count.ToString("N0") matching orders.<span class="nmb-wide"> Open one for its item lines, unit prices and pending values.</span></p>
                     </div>
                     @if (filteredOrders.Any())
                     {
@@ -368,7 +385,7 @@
                                 {
                                     <div class="ofx-group-body">
                                         <div class="ofx-tablewrap">
-                                            <table class="ofx-table">
+                                            <table class="ofx-table nmb-list nmb-figures">
                                                 <thead>
                                                     <tr>
                                                         <th>Item</th>
@@ -389,20 +406,20 @@
                                                     @foreach (var line in lines)
                                                     {
                                                         <tr>
-                                                            <td>
+                                                            <td class="nmb-title">
                                                                 <span class="ofx-item">
                                                                     <span class="ofx-item-name">@line.ItemDescription</span>
                                                                     <span class="ofx-item-code">@line.ItemCode</span>
                                                                 </span>
                                                             </td>
-                                                            <td class="ofx-whs">@line.WarehouseCode</td>
-                                                            <td>
+                                                            <td class="ofx-whs nmb-kv" data-label="Warehouse">@line.WarehouseCode</td>
+                                                            <td class="nmb-kv" data-label="Status">
                                                                 <span class="ofx-status">
                                                                     <span class="ofx-dot @GetLineDotClass(line.LineStatus)"></span>
                                                                     <span class="ofx-status-text">@line.LineStatus</span>
                                                                 </span>
                                                             </td>
-                                                            <td>
+                                                            <td class="nmb-kv" data-label="Invoices">
                                                                 @if (!string.IsNullOrWhiteSpace(line.InvoiceNumbers))
                                                                 {
                                                                     <span class="ofx-invoices">@line.InvoiceNumbers</span>
@@ -412,14 +429,14 @@
                                                                     <span class="ofx-none">&mdash;</span>
                                                                 }
                                                             </td>
-                                                            <td class="ofx-num ofx-money">@FormatMoney(line.UnitPrice, order.DocCurrency)</td>
-                                                            <td class="ofx-num">@line.QuantityOrdered.ToString("N2")</td>
-                                                            <td class="ofx-num">@line.QuantityDelivered.ToString("N2")</td>
-                                                            <td class="ofx-num ofx-pending @(line.QuantityPending > 0 ? null : "is-zero")">@line.QuantityPending.ToString("N2")</td>
-                                                            <td class="ofx-num">@LineFulfilmentPercent(line).ToString("N1")%</td>
-                                                            <td class="ofx-num ofx-money is-strong">@FormatMoney(line.LineTotal, order.DocCurrency)</td>
-                                                            <td class="ofx-num ofx-money is-strong">@FormatMoney(line.InvoicedValue, order.DocCurrency)</td>
-                                                            <td class="ofx-num ofx-money is-strong">@FormatMoney(CalculatePendingLineValue(line), order.DocCurrency)</td>
+                                                            <td class="ofx-num ofx-money nmb-kv" data-label="Unit price">@FormatMoney(line.UnitPrice, order.DocCurrency)</td>
+                                                            <td class="ofx-num nmb-kv" data-label="Ordered">@line.QuantityOrdered.ToString("N2")</td>
+                                                            <td class="ofx-num nmb-kv" data-label="Invoiced">@line.QuantityDelivered.ToString("N2")</td>
+                                                            <td class="ofx-num ofx-pending @(line.QuantityPending > 0 ? null : "is-zero") nmb-kv" data-label="Pending">@line.QuantityPending.ToString("N2")</td>
+                                                            <td class="ofx-num nmb-kv" data-label="Invoiced %">@LineFulfilmentPercent(line).ToString("N1")%</td>
+                                                            <td class="ofx-num ofx-money is-strong nmb-figure">@FormatMoney(line.LineTotal, order.DocCurrency)</td>
+                                                            <td class="ofx-num ofx-money is-strong nmb-kv" data-label="Invoiced value">@FormatMoney(line.InvoicedValue, order.DocCurrency)</td>
+                                                            <td class="ofx-num ofx-money is-strong nmb-kv" data-label="Pending value">@FormatMoney(CalculatePendingLineValue(line), order.DocCurrency)</td>
                                                         </tr>
                                                     }
                                                 </tbody>
@@ -539,6 +556,38 @@
 
     private string GroupName(string code) =>
         groupSelectOptions.FirstOrDefault(option => option.Value == code)?.Label ?? $"Group {code}";
+
+    /// <summary>The filters' sheet on a phone.</summary>
+    private bool filterSheetOpen;
+
+    /// <summary>What the phone's Filters button counts: everything set but the period, which has a button of its own.</summary>
+    private int FiltersSet =>
+        (selectedGroup.Length > 0 ? 1 : 0)
+        + (selectedPartners.Count > 0 ? 1 : 0)
+        + (searchText.Trim().Length > 0 ? 1 : 0)
+        + (lineStatusFilter != "All" ? 1 : 0);
+
+    private string PeriodShown => HasSelectedRange
+        ? VanReportPeriod.Describe(fromDate!.Value, toDate!.Value)
+        : "Choose the dates";
+
+    /// <summary>
+    /// The sheet's button. A search or a line status narrows what is already on the page, so it
+    /// reads SAP only where nothing is loaded for the period.
+    /// </summary>
+    private Task ApplyFiltersAsync() => hasLoaded ? Task.CompletedTask : LoadReportAsync();
+
+    /// <summary>The pinned button: loads what is chosen, or opens the sheet when nothing is.</summary>
+    private Task LoadFromBarAsync()
+    {
+        if (CanLoad)
+        {
+            return LoadReportAsync();
+        }
+
+        filterSheetOpen = true;
+        return Task.CompletedTask;
+    }
 
     private string Standfirst => requiresCustomer
         ? "Ordered, invoiced and pending quantities for one customer's orders over the selected period."

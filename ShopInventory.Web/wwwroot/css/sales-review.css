@@ -282,3 +282,169 @@
 .ops-dsr .ops-dsr-health-item.is-bad dd {
     color: var(--ops-fam-bad);
 }
+
+/* ── On a phone ─────────────────────────────────────────────────────────
+   The head, the fields' sheet, the figures and the lists come with
+   `.ops-sbd.nmb-page` in sales-breakdown.css. */
+.ops-dsr .ops-dsr-fields {
+    display: contents;
+}
+
+@media (max-width: 699.98px) {
+    .ops-dsr.nmb-page .ops-dsr-fields {
+        display: grid;
+        gap: 16px;
+    }
+
+    .ops-dsr.nmb-page .ops-dsr-fields > .ops-field {
+        width: 100%;
+    }
+
+    .ops-dsr.nmb-page .ops-dsr-fields .ops-ds-seg {
+        display: flex;
+        width: 100%;
+    }
+
+    /* Five periods, three to a row. */
+    .ops-dsr.nmb-page .ops-dsr-fields .ops-ds-seg:has(> :nth-child(5)) {
+        display: grid;
+        height: auto;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .ops-dsr.nmb-page .ops-dsr-fields .ops-ds-seg > :nth-child(n + 4) {
+        border-top: 1px solid var(--noct-divider);
+    }
+
+    .ops-dsr.nmb-page .ops-dsr-business {
+        width: 100%;
+        margin: 0;
+    }
+
+    .ops-dsr.nmb-page .ops-dsr-business > .ops-label {
+        display: none;
+    }
+
+    .ops-dsr.nmb-page .ops-dsr-business .ops-ds-seg-opt {
+        min-width: 0;
+    }
+
+    /* What is on screen: the period is on the button above, the rest is not. */
+    .ops-dsr.nmb-page .ops-sbd-scope.ops-sbd-scope {
+        display: flex;
+        margin: 0;
+        font-size: 13px;
+    }
+
+    .ops-dsr.nmb-page .ops-sbd-scope > i {
+        display: none;
+    }
+
+    .ops-dsr.nmb-page .ops-ds-card-head {
+        flex-wrap: wrap;
+        row-gap: 4px;
+    }
+
+    .ops-dsr.nmb-page .ops-ds-card-head > .ops-sbd-hint {
+        flex: 1 1 100%;
+        margin: 0;
+    }
+
+    .ops-dsr.nmb-page .ops-sbd-legend-key {
+        min-height: 0;
+    }
+
+    .ops-dsr.nmb-page .ops-dsr-finding {
+        padding: 12px 14px;
+    }
+
+    .ops-dsr.nmb-page .ops-dsr-sev {
+        font-size: 13px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .ops-dsr.nmb-page .ops-dsr-finding-title {
+        font-size: 15px;
+    }
+
+    .ops-dsr.nmb-page .ops-dsr-finding-body p {
+        font-size: 14px;
+    }
+
+    .ops-dsr.nmb-page .ops-dsr-hours {
+        gap: 3px;
+        height: 150px;
+    }
+
+    .ops-dsr.nmb-page :is(.ops-dsr-hour-label, .ops-dsr-tag, .ops-dsr-class) {
+        font-size: 12px;
+    }
+
+    .ops-dsr.nmb-page .nmb-list .ops-sbd-split .ops-sbd-track {
+        display: none;
+    }
+
+    .ops-dsr.nmb-page .nmb-list .ops-sbd-share {
+        display: block;
+        min-width: 0;
+        color: inherit;
+        font-size: 14px;
+        text-align: left;
+    }
+
+    /* Two prices, each with the shop that charges it under it. */
+    .ops-dsr.nmb-page .ops-dsr-prices.nmb-figures {
+        --nmb-cols: 2;
+    }
+
+    /* The hours card shares a row with the days' on a desktop. */
+    .ops-dsr.nmb-page .ops-ds-card {
+        width: auto;
+        max-width: none;
+    }
+
+    .ops-dsr.nmb-page .nmb-title > .ops-sub {
+        color: var(--ops-ink-2);
+        font-size: 14px;
+        font-weight: 500;
+    }
+
+    /* Each shop's name over its own row of hours, so the hours have the width. */
+    .ops-dsr.nmb-page .ops-dsr-grid {
+        min-width: 0;
+        gap: 2px;
+        grid-template-columns: repeat(var(--dsr-hours), minmax(21px, 1fr)) !important;
+        font-size: 12px;
+    }
+
+    .ops-dsr.nmb-page :is(.ops-dsr-grid-corner, .ops-dsr-grid-shop) {
+        grid-column: 1 / -1;
+        font-size: 13px;
+    }
+
+    .ops-dsr.nmb-page .ops-dsr-grid-shop {
+        margin-top: 6px;
+        white-space: normal;
+    }
+
+    .ops-dsr.nmb-page .ops-dsr-grid-hour {
+        font-size: 12px;
+    }
+
+    .ops-dsr.nmb-page .ops-dsr-grid-cell {
+        height: 30px;
+    }
+
+    .ops-dsr.nmb-page .ops-dsr-health {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .ops-dsr.nmb-page .ops-dsr-health-item dt {
+        font-size: 13px;
+    }
+
+    .ops-dsr.nmb-page .ops-sbd-pair > .ops-ds-card {
+        flex: 1 1 100%;
+    }
+}

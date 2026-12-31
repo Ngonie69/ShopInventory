@@ -9,7 +9,7 @@
 @* The product groups the month-on-month report follows: one card each on that page and one sheet each in its
    workbook. Laid out from the "Month on Month redesign" canvas. Shares month-on-month.css (`mom-`). *@
 
-<div class="mom">
+<div class="mom mom-groups nmb-page">
     <header class="mom-head">
         <div class="mom-title">
             <span class="mom-kicker">Shop &amp; vending sales · Set-up</span>
@@ -69,7 +69,14 @@
                 }
             </nav>
 
-            <section class="mom-card mom-editor" aria-label="Edit product group">
+            @* A page of its own over the list on a phone, once a group is picked. *@
+            <section class="mom-card mom-editor nmb-side @(draft is null ? null : "is-open")" aria-label="Edit product group">
+                <div class="nmb-side-head nmb-only">
+                    <span>@(draft?.Id is null ? "New group" : "Edit group")</span>
+                    <button type="button" aria-label="Back to the groups" @onclick="Cancel">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+                    </button>
+                </div>
                 @if (draft is null)
                 {
                     <div class="mom-empty is-inline">
@@ -164,19 +171,21 @@
                     </div>
 
                     <div class="mom-editor-actions">
-                        @if (draft.Id is not null)
-                        {
-                            <button type="button" class="mom-btn is-danger" @onclick="DeleteAsync" disabled="@saving">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M6 6l1 14h10l1-14"></path></svg>
-                                <span>@(confirmDelete ? "Click again to delete" : "Delete")</span>
+                        <div class="nmb-actionbar">
+                            @if (draft.Id is not null)
+                            {
+                                <button type="button" class="mom-btn is-danger" @onclick="DeleteAsync" disabled="@saving">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M6 6l1 14h10l1-14"></path></svg>
+                                    <span>@(confirmDelete ? "Click again to delete" : "Delete")</span>
+                                </button>
+                            }
+                            <span class="mom-grow nmb-wide"></span>
+                            <button type="button" class="mom-btn nmb-wide" @onclick="Cancel" disabled="@saving">Cancel</button>
+                            <button type="button" class="mom-btn is-primary nmb-cta" @onclick="SaveAsync" disabled="@saving">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg>
+                                <span>@(saving ? "Saving…" : "Save group")</span>
                             </button>
-                        }
-                        <span class="mom-grow"></span>
-                        <button type="button" class="mom-btn" @onclick="Cancel" disabled="@saving">Cancel</button>
-                        <button type="button" class="mom-btn is-primary" @onclick="SaveAsync" disabled="@saving">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg>
-                            <span>@(saving ? "Saving…" : "Save group")</span>
-                        </button>
+                        </div>
                     </div>
                 }
             </section>

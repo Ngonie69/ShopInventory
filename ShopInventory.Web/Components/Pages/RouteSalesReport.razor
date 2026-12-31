@@ -48,7 +48,7 @@
    every shop whose last purchase fell outside the dates under "never bought",
    so a 200-day lapse was reported as a shop that had never been converted. *@
 
-<div class="ops ops-rsr">
+<div class="ops ops-rsr nmb-page">
 
     <div class="ops-hero">
         <div class="ops-hero-text">
@@ -57,7 +57,7 @@
                 <span>&nbsp;/&nbsp;Reporting</span>
             </div>
             <h1>Route Sales Report</h1>
-            <p>
+            <p class="nmb-wide">
                 What each customer captured on the road has bought, which of them have gone quiet,
                 and what moves on a route. Van sales only — these customers are not SAP business
                 partners, so they appear in no other sales report.
@@ -67,43 +67,45 @@
             @* Two files, one button: the customer list that has always been here, and the detail workbook
                with the overview, the charts and every customer's items. A menu rather than two buttons so
                the hero keeps one export, the way every other report's does. *@
-            <div class="ops-rsr-export" @onkeydown="OnExportMenuKeyDown">
-                <button type="button" class="ops-btn ops-btn-ghost" @onclick="ToggleExportMenu"
-                        aria-haspopup="menu" aria-expanded="@(isExportMenuOpen ? "true" : "false")"
-                        aria-controls="rsr-export-menu"
-                        disabled="@(isExporting || summary is null)">
-                    @if (isExporting)
+            <div class="nmb-actionbar">
+                <div class="ops-rsr-export" @onkeydown="OnExportMenuKeyDown">
+                    <button type="button" class="ops-btn ops-btn-ghost nmb-cta" @onclick="ToggleExportMenu"
+                            aria-haspopup="menu" aria-expanded="@(isExportMenuOpen ? "true" : "false")"
+                            aria-controls="rsr-export-menu"
+                            disabled="@(isExporting || summary is null)">
+                        @if (isExporting)
+                        {
+                            <span class="ops-spin"></span>
+                            <span>Exporting&hellip;</span>
+                        }
+                        else
+                        {
+                            <i class="ph ph-file-xls" aria-hidden="true"></i>
+                            <span>Export</span>
+                            <i class="ph ph-caret-down" aria-hidden="true"></i>
+                        }
+                    </button>
+                    @if (isExportMenuOpen)
                     {
-                        <span class="ops-spin"></span>
-                        <span>Exporting&hellip;</span>
+                        <div class="ops-rsr-menu-scrim" @onclick="CloseExportMenu"></div>
+                        <div class="ops-rsr-menu" id="rsr-export-menu" role="menu" aria-label="Export">
+                            <button type="button" class="ops-rsr-menu-item" role="menuitem" @onclick="ExportToExcel">
+                                <i class="ph ph-table" aria-hidden="true"></i>
+                                <span>
+                                    <span class="ops-rsr-menu-name">Customer list</span>
+                                    <span class="ops-rsr-menu-sub">One sheet, one row per customer.</span>
+                                </span>
+                            </button>
+                            <button type="button" class="ops-rsr-menu-item is-featured" role="menuitem" @onclick="ExportDetailAsync">
+                                <i class="ph ph-stack" aria-hidden="true"></i>
+                                <span>
+                                    <span class="ops-rsr-menu-name">Detail workbook</span>
+                                    <span class="ops-rsr-menu-sub">Summary and top fives, charts, routes, customers, every customer's items, products and the dormant list.</span>
+                                </span>
+                            </button>
+                        </div>
                     }
-                    else
-                    {
-                        <i class="ph ph-file-xls" aria-hidden="true"></i>
-                        <span>Export</span>
-                        <i class="ph ph-caret-down" aria-hidden="true"></i>
-                    }
-                </button>
-                @if (isExportMenuOpen)
-                {
-                    <div class="ops-rsr-menu-scrim" @onclick="CloseExportMenu"></div>
-                    <div class="ops-rsr-menu" id="rsr-export-menu" role="menu" aria-label="Export">
-                        <button type="button" class="ops-rsr-menu-item" role="menuitem" @onclick="ExportToExcel">
-                            <i class="ph ph-table" aria-hidden="true"></i>
-                            <span>
-                                <span class="ops-rsr-menu-name">Customer list</span>
-                                <span class="ops-rsr-menu-sub">One sheet, one row per customer.</span>
-                            </span>
-                        </button>
-                        <button type="button" class="ops-rsr-menu-item is-featured" role="menuitem" @onclick="ExportDetailAsync">
-                            <i class="ph ph-stack" aria-hidden="true"></i>
-                            <span>
-                                <span class="ops-rsr-menu-name">Detail workbook</span>
-                                <span class="ops-rsr-menu-sub">Summary and top fives, charts, routes, customers, every customer's items, products and the dormant list.</span>
-                            </span>
-                        </button>
-                    </div>
-                }
+                </div>
             </div>
             <button type="button" class="ops-icon-btn" title="Refresh" aria-label="Refresh"
                     @onclick="LoadAsync" disabled="@isLoading">
@@ -122,9 +124,10 @@
     @* The period row every dated van report wears. The routes here are the vans' business partner
        accounts, the thing a route customer is assigned to, so they travel in the URL as "account"
        rather than as the route codes the other reports call "route". *@
-    <VanReportPeriodBar IdPrefix="rsr" @bind-From="fromDate" @bind-To="toDate" RecentDays="RecentDays"
+    <VanReportPeriodSheet IdPrefix="rsr" @bind-From="fromDate" @bind-To="toDate" RecentDays="RecentDays"
                         OnRun="LoadAsync" Loading="isLoading" ReadAtUtc="readAtUtc"
-                        ShownFrom="summary?.From" ShownTo="summary?.To">
+                        ShownFrom="summary?.From" ShownTo="summary?.To"
+                        ActiveCount="FiltersSet" OnReset="ResetFiltersAsync">
         <NocturneSelect Id="rsr-route" Class="nsel-block" Options="RouteFilterOptions"
                         Value="selectedRouteCode"
                         ValueChanged="@(code => OnRouteChangedAsync(code))"
@@ -135,7 +138,7 @@
                         ValueChanged="@(days => OnDormantChangedAsync(days))"
                         TValue="int" Caption="Dormancy threshold"
                         AriaLabel="Dormancy threshold" />
-    </VanReportPeriodBar>
+    </VanReportPeriodSheet>
 
     @if (isLoading)
     {
@@ -157,7 +160,7 @@
     }
     else if (summary is not null)
     {
-        <div class="ops-figures">
+        <div class="ops-figures nmb-stats">
             <div class="ops-figure ops-fam-neutral">
                 <div class="ops-figure-head"><span class="ops-figure-rule"></span>Customers</div>
                 <div class="ops-figure-num">@AllCustomers.Count.ToString("N0")</div>
@@ -183,7 +186,7 @@
             </div>
         </div>
 
-        <div class="ops-tabs">
+        <div class="ops-tabs nmb-chips">
             <button type="button" class="ops-tab @(activeView == View.Overview ? "is-on" : "")"
                     @onclick="() => ShowView(View.Overview)">
                 <i class="ph ph-squares-four" aria-hidden="true"></i>
@@ -378,7 +381,7 @@
                             @if (matches.Rows.Count > 0)
                             {
                                 <div class="ops-scroll">
-                                    <table class="ops-table">
+                                    <table class="ops-table nmb-list nmb-figures">
                                         <thead>
                                             <tr>
                                                 <th>Customer</th>
@@ -394,13 +397,13 @@
                                             @foreach (var customer in matches.Rows)
                                             {
                                                 <tr>
-                                                    <td>@RenderCustomerName(customer)</td>
-                                                    <td><span class="ops-code">@customer.Code</span></td>
-                                                    <td><span class="ops-code">@customer.AssignedBusinessPartnerCode</span></td>
-                                                    <td class="ops-mid">@RenderStanding(customer)</td>
-                                                    <td class="ops-mid">@customer.SaleCount</td>
-                                                    <td class="ops-num">@RenderMoney(customer.TotalsByCurrency)</td>
-                                                    <td>@RenderLastSale(customer)</td>
+                                                    <td class="nmb-title">@RenderCustomerName(customer)</td>
+                                                    <td class="nmb-kv" data-label="Code"><span class="ops-code">@customer.Code</span></td>
+                                                    <td class="nmb-kv" data-label="Route"><span class="ops-code">@customer.AssignedBusinessPartnerCode</span></td>
+                                                    <td class="ops-mid nmb-kv" data-label="Standing">@RenderStanding(customer)</td>
+                                                    <td class="ops-mid nmb-kv" data-label="Sales">@customer.SaleCount</td>
+                                                    <td class="ops-num nmb-figure">@RenderMoney(customer.TotalsByCurrency)</td>
+                                                    <td class="nmb-kv" data-label="Last sale">@RenderLastSale(customer)</td>
                                                 </tr>
                                             }
                                         </tbody>
@@ -411,7 +414,7 @@
                     }
 
                     <div class="ops-scroll">
-                        <table class="ops-table ops-rsr-board-table">
+                        <table class="ops-table ops-rsr-board-table nmb-list nmb-figures">
                             <thead>
                                 <tr>
                                     <th>Route</th>
@@ -434,7 +437,7 @@
                                     var isOpen = string.Equals(openRoute, routeCode, StringComparison.OrdinalIgnoreCase);
                                     var detailId = $"rsr-route-{routeCode}";
                                     <tr class="ops-rsr-route @(isOpen ? "is-open" : "")">
-                                        <td>
+                                        <td class="nmb-title">
                                             <button type="button" class="ops-rsr-route-btn" @onclick="() => ToggleRoute(routeCode)"
                                                     aria-expanded="@(isOpen ? "true" : "false")" aria-controls="@detailId">
                                                 <i class="ph ph-caret-right ops-rsr-caret" aria-hidden="true"></i>
@@ -444,20 +447,20 @@
                                                 </span>
                                             </button>
                                         </td>
-                                        <td class="ops-mid">@line.Route.CustomerCount.ToString("N0")</td>
-                                        <td class="ops-mid">@line.Route.SaleCount.ToString("N0")</td>
-                                        <td class="ops-mid @(line.Route.DormantCount > 0 ? "ops-rsr-warn" : "")">@line.Route.DormantCount.ToString("N0")</td>
-                                        <td class="ops-mid @(line.Route.NeverBoughtCount > 0 ? "ops-rsr-bad" : "")">@line.Route.NeverBoughtCount.ToString("N0")</td>
-                                        <td class="ops-num">
+                                        <td class="ops-mid nmb-kv" data-label="Customers">@line.Route.CustomerCount.ToString("N0")</td>
+                                        <td class="ops-mid nmb-kv" data-label="Sales">@line.Route.SaleCount.ToString("N0")</td>
+                                        <td class="ops-mid @(line.Route.DormantCount > 0 ? "ops-rsr-warn" : "") nmb-kv" data-label="Dormant">@line.Route.DormantCount.ToString("N0")</td>
+                                        <td class="ops-mid @(line.Route.NeverBoughtCount > 0 ? "ops-rsr-bad" : "") nmb-kv" data-label="Never bought">@line.Route.NeverBoughtCount.ToString("N0")</td>
+                                        <td class="ops-num nmb-figure">
                                             <span class="ops-rsr-valuebar">
                                                 <span class="ops-rsr-bar" aria-hidden="true"><span style="width: @Pct(line.Share)"></span></span>
-                                                <span class="ops-rsr-value">@(line.Totals is { } routeTotals ? routeTotals.Gross.ToString("N2") : "—")</span>
+                                                <span class="ops-rsr-value"><span class="ops-rsr-total-cur nmb-only">@ActiveCurrency</span>@(line.Totals is { } routeTotals ? routeTotals.Gross.ToString("N2") : "—")</span>
                                             </span>
                                         </td>
                                         @if (showGp)
                                         {
-                                            <td class="ops-num">@RenderGpValue(line.Totals)</td>
-                                            <td class="ops-num">@RenderMargin(line.Totals)</td>
+                                            <td class="ops-num nmb-kv" data-label="Gross profit">@RenderGpValue(line.Totals)</td>
+                                            <td class="ops-num nmb-kv" data-label="Margin">@RenderMargin(line.Totals)</td>
                                         }
                                     </tr>
                                     @if (isOpen)
@@ -471,7 +474,7 @@
                                                     }
                                                     else
                                                     {
-                                                        <table class="ops-table ops-rsr-mini">
+                                                        <table class="ops-table ops-rsr-mini nmb-list nmb-figures">
                                                             <thead>
                                                                 <tr>
                                                                     <th class="ops-mid">#</th>
@@ -487,11 +490,11 @@
                                                                 {
                                                                     <tr>
                                                                         <td class="ops-mid ops-sub">@entry.Rank</td>
-                                                                        <td>@RenderCustomerLink(entry.Customer)</td>
-                                                                        <td><span class="ops-routeCode">@entry.Customer.Code</span></td>
-                                                                        <td class="ops-mid">@entry.Totals.SaleCount.ToString("N0")</td>
-                                                                        <td class="ops-num">@entry.Totals.Gross.ToString("N2")</td>
-                                                                        <td>@(entry.Customer.LastSaleAt?.ToString("dd MMM yyyy") ?? "—")</td>
+                                                                        <td class="nmb-title">@RenderCustomerLink(entry.Customer)</td>
+                                                                        <td class="nmb-kv" data-label="Code"><span class="ops-routeCode">@entry.Customer.Code</span></td>
+                                                                        <td class="ops-mid nmb-kv" data-label="Sales">@entry.Totals.SaleCount.ToString("N0")</td>
+                                                                        <td class="ops-num nmb-figure">@entry.Totals.Gross.ToString("N2")</td>
+                                                                        <td class="nmb-kv" data-label="Last sale">@(entry.Customer.LastSaleAt?.ToString("dd MMM yyyy") ?? "—")</td>
                                                                     </tr>
                                                                 }
                                                             </tbody>
@@ -516,16 +519,16 @@
                             </tbody>
                             <tfoot>
                                 <tr class="ops-rsr-board-total">
-                                    <td><span class="ops-rsr-route-pad">All routes</span></td>
-                                    <td class="ops-mid">@AllCustomers.Count.ToString("N0")</td>
-                                    <td class="ops-mid">@TotalSaleCount.ToString("N0")</td>
-                                    <td class="ops-mid @(DormantCount > 0 ? "ops-rsr-warn" : "")">@DormantCount.ToString("N0")</td>
-                                    <td class="ops-mid @(NeverBoughtCount > 0 ? "ops-rsr-bad" : "")">@NeverBoughtCount.ToString("N0")</td>
-                                    <td class="ops-num"><span class="ops-rsr-value">@(CurrencyTotal is { } allTotals ? allTotals.Gross.ToString("N2") : "—")</span></td>
+                                    <td class="nmb-title"><span class="ops-rsr-route-pad">All routes</span></td>
+                                    <td class="ops-mid nmb-kv" data-label="Customers">@AllCustomers.Count.ToString("N0")</td>
+                                    <td class="ops-mid nmb-kv" data-label="Sales">@TotalSaleCount.ToString("N0")</td>
+                                    <td class="ops-mid @(DormantCount > 0 ? "ops-rsr-warn" : "") nmb-kv" data-label="Dormant">@DormantCount.ToString("N0")</td>
+                                    <td class="ops-mid @(NeverBoughtCount > 0 ? "ops-rsr-bad" : "") nmb-kv" data-label="Never bought">@NeverBoughtCount.ToString("N0")</td>
+                                    <td class="ops-num nmb-figure"><span class="ops-rsr-value"><span class="ops-rsr-total-cur nmb-only">@ActiveCurrency</span>@(CurrencyTotal is { } allTotals ? allTotals.Gross.ToString("N2") : "—")</span></td>
                                     @if (showGp)
                                     {
-                                        <td class="ops-num">@RenderGpValue(CurrencyTotal)</td>
-                                        <td class="ops-num">@RenderMargin(CurrencyTotal)</td>
+                                        <td class="ops-num nmb-kv" data-label="Gross profit">@RenderGpValue(CurrencyTotal)</td>
+                                        <td class="ops-num nmb-kv" data-label="Margin">@RenderMargin(CurrencyTotal)</td>
                                     }
                                 </tr>
                             </tfoot>
@@ -580,7 +583,7 @@
                             </div>
 
                             <div class="ops-scroll">
-                                <table class="ops-table">
+                                <table class="ops-table nmb-list nmb-figures">
                                     <thead>
                                         <tr>
                                             <th>Customer</th>
@@ -602,17 +605,17 @@
                                         @foreach (var customer in route.Customers)
                                         {
                                             <tr>
-                                                <td>@RenderCustomerName(customer)</td>
-                                                <td><span class="ops-code">@customer.Code</span></td>
-                                                <td class="ops-mid">@customer.SaleCount</td>
-                                                <td class="ops-mid">@customer.LineCount</td>
-                                                <td class="ops-num">@RenderMoney(customer.TotalsByCurrency)</td>
+                                                <td class="nmb-title">@RenderCustomerName(customer)</td>
+                                                <td class="nmb-kv" data-label="Code"><span class="ops-code">@customer.Code</span></td>
+                                                <td class="ops-mid nmb-kv" data-label="Sales">@customer.SaleCount</td>
+                                                <td class="ops-mid nmb-kv" data-label="Lines">@customer.LineCount</td>
+                                                <td class="ops-num nmb-figure">@RenderMoney(customer.TotalsByCurrency)</td>
                                                 @if (showGp)
                                                 {
-                                                    <GrossProfitByCurrencyCell Figures='GrossProfitFormat.Of(customer.TotalsByCurrency, "sales")' CellClass="ops-num" />
+                                                    <GrossProfitByCurrencyCell Figures='GrossProfitFormat.Of(customer.TotalsByCurrency, "sales")' CellClass="ops-num nmb-kv" DataLabel="Gross profit" />
                                                 }
-                                                <td>@RenderLastSale(customer)</td>
-                                                <td class="ops-mid">
+                                                <td class="nmb-kv" data-label="Last sale">@RenderLastSale(customer)</td>
+                                                <td class="ops-mid nmb-kv" data-label="Open orders">
                                                     @(customer.OpenOrderCount == 0 ? "—" : customer.OpenOrderCount.ToString())
                                                 </td>
                                             </tr>
@@ -656,7 +659,7 @@
                         </div>
                     </div>
                     <div class="ops-scroll">
-                        <table class="ops-table">
+                        <table class="ops-table nmb-list nmb-figures">
                             <thead>
                                 <tr>
                                     <th>Customer</th>
@@ -672,10 +675,10 @@
                                 @foreach (var customer in DormantRows)
                                 {
                                     <tr>
-                                        <td>@RenderCustomerName(customer)</td>
-                                        <td><span class="ops-code">@customer.AssignedBusinessPartnerCode</span></td>
-                                        <td>@(string.IsNullOrWhiteSpace(customer.Phone) ? "—" : customer.Phone)</td>
-                                        <td class="ops-mid">
+                                        <td class="nmb-title">@RenderCustomerName(customer)</td>
+                                        <td class="nmb-kv" data-label="Route"><span class="ops-code">@customer.AssignedBusinessPartnerCode</span></td>
+                                        <td class="nmb-kv" data-label="Phone">@(string.IsNullOrWhiteSpace(customer.Phone) ? "—" : customer.Phone)</td>
+                                        <td class="ops-mid nmb-figure">
                                             @if (customer.LastSaleAt is null)
                                             {
                                                 <span class="ops-badge ops-fam-bad">Never bought</span>
@@ -685,9 +688,9 @@
                                                 <span class="ops-badge ops-fam-warn">Dormant</span>
                                             }
                                         </td>
-                                        <td>@(customer.LastSaleAt?.ToString("dd MMM yyyy") ?? "—")</td>
-                                        <td class="ops-mid">@(customer.DaysSinceLastSale?.ToString() ?? "—")</td>
-                                        <td>@(customer.CapturedAt?.ToString("dd MMM yyyy") ?? "—")</td>
+                                        <td class="nmb-kv" data-label="Last sale">@(customer.LastSaleAt?.ToString("dd MMM yyyy") ?? "—")</td>
+                                        <td class="ops-mid nmb-kv" data-label="Days">@(customer.DaysSinceLastSale?.ToString() ?? "—")</td>
+                                        <td class="nmb-kv" data-label="Captured">@(customer.CapturedAt?.ToString("dd MMM yyyy") ?? "—")</td>
                                     </tr>
                                 }
                             </tbody>
@@ -741,7 +744,7 @@
                         </div>
                     </div>
                     <div class="ops-scroll">
-                        <table class="ops-table">
+                        <table class="ops-table nmb-list nmb-figures">
                             <thead>
                                 <tr>
                                     <th>Item</th>
@@ -760,28 +763,28 @@
                                 @foreach (var item in productMix.Items)
                                 {
                                     <tr>
-                                        <td>
+                                        <td class="nmb-title">
                                             <div class="ops-name">
                                                 @(string.IsNullOrWhiteSpace(item.ItemDescription)
                                                     ? item.ItemCode : item.ItemDescription)
                                             </div>
                                             <div class="ops-sub">@item.ItemCode</div>
                                         </td>
-                                        <td class="ops-num">
+                                        <td class="ops-num nmb-kv" data-label="Quantity">
                                             <span class="ops-qty">@item.Quantity.ToString("N2")</span>
                                             @if (!string.IsNullOrWhiteSpace(item.UoMCode))
                                             {
                                                 <span class="ops-unit">@item.UoMCode</span>
                                             }
                                         </td>
-                                        <td class="ops-mid">@item.LineCount</td>
-                                        <td class="ops-mid">@item.CustomerCount</td>
-                                        <td class="ops-num">@RenderMoney(item.TotalsByCurrency)</td>
+                                        <td class="ops-mid nmb-kv" data-label="Bought">@item.LineCount</td>
+                                        <td class="ops-mid nmb-kv" data-label="Customers">@item.CustomerCount</td>
+                                        <td class="ops-num nmb-figure">@RenderMoney(item.TotalsByCurrency)</td>
                                         @if (showGp)
                                         {
-                                            <GrossProfitByCurrencyCell Figures='GrossProfitFormat.Of(item.TotalsByCurrency, "lines")' CellClass="ops-num" />
+                                            <GrossProfitByCurrencyCell Figures='GrossProfitFormat.Of(item.TotalsByCurrency, "lines")' CellClass="ops-num nmb-kv" DataLabel="Gross profit" />
                                         }
-                                        <td>@(item.LastSoldAt?.ToString("dd MMM yyyy") ?? "—")</td>
+                                        <td class="nmb-kv" data-label="Last sold">@(item.LastSoldAt?.ToString("dd MMM yyyy") ?? "—")</td>
                                     </tr>
                                 }
                             </tbody>
@@ -1143,6 +1146,18 @@
         }
     }
 
+    /// <summary>What the sheet's button counts on a phone. The period is said on the button beside it.</summary>
+    private int FiltersSet => (string.IsNullOrWhiteSpace(selectedRouteCode) ? 0 : 1) + (dormantDays == 30 ? 0 : 1);
+
+    /// <summary>The sheet's Clear: the last 90 days, every route, quiet after 30 days.</summary>
+    private Task ResetFiltersAsync()
+    {
+        (fromDate, toDate) = VanReportPeriod.LastDays(90, VanReportPeriod.TodayCat);
+        selectedRouteCode = null;
+        dormantDays = 30;
+        return LoadAsync();
+    }
+
     private async Task OnRouteChangedAsync(string? code)
     {
         selectedRouteCode = code;
@@ -1187,7 +1202,7 @@
         if (customer.RouteCustomerId is { } id)
         {
             builder.OpenElement(0, "a");
-            builder.AddAttribute(1, "class", "ops-link ops-name");
+            builder.AddAttribute(1, "class", "ops-link ops-name nmb-opens");
             builder.AddAttribute(2, "href", summary is null
                 ? $"/route-customers/{id}/sales"
                 : VanReportLinks.RouteCustomer(id, summary.From, summary.To));
@@ -1272,7 +1287,7 @@
         if (customer.RouteCustomerId is { } id)
         {
             builder.OpenElement(0, "a");
-            builder.AddAttribute(1, "class", "ops-link ops-name");
+            builder.AddAttribute(1, "class", "ops-link ops-name nmb-opens");
             // Over the same period, so the shop's own page opens on what the reader was looking at.
             builder.AddAttribute(2, "href", summary is null
                 ? $"/route-customers/{id}/sales"

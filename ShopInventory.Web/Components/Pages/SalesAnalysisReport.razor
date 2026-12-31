@@ -39,7 +39,7 @@
    only its volume is unknown, and a total that quietly dropped it would be short
    with nothing on screen to explain why. *@
 
-<div class="sla">
+<div class="sla nmb-page">
     <div class="sla-page">
 
         <header class="sla-head">
@@ -52,7 +52,7 @@
                 @if (IsVolume)
                 {
                     <h1 class="sla-title">Item volume</h1>
-                    <p class="sla-sub">
+                    <p class="sla-sub nmb-wide">
                         Quantity invoiced less quantity credited, converted to volume, for the items and
                         business partners you choose.
                     </p>
@@ -60,7 +60,7 @@
                 else if (IsPerformance)
                 {
                     <h1 class="sla-title">Partner performance</h1>
-                    <p class="sla-sub">
+                    <p class="sla-sub nmb-wide">
                         Revenue and volume for the partners you choose, set against the same dates in earlier
                         years. Every figure is net of the credit notes raised in its own window.
                     </p>
@@ -68,27 +68,29 @@
                 else
                 {
                     <h1 class="sla-title">Customer revenue</h1>
-                    <p class="sla-sub">
+                    <p class="sla-sub nmb-wide">
                         Revenue generated per business partner over a period, net of credit notes raised in
                         the same window, optionally narrowed to chosen items.
                     </p>
                 }
             </div>
             <div class="sla-head-actions">
-                <button type="button" class="sla-btn sla-btn-secondary" @onclick="ExportToExcelAsync"
-                        disabled="@(!CanExport)">
-                    <i class="ph ph-file-xls" aria-hidden="true"></i>@(isExporting ? "Exporting…" : "Export Excel")
-                </button>
-                @if (HasRun)
-                {
-                    <button type="button" class="sla-btn sla-btn-primary" @onclick="RunReportAsync" disabled="@(!CanRun)">
-                        <i class="ph ph-play" aria-hidden="true"></i>Run again
+                <div class="nmb-actionbar @(HasRun ? null : "nmb-wide")">
+                    <button type="button" class="sla-btn sla-btn-secondary" @onclick="ExportToExcelAsync"
+                            disabled="@(!CanExport)">
+                        <i class="ph ph-file-xls" aria-hidden="true"></i>@(isExporting ? "Exporting…" : "Export Excel")
                     </button>
-                }
+                    @if (HasRun)
+                    {
+                        <button type="button" class="sla-btn sla-btn-primary nmb-cta" @onclick="RunReportAsync" disabled="@(!CanRun)">
+                            <i class="ph ph-play" aria-hidden="true"></i>Run again
+                        </button>
+                    }
+                </div>
             </div>
         </header>
 
-        <nav class="sla-lenses" aria-label="Report">
+        <nav class="sla-lenses nmb-chips" aria-label="Report">
             <button type="button" class="sla-lens @(IsVolume ? "is-on" : "")"
                     aria-pressed="@IsVolume" @onclick="@(() => PickLens(ReportLens.Volume))">
                 <i class="ph ph-drop" aria-hidden="true"></i>Item volume
@@ -152,7 +154,7 @@
                     <button type="button" class="sla-btn sla-btn-secondary sla-btn-sm" @onclick="ToggleQueryEditor">
                         @(isEditingQuery ? "Close query" : "Edit query")
                     </button>
-                    <button type="button" class="sla-btn sla-btn-primary sla-btn-sm" @onclick="RunReportAsync"
+                    <button type="button" class="sla-btn sla-btn-primary sla-btn-sm @(HasRun || isEditingQuery ? "nmb-wide" : null)" @onclick="RunReportAsync"
                             disabled="@(!CanRun)">
                         @(HasRun ? "Run again" : "Run report")
                     </button>
@@ -560,7 +562,7 @@
                         <div class="sla-panel-head">
                             <h2 class="sla-panel-title">@(IsVolume ? "Volume by period" : "Revenue by period")</h2>
                             <span class="sla-panel-sub">
-                                stacked by the largest @chartRows.Count @EntityPlural — hover a column for the detail
+                                stacked by the largest @chartRows.Count @EntityPlural<span class="nmb-wide"> — hover a column for the detail</span>
                             </span>
                             <div class="sla-legend">
                                 @for (var series = 0; series < chartRows.Count; series++)
@@ -574,7 +576,7 @@
                             </div>
                         </div>
 
-                        <div class="sla-plot">
+                        <div class="sla-plot" style="--sla-cols: @columns.Count">
                             <div class="sla-plot-axis">
                                 <span class="sla-tick" style="top:0">@FormatValue(ChartScale)</span>
                                 <span class="sla-tick" style="top:50%">@FormatValue(ChartScale / 2)</span>
@@ -730,7 +732,7 @@
                     else
                     {
                         <div class="sla-tablewrap">
-                            <table class="sla-table">
+                            <table class="sla-table nmb-list nmb-figures">
                                 <thead>
                                     <tr>
                                         <th class="sla-th-entity">@EntityLabel</th>
@@ -748,7 +750,7 @@
                                     @foreach (var row in visibleRows)
                                     {
                                         <tr class="@(row.IsConverted ? "" : "is-unconverted")">
-                                            <td>
+                                            <td class="nmb-title">
                                                 <span class="sla-entity">
                                                     <span class="sla-entity-name">@row.Name</span>
                                                     <span class="sla-entity-code">@row.Code</span>
@@ -758,18 +760,19 @@
                                                     }
                                                 </span>
                                             </td>
-                                            @foreach (var cell in row.Cells)
+                                            @for (var column = 0; column < row.Cells.Count; column++)
                                             {
-                                                <td class="sla-num @(cell < 0 ? "is-credit" : "")">@FormatCell(cell, row.IsConverted)</td>
+                                                var cell = row.Cells[column];
+                                                <td class="sla-num nmb-kv @(cell < 0 ? "is-credit" : "")" data-label="@PhoneLabel(columns[column])">@FormatCell(cell, row.IsConverted)</td>
                                             }
-                                            <td class="sla-num is-strong @(row.Total < 0 ? "is-credit" : "")">
+                                            <td class="sla-num is-strong nmb-figure @(row.Total < 0 ? "is-credit" : "")">
                                                 @FormatCell(row.Total, row.IsConverted)
                                             </td>
                                             @{
                                                 var (rowProfit, rowMargin) = ProfitOf(row.Code);
                                             }
-                                            <GrossProfitCells GrossProfit="rowProfit" MarginPercent="rowMargin" NumClass="sla-num" />
-                                            <td>
+                                            <GrossProfitCells GrossProfit="rowProfit" MarginPercent="rowMargin" NumClass="sla-num" PhoneLabels="true" />
+                                            <td class="nmb-kv" data-label="Share">
                                                 @if (row.IsConverted)
                                                 {
                                                     <span class="sla-share">
@@ -785,16 +788,17 @@
                                     @* The total row is the whole window's, filtered or not: a total that
                                        followed the search box would be a different report per keystroke. *@
                                     <tr class="sla-total-row">
-                                        <td>All @EntityPlural</td>
-                                        @foreach (var total in columnTotals)
+                                        <td class="nmb-title">All @EntityPlural</td>
+                                        @for (var column = 0; column < columnTotals.Count; column++)
                                         {
-                                            <td class="sla-num @(total < 0 ? "is-credit" : "")">@FormatValue(total)</td>
+                                            var total = columnTotals[column];
+                                            <td class="sla-num nmb-kv @(total < 0 ? "is-credit" : "")" data-label="@PhoneLabel(columns[column])">@FormatValue(total)</td>
                                         }
-                                        <td class="sla-num is-grand">@FormatValue(GrandTotal)</td>
+                                        <td class="sla-num is-grand nmb-figure">@FormatValue(GrandTotal)</td>
                                         @{
                                             var (allProfit, allMargin) = TotalProfit;
                                         }
-                                        <GrossProfitCells GrossProfit="allProfit" MarginPercent="allMargin" NumClass="sla-num" />
+                                        <GrossProfitCells GrossProfit="allProfit" MarginPercent="allMargin" NumClass="sla-num" PhoneLabels="true" />
                                         <td></td>
                                     </tr>
                                 </tbody>
