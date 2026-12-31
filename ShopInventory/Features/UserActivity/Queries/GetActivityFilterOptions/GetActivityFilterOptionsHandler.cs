@@ -18,6 +18,15 @@ public sealed class GetActivityFilterOptionsHandler(
     {
         try
         {
+            if (query.StartDate is null && query.EndDate is null)
+            {
+                return new UserActivityFilterOptionsDto
+                {
+                    Users = await AuditLogNames.ReadUsernamesAsync(context, cancellationToken),
+                    Actions = await AuditLogNames.ReadActionsAsync(context, cancellationToken)
+                };
+            }
+
             var auditLogs = context.AuditLogs.AsNoTracking().AsQueryable();
 
             if (query.StartDate.HasValue)

@@ -6,11 +6,13 @@ using ShopInventory.Authentication;
 using ShopInventory.DTOs;
 using ShopInventory.Models;
 using ShopInventory.Features.UserActivity.Queries.GetActivityDashboard;
+using ShopInventory.Features.UserActivity.Queries.GetActivityFigures;
 using ShopInventory.Features.UserActivity.Queries.GetActivityFilterOptions;
 using ShopInventory.Features.UserActivity.Queries.GetUserActivity;
 using ShopInventory.Features.UserActivity.Queries.GetMyActivity;
 using ShopInventory.Features.UserActivity.Queries.GetActivities;
 using ShopInventory.Features.UserActivity.Queries.GetEntityActivities;
+using ShopInventory.Features.UserActivity.Queries.GetMergedActivityPage;
 
 namespace ShopInventory.Controllers;
 
@@ -74,6 +76,34 @@ public class UserActivityController(IMediator mediator) : ApiControllerBase
         CancellationToken cancellationToken = default)
     {
         var result = await mediator.Send(new GetActivitiesQuery(page, pageSize, userId, username, action, entityType, startDate, endDate), cancellationToken);
+        return result.Match(value => Ok(value), errors => Problem(errors));
+    }
+
+    /// <summary>
+    /// Totals for a period of the log, repeats counted once. A POST because the caller sends the keys
+    /// of the rows it holds itself; nothing is written.
+    /// </summary>
+    [HttpPost("figures")]
+    [RequirePermission(Permission.ViewAuditLogs)]
+    public async Task<IActionResult> GetFigures(
+        [FromBody] UserActivityFiguresRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await mediator.Send(new GetActivityFiguresQuery(request), cancellationToken);
+        return result.Match(value => Ok(value), errors => Problem(errors));
+    }
+
+    /// <summary>
+    /// One page of the log merged with rows the caller holds itself. A POST because it sends those
+    /// rows' times and keys; nothing is written.
+    /// </summary>
+    [HttpPost("page")]
+    [RequirePermission(Permission.ViewAuditLogs)]
+    public async Task<IActionResult> GetMergedPage(
+        [FromBody] UserActivityPageRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await mediator.Send(new GetMergedActivityPageQuery(request), cancellationToken);
         return result.Match(value => Ok(value), errors => Problem(errors));
     }
 

@@ -5,6 +5,7 @@
 @inject IAuditService AuditService
 @inject IJSRuntime JS
 @inject IAppSettingsProvider AppSettings
+@inject ILogger<UserActivity> Logger
 @rendermode InteractiveServer
 
 <PageTitle>User Activity Dashboard - Shop Inventory</PageTitle>
@@ -54,6 +55,19 @@
                 </p>
             </div>
         </section>
+
+        @if (!isLoading && MissingRowsNotice is { } notice)
+        {
+            <div class="uac-msg" role="alert">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+                     stroke-linecap="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <path d="M12 7.5v5.5M12 16.2v.1"></path>
+                </svg>
+                <span>@notice</span>
+                <button type="button" class="uac-btn uac-btn-quiet" @onclick="LoadDashboardData">Try again</button>
+            </div>
+        }
 
         <section class="uac-stats">
             <div class="uac-stat uac-stat-lead">
@@ -455,6 +469,22 @@
     private List<string> uniqueUsers = new();
     private List<string> uniqueActions = new();
 
+    // What the page is missing. The log is kept in two places, the API's and this
+    // site's own, and when the API does not answer the page still has the second,
+    // which looks like a quiet day unless the page says otherwise.
+    private bool figuresIncomplete;
+    private bool rowsIncomplete;
+    private string? loadError;
+
+    private string? MissingRowsNotice => (figuresIncomplete, rowsIncomplete) switch
+    {
+        _ when loadError is not null => loadError,
+        (true, true) => "The API’s activity log could not be read. The figures and the list cover only what this website recorded itself, so both are incomplete.",
+        (true, false) => "The API’s activity log could not be read for the figures. They cover only what this website recorded itself, so they are incomplete.",
+        (false, true) => "The API’s activity log could not be read for the list. It covers only what this website recorded itself, so it is incomplete.",
+        _ => null
+    };
+
     // Both lists are whatever the loaded activity actually contains, so they are
     // computed rather than static.
     private IEnumerable<NocturneSelectOption<string>> UserFilterOptions =>
@@ -474,6 +504,10 @@
     private int currentPage = 1;
     private int pageSize = 25;
     private int totalPages = 1;
+    // How many rows match, and the filters that was counted for: the pickers can
+    // move on before Search is pressed. Null when it is not known in full.
+    private int? listedCount;
+    private (string User, string Action) listedFilters;
 
     // Quick filter - filter globally across multiple columns with the same input
     // What the page shows: the loaded page of rows, narrowed by the quick search
@@ -612,6 +646,7 @@
     {
         isLoading = true;
         StateHasChanged();
+        var filters = (userFilter, actionFilter);
         try
         {
             var dashboard = await AuditService.GetActivityDashboardAsync(
@@ -629,14 +664,23 @@
             mostActiveUsers = dashboard.MostActiveUsers;
             actionBreakdown = dashboard.ActionBreakdown;
             hourlyActivity = dashboard.HourlyActivity;
-            recentActivities = dashboard.Activities.Items;
-            totalPages = dashboard.Activities.TotalPages > 0 ? dashboard.Activities.TotalPages : 1;
             uniqueUsers = dashboard.Users;
             uniqueActions = dashboard.Actions;
+            figuresIncomplete = dashboard.Stats.ApiUnavailable;
+            loadError = null;
+            ShowActivities(dashboard.Activities, filters);
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error loading dashboard: {ex.Message}");
+            Logger.LogError(ex, "The user activity page could not load the {Range} activity.", timeRange);
+
+            // Not the last window's figures under this window's name.
+            activeUsersCount = totalActionsCount = loginCount = failedActionsCount = 0;
+            mostActiveUsers = new();
+            actionBreakdown = new();
+            hourlyActivity = new();
+            ShowActivities(new ActivityLogResult(), filters);
+            loadError = "The activity could not be loaded, so the figures and the list are empty.";
         }
         finally
         {
@@ -645,93 +689,36 @@
         }
     }
 
-    private async Task LoadStats()
-    {
-        try
-        {
-            var stats = await AuditService.GetActivityStatsAsync(startDate, endDate);
-            activeUsersCount = stats.ActiveUsers;
-            totalActionsCount = stats.TotalActions;
-            loginCount = stats.LoginCount;
-            failedActionsCount = stats.FailedActions;
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"Error loading stats: {ex.Message}");
-        }
-    }
-
-    private async Task LoadMostActiveUsers()
-    {
-        try
-        {
-            mostActiveUsers = await AuditService.GetMostActiveUsersAsync(startDate, endDate, 10);
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"Error loading most active users: {ex.Message}");
-            mostActiveUsers = new();
-        }
-    }
-
-    private async Task LoadActionBreakdown()
-    {
-        try
-        {
-            actionBreakdown = await AuditService.GetActionBreakdownAsync(startDate, endDate);
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"Error loading action breakdown: {ex.Message}");
-            actionBreakdown = new();
-        }
-    }
-
-    private async Task LoadHourlyActivity()
-    {
-        try
-        {
-            hourlyActivity = await AuditService.GetHourlyActivityAsync(startDate, endDate);
-        }
-        catch
-        {
-            // Generate empty hourly data
-            hourlyActivity = Enumerable.Range(0, 24).Select(h => new HourlyCount { Hour = h, Count = 0 }).ToList();
-        }
-    }
-
     private async Task LoadActivities()
     {
+        var filters = (userFilter, actionFilter);
         try
         {
-            var result = await AuditService.GetActivityLogsAsync(
-            startDate, endDate,
-            userFilter, actionFilter,
-            currentPage, pageSize);
+            // Turning the page does not change how many rows match, so they are not counted again.
+            var activities = await AuditService.GetActivityLogsAsync(
+                startDate, endDate,
+                userFilter, actionFilter,
+                currentPage, pageSize,
+                knownTotal: filters == listedFilters ? listedCount : null);
 
-            recentActivities = result.Items;
-            totalPages = result.TotalPages > 0 ? result.TotalPages : 1;
+            ShowActivities(activities, filters);
+            loadError = null;
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error loading activities: {ex.Message}");
-            recentActivities = new();
+            Logger.LogError(ex, "The user activity page could not load page {Page} of the list.", currentPage);
+            ShowActivities(new ActivityLogResult(), filters);
+            loadError = "This page of the list could not be loaded.";
         }
     }
 
-    private async Task LoadFilters()
+    private void ShowActivities(ActivityLogResult activities, (string User, string Action) filters)
     {
-        try
-        {
-            uniqueUsers = await AuditService.GetUniqueUsersAsync(startDate, endDate);
-            uniqueActions = await AuditService.GetUniqueActionsAsync(startDate, endDate);
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"Error loading filters: {ex.Message}");
-            uniqueUsers = new();
-            uniqueActions = new();
-        }
+        listedFilters = filters;
+        recentActivities = activities.Items;
+        totalPages = Math.Max(1, activities.TotalPages);
+        listedCount = activities.ApiUnavailable ? null : activities.TotalCount;
+        rowsIncomplete = activities.ApiUnavailable;
     }
 
     private async Task OnPageChanged(int page)
@@ -747,13 +734,6 @@
             await LoadActivities();
             StateHasChanged();
         }
-    }
-
-    private async Task OnPageSizeChanged()
-    {
-        currentPage = 1;
-        await LoadActivities();
-        StateHasChanged();
     }
 
     private string GetRelativeTime(DateTime dateTime)
