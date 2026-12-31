@@ -181,6 +181,41 @@ public sealed class FieldPhonePageTests
         Assert.Contains("The timesheets could not be read.", page.Html);
     }
 
+    /// <summary>Three of the four used to be counted from the visits on the page, beside a total for all of them.</summary>
+    [Fact]
+    public async Task The_timesheet_figures_are_the_whole_results_and_stay_put_as_the_pages_turn()
+    {
+        var finished = Visit();
+        finished.CheckOutTime = finished.CheckInTime.AddMinutes(30);
+        finished.DurationMinutes = 30;
+        await using var page = await OpenTimesheetsAsync(args => new TimesheetListResponse
+        {
+            TotalCount = 47, CompletedCount = 42, ActiveCount = 5, TotalMinutes = 1265,
+            Entries = (int)args[0]! == 1 ? [Visit(), Visit()] : [finished]
+        });
+
+        Assert.Equal(["47", "42", "5", "21h 5m"], TimesheetFigures(page.Html));
+        Assert.Equal(["47", "42", "5", "21h 5m"], TimesheetFigures(await page.PressAsync("GoToPage", 2)));
+    }
+
+    /// <summary>The API is deployed separately. Until it sends the figures, neither a zero nor the page's own count is the answer.</summary>
+    [Fact]
+    public async Task Timesheet_figures_the_api_does_not_send_are_not_shown_as_zeros()
+    {
+        await using var page = await OpenTimesheetsAsync(_ => new TimesheetListResponse { TotalCount = 47, Entries = [Visit()] });
+
+        Assert.Equal(["47", "—", "—", "—"], TimesheetFigures(page.Html));
+    }
+
+    [Fact]
+    public async Task Timesheet_figures_that_are_zero_are_shown_as_zeros()
+    {
+        await using var page = await OpenTimesheetsAsync(_ =>
+            new TimesheetListResponse { TotalCount = 0, CompletedCount = 0, ActiveCount = 0, TotalMinutes = 0 });
+
+        Assert.Equal(["0", "0", "0", "0h 0m"], TimesheetFigures(page.Html));
+    }
+
     [Theory]
     [InlineData(null, "10 Mar 2026, 08:12, not out yet")]
     [InlineData("2026-03-10T07:05:00", "10 Mar 2026, 08:12 to 09:05")]
@@ -268,6 +303,10 @@ public sealed class FieldPhonePageTests
         ((IEnumerable)page.Get("FilteredPodAttachmentRows")!).Cast<object>().ToList();
 
     private static object Row(Host<CratePodHistory> page) => Assert.Single(Rows(page));
+
+    /// <summary>Total Visits, Completed, Active and Total Time, as they stand on the page.</summary>
+    private static List<string> TimesheetFigures(string html) =>
+        Regex.Matches(html, "<div class=\"ts-summary-value\">(.*?)</div>").Select(figure => figure.Groups[1].Value).ToList();
 
     private static Task<Host<Timesheets>> OpenTimesheetsAsync(Func<object?[], TimesheetListResponse?> answer) =>
         Host<Timesheets>.OpenAsync("Admin", services =>

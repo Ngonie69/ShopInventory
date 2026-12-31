@@ -34,7 +34,8 @@ public sealed class GetTimesheetsHandler(
         if (request.ToDate.HasValue)
             query = query.Where(t => t.CheckInTime <= request.ToDate.Value);
 
-        var totalCount = await query.CountAsync(cancellationToken);
+        // No group at all, rather than one of zeros, when nothing matched.
+        var totals = await TotalsQuery(query).SingleOrDefaultAsync(cancellationToken) ?? new TimesheetTotals(0, 0, 0);
 
         var entries = await query
             .OrderByDescending(t => t.CheckInTime)
@@ -65,6 +66,24 @@ public sealed class GetTimesheetsHandler(
                 t.CheckOutRecordedAt))
             .ToListAsync(cancellationToken);
 
-        return new TimesheetListResult(entries, totalCount, request.Page, request.PageSize);
+        return new TimesheetListResult(
+            entries,
+            totals.Visits,
+            request.Page,
+            request.PageSize,
+            totals.Completed,
+            totals.Visits - totals.Completed,
+            totals.Minutes);
     }
+
+    /// <summary>The figures over every visit that matched, whichever page of them is being read, as one grouped query.</summary>
+    internal static IQueryable<TimesheetTotals> TotalsQuery(IQueryable<TimesheetEntryEntity> visits) =>
+        visits
+            .GroupBy(_ => 1)
+            .Select(all => new TimesheetTotals(
+                all.Count(),
+                all.Count(t => t.CheckOutTime != null),
+                all.Sum(t => t.DurationMinutes ?? 0)));
+
+    internal sealed record TimesheetTotals(int Visits, int Completed, double Minutes);
 }
