@@ -298,6 +298,9 @@ public class WebAppDbContext : DbContext, IDataProtectionKeyContext
             entity.Property(e => e.DocTotal)
                 .HasPrecision(18, 6);
 
+            entity.Property(e => e.DocTotalInDocumentCurrency)
+                .HasPrecision(18, 6);
+
             entity.Property(e => e.Remarks)
                 .HasMaxLength(500);
 

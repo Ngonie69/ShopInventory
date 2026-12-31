@@ -111,12 +111,7 @@ public static class DashboardFigures
                 var response = await paymentService.GetPaymentsByDateAsync(date);
                 return response?.Payments == null
                     ? null
-                    : new PaymentDayFigures(
-                        response.Payments.Count,
-                        SaleCurrency.Totals(
-                            response.Payments,
-                            payment => PortalMoney.Key(payment.DocCurrency),
-                            payment => payment.DocTotalInDocumentCurrency ?? payment.DocTotal));
+                    : new PaymentDayFigures(response.Payments.Count, PaymentMoney.Totals(response.Payments));
             });
 
         return figures is null ? (0, []) : (figures.Count, figures.Totals);
