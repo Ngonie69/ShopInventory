@@ -118,6 +118,7 @@ public sealed class PodReportEmailJob(
             PodReportEmailFrequency.Monthly => GetMostRecentMonthlyLocal(nowLocal, schedule.DayOfMonth ?? 1, minuteOfDay),
             PodReportEmailFrequency.Quarterly => GetMostRecentPeriodicLocal(nowLocal, schedule.DayOfMonth ?? 1, minuteOfDay, 3),
             PodReportEmailFrequency.HalfYearly => GetMostRecentPeriodicLocal(nowLocal, schedule.DayOfMonth ?? 1, minuteOfDay, 6),
+            PodReportEmailFrequency.Yearly => GetMostRecentPeriodicLocal(nowLocal, schedule.DayOfMonth ?? 1, minuteOfDay, 12),
             PodReportEmailFrequency.EveryNDays => GetMostRecentEveryNDaysLocal(
                 nowLocal,
                 PodScheduleTime.ToLocal(DateTime.SpecifyKind(schedule.AnchorDateUtc, DateTimeKind.Utc)),
@@ -143,6 +144,7 @@ public sealed class PodReportEmailJob(
             PodReportEmailFrequency.Monthly => GetNextMonthlyLocal(nowLocal, schedule.DayOfMonth ?? 1, minuteOfDay),
             PodReportEmailFrequency.Quarterly => GetNextPeriodicLocal(nowLocal, schedule.DayOfMonth ?? 1, minuteOfDay, 3),
             PodReportEmailFrequency.HalfYearly => GetNextPeriodicLocal(nowLocal, schedule.DayOfMonth ?? 1, minuteOfDay, 6),
+            PodReportEmailFrequency.Yearly => GetNextPeriodicLocal(nowLocal, schedule.DayOfMonth ?? 1, minuteOfDay, 12),
             PodReportEmailFrequency.EveryNDays => GetNextEveryNDaysLocal(
                 nowLocal,
                 PodScheduleTime.ToLocal(DateTime.SpecifyKind(schedule.AnchorDateUtc, DateTimeKind.Utc)),

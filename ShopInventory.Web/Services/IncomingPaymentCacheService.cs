@@ -257,9 +257,13 @@ public class IncomingPaymentCacheService : IIncomingPaymentCacheService
     }
 
     /// <summary>
-    /// Reads pages newest first until one reaches <paramref name="watermark"/>, saving every payment
-    /// past it. False when <see cref="TopUpPageLimit"/> pages did not get that far.
+    /// Reads pages newest first until one reaches <paramref name="watermark"/>, saving every payment on
+    /// them. False when <see cref="TopUpPageLimit"/> pages did not get that far.
     /// </summary>
+    /// <remarks>
+    /// The payments already held are saved again with the new ones. The pages show the newest payments, and
+    /// a row cached before a column was added has no other way to get its value short of a full walk.
+    /// </remarks>
     private async Task<bool> TopUpAsync(int watermark)
     {
         var highest = watermark;
@@ -271,9 +275,9 @@ public class IncomingPaymentCacheService : IIncomingPaymentCacheService
             var payments = response.Payments ?? [];
             var newer = payments.Where(payment => payment.DocEntry > watermark).ToList();
 
+            await SavePaymentsToCacheAsync(payments);
             if (newer.Count > 0)
             {
-                await SavePaymentsToCacheAsync(newer);
                 highest = Math.Max(highest, newer.Max(payment => payment.DocEntry));
             }
 
@@ -446,6 +450,7 @@ public class IncomingPaymentCacheService : IIncomingPaymentCacheService
         cached.TransferSum = dto.TransferSum;
         cached.CreditSum = dto.CreditSum;
         cached.DocTotal = dto.DocTotal;
+        cached.DocTotalInDocumentCurrency = dto.DocTotalInDocumentCurrency;
         cached.Remarks = dto.Remarks;
         cached.TransferReference = dto.TransferReference;
         cached.TransferDate = DateTime.TryParse(dto.TransferDate, out var transferDate) ? DateTime.SpecifyKind(transferDate, DateTimeKind.Utc) : null;
@@ -471,6 +476,7 @@ public class IncomingPaymentCacheService : IIncomingPaymentCacheService
             TransferSum = cached.TransferSum,
             CreditSum = cached.CreditSum,
             DocTotal = cached.DocTotal,
+            DocTotalInDocumentCurrency = cached.DocTotalInDocumentCurrency,
             Remarks = cached.Remarks,
             TransferReference = cached.TransferReference,
             TransferDate = cached.TransferDate?.ToString("yyyy-MM-dd"),

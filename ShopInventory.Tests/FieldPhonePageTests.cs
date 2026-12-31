@@ -1,10 +1,12 @@
-using System.Collections;
+using System.Reflection;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
 using MudBlazor.Services;
 using ShopInventory.Web.Components.Pages;
+using ShopInventory.Web.Data;
 using ShopInventory.Web.Models;
 using ShopInventory.Web.Services;
 using static ShopInventory.Tests.ShopAndVendingPhonePageTests;
@@ -95,24 +97,21 @@ public sealed class FieldPhonePageTests
 
         page.Set("podFile", StubProxy.Unused<IBrowserFile>());
 
-        Assert.Contains("The crate POD was uploaded.", await page.PressAsync("SubmitPodAsync"));
+        Assert.Contains("Driver POD uploaded", await page.PressAsync("SubmitPodAsync"));
     }
 
-    /// <summary>The page's own code used to stand in this sentence, because Razor read "record@if" as an address.</summary>
     [Theory]
-    [InlineData(true, "record and delete signed.jpg?")]
-    [InlineData(false, "record?")]
-    public async Task The_delete_box_asks_in_a_sentence(bool hasDocument, string ends)
+    [InlineData(true, "Delete the driver POD and its document for good?")]
+    [InlineData(false, "Delete the driver POD for good?")]
+    public async Task Deleting_a_crate_pod_asks_first(bool hasDocument, string question)
     {
         await using var page = await OpenHistoryAsync("Admin", Pod(hasDocument));
 
-        await page.PressAsync("OpenPodRowAsync", Row(page));
-        var pod = (CratePodSubmissionDto)page.Get("attachmentViewerPod")!;
-        var html = await page.PressAsync("BeginDeleteAttachment", pod, pod.Attachments.FirstOrDefault()!);
+        var opened = await page.PressAsync("OpenPodAsync", Row(page));
+        page.Set("isAskingToDelete", true);
 
-        var words = Regex.Replace(Regex.Replace(html, "<[^>]+>", ""), @"\s+", " ");
-        Assert.Matches("Remove the [^@{}?]*" + Regex.Escape(ends), words);
-        Assert.DoesNotContain("@if", html);
+        Assert.DoesNotContain("for good?", opened);
+        Assert.Contains($">{question}<", await page.DrawAsync());
     }
 
     /// <summary>A phone's row has no buttons, so what it opens is the only way to delete a record with no document.</summary>
@@ -123,9 +122,9 @@ public sealed class FieldPhonePageTests
     {
         await using var page = await OpenHistoryAsync(role, Pod(hasDocument: false));
 
-        var html = await page.PressAsync("OpenPodRowAsync", Row(page));
+        var html = await page.PressAsync("OpenPodAsync", Row(page));
 
-        var viewer = html[html.IndexOf("podx-viewer", StringComparison.Ordinal)..];
+        var viewer = html[html.IndexOf("crh-panel", StringComparison.Ordinal)..];
         Assert.Contains("No document", viewer);
         Assert.Equal(offersDelete, viewer.Contains("Delete"));
     }
@@ -139,12 +138,59 @@ public sealed class FieldPhonePageTests
         Assert.Contains("00:30", page.Html);
         Assert.DoesNotContain("22:30", page.Html);
 
+        page.Set("PodHistorySpan", PodDateSpan.Chosen);
         page.Set("PodHistoryFromDate", new DateTime(2026, 3, 11));
         Assert.Single(Rows(page));
 
         page.Set("PodHistoryFromDate", null);
         page.Set("PodHistoryToDate", new DateTime(2026, 3, 10));
         Assert.Empty(Rows(page));
+    }
+
+    /// <summary>
+    /// The browser holds no token, so the API's own address, which the attachment carries, answers it 401.
+    /// </summary>
+    [Fact]
+    public async Task A_crate_file_is_asked_of_the_portal_and_not_the_api()
+    {
+        var browser = new FileBrowser(refusal: null);
+        await using var page = await OpenHistoryAsync("Admin", PodWithPhoto(), browser);
+
+        await page.PressAsync("OpenPodAsync", Row(page));
+        await page.PressAsync("DownloadAttachmentAsync", PodWithPhoto().Attachments[0]);
+
+        Assert.Equal(
+            ["createAuthenticatedObjectUrl /download/crate-attachment/5", "downloadAuthenticatedFile /download/crate-attachment/5"],
+            browser.Asked);
+        Assert.Equal("blob:photo", page.Get("previewUrl"));
+    }
+
+    [Theory]
+    [InlineData("OpenPodAsync")]
+    [InlineData("DownloadAttachmentAsync")]
+    public async Task A_crate_file_that_is_refused_says_why(string press)
+    {
+        const string refusal = "You can only view your own crate POD attachments.";
+        await using var page = await OpenHistoryAsync("Driver", PodWithPhoto(), new FileBrowser(refusal));
+
+        var html = await page.PressAsync(press, press == "OpenPodAsync" ? Row(page) : PodWithPhoto().Attachments[0]);
+
+        Assert.Contains(refusal, html);
+        Assert.DoesNotContain("app.js", html);
+        Assert.Null(page.Get("previewUrl"));
+    }
+
+    /// <summary>A role let onto a crate page but not into its files would find every one of them broken.</summary>
+    [Theory]
+    [InlineData(typeof(CrateTracking))]
+    [InlineData(typeof(CratePods))]
+    [InlineData(typeof(CratePodHistory))]
+    [InlineData(typeof(CrateGrvs))]
+    public void Whoever_opens_a_crate_page_may_ask_for_its_files(Type page)
+    {
+        var onThePage = page.GetCustomAttribute<AuthorizeAttribute>()!.Roles!.Split(',');
+
+        Assert.Empty(onThePage.Except(UserRoles.CrateAttachmentRoles.Split(',')));
     }
 
     [Theory]
@@ -179,6 +225,41 @@ public sealed class FieldPhonePageTests
         await using var page = await OpenTimesheetsAsync(_ => null);
 
         Assert.Contains("The timesheets could not be read.", page.Html);
+    }
+
+    /// <summary>Three of the four used to be counted from the visits on the page, beside a total for all of them.</summary>
+    [Fact]
+    public async Task The_timesheet_figures_are_the_whole_results_and_stay_put_as_the_pages_turn()
+    {
+        var finished = Visit();
+        finished.CheckOutTime = finished.CheckInTime.AddMinutes(30);
+        finished.DurationMinutes = 30;
+        await using var page = await OpenTimesheetsAsync(args => new TimesheetListResponse
+        {
+            TotalCount = 47, CompletedCount = 42, ActiveCount = 5, TotalMinutes = 1265,
+            Entries = (int)args[0]! == 1 ? [Visit(), Visit()] : [finished]
+        });
+
+        Assert.Equal(["47", "42", "5", "21h 5m"], TimesheetFigures(page.Html));
+        Assert.Equal(["47", "42", "5", "21h 5m"], TimesheetFigures(await page.PressAsync("GoToPage", 2)));
+    }
+
+    /// <summary>The API is deployed separately. Until it sends the figures, neither a zero nor the page's own count is the answer.</summary>
+    [Fact]
+    public async Task Timesheet_figures_the_api_does_not_send_are_not_shown_as_zeros()
+    {
+        await using var page = await OpenTimesheetsAsync(_ => new TimesheetListResponse { TotalCount = 47, Entries = [Visit()] });
+
+        Assert.Equal(["47", "—", "—", "—"], TimesheetFigures(page.Html));
+    }
+
+    [Fact]
+    public async Task Timesheet_figures_that_are_zero_are_shown_as_zeros()
+    {
+        await using var page = await OpenTimesheetsAsync(_ =>
+            new TimesheetListResponse { TotalCount = 0, CompletedCount = 0, ActiveCount = 0, TotalMinutes = 0 });
+
+        Assert.Equal(["0", "0", "0", "0h 0m"], TimesheetFigures(page.Html));
     }
 
     [Theory]
@@ -234,6 +315,14 @@ public sealed class FieldPhonePageTests
             : []
     };
 
+    private static CratePodSubmissionDto PodWithPhoto()
+    {
+        var pod = Pod(hasDocument: true);
+        pod.Attachments[0].MimeType = "image/jpeg";
+        pod.Attachments[0].DownloadUrl = "/api/document/attachments/5/download";
+        return pod;
+    }
+
     private static TimesheetEntryDto Visit() => new()
     {
         Id = 1, Username = "r.ncube", FullName = "Rudo Ncube", CustomerCode = "HIL001", CustomerName = "Hillside Superette",
@@ -264,10 +353,21 @@ public sealed class FieldPhonePageTests
     private static Task<Host<CratePodHistory>> OpenHistoryAsync(string role, CratePodSubmissionDto pod) =>
         Host<CratePodHistory>.OpenAsync(role, services => AddCrates(services, [Delivery(1)], [pod]));
 
-    private static List<object> Rows(Host<CratePodHistory> page) =>
-        ((IEnumerable)page.Get("FilteredPodAttachmentRows")!).Cast<object>().ToList();
+    private static Task<Host<CratePodHistory>> OpenHistoryAsync(string role, CratePodSubmissionDto pod, IJSRuntime browser) =>
+        Host<CratePodHistory>.OpenAsync(role, services =>
+        {
+            AddCrates(services, [Delivery(1)], [pod]);
+            services.AddSingleton(browser);
+        });
 
-    private static object Row(Host<CratePodHistory> page) => Assert.Single(Rows(page));
+    private static List<CratePodSubmissionDto> Rows(Host<CratePodHistory> page) =>
+        [.. (IEnumerable<CratePodSubmissionDto>)page.Get("FilteredPodHistory")!];
+
+    private static CratePodSubmissionDto Row(Host<CratePodHistory> page) => Assert.Single(Rows(page));
+
+    /// <summary>Total Visits, Completed, Active and Total Time, as they stand on the page.</summary>
+    private static List<string> TimesheetFigures(string html) =>
+        Regex.Matches(html, "<div class=\"ts-summary-value\">(.*?)</div>").Select(figure => figure.Groups[1].Value).ToList();
 
     private static Task<Host<Timesheets>> OpenTimesheetsAsync(Func<object?[], TimesheetListResponse?> answer) =>
         Host<Timesheets>.OpenAsync("Admin", services =>
@@ -277,6 +377,24 @@ public sealed class FieldPhonePageTests
             services.AddSingleton(StubProxy.For<ITimesheetService>((method, args) =>
                 method.Name == nameof(ITimesheetService.GetTimesheetsAsync) ? Task.FromResult(answer(args!)) : null));
         });
+
+    /// <summary>Notes each file the page asks for, and answers with a picture or as app.js throws a refusal.</summary>
+    private sealed class FileBrowser(string? refusal) : IJSRuntime
+    {
+        public List<string> Asked { get; } = [];
+
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args)
+        {
+            if (!identifier.Contains("Authenticated", StringComparison.Ordinal)) return ValueTask.FromResult<TValue>(default!);
+
+            Asked.Add($"{identifier} {args![0]}");
+            if (refusal is not null) throw new JSException($"{refusal}\nError: {refusal}\n    at fetchAuthenticatedBlob (app.js:551:15)");
+            return ValueTask.FromResult(typeof(TValue) == typeof(string) ? (TValue)(object)"blob:photo" : default!);
+        }
+
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) =>
+            InvokeAsync<TValue>(identifier, args);
+    }
 
     /// <summary>MudBlazor's own parts talk to the browser as they are drawn. None of what they ask for is needed here.</summary>
     private sealed class NoBrowser : IJSRuntime

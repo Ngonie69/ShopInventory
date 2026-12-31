@@ -775,6 +775,11 @@ a.opd-fig:hover {
     font-variant-numeric: tabular-nums;
 }
 
+/* Payments come in more than one currency, and each has a line of its own. */
+.opd-fig-money {
+    display: block;
+}
+
 .opd-fig-foot {
     margin-top: auto;
     padding-top: var(--opd-s3);

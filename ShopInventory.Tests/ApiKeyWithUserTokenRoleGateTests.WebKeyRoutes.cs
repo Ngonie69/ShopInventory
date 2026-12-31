@@ -65,6 +65,37 @@ public sealed partial class ApiKeyWithUserTokenRoleGateTests
         Assert.All(log.Entries.Where(entry => entry.Message.Contains("forged")), entry => Assert.DoesNotContain('\n', entry.Message));
     }
 
+    /// <summary>
+    /// The Web's key beside a signed-in user's token, on a route the key is not held to, is every page the
+    /// Web shows. It wrote 2,412 lines in three and a half hours of 2026-12-31. The same key on its own is
+    /// still a warning and a failure.
+    /// </summary>
+    [Fact]
+    public async Task The_Web_key_beside_a_signed_in_user_writes_nothing_and_alone_is_a_warning()
+    {
+        await using var services = BuildServices();
+        services.GetRequiredService<IOptions<SecuritySettings>>().Value.ApiKeyRoutes["ShopInventory.Web"] = ["GET /api/Product"];
+        var log = new CapturingLogger();
+        services.GetRequiredService<ILoggerFactory>().AddProvider(new OneLog(log));
+
+        var beside = Request(services);
+        beside.Request.Path = "/api/useractivity";
+        beside.Request.Headers["X-API-Key"] = WebApiKey;
+        beside.Request.Headers.Authorization = $"Bearer {UserToken(ApplicationRoles.Cashier)}";
+        var besideResult = await beside.AuthenticateAsync(AuthenticationSchemes.ApiKey);
+
+        Assert.True(besideResult.None);
+        Assert.Empty(log.AtOrAbove(LogLevel.Information));
+
+        var alone = Request(services);
+        alone.Request.Path = "/api/useractivity";
+        alone.Request.Headers["X-API-Key"] = WebApiKey;
+        var aloneResult = await alone.AuthenticateAsync(AuthenticationSchemes.ApiKey);
+
+        Assert.NotNull(aloneResult.Failure);
+        Assert.Contains(log.AtOrAbove(LogLevel.Warning), entry => entry.Message.Contains("not one of its routes"));
+    }
+
     private static DefaultHttpContext Request(IServiceProvider services) =>
         new() { RequestServices = services.CreateScope().ServiceProvider, Request = { Method = "GET" } };
 

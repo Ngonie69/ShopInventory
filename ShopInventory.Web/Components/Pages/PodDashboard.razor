@@ -256,7 +256,7 @@
                             <a class="pdo-row" href="@ChaseHref(item)">
                                 <span class="pdo-row-id">@InvoiceLabel(item)</span>
                                 <span class="pdo-row-name">@CustomerLabel(item)</span>
-                                <span class="pdo-row-value">@Money(item.DocTotal, item.DocCurrency)</span>
+                                <span class="pdo-row-value">@Dollars(item.DocTotal)</span>
                                 <span class="pdo-row-raised"><span class="nmb-only"> · </span>@RaisedOn(item.DocDate)</span>
                                 <span class="pdo-row-age">
                                     <span class="pdo-tag @WaitingTone(item.DocDate)">@WaitingFor(item.DocDate)</span>

@@ -208,7 +208,8 @@ public sealed class PodReportCacheTests : IDisposable
                     {
                         UploadedAt = new DateTime(2026, 7, 28, 8, 30, 0, DateTimeKind.Utc),
                         UploadedBy = "local-uploader",
-                        Count = 2
+                        Count = 2,
+                        FleetNumbers = ["CH 12"]
                     }
                 })
                 : throw new InvalidOperationException($"IDocumentService.{method.Name} was not expected."));
@@ -231,6 +232,7 @@ public sealed class PodReportCacheTests : IDisposable
         Assert.Equal("Local report customer", item.CardName);
         Assert.True(item.HasPod);
         Assert.Equal("local-uploader", item.PodUploadedBy);
+        Assert.Equal("CH 12", item.FleetNumber);
         Assert.Equal(2, item.PodCount);
         Assert.Equal(1, result.Value.UploadedCount);
     }

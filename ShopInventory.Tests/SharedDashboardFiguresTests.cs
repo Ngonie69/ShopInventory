@@ -11,6 +11,7 @@ namespace ShopInventory.Tests;
 /// Today's invoice value walks up to ten pages of SAP invoices one after another. Each dashboard view
 /// used to do that for itself, so twenty open dashboards were twenty walks.
 /// </remarks>
+[Collection(nameof(SharedFigures))]
 public sealed class SharedDashboardFiguresTests : IDisposable
 {
     private readonly ManualClock _clock = new();

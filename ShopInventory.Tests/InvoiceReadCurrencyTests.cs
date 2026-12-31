@@ -2,6 +2,7 @@ using System.Text.Json;
 using MediatR;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using ShopInventory.Common.Fiscalization;
@@ -12,6 +13,7 @@ using ShopInventory.DTOs;
 using ShopInventory.Features.DesktopIntegration.Commands.SyncFiscalTransaction;
 using ShopInventory.Features.Invoices.Queries.GetInvoiceByDocEntry;
 using ShopInventory.Features.Invoices.Queries.GetOpenInvoicesByCustomers;
+using ShopInventory.Features.Invoices.Queries.GetPagedInvoices;
 using ShopInventory.Mappings;
 using ShopInventory.Models;
 using ShopInventory.Services;
@@ -20,7 +22,7 @@ namespace ShopInventory.Tests;
 
 /// <summary>
 /// The two reads the customer portal shows a customer's invoices from: in US dollars, as SAP keeps them, unless
-/// the caller asks for the invoice's own currency.
+/// the caller asks for the invoice's own currency. And the paged list, which is always in dollars.
 /// </summary>
 /// <remarks>The ZiG invoice here is ZiG 2,772.00 at a rate of 30, US$92.40, half of it paid.</remarks>
 public sealed class InvoiceReadCurrencyTests : IDisposable
@@ -95,6 +97,34 @@ public sealed class InvoiceReadCurrencyTests : IDisposable
         var read = await ReadOneAsync(new GetInvoiceByDocEntryQuery(1), []);
 
         Assert.Equal((null, 92.40m, 12.40m), (read.AmountsCurrency, read.DocTotal, read.VatSum));
+    }
+
+    /// <summary>
+    /// The invoice list, which the staff pages and the cashier dashboard read, always states dollars and says so
+    /// only by leaving <see cref="InvoiceDto.AmountsCurrency"/> out.
+    /// </summary>
+    [Fact]
+    public async Task The_paged_list_is_in_dollars_and_still_calls_the_invoice_ZiG()
+    {
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var handler = new GetPagedInvoicesHandler(
+            _context,
+            StubProxy.For<ISAPServiceLayerClient>((method, _) => method.Name switch
+            {
+                nameof(ISAPServiceLayerClient.GetPagedInvoicesByOffsetAsync) => Task.FromResult(new List<Invoice> { Zig(1) }),
+                nameof(ISAPServiceLayerClient.GetInvoicesCountAsync) => Task.FromResult(1),
+                _ => null
+            }),
+            StubProxy.Unused<IInvoiceFiscalStatusBackfillQueue>(),
+            cache,
+            Options.Create(new SAPSettings { Enabled = true }),
+            Options.Create(new FiscalisationSettings { Enabled = false }),
+            NullLogger<GetPagedInvoicesHandler>.Instance);
+
+        var result = await handler.Handle(new GetPagedInvoicesQuery(1, 10, null, null, null, null), default);
+
+        var read = Assert.Single(result.Value.Invoices!);
+        Assert.Equal((null, "ZiG", 92.40m), (read.AmountsCurrency, read.DocCurrency, read.DocTotal));
     }
 
     // ---- Payments -----------------------------------------------------------------------------------

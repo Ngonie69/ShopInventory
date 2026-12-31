@@ -73,6 +73,7 @@ public partial class AdminDashboard
     private int? activeUsers;
     private int? totalActions;
     private int? failedActions;
+    private bool activityStatsIncomplete;
 
     private int? lockedUsers;
     private int? usersWithoutTwoFactor;
@@ -80,7 +81,7 @@ public partial class AdminDashboard
     private int? todayInvoiceCount;
     private int? todayPaymentCount;
     private decimal invoiceTotal;
-    private decimal paymentTotal;
+    private IReadOnlyList<(string Currency, decimal Total)> paymentTotals = [];
     private (string? Text, int Direction) invoiceTrend;
     private (string? Text, int Direction) paymentTrend;
 
@@ -101,6 +102,7 @@ public partial class AdminDashboard
 
     private List<AuditLog>? recentActivity;
     private bool isLoadingActivity = true;
+    private bool recentActivityIncomplete;
 
     /// <summary>
     /// The failure family the clusters panel is filtered to, or null for all of
@@ -371,6 +373,7 @@ public partial class AdminDashboard
             activeUsers = stats.ActiveUsers;
             totalActions = stats.TotalActions;
             failedActions = stats.FailedActions;
+            activityStatsIncomplete = stats.ApiUnavailable;
         }
         catch (Exception ex)
         {
@@ -406,6 +409,7 @@ public partial class AdminDashboard
         {
             var page = await AuditService.GetLogPageAsync(page: 1, pageSize: ActivityRowsShown);
             recentActivity = page.Items;
+            recentActivityIncomplete = page.ApiUnavailable;
         }
         catch (Exception ex)
         {
@@ -453,11 +457,11 @@ public partial class AdminDashboard
             var yesterdayTask = DashboardFigures.GetPaymentDayTotalsAsync(PaymentService, today.AddDays(-1));
             await Task.WhenAll(todayTask, yesterdayTask);
 
-            var (count, total) = await todayTask;
+            var (count, totals) = await todayTask;
             var (yesterdayCount, _) = await yesterdayTask;
 
             todayPaymentCount = count;
-            paymentTotal = total;
+            paymentTotals = totals;
             paymentTrend = DashboardFigures.BuildTrend(count, yesterdayCount);
         }
         catch (Exception ex)
@@ -593,6 +597,8 @@ public partial class AdminDashboard
     private string? ActionsNote => totalActions switch
     {
         null => null,
+        // Without the API's log these are only what this site recorded, which reads as a quiet day.
+        _ when activityStatsIncomplete => "Incomplete: the API’s log could not be read",
         _ when failedActions is > 0 => $"{totalActions:N0} actions, {failedActions:N0} failed",
         _ => $"{totalActions:N0} actions"
     };

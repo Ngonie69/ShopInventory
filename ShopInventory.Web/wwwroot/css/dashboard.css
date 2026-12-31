@@ -1105,6 +1105,11 @@
         text-transform: none;
     }
 
+    /* Money in several currencies: a line each, and the label under them. */
+    .dsh-front .dsh-stat-money:has(strong + strong) {
+        display: block;
+    }
+
     .dsh-front .dsh-table .dsh-name {
         max-width: none;
     }
@@ -1211,6 +1216,7 @@
 
     .dsh-front .dsh-ledger .dsh-stat-money {
         grid-area: 2 / 2;
+        text-align: right;
     }
 
     .dsh-front .dsh-ledger .dsh-stat-money strong {

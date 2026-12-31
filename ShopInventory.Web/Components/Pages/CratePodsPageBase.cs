@@ -7,110 +7,65 @@ using ShopInventory.Web.Services;
 
 namespace ShopInventory.Web.Components.Pages;
 
+/// <summary>
+/// /crates/pods: the list of deliveries, the upload of one that is picked from it, and a batch of files that
+/// say in their names which delivery they are for.
+/// </summary>
 public abstract class CratePodsPageBase : CrateTrackingPageBase
 {
-    protected static readonly int[] CratePageSizeOptions = [25, 50, 100];
+    protected const string Driver = "Driver";
+    protected const string Merchandiser = "Merchandiser";
+    protected const string AcceptedFiles = ".jpg,.jpeg,.png,.webp,.pdf";
+    protected const int MaxBulkFiles = 100;
+
+    protected override bool LoadsPods => false;
+    protected override bool LoadsGrvs => false;
+
+    // ── The list ────────────────────────────────────────────────────────────
+
+    protected const string ToDo = "todo";
+    protected const string Everything = "all";
+    private const string DriverDue = "driver";
+    private const string MerchDue = "merch";
+    private const string Variance = "variance";
+    private const string Done = "done";
+
+    protected static readonly (string Key, string Label)[] TransactionFilters =
+    [
+        (ToDo, "To do"),
+        (DriverDue, "Driver due"),
+        (MerchDue, "Merch due"),
+        (Variance, "Variance"),
+        (Done, "Done"),
+        (Everything, "All")
+    ];
 
     private string transactionFilterSearch = string.Empty;
-    private string transactionFilterStatus = "all";
-    private string transactionFilterShopCode = string.Empty;
+    private string transactionFilter = ToDo;
+    private string transactionFilterSpan = PodDateSpan.Any;
     private DateTime? transactionFilterFromDate;
     private DateTime? transactionFilterToDate;
-    private int transactionPage = 1;
-    private int transactionPageSize = 25;
 
-    private string podHistorySearch = string.Empty;
-    private string podHistoryRoleFilter = "all";
-    private string podHistoryShopCode = string.Empty;
-    private string podHistoryUploadedBy = string.Empty;
-    private DateTime? podHistoryFromDate;
-    private DateTime? podHistoryToDate;
-    private int podHistoryPage = 1;
-    private int podHistoryPageSize = 25;
-
-    protected CratePodUploadMode uploadMode = CratePodUploadMode.Single;
-
-    /// <summary>On a phone uploading is a screen of its own over the list; a desktop shows both at once.</summary>
-    protected bool uploadOpen;
+    protected int transactionPage = 1;
     protected bool filtersOpen;
-    protected int bulkPodFileKey;
-    protected readonly List<BulkCrateFileMapping> crateBulkMappings = [];
-    protected string? bulkPodNotes;
-    protected bool isBulkValidatingPods;
-    protected string? bulkValidationProgress;
-    protected bool isBulkUploadingPods;
-    protected string? bulkUploadProgress;
-    protected string? bulkUploadMessage;
-    protected bool bulkUploadSuccess;
-    protected string? bulkNamingGuideMessage;
 
-    protected bool showAttachmentViewer;
-    protected bool isLoadingAttachmentViewer;
-    protected string? attachmentViewerUrl;
-    protected string? attachmentViewerFileName;
-    protected string? attachmentViewerMimeType;
-    protected DocumentAttachmentDto? attachmentViewer;
-
-    /// <summary>The submission the open document came with, for what a phone's row leaves out.</summary>
-    protected CratePodSubmissionDto? attachmentViewerPod;
-
-    protected bool showDeleteAttachmentConfirm;
-    protected bool isDeletingAttachment;
-    protected CratePodSubmissionDto? podToDelete;
-    protected DocumentAttachmentDto? attachmentToDelete;
-    protected string? attachmentDeleteContext;
-
-    protected enum CratePodUploadMode
-    {
-        Single,
-        Bulk
-    }
-
-    protected enum BulkCrateFileStatus
-    {
-        Pending,
-        Valid,
-        ValidWithWarning,
-        Uploading,
-        Uploaded,
-        Error
-    }
-
-    protected sealed class BulkCrateFileMapping
-    {
-        public IBrowserFile File { get; init; } = default!;
-        public string FileName { get; init; } = string.Empty;
-        public long FileSize { get; init; }
-        public int? InvoiceDocNum { get; set; }
-        public string? SubmissionRole { get; set; }
-        public int? CrateTransactionId { get; set; }
-        public string? ShopCardCode { get; set; }
-        public string? ShopName { get; set; }
-        public decimal ExpectedQuantity { get; set; }
-        public decimal Quantity { get; set; }
-        public bool HasExistingSubmission { get; set; }
-        public int ExistingAttachmentCount { get; set; }
-        public BulkCrateFileStatus Status { get; set; } = BulkCrateFileStatus.Pending;
-        public string? ErrorMessage { get; set; }
-    }
-
-    // Every transaction filter resets the pager, otherwise a narrowed list lands the user on an empty page.
+    // Every filter goes back to page one, or a narrowed list could open past its end.
     protected string TransactionFilterSearch
     {
         get => transactionFilterSearch;
         set => SetTransactionFilter(ref transactionFilterSearch, value);
     }
 
-    protected string TransactionFilterStatus
+    protected string TransactionFilter
     {
-        get => transactionFilterStatus;
-        set => SetTransactionFilter(ref transactionFilterStatus, value);
+        get => transactionFilter;
+        set => SetTransactionFilter(ref transactionFilter, value);
     }
 
-    protected string TransactionFilterShopCode
+    protected string TransactionFilterSpan
     {
-        get => transactionFilterShopCode;
-        set => SetTransactionFilter(ref transactionFilterShopCode, value);
+        get => transactionFilterSpan;
+        set => SetTransactionFilter(ref transactionFilterSpan, value);
     }
 
     protected DateTime? TransactionFilterFromDate
@@ -125,594 +80,641 @@ public abstract class CratePodsPageBase : CrateTrackingPageBase
         set => SetTransactionFilter(ref transactionFilterToDate, value);
     }
 
-    protected int TransactionPageSize
-    {
-        get => transactionPageSize;
-        set
-        {
-            transactionPageSize = CratePageSizeOptions.Contains(value) ? value : CratePageSizeOptions[0];
-            transactionPage = 1;
-        }
-    }
-
-    protected int TransactionPage => transactionPage;
-
-    protected bool HasTransactionFilters =>
-        !string.IsNullOrWhiteSpace(transactionFilterSearch) ||
-        !string.IsNullOrWhiteSpace(transactionFilterShopCode) ||
-        !string.Equals(transactionFilterStatus, "all", StringComparison.OrdinalIgnoreCase) ||
-        transactionFilterFromDate.HasValue ||
-        transactionFilterToDate.HasValue;
-
-    /// <summary>How many filters are set behind the phone's Filters button. The search box is not behind it.</summary>
-    protected int TransactionFilterCount =>
-        (string.IsNullOrWhiteSpace(transactionFilterShopCode) ? 0 : 1)
-        + (string.Equals(transactionFilterStatus, "all", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
-        + (transactionFilterFromDate.HasValue || transactionFilterToDate.HasValue ? 1 : 0);
-
-    protected IEnumerable<CrateTransactionDto> FilteredPodTransactions => PodEligibleTransactions
-        .Where(MatchesTransactionFilters);
-
-    protected void ClearTransactionFilters()
-    {
-        transactionFilterSearch = string.Empty;
-        transactionFilterShopCode = string.Empty;
-        transactionFilterStatus = "all";
-        transactionFilterFromDate = null;
-        transactionFilterToDate = null;
-        transactionPage = 1;
-    }
-
-    /// <summary>
-    /// Clamps the current page to the available range and returns it. Called while rendering,
-    /// so the pager never points past the end after a filter or a refresh shrinks the list.
-    /// </summary>
-    protected int ResolveTransactionPage(int totalPages)
-    {
-        transactionPage = Math.Clamp(transactionPage, 1, Math.Max(totalPages, 1));
-        return transactionPage;
-    }
-
-    protected void GoToTransactionPage(int page)
-    {
-        transactionPage = Math.Max(page, 1);
-    }
-
     private void SetTransactionFilter<T>(ref T field, T value)
     {
         field = value;
         transactionPage = 1;
     }
 
-    // Same pager contract as the transaction list: every filter write returns to page one.
-    protected string PodHistorySearch
+    protected void ClearTransactionFilters()
     {
-        get => podHistorySearch;
-        set => SetPodHistoryFilter(ref podHistorySearch, value);
+        transactionFilterSearch = string.Empty;
+        transactionFilter = ToDo;
+        ClearTransactionDates();
     }
 
-    protected string PodHistoryRoleFilter
+    protected void ClearTransactionDates()
     {
-        get => podHistoryRoleFilter;
-        set => SetPodHistoryFilter(ref podHistoryRoleFilter, value);
+        transactionFilterSpan = PodDateSpan.Any;
+        transactionFilterFromDate = null;
+        transactionFilterToDate = null;
+        transactionPage = 1;
     }
 
-    protected string PodHistoryShopCode
+    protected IEnumerable<CrateTransactionDto> FilteredPodTransactions => PodEligibleTransactions
+        .Where(delivery => MatchesFilter(delivery)
+            && PodDateSpan.Includes(transactionFilterSpan, transactionFilterFromDate, transactionFilterToDate, delivery.EffectiveDate)
+            && MatchesSearch(delivery));
+
+    protected int ToDoCount => PodEligibleTransactions.Count(IsToDo);
+
+    /// <summary>What the search would find with nothing else narrowing the list: a delivery that is done is not in To do.</summary>
+    protected int SearchMatchesInAll => string.IsNullOrWhiteSpace(transactionFilterSearch)
+        ? 0
+        : PodEligibleTransactions.Count(MatchesSearch);
+
+    protected void SearchEverything()
     {
-        get => podHistoryShopCode;
-        set => SetPodHistoryFilter(ref podHistoryShopCode, value);
+        transactionFilter = Everything;
+        ClearTransactionDates();
     }
 
-    protected string PodHistoryUploadedBy
+    private bool MatchesFilter(CrateTransactionDto delivery) => transactionFilter switch
     {
-        get => podHistoryUploadedBy;
-        set => SetPodHistoryFilter(ref podHistoryUploadedBy, value);
+        Everything => true,
+        ToDo => IsToDo(delivery),
+        _ => StageOf(delivery) == transactionFilter
+    };
+
+    private bool MatchesSearch(CrateTransactionDto delivery)
+    {
+        var term = transactionFilterSearch.Trim();
+        return term.Length == 0
+            || (delivery.InvoiceDocNum?.ToString().Contains(term, StringComparison.OrdinalIgnoreCase) ?? false)
+            || delivery.ShopCardCode.Contains(term, StringComparison.OrdinalIgnoreCase)
+            || (delivery.ShopName?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false);
     }
 
-    protected DateTime? PodHistoryFromDate
+    private static string StageOf(CrateTransactionDto delivery) => delivery.Status switch
     {
-        get => podHistoryFromDate;
-        set => SetPodHistoryFilter(ref podHistoryFromDate, value);
-    }
+        "PendingDriverPod" => DriverDue,
+        "PendingMerchandiserPod" => MerchDue,
+        "VariancePendingGrv" => Variance,
+        _ => Done
+    };
 
-    protected DateTime? PodHistoryToDate
-    {
-        get => podHistoryToDate;
-        set => SetPodHistoryFilter(ref podHistoryToDate, value);
-    }
+    /// <summary>
+    /// A driver or a merchandiser uploads one side of a delivery, so to them it is done once that side is in,
+    /// whatever the other still owes.
+    /// </summary>
+    protected bool IsToDo(CrateTransactionDto delivery) => canSubmitPods && !canChoosePodRole
+        ? CountedBy(delivery, selectedPodRole) is null
+        : StageOf(delivery) is DriverDue or MerchDue;
 
-    protected int PodHistoryPageSize
+    protected static decimal? CountedBy(CrateTransactionDto delivery, string role) =>
+        role == Merchandiser ? delivery.MerchandiserQuantity : delivery.DriverQuantity;
+
+    protected static string ShopOf(CrateTransactionDto delivery) =>
+        string.IsNullOrWhiteSpace(delivery.ShopName) ? delivery.ShopCardCode : delivery.ShopName;
+
+    protected static string InvoiceOf(CrateTransactionDto delivery) =>
+        delivery.InvoiceDocNum?.ToString() ?? $"TX {delivery.Id}";
+
+    /// <summary>What one side of a delivery has done: a few words, a tone and a mark that says it without the colour.</summary>
+    protected sealed record PodMark(string Text, string Tone, string Path);
+
+    private const string Tick = "M3 8.5l3.3 3.3L13 5";
+    private const string Ring = "M8 2.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11";
+    private const string Dash = "M4 8h8";
+    private const string Alert = "M8 3.5v5.5M8 12v.2";
+
+    protected static PodMark DriverMark(CrateTransactionDto delivery) => delivery.DriverQuantity is not { } counted
+        ? new("Due", "is-warn", Ring)
+        : delivery.HasDriverPodDocument
+            ? new(PodRowText.Number(counted), "is-good", Tick)
+            : new($"{PodRowText.Number(counted)}, no file", "is-warn", Alert);
+
+    protected static PodMark MerchandiserMark(CrateTransactionDto delivery)
     {
-        get => podHistoryPageSize;
-        set
+        if (delivery.MerchandiserQuantity is not { } counted)
         {
-            podHistoryPageSize = CratePageSizeOptions.Contains(value) ? value : CratePageSizeOptions[0];
-            podHistoryPage = 1;
+            // Not late while the driver has yet to deliver.
+            return delivery.DriverQuantity is null ? new("Not yet", "is-quiet", Dash) : new("Due", "is-warn", Ring);
+        }
+
+        var count = PodRowText.Number(counted);
+        return delivery.HasGrv ? new($"{count}, GRV raised", "is-info", Tick)
+            : counted != delivery.ExpectedQuantity ? new($"{count}, variance", "is-bad", Alert)
+            : delivery.HasMerchandiserPodDocument ? new(count, "is-good", Tick)
+            : new($"{count}, no file", "is-warn", Alert);
+    }
+
+    // ── One invoice ─────────────────────────────────────────────────────────
+
+    protected enum CratePodUploadMode
+    {
+        Single,
+        Bulk
+    }
+
+    protected CratePodUploadMode uploadMode = CratePodUploadMode.Single;
+
+    /// <summary>On a phone the picked delivery is a screen of its own over the list; a desktop shows both at once.</summary>
+    protected bool uploadOpen;
+
+    protected decimal podQuantity;
+    protected string? podNotes;
+    protected IBrowserFile? podFile;
+    protected int podFileKey;
+    protected bool isSubmittingPod;
+
+    /// <summary>Why the upload did not go, said beside the button that sends it.</summary>
+    protected string? podProblem;
+
+    /// <summary>The upload that has just gone, until another delivery is picked.</summary>
+    protected SentPod? sentPod;
+
+    protected sealed record SentPod(string Role, string Says, int? NextId, string? NextShop);
+
+    private bool showPanel;
+
+    /// <summary>The delivery to open on arrival, from the page of uploaded PODs.</summary>
+    [SupplyParameterFromQuery(Name = "delivery")]
+    public int? InitialDelivery { get; set; }
+
+    /// <summary>Whose POD is to be uploaded for <see cref="InitialDelivery" />.</summary>
+    [SupplyParameterFromQuery(Name = "from")]
+    public string? InitialRole { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+
+        if (InitialDelivery is { } id && canSubmitPods && FindDelivery(id) is not null)
+        {
+            OpenUploadFor(id);
+            ShowInList(id);
+            if (canChoosePodRole && InitialRole is Driver or Merchandiser)
+            {
+                ChoosePodRole(InitialRole);
+            }
         }
     }
 
-    protected IEnumerable<CratePodSubmissionDto> FilteredPodHistory => pods
-        .Where(MatchesPodHistoryFilters)
-        .OrderByDescending(pod => pod.SubmittedAt)
-        .ThenByDescending(pod => pod.InvoiceDocNum);
-
-    /// <summary>
-    /// One row per uploaded file, so the history reads like the product POD upload list.
-    /// Submissions without documents still get a row, otherwise they would vanish from the page.
-    /// </summary>
-    protected IEnumerable<CratePodAttachmentRow> FilteredPodAttachmentRows => FilteredPodHistory
-        .SelectMany(pod => pod.Attachments.Count == 0
-            ? Enumerable.Repeat(new CratePodAttachmentRow(pod, null), 1)
-            : pod.Attachments
-                .OrderByDescending(attachment => attachment.UploadedAt)
-                .Select(attachment => new CratePodAttachmentRow(pod, attachment)));
-
-    protected bool HasPodHistoryFilters =>
-        !string.IsNullOrWhiteSpace(podHistorySearch) ||
-        !string.IsNullOrWhiteSpace(podHistoryShopCode) ||
-        !string.IsNullOrWhiteSpace(podHistoryUploadedBy) ||
-        !string.Equals(podHistoryRoleFilter, "all", StringComparison.OrdinalIgnoreCase) ||
-        podHistoryFromDate.HasValue ||
-        podHistoryToDate.HasValue;
-
-    /// <inheritdoc cref="TransactionFilterCount" />
-    protected int PodHistoryFilterCount =>
-        (string.IsNullOrWhiteSpace(podHistoryShopCode) ? 0 : 1)
-        + (string.IsNullOrWhiteSpace(podHistoryUploadedBy) ? 0 : 1)
-        + (string.Equals(podHistoryRoleFilter, "all", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
-        + (podHistoryFromDate.HasValue || podHistoryToDate.HasValue ? 1 : 0);
-
-    protected sealed record CratePodAttachmentRow(CratePodSubmissionDto Pod, DocumentAttachmentDto? Attachment);
-
-    protected void ClearPodHistoryFilters()
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        podHistorySearch = string.Empty;
-        podHistoryShopCode = string.Empty;
-        podHistoryUploadedBy = string.Empty;
-        podHistoryRoleFilter = "all";
-        podHistoryFromDate = null;
-        podHistoryToDate = null;
-        podHistoryPage = 1;
-    }
-
-    /// <summary>
-    /// Clamps the current page to the available range and returns it, so deleting the last
-    /// document on a page cannot strand the user past the end of the list.
-    /// </summary>
-    protected int ResolvePodHistoryPage(int totalPages)
-    {
-        podHistoryPage = Math.Clamp(podHistoryPage, 1, Math.Max(totalPages, 1));
-        return podHistoryPage;
-    }
-
-    protected void GoToPodHistoryPage(int page)
-    {
-        podHistoryPage = Math.Max(page, 1);
-    }
-
-    private void SetPodHistoryFilter<T>(ref T field, T value)
-    {
-        field = value;
-        podHistoryPage = 1;
-    }
-
-    protected CrateTransactionDto? SelectedPodTransaction => selectedPodTransactionId.HasValue
-        ? PodEligibleTransactions.FirstOrDefault(transaction => transaction.Id == selectedPodTransactionId.Value)
-        : null;
-
-    // What a phone pins: the check until every file has been through it, then the upload.
-    protected bool CrateBulkIsChecked => crateBulkMappings.Count > 0 && !isBulkValidatingPods &&
-        crateBulkMappings.All(mapping => mapping.Status != BulkCrateFileStatus.Pending);
-
-    protected int CrateBulkReadyCount => crateBulkMappings.Count(mapping =>
-        mapping.Status is BulkCrateFileStatus.Valid or BulkCrateFileStatus.ValidWithWarning);
-
-    protected string CurrentPodRoleLabel => string.Equals(selectedPodRole, "Merchandiser", StringComparison.OrdinalIgnoreCase)
-        ? "Merchandiser"
-        : "Driver";
-
-    protected void SwitchUploadMode(CratePodUploadMode mode)
-    {
-        uploadMode = mode;
-        bulkUploadMessage = null;
-        bulkUploadSuccess = false;
-        ClearStatus();
-    }
-
-    // The dropdowns on these pages are NocturneSelect, so the option lists are
-    // built here rather than as <option>s. "all" rather than an empty string is
-    // the no-filter sentinel, so those rows carry IsUnset and their triggers
-    // stay in the resting state until a filter is actually chosen.
-    protected static readonly NocturneSelectOption<int>[] CratePageSizeSelectOptions =
-        CratePageSizeOptions.Select(size => new NocturneSelectOption<int>(size, size.ToString())).ToArray();
-
-    protected static readonly NocturneSelectOption<string>[] PodRoleSelectOptions =
-        [new("Driver", "Driver", "info"), new("Merchandiser", "Merchandiser", "accent")];
-
-    protected static readonly NocturneSelectOption<string>[] TransactionStatusFilterOptions =
-    [
-        new("all", "All statuses", "neutral") { IsUnset = true, RuleAfter = true },
-        new("PendingDriverPod", "Pending Driver POD", "warn"),
-        new("PendingMerchandiserPod", "Pending Merch POD", "warn"),
-        new("Matched", "Matched", "good"),
-        new("VariancePendingGrv", "Variance Pending GRV", "bad"),
-        new("GrvRaised", "GRV Raised", "info")
-    ];
-
-    protected static readonly NocturneSelectOption<string>[] PodHistoryRoleFilterOptions =
-    [
-        new("all", "All roles", "neutral") { IsUnset = true, RuleAfter = true },
-        new("Driver", "Driver", "info"),
-        new("Merchandiser", "Merchandiser", "accent")
-    ];
-
-    // GetTransactionLabel is the same helper the results table labels a row
-    // with. 0 stands for "nothing chosen" because the bound field is an int?.
-    protected IEnumerable<NocturneSelectOption<int>> PodTransactionSelectOptions =>
-        PodEligibleTransactions
-            .Select(t => new NocturneSelectOption<int>(t.Id, GetTransactionLabel(t)))
-            .Prepend(new NocturneSelectOption<int>(0, "Select a crate transaction", "neutral")
-            {
-                IsUnset = true,
-                RuleAfter = true
-            });
-
-    protected void OnSelectedPodTransactionChanged(int transactionId)
-    {
-        if (transactionId > 0)
+        if (!showPanel)
         {
-            SelectPodTransaction(transactionId);
             return;
         }
 
-        selectedPodTransactionId = null;
-        podQuantity = 0;
-        ClearStatus();
-    }
-
-    protected void OnSelectedPodRoleChanged(string? role)
-    {
-        selectedPodRole = string.Equals(role, "Merchandiser", StringComparison.OrdinalIgnoreCase)
-            ? "Merchandiser"
-            : "Driver";
-
-        if (SelectedPodTransaction is not null)
+        // On a window too narrow for two columns the panel is under the list, off the screen.
+        showPanel = false;
+        try
         {
-            podQuantity = GetSuggestedPodQuantity(SelectedPodTransaction);
+            await JS.InvokeVoidAsync("shopInventory.scrollIntoViewIfAway", "crx-panel");
         }
-
-        ClearStatus();
-    }
-
-    protected void SelectPodTransaction(int transactionId)
-    {
-        selectedPodTransactionId = transactionId;
-
-        if (SelectedPodTransaction is not null)
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or OperationCanceledException)
         {
-            podQuantity = GetSuggestedPodQuantity(SelectedPodTransaction);
+            // The panel is open all the same.
         }
-
-        ClearStatus();
     }
 
-    /// <summary>A tap on a row of the phone's list: that transaction, ready for its document.</summary>
+    protected CrateTransactionDto? SelectedPodTransaction =>
+        selectedPodTransactionId is { } id ? FindDelivery(id) : null;
+
+    private CrateTransactionDto? FindDelivery(int id) => transactions.FirstOrDefault(delivery => delivery.Id == id);
+
+    /// <summary>A file input holds what was chosen in it only while it is on the page, so nothing may move while a file is sent.</summary>
+    protected bool IsUploading => isSubmittingPod || isBulkUploadingPods;
+
+    protected void SwitchUploadMode(CratePodUploadMode mode)
+    {
+        if (!IsUploading)
+        {
+            uploadMode = mode;
+        }
+    }
+
+    /// <summary>A row of the list: that delivery, ready for its document.</summary>
     protected void OpenUploadFor(int transactionId)
     {
-        if (uploadMode != CratePodUploadMode.Single)
+        if (IsUploading || FindDelivery(transactionId) is not { } delivery)
         {
-            SwitchUploadMode(CratePodUploadMode.Single);
+            return;
         }
 
-        SelectPodTransaction(transactionId);
+        // Going back to the one that was open finds it as it was left. Another starts clean: a photo of one
+        // shop's sheet must not go to the next.
+        if (selectedPodTransactionId != transactionId)
+        {
+            ResetPodForm();
+            selectedPodTransactionId = transactionId;
+            if (canChoosePodRole)
+            {
+                selectedPodRole = delivery.DriverQuantity is null ? Driver : Merchandiser;
+            }
+
+            podQuantity = SuggestedQuantity(delivery);
+        }
+
+        ClearStatus();
+        sentPod = null;
+        uploadMode = CratePodUploadMode.Single;
         uploadOpen = true;
+        showPanel = true;
     }
 
-    /// <summary>What a role counted, to stand after its name; nothing while it has not.</summary>
-    protected static string? CountBeside(decimal? quantity) => quantity is { } counted ? $" {counted:0.##}" : null;
+    protected void ClosePodPanel()
+    {
+        if (IsUploading)
+        {
+            return;
+        }
 
-    protected static string DescribeCount(string role, decimal? quantity, bool hasDocument) => quantity is { } counted
-        ? $"{role} counted {counted:0.##}{(hasDocument ? "" : ", no document")}"
-        : $"{role} not in yet";
+        ResetPodForm();
+        sentPod = null;
+        uploadOpen = false;
+    }
+
+    protected void ChoosePodRole(string role)
+    {
+        selectedPodRole = role;
+        if (SelectedPodTransaction is { } delivery)
+        {
+            podQuantity = SuggestedQuantity(delivery);
+        }
+    }
+
+    private decimal SuggestedQuantity(CrateTransactionDto delivery) =>
+        PodRowText.Plain(CountedBy(delivery, selectedPodRole) ?? delivery.ExpectedQuantity);
+
+    protected void StepPodQuantity(int by) => podQuantity = Math.Max(0, podQuantity + by);
+
+    protected static string DescribeDifference(decimal counted, decimal invoiced) => counted == invoiced
+        ? "Same as the invoice"
+        : $"{PodRowText.Number(Math.Abs(counted - invoiced))} {(counted < invoiced ? "fewer" : "more")} than the invoice";
+
+    protected void OnPodFileSelected(InputFileChangeEventArgs e)
+    {
+        if (e.FileCount == 0)
+        {
+            return;
+        }
+
+        var file = e.GetMultipleFiles(e.FileCount)[0];
+        podProblem = DescribeFileProblem(file) is { } problem ? $"{file.Name}: {problem}" : null;
+        podFile = podProblem is null ? file : null;
+    }
 
     protected void RemovePodFile()
     {
         podFile = null;
+        podProblem = null;
         podFileKey++;
     }
 
-    protected decimal GetSuggestedPodQuantity(CrateTransactionDto transaction)
+    /// <summary>A file that is dropped has not been through the picker, which offers only the kinds that are taken.</summary>
+    private static string? DescribeFileProblem(IBrowserFile file) =>
+        !AcceptedFiles.Split(',').Contains(Path.GetExtension(file.Name), StringComparer.OrdinalIgnoreCase)
+            ? "wrong file type"
+            : file.Size > Services.CrateTrackingService.MaxUploadSize
+                ? $"larger than {FormatFileSize(Services.CrateTrackingService.MaxUploadSize)}"
+                : null;
+
+    protected async Task SubmitPodAsync()
     {
-        return string.Equals(selectedPodRole, "Merchandiser", StringComparison.OrdinalIgnoreCase)
-            ? transaction.MerchandiserQuantity ?? transaction.ExpectedQuantity
-            : transaction.DriverQuantity ?? transaction.ExpectedQuantity;
+        if (IsUploading || SelectedPodTransaction is not { } delivery || podFile is null)
+        {
+            return;
+        }
+
+        podProblem = null;
+        if (podQuantity < 0)
+        {
+            podProblem = "The crates counted cannot be fewer than none.";
+            return;
+        }
+
+        isSubmittingPod = true;
+        try
+        {
+            var role = selectedPodRole;
+            var next = NextToDo(delivery.Id);
+            var (success, message, _) = await CrateTrackingService.UploadCratePodAsync(
+                delivery.Id,
+                podQuantity,
+                podFile,
+                canChoosePodRole ? role : null,
+                podNotes);
+
+            if (!success)
+            {
+                podProblem = message;
+                return;
+            }
+
+            var other = role == Driver && delivery.MerchandiserQuantity is null ? " The merchandiser’s POD is still due."
+                : role == Merchandiser && delivery.DriverQuantity is null ? " The driver’s POD is still due."
+                : string.Empty;
+            sentPod = new(
+                role,
+                $"{ShopOf(delivery)}, invoice {InvoiceOf(delivery)}, {PodRowText.Crates(podQuantity)}.{other}",
+                next?.Id,
+                next is null ? null : ShopOf(next));
+            ResetPodForm();
+        }
+        finally
+        {
+            isSubmittingPod = false;
+        }
+
+        // It is in: the next one need not wait for the list to be read again.
+        await InvokeAsync(StateHasChanged);
+        await RefreshAllAsync();
     }
 
-    protected void OnBulkPodFilesSelected(InputFileChangeEventArgs e)
+    private CrateTransactionDto? NextToDo(int afterId)
     {
-        crateBulkMappings.Clear();
+        var list = FilteredPodTransactions.ToList();
+        var at = list.FindIndex(delivery => delivery.Id == afterId);
+        return list.Skip(at + 1).Concat(list.Take(at + 1))
+            .FirstOrDefault(delivery => delivery.Id != afterId && IsToDo(delivery));
+    }
 
-        foreach (var file in e.GetMultipleFiles(100))
+    protected void OpenNext()
+    {
+        if (sentPod?.NextId is { } id && FindDelivery(id) is not null)
         {
-            var invoiceDocNum = TryExtractInvoiceDocNum(file.Name);
-            var submissionRole = TryInferSubmissionRole(file.Name);
-            var hasInvoiceDocNum = invoiceDocNum.HasValue;
-            var hasSubmissionRole = !string.IsNullOrWhiteSpace(submissionRole);
+            OpenUploadFor(id);
+            ShowInList(id);
+            return;
+        }
 
-            crateBulkMappings.Add(new BulkCrateFileMapping
+        ClosePodPanel();
+    }
+
+    private void ShowInList(int id)
+    {
+        var at = FilteredPodTransactions.ToList().FindIndex(delivery => delivery.Id == id);
+        if (at >= 0)
+        {
+            transactionPage = at / PodPager.PageSize + 1;
+        }
+    }
+
+    private void ResetPodForm()
+    {
+        selectedPodTransactionId = null;
+        podQuantity = 0;
+        podNotes = null;
+        RemovePodFile();
+    }
+
+    // ── Several invoices ────────────────────────────────────────────────────
+
+    protected enum BulkCrateFileStatus
+    {
+        Checking,
+
+        /// <summary>The file's name did not say which delivery it is for. The row asks.</summary>
+        Asking,
+        Ready,
+        Uploading,
+        Uploaded,
+
+        /// <summary>It did not go, and may if it is tried again.</summary>
+        Failed,
+
+        /// <summary>It cannot go.</summary>
+        Refused
+    }
+
+    protected sealed class BulkCrateFileMapping
+    {
+        public IBrowserFile File { get; init; } = default!;
+        public string FileName { get; init; } = string.Empty;
+        public long FileSize { get; init; }
+        public int? InvoiceDocNum { get; set; }
+        public string? SubmissionRole { get; set; }
+        public int? CrateTransactionId { get; set; }
+        public string? ShopName { get; set; }
+        public decimal ExpectedQuantity { get; set; }
+        public decimal Quantity { get; set; }
+
+        /// <summary>The count was typed, so finding the delivery again does not put the invoice's back.</summary>
+        public bool QuantityIsTyped { get; set; }
+        public bool HasExistingSubmission { get; set; }
+        public BulkCrateFileStatus Status { get; set; } = BulkCrateFileStatus.Checking;
+
+        /// <summary>The invoice was not in the file's name or not found, so the row has a box for it.</summary>
+        public bool AsksForInvoice { get; set; }
+
+        /// <summary>What the row asks, or why the file did not go.</summary>
+        public string? Problem { get; set; }
+
+        /// <summary>Counts the checks, so that an answer to one that has been overtaken is not taken.</summary>
+        public int Check { get; set; }
+    }
+
+    protected static readonly NocturneSelectOption<string>[] BulkRoleOptions =
+        [new(Driver, "Driver", "info"), new(Merchandiser, "Merch", "accent")];
+
+    protected int bulkPodFileKey;
+    protected readonly List<BulkCrateFileMapping> crateBulkMappings = [];
+    protected string? bulkPodNotes;
+    protected bool isBulkUploadingPods;
+    protected string? bulkUploadProgress;
+    protected string? bulkMessage;
+
+    protected int CountBulk(params BulkCrateFileStatus[] statuses) => crateBulkMappings.Count(file => statuses.Contains(file.Status));
+
+    protected bool BulkIsFinished => crateBulkMappings.Count > 0 && crateBulkMappings.All(file => file.Status == BulkCrateFileStatus.Uploaded);
+
+    protected string BulkHeading
+    {
+        get
+        {
+            var ready = CountBulk(BulkCrateFileStatus.Ready);
+            var sent = CountBulk(BulkCrateFileStatus.Uploaded);
+            var checking = CountBulk(BulkCrateFileStatus.Checking);
+            return isBulkUploadingPods ? $"Uploading {bulkUploadProgress}"
+                : ready > 0 ? $"{ready} {(ready == 1 ? "file" : "files")} ready"
+                : checking > 0 ? $"Checking {checking} {(checking == 1 ? "file" : "files")}…"
+                : sent > 0 ? $"{sent} {(sent == 1 ? "POD" : "PODs")} uploaded"
+                : crateBulkMappings.Count > 0 ? "No files ready yet"
+                : "Add the signed PODs";
+        }
+    }
+
+    /// <summary>What is left to do in the list, and whether anything is.</summary>
+    protected (string Text, bool IsWarning) BulkAttention
+    {
+        get
+        {
+            var asking = CountBulk(BulkCrateFileStatus.Asking);
+            var stuck = CountBulk(BulkCrateFileStatus.Failed, BulkCrateFileStatus.Refused);
+            var count = asking + stuck;
+            return count > 0
+                ? ($"{count} {(count == 1 ? "file needs" : "files need")} {(stuck == 0 ? "an answer" : "attention")} in the list", true)
+                : (crateBulkMappings.Count > 0 ? "Nothing else to fix" : "Drop a whole batch at once", false);
+        }
+    }
+
+    protected async Task OnBulkPodFilesSelected(InputFileChangeEventArgs e)
+    {
+        if (e.FileCount == 0 || isBulkUploadingPods)
+        {
+            return;
+        }
+
+        var room = MaxBulkFiles - crateBulkMappings.Count(file => file.Status != BulkCrateFileStatus.Uploaded);
+        var chosen = e.GetMultipleFiles(e.FileCount);
+        var added = chosen.Take(room).Select(file =>
+        {
+            var problem = DescribeFileProblem(file);
+            return new BulkCrateFileMapping
             {
                 File = file,
                 FileName = file.Name,
                 FileSize = file.Size,
-                InvoiceDocNum = invoiceDocNum,
-                SubmissionRole = submissionRole,
-                Status = hasInvoiceDocNum && hasSubmissionRole ? BulkCrateFileStatus.Pending : BulkCrateFileStatus.Error,
-                ErrorMessage = GetBulkFileNamingError(invoiceDocNum, submissionRole, file.Name)
-            });
-        }
+                InvoiceDocNum = TryExtractInvoiceDocNum(file.Name),
+                // Someone who uploads for one side only need not say which it is.
+                SubmissionRole = TryInferSubmissionRole(file.Name) ?? (canChoosePodRole ? null : selectedPodRole),
+                Status = problem is null ? BulkCrateFileStatus.Checking : BulkCrateFileStatus.Refused,
+                Problem = problem is null ? null : char.ToUpperInvariant(problem[0]) + problem[1..]
+            };
+        }).ToList();
 
-        bulkUploadMessage = null;
-        bulkUploadSuccess = false;
-        bulkNamingGuideMessage = null;
+        bulkMessage = chosen.Count > added.Count
+            ? $"{chosen.Count - added.Count} of the {chosen.Count} files were left out: {MaxBulkFiles} can go at once."
+            : null;
+
+        // The new ones on top, and of those the ones with something to answer, once that is known. Any that
+        // was taken off the list in the meantime stays off it.
+        crateBulkMappings.InsertRange(0, added);
+        await CheckBulkFilesAsync(added);
+        var kept = added.Where(crateBulkMappings.Remove).ToList();
+        crateBulkMappings.InsertRange(0, kept.OrderBy(file => file.Status == BulkCrateFileStatus.Ready));
     }
 
-    protected async Task CopyBulkNamingExamplesAsync()
+    protected async Task SetBulkInvoiceAsync(BulkCrateFileMapping file, string? typed)
     {
-        const string exampleText = "10001_driver.jpg\n10001_drv_signed.png\n10002_merch.pdf\n10002_merchandiser_sheet.webp";
-
-        try
-        {
-            await JS.InvokeVoidAsync("navigator.clipboard.writeText", exampleText);
-            bulkNamingGuideMessage = "Example filenames copied to clipboard.";
-        }
-        catch (Exception ex)
-        {
-            Logger.LogError(ex, "Failed to copy crate bulk naming examples");
-            bulkNamingGuideMessage = "Unable to copy the example filenames right now.";
-        }
+        file.InvoiceDocNum = int.TryParse(typed?.Trim().TrimStart('#'), out var number) && number > 0 ? number : null;
+        file.QuantityIsTyped = false;
+        await CheckBulkFilesAsync([file]);
     }
 
-    protected async Task ValidateBulkPodFilesAsync()
+    protected async Task SetBulkRoleAsync(BulkCrateFileMapping file, string? role)
     {
-        if (isBulkValidatingPods)
-        {
-            return;
-        }
+        file.SubmissionRole = role;
+        await CheckBulkFilesAsync([file]);
+    }
 
-        var pendingMappings = crateBulkMappings
-            .Where(mapping => mapping.Status != BulkCrateFileStatus.Uploaded)
-            .ToList();
-
-        if (!pendingMappings.Any())
+    protected void SetBulkQuantity(BulkCrateFileMapping file, ChangeEventArgs e)
+    {
+        if (decimal.TryParse(e.Value?.ToString(), System.Globalization.CultureInfo.InvariantCulture, out var counted) && counted >= 0)
         {
-            return;
-        }
-
-        isBulkValidatingPods = true;
-        bulkValidationProgress = null;
-        bulkUploadMessage = null;
-        bulkUploadSuccess = false;
-
-        try
-        {
-            await ValidateBulkPodFilesCoreAsync(pendingMappings);
-            UpdateBulkValidationSummary();
-        }
-        finally
-        {
-            isBulkValidatingPods = false;
-            bulkValidationProgress = null;
+            file.Quantity = counted;
+            file.QuantityIsTyped = true;
         }
     }
 
-    protected async Task RetryBulkPodValidationAsync()
+    /// <summary>Finds each file's delivery, or what has to be asked before it can be found.</summary>
+    protected async Task CheckBulkFilesAsync(IReadOnlyList<BulkCrateFileMapping> files)
     {
-        if (isBulkValidatingPods)
+        var asked = new List<(BulkCrateFileMapping File, int Check)>();
+        foreach (var file in files.Where(file => file.Status is not (BulkCrateFileStatus.Refused or BulkCrateFileStatus.Uploading or BulkCrateFileStatus.Uploaded)))
         {
-            return;
-        }
+            file.Check++;
+            file.CrateTransactionId = null;
+            file.HasExistingSubmission = false;
+            file.Problem = null;
 
-        var errorMappings = crateBulkMappings
-            .Where(mapping => mapping.Status == BulkCrateFileStatus.Error && mapping.InvoiceDocNum.HasValue)
-            .ToList();
-
-        if (!errorMappings.Any())
-        {
-            return;
-        }
-
-        foreach (var mapping in errorMappings)
-        {
-            ResetBulkMappingValidation(mapping);
-            mapping.Status = BulkCrateFileStatus.Pending;
-            mapping.ErrorMessage = null;
-        }
-
-        isBulkValidatingPods = true;
-        bulkValidationProgress = null;
-        bulkUploadMessage = null;
-        bulkUploadSuccess = false;
-
-        try
-        {
-            await ValidateBulkPodFilesCoreAsync(errorMappings);
-            UpdateBulkValidationSummary();
-        }
-        finally
-        {
-            isBulkValidatingPods = false;
-            bulkValidationProgress = null;
-        }
-    }
-
-    protected async Task ValidateBulkPodFilesCoreAsync(IReadOnlyList<BulkCrateFileMapping> mappings)
-    {
-        var resultsByInvoiceAndRole = new Dictionary<string, BulkCratePodValidationResult>(StringComparer.OrdinalIgnoreCase);
-        var validationFailedGroups = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        var groups = mappings
-            .Where(mapping => mapping.InvoiceDocNum.HasValue && !string.IsNullOrWhiteSpace(mapping.SubmissionRole))
-            .GroupBy(mapping => mapping.SubmissionRole!, StringComparer.OrdinalIgnoreCase);
-
-        foreach (var group in groups)
-        {
-            var invoiceDocNums = group
-                .Select(mapping => mapping.InvoiceDocNum!.Value)
-                .Distinct()
-                .ToList();
-
-            if (invoiceDocNums.Count == 0)
+            if (file.InvoiceDocNum is not { } invoice)
             {
-                continue;
+                Ask(file, "Which invoice?", asksForInvoice: true);
             }
+            else if (file.SubmissionRole is null)
+            {
+                // The check is of an invoice and a role. Until there is one, the list says whose invoice this is.
+                var delivery = PodEligibleTransactions.FirstOrDefault(delivery => delivery.InvoiceDocNum == invoice);
+                file.ShopName = delivery is null ? null : ShopOf(delivery);
+                Ask(file, "Driver or merch?", asksForInvoice: false);
+            }
+            else
+            {
+                file.Status = BulkCrateFileStatus.Checking;
+                asked.Add((file, file.Check));
+            }
+        }
 
-            var response = await CrateTrackingService.ValidateBulkCratePodsAsync(invoiceDocNums, group.Key);
+        foreach (var group in asked.GroupBy(entry => entry.File.SubmissionRole!))
+        {
+            var response = await CrateTrackingService.ValidateBulkCratePodsAsync(
+                group.Select(entry => entry.File.InvoiceDocNum!.Value).Distinct().ToList(), group.Key);
+
+            foreach (var (file, check) in group.Where(entry => entry.File.Check == entry.Check))
+            {
+                TakeAnswer(file, response, response?.Results.FirstOrDefault(result => result.InvoiceDocNum == file.InvoiceDocNum));
+            }
+        }
+
+        static void Ask(BulkCrateFileMapping file, string question, bool asksForInvoice)
+        {
+            file.Status = BulkCrateFileStatus.Asking;
+            file.Problem = question;
+            file.AsksForInvoice = asksForInvoice;
+        }
+
+        static void TakeAnswer(BulkCrateFileMapping file, BulkCratePodValidationResponse? response, BulkCratePodValidationResult? found)
+        {
             if (response is null)
             {
-                validationFailedGroups.Add(group.Key);
-                continue;
+                file.Status = BulkCrateFileStatus.Failed;
+                file.Problem = "Could not be checked";
             }
-
-            foreach (var result in response.Results)
+            else if (found is not { Found: true })
             {
-                resultsByInvoiceAndRole[BuildValidationKey(result.InvoiceDocNum, group.Key)] = result;
+                Ask(file, "Invoice not found", asksForInvoice: true);
+                // Someone with no section to upload for is told so in the same place.
+                if (found?.ErrorMessage is { } reason && !reason.StartsWith("Invoice #", StringComparison.Ordinal))
+                {
+                    file.Problem = reason;
+                }
             }
-        }
-
-        for (var index = 0; index < mappings.Count; index++)
-        {
-            var mapping = mappings[index];
-            bulkValidationProgress = $"({index + 1}/{mappings.Count})";
-            await InvokeAsync(StateHasChanged);
-
-            ResetBulkMappingValidation(mapping);
-
-            if (!mapping.InvoiceDocNum.HasValue)
+            else
             {
-                mapping.Status = BulkCrateFileStatus.Error;
-                mapping.ErrorMessage = "Filename must start with the invoice number.";
-                continue;
-            }
+                file.AsksForInvoice = false;
+                file.ShopName = string.IsNullOrWhiteSpace(found.ShopName) ? found.ShopCardCode : found.ShopName;
+                file.ExpectedQuantity = found.ExpectedQuantity;
+                if (!file.QuantityIsTyped)
+                {
+                    file.Quantity = PodRowText.Plain(found.ExistingQuantity ?? found.ExpectedQuantity);
+                }
 
-            if (string.IsNullOrWhiteSpace(mapping.SubmissionRole))
-            {
-                mapping.Status = BulkCrateFileStatus.Error;
-                mapping.ErrorMessage = GetBulkFileNamingError(mapping.InvoiceDocNum, mapping.SubmissionRole, mapping.FileName);
-                continue;
-            }
+                if (!found.CanUpload || found.CrateTransactionId is null)
+                {
+                    file.Status = BulkCrateFileStatus.Refused;
+                    file.Problem = found.ErrorMessage ?? $"Cannot be uploaded as a {file.SubmissionRole!.ToLowerInvariant()} POD";
+                    return;
+                }
 
-            if (validationFailedGroups.Contains(mapping.SubmissionRole))
-            {
-                mapping.Status = BulkCrateFileStatus.Error;
-                mapping.ErrorMessage = $"Bulk validation failed for {mapping.SubmissionRole} files. Please try again.";
-                continue;
+                file.CrateTransactionId = found.CrateTransactionId;
+                file.HasExistingSubmission = found.HasExistingSubmission || found.ExistingAttachmentCount > 0;
+                file.Status = BulkCrateFileStatus.Ready;
             }
-
-            if (!resultsByInvoiceAndRole.TryGetValue(BuildValidationKey(mapping.InvoiceDocNum.Value, mapping.SubmissionRole), out var result) || !result.Found)
-            {
-                mapping.Status = BulkCrateFileStatus.Error;
-                mapping.ErrorMessage = result?.ErrorMessage ?? $"Invoice #{mapping.InvoiceDocNum} could not be matched to a crate transaction.";
-                continue;
-            }
-
-            if (!result.CanUpload || !result.CrateTransactionId.HasValue)
-            {
-                mapping.Status = BulkCrateFileStatus.Error;
-                mapping.ErrorMessage = result.ErrorMessage ?? $"This file cannot be uploaded as a {mapping.SubmissionRole} crate POD.";
-                continue;
-            }
-
-            mapping.CrateTransactionId = result.CrateTransactionId;
-            mapping.ShopCardCode = result.ShopCardCode;
-            mapping.ShopName = result.ShopName;
-            mapping.ExpectedQuantity = result.ExpectedQuantity;
-            mapping.Quantity = mapping.Quantity > 0 ? mapping.Quantity : result.ExistingQuantity ?? result.ExpectedQuantity;
-            mapping.HasExistingSubmission = result.HasExistingSubmission;
-            mapping.ExistingAttachmentCount = result.ExistingAttachmentCount;
-            mapping.Status = result.HasExistingSubmission || result.ExistingAttachmentCount > 0
-                ? BulkCrateFileStatus.ValidWithWarning
-                : BulkCrateFileStatus.Valid;
         }
     }
 
     protected async Task ExecuteBulkPodUploadAsync()
     {
-        if (isBulkUploadingPods)
-        {
-            return;
-        }
-
-        var readyMappings = crateBulkMappings
-            .Where(mapping => mapping.Status is BulkCrateFileStatus.Valid or BulkCrateFileStatus.ValidWithWarning)
-            .ToList();
-
-        if (!readyMappings.Any())
+        var ready = crateBulkMappings.Where(file => file.Status == BulkCrateFileStatus.Ready).ToList();
+        if (IsUploading || ready.Count == 0)
         {
             return;
         }
 
         isBulkUploadingPods = true;
-        bulkUploadProgress = null;
-        bulkUploadMessage = null;
-        bulkUploadSuccess = false;
-
-        var successCount = 0;
-        var errorCount = 0;
-
+        bulkMessage = null;
         try
         {
-            for (var index = 0; index < readyMappings.Count; index++)
+            for (var index = 0; index < ready.Count; index++)
             {
-                var mapping = readyMappings[index];
-                bulkUploadProgress = $"({index + 1}/{readyMappings.Count})";
-                mapping.Status = BulkCrateFileStatus.Uploading;
+                var file = ready[index];
+                bulkUploadProgress = $"{index + 1} of {ready.Count}";
+                file.Status = BulkCrateFileStatus.Uploading;
                 await InvokeAsync(StateHasChanged);
 
-                if (!mapping.CrateTransactionId.HasValue)
-                {
-                    mapping.Status = BulkCrateFileStatus.Error;
-                    mapping.ErrorMessage = "This file must be validated before upload.";
-                    errorCount++;
-                    continue;
-                }
-
-                var quantity = mapping.Quantity > 0 ? mapping.Quantity : mapping.ExpectedQuantity;
                 var (success, message, _) = await CrateTrackingService.UploadCratePodAsync(
-                    mapping.CrateTransactionId.Value,
-                    quantity,
-                    mapping.File,
-                    mapping.SubmissionRole,
+                    file.CrateTransactionId!.Value,
+                    file.Quantity,
+                    file.File,
+                    file.SubmissionRole,
                     bulkPodNotes);
 
-                if (success)
-                {
-                    mapping.Status = BulkCrateFileStatus.Uploaded;
-                    mapping.ErrorMessage = null;
-                    successCount++;
-                }
-                else
-                {
-                    mapping.Status = BulkCrateFileStatus.Error;
-                    mapping.ErrorMessage = message;
-                    errorCount++;
-                }
-            }
-
-            if (successCount > 0)
-            {
-                await RefreshAllAsync();
-            }
-
-            bulkUploadSuccess = successCount > 0 && errorCount == 0;
-            bulkUploadMessage = errorCount == 0
-                ? $"{successCount} crate POD file(s) uploaded successfully."
-                : successCount > 0
-                    ? $"{successCount} file(s) uploaded. {errorCount} file(s) still need attention."
-                    : "No crate POD files were uploaded.";
-
-            if (successCount > 0 && errorCount == 0)
-            {
-                ClearCrateBulkUploadState(clearMessage: false);
+                file.Status = success ? BulkCrateFileStatus.Uploaded : BulkCrateFileStatus.Failed;
+                file.Problem = success ? null : message;
             }
         }
         finally
@@ -720,388 +722,47 @@ public abstract class CratePodsPageBase : CrateTrackingPageBase
             isBulkUploadingPods = false;
             bulkUploadProgress = null;
         }
+
+        await InvokeAsync(StateHasChanged);
+        await RefreshAllAsync();
     }
 
     protected void ClearCrateBulkUpload()
     {
-        ClearCrateBulkUploadState(clearMessage: true);
-    }
-
-    protected void ClearCrateBulkUploadState(bool clearMessage)
-    {
         crateBulkMappings.Clear();
         bulkPodNotes = null;
+        bulkMessage = null;
         bulkPodFileKey++;
-
-        if (clearMessage)
-        {
-            bulkUploadMessage = null;
-            bulkUploadSuccess = false;
-        }
     }
 
-    protected void RemoveCrateBulkMapping(BulkCrateFileMapping mapping)
-    {
-        crateBulkMappings.Remove(mapping);
+    protected void RemoveCrateBulkMapping(BulkCrateFileMapping file) => crateBulkMappings.Remove(file);
 
-        if (!crateBulkMappings.Any())
-        {
-            bulkUploadMessage = null;
-            bulkUploadSuccess = false;
-        }
-        else
-        {
-            UpdateBulkValidationSummary();
-        }
-    }
-
-    protected static void ResetBulkMappingValidation(BulkCrateFileMapping mapping)
-    {
-        mapping.CrateTransactionId = null;
-        mapping.ShopCardCode = null;
-        mapping.ShopName = null;
-        mapping.ExpectedQuantity = 0;
-        mapping.Quantity = 0;
-        mapping.HasExistingSubmission = false;
-        mapping.ExistingAttachmentCount = 0;
-    }
-
-    protected void UpdateBulkValidationSummary()
-    {
-        var readyCount = CrateBulkReadyCount;
-        var errorCount = crateBulkMappings.Count(mapping => mapping.Status == BulkCrateFileStatus.Error);
-
-        if (readyCount == 0 && errorCount == 0)
-        {
-            bulkUploadMessage = null;
-            bulkUploadSuccess = false;
-            return;
-        }
-
-        bulkUploadSuccess = readyCount > 0 && errorCount == 0;
-        bulkUploadMessage = readyCount > 0 && errorCount == 0
-            ? $"{readyCount} file(s) ready for upload."
-            : readyCount > 0
-                ? $"{readyCount} file(s) ready, {errorCount} need attention."
-                : $"{errorCount} file(s) need attention before upload.";
-    }
-
-    /// <summary>
-    /// Opens a row of the history. On a phone that is the only way to its details and to Delete, so
-    /// a submission without a document opens too, and so does a file that cannot be shown here.
-    /// </summary>
-    protected async Task OpenPodRowAsync(CratePodAttachmentRow row)
-    {
-        ClearStatus();
-
-        if (row.Attachment is { } attachment && CanPreviewAttachment(attachment.MimeType))
-        {
-            await ViewAttachmentAsync(attachment, row.Pod);
-            return;
-        }
-
-        await CloseAttachmentViewerAsync();
-        attachmentViewerPod = row.Pod;
-        attachmentViewer = row.Attachment;
-        attachmentViewerFileName = row.Attachment?.FileName ?? "No document";
-        attachmentViewerMimeType = row.Attachment?.MimeType;
-        showAttachmentViewer = true;
-    }
-
-    protected async Task ViewAttachmentAsync(DocumentAttachmentDto attachment, CratePodSubmissionDto? pod = null)
-    {
-        try
-        {
-            await CloseAttachmentViewerAsync();
-
-            attachmentViewerPod = pod;
-            attachmentViewer = attachment;
-            attachmentViewerFileName = attachment.FileName;
-            attachmentViewerMimeType = attachment.MimeType;
-            showAttachmentViewer = true;
-            isLoadingAttachmentViewer = true;
-            await InvokeAsync(StateHasChanged);
-
-            attachmentViewerUrl = await JS.InvokeAsync<string>(
-                "createAuthenticatedObjectUrl",
-                attachment.DownloadUrl);
-        }
-        catch (Exception ex)
-        {
-            Logger.LogError(ex, "Failed to preview crate attachment {AttachmentId}", attachment.Id);
-            showAttachmentViewer = false;
-            attachmentViewer = null;
-            attachmentViewerPod = null;
-            attachmentViewerUrl = null;
-            SetStatus(false, "The document preview could not be opened.");
-        }
-        finally
-        {
-            isLoadingAttachmentViewer = false;
-            await InvokeAsync(StateHasChanged);
-        }
-    }
-
-    protected async Task CloseAttachmentViewerAsync()
-    {
-        showAttachmentViewer = false;
-
-        if (!string.IsNullOrWhiteSpace(attachmentViewerUrl))
-        {
-            await JS.InvokeVoidAsync("revokeObjectUrl", attachmentViewerUrl);
-            attachmentViewerUrl = null;
-        }
-
-        attachmentViewer = null;
-        attachmentViewerPod = null;
-        attachmentViewerFileName = null;
-        attachmentViewerMimeType = null;
-    }
-
-    protected void BeginDeleteAttachment(CratePodSubmissionDto pod, DocumentAttachmentDto? attachment)
-    {
-        if (!canDeleteCratePods)
-        {
-            return;
-        }
-
-        ClearStatus();
-        podToDelete = pod;
-        attachmentToDelete = attachment;
-        attachmentDeleteContext = $"{GetPodReferenceLabel(pod)} {pod.SubmissionRole} submission";
-        showDeleteAttachmentConfirm = true;
-    }
-
-    protected void CancelDeleteAttachment()
-    {
-        showDeleteAttachmentConfirm = false;
-        podToDelete = null;
-        attachmentToDelete = null;
-        attachmentDeleteContext = null;
-    }
-
-    protected async Task DeletePodAsync()
-    {
-        if (!canDeleteCratePods || podToDelete is null || isDeletingAttachment)
-        {
-            return;
-        }
-
-        isDeletingAttachment = true;
-
-        try
-        {
-            var deletedAttachmentId = attachmentToDelete?.Id;
-            var deletedPodId = podToDelete.Id;
-            var (success, message) = await CrateTrackingService.DeletePodAsync(deletedPodId);
-
-            if (success)
-            {
-                if (attachmentViewerPod?.Id == deletedPodId
-                    || (deletedAttachmentId.HasValue && attachmentViewer?.Id == deletedAttachmentId.Value))
-                {
-                    await CloseAttachmentViewerAsync();
-                }
-
-                CancelDeleteAttachment();
-                await RefreshAllAsync();
-                SetStatus(true, message);
-            }
-            else
-            {
-                SetStatus(false, message);
-            }
-        }
-        finally
-        {
-            isDeletingAttachment = false;
-        }
-    }
-
-    protected bool MatchesTransactionFilters(CrateTransactionDto transaction)
-    {
-        if (!string.IsNullOrWhiteSpace(transactionFilterStatus) &&
-            !string.Equals(transactionFilterStatus, "all", StringComparison.OrdinalIgnoreCase) &&
-            !string.Equals(transaction.Status, transactionFilterStatus, StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
-        if (!string.IsNullOrWhiteSpace(transactionFilterShopCode) &&
-            !transaction.ShopCardCode.Contains(transactionFilterShopCode.Trim(), StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
-        if (transactionFilterFromDate.HasValue && transaction.EffectiveDate.Date < transactionFilterFromDate.Value.Date)
-        {
-            return false;
-        }
-
-        if (transactionFilterToDate.HasValue && transaction.EffectiveDate.Date > transactionFilterToDate.Value.Date)
-        {
-            return false;
-        }
-
-        if (string.IsNullOrWhiteSpace(transactionFilterSearch))
-        {
-            return true;
-        }
-
-        var term = transactionFilterSearch.Trim();
-        return (transaction.InvoiceDocNum?.ToString().Contains(term, StringComparison.OrdinalIgnoreCase) ?? false) ||
-               transaction.ShopCardCode.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-               (transaction.ShopName?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false) ||
-               GetStatusLabel(transaction.Status).Contains(term, StringComparison.OrdinalIgnoreCase) ||
-               (transaction.Notes?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false);
-    }
-
-    protected bool MatchesPodHistoryFilters(CratePodSubmissionDto pod)
-    {
-        if (!string.IsNullOrWhiteSpace(podHistoryRoleFilter) &&
-            !string.Equals(podHistoryRoleFilter, "all", StringComparison.OrdinalIgnoreCase) &&
-            !string.Equals(pod.SubmissionRole, podHistoryRoleFilter, StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
-        if (!string.IsNullOrWhiteSpace(podHistoryShopCode) &&
-            !pod.ShopCardCode.Contains(podHistoryShopCode.Trim(), StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
-        if (!string.IsNullOrWhiteSpace(podHistoryUploadedBy) &&
-            (pod.SubmittedByUserName?.Contains(podHistoryUploadedBy.Trim(), StringComparison.OrdinalIgnoreCase) != true))
-        {
-            return false;
-        }
-
-        // The day the row shows, which is Harare's and not the UTC one it is stored in.
-        var submittedOn = IAuditService.ToCAT(pod.SubmittedAt).Date;
-
-        if (podHistoryFromDate.HasValue && submittedOn < podHistoryFromDate.Value.Date)
-        {
-            return false;
-        }
-
-        if (podHistoryToDate.HasValue && submittedOn > podHistoryToDate.Value.Date)
-        {
-            return false;
-        }
-
-        if (string.IsNullOrWhiteSpace(podHistorySearch))
-        {
-            return true;
-        }
-
-        var term = podHistorySearch.Trim();
-        return (pod.InvoiceDocNum?.ToString().Contains(term, StringComparison.OrdinalIgnoreCase) ?? false) ||
-               pod.ShopCardCode.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-               (pod.ShopName?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false) ||
-               (pod.SubmittedByUserName?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false) ||
-               (pod.Notes?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false) ||
-               pod.Attachments.Any(attachment => attachment.FileName.Contains(term, StringComparison.OrdinalIgnoreCase));
-    }
-
-    /// <summary>
-    /// Nocturne pill modifier for a crate transaction's status. "Matched" is the settled,
-    /// nothing-to-do state; the GRV states are the ones someone has to act on.
-    /// </summary>
-    protected static string GetStatusPillClass(string status)
-    {
-        return status switch
-        {
-            "Matched" => "is-ok",
-            "GrvRaised" => "is-bad",
-            "VariancePendingGrv" => "is-bad",
-            _ => "is-warn"
-        };
-    }
-
-    /// <summary>
-    /// Row modifier for a bulk-mapping row, mirroring the product POD table: a failed row is
-    /// the one being scanned for, an uploaded or skipped row recedes.
-    /// </summary>
-    protected static string? GetCrateBulkRowClass(BulkCrateFileStatus status)
-    {
-        return status switch
-        {
-            BulkCrateFileStatus.Error => "is-bad",
-            BulkCrateFileStatus.Uploaded => "is-done",
-            _ => null
-        };
-    }
-
-    protected static bool CanPreviewAttachment(string? mimeType)
-    {
-        return mimeType?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) == true ||
-               string.Equals(mimeType, "application/pdf", StringComparison.OrdinalIgnoreCase);
-    }
-
-    protected static string BuildValidationKey(int invoiceDocNum, string submissionRole)
-    {
-        return $"{invoiceDocNum}:{submissionRole.Trim()}";
-    }
-
-    protected static int? TryExtractInvoiceDocNum(string fileName)
+    protected static int? TryExtractInvoiceDocNum(string? fileName)
     {
         var match = Regex.Match(fileName ?? string.Empty, @"^\s*(\d+)");
-        return match.Success && int.TryParse(match.Groups[1].Value, out var invoiceDocNum)
+        return match.Success && int.TryParse(match.Groups[1].Value, out var invoiceDocNum) && invoiceDocNum > 0
             ? invoiceDocNum
             : null;
     }
 
     protected static string? TryInferSubmissionRole(string? fileName)
     {
-        var fileNameValue = fileName ?? string.Empty;
-        var hasDriverMarker = Regex.IsMatch(fileNameValue, @"(?:^|[^a-z0-9])(driver|drv)(?:[^a-z0-9]|$)", RegexOptions.IgnoreCase);
-        var hasMerchMarker = Regex.IsMatch(fileNameValue, @"(?:^|[^a-z0-9])(merch|merchandiser)(?:[^a-z0-9]|$)", RegexOptions.IgnoreCase);
+        var name = fileName ?? string.Empty;
+        var saysDriver = Regex.IsMatch(name, @"(?:^|[^a-z0-9])(driver|drv)(?:[^a-z0-9]|$)", RegexOptions.IgnoreCase);
+        var saysMerchandiser = Regex.IsMatch(name, @"(?:^|[^a-z0-9])(merch|merchandiser)(?:[^a-z0-9]|$)", RegexOptions.IgnoreCase);
 
-        return (hasDriverMarker, hasMerchMarker) switch
+        return (saysDriver, saysMerchandiser) switch
         {
-            (true, false) => "Driver",
-            (false, true) => "Merchandiser",
+            (true, false) => Driver,
+            (false, true) => Merchandiser,
             _ => null
         };
     }
 
-    protected static string GetBulkFileNamingError(int? invoiceDocNum, string? submissionRole, string fileName)
+    protected static string FormatFileSize(long sizeInBytes) => sizeInBytes switch
     {
-        if (!invoiceDocNum.HasValue)
-        {
-            return "Filename must start with the invoice number.";
-        }
-
-        var fileNameValue = fileName ?? string.Empty;
-        var hasDriverMarker = Regex.IsMatch(fileNameValue, @"(?:^|[^a-z0-9])(driver|drv)(?:[^a-z0-9]|$)", RegexOptions.IgnoreCase);
-        var hasMerchMarker = Regex.IsMatch(fileNameValue, @"(?:^|[^a-z0-9])(merch|merchandiser)(?:[^a-z0-9]|$)", RegexOptions.IgnoreCase);
-
-        if (hasDriverMarker && hasMerchMarker)
-        {
-            return "Filename contains both driver and merchandiser role markers.";
-        }
-
-        if (string.IsNullOrWhiteSpace(submissionRole))
-        {
-            return "Filename must include driver/drv or merch/merchandiser.";
-        }
-
-        return string.Empty;
-    }
-
-    protected static string FormatFileSize(long sizeInBytes)
-    {
-        if (sizeInBytes < 1024)
-        {
-            return $"{sizeInBytes} B";
-        }
-
-        if (sizeInBytes < 1024 * 1024)
-        {
-            return $"{sizeInBytes / 1024d:N1} KB";
-        }
-
-        return $"{sizeInBytes / (1024d * 1024d):N1} MB";
-    }
+        < 1024 => $"{sizeInBytes} B",
+        < 1024 * 1024 => $"{sizeInBytes / 1024d:#,0.#} KB",
+        _ => $"{sizeInBytes / (1024d * 1024d):#,0.#} MB"
+    };
 }

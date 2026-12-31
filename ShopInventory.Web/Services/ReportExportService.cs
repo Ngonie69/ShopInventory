@@ -34,7 +34,13 @@ public interface IReportExportService
     byte[] ExportReceivablesAgingToExcel(ReceivablesAgingReport report);
     byte[] ExportProfitOverviewToExcel(ProfitOverviewReport report);
     byte[] ExportSlowMovingProductsToExcel(SlowMovingProductsReport report);
-    byte[] ExportPodUploadStatusToExcel(PodUploadStatusReport report, RouteMap routeMap);
+
+    /// <summary>
+    /// The POD upload report as a workbook. Broken down by month, it opens with a sheet of monthly figures
+    /// and one sheet per month listing the invoices still missing a POD.
+    /// </summary>
+    byte[] ExportPodUploadStatusToExcel(
+        PodUploadStatusReport report, RouteMap routeMap, bool breakDownByMonth = false);
 
     /// <summary>
     /// The invoices credit notes have fully reversed, which the POD report itself leaves out.
@@ -3500,7 +3506,11 @@ public partial class ReportExportService : IReportExportService
         return "Selected period";
     }
 
-    private static string FormatPodAmount(decimal amount) => amount.ToString("N2");
+    /// <summary>
+    /// An amount on a POD sheet. All of them are US dollars, which SAP keeps every invoice's total in, a ZiG
+    /// invoice's included.
+    /// </summary>
+    private static string FormatPodAmount(decimal amount) => SaleCurrency.Money(amount, SaleCurrency.Usd);
 
     private static string FormatPodUploadDate(DateTime? uploadedAt) =>
         uploadedAt.HasValue ? FormatCatDateTime(uploadedAt.Value) : "-";
@@ -3692,12 +3702,22 @@ public partial class ReportExportService : IReportExportService
         cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
     }
 
-    public byte[] ExportPodUploadStatusToExcel(PodUploadStatusReport report, RouteMap routeMap)
+    public byte[] ExportPodUploadStatusToExcel(
+        PodUploadStatusReport report, RouteMap routeMap, bool breakDownByMonth = false)
     {
         using var workbook = NewWorkbook("POD Upload Status Report");
         var now = CurrentCatNow();
         var periodText = FormatPodReportPeriod(report);
-        var reportItems = ApplyPodReportingScope(report).Items;
+        var scoped = ApplyPodReportingScope(report);
+        var reportItems = scoped.Items;
+
+        if (breakDownByMonth)
+        {
+            var months = PodReportMonths.Split(scoped);
+            BuildPodByMonthSheet(workbook, months, periodText, now);
+            foreach (var month in months)
+                BuildPodMissingInMonthSheet(workbook, month, now, report.CreditNoteDataComplete, routeMap);
+        }
 
         var productInvoices = reportItems.Where(item => !item.IsCrateInvoice).ToList();
         var crateInvoices = reportItems.Where(item => item.IsCrateInvoice).ToList();
@@ -3726,7 +3746,7 @@ public partial class ReportExportService : IReportExportService
         var pending = reportItems.Where(item => !item.HasPod).OrderBy(item => item.DocDate).ToList();
         {
             var ws = workbook.Worksheets.Add("Pending PODs");
-            const int lastCol = 11;
+            const int lastCol = 12;
             PodApplyDefaults(ws);
 
             var oldestPendingDays = pending.Count > 0
@@ -3755,9 +3775,10 @@ public partial class ReportExportService : IReportExportService
                 "Generated Location",
                 "POD Type",
                 "Days Aging",
+                "Fleet Number",
                 "Credit Note #",
                 "Credit Reason",
-                "TOTAL"
+                "TOTAL (USD)"
             ]);
 
             var rowIndex = 0;
@@ -3783,15 +3804,16 @@ public partial class ReportExportService : IReportExportService
                 StylePodTypeCell(ws.Cell(row, 7), item);
                 ws.Cell(row, 8).Value = daysAging;
                 StylePodAgingCell(ws.Cell(row, 8), daysAging);
+                WritePodFleetNumberCell(ws.Cell(row, 9), item);
                 WritePodCreditNoteCells(
                     ws,
                     row,
-                    9,
                     10,
+                    11,
                     item,
                     report.CreditNoteDataComplete);
-                ws.Cell(row, 11).Value = item.DocTotal;
-                StylePodTotalCell(ws.Cell(row, 11), isStripe);
+                ws.Cell(row, 12).Value = item.DocTotal;
+                StylePodTotalCell(ws.Cell(row, 12), isStripe);
 
                 row++;
                 rowIndex++;
@@ -3804,15 +3826,15 @@ public partial class ReportExportService : IReportExportService
             ws.Cell(row, 7).Value = "No POD uploaded";
             ws.Cell(row, 7).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
             ws.Cell(row, 8).Value = $"Oldest: {oldestPendingDays:N0} days";
-            ws.Cell(row, 9).Value = report.CreditNoteDataComplete
+            ws.Cell(row, 10).Value = report.CreditNoteDataComplete
                 ? $"{pending.Count(item => item.IsFullyCredited):N0} fully credited"
                 : $"{pending.Count(item => item.IsFullyCredited):N0} confirmed fully credited";
-            ws.Cell(row, 9).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
-            ws.Cell(row, 10).Value = "Reasons shown where supplied";
             ws.Cell(row, 10).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
-            ws.Cell(row, 11).Value = pendingAmount;
-            ws.Cell(row, 11).Style.NumberFormat.Format = "#,##0.00";
-            ws.Cell(row, 11).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+            ws.Cell(row, 11).Value = "Reasons shown where supplied";
+            ws.Cell(row, 11).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            ws.Cell(row, 12).Value = pendingAmount;
+            ws.Cell(row, 12).Style.NumberFormat.Format = "#,##0.00";
+            ws.Cell(row, 12).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
 
             PodDisclaimerRow(ws, row + 2, lastCol, now);
             PodFinalize(ws, lastCol, headerRow, 2, podLastDataRow);
@@ -3824,9 +3846,10 @@ public partial class ReportExportService : IReportExportService
             ws.Column(6).Width = 22;
             ws.Column(7).Width = 20;
             ws.Column(8).Width = 12;
-            ws.Column(9).Width = 16;
-            ws.Column(10).Width = 32;
-            ws.Column(11).Width = 14;
+            ws.Column(9).Width = 14;
+            ws.Column(10).Width = 16;
+            ws.Column(11).Width = 32;
+            ws.Column(12).Width = 14;
         }
 
         var uploadsByUser = reportItems
@@ -3872,7 +3895,7 @@ public partial class ReportExportService : IReportExportService
                 "Uploaded By",
                 "Invoices Covered",
                 "POD Files",
-                "Invoice Amount",
+                "Invoice Amount (USD)",
                 "POD Types",
                 "Latest Upload"
             ]);
@@ -3938,7 +3961,7 @@ public partial class ReportExportService : IReportExportService
         var uploadedAmount = uploaded.Sum(item => item.DocTotal);
         {
             var ws = workbook.Worksheets.Add("Uploaded PODs");
-            const int lastCol = 12;
+            const int lastCol = 13;
             PodApplyDefaults(ws);
 
             var uploadedFileCount = uploaded.Sum(item => item.PodCount > 0
@@ -3977,9 +4000,10 @@ public partial class ReportExportService : IReportExportService
                 "POD Type",
                 "Uploaded",
                 "Uploaded By",
+                "Fleet Number",
                 "Credit Note #",
                 "Credit Reason",
-                "TOTAL"
+                "TOTAL (USD)"
             ]);
 
             var rowIndex = 0;
@@ -4006,15 +4030,16 @@ public partial class ReportExportService : IReportExportService
                 ws.Cell(row, 8).Style.Font.FontColor = PodTextMuted;
                 ws.Cell(row, 9).Value = FormatPodUploadedByDisplay(item);
                 ws.Cell(row, 9).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                WritePodFleetNumberCell(ws.Cell(row, 10), item);
                 WritePodCreditNoteCells(
                     ws,
                     row,
-                    10,
                     11,
+                    12,
                     item,
                     report.CreditNoteDataComplete);
-                ws.Cell(row, 12).Value = item.DocTotal;
-                StylePodTotalCell(ws.Cell(row, 12), isStripe);
+                ws.Cell(row, 13).Value = item.DocTotal;
+                StylePodTotalCell(ws.Cell(row, 13), isStripe);
 
                 row++;
                 rowIndex++;
@@ -4027,15 +4052,15 @@ public partial class ReportExportService : IReportExportService
             ws.Cell(row, 7).Value = $"{uploadedFileCount:N0} files";
             ws.Cell(row, 7).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
             ws.Cell(row, 9).Value = $"{uploadedUsers:N0} uploaders";
-            ws.Cell(row, 10).Value = report.CreditNoteDataComplete
+            ws.Cell(row, 11).Value = report.CreditNoteDataComplete
                 ? $"{uploaded.Count(item => item.IsFullyCredited):N0} fully credited"
                 : $"{uploaded.Count(item => item.IsFullyCredited):N0} confirmed fully credited";
-            ws.Cell(row, 10).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
-            ws.Cell(row, 11).Value = "Reasons shown where supplied";
             ws.Cell(row, 11).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
-            ws.Cell(row, 12).Value = uploadedAmount;
-            ws.Cell(row, 12).Style.NumberFormat.Format = "#,##0.00";
-            ws.Cell(row, 12).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+            ws.Cell(row, 12).Value = "Reasons shown where supplied";
+            ws.Cell(row, 12).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            ws.Cell(row, 13).Value = uploadedAmount;
+            ws.Cell(row, 13).Style.NumberFormat.Format = "#,##0.00";
+            ws.Cell(row, 13).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
 
             PodDisclaimerRow(ws, row + 2, lastCol, now);
             PodFinalize(ws, lastCol, headerRow, 2, podLastDataRow);
@@ -4048,40 +4073,250 @@ public partial class ReportExportService : IReportExportService
             ws.Column(7).Width = 20;
             ws.Column(8).Width = 22;
             ws.Column(9).Width = 16;
-            ws.Column(10).Width = 16;
-            ws.Column(11).Width = 32;
-            ws.Column(12).Width = 14;
+            ws.Column(10).Width = 14;
+            ws.Column(11).Width = 16;
+            ws.Column(12).Width = 32;
+            ws.Column(13).Width = 14;
         }
 
         return WorkbookToBytes(workbook);
     }
 
+    private static void BuildPodByMonthSheet(
+        XLWorkbook workbook,
+        IReadOnlyList<PodReportMonth> months,
+        string periodText,
+        DateTime now)
+    {
+        var allItems = months.SelectMany(month => month.Items).ToList();
+        var missing = allItems.Where(item => !item.HasPod).ToList();
+        var uploadedCount = allItems.Count - missing.Count;
+        var completionPct = allItems.Count > 0 ? uploadedCount / (double)allItems.Count * 100 : 0;
+
+        var ws = workbook.Worksheets.Add("By Month");
+        const int lastCol = 8;
+        PodApplyDefaults(ws);
+
+        var row = PodTitleBar(ws, $"POD UPLOADS BY MONTH - {periodText}", lastCol, now);
+        row = PodKpiStrip(ws, row, lastCol,
+            ("Total Invoices", allItems.Count.ToString("N0"), null),
+            ("POD Uploaded", uploadedCount.ToString("N0"), PodGreen),
+            ("Missing POD", missing.Count.ToString("N0"), missing.Count > 0 ? PodOrange : PodGreen),
+            ("Completion", $"{completionPct:N1}%", GetPodCompletionColor(completionPct)));
+
+        PodSectionTitle(ws, row, lastCol, "Uploaded and missing PODs by invoice month");
+        row++;
+
+        var headerRow = row;
+        row = PodColumnHeaders(ws, row, lastCol,
+        [
+            "Month",
+            "Invoices",
+            "POD Uploaded",
+            "Missing POD",
+            "Completion",
+            "Missing Product POD",
+            "Missing Crate POD",
+            "Missing Value"
+        ]);
+
+        var rowIndex = 0;
+        foreach (var month in months)
+        {
+            PodDataRow(ws, row, lastCol, isStripe: rowIndex % 2 == 1);
+            ws.Cell(row, 1).Value = month.Label;
+            ws.Cell(row, 1).Style.Font.Bold = true;
+            WritePodMonthFigures(ws, row, month.Items);
+            ws.Cell(row, 3).Style.Font.FontColor = PodGreen;
+            ws.Cell(row, 4).Style.Font.Bold = true;
+            ws.Cell(row, 4).Style.Font.FontColor = month.MissingCount > 0 ? PodRed : PodGreen;
+            if (month.Items.Count > 0)
+            {
+                ws.Cell(row, 5).Style.Font.Bold = true;
+                ws.Cell(row, 5).Style.Font.FontColor =
+                    GetPodCompletionColor(month.UploadedCount / (double)month.Items.Count * 100);
+            }
+
+            row++;
+            rowIndex++;
+        }
+
+        PodSummaryRow(ws, row, lastCol);
+        ws.Cell(row, 1).Value = "TOTAL";
+        WritePodMonthFigures(ws, row, allItems);
+
+        PodNoteRow(
+            ws,
+            row + 2,
+            lastCol,
+            "The invoices missing a POD are listed month by month on the sheets that follow. Invoices fully "
+                + "reversed by credit notes are left out, because there is no delivery to prove."
+                + (months.Any(month => month.Label == PodReportMonths.OutsidePeriodLabel)
+                    ? " \"" + PodReportMonths.OutsidePeriodLabel + "\" holds invoices from other dates that had a credit "
+                        + "note raised against them in this period."
+                    : ""));
+        ws.Row(row + 2).Height = 40;
+        PodDisclaimerRow(ws, row + 4, lastCol, now);
+        PodFinalize(ws, lastCol, headerRow, 1);
+        ws.Column(1).Width = 18;
+        for (var column = 2; column < lastCol; column++)
+            ws.Column(column).Width = 14;
+        ws.Column(lastCol).Width = 42;
+    }
+
+    /// <summary>The figures of one row of the By Month sheet, from the second column on.</summary>
+    private static void WritePodMonthFigures(IXLWorksheet ws, int row, IReadOnlyList<PodUploadStatusItem> items)
+    {
+        var missing = items.Where(item => !item.HasPod).ToList();
+
+        ws.Cell(row, 2).Value = items.Count;
+        ws.Cell(row, 3).Value = items.Count - missing.Count;
+        ws.Cell(row, 4).Value = missing.Count;
+        if (items.Count > 0)
+            ws.Cell(row, 5).Value = (items.Count - missing.Count) / (double)items.Count;
+        else
+            ws.Cell(row, 5).Value = "-";
+        ws.Cell(row, 6).Value = missing.Count(item => !item.IsCrateInvoice);
+        ws.Cell(row, 7).Value = missing.Count(item => item.IsCrateInvoice);
+        ws.Cell(row, 8).Value = FormatPodValue(missing);
+
+        ws.Range(row, 2, row, 7).Style.NumberFormat.Format = "#,##0";
+        ws.Cell(row, 5).Style.NumberFormat.Format = "0.0%";
+        ws.Range(row, 2, row, 7).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+        ws.Cell(row, 8).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+    }
+
+    private static void BuildPodMissingInMonthSheet(
+        XLWorkbook workbook,
+        PodReportMonth month,
+        DateTime now,
+        bool creditNoteDataComplete,
+        RouteMap routeMap)
+    {
+        var missing = month.Items
+            .Where(item => !item.HasPod)
+            .OrderBy(item => item.DocDate, StringComparer.Ordinal)
+            .ThenBy(item => item.DocNum)
+            .ToList();
+        var missingCrates = missing.Count(item => item.IsCrateInvoice);
+
+        var ws = workbook.Worksheets.Add($"Missing {month.Label}");
+        const int lastCol = 13;
+        PodApplyDefaults(ws);
+
+        var row = PodTitleBar(ws, $"MISSING PODS - {month.Label.ToUpperInvariant()}", lastCol, now);
+        row = PodKpiStrip(ws, row, lastCol,
+            ("Invoices", month.Items.Count.ToString("N0"), null),
+            ("Missing Product POD", (missing.Count - missingCrates).ToString("N0"), PodOrange),
+            ("Missing Crate POD", missingCrates.ToString("N0"), PodOrange),
+            ("Missing Value", FormatPodValue(missing), PodOrange));
+
+        PodSectionTitle(ws, row, lastCol, "Invoices with no POD uploaded");
+        row++;
+
+        var headerRow = row;
+        row = PodColumnHeaders(ws, row, lastCol,
+        [
+            "Invoice #",
+            "Customer",
+            "Card Code",
+            "Delivery Route",
+            "Invoice Date",
+            "Generated Location",
+            "Raised In",
+            "Missing POD",
+            "Days Aging",
+            "Fleet Number",
+            "Credit Note #",
+            "Credit Reason",
+            "TOTAL (USD)"
+        ]);
+
+        var rowIndex = 0;
+        foreach (var item in missing)
+        {
+            var isStripe = rowIndex % 2 == 1;
+            var daysAging = CalculatePodDaysAging(item.DocDate, now);
+            PodDataRow(ws, row, lastCol, isStripe);
+
+            ws.Cell(row, 1).Value = item.DocNum;
+            ws.Cell(row, 1).Style.Font.Bold = true;
+            ws.Cell(row, 1).Style.Font.FontColor = PodTextMuted;
+            ws.Cell(row, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            ws.Cell(row, 2).Value = item.CardName ?? "-";
+            ws.Cell(row, 3).Value = item.CardCode ?? "-";
+            ws.Cell(row, 4).Value = FormatPodRouteDisplay(routeMap, item);
+            ws.Cell(row, 4).Style.Font.FontColor = PodTextMuted;
+            WriteDateCell(ws.Cell(row, 5), item.DocDate);
+            ws.Cell(row, 5).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            ws.Cell(row, 6).Value = FormatPodGeneratedLocationDisplay(item);
+            ws.Cell(row, 6).Style.Font.FontColor = PodTextMuted;
+            WritePodRaisedInCell(ws.Cell(row, 7), item);
+            ws.Cell(row, 8).Value = item.IsCrateInvoice ? "Crate POD" : "Product POD";
+            ws.Cell(row, 8).Style.Font.Bold = true;
+            ws.Cell(row, 8).Style.Font.FontColor = item.IsCrateInvoice ? PodCratePurple : PodProductBlue;
+            ws.Cell(row, 8).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            ws.Cell(row, 9).Value = daysAging;
+            StylePodAgingCell(ws.Cell(row, 9), daysAging);
+            WritePodFleetNumberCell(ws.Cell(row, 10), item);
+            WritePodCreditNoteCells(ws, row, 11, 12, item, creditNoteDataComplete);
+            ws.Cell(row, 13).Value = item.DocTotal;
+            StylePodTotalCell(ws.Cell(row, 13), isStripe);
+
+            row++;
+            rowIndex++;
+        }
+
+        if (missing.Count == 0)
+        {
+            row = PodEmptyRow(ws, row, lastCol, month.Items.Count == 0
+                ? "No invoices in this month."
+                : "Every invoice in this month has its POD.");
+        }
+
+        var podLastDataRow = row - 1;
+        PodSummaryRow(ws, row, lastCol);
+        ws.Cell(row, 1).Value = "TOTAL";
+        ws.Cell(row, 2).Value = FormatPodCount(missing.Count, "invoice", "invoices");
+        ws.Cell(row, lastCol).Value = missing.Sum(item => item.DocTotal);
+        ws.Cell(row, lastCol).Style.NumberFormat.Format = "#,##0.00";
+        ws.Cell(row, lastCol).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+
+        PodDisclaimerRow(ws, row + 2, lastCol, now);
+        PodFinalize(ws, lastCol, headerRow, 2, missing.Count > 0 ? podLastDataRow : 0);
+        ws.Column(1).Width = 12;
+        ws.Column(2).Width = 38;
+        ws.Column(3).Width = 12;
+        ws.Column(4).Width = 24;
+        ws.Column(5).Width = 14;
+        ws.Column(6).Width = 22;
+        ws.Column(7).Width = 12;
+        ws.Column(8).Width = 14;
+        ws.Column(9).Width = 12;
+        ws.Column(10).Width = 14;
+        ws.Column(11).Width = 16;
+        ws.Column(12).Width = 32;
+        ws.Column(13).Width = 14;
+    }
+
     /// <summary>
-    /// The currency the invoice was raised in, defaulted so a blank never groups with a real
-    /// currency. The POD sheets carry no currency column because they count invoices; this
-    /// workbook is read for the money, so it has to say which money.
+    /// The currency the invoice was raised in, which is not the one its amounts are in: see
+    /// <see cref="FormatPodAmount"/>. Kept in a column of its own, away from them. A blank is said
+    /// so and never groups with a real currency.
     /// </summary>
     private static string PodCurrencyOf(PodUploadStatusItem item) =>
-        string.IsNullOrWhiteSpace(item.DocCurrency) ? "Unstated" : item.DocCurrency.Trim();
+        string.IsNullOrWhiteSpace(item.DocCurrency) ? "Unstated" : SaleCurrency.Label(item.DocCurrency);
 
-    /// <summary>
-    /// Credited value stated per currency rather than summed. A period can hold USD, ZWG and
-    /// ZAR invoices at once, and one total across them would be a number that is not an amount
-    /// of anything.
-    /// </summary>
-    private static string FormatPodCreditedValue(IEnumerable<PodUploadStatusItem> items)
+    private static void WritePodRaisedInCell(IXLCell cell, PodUploadStatusItem item)
     {
-        var totals = items
-            .GroupBy(PodCurrencyOf, StringComparer.OrdinalIgnoreCase)
-            .Select(group => new { Currency = group.Key, Total = group.Sum(item => item.DocTotal) })
-            .OrderByDescending(entry => entry.Total)
-            .ToList();
-
-        if (totals.Count == 0)
-            return "-";
-
-        return string.Join(" | ", totals.Select(entry => $"{entry.Currency} {FormatPodAmount(entry.Total)}"));
+        cell.Value = PodCurrencyOf(item);
+        cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+        cell.Style.Font.FontColor = PodTextMuted;
     }
+
+    /// <summary>What the invoices come to together, or a dash for none.</summary>
+    private static string FormatPodValue(IReadOnlyCollection<PodUploadStatusItem> items) =>
+        items.Count == 0 ? "-" : FormatPodAmount(items.Sum(item => item.DocTotal));
 
     private static string FormatPodCount(int count, string singular, string plural) =>
         $"{count:N0} {(count == 1 ? singular : plural)}";
@@ -4122,7 +4357,7 @@ public partial class ReportExportService : IReportExportService
         RouteMap routeMap)
     {
         var ws = workbook.Worksheets.Add("Fully Credited");
-        const int lastCol = 13;
+        const int lastCol = 14;
         PodApplyDefaults(ws);
 
         // The share the credited invoices would have been of the period had they been left in.
@@ -4137,7 +4372,7 @@ public partial class ReportExportService : IReportExportService
         var row = PodTitleBar(ws, $"FULLY CREDITED INVOICES - {periodText}", lastCol, now);
         row = PodKpiStrip(ws, row, lastCol,
             ("Fully Credited", creditedItems.Count.ToString("N0"), creditedItems.Count > 0 ? PodRed : PodGreen),
-            ("Credited Value", FormatPodCreditedValue(creditedItems), PodRed),
+            ("Credited Value", FormatPodValue(creditedItems), PodRed),
             ("Share Of Period", $"{creditedShare:N1}%", creditedShare > 5 ? PodOrange : PodTextMuted),
             ("POD Still On File", withPodCount.ToString("N0"), PodTextMuted),
             ("Still Chased", chaseableCount.ToString("N0"), PodNavy));
@@ -4158,13 +4393,14 @@ public partial class ReportExportService : IReportExportService
             "Delivery Route",
             "Invoice Date",
             "Generated Location",
-            "Currency",
+            "Raised In",
             "Credit Note #",
             "Credit Reason",
             "POD Status",
             "POD Type",
+            "Fleet Number",
             "Invoice Age",
-            "TOTAL"
+            "TOTAL (USD)"
         ]);
 
         var rowIndex = 0;
@@ -4186,9 +4422,7 @@ public partial class ReportExportService : IReportExportService
             ws.Cell(row, 5).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
             ws.Cell(row, 6).Value = FormatPodGeneratedLocationDisplay(item);
             ws.Cell(row, 6).Style.Font.FontColor = PodTextMuted;
-            ws.Cell(row, 7).Value = PodCurrencyOf(item);
-            ws.Cell(row, 7).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
-            ws.Cell(row, 7).Style.Font.FontColor = PodTextMuted;
+            WritePodRaisedInCell(ws.Cell(row, 7), item);
 
             // Every row on this sheet is fully credited, so the credit note number is never
             // the "Not verified" the shared writer falls back to on unverified data.
@@ -4198,10 +4432,11 @@ public partial class ReportExportService : IReportExportService
             StylePodStatusCell(ws.Cell(row, 10), item.HasPod, isStripe);
             ws.Cell(row, 11).Value = FormatPodTypeDisplay(item);
             StylePodTypeCell(ws.Cell(row, 11), item);
-            ws.Cell(row, 12).Value = daysAging;
-            StylePodAgingCell(ws.Cell(row, 12), daysAging);
-            ws.Cell(row, 13).Value = item.DocTotal;
-            StylePodTotalCell(ws.Cell(row, 13), isStripe);
+            WritePodFleetNumberCell(ws.Cell(row, 12), item);
+            ws.Cell(row, 13).Value = daysAging;
+            StylePodAgingCell(ws.Cell(row, 13), daysAging);
+            ws.Cell(row, 14).Value = item.DocTotal;
+            StylePodTotalCell(ws.Cell(row, 14), isStripe);
 
             row++;
             rowIndex++;
@@ -4215,19 +4450,20 @@ public partial class ReportExportService : IReportExportService
         ws.Cell(row, 1).Value = "TOTAL";
         ws.Cell(row, 2).Value = FormatPodCount(creditedItems.Count, "invoice", "invoices");
         ws.Cell(row, 5).Value = periodText;
-        ws.Cell(row, 7).Value = FormatPodCreditedValue(creditedItems);
-        ws.Cell(row, 7).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
         ws.Cell(row, 8).Value = FormatPodCount(CountDistinctCreditNotes(creditedItems), "credit note", "credit notes");
         ws.Cell(row, 8).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
         ws.Cell(row, 9).Value =
             $"{creditedItems.Count(item => string.IsNullOrWhiteSpace(item.CreditNoteReason)):N0} without a reason";
         ws.Cell(row, 9).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
         ws.Cell(row, 10).Value = $"{withPodCount:N0} had a POD";
-        ws.Cell(row, 12).Value = "Age at export";
-        ws.Cell(row, 12).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+        ws.Cell(row, 13).Value = "Age at export";
+        ws.Cell(row, 13).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
         ws.Cell(row, 10).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
         ws.Cell(row, 11).Value = "Excluded from completion";
         ws.Cell(row, 11).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+        ws.Cell(row, lastCol).Value = creditedItems.Sum(item => item.DocTotal);
+        ws.Cell(row, lastCol).Style.NumberFormat.Format = "#,##0.00";
+        ws.Cell(row, lastCol).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
 
         PodNoteRow(
             ws,
@@ -4249,8 +4485,9 @@ public partial class ReportExportService : IReportExportService
         ws.Column(9).Width = 32;
         ws.Column(10).Width = 16;
         ws.Column(11).Width = 20;
-        ws.Column(12).Width = 12;
-        ws.Column(13).Width = 14;
+        ws.Column(12).Width = 14;
+        ws.Column(13).Width = 12;
+        ws.Column(14).Width = 14;
     }
 
     private static void BuildPodFullyCreditedByCustomerSheet(
@@ -4259,9 +4496,8 @@ public partial class ReportExportService : IReportExportService
         string periodText,
         DateTime now)
     {
-        // Grouped by customer and currency together. A shop invoiced in two currencies has a
-        // separate SAP card code per currency anyway, and summing across them would produce a
-        // total that is not an amount of anything.
+        // Grouped by customer and the currency invoiced in together. A shop invoiced in two has a
+        // separate SAP card code for each anyway. The values are US dollars on every row.
         var byCustomer = creditedItems
             .GroupBy(item => (
                 Customer: string.IsNullOrWhiteSpace(item.CardName) ? "Unnamed customer" : item.CardName.Trim(),
@@ -4291,7 +4527,7 @@ public partial class ReportExportService : IReportExportService
         row = PodKpiStrip(ws, row, lastCol,
             ("Customers", customerCount.ToString("N0"), PodNavy),
             ("Invoices", creditedItems.Count.ToString("N0"), PodRed),
-            ("Credited Value", FormatPodCreditedValue(creditedItems), PodRed));
+            ("Credited Value", FormatPodValue(creditedItems), PodRed));
 
         PodSectionTitle(ws, row, lastCol, "Customers with fully credited invoices");
         row++;
@@ -4301,10 +4537,10 @@ public partial class ReportExportService : IReportExportService
         [
             "Customer",
             "Card Code",
-            "Currency",
+            "Raised In",
             "Invoices",
             "Credit Notes",
-            "Credited Value"
+            "Credited Value (USD)"
         ]);
 
         var rowIndex = 0;
@@ -4341,9 +4577,9 @@ public partial class ReportExportService : IReportExportService
         ws.Cell(row, 4).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
         ws.Cell(row, 5).Value = CountDistinctCreditNotes(creditedItems);
         ws.Cell(row, 5).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
-        // A string rather than a sum: the column can hold more than one currency.
-        ws.Cell(row, 6).Value = FormatPodCreditedValue(creditedItems);
-        ws.Cell(row, 6).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+        ws.Cell(row, lastCol).Value = creditedItems.Sum(item => item.DocTotal);
+        ws.Cell(row, lastCol).Style.NumberFormat.Format = "#,##0.00";
+        ws.Cell(row, lastCol).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
 
         PodDisclaimerRow(ws, row + 2, lastCol, now);
         PodFinalize(ws, lastCol, headerRow, 1, podLastDataRow);
@@ -4352,7 +4588,7 @@ public partial class ReportExportService : IReportExportService
         ws.Column(3).Width = 12;
         ws.Column(4).Width = 12;
         ws.Column(5).Width = 14;
-        ws.Column(6).Width = 18;
+        ws.Column(6).Width = 24;
     }
 
     private static void BuildPodFullyCreditedByReasonSheet(
@@ -4400,10 +4636,10 @@ public partial class ReportExportService : IReportExportService
         row = PodColumnHeaders(ws, row, lastCol,
         [
             "Credit Reason",
-            "Currency",
+            "Raised In",
             "Invoices",
             "Customers",
-            "Credited Value"
+            "Credited Value (USD)"
         ]);
 
         var rowIndex = 0;
@@ -4446,8 +4682,9 @@ public partial class ReportExportService : IReportExportService
         ws.Cell(row, 3).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
         ws.Cell(row, 4).Value = CountDistinctPodCustomers(creditedItems);
         ws.Cell(row, 4).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
-        ws.Cell(row, 5).Value = FormatPodCreditedValue(creditedItems);
-        ws.Cell(row, 5).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+        ws.Cell(row, lastCol).Value = creditedItems.Sum(item => item.DocTotal);
+        ws.Cell(row, lastCol).Style.NumberFormat.Format = "#,##0.00";
+        ws.Cell(row, lastCol).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
 
         PodDisclaimerRow(ws, row + 2, lastCol, now);
         PodFinalize(ws, lastCol, headerRow, 1, podLastDataRow);
@@ -4455,7 +4692,7 @@ public partial class ReportExportService : IReportExportService
         ws.Column(2).Width = 12;
         ws.Column(3).Width = 12;
         ws.Column(4).Width = 14;
-        ws.Column(5).Width = 18;
+        ws.Column(5).Width = 24;
     }
 
     /// <summary>
@@ -4536,7 +4773,7 @@ public partial class ReportExportService : IReportExportService
             : 0;
 
         var ws = workbook.Worksheets.Add(sheetName);
-        const int lastCol = 13;
+        const int lastCol = 14;
         PodApplyDefaults(ws);
 
         var row = PodTitleBar(ws, $"{invoiceType} POD UPLOAD STATUS - {periodText}", lastCol, now);
@@ -4560,13 +4797,14 @@ public partial class ReportExportService : IReportExportService
             "Delivery Route",
             "Invoice Date",
             "Generated Location",
-            "Amount",
+            "Amount (USD)",
             "POD Status",
             "POD Type",
             "Uploaded",
+            "Fleet Number",
             "Credit Note #",
             "Credit Reason",
-            "TOTAL"
+            "TOTAL (USD)"
         ]);
 
         var rowIndex = 0;
@@ -4611,16 +4849,18 @@ public partial class ReportExportService : IReportExportService
                 StylePodMutedCell(ws.Cell(row, 10));
             }
 
+            WritePodFleetNumberCell(ws.Cell(row, 11), item);
+
             WritePodCreditNoteCells(
                 ws,
                 row,
-                11,
                 12,
+                13,
                 item,
                 creditNoteDataComplete);
 
-            ws.Cell(row, 13).Value = item.DocTotal;
-            StylePodTotalCell(ws.Cell(row, 13), isStripe);
+            ws.Cell(row, 14).Value = item.DocTotal;
+            StylePodTotalCell(ws.Cell(row, 14), isStripe);
 
             row++;
             rowIndex++;
@@ -4638,15 +4878,15 @@ public partial class ReportExportService : IReportExportService
         ws.Cell(row, 8).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
         ws.Cell(row, 9).Value = $"{invoiceType.ToLowerInvariant()} invoices only";
         ws.Cell(row, 9).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
-        ws.Cell(row, 11).Value = creditNoteDataComplete
+        ws.Cell(row, 12).Value = creditNoteDataComplete
             ? $"{reportItems.Count(item => item.IsFullyCredited):N0} fully credited"
             : $"{reportItems.Count(item => item.IsFullyCredited):N0} confirmed fully credited";
-        ws.Cell(row, 11).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
-        ws.Cell(row, 12).Value = "Reasons shown where supplied";
         ws.Cell(row, 12).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
-        ws.Cell(row, 13).Value = totalAmount;
-        ws.Cell(row, 13).Style.NumberFormat.Format = "#,##0.00";
-        ws.Cell(row, 13).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+        ws.Cell(row, 13).Value = "Reasons shown where supplied";
+        ws.Cell(row, 13).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+        ws.Cell(row, 14).Value = totalAmount;
+        ws.Cell(row, 14).Style.NumberFormat.Format = "#,##0.00";
+        ws.Cell(row, 14).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
 
         PodDisclaimerRow(ws, row + 2, lastCol, now);
         PodFinalize(ws, lastCol, headerRow, 2, podLastDataRow);
@@ -4660,9 +4900,25 @@ public partial class ReportExportService : IReportExportService
         ws.Column(8).Width = 12;
         ws.Column(9).Width = 20;
         ws.Column(10).Width = 28;
-        ws.Column(11).Width = 16;
-        ws.Column(12).Width = 32;
-        ws.Column(13).Width = 14;
+        ws.Column(11).Width = 14;
+        ws.Column(12).Width = 16;
+        ws.Column(13).Width = 32;
+        ws.Column(14).Width = 14;
+    }
+
+    /// <summary>The truck given on the invoice's PODs, or a dash when none was.</summary>
+    private static void WritePodFleetNumberCell(IXLCell cell, PodUploadStatusItem item)
+    {
+        if (string.IsNullOrWhiteSpace(item.FleetNumber))
+        {
+            cell.Value = "-";
+            StylePodMutedCell(cell);
+            return;
+        }
+
+        cell.Value = item.FleetNumber;
+        cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+        cell.Style.Alignment.WrapText = true;
     }
 
     private static void WritePodCreditNoteCells(

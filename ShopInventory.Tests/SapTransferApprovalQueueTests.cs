@@ -288,7 +288,7 @@ public sealed class SapTransferApprovalQueueTests : IDisposable
     private UserManagementService UserManagement() => new(
         _context,
         new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()),
-        NullLogger<UserManagementService>.Instance);
+        NullLogger<UserManagementService>.Instance, new SignInThrottle());
 
     private SapTransferApprovalAccess Access() => new(_context, new TransferWarehouseAuthorizer(_context));
 

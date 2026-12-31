@@ -1,11 +1,13 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using ShopInventory.Common.Errors;
 using ShopInventory.Configuration;
 using ShopInventory.Data;
 using ShopInventory.Features.Auth.Commands.Login;
+using ShopInventory.Features.Users.Commands.UnlockUser;
 using ShopInventory.Models;
 using ShopInventory.Services;
 
@@ -181,6 +183,36 @@ public sealed class SignInThrottleTests
         Assert.False(throttle.IsLockedOut(address, "chipo"));
     }
 
+    [Fact]
+    public void Lifting_an_accounts_lockout_clears_it_at_every_address_and_under_every_name()
+    {
+        var throttle = new SignInThrottle(_clock);
+        Fail(throttle, Shop, "chipo", 5);
+        Fail(throttle, OtherShop, "Chipo@Example.test", 5);
+        Fail(throttle, Shop, "tendai", 5);
+
+        throttle.ClearAccount("Chipo", "chipo@example.test");
+
+        Assert.False(throttle.IsLockedOut(Shop, "chipo"));
+        Assert.False(throttle.IsLockedOut(OtherShop, "chipo@example.test"));
+        Assert.True(throttle.IsLockedOut(Shop, "tendai"));
+    }
+
+    [Fact]
+    public void Lifting_an_accounts_lockout_leaves_the_addresses_own_lock()
+    {
+        // The guard against one source working through many accounts is not one account's to lift.
+        var throttle = new SignInThrottle(_clock);
+        for (var account = 0; account < 25; account++)
+        {
+            Fail(throttle, Shop, $"user{account}", 1);
+        }
+
+        throttle.ClearAccount("user1", null);
+
+        Assert.True(throttle.IsLockedOut(Shop, "user1"));
+    }
+
     private void Fail(SignInThrottle throttle, string address, string username, int times)
     {
         for (var attempt = 0; attempt < times; attempt++)
@@ -304,6 +336,97 @@ public sealed class LoginLockoutAcrossAccountsTests : IDisposable
             Assert.Equal(Errors.Auth.LockedOut.Code, answers[5]);
         }
     }
+
+    /// <summary>
+    /// 2026-12-31: one wrong password locked an account "after 10 failed attempts". The count had been kept
+    /// through lockouts that were long over.
+    /// </summary>
+    [Fact]
+    public async Task One_wrong_password_after_a_lockout_has_ended_does_not_lock_the_account_again()
+    {
+        await ChangeAsync("chipo", "chipo", user =>
+        {
+            user.FailedLoginAttempts = 9;
+            user.LockoutEnd = DateTime.UtcNow.AddMinutes(-1);
+        });
+
+        Assert.True((await SignInAsync("chipo", WrongPassword)).IsError);
+
+        var user = await StoredAsync("chipo");
+        Assert.Equal(1, user.FailedLoginAttempts);
+        Assert.Null(user.LockoutEnd);
+        Assert.False((await SignInAsync("chipo", Password)).IsError);
+    }
+
+    [Fact]
+    public async Task The_count_that_starts_again_still_locks_at_the_limit()
+    {
+        await ChangeAsync("chipo", "chipo", user =>
+        {
+            user.FailedLoginAttempts = 5;
+            user.LockoutEnd = DateTime.UtcNow.AddMinutes(-1);
+        });
+
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            Assert.False((await StoredAsync("chipo")).LockoutEnd > DateTime.UtcNow);
+            await SignInAsync("chipo", WrongPassword);
+        }
+
+        Assert.True((await StoredAsync("chipo")).LockoutEnd > DateTime.UtcNow);
+    }
+
+    /// <summary>
+    /// Both unlock routes, and a new password. Each lifted the account's own lock and left the one kept for
+    /// the address, so the person went on being told "too many failed attempts" where they had failed.
+    /// </summary>
+    [Theory]
+    [InlineData("api/User")]
+    [InlineData("api/UserManagement")]
+    [InlineData("new password")]
+    public async Task Once_unlocked_the_account_signs_in_from_the_address_it_was_locked_at(string route)
+    {
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            await SignInAsync("chipo", WrongPassword);
+        }
+
+        Assert.Equal(Errors.Auth.LockedOut.Code, (await SignInAsync("chipo", Password)).FirstError.Code);
+
+        var user = await _context.Users.SingleAsync(user => user.Username == "chipo");
+        var password = Password;
+        switch (route)
+        {
+            case "api/User":
+                Assert.False((await new UnlockUserHandler(
+                        _context,
+                        StubProxy.For<IAuditService>((_, _) => Task.CompletedTask),
+                        _throttle,
+                        NullLogger<UnlockUserHandler>.Instance)
+                    .Handle(new UnlockUserCommand(user.Id, null), CancellationToken.None)).IsError);
+                break;
+            case "api/UserManagement":
+                Assert.True((await new UserManagementService(
+                        _context,
+                        new MemoryCache(new MemoryCacheOptions()),
+                        NullLogger<UserManagementService>.Instance,
+                        _throttle)
+                    .UnlockUserAsync(user.Id)).IsSuccess);
+                break;
+            default:
+                password = "Another-Horse-7";
+                await TestPasswords.For(_context, signInThrottle: _throttle)
+                    .ChangeAsync(user, password, chosenByOwner: false, "Password reset by administrator", CancellationToken.None);
+                await _context.SaveChangesAsync();
+                break;
+        }
+
+        var signedIn = await SignInAsync("chipo", password);
+        Assert.False(signedIn.IsError, signedIn.IsError ? signedIn.FirstError.Code : "");
+    }
+
+    private Task<User> StoredAsync(string username) =>
+        _context.Users.AsNoTracking().SingleAsync(user => user.Username == username);
 
     private async Task ChangeAsync(string username, string newName, Action<User> change)
     {

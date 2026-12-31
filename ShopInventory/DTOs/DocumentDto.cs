@@ -339,6 +339,11 @@ public class PodUploadStatusItemDto
     public string? DocDate { get; set; }
     public string? CardCode { get; set; }
     public string? CardName { get; set; }
+
+    /// <summary>
+    /// In US dollars, which SAP keeps every invoice's total in. <see cref="DocCurrency"/> is only what the invoice was
+    /// raised in, so these add up across currencies and are never to be labelled with it.
+    /// </summary>
     public decimal DocTotal { get; set; }
     public string? DocCurrency { get; set; }
     public int? CreatedByUserId { get; set; }
@@ -354,6 +359,12 @@ public class PodUploadStatusItemDto
     public DateTime? PodUploadedAt { get; set; }
     public string? PodUploadedBy { get; set; }
     public List<PodUploadUserSummaryDto> PodUploadedByUsers { get; set; } = new();
+
+    /// <summary>
+    /// The truck the delivery was made with, as given on its PODs. Null when none of them carries a number.
+    /// </summary>
+    public string? FleetNumber { get; set; }
+
     public int PodCount { get; set; }
     public int ProductPodCount { get; set; }
     public int CratePodCount { get; set; }

@@ -37,7 +37,8 @@ public sealed class ApiKeyRotationTests
         new CapturingLogger<AuthService>(),
         StubProxy.Unused<ITwoFactorPendingStore>(),
         StubProxy.Unused<ITwoFactorService>(),
-        null!);
+        null!,
+        new SignInThrottle());
 
     [Fact]
     public void Both_keys_of_one_name_are_accepted_while_the_caller_switches()

@@ -91,7 +91,7 @@
                       ValueLabel="Received today"
                       Trend="@paymentTrend.Text"
                       Direction="@paymentTrend.Direction"
-                      Amount="@FormatMoney(paymentTotal)"
+                      Amounts="@DashboardFigures.MoneyLines(paymentTotals)"
                       AmountLabel="Total received"
                       Icon="card" />
             <StatCard Label="Credit notes"

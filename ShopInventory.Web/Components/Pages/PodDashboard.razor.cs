@@ -437,19 +437,8 @@ public partial class PodDashboard
     private static string Percent(int part, int whole) =>
         whole <= 0 ? "0%" : $"{Math.Round(part / (decimal)whole * 100m, 2).ToString("0.##", CultureInfo.InvariantCulture)}%";
 
-    /// <summary>
-    /// Document value in its own currency. Most are USD and read with a symbol;
-    /// anything else is named, because a bare figure in the wrong currency is
-    /// worse than no figure.
-    /// </summary>
-    private static string Money(decimal value, string? currency)
-    {
-        var code = currency?.Trim();
-
-        return string.IsNullOrEmpty(code) || string.Equals(code, "USD", StringComparison.OrdinalIgnoreCase)
-            ? $"${value:N0}"
-            : $"{code.ToUpperInvariant()} {value:N0}";
-    }
+    /// <summary>What an invoice came to. SAP states that in US dollars, a ZiG invoice's included.</summary>
+    private static string Dollars(decimal value) => $"${value:N0}";
 
     /// <summary>The next tidy whole number at or above the window's best day.</summary>
     private static int NiceCeiling(int value)

@@ -1,5 +1,6 @@
 @page "/payments"
 @using Microsoft.AspNetCore.Authorization
+@using ShopInventory.Web.Common
 @using ShopInventory.Web.Services
 @attribute [Authorize(Roles = UserRoles.PaymentViewRoles)]
 @inject IPaymentService PaymentService
@@ -85,7 +86,11 @@
             <div class="pyx-stat">
                 <span class="pyx-stat-mark nmb-wide" aria-hidden="true"><i class="ph ph-coins"></i></span>
                 <div>
-                    <div class="pyx-stat-value">@((payments?.Sum(p => p.DocTotal) ?? 0).ToString("N0"))</div>
+                    @* A line for each currency: a dollar and a ZiG added together are an amount of nothing. *@
+                    @foreach (var amount in DashboardFigures.MoneyLines(PaymentMoney.Totals(payments ?? [])))
+                    {
+                        <div class="pyx-stat-value is-money">@amount</div>
+                    }
                     <div class="pyx-stat-label">Total amount</div>
                 </div>
             </div>
@@ -206,31 +211,31 @@
                                             @if (payment.CashSum > 0)
                                             {
                                                 <span class="pyx-tender" title="Cash">
-                                                    <i class="ph ph-money" aria-hidden="true"></i>@payment.CashSum.ToString("N0")
+                                                    <i class="ph ph-money" aria-hidden="true"></i>@PaymentMoney.MeansText(payment, payment.CashSum)
                                                 </span>
                                             }
                                             @if (payment.TransferSum > 0)
                                             {
                                                 <span class="pyx-tender" title="Bank transfer">
-                                                    <i class="ph ph-bank" aria-hidden="true"></i>@payment.TransferSum.ToString("N0")
+                                                    <i class="ph ph-bank" aria-hidden="true"></i>@PaymentMoney.MeansText(payment, payment.TransferSum)
                                                 </span>
                                             }
                                             @if (payment.CheckSum > 0)
                                             {
                                                 <span class="pyx-tender" title="Cheque">
-                                                    <i class="ph ph-note" aria-hidden="true"></i>@payment.CheckSum.ToString("N0")
+                                                    <i class="ph ph-note" aria-hidden="true"></i>@PaymentMoney.MeansText(payment, payment.CheckSum)
                                                 </span>
                                             }
                                             @if (payment.CreditSum > 0)
                                             {
                                                 <span class="pyx-tender" title="Credit card">
-                                                    <i class="ph ph-credit-card" aria-hidden="true"></i>@payment.CreditSum.ToString("N0")
+                                                    <i class="ph ph-credit-card" aria-hidden="true"></i>@PaymentMoney.MeansText(payment, payment.CreditSum)
                                                 </span>
                                             }
                                         </span>
                                     </td>
                                     <td class="pyx-num nmb-figure">
-                                        <span class="pyx-curr">@payment.DocCurrency</span> @payment.DocTotal.ToString("N2")
+                                        <span class="pyx-curr">@SaleCurrency.Label(PaymentMoney.Currency(payment))</span> @PaymentMoney.Total(payment).ToString("N2")
                                     </td>
                                     <td>
                                         <span class="pyx-rowactions">
@@ -305,7 +310,7 @@
             <div class="pyx-drawer-body nmb-drawer-body">
                 <div class="nmb-only">
                     <div class="nmb-lead">
-                        <div class="nmb-lead-total">@selectedPayment.DocCurrency @selectedPayment.DocTotal.ToString("N2")</div>
+                        <div class="nmb-lead-total">@PaymentMoney.TotalText(selectedPayment)</div>
                         <div class="nmb-lead-name">@selectedPayment.CardName</div>
                         <div class="nmb-lead-code">@selectedPayment.CardCode</div>
                     </div>
@@ -334,7 +339,7 @@
                     </div>
                     <div class="nmb-wide">
                         <div class="pyx-dt">Currency</div>
-                        <div class="pyx-dd">@selectedPayment.DocCurrency</div>
+                        <div class="pyx-dd">@SaleCurrency.Label(PaymentMoney.Currency(selectedPayment))</div>
                     </div>
                 </div>
 
@@ -343,19 +348,19 @@
                     <div class="pyx-split">
                         <div class="pyx-split-cell @(selectedPayment.CashSum > 0 ? null : "is-zero")">
                             <div class="pyx-split-label"><i class="ph ph-money" aria-hidden="true"></i>Cash</div>
-                            <div class="pyx-split-value">@selectedPayment.CashSum.ToString("N2")</div>
+                            <div class="pyx-split-value">@PaymentMoney.MeansText(selectedPayment, selectedPayment.CashSum)</div>
                         </div>
                         <div class="pyx-split-cell @(selectedPayment.TransferSum > 0 ? null : "is-zero")">
                             <div class="pyx-split-label"><i class="ph ph-bank" aria-hidden="true"></i>Transfer</div>
-                            <div class="pyx-split-value">@selectedPayment.TransferSum.ToString("N2")</div>
+                            <div class="pyx-split-value">@PaymentMoney.MeansText(selectedPayment, selectedPayment.TransferSum)</div>
                         </div>
                         <div class="pyx-split-cell @(selectedPayment.CheckSum > 0 ? null : "is-zero")">
                             <div class="pyx-split-label"><i class="ph ph-note" aria-hidden="true"></i>Cheque</div>
-                            <div class="pyx-split-value">@selectedPayment.CheckSum.ToString("N2")</div>
+                            <div class="pyx-split-value">@PaymentMoney.MeansText(selectedPayment, selectedPayment.CheckSum)</div>
                         </div>
                         <div class="pyx-split-cell @(selectedPayment.CreditSum > 0 ? null : "is-zero")">
                             <div class="pyx-split-label"><i class="ph ph-credit-card" aria-hidden="true"></i>Credit</div>
-                            <div class="pyx-split-value">@selectedPayment.CreditSum.ToString("N2")</div>
+                            <div class="pyx-split-value">@PaymentMoney.MeansText(selectedPayment, selectedPayment.CreditSum)</div>
                         </div>
                     </div>
                 </div>
@@ -402,7 +407,7 @@
                                             <td>@invoice.LineNum</td>
                                             <td class="nmb-title"><span class="nmb-only">Invoice entry&nbsp;</span><span class="pyx-cust-name">@invoice.DocEntry</span></td>
                                             <td class="nmb-ref">@invoice.InvoiceType</td>
-                                            <td class="pyx-num nmb-figure">@FormatAppliedAmount(invoice)</td>
+                                            <td class="pyx-num nmb-figure">@PaymentMoney.AppliedText(selectedPayment, invoice)</td>
                                         </tr>
                                     }
                                 </tbody>
@@ -421,7 +426,7 @@
 
                 <div class="pyx-total nmb-wide">
                     <span class="pyx-total-label">Total payment</span>
-                    <span class="pyx-total-value">@selectedPayment.DocCurrency @selectedPayment.DocTotal.ToString("N2")</span>
+                    <span class="pyx-total-value">@PaymentMoney.TotalText(selectedPayment)</span>
                 </div>
             </div>
             <div class="pyx-drawer-foot nmb-drawer-foot">
@@ -482,7 +487,7 @@
                 payment.DocNum.ToString().Contains(search, StringComparison.OrdinalIgnoreCase)
                 || payment.CardCode?.Contains(search, StringComparison.OrdinalIgnoreCase) == true
                 || payment.CardName?.Contains(search, StringComparison.OrdinalIgnoreCase) == true
-                || payment.DocTotal.ToString("N2").Contains(search));
+                || PaymentMoney.Total(payment).ToString("N2").Contains(search));
         }
     }
 
@@ -690,12 +695,6 @@
     private void CloseModal()
     {
         selectedPayment = null;
-    }
-
-    private string FormatAppliedAmount(PaymentInvoiceDto invoice)
-    {
-        var appliedAmount = invoice.SumApplied != 0 ? invoice.SumApplied : invoice.SumAppliedFC;
-        return appliedAmount.ToString("N2");
     }
 
     private string FormatDate(string? dateStr)

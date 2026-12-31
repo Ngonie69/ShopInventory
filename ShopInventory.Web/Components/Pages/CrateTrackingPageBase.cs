@@ -56,11 +56,6 @@ public abstract class CrateTrackingPageBase : ComponentBase
 
     protected int? selectedPodTransactionId;
     protected string selectedPodRole = "Driver";
-    protected decimal podQuantity;
-    protected string? podNotes;
-    protected IBrowserFile? podFile;
-    protected int podFileKey;
-    protected bool isSubmittingPod;
 
     protected int? selectedGrvTransactionId;
     protected string grvReason = string.Empty;
@@ -129,6 +124,12 @@ public abstract class CrateTrackingPageBase : ComponentBase
         .OrderByDescending(t => t.EffectiveDate)
         .ThenByDescending(t => t.InvoiceDocNum);
 
+    /// <summary>Everything is read again after each change, so a page that shows none of these does not ask for them.</summary>
+    protected virtual bool LoadsPods => true;
+
+    /// <inheritdoc cref="LoadsPods" />
+    protected virtual bool LoadsGrvs => true;
+
     protected override async Task OnInitializedAsync()
     {
         await LoadCurrentUserAsync();
@@ -172,8 +173,10 @@ public abstract class CrateTrackingPageBase : ComponentBase
             var transactionTask = canViewCrateTransactions
                 ? CrateTrackingService.GetTransactionsAsync(transactionSearch, transactionStatusFilter)
                 : Task.FromResult<List<CrateTransactionDto>?>([]);
-            var podTask = CrateTrackingService.GetPodsAsync();
-            var grvTask = canViewCrateGrvs
+            var podTask = LoadsPods
+                ? CrateTrackingService.GetPodsAsync()
+                : Task.FromResult<List<CratePodSubmissionDto>?>([]);
+            var grvTask = canViewCrateGrvs && LoadsGrvs
                 ? CrateTrackingService.GetGrvsAsync()
                 : Task.FromResult<List<CrateGrvDto>?>([]);
 
@@ -317,12 +320,6 @@ public abstract class CrateTrackingPageBase : ComponentBase
         openingBalanceShopCardCode = string.Empty;
         openingBalanceShopResults.Clear();
         showOpeningBalanceShopResults = false;
-    }
-
-    protected void OnPodFileSelected(InputFileChangeEventArgs e)
-    {
-        podFile = e.File;
-        ClearStatus();
     }
 
     protected void OnGrvFileSelected(InputFileChangeEventArgs e)
@@ -506,55 +503,6 @@ public abstract class CrateTrackingPageBase : ComponentBase
         }
     }
 
-    protected async Task SubmitPodAsync()
-    {
-        ClearStatus();
-
-        if (!selectedPodTransactionId.HasValue)
-        {
-            SetStatus(false, "Select a crate transaction first.");
-            return;
-        }
-
-        if (podQuantity < 0)
-        {
-            SetStatus(false, "Crate POD quantity cannot be negative.");
-            return;
-        }
-
-        if (podFile is null)
-        {
-            SetStatus(false, "Attach the POD document before uploading.");
-            return;
-        }
-
-        isSubmittingPod = true;
-
-        try
-        {
-            var role = canChoosePodRole ? selectedPodRole : null;
-            var (success, message, _) = await CrateTrackingService.UploadCratePodAsync(
-                selectedPodTransactionId.Value,
-                podQuantity,
-                podFile,
-                role,
-                podNotes);
-
-            if (success)
-            {
-                ResetPodForm();
-                await RefreshAllAsync();
-            }
-
-            // Last, because a refresh clears the status and the outcome would never be seen.
-            SetStatus(success, message);
-        }
-        finally
-        {
-            isSubmittingPod = false;
-        }
-    }
-
     protected async Task SubmitGrvAsync()
     {
         ClearStatus();
@@ -618,16 +566,22 @@ public abstract class CrateTrackingPageBase : ComponentBase
         ClearStatus();
     }
 
+    /// <summary>
+    /// Where the browser gets a crate file. Not the attachment's own <c>DownloadUrl</c>: that is the API's
+    /// address, which wants a token the browser does not have.
+    /// </summary>
+    protected static string AttachmentAddress(DocumentAttachmentDto attachment) => $"/download/crate-attachment/{attachment.Id}";
+
     protected async Task DownloadAttachmentAsync(DocumentAttachmentDto attachment)
     {
         try
         {
-            await JS.InvokeVoidAsync("downloadAuthenticatedFile", attachment.DownloadUrl, attachment.FileName);
+            await JS.InvokeVoidAsync("downloadAuthenticatedFile", AttachmentAddress(attachment), attachment.FileName);
         }
         catch (Exception ex)
         {
             Logger.LogError(ex, "Failed to download crate attachment {AttachmentId}", attachment.Id);
-            SetStatus(false, "The document could not be downloaded.");
+            SetStatus(false, JsInteropErrors.DescribeOrDefault(ex, "The document could not be downloaded."));
         }
     }
 
@@ -901,15 +855,6 @@ public abstract class CrateTrackingPageBase : ComponentBase
     {
         return !string.IsNullOrWhiteSpace(value)
             && value.Contains(searchTerm, StringComparison.OrdinalIgnoreCase);
-    }
-
-    protected void ResetPodForm()
-    {
-        selectedPodTransactionId = null;
-        podQuantity = 0;
-        podNotes = null;
-        podFile = null;
-        podFileKey++;
     }
 
     protected void ResetGrvForm()

@@ -482,6 +482,7 @@ try
     builder.Services.AddSingleton<IMobileVersionPolicyEvaluator, MobileVersionPolicyEvaluator>();
 
     // Register authentication service
+    builder.Services.AddSingleton<SignInThrottle>();
     builder.Services.AddScoped<IAuthService, AuthService>();
 
     // Van sales customer sign-in. A separate subject from staff with its own token issuer, so the
